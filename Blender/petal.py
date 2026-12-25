@@ -146,7 +146,7 @@ def make_skin(stroke,lathe,ovoid):
 def aster(finish,curve,stroke,thread,ovoid,lathe):
     """Pearl sprite in +Y profile, in the 6 mm drawing units of the player rig."""
     V=Vector
-    skin='FFF6ED';iris='251919'
+    skin='FFF6ED'
     make_skin(stroke,lathe,ovoid)
     # One wrap of pearl cloth under the loose leaf tips; the roots share
     # the bodice silhouette and only the outer edges are free to flutter.
@@ -235,8 +235,8 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
         x,y,z=p
         return V((x*.88,5+(y-5)*.86,209+(z-215)*.8))
 
-    # The jaw and forehead share a continuous profile. Work in the same
-    # unscaled space as the ears, lashes and rest pivots in the animation.
+    # Work in drawing space. Only the face is shortened, so the ear,
+    # fringe, blink and smile pivots all retain the original bind pose.
     sections=[(215,22.7,1.2,1.9),(215.7,21.8,6.5,7.9),(217.5,19.6,11.9,13.6),
               (220,15.7,16.6,19.1),(224,10.5,21.8,25.63),(228,7.4,25.9,30.3),
               (234,5.3,29.95,33.62),(242,4.6,32.34,34.74),(251,4.2,33.2,35.89),
@@ -247,7 +247,13 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
         j=next((i for i in range(1,len(profile)) if profile[i][0]>=z),len(profile)-1)
         lo,hi=profile[j-1:j+1]
         f=clamp01((z-lo[0])/(hi[0]-lo[0]))
-        return tuple(l+f*(h-l) for l,h in zip(lo,hi))
+        _,y,rx,ry=(l+f*(h-l) for l,h in zip(lo,hi))
+        # Use a single elliptical arc from chin to cheek, blending into
+        # the temples above eye level. The pole keeps a tiny closed cap.
+        t=clamp01((244-z)/29.012)
+        arc=32.87*math.sqrt(1-t*t)
+        rx+=blend01((251-z)/8)*(arc-rx)
+        return z,y,rx,ry
     def bell(x,width):
         return exp(-(x/width)**2)
     def mix(a,b,f):
@@ -270,39 +276,36 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
     def opening(u,v):
         return math.hypot(u,v)
     def bow(a):
-        return 226.56+1.31*(a/.184)**2+.09*a/.184
+        return 226.56+.93*(a/.151)**2+.045*a/.151
     def face_point(z,a,relief=0,orbit=True):
         _,y,rx,ry=section(z)
         # A small bridge, round tip, wing of the nostril and shallow philtrum.
-        ridge=1.21*bell(z-241.2,6.4)*bell(a,.128)
-        tip=2.68*bell(z-235.63,2.61)*bell(a,.109)
-        alae=.66*bell(z-234.47,1.16)*bell(abs(a)-.099,.047)
-        groove=-.146*bell(z-232.67,1.23)*bell(a,.083)
-        cheek=1.39*bell(z-232.23,4.65)*bell(abs(a)-.599,.284)
+        ridge=.93*bell(z-241.46,6.32)*bell(a,.123)
+        tip=2.17*bell(z-235.97,2.39)*bell(a,.096)
+        alae=.37*bell(z-234.91,1.24)*bell(abs(a)-.089,.052)
+        groove=-.091*bell(z-233.16,1.33)*bell(a,.083)
+        cheek=1.24*bell(z-232.02,5.46)*bell(abs(a)-.618,.33)
         brow=.67*bell(z-254.67,3.85)*bell(abs(a)-.55,.345)
         u,v=eye_uv(a,z)
         r=opening(u,v)
-        socket=(-2.39*bell(r,.912)+.424*bell(r-1.034,.139)) if orbit else 0
+        socket=(-2.08*bell(r,.899)+.316*bell(r-1.036,.155)) if orbit else 0
         # Rounded vermilion rolls on either side of a fine, curved mouth seam.
         d=z-bow(a)
-        width=bell((a/.178)**2,1)
+        width=bell((a/.145)**2,1)
         top=bell(d-.52-.24*bell(abs(a)-.058,.037),.592)
         bottom=bell(d+.78,.753)
-        lips=width*(1.18*top+1.26*bottom-.16*bell(d,.246))
-        chin=1.04*bell(z-220.12,2.46)*bell(a,.389)-.27*bell(z-223.27,1.44)*bell(a,.193)
+        lips=width*(.772*top+.92*bottom-.085*bell(d,.266))
+        chin=.81*bell(z-220.23,2.79)*bell(a,.416)-.11*bell(z-223.61,1.55)*bell(a,.194)
         lift=relief+socket
+        z+=3.47*blend01((234.24-z)/19.24)
         return V(((rx+lift)*sin(a),y+(ry+lift)*cos(a)+ridge+tip+alae+groove+
                   cheek+brow+lips+chin,z))
     def complexion(z,a):
-        u,v=eye_uv(a,z);r=opening(u,v)
-        rouge=.53*bell(z-232.01,3.91)*bell(abs(a)-.658,.292)
-        flush=.44*bell(z-235.6,2.58)*bell(a,.119)
-        powder=.097*bell(z-231.5,7.2)*bell(a,.94)
-        c=mix((255,243,232),(252,164,159),rouge+flush+powder)
-        c=mix(c,(171,94,89),.19*bell(r-.98,.22)*(.64+.36*v))
-        c=mix(c,(190,102,86),.28*bell(z-234.07,.57)*bell(abs(a)-.093,.038))
-        lip=bell((a/.185)**2,1)*bell(z-bow(a),1.23)
-        return mix(c,(226,112,115),.72*lip)
+        # Very slight variation in the skin itself. No painted shadow,
+        # eye contour, lip stain or separate blush patches.
+        tint=.075*bell(z-232.7,6.69)*bell(abs(a)-.609,.427)
+        tint+=.042*bell(z-235.9,3.17)*bell(a,.154)
+        return mix((254,243,232),(250,179,169),tint)
     porcelain='FFFEFD'
     colors={}
     def vertex(a,z):
@@ -346,7 +349,7 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
             a=ca+(.208 if eye else .213)*r*x/size
             v=cz+(eyeH if eye else 2.81)*r*y/size
             if eye:v+=.58*side*r*x/size
-            else:v+=(bow(a)-cz)*.634
+            else:v+=(bow(a)-cz)*.54
             return vertex(k*step+(a-k*step)*amount,z+(v-z)*amount)
         layers=[(i/4,1.16 if eye else .982) for i in range(1,5)]
         layers+=[(1,r) for r in ((1.11,1.06,1.02,.98,.94,.89,.83,.74,.63,.51,.39,.27,.14)
@@ -365,7 +368,7 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
             a=s*(.288+.421*u)
             z=255.31+2.37*sin(pi*u)**.88+.46*u
             points.append((*face_point(z,a,.19),.068+.533*sin(pi*u)**.76))
-        stroke('AE8C7F',points,N=8,steps=2)
+        stroke('B29A8A',points,N=8,steps=2)
 
     # Ears have a curled ivory rim and a recessed warm pinna, swept back far beyond the jaw.
     for s in [-1,1]:
@@ -396,13 +399,10 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
         return orbit(s,u,v,2.12+7*(math.sqrt(max(0,1-spread**2*(u*u+v*v)))-1)+d)
     def iris_paint(u,v):
         r=math.hypot((u+.027)/.922,(v-.028)/1.034)
-        # Dark brown pupil, amber bounce below it, fine limbal ring.
-        arc=blend01((.25-v)/1.02)
-        tone=mix((40,24,28),(147,80,42),arc)
-        tone=mix(tone,(216,153,83),.43*arc*bell(r-.778,.096))
-        tone=mix(tone,(26,16,20),blend01((.645-r)/.12))
-        tone=mix(tone,(40,23,25),blend01((r-.825)/.11))
-        return mix(tone,(249,232,215),blend01((r-.966)/.058))
+        # One broad chestnut gradient and a near-black pupil.
+        tone=mix((48,33,30),(108,71,49),blend01((.33-v)/1.31))
+        tone=mix(tone,(34,24,24),blend01((.76-r)/.235))
+        return mix(tone,(249,237,222),blend01((r-.97)/.066))
     for s in (-1,1):
         shellCode='FFFEFC'
         pole=len(verts)
@@ -426,7 +426,7 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
         rear=len(verts);verts.append(orbit(s,0,0,-11.88))
         colors[rear]=(248,231,214)
         for k in range(56):shell_face((row[k-1],row[k],rear))
-        # Raised eyelid, lid crease and fine, tapered upper lashes.
+        # A slim, skin-coloured lid rolls over the edge of the globe.
         def arc(u,r=1,up=1,d=.23):
             v=up*math.sqrt(max(0,1-u*u))*r
             a=s*(eyeA+eyeW*u*r)
@@ -438,53 +438,37 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
                 p=arc(-cos(t),radius,up,depth)
                 points.append((*p,.047+width*sin(t)**.54))
             stroke(code,points,N=8,steps=2)
-        lining('F6CEB7',1.036,1,.217,.654)
-        lining('BD8775',1.119,1,.155,.16)
-        lining('F7D4C5',1.018,-1,.114,.323)
-        lining('643931',.979,-1,.316,.143)
-        lining('382027',.982,1,.512,.512)
-        for j in range(3):
-            a=.39+.19*j
-            u=cos(a);v=sin(a)
-            origin=arc(u,.992,1,.584)
-            points=[(*origin,.283-j*.032)]
-            for f in (.33,.67,1):
-                x=u+f*(.385-.051*j)
-                y=v+f*f*(.202+.073*j)
-                p=face_point(243.1+eyeH*y+.58*x,s*(eyeA+x*eyeW),.62+.62*f)
-                points.append((*p,.273*(1-f)+.021))
-            stroke('45272A',points,N=6,steps=3)
-        for u,v,r,c in [(.326*s,.371,1.52,'FFFFFE'),(-.377*s,-.425,.707,'FFF3DD')]:
-            # Small enamel lights ride the curvature, with no projecting beads in profile.
-            base=len(verts)
-            verts.append(cornea(s,u,v,.139))
-            for row in range(1,5):
-                for j in range(28):
-                    f=row/4;t=tau*j/28
-                    verts.append(cornea(s,u+r*f*cos(t)/6.81,v+r*f*sin(t)/7.86,.07+.069*(1-f*f)))
-                    k=base+1+(row-1)*28+j
-                    h=base+1+(row-1)*28+(j+1)%28
-                    ids=(base,h,k) if row==1 else (k-28,h-28,h,k)
-                    face(ids if s>0 else ids[::-1],c)
+        lining('F9E9DA',1.025,1,.136,.372)
+        lining('FCEDDF',1.018,-1,.082,.177)
+        # A single glint conforms to the surface of the eye.
+        u,v,r=.306*s,.356,1.174
+        base=len(verts)
+        verts.append(cornea(s,u,v,.139))
+        for row in range(1,5):
+            for j in range(28):
+                f=row/4;t=tau*j/28
+                verts.append(cornea(s,u+r*f*cos(t)/6.81,v+r*f*sin(t)/7.86,.07+.069*(1-f*f)))
+                k=base+1+(row-1)*28+j
+                h=base+1+(row-1)*28+(j+1)%28
+                ids=(base,h,k) if row==1 else (k-28,h-28,h,k)
+                face(ids if s>0 else ids[::-1],'FFFFFC')
     verts[:]=[head_point(p) for p in verts]
     finish('Gaze',head_point((0,35,243.1)),'BreezeHead')
     paint_mesh('Gaze',colors)
     for s in (-1,1):
         def lid(t):
             return face_point(241.4+1.71*t*t+.55*t,s*(eyeA+.206*t),.34)
-        thread('412F35',[lid(i/10) for i in range(-10,11)],.497)
-        thread('382523',[lid(.68),lid(.95),face_point(245,s*.779,.47)],.279)
+        thread('977E70',[lid(i/10) for i in range(-10,11)],.332)
     verts[:]=[head_point(p) for p in verts]
     finish('Lids',head_point((0,35,241.4)),'BreezeHead')
-    # The existing smile control drives the mouth opening. Its soft coloured
-    # borders belong to the continuous upper and lower lip surfaces.
+    # Keep the moving mouth seam narrow. The lips are part of the skin.
     points=[]
     for j in range(21):
         t=(j-10)/10
-        a=.191*t
-        p=face_point(bow(a),a,.235)
-        points.append((*p,.052+.215*(1-t*t)**.64))
-    stroke('A55B58',points,N=9,steps=2)
+        a=.145*t
+        p=face_point(bow(a),a,.182)
+        points.append((*p,.037+.156*(1-t*t)**.66))
+    stroke('997966',points,N=9,steps=2)
 
     verts[:]=[head_point(p) for p in verts]
     finish('Smile',head_point((0,38,226.56)),'BreezeHead')

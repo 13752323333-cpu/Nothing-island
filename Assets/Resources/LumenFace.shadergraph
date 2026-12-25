@@ -495,12 +495,12 @@
     "m_SourceType": 1,
     "m_FunctionName": "LumenFace",
     "m_FunctionSource": "",
-    "m_FunctionBody": "float3 n=normalize(UnitNormal);\nfloat3 eye=normalize(ToCamera);\nn*=dot(n,eye)<0.?-1.:1.;\nfloat facing=saturate(dot(n,eye));\n// Broad portrait key above and to the viewer's left. No scene light or shadow map.\nfloat3 right=UNITY_MATRIX_V[0].xyz;\nfloat3 up=UNITY_MATRIX_V[1].xyz;\nfloat3 key=normalize(eye*.68-right*.57+up*.57);\nfloat f=dot(n,key);\nfloat diffuse=smoothstep(-.65,1.,f);\nfloat3 base=saturate(Pigment);\nfloat3 soft=lerp(float3(.75,.72,.797),float3(1.042,1.02,1.005),diffuse);\nfloat3 pigment=base*soft;\nfloat warmth=smoothstep(.04,.15,base.r-base.b)*smoothstep(.61,.93,base.r);\npigment+=warmth*float3(.033,.005,.003)*(1.-abs(f));\nfloat rim=(1.-smoothstep(.045,.42,facing))*(1.-smoothstep(.08,.55,f));\nfloat pale=smoothstep(.26,.79,base.g);\npigment=lerp(pigment,float3(.929,.949,1.),rim*.48*pale);\npigment*=1.-.096*(1.-smoothstep(.008,.098,facing));\nPaint=lerp(base,pigment,pale);\n#ifndef UNITY_COLORSPACE_GAMMA\nPaint=pow(abs(Paint),2.2);\n#endif"
+    "m_FunctionBody": "float3 n=normalize(UnitNormal);\nfloat3 eye=normalize(ToCamera);\nn*=dot(n,eye)<0.?-1.:1.;\nfloat facing=saturate(dot(n,eye));\n// Broad portrait key above and to the viewer's left. No scene light or shadow map.\nfloat3 right=UNITY_MATRIX_V[0].xyz;\nfloat3 up=UNITY_MATRIX_V[1].xyz;\nfloat3 key=normalize(eye*.68-right*.57+up*.57);\nfloat f=dot(n,key);\nfloat diffuse=smoothstep(-.65,1.,f);\nfloat3 base=saturate(Pigment.rgb);\nfloat3 soft=lerp(float3(.75,.72,.797),float3(1.042,1.02,1.005),diffuse);\nfloat3 pigment=base*soft;\nfloat warmth=smoothstep(.04,.15,base.r-base.b)*smoothstep(.61,.93,base.r);\npigment+=warmth*float3(.033,.005,.003)*(1.-abs(f));\nfloat rim=(1.-smoothstep(.045,.42,facing))*(1.-smoothstep(.08,.55,f));\nfloat pale=smoothstep(.26,.79,base.g);\npigment=lerp(pigment,float3(.929,.949,1.),rim*.48*pale);\npigment*=1.-.096*(1.-smoothstep(.008,.098,facing));\nPaint=lerp(base,pigment,pale);\n// Vertex alpha isolates the facial surface from the original hair and ears.\n// White diffuse key and broad, neutral fill respond only to surface normals.\nfloat daylight=.805+.21*smoothstep(-.69,1.,f);\nPaint=lerp(base*daylight,Paint,Pigment.a);\n#ifndef UNITY_COLORSPACE_GAMMA\nPaint=pow(abs(Paint),2.2);\n#endif"
 }
 
 {
     "m_SGVersion": 0,
-    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_Type": "UnityEditor.ShaderGraph.Vector4MaterialSlot",
     "m_ObjectId": "152ee615eb9e57f4a8027bb23435ffcb",
     "m_Id": 0,
     "m_DisplayName": "Pigment",
@@ -511,12 +511,14 @@
     "m_Value": {
         "x": 0.0,
         "y": 0.0,
-        "z": 0.0
+        "z": 0.0,
+        "w": 1.0
     },
     "m_DefaultValue": {
         "x": 0.0,
         "y": 0.0,
-        "z": 0.0
+        "z": 0.0,
+        "w": 1.0
     },
     "m_Labels": []
 }

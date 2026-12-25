@@ -110,7 +110,10 @@ def unity_hero(path):
                         if bloom and codes[t.material_index] in ('FFF2DF','FFF6ED','FFF1DA','E7B89A','FFF4DC'):
                             mix=bloom.data[ix].color[0]
                             c=tuple(round(a*(1-mix)+b*mix) for a,b in zip(c,(255,189,178)))
-                        data.extend(struct.pack('<6f4B',p.x,p.z,p.y,n.x,n.z,n.y,*c,255))
+                        # Alpha is a material selector on the opaque head.
+                        # Only facial skin receives the neutral diffuse term.
+                        alpha=0 if name=='BreezeHead' and codes[t.material_index]=='FFFEFD' else 255
+                        data.extend(struct.pack('<6f4B',p.x,p.z,p.y,n.x,n.z,n.y,*c,alpha))
                         if name=='Skin':
                             a=[(names.index(ob.vertex_groups[g.group].name),g.weight) for g in v.groups]
                             assert 1<=len(a)<=2 and abs(sum(w for _,w in a)-1)<.0001

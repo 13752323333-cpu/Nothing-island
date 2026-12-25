@@ -137,7 +137,7 @@ def colour_paint(code,material):
     if code in ('FFFEFD','FFFEFC'):
         attr=make('Attribute',-840,-460);attr.attribute_name='Opal'
         soft=ramp(k,-.62,.92,-520,505)
-        shade=mix(soft,(.644,.582,.655,1),(1.04,1,.978,1),-270,520)
+        shade=mix(soft,(.62,.62,.62,1),(1.027,1.027,1.027,1),-270,520)
         mul=make('MixRGB',0,520);mul.blend_type='MULTIPLY';mul.inputs[0].default_value=1
         wire(attr.outputs['Color'],mul.inputs[1]);wire(shade,mul.inputs[2])
         finish=mul.outputs[0]
