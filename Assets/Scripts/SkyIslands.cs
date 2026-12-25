@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 // The outer ridge, high terraces, aqueduct and gate are world geometry.
-// Build once in three batches; only the distant ridge and water are passable.
+// Only the architecture contributes to collision. Delicate ornaments are visual.
 public sealed class SkyIslands {
     readonly List<Vector3> points=new List<Vector3>();
     readonly List<Color> colors=new List<Color>();
@@ -35,73 +35,326 @@ public sealed class SkyIslands {
             Tri(b,b+top*d,b+top*e,tint,kind);
         }
     }
-    void Terrace(Vector3 center,float r,float seed){
-        const int n=35;
+    // Fine inlays and foliage share a second batch without collision surfaces.
+    const float Crystal=1,Peak=3,Marble=4,Brass=5,Moss=6,Basalt=7,Enamel=8,Leaf=9;
+    const float Tau=Mathf.PI*2;
+    static readonly Vector3 Back=Vector3.back;
+    static Vector3 Dial(float a)=>new Vector3(Mathf.Cos(a),Mathf.Sin(a),0);
+    static float Variation(float x)=>.5f+.5f*Mathf.Sin(x*21.171f+1.2f);
+    readonly Color bronze=new Color(.62f,.34f,.143f),lapis=new Color(.072f,.25f,.29f);
+    // Sweep a bevelled section between matching frames. Shared corners
+    // prevent cracks on the inside of curves, even at shallow camera angles.
+    void Sweep(Vector3 a,Vector3 b,Vector3 u,Vector3 v,Vector3 depth,Color c,float kind,int sides=6){
+        Vector3 At(Vector3 axis,int k){
+            float t=k*Tau/sides;
+            return axis*Mathf.Cos(t)+depth*Mathf.Sin(t);
+        }
+        for(int j=0;j<sides;j++)
+            Band(a+At(u,j),a+At(u,j+1),b+At(v,j+1),b+At(v,j),c,kind);
+    }
+    void Halo(Vector3 p,Vector3 x,Vector3 y,float radius,float width,Color tint,float kind,int n){
+        Vector3 normal=Vector3.Cross(x,y).normalized*width;
+        Vector3 Ray(int i)=>x*Mathf.Cos(i*Tau/n)+y*Mathf.Sin(i*Tau/n);
+        for(int i=0;i<n;i++){
+            var u=Ray(i);var v=Ray(i+1);
+            Sweep(p+radius*u,p+radius*v,u*width,v*width,normal,tint,kind,4);
+        }
+    }
+    void Gem(Vector3 p,float r,float lower,float upper,int sides){
+        // Narrow girdle, long pavilion, short crown and an offset table.
+        Vector3 Facet(int j,float h,float size,float turn=0)=>
+            p+Up*h+Circle((j+turn)*Tau/sides)*size*r;
+        for(int i=0;i<sides;i++){
+            var a=Facet(i,-lower*.1f,.94f);var b=Facet(i+1,-lower*.1f,.94f);
+            var c=Facet(i,upper*.11f,1);var d=Facet(i+1,upper*.11f,1);
+            var f=Facet(i,upper*.48f,.68f,.5f);var g=Facet(i+1,upper*.48f,.68f,.5f);
+            var tint=Color.Lerp(ice,jade,.38f*Variation(i));
+            Tri(p-Up*lower,a,b,tint*.78f,Crystal);
+            Band(a,c,d,b,tint,Crystal);
+            Tri(c,f,d,ice,Crystal);Tri(d,f,g,tint,Crystal);
+            Tri(f,p+Up*upper,g,tint,Crystal);
+        }
+    }
+    static readonly Vector3 Axis=new Vector3(3,57,112);
+    static bool Broken(int i)=>i==5||i==18||i==19||i==30;
+    void Gate(bool trim){
+        var center=Axis;
+        for(int i=0;i<48;i++){
+            float a=i*Tau/48;
+            var v=Dial(a);var w=Dial(a+Tau/48);
+            var mid=Dial(a+Tau/96);
+            var side=Vector3.Cross(Vector3.forward,v);
+            var p=center+v*43;
+            void Rail(float r,float z,float width,float depth,Color c,float kind,int sides=6){
+                var origin=center+Back*z;
+                Sweep(origin+r*v,origin+r*w,v*width,w*width,Back*depth,c,kind,sides);
+            }
+            if(!trim){
+                if(!Broken(i)){
+                    Rail(43,0,2.33f,2.33f,Color.Lerp(stone,slate,.11f+.29f*Variation(i)),Marble,12);
+                    if(Broken((i+1)%48)||Broken((i+47)%48)){
+                        var end=Broken((i+1)%48)?w:v;
+                        var endPoint=center+end*43;
+                        Spire(endPoint-side*.14f,endPoint+side*.14f,2.35f,2.35f,bronze,12,Brass);
+                    }
+                }
+                Rail(38,0,.37f,.45f,gold,Brass);
+                if(i%4==0){
+                    Spire(p-v*5,p+v*4,1.46f,2.24f,lapis,8,Enamel);
+                    Spire(p+v*4,p+v*(i%12==0?15:8),2.18f,.043f,gold,8,Brass);
+                    Spire(p+Back*2,p+Back*4,1.56f,.05f,ice,8,Crystal);
+                }
+                continue;
+            }
+            if(!Broken(i)){
+                // Recessed blue band between two gold mouldings on both faces.
+                foreach(int face in new[]{-1,1}){
+                    Rail(43,2.26f*face,.74f,.16f,lapis,Enamel);
+                    Rail(43,2.425f*face,.074f,.059f,ice,Crystal,4);
+                    for(int k=-1;k<=1;k+=2)Rail(43+k*.83f,2.11f*face,.134f,.19f,gold,Brass);
+                    var boss=center+mid*43+face*2.42f*Back;
+                    Spire(boss-Back*.08f,boss+Back*.08f,.46f,.46f,gold,4,Brass);
+                }
+                if(i%4!=0)Spire(p-side*.082f,p+side*.082f,2.41f,2.41f,bronze,12,Brass);
+            }
+            Rail(37.48f,0,.07f,.103f,ice,Crystal,4);
+            if(i%4!=0&&!Broken(i)){
+                // Curved tracery bridges the two tracks along the inner rim.
+                for(int k=-1;k<=1;k+=2){
+                    var root=center+mid*38;
+                    Vector3 At(float t)=>root+mid*t*2.98f+Vector3.Cross(Back,mid)*(k*1.12f*t*t);
+                    for(int j=0;j<3;j++)Sweep(At(j/3f),At((j+1)/3f),side*.115f,side*.115f,Back*.13f,gold,Brass,4);
+                }
+            }
+            if(i%4!=0)continue;
+            Halo(p+Back*2.36f,side,v,1.82f,.19f,gold,Brass,16);
+            Halo(p-Back*2.31f,side,v,1.82f,.19f,gold,Brass,16);
+            Spire(p+v*3.63f,p+v*4.11f,2.34f,2.31f,bronze,8,Brass);
+            for(int k=-1;k<=1;k+=2){
+                var root=p+k*side*1.55f;
+                Spire(root+v*2.7f,root+v*5.51f+k*side*1.12f,.46f,.045f,stone,5,Marble);
+            }
+        }
+        if(!trim){
+            Gem(center,4.3f,12,10,10);
+            return;
+        }
+        // Tilted orrery around the heart. Keep the open annulus flyable.
+        Vector3 major=new Vector3(.91f,.41f,0).normalized;
+        Vector3 minor=Vector3.Cross(major,Back);
+        Halo(center,major,(minor*.52f+Back*.85f).normalized,8.24f,.117f,gold,Brass,56);
+        Halo(center,major,(minor*.52f+Back*.85f).normalized,8.68f,.048f,ice,Crystal,56);
+        Halo(center,Vector3.right,Up,14.3f,.095f,gold,Brass,80);
+        for(int k=0;k<12;k++){
+            var radial=Dial(k*Tau/12);
+            var p=center+radial*14.3f;
+            float r=k%3==0?1.05f:.46f;
+            Spire(p-radial*r,p+radial*r,.59f*r,.012f,gold,5,Brass);
+            Spire(p-radial*r,p-radial*r*2,.59f*r,.015f,ice,5,Crystal);
+        }
+        Halo(center,Vector3.right,Vector3.forward,4.31f,.122f,gold,Brass,10);
+    }
+
+    void Beacon(Vector3 foot,float r,float h,bool trim){
+        void Course(float baseY,float high,float a,float b,Color tint,float kind)=>
+            Spire(foot+Up*baseY,foot+Up*high,a*r,b*r,tint,10,kind);
+        if(!trim){
+            Course(-.018f,.036f*r,.155f,.139f,slate,Basalt);
+            Course(.036f*r,.082f*r,.135f,.103f,stone,Marble);
+            Course(.082f*r,h-.045f*r,.103f,.071f,stone,Marble);
+            Course(h-.045f*r,h,.072f,.108f,lapis,Enamel);
+            Course(h,h+r*.039f,.111f,.085f,gold,Brass);
+            Gem(foot+Up*(h+r*.084f),r*.071f,r*.053f,r*.31f,7);
+            return;
+        }
+        Course(.036f*r,.046f*r,.144f,.144f,gold,Brass);
+        Course(.086f*r,.103f*r,.107f,.107f,lapis,Enamel);
+        Course(h-.064f*r,h-.049f*r,.077f,.077f,gold,Brass);
+        Course(h+.009f*r,h+.018f*r,.109f,.107f,lapis,Enamel);
+        Halo(foot+Up*.025f,Vector3.right,Vector3.forward,r*.18f,.062f,gold,Brass,20);
+        for(int j=0;j<5;j++){
+            var dir=Circle(j*Tau/5+Mathf.PI*.5f);
+            var normal=Vector3.Cross(dir,Up);
+            var bottom=foot+dir*r*.099f+Up*r*.099f;
+            var cap=foot+dir*r*.07f+Up*(h-.051f*r);
+            Sweep(bottom,cap,normal*r*.013f,normal*r*.006f,dir*r*.006f,lapis,Enamel,4);
+            var toe=foot+dir*r*.095f+Up*h;
+            var joint=toe+(dir*.019f+Up*.075f)*r;
+            var tip=toe+(Up*.161f-dir*.026f)*r;
+            Sweep(toe,joint,normal*r*.027f,normal*r*.018f,dir*r*.013f,bronze,Brass,4);
+            Sweep(joint,tip,normal*r*.018f,normal*r*.001f,dir*r*.007f,gold,Brass,4);
+        }
+        if(h>r){
+            for(int k=1;k<4;k++){
+                float u=k*.235f,w=.109f-u*.034f;
+                Course(h*u,h*u+.024f*r,w,w,bronze,Brass);
+                Course(h*u+.006f*r,h*u+.013f*r,w+.002f,w+.002f,gold,Brass);
+            }
+        }
+    }
+
+    void Ivy(Vector3 p,Vector3 outwards,float length,float seed){
+        var across=Vector3.Cross(Up,outwards);
+        Vector3 At(float t)=>p+outwards*(.17f+.14f*Mathf.Sin(t*5+seed))+
+            across*(.22f*Mathf.Sin(t*7+seed))-Up*(t*length);
+        for(int k=0;k<9;k++){
+            var a=At(k/9f);var b=At((k+1)/9f);
+            Band(a-across*.037f,b-across*.037f,b+across*.037f,a+across*.037f,lapis,Leaf);
+            var wing=across*(k%2==0?1:-1);
+            var tip=a+wing*(.21f+.38f*Variation(k+seed))+outwards*.16f-Up*.44f;
+            var mid=(a+tip)*.5f;
+            var tint=Color.Lerp(jade,gold,.44f*Variation(k*4+seed));
+            Tri(a,mid+Up*.22f,tip,tint,Leaf);
+            Tri(a,mid-Up*.17f,tip,tint*.73f,Leaf);
+        }
+    }
+
+    void Fern(Vector3 p,float size,float seed){
+        for(int k=0;k<8;k++){
+            var d=Circle(k*2.4f+seed);
+            var side=Vector3.Cross(d,Up)*size*.17f;
+            var tip=p+size*(d*(.43f+.54f*Variation(k))+Up*(.33f+.58f*Variation(seed+k)));
+            var mid=(p+tip)*.5f+Up*size*.21f;
+            var tint=Color.Lerp(jade,new Color(.71f,.83f,.31f),.24f+.6f*Variation(k+seed));
+            Tri(p,mid-side,tip,tint*.71f,Leaf);
+            Tri(p,mid+side,tip,tint,Leaf);
+        }
+        if(Variation(seed)>.72f){
+            var top=p+Up*size;
+            Spire(p,top,.025f,.015f,lapis,3,Leaf);
+            Gem(top,.114f,.21f,.28f,5);
+        }
+    }
+    void Garden(Vector3 center,float r,float seed,bool trim){
+        const int n=52;
         Vector3 At(int j,float size,float h){
-            float a=(j%n)*(2*Mathf.PI/n);
+            float a=(j%n)*(Tau/n);
             float wave=.075f*Mathf.Sin(a*4+seed)+.062f*Mathf.Sin(9*a-seed)+.041f*Mathf.Cos(15*a+seed);
             return center+Circle(a)*((1+wave)*size*r)+Up*(h*r);
         }
         for(int j=0;j<n;j++){
             var a=At(j,1,0);var b=At(j+1,1,0);
+            var radial=(a-center).normalized;
+            if(trim){
+                if(radial.z<-.88f)continue;
+                float t=j+seed;
+                if(Variation(t*2)>.41f)Ivy(a,radial,r*(.15f+.34f*Variation(t)),t);
+                for(int k=0;k<3;k++)
+                    Fern(Vector3.Lerp(center,Vector3.Lerp(a,b,Variation(t+k)),.79f+.205f*Variation(t+6*k)),.34f+1.03f*Variation(k-t),4*t+k);
+                continue;
+            }
             var c=At(j,.94f,-.13f);var d=At(j+1,.94f,-.13f);
             var e=At(j,.72f,-.47f+.112f*Mathf.Cos(j*1.56f));var f=At(j+1,.72f,-.47f+.112f*Mathf.Cos((j+1)%n*1.56f));
-            Tri(center,b,a,Color.Lerp(jade,stone,.13f+.12f*Mathf.Sin(j)));
-            Band(a,b,d,c,jade*.84f);
-            Band(c,d,f,e,slate*(1+.18f*Mathf.Sin(j*4.73f)));
-            Tri(e,f,center-Up*r*1.31f,slate*.77f);
-            if(j%4==0)Spire(e-Up*r*(.23f+.22f*Mathf.Sin(j*3.6f)),e+Up*r*.12f,.04f,r*.113f,slate*.82f,6);
+            Tri(center,b,a,jade,Moss);
+            Band(a,b,d,c,jade*.81f,Moss);
+            Band(c,d,f,e,slate*(.73f+.44f*Variation(j)),Basalt);
+            Tri(e,f,center-Up*r*1.31f,slate*.74f,Basalt);
+            if(j%3==0)Spire(e-Up*r*(.22f+.37f*Variation(j)),e+Up*r*.12f,.04f,r*.113f,slate*.82f,6,Basalt);
+            if(j%2==0&&radial.z>-.88f){
+                var toe=At(j,.94f,-.075f);
+                Spire(toe,toe+Up*r*(.077f+.067f*Variation(j+seed)),r*.088f,r*.059f,slate,6,Basalt);
+            }
         }
         for(int i=0;i<6;i++){
             var foot=center+Circle(i*2.4f+seed)*(r*(.27f+.066f*i));
             float h=r*(i==0?1.54f:.31f+.047f*i);
-            Spire(foot,foot+Up*h,r*.108f,r*.067f,stone,7);
-            Spire(foot+Up*h,foot+Up*(h+r*.057f),r*.098f,r*.098f,gold,7);
-            Spire(foot+Up*(h+r*.057f),foot+Up*(h+r*.39f),r*.079f,.02f,ice,7,1);
+            Beacon(foot,r,h,trim);
+        }
+        if(!trim)return;
+        // Inlaid stone path interrupted at the spring on the south rim.
+        for(int j=0;j<44;j++){
+            float u=j*Tau/44,v=u+.136f;
+            if(Mathf.Sin(u)<-.94f||Variation(j+seed)<.12f)continue;
+            var p=center+Up*.033f;
+            Band(p+Circle(u)*r*.713f,p+Circle(v)*r*.713f,p+Circle(v)*r*.803f,p+Circle(u)*r*.803f,
+                Color.Lerp(stone,slate,.19f+.53f*Variation(j)),Marble);
         }
     }
-    void Gate(){
-        var center=new Vector3(3,57,112);
-        Vector3 Radial(float a)=>new Vector3(Mathf.Cos(a),Mathf.Sin(a),0);
-        for(int i=0;i<48;i++){
-            float a=i*Mathf.PI/24;
-            var v=Radial(a);var w=Radial(a+Mathf.PI/24);
-            Vector3 p=center+v*43,q=center+w*43;
-            if(i!=5&&i!=18&&i!=19&&i!=30){
-                Spire(p,q,2.33f,2.33f,stone,8);
-                Spire(p+Vector3.back*2.27f,q+Vector3.back*2.27f,.24f,.24f,gold,5,1);
-            }
-            Spire(center+v*38,center+w*38,.32f,.32f,gold,6,1);
-            if(i%4==0){
-                Spire(p-v*5,p+v*4,1.46f,2.24f,slate,6);
-                Spire(p+v*4,p+v*(i%12==0?15:8),2.18f,.043f,gold,6);
-                Spire(p+Vector3.back*2,p+Vector3.back*4,1.56f,.05f,ice,6,1);
-            }
+
+    void Rivers(Vector3 p,float r,float seed){
+        // Joined spring, lip and spreading curtains. UVs follow the water
+        // rather than the world axes, preserving flow around the bend.
+        const int steps=42,lanes=12;
+        Vector3 At(float x,float t){
+            float u=2*x-1;
+            float fall=Mathf.Clamp01((t-.18f)/.82f);
+            float path=.56f+.84f*(1-Mathf.Exp(-5*t));
+            float width=.33f+.06f*Mathf.Sin(seed+t*12)+.14f*fall;
+            float warp=.033f*Mathf.Sin(x*15+seed)+.019f*Mathf.Sin(x*29+t*7)+.19f*Mathf.Sin(6*t+seed)*fall;
+            float depth=(p.y+58)*fall*fall;
+            return p+new Vector3(r*(width*u+.068f*Mathf.Sin(t*8+seed)*fall),.092f-depth,
+                -r*(path+warp*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.06f,.3f,t))-.055f*u*u));
         }
-        Spire(center-Up*12,center,.08f,4.3f,ice,7,1);
-        Spire(center,center+Up*10,4.3f,.08f,ice,7,1);
+        Vector2 UV(float x,float t)=>new Vector2(x,t);
+        void Face(Vector2 a,Vector2 b,Vector2 c){
+            int start=uv.Count;
+            Tri(At(a.x,a.y),At(b.x,b.y),At(c.x,c.y),ice);
+            if(start==uv.Count)return;
+            uv[start]=a;uv[start+1]=b;uv[start+2]=c;
+        }
+        for(int k=0;k<steps;k++)for(int j=0;j<lanes;j++){
+            float x=j/(float)lanes,y=(j+1f)/lanes;
+            float t=k/(float)steps,u=(k+1f)/steps;
+            Face(UV(x,t),UV(y,t),UV(y,u));
+            Face(UV(x,t),UV(y,u),UV(x,u));
+        }
     }
     void Aqueduct(){
         var start=new Vector3(-54,26,-49);
         var along=new Vector3(-.71f,0,-.704f).normalized;
         for(int i=0;i<=6;i++){
             Vector3 p=start+along*(15*i);
-            Spire(p-Up*44,p,2.07f,1.47f,slate);
-            Spire(p-Up*1.3f,p,2.46f,2.56f,stone);
+            Spire(p-Up*44,p,2.07f,1.47f,slate,10,Basalt);
+            Spire(p-Up*12,p-Up*11,2.03f,1.98f,lapis,10,Enamel);
+            Spire(p-Up*11,p-Up*10.72f,1.98f,1.91f,gold,10,Brass);
+            Spire(p-Up*2.7f,p-Up*1.34f,1.45f,2.6f,bronze,10,Brass);
+            Spire(p-Up*1.34f,p,2.46f,2.56f,stone,10,Marble);
             if(i==6||i==3)continue;
-            Spire(p,p+along*15,1.56f,1.56f,stone,8);
+            Spire(p,p+along*15,1.56f,1.56f,stone,8,Marble);
             Vector3 Arch(float u)=>p+along*(7.5f+7.5f*Mathf.Cos(u))+Up*(9*Mathf.Sin(u)-10);
-            for(int j=0;j<10;j++)Spire(Arch(j*Mathf.PI/10),Arch((j+1)*Mathf.PI/10),.91f,.91f,stone,6);
+            for(int j=0;j<17;j++){
+                bool key=j==8;
+                float size=key?1.31f:.91f;
+                Spire(Arch(j*Mathf.PI/17),Arch((j+1)*Mathf.PI/17),size,size,
+                    key?gold:Color.Lerp(stone,slate,Variation(j)*.41f),8,key?Brass:Marble);
+            }
         }
     }
-    void Flush(string name,bool solid){
+    // Wrap two independent ridgelines around the navigation space. Each
+    // samples a circle in noise space, so the last strip joins the first.
+    void Ridge(int layer){
+        const int segments=528,rows=4;
+        var grid=new Vector3[segments,rows+1];
+        for(int i=0;i<segments;i++){
+            var dir=Circle(i*Tau/segments);
+            float Noise(float f)=>Mathf.PerlinNoise(38+layer*7+dir.x*f,51+layer*19+dir.z*f);
+            float mass=Mathf.Clamp01(.54f*Noise(3)+.9f*Noise(8)+.33f*Noise(23)-.47f);
+            float ridge=.77f*Mathf.Pow(mass,1.23f)+.21f*Noise(47)+.058f*Noise(132);
+            float height=layer==0?-6+211*ridge:55+286*ridge;
+            float radius=(layer==0?552:745)+90*Noise(5)-46*Noise(27);
+            for(int j=0;j<=rows;j++){
+                float t=j/(float)rows;
+                float drift=(1-t)*(.027f*Noise(11)+.013f*Mathf.Sin(i*.21f));
+                float r=radius-(1-t)*(74+42*Noise(17+j));
+                float y=Mathf.Lerp(-135,height,t)+Mathf.Sin(Mathf.PI*t)*34*(Noise(37+j)-.5f);
+                grid[i,j]=Circle(i*Tau/segments+drift)*r+Up*y;
+            }
+        }
+        var tint=layer==0?slate:stone;
+        for(int i=0;i<segments;i++)for(int j=0;j<rows;j++){
+            int next=(i+1)%segments;
+            Band(grid[i,j],grid[next,j],grid[next,j+1],grid[i,j+1],tint,Peak);
+        }
+    }
+    void Flush(string name,bool solid,Material surface=null){
         var mesh=new Mesh{name=name,indexFormat=IndexFormat.UInt32};
         mesh.SetVertices(points);mesh.SetColors(colors);mesh.SetUVs(0,uv);mesh.SetTriangles(indices,0);
         mesh.RecalculateNormals();
         var obj=new GameObject(name);
         obj.AddComponent<MeshFilter>().sharedMesh=mesh;
         var renderer=obj.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial=mat;renderer.shadowCastingMode=ShadowCastingMode.Off;
+        renderer.sharedMaterial=surface?surface:mat;
+        renderer.shadowCastingMode=solid?ShadowCastingMode.TwoSided:ShadowCastingMode.Off;
         if(solid){
             obj.layer=IslandContact.Layer;
             obj.AddComponent<MeshCollider>().sharedMesh=mesh;
@@ -112,29 +365,15 @@ public sealed class SkyIslands {
         var ledges=new[]{new Vector3(-54,37,100),new Vector3(59,30,117),new Vector3(-82,62,-35),
             new Vector3(115,51,-3),new Vector3(-61,79,220),new Vector3(43,46,-139),new Vector3(225,65,32)};
         float[] radii={16,21,13,17,25,14,19};
-        Gate();Aqueduct();
-        for(int i=0;i<ledges.Length;i++)Terrace(ledges[i],radii[i],i*2.14f);
+        Gate(false);Aqueduct();
+        for(int i=0;i<ledges.Length;i++)Garden(ledges[i],radii[i],i*2.14f,false);
         Flush("The sky gate and hanging gardens",true);
-        for(int i=0;i<ledges.Length;i++){
-            var p=ledges[i];float r=radii[i];
-            for(int j=-1;j<=1;j++){
-                float a=-Mathf.PI*.5f+j*.215f;
-                Vector3 Lip(float angle,float t)=>p+Circle(angle)*r*(.8f+.61f*(1-Mathf.Exp(-7*t)))+Up*(.09f-(p.y+42)*Mathf.Pow(Mathf.Max(0,t-.115f)*1.13f,2));
-                float w=j==0?.104f:.045f;
-                for(int k=0;k<28;k++){
-                    float u=k/28f,v=(k+1)/28f;
-                    Band(Lip(a-w,u),Lip(a+w,u),Lip(a+w,v),Lip(a-w,v),ice,2);
-                }
-            }
-        }
-        Flush("Sky rivers",false);
-        for(int i=0;i<124;i++){
-            float a=i*2.39996f,scale=.5f+.5f*Mathf.Sin(i*19.34f);
-            var p=Circle(a)*(652+64*Mathf.Cos(13*i));
-            float h=48+185*scale;
-            Spire(p-Up*155,p+Up*(h*.68f),35+61*scale,21+17*scale,slate,8,3);
-            Spire(p+Up*(h*.68f),p+Up*h+Vector3.right*(18*Mathf.Sin(i)),21+17*scale,1.3f,stone,8,3);
-        }
+        Gate(true);
+        for(int i=0;i<ledges.Length;i++)Garden(ledges[i],radii[i],i*2.14f,true);
+        Flush("Garden tracery and ivy",false);
+        for(int i=0;i<ledges.Length;i++)Rivers(ledges[i],radii[i],i*2.14f);
+        Flush("Sky rivers",false,new Material(Resources.Load<Shader>("SkyRivers")));
+        Ridge(0);Ridge(1);
         Flush("Outer peaks",false);
     }
 }

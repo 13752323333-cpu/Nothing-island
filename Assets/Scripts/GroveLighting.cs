@@ -111,17 +111,23 @@ public sealed class GroveLighting : MonoBehaviour {
     }
 
     public void Illuminate(int island,float woods,float presence){
-        float weight=island==0?woods:presence;
-        if(weight<=.001f){Leave();enabled=false;return;}
+        // Maintain the same HDR pipeline, sun and shadow map through departure.
+        // Windrest has its own volumetric pass above the transition.
+        float height=transform.position.y;
+        float lowerSky=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(69,109,height));
+        if(lowerSky<=.001f){Leave();enabled=false;return;}
         if(!active)Enter();
-        mix=weight;
+        mix=lowerSky*Mathf.Lerp(.87f,1,presence);
+        QualitySettings.shadowDistance=Mathf.Lerp(94,38,presence);
+        sun.shadowStrength=.66f*lowerSky;
+        canopy.intensity=.17f*presence;
         // Keep the main island's terrain shader and wildlife switch separate
         // from the directional light, shadows and HDR shared by all islands.
         Shader.SetGlobalFloat("_GroveMix",island==0?woods:0);
         Vector3 key=Shader.GetGlobalVector("_IslandSun");
         sun.transform.rotation=Quaternion.LookRotation(-key);
         sun.color=Shader.GetGlobalColor("_IslandLight");
-        sun.intensity=island==5?.58f:1.04f;
+        sun.intensity=lowerSky*Mathf.Lerp(1.04f,.58f,island==5?presence:0);
         canopy.color=sun.color;
         Shader.SetGlobalTexture("_WoodlandGaps",cookie);
         Shader.SetGlobalVector("_GroveDir",-sun.transform.forward);

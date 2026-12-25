@@ -5,11 +5,11 @@ float3 GroveFloor(float3 p,float3 tint,float d,float shadow){
     float3 n=cross(ddy(p),ddx(p));
     n*=rsqrt(max(1.e-16,dot(n,n)));
     if(dot(n,_WorldSpaceCameraPos-p)<0)n=-n;
-    float3 L=normalize(lerp(float3(.74,.61,.32),_GroveDir,_GroveMix));
+    float3 L=_IslandSun;
     float nl=saturate(dot(n,L));
     float sunHole=tex2D(_LeafCookie,mul(_ToCanopy,float4(p,1)).xy+.5).a;
     float sun=lerp(.30,1,shadow)*(.13+.87*sunHole)*(.16+.84*nl);
-    float3 key=float3(1.17,1.065,.84)*sun;
+    float3 key=lerp(_IslandLight,float3(1.17,1.065,.84),_GroveMix)*sun;
     float3 fill=float3(.52,.614,.68)+.22*saturate(n.y);
     float3 c;
     if(_Kind==0){
@@ -68,6 +68,6 @@ float3 GroveFloor(float3 p,float3 tint,float d,float shadow){
         if(_Kind==14)foliage=lerp(foliage,float3(.71,.64,.46),smoothstep(.49,.78,tint.r));
         c=foliage*(fill+key*.69+float3(.19,.145,.047)*saturate(-dot(n,L)));
     }
-    float3 farColor=lerp(c,float3(.58,.7,.78),.75*ForestFogAmount(d));
+    float3 farColor=FlightAir(c,p,d);
     return lerp(farColor,MistLayer(c,p,d),_GroveMix);
 }

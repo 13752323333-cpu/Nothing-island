@@ -16,6 +16,17 @@ float IslandShadow(float3 p){
     float2 projected=p.xz-p.y*_IslandSun.xz/max(.27,_IslandSun.y);
     return tex2D(_WoodlandGaps,projected*.053).a;
 }
+// One atmospheric path for the hanging gardens, crowns and ground.
+// Local mist takes over near the forest. Keep the first 18 metres clear.
+float3 FlightAir(float3 c,float3 p,float d){
+    float3 dir=(p-_WorldSpaceCameraPos)/max(.01,d);
+    float light=pow(saturate(dot(dir,_IslandSun)),5);
+    float3 air=lerp(float3(.185,.436,.526),float3(.528,.708,.754),smoothstep(-.82,.21,dir.y));
+    air+=_IslandLight*(.19*light+.035);
+    float extinction=1-exp(-max(0,d-18)*.00372);
+    float low=smoothstep(6,77,-p.y)*smoothstep(22,98,d);
+    return lerp(c,air,saturate(max(extinction,low))*(1-_IslandPresence));
+}
 float3 IslandAir(float3 c,float3 p,float d){
     float m=_IslandPresence;
     if(m<.001)return c;

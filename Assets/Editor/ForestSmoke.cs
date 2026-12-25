@@ -82,6 +82,11 @@ public static class ForestSmoke {
                 if(!component || !component.enabled || (Shader.GetGlobalFloat("_GroveMix")>0)!=(index==0) || Shader.GetGlobalFloat("_IslandPresence")<=0 ||
                    !cam.allowHDR || !RenderSettings.sun || RenderSettings.sun.shadows!=LightShadows.Soft)
                     throw new InvalidOperationException("Missing grove lighting");
+            }else if(cam.transform.position.y<100){
+                if(!component || !component.enabled || !cam.allowHDR || !RenderSettings.sun ||
+                   RenderSettings.sun.shadows!=LightShadows.Soft || QualitySettings.shadowDistance<38 ||
+                   Vector3.Dot(-RenderSettings.sun.transform.forward,Shader.GetGlobalVector("_IslandSun"))<.999f)
+                    throw new InvalidOperationException("Lost shared sunlight in flight");
             }else if((component && component.enabled) || Shader.GetGlobalFloat("_GroveMix")!=0 ||
                      QualitySettings.shadowDistance!=distance || RenderSettings.ambientMode!=ambient ||
                      RenderSettings.sun!=sun || cam.allowHDR!=hdr || RenderSettings.fog!=fog)
@@ -162,7 +167,18 @@ public static class ForestSmoke {
         }
         Roots("roots-return");
         Bridge("bridge-return");
+        world.CheckFlightWeather(cam);
         Photo("flight",-1,new Vector3(0,26,-13),new Vector3(0,30,-20),new Vector3(0,25,-13),pose:1);
+        // The gate, both sides of the flight boundary and the lower garden
+        // are captured with the same settings as the ground-level frames.
+        Photo("upper",-1,new Vector3(3,124,68),new Vector3(3,136,47),new Vector3(0,38,116),hero:false);
+        Photo("gate",-1,new Vector3(3,63,96),new Vector3(3,81,72),new Vector3(3,39,114),pose:1,fov:63);
+        Photo("arch",-1,new Vector3(4,49,41),new Vector3(4,53,31),new Vector3(3,56,112),pose:1,fov:70);
+        Photo("terrace",-1,new Vector3(54,34,102),new Vector3(50,40,91),new Vector3(59,35,118),pose:1);
+        Photo("fall",-1,new Vector3(60,19,68),new Vector3(76,17,63),new Vector3(59,24,111),hero:false);
+        Photo("aqueduct",-1,new Vector3(-83,26,-43),new Vector3(-79,31,-39),new Vector3(-86,21,-76),hero:false);
+        Photo("ascent",-1,new Vector3(0,16.4f,-13),new Vector3(0,20,-20),new Vector3(0,15,-13),pose:1);
+        Photo("rim",-1,new Vector3(-1,24,81),new Vector3(-12,32,87),new Vector3(0,8,41),hero:false);
         // Use the real scene placement, without synthesizing input or changing saves.
         var eye=twig+new Vector3(.31f,.68f,-1.55f);
         var aim=twig+new Vector3(.035f,.17f,0);

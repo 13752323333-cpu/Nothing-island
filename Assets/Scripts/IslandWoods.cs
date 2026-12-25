@@ -231,7 +231,16 @@ internal sealed partial class IslandWoods {
             }
             if(!dead && (!oldCherry||flowering)){
                 float w=isle==2?2.74f:isle==1?1.62f:1.32f;
-                if(!distant){
+                // A second, drooping silhouette breaks the outline of each distant
+                // crown. These cutouts share the near tree's existing sprig atlas.
+                if(distant){
+                    for(int u=0;u<2;u++){
+                        var dir=Rad(variant+j*2.39996f+u*3.39f);
+                        var shade=flowering?C(0xffb1c4):leaves*(u==0?1.19f:.86f);
+                        buds.Spray(c+dir*w*.38f+y*w*.27f,(dir*1.07f-y*(u==0?.61f:.94f))*w,
+                            Vector3.Cross(y,dir)*w*.58f,shade,(u+j)%4);
+                    }
+                }else{
                     for(int u=0;u<12;u++){
                         float phase=u*2.39996f+j+variant;
                         var dir=Rad(phase);

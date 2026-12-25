@@ -3,61 +3,123 @@ Shader "Kongling/SkyIslands" {
  CGINCLUDE
  #include "UnityCG.cginc"
  #include "IslandAir.cginc"
- // Outer peaks are scenery around the six islands. Ease them into the
- // lower bank before they can intersect the repeating high-altitude route.
+ // Only the distant ridge descends behind the upper cloud deck.
  float4 Terrace(appdata_full v){
     float4 p=v.vertex;
-    if(v.texcoord.x>2.5)p.y-=387*smoothstep(66,151,_Traveller.y);
+    if(abs(v.texcoord.x-3)<.1)p.y-=387*smoothstep(66,151,_Traveller.y);
     return p;
  }
  ENDCG
- Pass {Cull Off
+ Pass { Tags {"LightMode"="ForwardBase"} Cull Off
  CGPROGRAM
  #pragma vertex vert
  #pragma fragment frag
  #pragma target 3.0
- float _Breeze,_Dusk,_HighView,_Woods,_WaterView,_GroveMix;
- float3 _GroveFog;
- struct io {float4 pos:SV_POSITION;float3 world:TEXCOORD0;float3 n:TEXCOORD1;float4 c:COLOR;float kind:TEXCOORD2;};
+ #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
+ #include "AutoLight.cginc"
+ #include "ValleySky.cginc"
+ float _Breeze;
+ sampler2D _TrunkMask,_TrunkNormal,_ForestLitter;
+ struct io {
+    float4 pos:SV_POSITION;
+    float3 world:TEXCOORD0;
+    float3 n:TEXCOORD1;
+    float4 c:COLOR;
+    float kind:TEXCOORD2;
+    SHADOW_COORDS(3)
+ };
  io vert(appdata_full v){
-    io o;float4 p=Terrace(v);o.pos=UnityObjectToClipPos(p);o.world=p.xyz;
-    o.n=v.normal;o.c=v.color;o.kind=v.texcoord.x;return o;
- }
- float hash(float2 x){return frac(sin(dot(x,float2(41.41,13.18)))*11421.63);}
- float grain(float2 p){
-    float2 a=floor(p),u=frac(p);u=u*u*(3-2*u);
-    return lerp(lerp(hash(a),hash(a+float2(1,0)),u.x),lerp(hash(a+float2(0,1)),hash(a+1),u.x),u.y);
+    io o;
+    v.vertex=Terrace(v);
+    o.pos=UnityObjectToClipPos(v.vertex);
+    o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
+    o.n=UnityObjectToWorldNormal(v.normal);o.c=v.color;o.kind=v.texcoord.x;
+    TRANSFER_SHADOW(o);
+    return o;
  }
  float4 frag(io i):SV_Target{
-    float3 p=i.world,view=_WorldSpaceCameraPos-p;
-    float d=length(view);view/=max(.01,d);
+    float3 p=i.world,V=_WorldSpaceCameraPos-p;
+    float d=length(V);V/=max(.01,d);
     float3 n=normalize(i.n);
-    float light=saturate(dot(n,normalize(float3(.47,.77,.39))));
-    float2 coord=p.xz+p.y*float2(.24,.57);
-    float g=grain(coord*2)+grain(coord*15)*.42;
-    float3 c=i.c.rgb*(float3(.49,.61,.73)+light*float3(.69,.62,.39))*(.86+.19*g);
-    if(i.kind>.5 && i.kind<1.5)
-        c=i.c.rgb*(1.22+.21*sin(_Breeze*1.4+p.y*.23))+pow(1-saturate(abs(dot(view,n))),3)*.45;
-    if(i.kind>1.5 && i.kind<2.5){
-        float u=p.x+p.z*.37+.18*sin(.32*p.y);
-        float v=p.y+_Breeze*12;
-        float a=grain(float2(3*u,v*.19))*.7+grain(float2(11*u,v*.43))*.3;
-        c=lerp(float3(.11,.54,.67),float3(.96,1,1),smoothstep(.15,.77,a));
+    if(dot(n,V)<0)n=-n;
+    float3 L=_IslandSun,H=normalize(L+V);
+    float shadow=SHADOW_ATTENUATION(i);
+    float k=i.kind;
+    // Project along the dominant face to avoid streaks on upright masonry.
+    float3 an=abs(n);
+    float2 q=an.y>max(an.x,an.z)?p.xz:(an.z>an.x?p.xy:p.zy);
+    float3 m=tex2D(_TrunkMask,q*.102).rgb;
+    float3 grain=tex2D(_ForestLitter,q*.317).rgb;
+    float weather=saturate(.45+1.32*(m.b-.5)+.66*(grain.r-.5));
+    float3 pigment=i.c.rgb;
+    float polish=.035;
+    float gloss=19;
+    float3 mirror=float3(.74,.84,.88);
+    if(abs(k-1)<.1){
+        float rim=pow(1-saturate(dot(V,n)),3);
+        float gleam=pow(saturate(dot(n,H)),74);
+        float3 ray=refract(-V,n,.67);
+        float phase=.95*p.y+.57*p.z+.46*p.x+ray.x*3+ray.y*5;
+        float lattice=pow(saturate(.5+.5*sin(phase+.57*sin(phase*.56+_Breeze*.62))),8);
+        float pulse=.5+.5*sin(.98*_Breeze+p.y*.57);
+        float3 tint=lerp(float3(.028,.203,.288),pigment,saturate(.36+.56*dot(n,L)+ray.z*.28));
+        float caustic=pow(saturate(.5+.5*sin(phase*1.85+6*ray.x+1.7*ray.y)),6);
+        float3 c=tint*(.79+.21*shadow)+float3(.077,.47,.43)*(.18+.36*pulse+.51*lattice);
+        c+=float3(.175,.343,.355)*caustic*(.27+.38*pulse);
+        c+=float3(.31,.55,.49)*saturate(ray.y+.28)*(.5+.5*lattice);
+        c+=float3(.5,1,.95)*rim*.79+_IslandLight*gleam*1.62;
+        c+=pow(saturate(1-abs(n.y)),8)*float3(.15,.4,.34);
+        return float4(IslandAir(FlightAir(c,p,d),p,d),1);
     }
-    if(i.kind>2.5){
-        float snow=smoothstep(105,158,p.y+g*15);
-        c=lerp(c,float3(.9,.93,.98),snow);
+    if(abs(k-3)<.1){
+        // At the base both mountain ranges dissolve into the actual sky
+        // behind them. No bottom edge against the clouds on a steep dive.
+        float distant=step(.5,i.c.r);
+        float snow=smoothstep(126,177,p.y+9*sin(p.x*.117+p.z*.15)-25*(1-n.y));
+        float3 rock=lerp(float3(.127,.274,.357),float3(.33,.48,.563),distant);
+        float3 mountain=lerp(rock,float3(.71,.843,.883),snow);
+        float nl=saturate(dot(n,L));
+        mountain*=.75+.51*nl*_IslandLight;
+        float opacity=smoothstep(-86,53,p.y)*lerp(.58,.44,distant);
+        opacity*=(1-_IslandPresence)*(1-smoothstep(53,109,_WorldSpaceCameraPos.y));
+        return float4(lerp(ValleySky(-V),mountain,opacity*(1-_WaterView)),1);
     }
-    float3 haze=lerp(float3(.65,.83,.92),float3(.99,.76,.66),_Dusk);
-    haze=lerp(haze,float3(.15,.46,.51),_Woods);
-    float fog=1-exp(-max(0,d-12)*lerp(.0041,.00275,_HighView));
-    fog=max(fog,smoothstep(4,63,-p.y));
-    fog=max(fog,smoothstep(820,1100,d));
-    haze=lerp(haze,_GroveFog*float3(.94,1.02,1.04),_GroveMix);
-    fog=max(fog,_GroveMix*smoothstep(19,74,d)*.989);
-    c=lerp(c,haze,fog);
-    float3 ceiling=lerp(_IslandMist,_IslandSky,smoothstep(-.03,.62,-view.y));
-    c=lerp(c,ceiling,_IslandPresence*smoothstep(24,93,d));
+    if(abs(k-4)<.1 || abs(k-7)<.1){
+        float veins=1-smoothstep(.018,.11,abs(sin(q.x*2.48+q.y*.55+weather*4.1+m.g)));
+        float lichen=smoothstep(.53,.92,weather+.084*n.y);
+        pigment*=.73+.42*weather+.19*grain.b;
+        pigment+=float3(.15,.137,.082)*veins*(1-smoothstep(5,28,d));
+        pigment=lerp(pigment,float3(.16,.32,.223),lichen*.57);
+        if(k>6)pigment*=float3(.66,.78,.86);
+    }
+    if(abs(k-5)<.1){
+        // Broken brushed highlights with cool oxidised patches.
+        float oxide=smoothstep(.71,.99,weather);
+        pigment=lerp(pigment*float3(1,.86,.69),float3(.13,.35,.31),oxide*.75);
+        polish=.84;gloss=56;mirror=float3(1,.801,.41);
+    }
+    if(abs(k-6)<.1){
+        float tufts=smoothstep(.19,.79,weather+.26*grain.g);
+        pigment=lerp(float3(.096,.213,.164),float3(.307,.451,.232),tufts);
+        pigment*=.74+.37*grain.r+.23*m.g;
+    }
+    if(abs(k-8)<.1){
+        pigment*=.57+.67*weather;
+        polish=.39;gloss=108;
+    }
+    float2 relief=tex2D(_TrunkNormal,q*.38).rg*2-1;
+    float3 tangent=normalize(cross(n,an.y>.9?float3(1,0,0):float3(0,1,0)));
+    float strength=lerp(.37,.032,step(.2,polish))*(1-smoothstep(12,68,d));
+    n=normalize(n+strength*(relief.x*tangent+relief.y*cross(n,tangent)));
+    float nl=saturate(dot(n,L));
+    float3 ambient=lerp(float3(.23,.308,.41),float3(.61,.722,.78),n.y*.5+.5);
+    float3 c=pigment*(ambient+_IslandLight*nl*shadow*.75);
+    float3 r=reflect(-V,n);
+    float fresnel=pow(1-saturate(dot(V,n)),4);
+    float shine=pow(saturate(dot(n,H)),gloss)*shadow;
+    c+=polish*mirror*(shine*1.64+.26*fresnel+smoothstep(-.08,.28,r.y)*.28);
+    if(abs(k-9)<.1)c+=pigment*_IslandLight*.37*saturate(-dot(n,L));
+    c=IslandAir(FlightAir(c,p,d),p,d);
     return float4(lerp(c,float3(.037,.34,.4),_WaterView*smoothstep(0,18,d)),1);
  }
  ENDCG
@@ -66,8 +128,15 @@ Shader "Kongling/SkyIslands" {
  CGPROGRAM
  #pragma vertex depthVert
  #pragma fragment depthFrag
- float4 depthVert(appdata_full v):SV_POSITION{return UnityObjectToClipPos(Terrace(v));}
- float4 depthFrag():SV_Target{return 0;}
+ #pragma multi_compile_shadowcaster
+ struct caster {V2F_SHADOW_CASTER;};
+ caster depthVert(appdata_full v){
+    caster o;
+    v.vertex=Terrace(v);
+    TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
+    return o;
+ }
+ float4 depthFrag(caster i):SV_Target{SHADOW_CASTER_FRAGMENT(i)}
  ENDCG
  }
  } }

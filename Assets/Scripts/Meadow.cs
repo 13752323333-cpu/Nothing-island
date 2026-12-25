@@ -173,6 +173,13 @@ public sealed class Meadow {
                 if(a.n=="Field0")o.GetComponent<MeshRenderer>().sharedMaterial=forest.ground;
                 if(a.n=="Rock0"||a.n=="Basalt")o.GetComponent<MeshRenderer>().sharedMaterial=forest.Surface(15);
             }
+            if(a.isle>0 && a.n.StartsWith("Field")){
+                // Bind the soil atlas to each island, even when viewed from another one.
+                var land=chart.islands[a.isle];
+                var block=new MaterialPropertyBlock();
+                block.SetVector("_LandOrigin",new Vector4(land.x,land.y,land.z,a.isle));
+                o.GetComponent<MeshRenderer>().SetPropertyBlock(block);
+            }
             o.localScale=new Vector3(a.s,a.h,a.s);o.eulerAngles=new Vector3(0,a.r,0);
             if(a.n=="Sails")mills.Add(o);
             if(a.n=="Cloud"){clouds.Add(o);cloudOrigins.Add(a);}
@@ -221,37 +228,60 @@ public sealed class Meadow {
         }
     }
     public void CheckForestLight(int island)=>life.ValidateLights(island);
+    // Check every departure, including the old 16 m movement threshold.
+    public void CheckFlightWeather(Camera eye){
+        for(int index=0;index<chart.islands.Length;index++){
+            var a=chart.islands[index];
+            for(int leg=0;leg<2;leg++){
+                float last=1;
+                Vector3 previous=Vector3.zero;
+                for(int step=0;step<=88;step++){
+                    float t=step*.5f;
+                    var p=a.P+(leg==0?Vector3.up*t:Vector3.right*(a.s-18+t)+Vector3.up*3);
+                    int resident=t<(leg==0?16:18)?index:-1;
+                    int visible=IslandWeather.Nearby(chart,p,resident);
+                    float amount=IslandWeather.Set(chart,p,visible);
+                    eye.transform.position=p;
+                    grove.Illuminate(visible,visible==0?amount:0,amount);
+                    Vector3 key=Shader.GetGlobalVector("_IslandSun");
+                    if(!eye.allowHDR || !RenderSettings.sun || RenderSettings.sun.shadows!=LightShadows.Soft ||
+                       Vector3.Dot(-RenderSettings.sun.transform.forward,key)<.999f ||
+                       Mathf.Abs(last-amount)>.05f || (step>0 && Vector3.Angle(previous,key)>6))
+                        throw new Exception("Abrupt light change over island "+index+" at "+p);
+                    previous=key;last=amount;
+                }
+                if(last!=0)throw new Exception("Weather leaked beyond island "+index);
+            }
+        }
+    }
     public void CheckDetail(int next,Vector3 p){
-        detail.Tick(p,next);detail.Validate(next);
+        int visible=IslandWeather.Nearby(chart,p,next);
+        detail.Tick(p,visible);detail.Validate(visible);
     }
 #endif
     public Transform Panel(bool dark) => Make("Mist",quad,dark?shadow:glow);
     public void Step(float t,Transform cam,Vector3 p,int mask,int onIsland) {
-        detail.Tick(p,onIsland);
-        float presence=IslandWeather.Set(chart,p,onIsland);
+        int visible=IslandWeather.Nearby(chart,p,onIsland);
+        detail.Tick(p,visible);
+        Shader.SetGlobalFloat("_Dusk",.5f-.5f*Mathf.Cos(t*.021f));
+        float presence=IslandWeather.Set(chart,p,visible);
         // Opening composition only controls nearby animals.
         float approach=Mathf.InverseLerp(11,1,Vector3.Distance(cam.position,new Vector3(0,2.79f,-21.53f)));
         float forward=Mathf.InverseLerp(.55f,.97f,cam.forward.z);
         float vista=onIsland==0?approach*forward:0;
-        Shader.SetGlobalFloat("_Dusk",.5f-.5f*Mathf.Cos(t*.021f));
         Shader.SetGlobalFloat("_Breeze",t);
         var pool=pools.At(cam.position);
         float underWater=pool==null?0:Mathf.Clamp01((pool.level-cam.position.y)*2.5f);
         Shader.SetGlobalFloat("_WaterView",underWater);
         Shader.SetGlobalFloat("_HighView",Mathf.SmoothStep(0,1,Mathf.InverseLerp(8,42,cam.position.y)));
-        float woods=0;
-        for(int i=0;i<1;i++){
-            var a=chart.islands[i];
-            float dx=p.x-a.x,dz=p.z-a.z;
-            float edge=Mathf.InverseLerp(a.s+3,a.s-6,Mathf.Sqrt(dx*dx+dz*dz));
-            float under=Mathf.InverseLerp(14,3,p.y-a.y);
-            woods=Mathf.Max(woods,Mathf.SmoothStep(0,1,edge*under));
-        }
-        if(onIsland<0)woods=0;
+        float woods=visible==0?presence:0;
         Shader.SetGlobalFloat("_Woods",woods);
-        if(!grove && onIsland>=0)grove=cam.gameObject.AddComponent<GroveLighting>();
-        if(grove)grove.Illuminate(onIsland,woods,presence);
-        life.Tick(t,cam,p,presence,onIsland,vista);
+        if(!grove)grove=cam.gameObject.AddComponent<GroveLighting>();
+        grove.Illuminate(visible,woods,presence);
+        // The wildlife still belongs to its island. Fade it out before the
+        // movement state changes; never allow a flight to trigger a story.
+        float wildlife=onIsland<0?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(14,6,p.y-chart.islands[onIsland].y));
+        life.Tick(t,cam,p,presence*wildlife,onIsland,vista);
         foreach(var m in mills)m.localRotation=Quaternion.Euler(0,m.position.x<0?-12:0,t*13);
         int idx=0;
         foreach(var a in cloudOrigins){

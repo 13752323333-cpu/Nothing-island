@@ -5,6 +5,7 @@ Shader "Kongling/Painted" {
  #include "UnityCG.cginc"
  float _Kind, _Breeze, _GroveCalm;
  float _Finish;
+ float4 _LandOrigin;
  #include "LeafPaint.cginc"
  // The smaller orchard trees retain their blossom and autumn colours.
  float4 OrchardCoord(float3 p,float3 c){
@@ -190,7 +191,7 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
     geo*=rsqrt(max(1e-18,dot(geo,geo)));
     float3 V=normalize(_WorldSpaceCameraPos-i.world);
     if(dot(geo,V)<0)geo=-geo;
-    float3 sun=normalize(lerp(float3(.46,.84,.32),_IslandSun,_IslandPresence));
+    float3 sun=_IslandSun;
     float3 halfVec=normalize(V+sun);
     float2 q=i.world.xz+i.world.y*float2(.39,.63);
     float damp=smoothstep(0,.24,i.wet);
@@ -242,9 +243,9 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
         c=lerp(c,_GroveFog*float3(.94,1.02,1.04),_GroveMix*smoothstep(62,102,d));
     // A shared litter relief, tinted by the local biome. Root occlusion is
     // evaluated in a per-island atlas, including the trees by the story sites.
-    UNITY_BRANCH if(_Finish==1 && _IslandNumber>0 && _IslandPresence>.001){
-        float2 local=i.world.xz-_IslandOrigin.xz;
-        float2 tile=float2(fmod(_IslandNumber-1,3),floor((_IslandNumber-1)/3));
+    UNITY_BRANCH if(_Finish==1 && _LandOrigin.w>0){
+        float2 local=i.world.xz-_LandOrigin.xz;
+        float2 tile=float2(fmod(_LandOrigin.w-1,3),floor((_LandOrigin.w-1)/3));
         float2 st=(tile+clamp(local/160+.5,.002,.998))/float2(3,2);
         float ao=tex2D(_ForestOcclusion,st).r;
         float3 litter=tex2D(_ForestLitter,i.world.xz*.201).rgb;
@@ -252,20 +253,20 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
         float dampness=tex2D(_TrunkMask,i.world.xz*.061).b;
         float tone=saturate(.48+1.4*(dampness-.5)+.62*(grit-.5));
         float3 mud=float3(.26,.19,.135),cover=float3(.59,.44,.205),fleck=float3(.89,.60,.22);
-        if(_IslandNumber==2){mud=float3(.21,.164,.135);cover=float3(.18,.35,.16);fleck=float3(.59,.48,.21);}
-        if(_IslandNumber==3){mud=float3(.245,.198,.22);cover=float3(.43,.366,.337);fleck=float3(.88,.62,.64);}
-        if(_IslandNumber==4){mud=float3(.237,.143,.103);cover=float3(.45,.28,.155);fleck=float3(.66,.34,.155);}
-        if(_IslandNumber==5){mud=float3(.098,.128,.18);cover=float3(.29,.31,.35);fleck=float3(.47,.55,.58);}
+        if(_LandOrigin.w==2){mud=float3(.21,.164,.135);cover=float3(.18,.35,.16);fleck=float3(.59,.48,.21);}
+        if(_LandOrigin.w==3){mud=float3(.245,.198,.22);cover=float3(.43,.366,.337);fleck=float3(.88,.62,.64);}
+        if(_LandOrigin.w==4){mud=float3(.237,.143,.103);cover=float3(.45,.28,.155);fleck=float3(.66,.34,.155);}
+        if(_LandOrigin.w==5){mud=float3(.098,.128,.18);cover=float3(.29,.31,.35);fleck=float3(.47,.55,.58);}
         float3 pigment=lerp(mud,cover,tone);
         pigment=lerp(pigment,fleck,litter.g*(.29+.62*litter.b));
         pigment*=.43+.65*litter.r+.51*grit;
         float nl=saturate(dot(geo,_IslandSun));
         float3 light=float3(.63,.72,.82)+_IslandLight*nl*SHADOW_ATTENUATION(i)*.59;
         float3 soil=pigment*light*(1-.72*ao);
-        soil=GroundLight(soil,i.world,d,SHADOW_ATTENUATION(i),ao);
+        if(_IslandNumber==_LandOrigin.w)soil=GroundLight(soil,i.world,d,SHADOW_ATTENUATION(i),ao);
         float wet=smoothstep(.001,.18,i.wet);
         soil=lerp(soil,soil*float3(.36,.61,.76)+float3(.012,.046,.069),wet);
-        c=lerp(c,soil,_IslandPresence*(1-smoothstep(64,95,d)));
+        c=FlightAir(soil,i.world,d);
     }
     if(_IslandNumber>0 && (_Kind==1 || _Kind==7 || _Kind==19)){
         float h=saturate(i.col.g);
@@ -280,6 +281,20 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
         c=lerp(c,herb*(.62+.48*saturate(dot(geo,_IslandSun))*SHADOW_ATTENUATION(i)),_IslandPresence);
     }
     #ifndef GROVE_STUDY
+    #ifndef GROVE_STUDY
+    if(_Finish==1 && _LandOrigin.w<.5){
+        // Peripheral islets reuse Field1 but have no root atlas of their own.
+        float3 litter=tex2D(_ForestLitter,i.world.xz*.24).rgb;
+        float moss=tex2D(_TrunkMask,i.world.xz*.071).b;
+        float3 cover=lerp(float3(.109,.219,.186),float3(.302,.47,.244),moss);
+        float3 land=cover*(.54+.78*litter.r)*(.68+.48*saturate(dot(geo,sun))*_IslandLight);
+        c=lerp(FlightAir(land,i.world,d),c,_IslandPresence);
+    }
+    #endif
+    if(_Finish==2){
+        float3 cliff=i.col*(float3(.36,.46,.55)+.56*_IslandLight*saturate(dot(geo,sun))*SHADOW_ATTENUATION(i));
+        c=lerp(FlightAir(cliff,i.world,d),c,_IslandPresence);
+    }
     if(_Kind!=4 && _Kind!=5 && _IslandNumber!=0)c=IslandAir(c,i.world,d);
     #endif
     float waterFog=_WaterView*(1-exp(-max(0,d-1)*.133));

@@ -145,12 +145,12 @@ Shader "Kongling/OldElder" {
         float d=length(V); clip(d-1.12);V/=d;
         int type=(int)round(i.color.a*255);
         float3 N=normalize(i.n);
-        float3 L=normalize(lerp(float3(.74,.61,.32),_GroveDir,_GroveMix));
+        float3 L=_IslandSun;
         float3 p=i.local.xyz;
         float shadow=SHADOW_ATTENUATION(i);
         float cookie=tex2D(_LeafCookie,mul(_ToCanopy,float4(i.world,1)).xy+.5).a;
         float3 tint=i.color.rgb;
-        float3 key=lerp(float3(1.018,1.15,.75),_GroveLight,_GroveMix);
+        float3 key=lerp(_IslandLight,_GroveLight,_GroveMix);
         float sun=lerp(.73,1.33,cookie)*lerp(.48,1,shadow);
         float3 c,coarse=0;
         if(type==0){
@@ -241,9 +241,7 @@ Shader "Kongling/OldElder" {
             crown+=float3(.025,.061,.079)+float3(.17,.149,.049)*height*open*open;
             c=lerp(c,crown,aerial);
         }
-        float altitude=smoothstep(9,28,_WorldSpaceCameraPos.y)*(1-_GroveMix);
-        float mist=1-exp(-pow(max(0,d-12)*.013,1.32));
-        c=lerp(c,float3(.42,.67,.75),mist*.85*altitude);
+        c=FlightAir(c,i.world,d);
         // From a different island these crowns are distant silhouettes.
         if(_IslandNumber>.5)c=lerp(c,_IslandMist*.88,_IslandPresence*smoothstep(42,110,d));
         return float4(lerp(c,MistLayer(c,i.world,d),_GroveMix),1);
