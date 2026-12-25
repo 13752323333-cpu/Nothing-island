@@ -33,7 +33,7 @@ def bind():
         neighbours[a].append(b);neighbours[b].append(a)
     arm=set()
     for side in (-1,1):
-        seed=max(skin.data.vertices,key=lambda v:side*v.co.x)
+        seed=max((v for v in skin.data.vertices if v.index not in garments),key=lambda v:side*v.co.x)
         queue=[seed.index];arm.add(seed.index)
         while queue:
             a=queue.pop()
@@ -43,7 +43,14 @@ def bind():
     assert all(skin.data.vertices[i].co.z>74*FAE_UNIT for i in arm)
     for v in skin.data.vertices:
         x,y,z=v.co/FAE_UNIT;k='R' if x>0 else 'L';x=abs(x)
-        if z>=197:
+        if v.index in garments:
+            mode,side=garments[v.index]
+            k='R' if side==1 else 'L'
+            if mode=='sleeve':
+                n,m,t='Sleeve'+k,'Elbow'+k,blend01((160-z)/24)
+            else:
+                n,m,t='Calf'+k,'Bare'+k,blend01((17-z+.19*max(0,y))/11)
+        elif z>=197:
             n,m,t='Lumen','BreezeHead',blend01((z-199)/18)
         elif v.index in arm or (z>=170 and x>10):
             if z>161:

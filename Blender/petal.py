@@ -4,6 +4,7 @@ Executed in the same namespace as faerie.py and create.py by portrait.py.
 import bmesh
 from mathutils import Matrix
 from math import exp
+exec((BASE/'bells.py').read_text(encoding='utf8'))
 
 # Preserve the source vertex ranges for the panel, its edge trim and veins.
 # The same treatment keeps fine hairs attached to the larger locks.
@@ -147,9 +148,10 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
     """Pearl sprite in +Y profile, in the 6 mm drawing units of the player rig."""
     V=Vector
     skin='FFF6ED'
+    kit=atelier(curve,stroke)
     make_skin(stroke,lathe,ovoid)
-    # One wrap of pearl cloth under the loose leaf tips; the roots share
-    # the bodice silhouette and only the outer edges are free to flutter.
+    bell_clothes(curve,stroke,kit)
+    # Shared functors for the mantle and the four rows of petal panels.
     snow='FFFDF7';cream='FFF9EC';milk='FFFDF4';pearl='F4EDE4';fawn='DEC496'
     def sheet(fn,c,n=12,m=6):
         for i in range(n+1):
@@ -165,30 +167,13 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
         for row in range(12):
             for col in range(6):
                 n=len(paints)-72+row*6+col
-                if col in (0,5) and row<10:paints[n]=('E9E0D6',True)
+                if col in (0,5) and row<10:paints[n]=('F2E7E2',True)
                 elif row<4:paints[n]=('F3ECE3',True)
         for v in (-1,1):
-            seam(fawn,[fn(k/12,v) for k in range(4,13)],.31)
+            seam('F6E9D8',[fn(k/12,v) for k in range(4,13)],.193)
         seam('F2E5C7',[fn(k/10,0) for k in range(2,9)],.19)
         track_swing(tag,i,fn(0,0),fn(1,0))
-    lathe(cream,[(118,-2,21,15.2),(136,-1,18.6,13.7),(154,0,14.6,12.14),
-                 (169,1,16.28,13.14),(181,2,19.56,14.41),(188,2,21.5,12.52),
-                 (195,3,15.8,10.7),(199,4,8.37,8.32)])
-    for j in range(10):
-        a=j*tau/10
-        def mantle(t,v):
-            u=sin(pi*t)
-            b=a+.11*t+v*(.325+.14*u)*(1-.986*t**5)
-            d=8.45+6.7*t+(6.23-.94*v*v)*u
-            return V((1.19*d*sin(b),4*(1-t)+.92*d*cos(b),199-(46+4*cos(4*a))*t+u*v))
-        petal('Lumen',mantle,[cream,snow,milk][j%3])
-    for j in range(8):
-        a=tau*(j+.5)/8
-        def collar(t,v):
-            d=8.61+12.5*t+2.9*sin(pi*t)
-            b=a+v*.415*(1+.25*sin(pi*t))*(1-.96*t**3)
-            return V((1.16*d*sin(b),4-2*t+d*.81*cos(b),199-(14+4*cos(2*a))*t))
-        petal('Lumen',collar,milk)
+    bell_cape(stroke,sheet,kit)
     def fit(tag,transform):
         verts[:]=[transform(p) for p in verts]
         swings[tag]=[(i,j,transform(a),transform(b)) for i,j,a,b in swings[tag]]
@@ -196,24 +181,24 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
         x,y,z=p
         scale=1.055+.065*blend01((z-88)/55)
         center=4*blend01((z-154)/47)-2*blend01((156-z)/33)
-        return V((x*scale,center+(y-center)*scale,z))
-    fit('Lumen',cloth)
+        return V((x*scale*(1-.153*blend01((z-88)/34)),center+(y-center)*scale,z))
     finish('Lumen')
-    # Two complete rings of fabric meet at the waist. Leaf fans overlap
+    # Four rings of fabric meet at the waist. Leaf fans overlap
     # in the direction of the wind, progressively longer towards the back.
     def lining(t,v):
-        a=v*pi;d=14.8+15*t+sin(t*pi)*1.5
+        a=v*pi;d=14.82+12.7*t+sin(t*pi)*.83
         return V((d*sin(a),-5*t*t+.88*d*cos(a),155-t*(61-4*cos(a))+1.1*t*cos(a*12)))
     sheet(lining,pearl,16,72)
-    for layer,(n,top,drop,flare) in enumerate([(13,154,69,39),(12,155,56,38),(10,156,39,34)]):
+    for layer,(n,top,drop,flare) in enumerate([(14,154,78,46),(13,155,67,45),(12,156,54,41),(11,155,41,37)]):
         for j in range(n):
             a=tau*(j+.43*layer)/n
-            length=drop-6*cos(a)+3*sin(3.58*j+layer)
+            length=drop-8*cos(a)+3*sin(3.58*j+layer)
             def leaf(t,v):
                 u=sin(pi*t)
-                b=a+.13*t+.26*t*sin(a)+v*pi/n*(1.08+.43*u)*(1-.992*t**4)
+                b=a+.13*t+.26*t*sin(a)+v*pi/n*(1.08+.43*u)*(1-.961*t**9)
                 d=15.05+(flare-15.25-3.1*cos(a)+1.7*sin(j*2.3))*t+(3.55+layer*1.37-2.63*v*v)*u
-                return V((d*sin(b),-8*t*t+.917*d*cos(b),top-length*t+u*(2.27*v*v+.85*v)+2.4*t**6))
+                d+=layer*1.16*blend01(t/.61)
+                return V((d*sin(b),-8*t*t+.917*d*cos(b),top-length*t+u*(2.27*v*v+.85*v)+3.36*t**6+2.48*t**4*v*v))
             petal('Petals',leaf,[milk,'FFFCF6',cream,snow][(j+layer)%4])
     fit('Petals',cloth)
     hem=list(map(V,verts));pf=faces.copy();pc=paints.copy()
@@ -267,12 +252,23 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
         for i,entry in enumerate(tint.data):
             c=colors.get(i,(255,255,255))
             entry.color=tuple((x/255)**2.2 for x in c)+(1.,)
-    eyeA=.505
-    eyeW=.208
-    eyeH=8.72
+    # A wider opening with a gently dipped outer corner. Forward and
+    # inverse maps keep the orbit, cornea, tear line and socket in register.
+    eyeA=.455
+    eyeW=.252
+    eyeH=6.16
+    def lid_mid(u):
+        return 243.04+.29*u-.53*u*u-.48*u**3
+    def lid_span(u):
+        return eyeH*(1-.155*min(1.54,u*u))*(1+.075*u)
+    def lid_z(u,v):
+        return lid_mid(u)+v*lid_span(u)-.37*max(0.,v)**2
     def eye_uv(a,z):
         u=(abs(a)-eyeA)/eyeW
-        return u,(z-243.1-.58*u)/eyeH
+        v=(z-lid_mid(u))/max(2.,lid_span(u))
+        if 0<v<1.7:
+            v=2*v/(1+math.sqrt(max(.02,1-1.48*v/max(2.,lid_span(u)))))
+        return u,v
     def opening(u,v):
         return math.hypot(u,v)
     def bow(a):
@@ -289,6 +285,12 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
         u,v=eye_uv(a,z)
         r=opening(u,v)
         socket=(-2.08*bell(r,.899)+.316*bell(r-1.036,.155)) if orbit else 0
+        # Crossfade back into the unchanged head beyond the socket.
+        if orbit:
+            prevU=(abs(a)-.505)/.208
+            prevR=math.hypot(prevU,(z-243.1-.58*prevU)/8.72)
+            rest=-2.08*bell(prevR,.899)+.316*bell(prevR-1.036,.155)
+            socket+=blend01((r-1.22)/.64)*(rest-socket)
         # Rounded vermilion rolls on either side of a fine, curved mouth seam.
         d=z-bow(a)
         width=bell((a/.145)**2,1)
@@ -298,14 +300,36 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
         chin=.81*bell(z-220.23,2.79)*bell(a,.416)-.11*bell(z-223.61,1.55)*bell(a,.194)
         lift=relief+socket
         z+=3.47*blend01((234.24-z)/19.24)
+        # Extend the lower third, keeping the eye sockets and the bones still.
+        drop=6.42
+        # Hold the approved jaw and cheek profile independent of the new eye.
+        oldU=(abs(a)-.505)/.208
+        oldR=math.hypot(oldU,(z-243.1-.58*oldU)/8.72)
+        w=blend01((oldR-1.36)/.60)
+        z-=w*(drop*blend01((240.2-z)/21.73)+1.02*bell(z-235.8,4.17)*bell(a,.18))
+        # Half width at each height, measured from the tip of the chin.
+        # Interpolating squared radii keeps a round tip and continuous tangents.
+        height=z-(218.47-drop)
+        guides=[(0,0,10.6),(1.55,4.14,2*4.14*1.84),
+                (6.4,12.36,2*12.36*1.55),(12,20.10,2*20.10*1.225),
+                (17,25.19,2*25.19*.8),(23,28.50,2*28.50*.333),
+                (31,30.53,2*30.53*.185),(39,31.84,2*31.84*.08),
+                (50,32.32,0)]
+        (za,ra,da),(zb,rb,db)=next(((p,q) for p,q in zip(guides,guides[1:]) if height<=q[0]),guides[-2:])
+        t=clamp01((height-za)/(zb-za))
+        r2=ra*ra+(rb*rb-ra*ra)*t*t*(3-2*t)+(zb-za)*t*(1-t)*((1-t)*da-t*db)
+        silhouette=math.sqrt(max(.18,r2))
+        contour=abs(sin(a))
+        side=blend01((contour-.712)/.288)
+        side+=(1.-side)*blend01((231-z)/9)*blend01(contour/.91)
+        rx+=w*blend01((268-z)/12)*side*(silhouette-rx)
         return V(((rx+lift)*sin(a),y+(ry+lift)*cos(a)+ridge+tip+alae+groove+
                   cheek+brow+lips+chin,z))
     def complexion(z,a):
-        # Very slight variation in the skin itself. No painted shadow,
-        # eye contour, lip stain or separate blush patches.
-        tint=.075*bell(z-232.7,6.69)*bell(abs(a)-.609,.427)
-        tint+=.042*bell(z-235.9,3.17)*bell(a,.154)
-        return mix((254,243,232),(250,179,169),tint)
+        # Rose across the upper cheeks falls off into the ivory base.
+        tint=.315*bell(z-235.7,4.7)*bell(abs(a)-.604,.322)
+        tint+=.16*bell(z-235.9,3.17)*bell(a,.154)
+        return mix((255,231,215),(255,118,123),tint)
     porcelain='FFFEFD'
     colors={}
     def vertex(a,z):
@@ -343,15 +367,15 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
         # Project to a feature ellipse then distribute the remaining rings
         # across the recess. Concentrate samples around the rounded eyelid.
         def loop(k,z,amount,r):
-            x=(k*step-ca)/(.208 if eye else .213)
+            x=(k*step-ca)/(eyeW if eye else .213)
             y=(z-cz)/(eyeH if eye else 2.81)
             size=math.hypot(x,y)
-            a=ca+(.208 if eye else .213)*r*x/size
+            a=ca+(eyeW if eye else .213)*r*x/size
             v=cz+(eyeH if eye else 2.81)*r*y/size
-            if eye:v+=.58*side*r*x/size
+            if eye:v=lid_z(side*r*x/size,r*y/size)
             else:v+=(bow(a)-cz)*.54
             return vertex(k*step+(a-k*step)*amount,z+(v-z)*amount)
-        layers=[(i/4,1.16 if eye else .982) for i in range(1,5)]
+        layers=[(i/4,1.148 if eye else .982) for i in range(1,5)]
         layers+=[(1,r) for r in ((1.11,1.06,1.02,.98,.94,.89,.83,.74,.63,.51,.39,.27,.14)
                  if eye else (.94,.84,.74,.65,.56,.47,.39,.31,.24,.17,.11,.052))]
         for amount,r in layers:
@@ -368,107 +392,126 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
             a=s*(.288+.421*u)
             z=255.31+2.37*sin(pi*u)**.88+.46*u
             points.append((*face_point(z,a,.19),.068+.533*sin(pi*u)**.76))
-        stroke('B29A8A',points,N=8,steps=2)
+        stroke('B29076',points,N=8,steps=2)
 
     # Ears have a curled ivory rim and a recessed warm pinna, swept back far beyond the jaw.
     for s in [-1,1]:
         def shell(t,v):
-            crest=234.8+1.7*sin(pi*t)+6.22*t
-            half=6.54*(1-t)**.69*(1+.57*sin(pi*t))
-            return V((s*(23.7+29.3*t**.77+4.96*sin(pi*t)+2.68*v*v*(1-t)),-.7-78*t,crest+v*half))
+            crest=238.1+2.7*sin(pi*t)+10.31*t
+            half=6.6*(1-t)**.82*(1+.57*sin(pi*t))
+            return V((s*(24.9+31.82*t**.86+1.9*sin(pi*t)+1.77*v*v*(1-t)),1.1-25*t,crest+v*half))
         for j in range(23):
             for k in range(13):
                 q=len(verts);verts.append(shell(j/22,k/6-1))
-                if k*j:face((q-14,q-13,q,q-1),'EFC1A1' if 2<k<10 and 1<j<18 else 'FFF1DA')
+                if k*j:face((q-14,q-13,q,q-1),'E49E92' if 2<k<10 and 1<j<18 else 'FFF1DA')
         for v in [-1,1]:
-            stroke(skin,[tuple(shell(t/10,v))+(2.06*(1-t/10)+.2,) for t in range(11)],N=9,steps=2)
-        thread('FFF4DC',[shell(t/10,-.45+.061*t) for t in range(10)],1.09)
+            stroke(skin,[tuple(shell(t/10,v))+(1.26*(1-t/10)+.11,) for t in range(11)],N=9,steps=2)
+        thread('FFF4DC',[shell(t/10,-.45+.061*t) for t in range(10)],.66)
         ovoid(skin,(s*25.92,-1.8,233.3),(2.36,5.81,3.71))
-    moon_hair(lathe,stroke,thread)
+    bell_hair(curve,stroke,kit)
     fit('BreezeHead',head_point)
     finish('BreezeHead',(0,5,215),'Lumen')
     paint_mesh('BreezeHead',colors)
     colors={}
     def orbit(s,u,v,depth):
-        a=s*(eyeA+eyeW*u)
-        return face_point(243.1+eyeH*v+.58*u,a,depth,False)
-    # Each eye is a closed, smooth ovoid. The exposed cap follows the
-    # cranial arc and the back pole sits well inside the socket.
-    spread=.739
+        return face_point(lid_z(u,v),s*(eyeA+eyeW*u),depth,False)
+    spread=.73
     def cornea(s,u,v,d=0):
-        return orbit(s,u,v,2.12+7*(math.sqrt(max(0,1-spread**2*(u*u+v*v)))-1)+d)
-    def iris_paint(u,v):
-        r=math.hypot((u+.027)/.922,(v-.028)/1.034)
-        # One broad chestnut gradient and a near-black pupil.
-        tone=mix((48,33,30),(108,71,49),blend01((.33-v)/1.31))
-        tone=mix(tone,(34,24,24),blend01((.76-r)/.235))
-        return mix(tone,(249,237,222),blend01((r-.97)/.066))
+        depth=1.58+5.8*(math.sqrt(max(0,1-spread**2*(u*u+v*v)))-1)
+        return orbit(s,u,v,depth+d)
+    def iris_paint(p,u,v):
+        x=(abs(p.x)-13.11)/5.66
+        y=(p.z-243.0)/6.62
+        r=math.hypot(x,y)
+        glass=blend01((.38-y)/1.18)
+        tone=mix((43,63,58),(238,221,111),glass)
+        tone=mix(tone,(255,240,151),.39*bell(r-.783,.138)*blend01((-y-.15)/.66))
+        tone=mix(tone,(255,234,145),.29*bell(r-.722,.195)*(.5+.5*cos(24*math.atan2(y,x)))*glass)
+        tone=mix(tone,(74,79,49),blend01((r-.772)/.162))
+        pupil=math.hypot(x/.537,(y-.064)/.653)
+        tone=mix(tone,(33,44,45),blend01((1.13-pupil)/.375))
+        tone=mix(tone,(126,178,195),.32*bell(y-.375,.247)*bell(x,.9))
+        white=mix((251,246,242),(190,172,172),.62*blend01((v-.09)/.72))
+        return mix(tone,white,blend01((r-.952)/.102))
     for s in (-1,1):
         shellCode='FFFEFC'
         pole=len(verts)
         verts.append(cornea(s,0,0))
-        colors[pole]=iris_paint(0,0)
+        colors[pole]=iris_paint(verts[-1],0,0)
         row=[]
         def shell_face(ids):
             face(ids if s==1 else ids[::-1],shellCode)
-        for i in range(1,37):
-            angle=i*.036 if i<=26 else .936+(pi-.936)*(i-26)/11
+        seg=80
+        for i in range(1,44):
+            angle=i*.024 if i<=38 else .912+(pi-.912)*(i-38)/6
             radius=sin(angle)/spread
             last=row;row=[]
-            for k in range(56):
-                a=k*tau/56;u=radius*cos(a);v=radius*sin(a)
+            for k in range(seg):
+                a=k*tau/seg;u=radius*cos(a);v=radius*sin(a)
                 row.append(len(verts))
-                colors[len(verts)]=iris_paint(u,v) if i<=26 else (250,232,218)
-                verts.append(orbit(s,u,v,2.12+7*(cos(angle)-1)))
-            for k in range(56):
+                point=orbit(s,u,v,1.58+5.8*(cos(angle)-1))
+                colors[len(verts)]=iris_paint(point,u,v) if i<=38 else (250,239,231)
+                verts.append(point)
+            for k in range(seg):
                 if not last:shell_face((pole,row[k],row[k-1]))
                 else:shell_face((last[k-1],last[k],row[k],row[k-1]))
-        rear=len(verts);verts.append(orbit(s,0,0,-11.88))
+        rear=len(verts);verts.append(orbit(s,0,0,-10.02))
         colors[rear]=(248,231,214)
-        for k in range(56):shell_face((row[k-1],row[k],rear))
-        # A slim, skin-coloured lid rolls over the edge of the globe.
-        def arc(u,r=1,up=1,d=.23):
-            v=up*math.sqrt(max(0,1-u*u))*r
-            a=s*(eyeA+eyeW*u*r)
-            return face_point(243.1+eyeH*v+.58*u*r,a,d)
-        def lining(code,radius,up,depth,width):
+        for k in range(seg):shell_face((row[k-1],row[k],rear))
+        def margin(t,r=1,up=1,d=.14):
+            u,v=-cos(t)*r,sin(t)*r*up
+            return face_point(lid_z(u,v),s*(eyeA+eyeW*u),d)
+        def line(code,begin,end,side,r,depth,radius,bias):
             points=[]
-            for j in range(25):
-                t=j*pi/24
-                p=arc(-cos(t),radius,up,depth)
-                points.append((*p,.047+width*sin(t)**.54))
-            stroke(code,points,N=8,steps=2)
-        lining('F9E9DA',1.025,1,.136,.372)
-        lining('FCEDDF',1.018,-1,.082,.177)
-        # A single glint conforms to the surface of the eye.
-        u,v,r=.306*s,.356,1.174
-        base=len(verts)
-        verts.append(cornea(s,u,v,.139))
-        for row in range(1,5):
-            for j in range(28):
-                f=row/4;t=tau*j/28
-                verts.append(cornea(s,u+r*f*cos(t)/6.81,v+r*f*sin(t)/7.86,.07+.069*(1-f*f)))
-                k=base+1+(row-1)*28+j
-                h=base+1+(row-1)*28+(j+1)%28
-                ids=(base,h,k) if row==1 else (k-28,h-28,h,k)
-                face(ids if s>0 else ids[::-1],'FFFFFC')
+            for j in range(29):
+                f=j/28
+                t=pi*(begin+(end-begin)*f)
+                p=margin(t,r,side,depth)
+                points.append((*p,.022+radius*sin(pi*f)**.64*(1+bias*(2*f-1))))
+            stroke(code,points,hint=(0,1,0),N=7,steps=1)
+        line('F7E8D9',0,1,1,1.048,.157,.393,.13)
+        line('FBEEDF',0,1,-1,1.018,.085,.221,.2)
+        line('E6D4C7',.238,.738,1,1.25,.043,.065,.08)
+        line('623C2F',.017,.988,1,.992,.522,.481,.56)
+        line('937F79',.612,.98,-1,.991,.217,.104,.37)
+        for t0,sweep,rise,width in [(.715,.114,.66,.182),(.793,.114,.26,.125)]:
+            p=margin(pi*t0,.992,1,.498)
+            q=p+V((s*1.39*sweep/.114,-.59,rise))
+            m=p.lerp(q,.52);m.z-=.14
+            stroke('633F33',[(*p,width),(*m,width*.68),(*q,.014)],hint=(0,1,0),N=7,steps=4)
+        # Two small window reflections fitted to the curvature of each cornea.
+        for u,v,r,c in [(-.185+.252*s,.34,.896,'FFFFFD'),(-.194-.295*s,-.52,.379,'FFF8F2')]:
+            base=len(verts)
+            verts.append(cornea(s,u,v,.121))
+            for row in range(1,5):
+                for j in range(28):
+                    f=row/4;t=tau*j/28
+                    verts.append(cornea(s,u+r*f*cos(t)/8.04,v+r*f*sin(t)/6.04,.065+.056*(1-f*f)))
+                    k=base+1+(row-1)*28+j
+                    h=base+1+(row-1)*28+(j+1)%28
+                    ids=(base,h,k) if row==1 else (k-28,h-28,h,k)
+                    face(ids if s>0 else ids[::-1],c)
     verts[:]=[head_point(p) for p in verts]
     finish('Gaze',head_point((0,35,243.1)),'BreezeHead')
     paint_mesh('Gaze',colors)
     for s in (-1,1):
         def lid(t):
-            return face_point(241.4+1.71*t*t+.55*t,s*(eyeA+.206*t),.34)
-        thread('977E70',[lid(i/10) for i in range(-10,11)],.332)
+            return face_point(241.4+.82*t*t+.12*t,s*(eyeA+eyeW*t),.34)
+        thread('645055',[lid(i/10) for i in range(-10,11)],.332)
     verts[:]=[head_point(p) for p in verts]
     finish('Lids',head_point((0,35,241.4)),'BreezeHead')
-    # Keep the moving mouth seam narrow. The lips are part of the skin.
-    points=[]
-    for j in range(21):
-        t=(j-10)/10
-        a=.145*t
-        p=face_point(bow(a),a,.182)
-        points.append((*p,.037+.156*(1-t*t)**.66))
-    stroke('997966',points,N=9,steps=2)
+    # Open, curved smile with a recessed coral centre and a fine upper edge.
+    def lip(t,v):
+        a=t*.167
+        u=math.sqrt(max(.0001,1-t*t))
+        return face_point(bow(a)+.95-.21*t*t+u*(v*2.68-.45),a,1.16+.28*u)
+    for j in range(33):
+        t=sin(pi*(j/32-.5))
+        for k in range(15):
+            v=k/7-1;ix=len(verts)
+            verts.append(lip(t,v))
+            if k*j:face((ix-16,ix-15,ix,ix-1),'A54F45' if v>.39 or abs(t)>.95 else 'EC8B7C' if v<.03 else 'D76B62')
+    kit[0]('8D4F41',[lip(sin(pi*(j/24-.5)),1) for j in range(25)],.185,1,6,True)
 
     verts[:]=[head_point(p) for p in verts]
     finish('Smile',head_point((0,38,226.56)),'BreezeHead')
@@ -477,118 +520,5 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
                            ('Palm',(34.84*s,1,107),'Elbow'+k),('Step',(10*s,-2,119),'Lumen'),
                            ('Calf',(10*s,1,64),'Step'+k),('Bare',(10*s,-2,7),'Calf'+k)]:
             FAE_PARTS[n+k]=(parent,V(p)*FAE_UNIT)
-        # The broad leading margin and finer branches all live on the
-        # curved wing surface, so veins never float off a moving membrane.
-        for upper in (True,False):
-            start=len(verts)
-            def wing(t,v):
-                u=sin(pi*t)
-                if upper:
-                    d=204*t
-                    h=43*t-8*sin(2*pi*t)*t+9*u+v*(30*u**.96+2*sin(tau*t))
-                else:
-                    d=181*t
-                    h=-57*t-4*u+7*sin(2*pi*t)*t+v*(23.5*u**.90+2.6*sin(tau*t))
-                return V((s*(11+t*4+u*(13-5*v*v)), -12-d,186+h))
-            sheet(wing,'77A9BC' if upper else '689FAE',36,10)
-            def vein(pts,r):
-                stroke('FFFFFD',[(*p,r*(.47 if j in (0,len(pts)-1) else 1)) for j,p in enumerate(pts)],N=5,steps=1)
-            def mid(t):return .18*sin(t*tau-.41)
-            for v in (-1,0,1):
-                vein([wing(j/32,v or mid(j/32)) for j in range(33)],.69 if v else .59)
-            for j in range(6):
-                for edge in (-1,1):
-                    t=.033+.127*j+.028*edge
-                    def fork(u):
-                        return wing(t+(.175+.016*edge+.03*cos(j*2))*u,mid(t)*(1-u**1.6)+edge*u**1.6)
-                    vein([fork(i/9) for i in range(10)],.29)
-                    vein([fork(.53),wing(t+.15,.52*edge),wing(t+.225,.68*edge),wing(t+.261,edge)],.19)
-            track_swing('Veil'+k,start,wing(0,0),wing(1,0))
+        bell_wing(k,s,sheet,stroke)
         finish('Veil'+k,(s*11,-12,186),'Lumen')
-
-
-def moon_hair(lathe,stroke,thread):
-    # Vary the depth and trailing angle of each lock. The middle layer sweeps
-    # round the nape while lifted ends float free of the cool shadow cap.
-    snow='FFFDF9';light='F9F9FB';silver='ECEBF0';blue='DADBE4'
-    lathe(blue,[(227,-12,9,10),(234,-11,23,22),(246,-8,31,30),(263,-5,34,38),
-        (277,-6,31.5,40),(289,-6,24,30),(297,-7,12,17),(300,-9,2,3)])
-    for s in (-1,1):
-        def lock(points,c,glow=True):
-            first=len(verts)
-            stroke(c,[(s*x,y,z,w,d) for x,y,z,w,d in points],N=10,steps=3)
-            if glow:
-                thread('FFFEFA',[(s*(x+w*.59),y,z+d*.72) for x,y,z,w,d in points[1:]],.32)
-            track_swing('BreezeHead',first,(s*points[0][0],*points[0][1:3]),(s*points[-1][0],*points[-1][1:3]))
-        # Lower fan, visible above the ears in profile.
-        for i in (0,2,3,5):
-            h=254+5.43*i; f=sin(i*4.2+.4*s)
-            lock([(13,23,h+6,2,2),(26,14,h+9,7.3,6.1),(33,-9,h+2,8.55,7.49),
-                  (29,-35,h-5+2*f,8.13,6.05),(24+i,-51-2*i,h-8+4*f,4.8,3.6),
-                  (20+6*f,-62-i*2.4,h-4+4*f,2,1.67),(17+8*f,-70-i*2.1,h+1+5*f,.035,.035)],
-                  [blue,light,silver,light,snow,silver][i])
-        # Locks turn inwards from the temples to avoid a straight rear part.
-        for i in (0,2,4):
-            x=3.8+5.29*i; h=232+4.7*sin(i*4.36)+4*i
-            lock([(x*.42,-20,283,4.1,5),(x*.86,-36,269,8.9,9.6),
-                  (x,-42.4,251+i*2.25,6.79,8),(x-2,-51,h+4,4.61,4.29),
-                  (x-5,-59-5.46*cos(i*3.7),h+1.51,2.95,2.6),(x-9,-65-3.7*sin(i),h+4,.025,.025)],
-                  [silver,light,blue,light,silver,snow][i])
-        for i in (0,2,4):
-            q=i*5.9;f=cos(3.84*i+.3*s)
-            lock([(1,27,280,2,3),(8+.55*q,19,293-.23*q,8.33,7.61),(10+.88*q,-8,294-.59*q,9.02,8.3),
-                  (7+q,-39,283-.58*q,8.14,6.79),(3+q,-56,282-.63*q+f*3.4,5.41,4.18),
-                  (q,-69+f*3,284-.44*q+f*4,2.33,2.04),(q-5,-78+f*4,291-.38*q+f*6,.023,.023)],
-                  [light,snow,silver,snow,light][i])
-        # Asymmetric side-part and pointed forelocks high above the eyes.
-        for i in (0,1,3):
-            shift=i*5.64
-            lock([(-s*3,8,291,3,3),(-s*4+shift*.56,24,292-.5*shift,6.16,6.86),
-                  (shift+1,36,285-.9*shift,6.14,6.39),
-                  (shift+7,40.4-6.1*i/3,275-.48*shift,4.25,4.91),
-                  (shift+11,40-9.4*i/3,266-.52*shift,1.45,1.96),
-                  (shift+16,37-13*i/3,261-.46*shift+2.95*s,.03,.03)],
-                  (silver,light,snow,light)[i],False)
-        for i in (0,2):
-            h=272+6*i
-            lock([(5,10,290,1.6,2),(21,25,h+4,5.79,6.77),(31.74,20,h-7,5.85,6.38),
-                  (35,12,h-16,4.85,4.9),(34,4,h-22,2.31,2.78),(29,-8,h-25,.03,.03)],(light,snow,silver)[i],False)
-        for j in (1,3):
-            h=294-j*4.9;first=len(verts)
-            thread('FFFDFC',[(s*4,19,h-1),(s*(9+j*4),-8,h+9),(s*(11+j*5),-36,h+2),
-                   (s*(9+j*6),-60,h-5),(s*(6+j*6),-78,h+2),(s*(4+j*6),-82,h+6)],.39)
-            track_swing('BreezeHead',first,(s*4,19,h-1),(s*(4+j*6),-82,h+9))
-    # Offset the occipital locks to break up the part at the back.
-    for j in (0,2,4,6):
-        first=len(verts)
-        x=(j-3)*6.39;h=270+5.46*sin(j*2.5);f=cos(2.6*j)
-        stroke([silver,snow,light][j%3],[(x*.56,-31,288,4,5),(x*.92,-48,h+7,7.75,6.8),
-              (x,-59,h-3,8.21,6.7),(x-4,-66,h-8+f*4,6.56,5.42),
-              (x-7,-71,h-6+f*5,3.45,3.02),(x-10,-80+4*f,h+2+f*4,.02,.02)],N=10)
-        track_swing('BreezeHead',first,(x*.56,-31,288),(x-10,-80+4*f,h+2+f*4))
-    first=len(verts)
-    h=298.46
-    stroke(snow,[(0,5,289,1.7),(-3,0,h,2.67),(2,-12,h+2.6,2.1),(7,-24,h+1.7,1.6),
-                 (7,-35,h+3,.91),(3,-40,h+2,.02)],N=9)
-    track_swing('BreezeHead',first,(0,5,289),(3,-40,h+7))
-
-    # Feathered side part. The longer lock curls across the central seam.
-    for i in (0,1,3):
-        h=i*3.6
-        first=len(verts)
-        pts=[(-11-h*.38,17,290-h*.55,2.6,3.7),(-12+h*.4,33,285+h*.48,5.1,4.2),
-             (-9+h*.83,40.4,277+h*.5,4.66,4.1),(-5+h*1.4,41.1,271+h*.48,3.45,3.24),
-             (1+h*1.46,39.2-h*.47,268+h*.36,1.68,2.4),(7+h*1.35,36-h*.65,268+h*.42,.04,.04)]
-        stroke([snow,light,silver,snow][i],pts,N=10,steps=4)
-        thread('FFFEFA',[(x,y+d*.96,z+.3) for x,y,z,w,d in pts],.23)
-        track_swing('BreezeHead',first,pts[0][:3],pts[-1][:3])
-    for s in (-1,1):
-        for j in (0,2,4):
-            first=len(verts);h=247+j*6.25
-            pts=[(s*24,18,h+17,1,2),(s*33.2,4,h+15,3.3,3.86),
-                 (s*36.3,-15,h+5,3.66,3.35),(s*(33.7-j),-32,h+3,2.86,2.68),
-                 (s*30,-46-2*j,h+3.5,1.41,1.83),(s*26,-57-j*1.3,h+8+j*.68,.04,.03)]
-            stroke([light,snow,snow,silver,snow][j],pts,N=9,steps=3)
-            thread('FFFFFC',[(x+s*w*.88,y,z+.74) for x,y,z,w,d in pts],.24)
-            track_swing('BreezeHead',first,pts[0][:3],pts[-1][:3])
-    assert len(swings['BreezeHead'])==48

@@ -55,9 +55,15 @@ blender -b --factory-startup --python-exit-code 1 --python Blender/generate.py
 
 ## 单独预览精灵
 
-游戏和展示模型共用 21 个关节，包含眼睛、闭眼时的眼睑和微笑三个独立控制点。Unity 从 `LumenSkin.bytes` 加载一体蒙皮和服饰。LumenIvory、LumenVeil 和 LumenFace 分别处理衣装与身体、透明叶翼和头部。面部用镜头左前上方的中性柔光，耳朵和发束保留原先的轮廓光。Opal 顶点色只保留轻微肤色差和虹膜渐变。导出到 Unity 的不透明头部用顶点 Alpha 区分面部皮肤（0）和其他部位（255）。在项目根目录运行 `blender -b Blender/Player/Petal.blend -P Blender/neutral_portraits.py -- Build/Portrait 1800` 可用白色面光源和中性灰背景渲染同帧的 0°、45° 和 90° 特写。编辑模式下选择 **Kongling → Player → Render Three Views** 可验证绑定、急停回摆、脚底漂移、起降缓冲、坐姿和动作变形，并在 `Build/Photos` 下生成正面、侧面、背面、面部、伸手、抱膝和滑翔七张正交截图，一张八帧侧面动作表，以及同帧的正面、42° 和 90° 三张头部特写。
+游戏和展示模型共用 21 个关节，包含眼睛、闭眼时的眼睑和微笑三个独立控制点。Unity 从 `LumenSkin.bytes` 加载一体蒙皮和服饰。LumenIvory、LumenVeil 和 LumenFace 分别处理衣装与身体、透明叶翼和头部。面部用镜头左前上方的中性柔光，耳朵和发束保留原先的轮廓光。Opal 顶点色只保留脸颊和鼻尖的红润、金绿色虹膜和瞳孔渐变。导出到 Unity 的不透明头部用顶点 Alpha 区分面部皮肤（0）和其他部位（255）。在项目根目录运行 `blender -b Blender/Player/Petal.blend -P Blender/neutral_portraits.py -- Build/Portrait 1800` 可用白色面光源和中性灰背景渲染同帧的 0°、45° 和 90° 特写。编辑模式下选择 **Kongling → Player → Render Three Views** 可验证绑定、急停回摆、脚底漂移、起降缓冲、坐姿和动作变形，并在 `Build/Photos` 下生成正面、侧面、背面、面部、伸手、抱膝和滑翔七张正交截图，一张八帧侧面动作表，以及同帧的正面、42° 和 90° 三张头部特写。
 
-`Blender/Player` 保存本版的 .blend 和 .glb。Unity 根据 `LumenMotion.bytes` 分别驱动 48 组头发、18 片肩衣、35 片裙摆和 4 片叶翼。起坐时在两套同拓扑裙摆之间连续变形，平时只绘制一层。风力与林中安静状态同步。每束使用两个受限的阻尼弹簧，根部固定，末端响应重力、转身、气流和运动惯性。每个玩家独立模拟，传送或长时间暂停后重置。Unity 根据原有输入和动作状态控制侧头、眨眼、微笑、迈步、伸手、飞行、游泳和抱膝时的闭眼休息。角色按包含发顶在内的四头身塑形。步态由实际位移驱动，支撑脚通过两段逆向运动学贴地。起步、伸手、起飞和起坐的过渡分别为 0.18、0.21、0.22 和 0.25 秒。起跳蓄力和落地屈膝只改变渲染姿势，上下翼各自延迟弯曲。GLB 含四秒悬浮循环，Blender 另在第 105 至 112 帧保留四个步态、伸手、起飞、滑翔和抱膝姿势。
+`Blender/Player` 保存本版的 .blend 和 .glb。Unity 根据 `LumenMotion.bytes` 分别驱动 60 组发束、2 片刺绣披肩、50 片裙摆和 4 片叶翼。起坐时在两套同拓扑裙摆之间连续变形，平时只绘制一层。风力与林中安静状态同步。每束使用两个受限的阻尼弹簧，根部固定，末端响应重力、转身、气流和运动惯性。每个玩家独立模拟，传送或长时间暂停后重置。Unity 根据原有输入和动作状态控制侧头、眨眼、微笑、迈步、伸手、飞行、游泳和抱膝时的闭眼休息。角色按包含发顶在内的四头身塑形。步态由实际位移驱动，支撑脚通过两段逆向运动学贴地。起步、伸手、起飞和起坐的过渡分别为 0.18、0.21、0.22 和 0.25 秒。起跳蓄力和落地屈膝只改变渲染姿势，上下翼各自延迟弯曲。GLB 含四秒悬浮循环，Blender 另在第 105 至 112 帧保留四个步态、伸手、起飞、滑翔和抱膝姿势。
+
+铃兰精灵的长发、侧辫、花饰、披肩、靴子、袖子和叶脉由 `Blender/bells.py` 生成。袖子与短靴共用手臂和腿的骨骼。展示图用以下命令生成，最后一个参数也可改成 `face`、`body`、`back`、`walk`、`reach`、`fly` 或 `rest`。树枝、萤火虫、指尖姿势和搭在膝上的裙摆只在展示时生成，不写回模型或 Unity 场景。
+
+```sh
+blender -b Blender/Player/Petal.blend --python-exit-code 1 --python Blender/bell_portrait.py -- Build/Bells 1800 forest
+```
 
 在工程根目录运行以下命令，在 Build/Lumen 生成角色文件和展示图。打开 Petal.blend 并按空格，可查看从悬停到贴地滑行再减速的四秒循环。第二条命令将这个循环导出到 Petal.glb。
 

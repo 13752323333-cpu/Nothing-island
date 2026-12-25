@@ -62,7 +62,37 @@ for anim in asset['animations']:
         sampler['interpolation']='LINEAR'
         merged['samplers'].append(sampler)
 asset['animations']=[merged]
+# Use normalized bytes for rigid joint weights. Keep the original float
+# accessors for every blended joint so no deformation data is rounded.
+payload=data[28+size:]
+views=asset['bufferViews']
+accessors=asset['accessors']
+rigid={}
+for mesh in asset['meshes']:
+    for primitive in mesh['primitives']:
+        slot=primitive['attributes'].get('WEIGHTS_0')
+        if slot is None:continue
+        a=accessors[slot]
+        if a['componentType']!=5126 or a['type']!='VEC4':continue
+        index=a['bufferView'];v=views[index]
+        if 'byteStride' in v or a.get('byteOffset',0) or 'sparse' in a:continue
+        if v['byteLength']!=a['count']*16:continue
+        if sum(x.get('bufferView')==index for x in accessors)!=1:continue
+        offset=v.get('byteOffset',0)
+        values=struct.unpack_from('<%df'%(4*a['count']),payload,offset)
+        if all(x in (0.,1.) for x in values):
+            rigid[index]=bytes(255 if x else 0 for x in values)
+            a.update(componentType=5121,normalized=True)
+binary=bytearray()
+for i,v in enumerate(views):
+    binary.extend(bytes(-len(binary)%4))
+    start=v.get('byteOffset',0)
+    block=rigid.get(i,payload[start:start+v['byteLength']])
+    v.update(byteOffset=len(binary),byteLength=len(block))
+    binary.extend(block)
+binary.extend(bytes(-len(binary)%4))
+asset['buffers'][0]['byteLength']=len(binary)
 header=json.dumps(asset,ensure_ascii=True,separators=(',',':')).encode()
 header+=b' '*(-len(header)%4)
-chunks=struct.pack('<I4s',len(header),b'JSON')+header+data[20+size:]
+chunks=struct.pack('<I4s',len(header),b'JSON')+header+struct.pack('<I4s',len(binary),b'BIN\0')+binary
 out.write_bytes(struct.pack('<4sII',b'glTF',2,12+len(chunks))+chunks)
