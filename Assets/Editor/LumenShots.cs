@@ -7,12 +7,46 @@ using UnityEngine.SceneManagement;
 
 // Character-only review, with no scene changes, player save or scene lighting.
 public static class LumenShots {
+    // Camera.Render can reuse the first skinning pass when an editor command
+    // renders several poses within one frame. Sample the bones explicitly.
+    internal sealed class PosePreview : IDisposable {
+        readonly SkinnedMeshRenderer[] skins;
+        readonly MeshFilter[] displays;
+        public PosePreview(Transform player){
+            skins=player.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            displays=new MeshFilter[skins.Length];
+            for(int i=0;i<skins.Length;i++){
+                var source=skins[i];
+                var obj=new GameObject("Pose preview");
+                obj.transform.SetParent(source.transform,false);
+                displays[i]=obj.AddComponent<MeshFilter>();
+                displays[i].sharedMesh=new Mesh();
+                obj.AddComponent<MeshRenderer>().sharedMaterial=source.sharedMaterial;
+                source.enabled=false;
+            }
+        }
+        public void Sample(){
+            for(int i=0;i<skins.Length;i++){
+                if(!skins[i].gameObject.activeInHierarchy)continue;
+                skins[i].BakeMesh(displays[i].sharedMesh);
+            }
+        }
+        public void Dispose(){
+            for(int i=0;i<skins.Length;i++){
+                skins[i].enabled=true;
+                UnityEngine.Object.DestroyImmediate(displays[i].sharedMesh);
+                UnityEngine.Object.DestroyImmediate(displays[i].gameObject);
+            }
+        }
+    }
+
+
     // Exercise both wardrobe variants, acceleration, turns, braking and a warp.
     public static void VerifyMotion(Spirit hero){
         var all=hero.root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
         var baked=new Mesh();
         try {
-            foreach(string group in new[]{"BreezeHead","Lumen","Petals","Folded"}){
+            foreach(string group in new[]{"BreezeHead","Lumen","Petals","Folded","VeilL","VeilR"}){
                 var r=Array.Find(all,o=>o.sharedMesh.name==group);
                 if(!r||r.bones.Length<3)throw new InvalidDataException("Missing motion: "+group);
                 int pose=group=="Folded"?2:0;
@@ -77,12 +111,17 @@ public static class LumenShots {
             var hero=new Spirit(model);
             VerifyMotion(hero);
             var skin=Array.Find(hero.root.GetComponentsInChildren<SkinnedMeshRenderer>(),o=>o.sharedMesh.name=="Skin");
-            if(!skin || skin.bones.Length!=18)throw new InvalidDataException("Player rig missing");
+            if(!skin || skin.bones.Length!=21)throw new InvalidDataException("Player rig missing");
+            var gaze=Array.Find(skin.bones,b=>b.name=="Gaze");
+            if(!gaze)throw new InvalidDataException("Eyelid pivot missing");
+            hero.Put(Vector3.zero,0,0,0,2.53f,0);
+            if(gaze.localScale.y>.08f)throw new InvalidDataException("Blink missing");
             baked=new Mesh();
             for(int i=0;i<8;i++){
                 int mode=i==4?3:i==7?2:i>4?1:0;
                 hero.Put(mode==1?Vector3.up:Vector3.zero,0,i==3||i==6?12:0,mode,.31f*i,0);
                 skin.BakeMesh(baked);
+                if(gaze.localScale.y<.99f && mode!=2)throw new InvalidDataException("Eye failed to reopen");
                 if(float.IsNaN(baked.bounds.size.sqrMagnitude) || baked.bounds.size.magnitude>4)
                     throw new InvalidDataException("Invalid deformation "+i);
             }
@@ -95,17 +134,54 @@ public static class LumenShots {
             cam.targetTexture=rt;
             picture=new Texture2D(1800,1800,TextureFormat.RGB24,false);
             Directory.CreateDirectory(dir);
-            void Shot(string view,Vector3 side,float z){
-                var center=new Vector3(0,.964f,z);
+            using var preview=new PosePreview(hero.root);
+            void Shot(string view,Vector3 side,float z,float elevation=.962f,float radius=1.13f){
+                cam.orthographicSize=radius;
+                var center=new Vector3(0,elevation,z);
                 cam.transform.SetPositionAndRotation(center+side*6,Quaternion.LookRotation(-side));
-                cam.Render();RenderTexture.active=rt;
+                preview.Sample();cam.Render();RenderTexture.active=rt;
                 picture.ReadPixels(new Rect(0,0,1800,1800),0,0);picture.Apply();
                 File.WriteAllBytes(Path.Combine(dir,"Lumen-"+view+".png"),picture.EncodeToPNG());
             }
             Shot("Front",Vector3.forward,0);
-            Shot("Side",Vector3.right,-.269f);
+            Shot("Side",Vector3.right,-.446f);
             Shot("Back",Vector3.back,0);
-            cam.targetTexture=null;
+            Shot("Pearl",new Vector3(.48f,0,1).normalized,.05f,1.55f,.42f);
+            hero.Put(Vector3.zero,0,0,3,.45f,0);
+            Shot("Reach",new Vector3(-.59f,0,1).normalized,-.04f,.96f,1.28f);
+            hero.Put(Vector3.zero,0,0,2,3.4f,0);
+            Shot("Rest",new Vector3(1,.16f,.71f).normalized,-.24f,.61f,1.08f);
+            hero.Put(Vector3.up,0,12,1,.44f,0);
+            Shot("Glide",new Vector3(.86f,.27f,.52f).normalized,0,1.81f,1.4f);
+            // Reproduce the profile contact sheet from the actual runtime rig.
+            // A separate square target keeps the same scale on all eight poses.
+            var tile=RenderTexture.GetTemporary(512,512,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
+            var sheet=new Texture2D(2048,1024,TextureFormat.RGB24,false);
+            try{
+                cam.targetTexture=tile;cam.orthographicSize=1.175f;
+                float[] times={0,.16676f,.3335f,.5003f,.52f,.71f,.31f,3.61f};
+                for(int i=0;i<8;i++){
+                    int state=i<4?0:i==4?3:i==7?2:1;
+                    float t=times[i];
+                    Vector3 origin=state==1?Vector3.up:Vector3.zero;
+                    // Settle the same state before sampling, and carry through
+                    // the four successive phases of the ground stride.
+                    int warm=i>0&&i<4?0:20;
+                    for(int n=warm;n>=0;n--)
+                        hero.Put(origin,0,i<4?4.3f:i==6?12:0,state,t-n/60f,0);
+                    var target=origin+new Vector3(0,i==6?.81f:.93f,i==4?-.25f:i==6?0:i==7?-.25f:-.38f);
+                    cam.transform.SetPositionAndRotation(target+Vector3.right*6,Quaternion.LookRotation(Vector3.left));
+                    preview.Sample();cam.Render();RenderTexture.active=tile;
+                    sheet.ReadPixels(new Rect(0,0,512,512),512*(i%4),512*(1-i/4),false);
+                }
+                sheet.Apply(false);
+                File.WriteAllBytes(Path.Combine(dir,"Lumen-Eight.png"),sheet.EncodeToPNG());
+            }finally{
+                cam.targetTexture=null;RenderTexture.active=oldTarget;
+                RenderTexture.ReleaseTemporary(tile);UnityEngine.Object.DestroyImmediate(sheet);
+            }
+
+
             Debug.Log("Lumen verified. "+dir);
         }finally{
             ShaderUtil.allowAsyncCompilation=async;

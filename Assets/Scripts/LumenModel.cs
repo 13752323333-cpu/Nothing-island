@@ -32,7 +32,9 @@ public sealed class LumenModel {
     LumenModel(BinaryReader r){
         if(Encoding.ASCII.GetString(r.ReadBytes(4))!="LUM2")throw new InvalidDataException("Unknown Lumen model");
         int count=r.ReadInt32(),pieces=r.ReadInt32();
-        if(count!=18 || pieces!=7)throw new InvalidDataException("Lumen joint or surface count");
+        // The pearl rig adds separate eye and mouth controls.
+        // Older archives remain readable during an asset refresh.
+        if(!((count==18 && pieces==7) || ((count==20 && pieces==13) || (count==21 && pieces==10))))throw new InvalidDataException("Lumen joint or surface count");
         names=new string[count];parents=new int[count];offsets=new Vector3[count];
         var bind=new Matrix4x4[count];
         for(int i=0;i<count;i++){
@@ -67,8 +69,22 @@ public sealed class LumenModel {
             parts[i]=mesh;
         }
         if(r.BaseStream.Position!=r.BaseStream.Length)throw new InvalidDataException("Unexpected Lumen data");
+        if(pieces==10){
+            var open=Array.Find(parts,m=>m.name=="Petals");
+            var closed=Array.Find(parts,m=>m.name=="Folded");
+            if(!open || !closed || open.vertexCount!=closed.vertexCount)
+                throw new InvalidDataException("Skirt topology");
+            // Both poses are exported in matching vertex order. Only one
+            // skirt renders at a time, including while folding the knees.
+            var delta=closed.vertices;var normals=closed.normals;
+            var a=open.vertices;var b=open.normals;
+            for(int j=0;j<delta.Length;j++){delta[j]-=a[j];normals[j]-=b[j];}
+            open.AddBlendShapeFrame("Gather",100,delta,normals,null);
+            for(int j=0;j<delta.Length;j++){delta[j]=-delta[j];normals[j]=-normals[j];}
+            closed.AddBlendShapeFrame("Spread",100,delta,normals,null);
+        }
         dynamics=new LumenMotion.Library(parts);
-        foreach(var part in parts)if(part.name.StartsWith("Veil",StringComparison.Ordinal))part.UploadMeshData(true);
+        foreach(var part in parts)if(part.name.StartsWith("Veil",StringComparison.Ordinal) && !dynamics.TryGet(part.name,out _))part.UploadMeshData(true);
         ivory=Paint("LumenIvory","Pearl");
         veil=Paint("LumenVeil","Gossamer");
     }

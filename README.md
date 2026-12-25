@@ -55,9 +55,9 @@ blender -b --factory-startup --python-exit-code 1 --python Blender/generate.py
 
 ## 单独预览精灵
 
-游戏和展示模型共用 18 个关节。Unity 从 `LumenSkin.bytes` 加载一体蒙皮和服饰。LumenIvory 与 LumenVeil 两张 Shader Graph 同时支持 URP 和内置管线。角色使用无镜面反射的双层明暗，场景仍使用内置管线。编辑模式下选择 **Kongling → Player → Render Three Views** 可验证绑定、急停回摆、坐姿和动作变形，并在 `Build/Photos` 下生成三张正交截图。
+游戏和展示模型共用 21 个关节，包含眼睛、闭眼睫线和微笑三个独立控制点。Unity 从 `LumenSkin.bytes` 加载一体蒙皮和服饰。LumenIvory 与 LumenVeil 两张 Shader Graph 同时支持 URP 和内置管线。角色使用无镜面反射的双层明暗，场景仍使用内置管线。编辑模式下选择 **Kongling → Player → Render Three Views** 可验证绑定、急停回摆、坐姿和动作变形，并在 `Build/Photos` 下生成正面、侧面、背面、面部、伸手、抱膝和滑翔七张正交截图，以及一张八帧侧面动作表。
 
-`Blender/Player` 保存本版的 .blend 和 .glb。Unity 根据 `LumenMotion.bytes` 分别驱动 66 束头发、17 片上衣和 32 片裙摆。坐下时替换为 32 片收拢裙摆。每束使用两个受限的阻尼弹簧，根部固定，末端响应重力、转身、气流和运动惯性。每个玩家独立模拟，传送或长时间暂停后重置。Blender 和 GLB 的预览动画只展示基础悬浮动作。
+`Blender/Player` 保存本版的 .blend 和 .glb。Unity 根据 `LumenMotion.bytes` 分别驱动 80 组头发、18 片肩衣、35 片裙摆和 4 片叶翼。起坐时在两套同拓扑裙摆之间连续变形，平时只绘制一层。风力与林中安静状态同步。每束使用两个受限的阻尼弹簧，根部固定，末端响应重力、转身、气流和运动惯性。每个玩家独立模拟，传送或长时间暂停后重置。Unity 根据原有输入和动作状态控制侧头、眨眼、微笑、迈步、伸手、飞行、游泳和抱膝时的闭眼休息。GLB 含四秒悬浮循环，Blender 另在第 105 至 112 帧保留四个步态、伸手、起飞、滑翔和抱膝姿势。
 
 在工程根目录运行以下命令，在 Build/Lumen 生成角色文件和展示图。打开 Petal.blend 并按空格，可查看从悬停到贴地滑行再减速的四秒循环。第二条命令将这个循环导出到 Petal.glb。
 
@@ -104,7 +104,7 @@ python Preview/build.py
 ## 工程结构
 
 - `Blender/create.py` 构造基础网格、建筑和植被，并导出带顶点颜色的网格。
-- `Blender/faerie.py` 创建白发精灵、面部细节、花瓣裙和透明叶翼。
+- `Blender/faerie.py` 提供基础曲面工具与群岛的简化角色。`Blender/petal.py` 创建游戏主角、花瓣裙和透明叶翼，`Blender/petal_rig.py` 处理蒙皮、骨骼和动态分组。
 - `Blender/portrait.py` 生成独立角色及 4 秒贴地飞行循环。第 105 至 112 帧另存八个展示姿势。`Blender/interchange.py` 导出带循环动画的 GLB。
 - `Blender/woodland.py` 创建林下小动物、古树和菌丛。
 - `Blender/brook.py` 创建树根桥、藤蔓、水面、睡莲和瀑布。

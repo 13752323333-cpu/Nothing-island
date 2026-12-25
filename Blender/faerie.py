@@ -43,8 +43,7 @@ def make_faerie(studio=False):
     def lathe(c,sections,N=32):
         loft(c,[(0,y,z,rx,ry) for z,y,rx,ry in curve(sections,4)],N)
     if studio:
-        make_skin(stroke,lathe,ovoid)
-        couture(finish,lathe,thread,ovoid,stroke)
+        return aster(finish,curve,stroke,thread,ovoid,lathe)
     else:
         # Waist, soft bodice, neck.
         lathe(skin,[(176,2,9,10),(192,3,13,11),(203,4,8.6,9),(214,6,8,9),(229,7,11,12)])
@@ -156,97 +155,88 @@ def make_faerie(studio=False):
             stroke(skin,[tuple(shell(t/10,v))+(2.06*(1-t/10)+.2,) for t in range(11)],N=9,steps=2)
         thread('FFF4DC',[shell(t/10,-.45+.061*t) for t in range(10)],1.09)
         ovoid(skin,(s*29.3,-1.3,232.9),(3.21,6.21,4.91))
-    if studio:
-        moon_hair(lathe,stroke,thread)
-    else:
-        # Wind-combed cap, carved locks and thin separated wisps.
-        capStart=len(verts)
-        lathe('E8E1E2',[(228,-8,15,12),(236,-10,26,19),(246,-9,28,25),(260,-5,31,33),(274,-5,27,39),(287,-5,21,31),(294,-7,12,15),(295,-7,1,2)])
-        for s in (-1,1):
-            for i in range(11):
-                h=250+3.82*i
-                w=29-1.13*i
-                tip=h-8.67+3.8*sin(i*1.987)
-                p=[(s*(w*.43),31-i*1.24,h+5.5,3.4,3.2),
-                   (s*(w+1.22),14-i*.8,h+6.2,8.9,7.1),
-                   (s*(w+5.9),-10,h-1.41+3*sin(1.9*i),8.3,6.89),
-                   (s*(w+1.6),-38-i*.81,h-8.5+3*sin(1.94*i),6.9,5.1),
-                   (s*(w-6.88),-51-i*.6,h-9.4+3*cos(2.7*i),3.41,2.81),
-                   (s*(w-11),-62-5.21*sin(i*1.97),tip+3.4,.07,.07)]
-                stroke([silk,'FCFAFA','F1EFF2','FFFFFA'][i%4],p,N=12,steps=4)
-            for i in range(5):
-                h=235+3.28*i
-                stroke([shade,frost,'F4F2F2'][i%3],[(s*14,-4,h+19,6),(s*22,-18,h+4,5.9),
-                    (s*20,-39,h-2,3.61),(s*15,-53-4*sin(i*2.1),h+2,.13)])
-            for i in range(4):
-                x=(i-1.68)*6
-                stroke(frost,[(s*4,1,281,9),(s*(7+x*.37),24,288+1.37*i,7.5),(s*(12+x*.66),38,279+i,5.8),
-                              (s*(14+x*.61),42,270,2.7),(s*(15+x*.48),39.7,258.1+i*1.45,.1)],N=12)
-            stroke(silk,[(s*17,28,281,5.8),(s*23,25,268,7.2),(s*30,16,255,4.88),(s*31,11,241,.15)])
-            for i in range(8):
-                start=268+i*2.2
-                stroke([glint,'F8F6F7',frost][i%3],[(s*17,30,start+2,1.5),(s*(31-.64*i),14,start+1,4.73),
-                    (s*(34-.72*i),-8,start-6,5.3),(s*(30-.74*i),-31,start-16+1.72*sin(i),4.84),
-                    (s*24,-47-1.77*i,start-19,2.39),(s*16,-57-6.9*sin(i*2),start-16+5*cos(i*1.72),.11)],N=11)
-            for i in range(3):
-                h=269+i*5
-                thread(frost,[(s*3,26,h+7),(s*12,39,h+11),(s*17,44.9,h+7),(s*21,47,h-3),(s*22,44,h-7)],.48)
-        for j in range(6):
-            stroke(glint,[((j-2)*3,19,287,2),((j-2)*4,4,295+j,2.73),((j-2)*5,-21,292+j,2.6),
-                          ((j-2)*4,-41-j*4,291+2*sin(j),1.8),((j-2)*5,-54-j*3.6,293+7*sin(j*1.84),.05)])
-        # Taper the back of the crown into a rounded silhouette with wind-lifted ends.
-        for j in range(capStart,len(verts)):
-            x,y,z=verts[j]
-            b=min(1,max(0,-y/63))
-            r=(z-263)/34
-            verts[j]=(x*(1-.071*b),y+b*(14.84*r*r+1.79*cos(z*.46)),z-5.65*b*b+3.5*math.sin(.062*y+.065*z)*b)
-        for s in (-1,1):
-            for j in range(8):
-                h=247+j*5.19
-                x=36-.38*j
-                stroke([frost,'F2EEF0','FFFAF4',glint][j%4],[(s*(x-12),23,h+4,1.5,2.13),
-                    (s*(x-.81),11,h+3,3.15,4.97),(s*(x+2),-8,h-3+2.56*cos(j),3.43,4.82),
-                    (s*(x-1.78),-25,h-10+2.66*sin(j),3.17,3.73),
-                    (s*(x-5),-41.8-j,h-13+2.3*cos(j),1.3,1.52),(s*(x-7),-51-5.34*cos(j),h-9+2.14*sin(j),.09,.07)],N=11)
-            for j in range(5):
-                h=263+6.19*j
-                thread(glint,[(s*17,28,h+5),(s*34,8,h+4),(s*38,-10,h-5),(s*33,-32,h-15),(s*27,-55,h-12)],.57)
+    # Wind-combed cap, carved locks and thin separated wisps.
+    capStart=len(verts)
+    lathe('E8E1E2',[(228,-8,15,12),(236,-10,26,19),(246,-9,28,25),(260,-5,31,33),(274,-5,27,39),(287,-5,21,31),(294,-7,12,15),(295,-7,1,2)])
+    for s in (-1,1):
+        for i in range(11):
+            h=250+3.82*i
+            w=29-1.13*i
+            tip=h-8.67+3.8*sin(i*1.987)
+            p=[(s*(w*.43),31-i*1.24,h+5.5,3.4,3.2),
+               (s*(w+1.22),14-i*.8,h+6.2,8.9,7.1),
+               (s*(w+5.9),-10,h-1.41+3*sin(1.9*i),8.3,6.89),
+               (s*(w+1.6),-38-i*.81,h-8.5+3*sin(1.94*i),6.9,5.1),
+               (s*(w-6.88),-51-i*.6,h-9.4+3*cos(2.7*i),3.41,2.81),
+               (s*(w-11),-62-5.21*sin(i*1.97),tip+3.4,.07,.07)]
+            stroke([silk,'FCFAFA','F1EFF2','FFFFFA'][i%4],p,N=12,steps=4)
+        for i in range(5):
+            h=235+3.28*i
+            stroke([shade,frost,'F4F2F2'][i%3],[(s*14,-4,h+19,6),(s*22,-18,h+4,5.9),
+                (s*20,-39,h-2,3.61),(s*15,-53-4*sin(i*2.1),h+2,.13)])
+        for i in range(4):
+            x=(i-1.68)*6
+            stroke(frost,[(s*4,1,281,9),(s*(7+x*.37),24,288+1.37*i,7.5),(s*(12+x*.66),38,279+i,5.8),
+                          (s*(14+x*.61),42,270,2.7),(s*(15+x*.48),39.7,258.1+i*1.45,.1)],N=12)
+        stroke(silk,[(s*17,28,281,5.8),(s*23,25,268,7.2),(s*30,16,255,4.88),(s*31,11,241,.15)])
+        for i in range(8):
+            start=268+i*2.2
+            stroke([glint,'F8F6F7',frost][i%3],[(s*17,30,start+2,1.5),(s*(31-.64*i),14,start+1,4.73),
+                (s*(34-.72*i),-8,start-6,5.3),(s*(30-.74*i),-31,start-16+1.72*sin(i),4.84),
+                (s*24,-47-1.77*i,start-19,2.39),(s*16,-57-6.9*sin(i*2),start-16+5*cos(i*1.72),.11)],N=11)
+        for i in range(3):
+            h=269+i*5
+            thread(frost,[(s*3,26,h+7),(s*12,39,h+11),(s*17,44.9,h+7),(s*21,47,h-3),(s*22,44,h-7)],.48)
+    for j in range(6):
+        stroke(glint,[((j-2)*3,19,287,2),((j-2)*4,4,295+j,2.73),((j-2)*5,-21,292+j,2.6),
+                      ((j-2)*4,-41-j*4,291+2*sin(j),1.8),((j-2)*5,-54-j*3.6,293+7*sin(j*1.84),.05)])
+    # Taper the back of the crown into a rounded silhouette with wind-lifted ends.
+    for j in range(capStart,len(verts)):
+        x,y,z=verts[j]
+        b=min(1,max(0,-y/63))
+        r=(z-263)/34
+        verts[j]=(x*(1-.071*b),y+b*(14.84*r*r+1.79*cos(z*.46)),z-5.65*b*b+3.5*math.sin(.062*y+.065*z)*b)
+    for s in (-1,1):
+        for j in range(8):
+            h=247+j*5.19
+            x=36-.38*j
+            stroke([frost,'F2EEF0','FFFAF4',glint][j%4],[(s*(x-12),23,h+4,1.5,2.13),
+                (s*(x-.81),11,h+3,3.15,4.97),(s*(x+2),-8,h-3+2.56*cos(j),3.43,4.82),
+                (s*(x-1.78),-25,h-10+2.66*sin(j),3.17,3.73),
+                (s*(x-5),-41.8-j,h-13+2.3*cos(j),1.3,1.52),(s*(x-7),-51-5.34*cos(j),h-9+2.14*sin(j),.09,.07)],N=11)
+        for j in range(5):
+            h=263+6.19*j
+            thread(glint,[(s*17,28,h+5),(s*34,8,h+4),(s*38,-10,h-5),(s*33,-32,h-15),(s*27,-55,h-12)],.57)
     for j in range(headBase,len(verts)):
         x,y,z=verts[j];verts[j]=(x,y,z-6.4)
     finish('BreezeHead',(0,5,215),'Lumen')
     # Articulation is split at natural pivots so the same meshes work in Blender and Unity.
     for s,k in [(-1,'L'),(1,'R')]:
-        if studio:
-            for n,p,parent in [('Sleeve',(21*s,1,188),'Lumen'),('Elbow',(28.82*s,0,148),'Sleeve'+k),
-                               ('Palm',(34.84*s,1,107),'Elbow'+k),('Step',(10*s,-2,119),'Lumen'),
-                               ('Calf',(10*s,1,64),'Step'+k),('Bare',(10*s,-2,7),'Calf'+k)]:
-                FAE_PARTS[n+k]=(parent,V(p)*U)
-        else:
-            def arm(c,p):stroke(c,[(x*s,y,z,r,t) for x,y,z,r,t in p],N=16,steps=4)
-            arm(skin,[(18,1,195,2,2),(20,1,192,6.4,7.5),(21,1,186,7.6,8.54),(22,0,174,6.89,7.52),
-                      (23,-1,156,5.3,6.35),(23,0,148,5.5,5.84),(23,0,145,3.2,3.5)])
-            finish('Sleeve'+k,(s*20,1,188),'Lumen')
-            arm(skin,[(23,0,153,2.3,2.75),(23,0,149,5.63,6.2),(23,0,139,6.97,6.8),(24,.5,127,5.81,5.36),
-                      (24,1,113,4.36,4.13),(24,1,109,3.49,3.84),(24,1,107,1.81,2.63)])
-            finish('Elbow'+k,(s*23,0,149),'Sleeve'+k)
-            arm(skin,[(24,1,112,3.65,3.75),(24,1,108,3.34,3.95),(24,2.2,101,2.96,5.4),(24,2.5,96,2.51,4.92)])
-            for digit in range(4):
-                y=6.5-digit*2.62
-                z=85.23+[.91,0,1.5,4.91][digit]
-                stroke(skin,[(24*s,y,99,1.5),(24*s,y,95,1.21),(23.47*s,y+(1.5-digit)*.94,z+2,1.01),
-                             (22.8*s,y+(1.5-digit)*1.29,z,.27)],N=8)
-            stroke(skin,[(24*s,5.11,104,1.92),(23.2*s,8.3,100,1.77),(22.8*s,11.4,96,1.29),(22*s,12.7,94,.31)])
-            finish('Palm'+k,(s*24,1,110),'Elbow'+k)
-            legX=s*10
-            def leg(p):stroke(skin,[(legX,y,z,r,t) for y,z,r,t in p],N=20)
-            leg([(-2,131,3,4),(-2,122,12.1,14.16),(-2,105,12.07,13.5),(-.4,86,10.49,11.5),(.78,71,8.15,8.44),(1,65,8.11,8.7),(1,60,3,4)])
-            finish('Step'+k,(legX,-2,119),'Lumen')
-            leg([(1,72,4,4),(1,66,8.28,8.55),(-.3,57,8.06,8.58),(-2.18,48,8.48,9.31),(-2.8,39,7.24,8.3),(-2,24,5.13,5.7),(-2,12,5.05,5.47),(-2,8,3.42,4.45)])
-            finish('Calf'+k,(legX,1,66),'Step'+k)
-            stroke(skin,[(legX,-9,5.36,2.2,3.3),(legX,-6,6.32,6.17,6.19),(legX,-.51,7.83,6.4,7.87),
-                         (legX,7,5.65,6.16,4.84),(legX,14,4.43,7.84,4.3),(legX,20,3.22,7.31,3.16),(legX,24,3,3.79,2.72)],N=20)
-            for i in range(5):ovoid(skin,(legX+s*(2.69*i-5),23.1-.94*i,2.59),(1.97-.16*i,5.67-.49*i,2.1-.16*i),10)
-            finish('Bare'+k,(legX,-2,12),'Calf'+k)
+        def arm(c,p):stroke(c,[(x*s,y,z,r,t) for x,y,z,r,t in p],N=16,steps=4)
+        arm(skin,[(18,1,195,2,2),(20,1,192,6.4,7.5),(21,1,186,7.6,8.54),(22,0,174,6.89,7.52),
+                  (23,-1,156,5.3,6.35),(23,0,148,5.5,5.84),(23,0,145,3.2,3.5)])
+        finish('Sleeve'+k,(s*20,1,188),'Lumen')
+        arm(skin,[(23,0,153,2.3,2.75),(23,0,149,5.63,6.2),(23,0,139,6.97,6.8),(24,.5,127,5.81,5.36),
+                  (24,1,113,4.36,4.13),(24,1,109,3.49,3.84),(24,1,107,1.81,2.63)])
+        finish('Elbow'+k,(s*23,0,149),'Sleeve'+k)
+        arm(skin,[(24,1,112,3.65,3.75),(24,1,108,3.34,3.95),(24,2.2,101,2.96,5.4),(24,2.5,96,2.51,4.92)])
+        for digit in range(4):
+            y=6.5-digit*2.62
+            z=85.23+[.91,0,1.5,4.91][digit]
+            stroke(skin,[(24*s,y,99,1.5),(24*s,y,95,1.21),(23.47*s,y+(1.5-digit)*.94,z+2,1.01),
+                         (22.8*s,y+(1.5-digit)*1.29,z,.27)],N=8)
+        stroke(skin,[(24*s,5.11,104,1.92),(23.2*s,8.3,100,1.77),(22.8*s,11.4,96,1.29),(22*s,12.7,94,.31)])
+        finish('Palm'+k,(s*24,1,110),'Elbow'+k)
+        legX=s*10
+        def leg(p):stroke(skin,[(legX,y,z,r,t) for y,z,r,t in p],N=20)
+        leg([(-2,131,3,4),(-2,122,12.1,14.16),(-2,105,12.07,13.5),(-.4,86,10.49,11.5),(.78,71,8.15,8.44),(1,65,8.11,8.7),(1,60,3,4)])
+        finish('Step'+k,(legX,-2,119),'Lumen')
+        leg([(1,72,4,4),(1,66,8.28,8.55),(-.3,57,8.06,8.58),(-2.18,48,8.48,9.31),(-2.8,39,7.24,8.3),(-2,24,5.13,5.7),(-2,12,5.05,5.47),(-2,8,3.42,4.45)])
+        finish('Calf'+k,(legX,1,66),'Step'+k)
+        stroke(skin,[(legX,-9,5.36,2.2,3.3),(legX,-6,6.32,6.17,6.19),(legX,-.51,7.83,6.4,7.87),
+                     (legX,7,5.65,6.16,4.84),(legX,14,4.43,7.84,4.3),(legX,20,3.22,7.31,3.16),(legX,24,3,3.79,2.72)],N=20)
+        for i in range(5):ovoid(skin,(legX+s*(2.69*i-5),23.1-.94*i,2.59),(1.97-.16*i,5.67-.49*i,2.1-.16*i),10)
+        finish('Bare'+k,(legX,-2,12),'Calf'+k)
         # Curves trace independent upper and lower leaf outlines from the profile.
         for upper in [True,False]:
             def section(t,v):

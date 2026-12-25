@@ -45,7 +45,7 @@ public sealed class IslandMirror : IDisposable {
         var q=Vector3.Lerp(a.p,b.p,u);
         float motion=Mathf.Lerp(a.speed,b.speed,u);
         echo.Put(q,Mathf.LerpAngle(a.heading,b.heading,u),motion,a.mode,clock-.52f,IslandContact.Surface(q));
-        // Only the image under the water walks. The playable spirit still hovers.
+        // The reflection keeps its own delayed, exaggerated stride.
         echo.ReflectStep(clock-.52f,motion);
     }
     public void Step(int isle,Vector3 p,float heading,float speed,int mode,float clock,float dt){

@@ -7,7 +7,7 @@ from math import exp
 
 # Preserve the source vertex ranges for the panel, its edge trim and veins.
 # The same treatment keeps fine hairs attached to the larger locks.
-swings={n:[] for n in ('Lumen','Petals','BreezeHead','Folded')}
+swings={n:[] for n in ('Lumen','Petals','BreezeHead','Folded','VeilL','VeilR')}
 def track_swing(name,first,start,end):
     swings[name].append((first,len(verts),Vector(start),Vector(end)))
 
@@ -22,15 +22,15 @@ def make_skin(stroke,lathe,ovoid):
     # Closed overlapping sculpt volumes are fused at drawing scale. Keep the
     # fingers, the arch and the toe pads resolvable before reducing flat regions.
     c='FFF3E4'
-    lathe(c,[(108,-2,9,7),(113,-2,16,11.7),(123,-2,19.3,13.4),(136,-1,17,12),
-             (154,0,12.6,10.3),(168,1,14.9,11.4),(181,2,17.8,12.4),
+    lathe(c,[(108,-2,9,7),(113,-2,16,11.7),(123,-2,19.6,13.5),(136,-1,17,12),
+             (154,0,13.3,10.8),(168,1,14.9,11.4),(181,2,18.1,12.9),
              (188,2,21.7,10.5),(192,2.6,19,9.6),(197,3.6,10.5,8.1),
-             (201,4,7.9,7.6),(211,5.5,7.25,7.35),(222,6.1,9.1,9.2),(227,6.5,6,6)])
+             (201,4,7,7.1),(211,5.5,6.23,6.65),(218,6.1,7.2,7.8),(223,6.5,5,5)])
     for s in [-1,1]:
         def limb(rows,n=18):
             stroke(c,[(s*x,y,z,w,d) for x,y,z,w,d in rows],N=n,steps=4)
         firstArm=len(verts)
-        limb([(15,2,190,4,5),(20.6,1,188,6.63,7.04),(22.3,1,179,6.21,6.7),
+        limb([(15,2,190,4,5),(20.6,1,188,6.43,6.91),(22.3,1,179,5.91,6.57),
               (24,-.15,160,4.58,4.98),(25,0,148,4.37,4.7),(25.5,-.1,140,5.06,5.15),
               (26.5,.4,129,4.36,4.65),(27,1,113,3.03,3.16),(27,1,107,2.88,3.2),
               (27.35,1.8,102,2.56,4.96),(27.35,1.8,96,2.24,5.18),(27.2,1.9,93,1.73,4.63)])
@@ -53,7 +53,7 @@ def make_skin(stroke,lathe,ovoid):
             verts[i]=(side*(27+a*cos(u)-b*sin(u)+.098*max(0,187-z)),1+b*cos(u)+a*sin(u),z)
         limb([(9.8,-2,127,8,9),(10.2,-2,118,10.8,11.8),(10.4,-1.3,102,9.85,10.75),
               (10.4,.46,81,7.11,7.89),(10.34,1,64,6.32,6.85),(10.35,.25,58,6.15,6.65),
-              (10.3,-2.25,45,6.94,7.62),(10.1,-2.82,34,6.02,6.54),
+              (10.3,-2.25,46,7.25,7.83),(10.1,-2.82,33,5.93,6.35),
               (10,-2.6,18,4.13,4.72),(10,-2.17,8,4.17,4.59),(10,-3,3,4.3,4.5),(10,-3,-1,3.3,3.6)],24)
         # Heel, asymmetric raised arch, sloping instep and wide metatarsal pad.
         # Keep the toe box lower than the metatarsals for a readable barefoot profile.
@@ -77,7 +77,7 @@ def make_skin(stroke,lathe,ovoid):
         for k,v in values.items():setattr(mod,k,v)
         bpy.ops.object.modifier_apply(modifier=mod.name)
     apply('SMOOTH',factor=.59,iterations=5)
-    apply('DECIMATE',ratio=min(1,28300/max(1,len(ob.data.polygons)*2)))
+    apply('DECIMATE',ratio=min(1,24000/max(1,len(ob.data.polygons)*2)))
     apply('SMOOTH',factor=.34,iterations=2)
     bm=bmesh.new();bm.from_mesh(ob.data)
     # Discard detached micro-islands caused by coincident volume end caps.
@@ -111,102 +111,244 @@ def make_skin(stroke,lathe,ovoid):
                   .76*clamp01((y-14)/12)*clamp01((8-z)/7),
                   .18*exp(-((z-5)/6)**2))
         bloom.data[v.index].color=(blush,blush,blush,1)
+        # Slight stagger and inward curl at the fingertips in the relaxed hand.
+        if x>23.5 and 74<z<97:
+            t=blend01((96-z)/19)
+            v.co.x-=math.copysign(t*t*(2.45+.11*(4-y)),v.co.x)
+            v.co.y-=t*t*(1.63+.11*(4-y))
+            v.co.z+=.93*t*t
         v.co*=FAE_UNIT
-    for f in ob.data.polygons:f.material_index=0;f.use_smooth=True
+    # A continuous dark underlayer follows the thigh weights when the
+    # player folds her legs. It ends well inside the standing skirt.
+    swatches.append('F3E9DD')
+    ob.data.materials.append(mat(swatches[-1]))
+    ob.data.update()
+    for f in ob.data.polygons:
+        x,y,z=f.center/FAE_UNIT
+        f.material_index=int(85<z<138 and abs(x)<23.5)
+        f.use_smooth=True
     ob.data.update()
     library['Skin']=(ob,swatches)
     print('One connected skin',len(ob.data.vertices),'vertices',len(ob.data.polygons),'faces',flush=True)
 
-def couture(finish,lathe,thread,ovoid,stroke):
-    ivory='FFF2CE';gold='E5BB70';pale='F9D999'
+
+def aster(finish,curve,stroke,thread,ovoid,lathe):
+    """Pearl sprite in +Y profile, in the 6 mm drawing units of the player rig."""
     V=Vector
-    garment="Lumen"
-    def panel(at,c,w=.29,n=16):
-        first=len(verts)
+    skin='FFF6ED';iris='292433'
+    make_skin(stroke,lathe,ovoid)
+    # One wrap of pearl cloth under the loose leaf tips; the roots share
+    # the bodice silhouette and only the outer edges are free to flutter.
+    snow='FFFDF7';cream='FFF9EC';milk='FFFDF4';pearl='F4EDE4';fawn='DEC496'
+    def sheet(fn,c,n=12,m=6):
         for i in range(n+1):
-            for j in range(9):
-                q=len(verts);verts.append(at(i/n,j/4-1))
-                if i and j:face((q-10,q-9,q,q-1),c)
-        for edge in (-1,1):
-            thread(gold,[at(i/10,edge) for i in range(3,11)],w)
-        thread(pale,[at(i/10,0) for i in range(2,10)],w*.69)
-        track_swing(garment,first,at(0,0),at(1,0))
-    # Seamless high collar lining. Six overlapping, folded leaves sweep over it.
-    lathe('F6E6BE',[(117,-2,21,16),(136,-1,18.1,13.6),(154,0,14.1,11.91),(169,1,16.2,12.7),
-                      (181,2,18.6,13.56),(189,2,19,12.03),(196,3,12.8,9.9),(199,4,9.27,8.58)])
+            for j in range(m+1):
+                q=len(verts);verts.append(fn(i/n,2*j/m-1))
+                if i and j:face((q-m-2,q-m-1,q,q-1),c)
+    def seam(c,pts,r=.26):
+        stroke(c,[(*v,r*(.23 if i in (0,len(pts)-1) else 1)) for i,v in enumerate(pts)],N=4,steps=2)
+    def petal(tag,fn,c):
+        i=len(verts)
+        # Cool fold shadows along the short edges, pearl ridges in the middle.
+        sheet(fn,c,12,6)
+        for row in range(12):
+            for col in range(6):
+                n=len(paints)-72+row*6+col
+                if col in (0,5) and row<10:paints[n]=('E9E0D6',True)
+                elif row<4:paints[n]=('F3ECE3',True)
+        for v in (-1,1):
+            seam(fawn,[fn(k/12,v) for k in range(4,13)],.31)
+        seam('F2E5C7',[fn(k/10,0) for k in range(2,9)],.19)
+        track_swing(tag,i,fn(0,0),fn(1,0))
+    lathe(cream,[(118,-2,21,15.2),(136,-1,18.6,13.7),(154,0,14.6,12.14),
+                 (169,1,16.28,13.14),(181,2,19.56,14.41),(188,2,21.5,12.52),
+                 (195,3,15.8,10.7),(199,4,8.37,8.32)])
+    for j in range(10):
+        a=j*tau/10
+        def mantle(t,v):
+            u=sin(pi*t)
+            b=a+.11*t+v*(.325+.14*u)*(1-.986*t**5)
+            d=8.45+6.7*t+(6.23-.94*v*v)*u
+            return V((1.19*d*sin(b),4*(1-t)+.92*d*cos(b),199-(46+4*cos(4*a))*t+u*v))
+        petal('Lumen',mantle,[cream,snow,milk][j%3])
     for j in range(8):
-        a=j*tau/8
-        def leaf(t,v):
-            b=a+.56*(1-t)+v*(.35+.19*sin(pi*t))*(1-.94*t**5)
-            w=sin(pi*t)
-            radius=10+6.4*t+5.5*w+(.88-2.17*v*v)*w
-            return V((sin(b)*radius*1.13,3.77*(1-t)+cos(b)*radius*.91,
-                      199-49*t+2.7*v*w-1.93*sin(1.9*j)*t))
-        panel(leaf,['FFF6D9','FFF0C9','FFFAE0'][j%3],.24)
-    for j in range(9):
-        a=j*tau/9
+        a=tau*(j+.5)/8
         def collar(t,v):
-            u=sin(t*pi)
-            b=a+.16*t+.45*v*(1-t*.82+.22*u)
-            d=8.4+10.8*t+u*(2.15-1.6*v*v)
-            return V((1.14*d*sin(b),4-1.7*t+.81*d*cos(b),201-15*t+1.3*u*v-2.5*t*cos(3*a)))
-        panel(collar,'FFF8DB' if j%2==0 else 'FFEDBA',.24,10)
-    for h in (154,157):
-        path=[(15.33*sin(i*tau/32),.65+12.95*cos(i*tau/32),h+1.33*sin(2*i*tau/32)) for i in range(33)]
-        thread(gold,path,.68)
-    for i in range(5):
-        a=i*tau/5
-        ovoid('FFE5A0',(3.12*sin(a),17.15,156+3.12*cos(a)),(1.53,1.24,1.95),10)
-    ovoid('D49743',(0,18.42,156),(2.12,1.75,2.12))
+            d=8.61+12.5*t+2.9*sin(pi*t)
+            b=a+v*.415*(1+.25*sin(pi*t))*(1-.96*t**3)
+            return V((1.16*d*sin(b),4-2*t+d*.81*cos(b),199-(14+4*cos(2*a))*t))
+        petal('Lumen',collar,milk)
     finish('Lumen')
-    garment='Petals'
-    # Staggered, turned hems and unequal tips give each tier its own silhouette.
-    for row,(count,top,drop,radius,width) in enumerate([(12,154,66,45,14.4),(11,155,53,43,14.82),(9,156,37,36,14.5)]):
-        for j in range(count):
-            a=(j+.42*row+.15)*tau/count
-            length=drop+6.7*sin(j*2.73+row*1.48)-5.4*cos(a)
-            flare=radius-3*cos(a)+3.77*sin(3.58*j+row)
-            tw=.19*sin(a+.86+row)
-            def skirt(t,v):
-                u=sin(pi*t);e=sin(pi*t*.83)
-                b=a+tw*t+.12*u
-                w=width*(.28*(1-t)+.99*max(0,u)**.64)
-                curl=(3.6+3.2*sin(j*4.7+row))*t**5
-                radial=14+(flare-14)*(.68*t+.32*t*t)+(3.78+row*1.37)*u+curl+(1.82-3.6*v*v)*u
-                return V((radial*sin(b)+w*v*cos(b),.5-6*t*t+radial*cos(b)-w*v*sin(b),
-                          top-length*t+2.8*v*v*u+curl*.85+v*e*2.1*sin(j)))
-            panel(skirt,['FFF1CB','FFFADE','FFF4D4','FFEBC0','FFF9E2'][(j+row)%5],.32 if row==0 else .27)
-    hem=[V(p) for p in verts];pf=faces.copy();pc=paints.copy()
+    # Two complete rings of fabric meet at the waist. Leaf fans overlap
+    # in the direction of the wind, progressively longer towards the back.
+    def lining(t,v):
+        a=v*pi;d=14.8+15*t+sin(t*pi)*1.5
+        return V((d*sin(a),-5*t*t+.88*d*cos(a),155-t*(61-4*cos(a))+1.1*t*cos(a*12)))
+    sheet(lining,pearl,16,72)
+    for layer,(n,top,drop,flare) in enumerate([(13,154,69,39),(12,155,56,38),(10,156,39,34)]):
+        for j in range(n):
+            a=tau*(j+.43*layer)/n
+            length=drop-6*cos(a)+3*sin(3.58*j+layer)
+            def leaf(t,v):
+                u=sin(pi*t)
+                b=a+.13*t+.26*t*sin(a)+v*pi/n*(1.08+.43*u)*(1-.992*t**4)
+                d=15.05+(flare-15.25-3.1*cos(a)+1.7*sin(j*2.3))*t+(3.55+layer*1.37-2.63*v*v)*u
+                return V((d*sin(b),-8*t*t+.917*d*cos(b),top-length*t+u*(2.27*v*v+.85*v)+2.4*t**6))
+            petal('Petals',leaf,[milk,'FFFCF6',cream,snow][(j+layer)%4])
+    hem=list(map(V,verts));pf=faces.copy();pc=paints.copy()
     finish('Petals',(0,0,145),'Lumen')
     def tucked(p):
         x,y,z=p
-        frontness=clamp01(.5+y*.015)
-        fold=clamp01((155-z)/60)
-        return V((x*(1+.16*fold),y+19*fold*frontness,z+fold*(14+45*frontness**2)))
+        u=clamp01((155-z)/64)
+        front=blend01((y+6*u*u+2)/19)
+        return V((x*(1+.08*u),y+front*(22*u+3*sin(pi*u)),
+                  max(106,155-47*u+front*(26*u+30*sin(pi*u)-11*blend01((abs(x)-13)/22)))))
     verts.extend(tucked(p) for p in hem)
     swings['Folded']=[(a,b,tucked(root),tucked(tip)) for a,b,root,tip in swings['Petals']]
     faces.extend(pf);paints.extend(pc)
     finish('Folded',(0,0,145),'Lumen')
 
+    headBase=len(verts)
+    # Plump cheeks, narrow chin. Sample between the actual profile rings so
+    # the iris, cheek colour and smile stay on the face even in profile.
+    sections=[(215,22,2.1,3.8),(216.1,20.7,10,8.7),(219,16,17.8,17.1),(224,10.1,25.1,26.5),
+              (232,6.8,30.9,32.7),(242,5.1,33.3,34.5),(252,4.6,32.8,34.7),
+              (263,3.7,31.5,35.1),(273,1.1,29,32),(282,0,21,25),(288,0,3,5)]
+    rings=list(curve(sections,5))
+    def front(z,a,relief=0):
+        j=next((i for i in range(1,len(rings)) if rings[i][0]>=z),len(rings)-1)
+        lo,hi=rings[j-1:j+1]
+        t=(z-lo[0])/(hi[0]-lo[0])
+        _,y,rx,ry=[l+t*(h-l) for l,h in zip(lo,hi)]
+        nose=1.54*math.exp(-((z-235.7)/3.05)**2-(a/.126)**2)
+        cheek=.91*math.exp(-((z-232.5)/5.4)**2-((abs(a)-.655)/.3)**2)
+        return V(((rx+relief)*sin(a),y+(ry+relief)*cos(a)+nose+cheek,z))
+    base=len(verts)
+    for j,(z,y,rx,ry) in enumerate(rings):
+        for k in range(80):
+            a=(k-40)*tau/80;verts.append(front(z,a))
+            if j:
+                l=base+j*80+k;r=base+j*80+(k+1)%80
+                c=skin
+                face((l-80,l,r,r-80),c)
+
+    def feature(a,z,depth):
+        return front(z,s*a,depth)
+    def shift_head():
+        for j,(x,y,z) in enumerate(verts):verts[j]=(x,y,z-6.4)
+    for s in (-1,1):
+        for a,z,r in [(.613,232.7,.37),(.704,233.35,.31),(.77,232.85,.19)]:
+            ovoid('FFEDDA',feature(a,z,.24),r,8)
+        thread('9B817B',[feature(.304,255.1,.47),feature(.413,257.6,.62),
+                            feature(.565,257.8,.61),feature(.698,256.2,.43)],.54)
+    # Ears have a curled ivory rim and a recessed warm pinna, swept back far beyond the jaw.
+    for s in [-1,1]:
+        def shell(t,v):
+            crest=234.8+1.7*sin(pi*t)+6.22*t
+            half=6.54*(1-t)**.69*(1+.57*sin(pi*t))
+            return V((s*(27+26*t**.77+4.96*sin(pi*t)+2.68*v*v*(1-t)),-.7-78*t,crest+v*half))
+        for j in range(23):
+            for k in range(13):
+                q=len(verts);verts.append(shell(j/22,k/6-1))
+                if k*j:face((q-14,q-13,q,q-1),'EFC1A1' if 2<k<10 and 1<j<18 else 'FFF1DA')
+        for v in [-1,1]:
+            stroke(skin,[tuple(shell(t/10,v))+(2.06*(1-t/10)+.2,) for t in range(11)],N=9,steps=2)
+        thread('FFF4DC',[shell(t/10,-.45+.061*t) for t in range(10)],1.09)
+        ovoid(skin,(s*29.3,-1.3,232.9),(3.21,6.21,4.91))
+    moon_hair(lathe,stroke,thread)
+    shift_head()
+    finish('BreezeHead',(0,5,215),'Lumen')
+    for s in (-1,1):
+        # Dark limbal ring, raised cornea and warm lower iris.
+        def cornea(u,v,d=0):
+            return feature(.538+.186*u+.009*v,243.1+8.11*v,.44+1.33*(1-u*u-v*v)+d)
+        base=len(verts)
+        verts.append(cornea(0,0))
+        for j in range(1,13):
+            for i in range(40):
+                t=tau*i/40
+                verts.append(cornea(j/12*cos(t),j/12*sin(t)))
+                l=base+1+(j-1)*40+i;h=base+1+(j-1)*40+(i+1)%40
+                v=sin(t+pi/40)*(j-.5)/12
+                # Keep the pupil edge circular, taper colour toward both corners.
+                band=round(max(0,-sin(t+pi/40))*6)
+                c=iris if j==12 else '211E2A' if j<8 or v>0 else ('302433','3D2935','4C2F39','60373B','78433D','8F503D','9B694A')[band]
+                face((base,l,h) if j==1 else (l-40,l,h,h-40),c)
+        thread('EDA774',[cornea(.785*sin(t*.14),-.785*cos(t*.14),.16) for t in range(-4,5)],.36)
+        thread('392A36',[cornea(cos(t*pi/12),sin(t*pi/12),.24) for t in range(13)],.84)
+        thread('392A36',[cornea(.78,.59,.26),feature(.746,248,.71),feature(.818,249.94,.52)],.66)
+        for u,v,r,c in [(-.31,.375,1.53,'FFFFFE'),(.35,-.42,.89,'FFF2D4'),(.14,.58,.59,'FFFFFE')]:
+            ovoid(c,cornea(u,v,.13),(r,r,r*1.09),12)
+    shift_head()
+    finish('Gaze',(0,35,236.7),'BreezeHead')
+    # A separate arced lash closes over each eye. Anchor it to the same
+    # sampled cheek curve so a closed eye is still rounded in profile.
+    for s in (-1,1):
+        def lid(t):return feature(.558+.212*t,241.4+1.86*t*t+.51*t,.58)
+        thread('412F35',[lid(i/8) for i in range(-8,9)],.56)
+        thread('392A36',[lid(.65),lid(.89),feature(.806,245.4,.61)],.34)
+    shift_head()
+    finish('Lids',(0,35,235),'BreezeHead')
+    def smile(t):
+        return front(226.56+1.29*t*t,.156*t,.32)
+    thread('9F6966',[smile(i/5) for i in range(-5,6)],.51)
+    thread('FFBAA6',[front(225.76+.47*t*t,.092*t,.36) for t in [-1,-.5,0,.5,1]],.31)
+    shift_head()
+    finish('Smile',(0,38,220.16),'BreezeHead')
+    for s,k in [(-1,'L'),(1,'R')]:
+        for n,p,parent in [('Sleeve',(21*s,1,188),'Lumen'),('Elbow',(28.82*s,0,148),'Sleeve'+k),
+                           ('Palm',(34.84*s,1,107),'Elbow'+k),('Step',(10*s,-2,119),'Lumen'),
+                           ('Calf',(10*s,1,64),'Step'+k),('Bare',(10*s,-2,7),'Calf'+k)]:
+            FAE_PARTS[n+k]=(parent,V(p)*FAE_UNIT)
+        # The broad leading margin and finer branches all live on the
+        # curved wing surface, so veins never float off a moving membrane.
+        for upper in (True,False):
+            start=len(verts)
+            def wing(t,v):
+                u=sin(pi*t)
+                if upper:
+                    d=204*t
+                    h=43*t-8*sin(2*pi*t)*t+9*u+v*(30*u**.96+2*sin(tau*t))
+                else:
+                    d=181*t
+                    h=-57*t-4*u+7*sin(2*pi*t)*t+v*(23.5*u**.90+2.6*sin(tau*t))
+                return V((s*(11+t*4+u*(13-5*v*v)), -12-d,186+h))
+            sheet(wing,'77A9BC' if upper else '689FAE',36,10)
+            def vein(pts,r):
+                stroke('FFFFFD',[(*p,r*(.47 if j in (0,len(pts)-1) else 1)) for j,p in enumerate(pts)],N=5,steps=1)
+            def mid(t):return .18*sin(t*tau-.41)
+            for v in (-1,0,1):
+                vein([wing(j/32,v or mid(j/32)) for j in range(33)],.69 if v else .59)
+            for j in range(6):
+                for edge in (-1,1):
+                    t=.033+.127*j+.028*edge
+                    def fork(u):
+                        return wing(t+(.175+.016*edge+.03*cos(j*2))*u,mid(t)*(1-u**1.6)+edge*u**1.6)
+                    vein([fork(i/9) for i in range(10)],.29)
+                    vein([fork(.53),wing(t+.15,.52*edge),wing(t+.225,.68*edge),wing(t+.261,edge)],.19)
+            track_swing('Veil'+k,start,wing(0,0),wing(1,0))
+        finish('Veil'+k,(s*11,-12,186),'Lumen')
+
+
 def moon_hair(lathe,stroke,thread):
     # Vary the depth and trailing angle of each lock. The middle layer sweeps
     # round the nape while lifted ends float free of the cool shadow cap.
-    snow='F7FAFF';light='EFF5FF';silver='DFE8FD';blue='CFDBF4'
+    snow='FFFDF9';light='F9F9FB';silver='ECEBF0';blue='DADBE4'
     lathe(blue,[(227,-12,9,10),(234,-11,23,22),(246,-8,31,30),(263,-5,34,38),
         (277,-6,31.5,40),(289,-6,24,30),(297,-7,12,17),(300,-9,2,3)])
     for s in (-1,1):
         def lock(points,c,glow=True):
             first=len(verts)
-            stroke(c,[(s*x,y,z,w,d) for x,y,z,w,d in points],N=13,steps=5)
+            stroke(c,[(s*x,y,z,w,d) for x,y,z,w,d in points],N=10,steps=3)
             if glow:
-                thread('FAFCFF',[(s*(x+w*.59),y,z+d*.72) for x,y,z,w,d in points[1:]],.32)
+                thread('FFFEFA',[(s*(x+w*.59),y,z+d*.72) for x,y,z,w,d in points[1:]],.32)
             track_swing('BreezeHead',first,(s*points[0][0],*points[0][1:3]),(s*points[-1][0],*points[-1][1:3]))
         # Lower fan, visible above the ears in profile.
         for i in range(6):
-            h=245+6.5*i; f=sin(i*4.2+.4*s)
+            h=251+5.74*i; f=sin(i*4.2+.4*s)
             lock([(13,23,h+6,2,2),(26,14,h+9,7.3,6.1),(33,-9,h+2,7.8,7),
-                  (31,-35,h-6+4*f,7.7,5.5),(24+i,-51-2*i,h-8+4*f,4.8,3.6),
-                  (20+6*f,-62-i*2.4,h-4+4*f,2,1.67),(17+8*f,-70-i*2.1,h+1+7*f,.035,.035)],
+                  (31,-35,h-6+3*f,7.7,5.5),(24+i,-51-2*i,h-8+4*f,4.8,3.6),
+                  (20+6*f,-62-i*2.4,h-4+4*f,2,1.67),(17+8*f,-70-i*2.1,h+1+5*f,.035,.035)],
                   [blue,light,silver,light,snow,silver][i])
         # Locks turn inwards from the temples to avoid a straight rear part.
         for i in range(6):
@@ -236,8 +378,8 @@ def moon_hair(lathe,stroke,thread):
                   (35,12,h-16,4.85,4.9),(34,4,h-22,2.31,2.78),(29,-8,h-25,.03,.03)],(light,snow,silver)[i],False)
         for j in range(4):
             h=294-j*4.9;first=len(verts)
-            thread('F9FAFF',[(s*4,19,h-1),(s*(9+j*4),-8,h+9),(s*(11+j*5),-36,h+2),
-                   (s*(9+j*6),-60,h-5),(s*(6+j*6),-78,h+2),(s*(4+j*6),-82,h+9)],.48)
+            thread('FFFDFC',[(s*4,19,h-1),(s*(9+j*4),-8,h+9),(s*(11+j*5),-36,h+2),
+                   (s*(9+j*6),-60,h-5),(s*(6+j*6),-78,h+2),(s*(4+j*6),-82,h+6)],.39)
             track_swing('BreezeHead',first,(s*4,19,h-1),(s*(4+j*6),-82,h+9))
     # Offset the occipital locks to break up the part at the back.
     for j in range(7):
@@ -245,11 +387,31 @@ def moon_hair(lathe,stroke,thread):
         x=(j-3)*6.39;h=270+5.46*sin(j*2.5);f=cos(2.6*j)
         stroke([silver,snow,light][j%3],[(x*.56,-31,288,4,5),(x*.92,-48,h+7,7.75,6.8),
               (x,-59,h-3,7.64,6.1),(x-4,-66,h-8+f*4,6.56,5.42),
-              (x-7,-71,h-6+f*5,3.45,3.02),(x-10,-80+4*f,h+2+f*4,.02,.02)],N=12)
+              (x-7,-71,h-6+f*5,3.45,3.02),(x-10,-80+4*f,h+2+f*4,.02,.02)],N=10)
         track_swing('BreezeHead',first,(x*.56,-31,288),(x-10,-80+4*f,h+2+f*4))
     for j in range(3):
         first=len(verts)
-        h=297+j*2.16
+        h=295+j*1.73
         stroke(snow,[(0,5,289,1.7),(-3,0,h,2.67),(2,-12,h+2.6,2.1),(7,-24,h+1.7,1.6),
-                     (7,-35,h+4,.91),(3,-40,h+7,.02)],N=9)
+                     (7,-35,h+3,.91),(3,-40,h+2,.02)],N=9)
         track_swing('BreezeHead',first,(0,5,289),(3,-40,h+7))
+
+    # Feathered side part. The longer lock curls across the central seam.
+    for i in range(4):
+        h=i*3.6
+        first=len(verts)
+        pts=[(-11-h*.38,17,290-h*.55,2.6,3.7),(-12+h*.4,33,285+h*.48,5.1,4.2),
+             (-9+h*.83,40.4,277+h*.5,4.66,4.1),(-5+h*1.4,41.1,271+h*.48,3.45,3.24),
+             (1+h*1.46,39.2-h*.47,268+h*.36,1.68,2.4),(7+h*1.35,36-h*.65,268+h*.42,.04,.04)]
+        stroke([snow,light,silver,snow][i],pts,N=10,steps=4)
+        thread('FFFEFA',[(x,y+d*.96,z+.3) for x,y,z,w,d in pts],.23)
+        track_swing('BreezeHead',first,pts[0][:3],pts[-1][:3])
+    for s in (-1,1):
+        for j in range(5):
+            first=len(verts);h=242+j*7.2
+            pts=[(s*24,18,h+17,1,2),(s*33.2,4,h+15,3.3,3.86),
+                 (s*36.3,-15,h+5,3.66,3.35),(s*(33.7-j),-32,h+3,2.86,2.68),
+                 (s*30,-46-2*j,h+3.5,1.41,1.83),(s*26,-57-j*1.3,h+8+j*.68,.04,.03)]
+            stroke([light,snow,snow,silver,snow][j],pts,N=9,steps=3)
+            thread('FFFFFC',[(x+s*w*.88,y,z+.74) for x,y,z,w,d in pts],.24)
+            track_swing('BreezeHead',first,pts[0][:3],pts[-1][:3])

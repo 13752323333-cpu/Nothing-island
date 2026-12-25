@@ -567,7 +567,7 @@
     "m_SourceType": 1,
     "m_FunctionName": "LumenVeil",
     "m_FunctionSource": "",
-    "m_FunctionBody": "float edge = 1.0-abs(dot(normalize(UnitNormal), normalize(ToCamera)));\nfloat vein = smoothstep(.54,.91,Pigment.x);\nfloat3 film = lerp(float3(.57,.88,.94),float3(.77,.97,1.),edge);\nPaint = lerp(film,float3(.94,1.13,1.17),vein);\nOpacity = lerp(.18+.12*edge*edge,.88,vein);\n#ifndef UNITY_COLORSPACE_GAMMA\nPaint = pow(abs(Paint),2.2);\n#endif"
+    "m_FunctionBody": "float edge=1.-abs(dot(normalize(UnitNormal),normalize(ToCamera)));\nfloat vein=smoothstep(.54,.91,Pigment.x);\nfloat3 membrane=lerp(float3(.78,.81,.865),float3(.96,.977,.998),edge);\nPaint=lerp(membrane,float3(.99,.988,1.),vein);\nOpacity=lerp(.31+.15*edge*edge,.86,vein);\n#ifndef UNITY_COLORSPACE_GAMMA\nPaint = pow(abs(Paint),2.2);\n#endif"
 }
 
 {

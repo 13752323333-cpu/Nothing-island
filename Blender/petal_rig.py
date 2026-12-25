@@ -65,8 +65,9 @@ def bind():
     bloom=head.color_attributes.new(name='Bloom',type='FLOAT_COLOR',domain='POINT')
     for v in head.vertices:
         x,y,z=(v.co+FAE_PARTS['BreezeHead'][1])/FAE_UNIT
-        nose=.72*exp(-((z-229.4)/2.05)**2-(x/3.05)**2)*clamp01((y-37)/3)
-        tint=max(nose,blend01((abs(x)-39)/16)*.8)
+        nose=.49*exp(-((z-229.2)/2.25)**2-(x/3.2)**2)*clamp01((y-38)/3)
+        cheek=.59*exp(-((z-225.48)/3.32)**2-((abs(x)-20.6)/6.52)**2)*clamp01((y-22)/6)
+        tint=max(nose,cheek,blend01((abs(x)-33)/17)*.29)
         bloom.data[v.index].color=(tint,tint,tint,1)
     # Preserve the label hierarchy independently of Blender parenting conventions.
     for n,(parent,p) in FAE_PARTS.items():
@@ -101,7 +102,10 @@ def unity_hero(path):
             me=ob.data;me.calc_loop_triangles()
             lookup={};data=bytearray();indices=[]
             bloom=me.color_attributes.get("Bloom")
-            for t in me.loop_triangles:
+            # Use a single tessellation for the two skirt shapes. Independent
+            # triangulation of a bent quad could swap two exported vertices.
+            topo=library['Petals'][0].data if name=='Folded' else me
+            for t in topo.loop_triangles:
                 for ix in t.vertices:
                     key=(ix,t.material_index)
                     if key not in lookup:
@@ -126,8 +130,8 @@ def unity_hero(path):
                 tags=[0]*len(me.vertices)
                 for j,(start,stop,anchor,tip) in enumerate(groups,1):
                     origin=FAE_PARTS[name][1]
-                    shift=Vector((0,0,-6.4 if name=='BreezeHead' else 0))
-                    a=(anchor+shift)*FAE_UNIT-origin;b=(tip+shift)*FAE_UNIT-origin
+                    offset=Vector((0,0,-6.4)) if name=='BreezeHead' else Vector()
+                    a=(anchor+offset)*FAE_UNIT-origin;b=(tip+offset)*FAE_UNIT-origin
                     assert (a-b).length>.008 and max(tags[start:stop])==0
                     tags[start:stop]=[j]*(stop-start)
                     motion.write(struct.pack('<6f',a.x,a.z,a.y,b.x,b.z,b.y))
@@ -138,7 +142,7 @@ def unity_hero(path):
 def pose_rig(angles,index,height):
     from mathutils import Euler
     def rotation(n):
-        return Euler(tuple(map(rad,angles[n])),'ZXY' if n.startswith('Veil') else 'XYZ').to_matrix()
+        return Euler(tuple(map(rad,angles.get(n,(0,0,0)))),'ZXY' if n.startswith('Veil') else 'XYZ').to_matrix()
     for n,b in parts.items():
         basis=b.bone.matrix_local.to_3x3()
         b.rotation_quaternion=(basis.transposed()@rotation(n)@basis).to_quaternion()
@@ -160,5 +164,5 @@ def pose_rig(angles,index,height):
 def key(frame):
     for n,b in parts.items():
         b.keyframe_insert(data_path='rotation_quaternion',frame=frame)
-        if n in ('Petals','Folded'):b.keyframe_insert(data_path='scale',frame=frame)
+        if n in ('Petals','Folded','Gaze','Smile','Lids'):b.keyframe_insert(data_path='scale',frame=frame)
         if n=='Lumen':b.keyframe_insert(data_path='location',frame=frame)

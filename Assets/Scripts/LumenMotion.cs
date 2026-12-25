@@ -26,18 +26,21 @@ public sealed class LumenMotion {
             var data=Resources.Load<TextAsset>("LumenMotion");
             if(!data)return;
             using(var r=new BinaryReader(new MemoryStream(data.bytes))){
-                if(r.ReadUInt32()!=0x50534957 || r.ReadInt32()!=4)throw new InvalidDataException("Lumen motion header");
-                for(int i=0;i<4;i++){
+                if(r.ReadUInt32()!=0x50534957)throw new InvalidDataException("Lumen motion header");
+                int groupsInFile=r.ReadInt32();
+                if(groupsInFile!=4 && groupsInFile!=5 && groupsInFile!=6)throw new InvalidDataException("Motion group count");
+                for(int i=0;i<groupsInFile;i++){
                     var n=Encoding.ASCII.GetString(r.ReadBytes(16)).TrimEnd('\0');
                     Mesh mesh=Array.Find(all,o=>o.name==n);
                     int count=r.ReadInt32(),number=r.ReadInt32();
                     if(!mesh || !mesh.isReadable || count!=mesh.vertexCount || number<1 || number>120)
                         throw new InvalidDataException("Lumen motion mismatch: "+n);
-                    bool hair=n=="BreezeHead",top=n=="Lumen",fold=n=="Folded";
+                    bool wing=n=="VeilL"||n=="VeilR",hair=n=="BreezeHead" || n=="Fall",top=n=="Lumen",fold=n=="Folded";
                     var p=new Pattern{label=n,socket=new Vector3[number],end=new Vector3[number],
                         weights=new BoneWeight[count],bind=new Matrix4x4[2*number+1],
-                        flex=hair?.36f:top?.105f:fold?.15f:.41f,
-                        limit=hair?.52f:top?.17f:fold?.24f:.57f,frequency=hair?12f:top?21f:fold?17f:14f};
+                        flex=wing?.155f:hair?.38f:top?.17f:fold?.13f:.37f,
+                        limit=wing?.24f:hair?.46f:top?.18f:fold?.2f:.49f,
+                        frequency=wing?17:hair?12f:top?19f:fold?16f:13f};
                     p.bind[0]=Matrix4x4.identity;
                     for(int k=0;k<number;k++){
                         var a=p.socket[k]=Point(r);
@@ -89,7 +92,7 @@ public sealed class LumenMotion {
         public Leaf[] leaves;
         public bool active;
     }
-    readonly List<Set> sets=new List<Set>(4);
+    readonly List<Set> sets=new List<Set>(6);
     float lastTime=-100;
     Vector3 lastRoot;
     readonly Transform root;
@@ -101,7 +104,8 @@ public sealed class LumenMotion {
         for(int k=0;k<set.leaves.Length;k++){
             var a=pattern.socket[k];var b=pattern.end[k];
             var f=set.leaves[k]=new Leaf{root=Vector3.Lerp(a,b,.13f),mid=Vector3.Lerp(a,b,.57f),
-                axis=(b-a).normalized,phase=2.39996f*k,stiffness=.96f+.085f*Mathf.Sin(4.34f*k)};
+                axis=(b-a).normalized,phase=a.x*4.2f+a.y*2.9f+a.z*3.2f,
+                stiffness=1.11f-.28f*Mathf.Clamp01((a-b).magnitude/.49f)+.033f*Mathf.Sin(4.34f*k)};
             // The shorter forehead locks should never swing through the eyes.
             f.flex=pattern.label=="BreezeHead"&&b.z>0?.32f:1;
             f.joint=links[k*2+1]=new GameObject("Base "+k).transform;
@@ -117,7 +121,14 @@ public sealed class LumenMotion {
         var box=mesh.bounds;box.Expand(.64f);renderer.localBounds=box;
         return renderer;
     }
-    public void Tick(float time){
+    static readonly int GroveCalm=Shader.PropertyToID("_GroveCalm");
+    public void Tick(float time,float seated=0){
+        // Sample one gust for the whole silhouette. The short cape, petals,
+        // locks and the four wing lobes lag by their respective spring lengths.
+        float quiet=Mathf.Max(seated,Mathf.Clamp01(Shader.GetGlobalFloat(GroveCalm)));
+        float phase=time*1.81f+root.position.x*.23f+root.position.z*.17f;
+        float strength=(1-.84f*quiet)*(1.64f+.78f*Mathf.Sin(phase)+.54f*Mathf.Sin(.62f*phase));
+        Vector3 air=new Vector3(strength,.44f*strength*Mathf.Sin(phase*1.36f),-.76f*strength);
         float elapsed=time-lastTime;
         bool jump=elapsed<0 || elapsed>.22f || (root.position-lastRoot).sqrMagnitude>9;
         if(elapsed==0 && !jump)return;
@@ -129,7 +140,9 @@ public sealed class LumenMotion {
             if(!tr.gameObject.activeInHierarchy){set.active=false;continue;}
             Pattern p=set.pattern;
             var inverse=Quaternion.Inverse(tr.rotation);
-            var air=new Vector3(.38f*Mathf.Sin(1.85f*time),-9.81f,.29f*Mathf.Cos(2.35f*time));
+            bool hair=p.label=="BreezeHead",wing=p.label=="VeilL"||p.label=="VeilR";
+            float gravity=wing?1.35f:hair?3.36f:9.81f;
+            Vector3 forceBase=inverse*(air+Vector3.down*gravity);
             var matrix=tr.localToWorldMatrix;
             foreach(Leaf f in set.leaves){
                 var anchor=matrix.MultiplyPoint3x4(f.mid);
@@ -137,8 +150,8 @@ public sealed class LumenMotion {
                 f.previous=anchor;
                 // World-space gravity and drag include angular velocity measured
                 // at each midrib. A small pressure change travels across the tips.
-                Vector3 force=inverse*(air-motion*1.85f);
-                force.x+=.44f*Mathf.Sin(time*3.64f+f.phase);
+                Vector3 force=forceBase-inverse*motion*(wing?.82f:1.48f);
+                force.x+=.38f*(1-.82f*quiet)*Mathf.Sin(time*3.16f+f.phase);
                 Vector3 target=Vector3.Cross(f.axis,force)*(.1f*p.flex*f.flex);
                 float cap=p.limit*f.flex;
                 target=Vector3.ClampMagnitude(target,cap);
