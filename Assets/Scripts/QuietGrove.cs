@@ -22,7 +22,7 @@ public sealed class QuietGrove {
     public QuietGrove(Meadow world){
         deadwood=new GameObject("Grove | windfall").transform;
         foreach(var t in world.chart.props)
-            if(t.n=="Elder" && t.isle==0)trees.Add(t.P);
+            if((t.n=="Elder"||t.n=="Fir") && t.isle==0)trees.Add(t.P);
         Plant(world);
         ContactShade(world.forest.rootContact);
         hollow=new GameObject("Grove | hollow in the canopy").AddComponent<AudioSource>();

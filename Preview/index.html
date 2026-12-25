@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>空灵岛 · 萤光林</title>
+<title>空灵岛 · 雾杉岛</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#fffdf2;font:15px/1.6 "Microsoft YaHei UI","PingFang SC",sans-serif;user-select:none;background:#92d4e9;overflow:hidden}canvas,#overlay{position:fixed;inset:0;width:100%;height:100%;touch-action:none}#overlay{pointer-events:none}
 button{font:inherit;color:inherit;border:0;cursor:pointer;pointer-events:auto;transition:background .23s}
@@ -27,14 +27,14 @@ h1{margin:0;font-weight:400;letter-spacing:.32em;text-indent:.32em}#dialog p{fon
 </style></head>
 <body>
 <canvas id="world"></canvas><canvas id="overlay"></canvas>
-<div id="hud"><div id="mark"><svg viewBox="0 0 52 54" fill="none" stroke="#fffce9" stroke-width="1.7" stroke-linecap="round"><path d="M26 50C22 28 5 33 3 16Q24 19 26 42Q27 17 49 12Q49 30 32 35M13 37Q18 43 26 44Q35 43 40 35M14 12A18 18 0 0 1 37 10"/><path d="M26 7Q26 17 33 18Q26 20 26 28Q25 20 18 18Q25 17 26 7Z" fill="#fff3bb" stroke="none"/></svg><div><div id="name">萤光林</div><div id="sub">空 灵 岛 &nbsp; / &nbsp; KONG LING</div></div></div>
+<div id="hud"><div id="mark"><svg viewBox="0 0 52 54" fill="none" stroke="#fffce9" stroke-width="1.7" stroke-linecap="round"><path d="M26 50C22 28 5 33 3 16Q24 19 26 42Q27 17 49 12Q49 30 32 35M13 37Q18 43 26 44Q35 43 40 35M14 12A18 18 0 0 1 37 10"/><path d="M26 7Q26 17 33 18Q26 20 26 28Q25 20 18 18Q25 17 26 7Z" fill="#fff3bb" stroke="none"/></svg><div><div id="name">雾杉岛</div><div id="sub">空 灵 岛 &nbsp; / &nbsp; KONG LING</div></div></div>
 <div id="right"><div id="counter"><svg viewBox="0 0 30 36" fill="#ffe1a0"><path d="M14 2C6 9 3 20 15 28C25 20 24 10 14 2Z"/><path d="M2 15Q1 28 14 32Q14 23 2 15M28 15Q29 28 16 32Q16 23 28 15Z"/></svg><span id="count">0</span><small>/ 18</small></div>
 <button id="open" aria-label="菜单"><svg viewBox="0 0 24 24" width="23" stroke="currentColor" stroke-linecap="round" stroke-width="1.6"><path d="M3 6H21M3 12H21M3 18H16"/></svg></button></div>
 <div id="help"><span><b>WASD</b>贴地飞行</span><span><b>拖动</b>环视</span><span><b>空格</b>飞起</span><span><b>Shift</b>下降</span><span><b>E</b>摇铃</span><span><b>F</b>坐下</span><span><b>R</b>回岛</span></div></div>
 <div id="toast"></div>
-<div id="menu" hidden><div id="dialog"><h1>空灵岛</h1><p id="info">萤光林 · 单人漫游</p>
+<div id="menu" hidden><div id="dialog"><h1>空灵岛</h1><p id="info">雾杉岛 · 单人漫游</p>
 <div id="keys">按住空格上升，松开后顺风滑翔<br>跟随金色的光种，去点亮六座浮岛<br>方向键环视　滚轮缩放　H 隐藏界面<br>Tab 查看操作　Esc 返回</div>
-<button id="sound">关闭声音</button><button id="home">回到萤光林</button><button id="continue">继续漫游</button></div></div>
+<button id="sound">关闭声音</button><button id="home">回到雾杉岛</button><button id="continue">继续漫游</button></div></div>
 <div id="loading">风正吹过草地…</div>
 <script>
 const chart=__WORLD__;
@@ -44,7 +44,7 @@ const archive='__DATA__';
 const $=id=>document.getElementById(id),canvas=$('world'),fx=$('overlay'),ctx=fx.getContext('2d');
 const gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
 const {cos,sin,abs,hypot,max,min,PI,pow}=Math,R=PI/180,clamp=(x,a,b)=>min(b,max(a,x)),wrap=(x,m)=>(x%m+m)%m;
-const names=['萤光林','听潮屿','日晷台','落樱汀','风信坡','金穗丘'];
+const names=['雾杉岛','白桦岛','榕树岛','樱雨岛','红杉岛','枯海岛'];
 let W,H,ratio;
 function resize(){W=innerWidth;H=innerHeight;ratio=min(1.7,devicePixelRatio);canvas.width=fx.width=W*ratio;canvas.height=fx.height=H*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);gl.viewport(0,0,canvas.width,canvas.height)}
 function compile(type,src){

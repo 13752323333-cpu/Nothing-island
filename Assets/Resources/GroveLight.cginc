@@ -1,5 +1,6 @@
 #ifndef KONGLING_GROVE_LIGHT
 #define KONGLING_GROVE_LIGHT
+#include "IslandAir.cginc"
 float _GroveMix;
 float3 _GroveLight, _GroveDir, _GroveFog, _GroveSky, _GroveMid, _GroveGround;
 float3 _LeafLight;
@@ -11,6 +12,13 @@ float ForestFogAmount(float d){
     return 1-exp(-pow(max(0,d-15)*.020,1.55));
 }
 float3 MistLayer(float3 c,float3 p,float d){
+    // Match the new firs and open water without applying a second fog
+    // layer to the ground. A thin low bank stays clear of the camera.
+    if(_IslandPresence>.001 && _IslandNumber==0){
+        float fog=1-exp(-pow(max(0,d-5)/max(1,_MistDistance),1.52));
+        float veil=.064*(1-smoothstep(-1,2.2,p.y))*smoothstep(12,32,d);
+        return lerp(c,_IslandMist,saturate(.98*fog+veil));
+    }
     float depth=ForestFogAmount(d);
     float low=(1-smoothstep(-.9,2.5,p.y))*smoothstep(15,44,d);
     float3 mist=_GroveFog*lerp(float3(.67,.83,.92),float3(.94,1.02,1.04),smoothstep(18,78,d));

@@ -211,7 +211,9 @@ Shader "Kongling/Painted" {
             _IslandNumber==4?float3(1.11,.66,.39):float3(.82,.93,1.14);
         c=lerp(c,bed*value,.62*_IslandPresence);
     }
-    if(_Kind!=4 && _Kind!=5)c=IslandAir(c,i.world,d);
+    #ifndef GROVE_STUDY
+    if(_Kind!=4 && _Kind!=5 && _IslandNumber!=0)c=IslandAir(c,i.world,d);
+    #endif
     float waterFog=_WaterView*(1-exp(-max(0,d-1)*.133));
     c=lerp(c,lerp(float3(.037,.34,.4),float3(.083,.235,.218),_GroveMix),waterFog);
     return float4(c,1);

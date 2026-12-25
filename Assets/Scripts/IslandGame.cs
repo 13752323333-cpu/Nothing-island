@@ -275,6 +275,37 @@ public sealed class IslandGame : MonoBehaviour {
         GUI.backgroundColor=r.Contains(Event.current.mousePosition)?new Color(.89f,.58f,.31f):new Color(.18f,.49f,.53f);
         bool hit=GUI.Button(r,s,button);GUI.backgroundColor=Color.white;return hit;
     }
+    void IslandMap(float w,float h){
+        // North-up and to scale. The chart is only visible while Tab is held.
+        float factor=Mathf.Min(1,(h-178)/465);
+        if(factor<.4f)return;
+        Matrix4x4 previous=GUI.matrix;
+        GUI.matrix=previous*Matrix4x4.TRS(new Vector3((w-500*factor)*.5f,(h-462*factor)*.5f-12,0),
+            Quaternion.identity,new Vector3(factor,factor,1));
+        Box(new Rect(0,0,500,462),.84f);
+        Label(new Rect(18,10,464,32),"空 灵 岛     ·     北 ↑",17,.88f);
+        Vector2 Pin(Vector3 q)=>new Vector2(249+q.x*.83f,285-q.z*.83f);
+        void Disc(Vector2 center,float r,Color color){
+            GUI.DrawTexture(new Rect(center.x-r,center.y-r,2*r,2*r),Texture2D.whiteTexture,
+                ScaleMode.StretchToFill,true,0,color,0,r);
+        }
+        for(int k=0;k<Names.Length;k++){
+            var a=meadow.chart.islands[k];Vector2 q=Pin(a.P);float radius=.83f*a.s;
+            Disc(q,radius+1.4f,k==current?new Color(1,.85f,.59f):new Color(.74f,.87f,.83f,.4f));
+            Disc(q,radius,Color.Lerp(new Color(.082f,.203f,.241f),IslandWeather.Tint(k),.24f));
+            Label(new Rect(q.x-56,q.y-24,112,27),Names[k],17);
+            Label(new Rect(q.x-49,q.y+3,98,24),IslandWoods.Themes[k],13,.85f);
+        }
+        var marker=Pin(p);
+        marker.x=Mathf.Clamp(marker.x,12,488);
+        marker.y=Mathf.Clamp(marker.y,52,420);
+        Vector2 heading=new Vector2(Mathf.Sin(yaw*Mathf.Deg2Rad),-Mathf.Cos(yaw*Mathf.Deg2Rad));
+        for(int i=1;i<=4;i++)Disc(marker+heading*(i*3.1f),2.8f-.46f*i,new Color(1,.79f,.39f));
+        Disc(marker,6,new Color(.09f,.19f,.23f));
+        Disc(marker,4,new Color(1,.85f,.46f));
+        Label(new Rect(20,427,460,24),"金点标记你的位置和视野方向    ·    松开 Tab 收起",14,.82f);
+        GUI.matrix=previous;
+    }
     void OnGUI(){
         if(takingPhoto || meadow==null)return;
         if(text==null)Styles();
@@ -292,6 +323,7 @@ public sealed class IslandGame : MonoBehaviour {
                 float r=23+133*dt;
                 GUI.DrawTexture(new Rect(pt.x/scale-r,h-pt.y/scale-r,2*r,2*r),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(1,.94f,.61f,1-dt/1.1f),2,r);
             }
+            if(Input.GetKey(KeyCode.Tab))IslandMap(w,h);
             if(Time.timeSinceLevelLoad<32||rest||swimming||Input.GetKey(KeyCode.Tab)){
                 Box(new Rect(w/2-400,h-73,800,45),.51f);
                 Label(new Rect(w/2-400,h-73,800,45),rest?"F  起身      ·      E  摇铃      ·      H  隐藏界面":
@@ -316,7 +348,7 @@ public sealed class IslandGame : MonoBehaviour {
         }
         Label(new Rect(a,b+286,560,28),"方向键或拖动鼠标环视    ·    滚轮调整距离",16);
         Label(new Rect(a,b+316,560,28),"空格上升    Shift 下降或下潜    V 切换远眺视角",16);
-        Label(new Rect(a,b+346,560,28),"Tab  提示      H  隐藏界面      F8  拍照      R  回岛",16);
+        Label(new Rect(a,b+346,560,28),"Tab  岛图      H  隐藏界面      F8  拍照      R  回岛",16);
         if(Action(new Rect(a+55,b+400,216,45),quiet?"开启声音":"关闭声音")){
             quiet=!quiet;AudioListener.volume=quiet?0:1;PlayerPrefs.SetInt("isle.quiet",quiet?1:0);PlayerPrefs.Save();
         }

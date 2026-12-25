@@ -308,6 +308,12 @@ internal sealed class OldElder {
         float r=Mathf.Clamp(13.6f*a.s,12,18)+(mf.sharedMesh==high?2.4f:0);
         var target=distanceSq<r*r?high:trees[data.family,1];
         if(mf.sharedMesh!=target)mf.sharedMesh=target;
+        var renderer=o.GetComponent<MeshRenderer>();
+        // Keep the baked contact layer at every distance. Avoid rendering a
+        // second pass for branches beyond the active clearing.
+        float range=renderer.shadowCastingMode==ShadowCastingMode.Off?23f:25f;
+        var cast=distanceSq<range*range?ShadowCastingMode.TwoSided:ShadowCastingMode.Off;
+        if(renderer.shadowCastingMode!=cast)renderer.shadowCastingMode=cast;
     }
 #if UNITY_EDITOR
     internal bool Matches(Place p,Mesh mesh,int level){

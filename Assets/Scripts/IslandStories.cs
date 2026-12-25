@@ -197,6 +197,7 @@ internal sealed class IslandStories {
     public void Step(int isle,Vector3 p,float t,float dt){
         if(isle!=last){untilKnock=.82f;untilBell=1.74f;hits=0;last=isle;}
         if(isle==0){
+            knock.volume=.55f*(1-.79f*Shader.GetGlobalFloat("_GroveCalm"));
             float d=Vector3.Distance(p,spots[0]);
             if(d>2.2f&&d<20 && (untilKnock-=dt)<=0){
                 knock.Play();knockAge=0;hits++;

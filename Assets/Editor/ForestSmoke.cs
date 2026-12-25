@@ -21,10 +21,10 @@ public static class ForestSmoke {
         var original=SceneManager.GetActiveScene();
         var asyncShaders=ShaderUtil.allowAsyncCompilation;
         var previousTarget=RenderTexture.active;
-        var floats=new[]{"_Woods","_Dusk","_Breeze","_HasPaint","_GroveMix","_GroveCalm","_HighView","_WaterView"}.ToDictionary(k=>k,k=>Shader.GetGlobalFloat(k));
-        var textures=new[]{"_BarkPaint","_LeafCookie","_TrunkColor","_TrunkMask","_TrunkNormal"}.ToDictionary(k=>k,k=>Shader.GetGlobalTexture(k));
+        var floats=new[]{"_Woods","_Dusk","_Breeze","_HasPaint","_GroveMix","_GroveCalm","_HighView","_WaterView","_IslandPresence","_IslandNumber","_MistDistance"}.ToDictionary(k=>k,k=>Shader.GetGlobalFloat(k));
+        var textures=new[]{"_BarkPaint","_LeafCookie","_TrunkColor","_TrunkMask","_TrunkNormal","_OrchardCanopy"}.ToDictionary(k=>k,k=>Shader.GetGlobalTexture(k));
         var vectors=new[]{"_GroveLight","_GroveDir","_GroveFog","_GroveSky","_GroveMid","_GroveGround",
-            "_BrushNow","_BrushNear","_BrushFar","_BrushGuest","_BrushTail","_LeafLight"}.ToDictionary(k=>k,k=>Shader.GetGlobalVector(k));
+            "_BrushNow","_BrushNear","_BrushFar","_BrushGuest","_BrushTail","_LeafLight","_Traveller","_IslandSun","_IslandMist","_IslandSky","_IslandLight"}.ToDictionary(k=>k,k=>Shader.GetGlobalVector(k));
         var canopy=Shader.GetGlobalMatrix("_ToCanopy");
         var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive);
         try {

@@ -202,7 +202,9 @@ Shader "Kongling/OldElder" {
             if(type==1 || type==5)tint=lerp(tint,float3(.765,.87,.388)*tint.g,.76*saturate(4*(tint.g-tint.r)));
             c=tint*(float3(.59,.66,.71)+saturate(N.y)*.12+key*nl*sun*.59);
             if(type==1)c+=tint*float3(.57,.39,.12)*bounce*sun;
-            UNITY_BRANCH if(type==1 && i.leaf.w>.001){
+            // Beyond the medium LOD the silhouette already fades into the mist.
+            // Only true cutout cards still need to sample the leaf atlas.
+            UNITY_BRANCH if(type==1 && i.leaf.w>.001 && (i.leaf.w>1.5||d<33)){
                 float3 sampleLeaf=LeafMap(i.leaf.xyz,N,i.st.xy);
                 LeafCut(sampleLeaf.b,i.leaf.w,d);
                 float2 paint=sampleLeaf.rg/max(.37,sampleLeaf.b);
@@ -263,7 +265,7 @@ Shader "Kongling/OldElder" {
         return o;
     }
     float4 shadowPixel(ShadowVaryings i):SV_Target{
-        UNITY_BRANCH if(i.leaf.w>.001){
+        UNITY_BRANCH if(i.leaf.w>1.5 || (i.leaf.w>.001 && i.st.z<24)){
             float alpha=LeafMap(i.leaf.xyz,normalize(i.n),i.st.xy).b;
             LeafCut(alpha,i.leaf.w,i.st.z);
         }

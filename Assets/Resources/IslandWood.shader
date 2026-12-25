@@ -8,10 +8,10 @@ Shader "Kongling/IslandWood" {
  CGINCLUDE
  #include "UnityCG.cginc"
  #include "LeafPaint.cginc"
- float _Breeze;
+ float _Breeze,_GroveCalm;
  float3 WoodPoint(appdata_full v){
     float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
-    if(v.texcoord.x==1)p.x+=sin(_Breeze*1.4+p.x*1.74+p.z*.83)*.068*smoothstep(.21,4,v.vertex.y);
+    if(v.texcoord.x==1)p.x+=sin(_Breeze*1.4+p.x*1.74+p.z*.83)*.068*(1-.88*_GroveCalm)*smoothstep(.21,4,v.vertex.y);
     return p;
  }
  ENDCG
