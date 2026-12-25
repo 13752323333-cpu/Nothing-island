@@ -177,10 +177,10 @@ for d in (-1,1):
     tube(white,(0,-.32,0),(d*.25,-.93,.123),.072,.006)
 save('Swift',(2,0,3))
 # Tiny custom, indexed vertex-colour mesh archive shared by the Unity and WebGL players.
-import json, zlib
+import json, zlib, gzip
 out=BASE.parent/'Assets'/'Resources'
 def export():
-    with (out/'Meadow.bytes').open('wb') as f:
+    with (out/'Meadow.bytes').open('wb') as stream, gzip.GzipFile(filename='',fileobj=stream,mode='wb',compresslevel=6,mtime=0) as f:
         f.write(struct.pack('<I',len(library)))
         for name,(obj,inks) in library.items():
             me=obj.data;me.calc_loop_triangles()

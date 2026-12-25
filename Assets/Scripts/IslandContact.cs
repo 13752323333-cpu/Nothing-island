@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 // Physical geometry is independent of the distance-based renderer pool. A fast
 // landing (or the first frame after a return) must already see the whole island.
 public sealed class IslandContact {
-    const int Layer=30;
+    public const int Layer=30;
     const int Mask=1<<Layer;
     const float EyeRadius=.21f;
     readonly Dictionary<string,Mesh> surfaces=new Dictionary<string,Mesh>();
@@ -52,19 +52,13 @@ public sealed class IslandContact {
     }
     public void Build(Place[] props,Place landmark,System.Func<Place,Mesh> groveShape=null){
         foreach(var a in props){
-            bool pool=a.n=="Pool";
-            // Use the same seeded trunk bend and terrain-adjusted roots for physics at every LOD.
-            Mesh shape=a.n=="Elder"&&a.isle==0?groveShape?.Invoke(a):null;
-            if(!shape && !surfaces.TryGetValue(a==landmark?"Path elder":a.n,out shape)&&!pool)continue;
+            Mesh shape=groveShape?.Invoke(a);
+            if(!shape && !surfaces.TryGetValue(a==landmark?"Path elder":a.n,out shape))continue;
             var obj=new GameObject(a.n){layer=Layer};
             obj.transform.SetParent(root,false);
             obj.transform.SetPositionAndRotation(a.P,Quaternion.Euler(0,a.r,0));
             obj.transform.localScale=new Vector3(a.s,a.h,a.s);
-            if(pool){
-                // The spirit skims the water at the crests of the tiny waves.
-                var water=obj.AddComponent<BoxCollider>();
-                water.center=new Vector3(0,-.697f,0);water.size=new Vector3(16.71f,.1f,18.7f);
-            }else obj.AddComponent<MeshCollider>().sharedMesh=shape;
+            obj.AddComponent<MeshCollider>().sharedMesh=shape;
         }
         Physics.SyncTransforms();
     }
@@ -95,7 +89,9 @@ public sealed class IslandContact {
 // object so animation, wing beats and head tilt never change its physics pose.
 public sealed class SpiritMotor {
     readonly CharacterController body;
-    public SpiritMotor(Transform owner){
+    readonly IslandPools pools;
+    public SpiritMotor(Transform owner,IslandPools water){
+        pools=water;
         var obj=new GameObject("Spirit capsule");
         obj.transform.SetParent(owner,false);
         body=obj.AddComponent<CharacterController>();
@@ -104,6 +100,10 @@ public sealed class SpiritMotor {
     }
     public Vector3 Reset(Vector3 spawn,bool land=true){
         float surface=IslandContact.Surface(spawn,1.36f);
+        var lake=pools.At(spawn);
+        if(land && lake!=null && surface<lake.level){
+            spawn.y=lake.level+.025f;land=false;
+        }
         if(land && surface>-90)spawn.y=surface;
         body.enabled=false;
         body.transform.position=land?spawn+Vector3.up*.12f:spawn;
@@ -117,12 +117,36 @@ public sealed class SpiritMotor {
         int count=Mathf.Max(1,Mathf.CeilToInt(dt*Mathf.Max(velocity.magnitude,Mathf.Abs(up))/.15f));
         float step=dt/count;
         for(int i=0;i<count;i++){
-            if(!grounded)up=Mathf.MoveTowards(up,rise?6.8f:sink?-9:-1.28f,step*13);
-            float dy=grounded?-.055f-velocity.magnitude*step*.72f:Mathf.Min(up*step,39-body.transform.position.y);
-            var flags=body.Move(velocity*step+Vector3.up*dy);
+            var feet=body.transform.position;
+            var lake=pools.At(feet);
+            bool wet=lake!=null && feet.y<=lake.level+.12f;
+            if(wet && !rise){
+                // Carry the capsule on the surface. Shift dives, release returns
+                // slowly to the surface, and the real bed blocks deeper travel.
+                float target=sink?-3.85f:Mathf.Clamp((lake.level+.025f-feet.y)*5,-1.8f,1.58f);
+                up=Mathf.MoveTowards(up,target,step*19);
+                if(!sink && up<0)up=Mathf.Max(up,(lake.level-.12f-feet.y)*4);
+                grounded=false;
+            }else if(!grounded){
+                float climb=Mathf.Lerp(6.8f,13.5f,Mathf.InverseLerp(10,36,feet.y));
+                up=Mathf.MoveTowards(up,rise?climb:sink?-Mathf.Max(9,climb):-1.28f,step*13);
+            }
+            float dy=grounded?-.055f-velocity.magnitude*step*.72f:Mathf.Min(up*step,148-body.transform.position.y);
+            var horizontal=velocity*step;
+            if(wet && !sink && horizontal.sqrMagnitude>1e-8f){
+                // A rounded underside must not push a surface swimmer down
+                // against buoyancy. Keep the tangential motion along its edge.
+                float d=horizontal.magnitude;
+                if(Physics.SphereCast(feet+Vector3.up*1.4f,.515f,horizontal/d,out var hit,d+.065f,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore)){
+                    var n=hit.normal;n.y=0;n.Normalize();
+                    horizontal-=n*Mathf.Min(0,Vector3.Dot(horizontal,n));
+                }
+            }
+            var flags=body.Move(horizontal+Vector3.up*dy);
             if((flags&CollisionFlags.Above)!=0 && up>0)up=0;
             grounded=!rise && (flags&CollisionFlags.Below)!=0;
             if(grounded)up=0;
+            if(wet && feet.y<lake.level-.08f)grounded=false;
         }
         return body.transform.position;
     }

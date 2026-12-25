@@ -89,7 +89,8 @@ def bind():
 def unity_hero(path):
     # X,Z,Y is Unity space. Normal and paint are independent so the shader can
     # light the character without using the forest's baked vertex illumination.
-    with path.open('wb') as f:
+    with path.open('wb') as f, path.with_name('LumenMotion.bytes').open('wb') as motion:
+        motion.write(struct.pack('<4sI',b'WISP',len(swings)))
         def put(fmt,*a):f.write(struct.pack('<'+fmt,*a))
         put('4sII',b'LUM2',len(names),len(library))
         for n in names:
@@ -119,6 +120,19 @@ def unity_hero(path):
                     indices.append(lookup[key])
             put('16sII',name.encode(),len(lookup),len(indices));f.write(data)
             put('%dI'%len(indices),*indices)
+            if name in swings:
+                groups=swings[name]
+                motion.write(struct.pack('<16sII',name.encode(),len(lookup),len(groups)))
+                tags=[0]*len(me.vertices)
+                for j,(start,stop,anchor,tip) in enumerate(groups,1):
+                    origin=FAE_PARTS[name][1]
+                    shift=Vector((0,0,-6.4 if name=='BreezeHead' else 0))
+                    a=(anchor+shift)*FAE_UNIT-origin;b=(tip+shift)*FAE_UNIT-origin
+                    assert (a-b).length>.008 and max(tags[start:stop])==0
+                    tags[start:stop]=[j]*(stop-start)
+                    motion.write(struct.pack('<6f',a.x,a.z,a.y,b.x,b.z,b.y))
+                motion.write(bytes(tags[key[0]] for key in lookup))
+                print('Motion',name,len(groups),'groups',sum(x!=0 for x in tags),'painted points',flush=True)
             print('PART',name,len(lookup),len(indices)//3,flush=True)
 
 def pose_rig(angles,index,height):

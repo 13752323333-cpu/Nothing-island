@@ -12,38 +12,106 @@ internal sealed class OldElder {
     readonly Vector3[][] hulls;
     readonly int[][] faces;
     readonly Texture2D terrain;
+    internal readonly Texture2D rootContact;
     readonly Dictionary<Place,Profile> profiles=new Dictionary<Place,Profile>();
     readonly MaterialPropertyBlock props=new MaterialPropertyBlock();
     static readonly int Form=Shader.PropertyToID("_Form"), Seed=Shader.PropertyToID("_Seed");
     public readonly Material bark,ground;
     public readonly Place reference;
-    readonly Material[] surfaces=new Material[5];
+    readonly Material[] surfaces=new Material[6];
     public static int Kind(string name){
         if(name.StartsWith("Grass"))return 14;
         switch(name){
             case "Banks":case "Stone":return 15;
-            case "Sedge":case "Fern":case "Pads":return 16;
+            case "Sedge":case "Pads":return 16;
+            case "Fern":return 19;
             case "RootSpan":return 17;
             case "Mistcap":case "Honeycap":return 18;
             default:return -1;
         }
     }
+    // Share three rosettes across all individual ferns on the island.
+    // Encode flex along the stem rather than using height — the tips droop.
+    readonly Mesh[] ferns={Fern(0),Fern(1),Fern(2)};
+    public Mesh Fronds(Place place)=>ferns[Mathf.Abs(Mathf.RoundToInt(31*place.x+place.z*13))%ferns.Length];
+    static Mesh Fern(int seed){
+        var v=new List<Vector3>();
+        var tint=new List<Color32>();
+        var flex=new List<Vector2>();
+        var f=new List<int>();
+        var rng=new System.Random(112+seed);
+        float R()=>(float)rng.NextDouble();
+        int Point(Vector3 p,float t,float value){
+            int idx=v.Count;v.Add(p);
+            tint.Add(new Color(value*.51f,value,value*.276f));
+            flex.Add(new Vector2(Mathf.SmoothStep(0,1,t),.34f));
+            return idx;
+        }
+        void Tri(int a,int b,int c){f.Add(a);f.Add(b);f.Add(c);}
+        int count=8+seed;
+        for(int j=0;j<count;j++){
+            float a=2.39996f*j+R()*.31f;
+            var dir=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+            var side=Vector3.Cross(dir,Vector3.up);
+            float taller=(float)j/count;
+            float reach=.72f-.41f*taller+.21f*R();
+            float height=.17f+.43f*taller+.21f*R();
+            float bend=(R()-.5f)*.25f;
+            float hue=.56f+.21f*R();
+            Vector3 Stem(float t)=>dir*(reach*t)+side*(bend*t*t)
+                +Vector3.up*(-.028f+height*t+.251f*Mathf.Sin(t*2.9f));
+            float Light(float t)=>hue*(.41f+.79f*t);
+            for(int i=0;i<=13;i++){
+                float t=i/13f,w=.009f*(1-.81f*t);
+                var p=Stem(t);
+                int k=Point(p-side*w,t,Light(t));
+                Point(p+side*w,t,Light(t)*1.11f);
+                if(i>0){Tri(k-2,k-1,k);Tri(k,k-1,k+1);}
+                if(i<3||i==13)continue;
+                for(int sign=-1;sign<=1;sign+=2){
+                    float s=t+sign*.011f;
+                    float len=(.049f+.139f*Mathf.Sin(Mathf.PI*Mathf.Pow(s,.68f)))*(1.03f-.27f*taller);
+                    Vector3 root=Stem(s);
+                    Vector3 centre=Stem(s+.041f)+side*(sign*.51f*len);
+                    Vector3 wing=dir*(.019f+.029f*len)*(1.1f-.51f*s);
+                    float value=Light(t)*(.8f+.23f*R());
+                    int first=Point(root,s,value*.82f);
+                    Point(centre-wing,s+.041f,value*.86f);
+                    Point(centre+Vector3.up*.012f,s+.041f,value*1.24f);
+                    Point(centre+wing,s+.041f,value);
+                    Point(Stem(s+.09f)+side*(sign*len)-Vector3.up*(.22f*len),s+.09f,value*1.28f);
+                    Tri(first,first+1,first+2);Tri(first,first+2,first+3);
+                    Tri(first+1,first+4,first+2);Tri(first+2,first+4,first+3);
+                }
+            }
+        }
+        var mesh=new Mesh{name="Lady fern "+seed};
+        mesh.SetVertices(v);mesh.SetColors(tint);mesh.SetUVs(0,flex);mesh.SetTriangles(f,0);
+        var bounds=mesh.bounds;bounds.Expand(1.1f);mesh.bounds=bounds;
+        mesh.UploadMeshData(true);
+        return mesh;
+    }
+
     public Material Surface(int kind)=>surfaces[kind-14];
     struct Profile {
         public int family;
         public Vector4 form,seed;
     }
     public bool Owns(Place a)=>profiles.ContainsKey(a);
-    public OldElder(Chart chart,Material field){
+    public OldElder(Chart chart,Material field,IslandPools pools){
         ground=new Material(field){name="Grove | fern floor"};
         ground.EnableKeyword("GROVE_STUDY");
-        bark=new Material(Resources.Load<Shader>(Dir+"OldElder")){name="Grove | bark and understory",enableInstancing=true};
+        bark=new Material(Resources.Load<Material>(Dir+"Trunk")){name="Grove | bark and understory",enableInstancing=true};
         Texture2D Texture(string key)=>Resources.Load<Texture2D>(Dir+key);
         bark.SetTexture("_BarkColor",Texture("BarkColor"));
         bark.SetTexture("_BarkNormal",Texture("BarkNormal"));
         bark.SetTexture("_BarkMask",Texture("BarkMask"));
         bark.SetTexture("_Canopy",Texture("Canopy"));
+        var sprigs=Texture("Sprigs");
+        if(!sprigs)throw new InvalidDataException("Missing OldElder/Sprigs");
+        bark.SetTexture("_Sprigs",sprigs);
         ground.SetTexture("_BarkMask",Texture("BarkMask"));
+        ground.SetTexture("_Litter",Texture("Litter"));
         var locations=new Dictionary<Vector2Int,Place>();
         foreach(var a in chart.props)if(a.isle==0&&a.n=="Elder")locations.Add(Key(a.x,a.z),a);
         var packed=Resources.Load<TextAsset>(Dir+"Grove");
@@ -68,12 +136,33 @@ internal sealed class OldElder {
             }
             if(profiles.Count!=locations.Count)Debug.LogWarning("New tree locations require a fresh Blender/grove.py bake.");
             terrain=Grid(r,heightSize,TextureFormat.RHalf,2);
+            // The lake pass reshapes the original field at runtime. Update just
+            // the affected texels before cooking the roots and their colliders.
+            var heights=terrain.GetPixelData<ushort>(0);
+            float pitch=160f/heightSize;
+            foreach(var lake in pools.all){
+                if(lake.isle!=0)continue;
+                int cx=Mathf.FloorToInt(lake.x/pitch)+heightSize/2,cz=Mathf.FloorToInt(lake.z/pitch)+heightSize/2;
+                int span=Mathf.CeilToInt(1.75f*Mathf.Max(lake.rx,lake.rz)/pitch)+1;
+                for(int z=Mathf.Max(0,cz-span);z<=Mathf.Min(heightSize-1,cz+span);z++)
+                for(int x=Mathf.Max(0,cx-span);x<=Mathf.Min(heightSize-1,cx+span);x++){
+                    float px=(x+.5f)*pitch-80,pz=(z+.5f)*pitch-80;
+                    int at=z*heightSize+x;
+                    float floor=Mathf.HalfToFloat(heights[at]);
+                    heights[at]=Mathf.FloatToHalf(lake.Bed(px,pz,floor,lake.Radius(px,pz)));
+                }
+            }
+            terrain.Apply(false,false);
             bark.SetTexture("_Terrain",terrain);
-            ground.SetTexture("_RootContact",Grid(r,aoSize,TextureFormat.R8,1));
+            rootContact=Grid(r,aoSize,TextureFormat.R8,1);
+            ground.SetTexture("_RootContact",rootContact);
             ground.SetTexture("_BarkColor",Texture("BarkColor"));
-            for(int k=0;k<5;k++){
-                var surface=new Material(ground){name="Grove | surface "+(14+k),enableInstancing=true};
+            for(int k=0;k<surfaces.Length;k++){
+                var surface=new Material(Resources.Load<Material>(Dir+"Flora")){name="Grove | surface "+(14+k),enableInstancing=true};
+                surface.EnableKeyword("GROVE_STUDY");
                 surface.SetFloat("_Kind",14+k);
+                surface.SetTexture("_Litter",Texture("Litter"));
+                surface.SetFloat("_Finish",k==1?2:0);
                 surface.SetTexture("_BarkColor",Texture("BarkColor"));
                 surface.SetTexture("_BarkMask",Texture("BarkMask"));
                 surfaces[k]=surface;
@@ -85,7 +174,7 @@ internal sealed class OldElder {
     static Texture2D Grid(BinaryReader r,int size,TextureFormat format,int bytes){
         var tex=new Texture2D(size,size,format,bytes==1,true){name=bytes==1?"Grove | root contact":"Grove | ground elevation",
             wrapMode=TextureWrapMode.Clamp,filterMode=bytes==1?FilterMode.Trilinear:FilterMode.Bilinear};
-        tex.SetPixelData(r.ReadBytes(size*size*bytes),0);tex.Apply(bytes==1,bytes==1);
+        tex.SetPixelData(r.ReadBytes(size*size*bytes),0);tex.Apply(bytes==1,false);
         return tex;
     }
     Mesh ReadTree(BinaryReader r,int family,int lod){

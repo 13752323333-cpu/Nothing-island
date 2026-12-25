@@ -9,8 +9,10 @@ using Debug = UnityEngine.Debug;
 public static class IslandBuild {
     const string Scene="Assets/Scenes/Meadow.unity";
     static bool Ready => File.Exists("Assets/Resources/Meadow.bytes") && File.Exists("Assets/Resources/Isles.json") &&
-        File.Exists("Assets/Resources/LumenSkin.bytes") && File.Exists("Assets/Resources/OldElder/Grove.bytes") &&
+        File.Exists("Assets/Resources/LumenSkin.bytes") && File.Exists("Assets/Resources/LumenMotion.bytes") &&
+        File.Exists("Assets/Resources/OldElder/Grove.bytes") && File.Exists("Assets/Resources/OldElder/Sprigs.png") &&
         File.Exists("Assets/Resources/OldElder/Elder.bytes") && File.Exists("Assets/Resources/OldElder/Canopy.png") &&
+        File.Exists("Assets/Resources/OldElder/Litter.png") &&
         File.Exists("Assets/Resources/OldElder/BarkColor.png") && File.Exists("Assets/Resources/OldElder/BarkNormal.png") &&
         File.Exists("Assets/Resources/OldElder/BarkMask.png");
 
@@ -66,12 +68,12 @@ public static class IslandBuild {
     }
 }
 
-// Generated maps have no committed PNGs or importer metadata on a fresh checkout.
+// Preserve linear packed channels when regenerating textures.
 internal sealed class GroveMapSettings : AssetPostprocessor {
     void OnPreprocessTexture(){
         if(!assetPath.StartsWith("Assets/Resources/OldElder/",StringComparison.Ordinal))return;
         string map=Path.GetFileNameWithoutExtension(assetPath);
-        if(map!="BarkColor"&&map!="BarkMask"&&map!="BarkNormal"&&map!="Canopy")return;
+        if(map!="BarkColor"&&map!="BarkMask"&&map!="BarkNormal"&&map!="Canopy"&&map!="Sprigs"&&map!="Litter")return;
         var t=(TextureImporter)assetImporter;
         t.textureType=TextureImporterType.Default;
         t.sRGBTexture=map=="BarkColor";

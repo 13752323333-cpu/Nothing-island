@@ -12,6 +12,7 @@ public sealed class LumenModel {
     readonly int[] parents;
     readonly Vector3[] offsets;
     readonly Mesh[] parts;
+    readonly LumenMotion.Library dynamics;
     readonly Material ivory,veil;
     static string Label(BinaryReader r)=>Encoding.ASCII.GetString(r.ReadBytes(16)).TrimEnd('\0');
     static Vector3 V(BinaryReader r)=>new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
@@ -63,14 +64,16 @@ public sealed class LumenModel {
             mesh.vertices=xyz;mesh.normals=normals;mesh.colors32=color;mesh.triangles=tris;
             if(skin){mesh.bindposes=bind;mesh.boneWeights=weights;}
             mesh.RecalculateBounds();
-            if(!skin)mesh.UploadMeshData(true);
             parts[i]=mesh;
         }
         if(r.BaseStream.Position!=r.BaseStream.Length)throw new InvalidDataException("Unexpected Lumen data");
+        dynamics=new LumenMotion.Library(parts);
+        foreach(var part in parts)if(part.name.StartsWith("Veil",StringComparison.Ordinal))part.UploadMeshData(true);
         ivory=Paint("LumenIvory","Pearl");
         veil=Paint("LumenVeil","Gossamer");
     }
-    public Dictionary<string,Transform> Attach(Transform root){
+    public Dictionary<string,Transform> Attach(Transform root,out LumenMotion motion){
+        motion=new LumenMotion(root);
         var byName=new Dictionary<string,Transform>();
         var bones=new Transform[names.Length];
         for(int i=0;i<names.Length;i++){
@@ -88,6 +91,8 @@ public sealed class LumenModel {
                 body.quality=SkinQuality.Bone2;
                 body.localBounds=new Bounds(new Vector3(0,.81f,0),Vector3.one*3.6f);
                 render=body;
+            }else if(dynamics.TryGet(mesh.name,out var pattern)){
+                render=motion.Attach(pattern,byName[mesh.name],mesh);
             }else{
                 GameObject o=byName[mesh.name].gameObject;
                 o.AddComponent<MeshFilter>().sharedMesh=mesh;

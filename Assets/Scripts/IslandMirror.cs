@@ -1,0 +1,116 @@
+using System;
+using UnityEngine;
+
+// One half-resolution planar reflection, shared by the cherry puddle and
+// flooded grove. Reflection-only layers never appear above the waterline.
+internal sealed class IslandMirror : IDisposable {
+    public const int WaterLayer=29,BlossomLayer=28;
+    const int EchoLayer=27,PlayerLayer=26;
+    readonly Camera viewer;
+    readonly Meadow world;
+    readonly MaterialPropertyBlock block=new MaterialPropertyBlock();
+    readonly int originalMask;
+    Camera mirror;
+    RenderTexture texture;
+    Spirit echo;
+    IslandPools.Pool active;
+    struct Sample {
+        public Vector3 p;
+        public float time,heading,speed;
+        public int mode;
+    }
+    readonly Sample[] history=new Sample[128];
+    int first,count;
+    float now;
+    static void Assign(Transform parent,int layer){
+        parent.gameObject.layer=layer;
+        for(int i=0;i<parent.childCount;i++)Assign(parent.GetChild(i),layer);
+    }
+    public IslandMirror(Meadow m,Camera view,Spirit self,Spirit friend){
+        world=m;viewer=view;originalMask=view.cullingMask;
+        viewer.cullingMask=originalMask&~((1<<EchoLayer)|(1<<BlossomLayer));
+        Assign(self.root,PlayerLayer);Assign(friend.root,PlayerLayer);
+    }
+    void Pose(Vector3 p,float heading,float speed,int mode,float clock,float dt){
+        now+=dt;
+        var last=history[(first+count+127)%128];
+        if(count>0&&(p-last.p).sqrMagnitude>12)count=0;
+        if(count==128){first=(first+1)%128;count--;}
+        var current=new Sample{p=p,heading=heading,speed=speed,mode=mode,time=now};
+        history[(first+count++)%128]=current;
+        float target=now-.52f;
+        while(count>2&&history[(first+1)%128].time<=target){first=(first+1)%128;count--;}
+        var a=history[first];var b=count>1?history[(first+1)%128]:a;
+        float u=Mathf.InverseLerp(a.time,b.time,target);
+        var q=Vector3.Lerp(a.p,b.p,u);
+        float motion=Mathf.Lerp(a.speed,b.speed,u);
+        echo.Put(q,Mathf.LerpAngle(a.heading,b.heading,u),motion,a.mode,clock-.52f,IslandContact.Surface(q));
+        // Only the image under the water walks. The playable spirit still hovers.
+        echo.ReflectStep(clock-.52f,motion);
+    }
+    public void Step(int isle,Vector3 p,float heading,float speed,int mode,float clock,float dt){
+        IslandPools.Pool found=null;
+        if(isle==3||isle==5){
+            foreach(var lake in world.pools.all){
+                if(lake.mirror && lake.isle==isle && viewer.transform.position.y>lake.level+.04f &&
+                   (p-lake.At(0,0)).sqrMagnitude<Mathf.Pow(lake.rx+27,2)){found=lake;break;}
+            }
+        }
+        if(active!=found){
+            if(active!=null)active.renderer.SetPropertyBlock(null);
+            if(echo!=null)echo.root.gameObject.SetActive(false);
+            count=0;active=found;
+        }
+        if(active==null)return;
+        if(!mirror){
+            var o=new GameObject("Surface reflection");
+            mirror=o.AddComponent<Camera>();mirror.enabled=false;
+        }
+        if(isle==5){
+            if(echo==null){
+                echo=new Spirit(world);echo.root.name="The other spirit";
+                Assign(echo.root,EchoLayer);
+                foreach(var r in echo.root.GetComponentsInChildren<Renderer>(true))
+                    r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            echo.root.gameObject.SetActive(true);
+            Pose(p,heading,speed,mode,clock,dt);
+        }
+        int width=Mathf.Clamp(viewer.pixelWidth/2,384,1024);
+        int height=Mathf.Max(192,Mathf.RoundToInt(width/Mathf.Max(.3f,viewer.aspect)));
+        if(!texture || texture.width!=width || texture.height!=height){
+            Release();
+            texture=new RenderTexture(width,height,24,RenderTextureFormat.Default){name="Pond reflection"};
+            texture.Create();
+        }
+        mirror.CopyFrom(viewer);mirror.enabled=false;mirror.targetTexture=texture;
+        mirror.allowMSAA=false;
+        mirror.cullingMask=viewer.cullingMask&~(1<<WaterLayer);
+        if(isle==3)mirror.cullingMask|=1<<BlossomLayer;
+        else mirror.cullingMask=(mirror.cullingMask&~(1<<PlayerLayer))|(1<<EchoLayer);
+        float h=active.level;
+        var reflection=Matrix4x4.identity;reflection.m11=-1;reflection.m13=2*h;
+        var t=viewer.transform;
+        mirror.transform.SetPositionAndRotation(reflection.MultiplyPoint(t.position),
+            Quaternion.LookRotation(reflection.MultiplyVector(t.forward),reflection.MultiplyVector(t.up)));
+        var view=viewer.worldToCameraMatrix*reflection;
+        mirror.worldToCameraMatrix=view;
+        var normal=view.MultiplyVector(Vector3.up).normalized;
+        float offset=-Vector3.Dot(normal,view.MultiplyPoint(Vector3.up*(h+.012f)));
+        mirror.projectionMatrix=viewer.CalculateObliqueMatrix(new Vector4(normal.x,normal.y,normal.z,offset));
+        bool invert=GL.invertCulling;
+        try{GL.invertCulling=!invert;mirror.Render();}
+        finally{GL.invertCulling=invert;}
+        block.SetTexture("_Mirror",texture);
+        block.SetFloat("_Silver",isle==5?1:.88f);
+        active.renderer.SetPropertyBlock(block);
+    }
+    void Release(){
+        if(texture){texture.Release();UnityEngine.Object.Destroy(texture);}
+    }
+    public void Dispose(){
+        if(viewer)viewer.cullingMask=originalMask;
+        if(mirror){mirror.targetTexture=null;UnityEngine.Object.Destroy(mirror.gameObject);}
+        Release();
+    }
+}

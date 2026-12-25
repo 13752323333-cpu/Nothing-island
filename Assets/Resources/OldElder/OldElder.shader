@@ -1,5 +1,7 @@
 Shader "Kongling/OldElder" {
  Properties {
+    _Canopy ("Canopy pigment / fold / coverage",2D)="white"{}
+    _Sprigs ("Leaf sprays",2D)="white"{}
     _BarkColor ("Bark albedo",2D)="white"{}
     _BarkNormal ("Tangent normals (RGB, linear)",2D)="bump"{}
     _BarkMask ("Occlusion, roughness, moss",2D)="white"{}
@@ -13,7 +15,35 @@ Shader "Kongling/OldElder" {
    UNITY_DEFINE_INSTANCED_PROP(float4, _Seed)
  UNITY_INSTANCING_BUFFER_END(Elders)
  sampler2D _Terrain;
- float _Breeze;
+ float _Breeze,_GroveCalm;
+ float4 _BrushNow;
+ sampler2D _Canopy, _Sprigs;
+ // Sample in the undeformed branch frame. Wind moves the cutouts and
+ // their shadows without letting the texture slide across the crown.
+ float3 LeafMap(float3 p, float3 n, float2 uv) {
+    float3 result=0;
+    if(uv.x>1.5){
+        result=tex2D(_Sprigs,uv-float2(2,0)).rgb;
+    }else{
+        float3 w=n*n;
+        w*=w;w*=w;w/=max(.0001,w.x+w.y+w.z);
+        p*=.254;
+        result=w.x*tex2D(_Canopy,p.zy).rgb+w.y*tex2D(_Canopy,p.xz).rgb+
+               w.z*tex2D(_Canopy,p.xy).rgb;
+    }
+    return result;
+ }
+ float4 LeafCoord(appdata_full v,float phase) {
+    float3 p=v.vertex.xyz;
+    // Below the canopy the same material ID denotes intact ferns and ivy.
+    float kind=abs(v.color.a*255-1)<.1?(v.texcoord.x>1.5?2:smoothstep(2.8,3.5,p.y)):0;
+    return float4(p+float3(.31,.67,.42)*phase,kind);
+ }
+ void LeafCut(float coverage,float kind,float distanceToEye) {
+    // Preserve fine gaps at grazing angles. Close distant subpixel holes.
+    float threshold=kind>1.5?.37:(.41-.32*smoothstep(13,33,distanceToEye))*saturate(kind);
+    clip(coverage-threshold);
+ }
  float3 GrovePosition(appdata_full v,float4 form,float4 seed) {
     float3 q=v.vertex.xyz;
     float h=q.y;
@@ -31,7 +61,21 @@ Shader "Kongling/OldElder" {
         p.y+=delta*(1-smoothstep(.72,2.42,h));
     }
     if(abs(v.color.a*255-1)<.1 && h>1.5)
-        p.x+=.049*sin(_Breeze*1.13+p.z*.84+seed.x)*smoothstep(1.5,7,h);
+    {
+        float phase=_Breeze*1.13+p.z*.84+seed.x;
+        float reach=(1-.88*_GroveCalm)*smoothstep(1.5,7,h);
+        p.x+=.081*sin(phase)*reach;
+        if(v.texcoord.x>1.5){
+            p.y+=.076*sin(phase*1.71+q.x*1.35)*reach;
+            p.z+=.058*sin(phase*1.32+q.y*1.6)*reach;
+        }
+    }
+    else if(abs(v.color.a*255-1)<.1){
+        float3 toward=_BrushNow.xyz-p;
+        float bend=smoothstep(.04,.41,h)*(1-smoothstep(.72,1.26,h));
+        float response=(1-smoothstep(1,2.95,length(toward)))*smoothstep(.28,.83,length(toward.xz));
+        p.xz+=bend*response*toward.xz*rsqrt(.035+dot(toward.xz,toward.xz))*.088;
+    }
     return p;
  }
  ENDCG
@@ -47,7 +91,7 @@ Shader "Kongling/OldElder" {
     #include "UnityCG.cginc"
     #include "AutoLight.cginc"
     #include "../GroveLight.cginc"
-    sampler2D _BarkColor, _BarkNormal, _BarkMask, _Canopy;
+    sampler2D _BarkColor, _BarkNormal, _BarkMask;
     struct Outputs {
         float4 pos:SV_POSITION;
         float3 world:TEXCOORD0;
@@ -57,12 +101,15 @@ Shader "Kongling/OldElder" {
         float4 color:COLOR0;
         SHADOW_COORDS(4)
         float4 local:TEXCOORD5;
+        float4 leaf:TEXCOORD6;
+        float2 st:TEXCOORD7;
     };
     Outputs vert(appdata_full v){
         Outputs o;
         UNITY_SETUP_INSTANCE_ID(v);
         float4 form=UNITY_ACCESS_INSTANCED_PROP(Elders,_Form);
         float4 seed=UNITY_ACCESS_INSTANCED_PROP(Elders,_Seed);
+        o.leaf=LeafCoord(v,seed.x);o.st=v.texcoord.xy;
         o.world=GrovePosition(v,form,seed);
         o.pos=mul(UNITY_MATRIX_VP,float4(o.world,1));
         o.local=float4(o.world-unity_ObjectToWorld._m03_m13_m23,seed.y);
@@ -107,7 +154,7 @@ Shader "Kongling/OldElder" {
             float humid=tex2D(_BarkMask,i.world.xz*.29+i.world.y*.16).b;
             float3 dry=boards*lerp(float3(.47,.62,.75),float3(1.16,1.17,.94),saturate(dot(N,L)*sun));
             float growth=.55*(1-smoothstep(.22,1.35,p.y))+.38*N.y+i.local.w+.92*(humid-.5);
-            coarse=lerp(dry,float3(.14,.315,.13)*(.63+.83*humid),smoothstep(.18,.74,growth));
+            coarse=lerp(dry,float3(.222,.286,.11)*(.63+.83*humid),smoothstep(.18,.74,growth));
         }
         UNITY_BRANCH if(type==0 && d<22){
             float3 mask=tex2D(_BarkMask,i.uv.xy).rgb;
@@ -131,19 +178,19 @@ Shader "Kongling/OldElder" {
             float low=1-smoothstep(.24,1.9,p.y);
             float damp=i.local.w+.235*low+.30*up+.157*shade+.68*(grain-.5)+.21*(mask.b-.5);
             float moss=smoothstep(.231,.478,damp);
-            float3 green=lerp(float3(.07,.214,.15),float3(.395,.573,.21),
+            float3 green=lerp(float3(.11,.186,.079),float3(.436,.488,.192),
                 saturate((grain-.24)*1.58+1.02*(mask.b-.5)+.24*up));
             sampleAlbedo=lerp(sampleAlbedo*.915,green,moss);
             float rough=lerp(mask.g,.94,moss);
             float ao=lerp(mask.r,.91,moss*.74)*lerp(.55,1,smoothstep(-.2,.72,p.y));
             N=normalize(N*detail.z+(.86-.48*moss)*(T*detail.x+B*detail.y));
             float3 albedo=pow(max(.001,sampleAlbedo),2.2);
-            float3 sky=float3(.258,.55,.844)+float3(.25,.35,.38)*saturate(N.y);
-            sky+=float3(.0,.21,.32)*saturate(-N.x);
+            float3 sky=float3(.41,.516,.63)+float3(.32,.35,.37)*saturate(N.y);
+            sky+=float3(.023,.096,.16)*saturate(-N.x);
             float3 rgb=sky*albedo*ao;
-            rgb+=directBRDF(albedo,rough,N,L,V)*key*float3(4.38,3.85,2.48)*sun*lerp(1,ao,.53);
+            rgb+=directBRDF(albedo,rough,N,L,V)*key*float3(4.18,3.79,3.12)*sun*lerp(1,ao,.53);
             c=pow(max(.0001,rgb),1/2.2);
-            c+=float3(.02,.082,.087)*pow(1-saturate(dot(N,V)),3);
+            c+=float3(.035,.048,.058)*pow(1-saturate(dot(N,V)),3);
             float gradient=smoothstep(15,22,d);
             c=lerp(c,coarse,gradient);
         }else if(type==0){
@@ -152,23 +199,33 @@ Shader "Kongling/OldElder" {
             if(dot(V,N)<0)N=-N;
             float nl=saturate(dot(N,L));
             float bounce=saturate(dot(-N,L));
-            c=tint*(float3(.48,.72,.8)+saturate(N.y)*.12+key*nl*sun*.59);
+            if(type==1 || type==5)tint=lerp(tint,float3(.765,.87,.388)*tint.g,.76*saturate(4*(tint.g-tint.r)));
+            c=tint*(float3(.59,.66,.71)+saturate(N.y)*.12+key*nl*sun*.59);
             if(type==1)c+=tint*float3(.57,.39,.12)*bounce*sun;
-            if(type==1 && p.y>3.1){
-                float3 planes=N*N;planes*=planes;planes/=max(.001,planes.x+planes.y+planes.z);
-                float3 brush=tex2D(_Canopy,i.world.xz*.181).rgb*planes.y
-                    +tex2D(_Canopy,i.world.zy*.181).rgb*planes.x+tex2D(_Canopy,i.world.xy*.181).rgb*planes.z;
-                float edge=smoothstep(.37,.78,brush.x);
-                float light=saturate(.16+.58*nl+.22*sun);
-                c*=float3(.84,.89,.91)*(.65+brush.x*.68);
-                c+=float3(.128,.173,.035)*edge*(.17+.83*light)*brush.z;
-                c+=float3(.02,.078,.055)*brush.y*nl;
+            UNITY_BRANCH if(type==1 && i.leaf.w>.001){
+                float3 sampleLeaf=LeafMap(i.leaf.xyz,N,i.st.xy);
+                LeafCut(sampleLeaf.b,i.leaf.w,d);
+                float2 paint=sampleLeaf.rg/max(.37,sampleLeaf.b);
+                float nearDetail=1-smoothstep(12,32,d);
+                float tilt=(paint.g-.46)*nearDetail;
+                // The folded halves pick up different amounts of skylight.
+                float3 blade=normalize(N+float3(tilt*.38,tilt*.83,-tilt*.62));
+                float facing=dot(blade,L);
+                float sky=saturate(.54+.46*blade.y);
+                float back=saturate(-facing)*(.32+.68*pow(saturate(dot(-V,L)),3));
+                float leafLight=lerp(.75,saturate(paint.r),.63+.37*nearDetail);
+                float3 pigment=tint*lerp(float3(.47,.61,.79),float3(1.3,1.24,.91),leafLight);
+                float veins=smoothstep(.62,.90,paint.g)*nearDetail;
+                float edge=smoothstep(.69,.96,paint.r);
+                c=pigment*(float3(.59,.668,.694)+sky*.16+key*(.65*saturate(facing))*sun);
+                c+=float3(.19,.24,.069)*back*sun*(.4+.6*leafLight);
+                c+=(float3(.066,.089,.029)*veins+float3(.086,.091,.019)*edge)*(.4+.6*sky)*sun;
+                c+=float3(.034,.054,.042)*sun*pow(saturate(dot(reflect(-L,blade),V)),12);
             }
-            if(type==2)c*=.77;
-            if(type==3)c=tint*(.82+.24*nl)+float3(.086,.032,.012);
-            if(type==4)c=tint*(.64+.32*nl);
+            if(type==2)c=lerp(c,c.ggg,.79)*.88;
+            if(type==3)c=float3(.469,.273,.139)*(.51+.67*tint.g)*(.61+.69*nl*sun);
+            if(type==4)c=float3(.613,.543,.435)*(.68+.41*nl*sun);
         }
-        c+=(tint*.15+.08)*Amber(i.world)*_GroveMix;
         return float4(lerp(c,MistLayer(c,i.world,d),_GroveMix),1);
     }
     ENDCG
@@ -182,18 +239,36 @@ Shader "Kongling/OldElder" {
     #pragma fragment shadowPixel
     #pragma multi_compile_shadowcaster
     #pragma multi_compile_instancing
-    struct ShadowVaryings { V2F_SHADOW_CASTER; };
+    struct ShadowVaryings {
+        V2F_SHADOW_CASTER;
+        float4 leaf:TEXCOORD1;
+        float3 n:TEXCOORD2;
+        float3 st:TEXCOORD3;
+    };
     ShadowVaryings shadowVertex(appdata_full v){
         UNITY_SETUP_INSTANCE_ID(v);
         ShadowVaryings o;
-        float3 p=GrovePosition(v,UNITY_ACCESS_INSTANCED_PROP(Elders,_Form),UNITY_ACCESS_INSTANCED_PROP(Elders,_Seed));
+        float4 form=UNITY_ACCESS_INSTANCED_PROP(Elders,_Form);
+        float4 seed=UNITY_ACCESS_INSTANCED_PROP(Elders,_Seed);
+        float3 p=GrovePosition(v,form,seed);
+        o.leaf=LeafCoord(v,seed.x);
+        float3 n=v.normal;
+        n.xz/=max(form.xy,.5);
+        o.n=UnityObjectToWorldNormal(n);
+        o.st=float3(v.texcoord.xy,distance(p,_WorldSpaceCameraPos));
         o.pos=UnityApplyLinearShadowBias(mul(UNITY_MATRIX_VP,float4(p,1)));
         #if defined(SHADOWS_CUBE) && !defined(SHADOWS_CUBE_IN_DEPTH_TEX)
             o.vec=p-_LightPositionRange.xyz;
         #endif
         return o;
     }
-    float4 shadowPixel(ShadowVaryings i):SV_Target{ SHADOW_CASTER_FRAGMENT(i) }
+    float4 shadowPixel(ShadowVaryings i):SV_Target{
+        UNITY_BRANCH if(i.leaf.w>.001){
+            float alpha=LeafMap(i.leaf.xyz,normalize(i.n),i.st.xy).b;
+            LeafCut(alpha,i.leaf.w,i.st.z);
+        }
+        SHADOW_CASTER_FRAGMENT(i)
+    }
     ENDCG
  }
  }

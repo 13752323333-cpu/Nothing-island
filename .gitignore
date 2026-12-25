@@ -18,10 +18,6 @@ __pycache__/
 Thumbs.db
 /Blender/Meadow.blend
 /Kongling.html
-/Assets/Resources/Meadow.bytes
-/Assets/Resources/Meadow.bytes.meta
-/Assets/Resources/Isles.json
-/Assets/Resources/Isles.json.meta
 /ProjectSettings/PackageManager.policy
 /ProjectSettings/PackageManagerSettings.asset
 /ProjectSettings/ProjectAuditorSettings.asset
@@ -32,9 +28,3 @@ Thumbs.db
 /Assets/Resources/Grove/
 /Assets/Resources/Grove.meta
 /Blender/*.blend
-/Assets/Resources/LumenSkin.bytes
-/Assets/Resources/LumenSkin.bytes.meta
-/Assets/Resources/OldElder/*.bytes
-/Assets/Resources/OldElder/*.bytes.meta
-/Assets/Resources/OldElder/*.png
-/Assets/Resources/OldElder/*.png.meta

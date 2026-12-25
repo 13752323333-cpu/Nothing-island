@@ -5,6 +5,7 @@ the approved original placement, including the local slope of its terrain.
 from pathlib import Path
 import json, struct, random, math
 import numpy as np
+from archive_mesh import open_mesh
 from math import cos, sin, pi, tau, sqrt, exp, radians
 
 assets=Path(__file__).resolve().parent.parent/'Assets/Resources'
@@ -34,12 +35,12 @@ def build(family=0):
     # sampling the analytic floor. Even the smallest fallen leaf needs a stable seat.
     east=unit(V(5.05,5.78))
     basis=np.array([[east[0],east[1],0],[east[1],-east[0],0],[0,0,1.]])
-    with (assets/'Meadow.bytes').open('rb') as fp:
+    with open_mesh(assets) as fp:
         for _ in range(struct.unpack('<I',fp.read(4))[0]):
             name,n,m=struct.unpack('<16sII',fp.read(24))
             if name.strip(b'\0')==b'Field0':
-                p=np.fromfile(fp,'<f4',n*4).reshape(-1,4)[:,[0,2,1]]
-                idx=np.fromfile(fp,'<i4',m).reshape(-1,3)
+                p=np.frombuffer(fp.read(n*16),'<f4').reshape(-1,4)[:,[0,2,1]]
+                idx=np.frombuffer(fp.read(m*4),'<i4').reshape(-1,3)
                 scene=((p-[tree['x'],tree['z'],tree['y']]) @ basis)[idx]
                 tri=scene[np.max(abs(scene.mean(1)[:,:2]),axis=1)<7]
                 break
@@ -281,6 +282,14 @@ def build(family=0):
                     ids.extend([(t,t+1,t+k+1),(t+1,t+k+2,t+k+1)])
             mesh(label,np.vstack(rows),ids,kind,tint,join=True)
 
+    def foliage_card(anchor,shoot,side,tile,brightness):
+        tip=anchor+shoot
+        points=[anchor-side,anchor+side,tip+side,tip-side]
+        x=tile%2;y=tile//2
+        uv=np.array([(x,y+1),(x+1,y+1),(x+1,y),(x,y)],float)*.5+[2,0]
+        tone=color(['388155','43875D','428754','67954E'][tile])*brightness
+        mesh('sprig',points,[(0,1,2),(0,2,3)],LEAF,
+             [tone*.71,tone*.69,tone*1.23,tone*1.12],uv=uv)
     def lobe(label,mid,scale,tint,k=7,n=3,kind=LEAF):
         pts=[mid-Z*scale[2]];normals=[-Z];idx=[];cm=[color(tint)*.56]
         off=U(0,tau)
@@ -298,6 +307,16 @@ def build(family=0):
                 if i==n-1:idx.append((t,tn,n*k+1))
         pts.append(mid+Z*scale[2]);normals.append(Z);cm.append(color(tint)*1.35)
         mesh(label,pts,idx,kind,cm,normals=normals)
+        if label=='crown':
+            # A few silhouettes growing from the lobe itself. Use the actual
+            # surface vertices, including their asymmetry, to bury the roots.
+            for h in range(3):
+                j=1+((h+1)%3+1)*k+int(h*k/3)
+                radial=unit(pts[j]-mid)
+                start=pts[j]-radial*.35
+                shoot=unit(radial+Z*(.29+.23*cos(off+h))+.36*vec(off+2*h))
+                flank=unit(np.cross(shoot,unit(Z*.64+vec(off+1.75*h))))
+                foliage_card(start,shoot*(1.14+.16*sin(off*3+h)),flank*.59,(h+int(off*5))%4,1.12)
     def leaf(label,p,q,w,c,side,arch=.02,fold=.015):
         m=(p+q)*.5+Z*arch
         if label in ['vines','litter']:
@@ -330,7 +349,16 @@ def build(family=0):
         for j in range(6):
             pos=keys[-1]+off*U(-1,1)-Z*.63+d*U(.25,1.35)
             end=pos+d*U(.61,1.22)-Z*U(.51,1.06)+off*U(-.7,.7)
-            leaf('crown',pos,end,.34,'43875D',off,.18,.095)
+            # Replace the four large opaque facets by two boughs at different
+            # angles. Keep the same four triangles and the same random stream.
+            for k in range(2):
+                direction=unit(d*.76+off*((j-2.5)*.49)+Z*(.22*sin(2*j+i)-.34))
+                attachPoint=pos+direction*(.5+.13*(j%3))+Z*(.68*k-.23)
+                shoot=(end-pos)*(.68 if k==0 else .39)+direction*(.91+.23*k)
+                shoot+=Z*(.41*k+.11)+off*((k-.5)*.61)
+                sprigSide=unit(np.cross(shoot,Z if not k else unit(Z*.45+d)))
+                sprigSide*=min(.98,.47*np.linalg.norm(shoot))
+                foliage_card(attachPoint,shoot,sprigSide,(j+2*k+i+family)%4,1.)
     lobe('crown',centre(13.4),V(2.92,2.67,1.6),'45865A',9,4)
 
     # Pendant stems dip away from the trunk. Foliage has a folded ridge and a warm tip.

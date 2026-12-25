@@ -19,14 +19,19 @@ public sealed class IslandDetail {
     }
     public bool Track(Place a) {
         if(a.isle<0)return false;
-        bool tree=a.n=="Elder"||a.n=="Cherry"||a.n=="Laurel"||a.n=="Maple";
+        bool tree=a.n=="Fir"||a.n=="Elder"||a.n=="Cherry"||a.n=="Laurel"||a.n=="Maple";
         bool special=a.n=="RootSpan"||a.n=="Cascade"||a.n=="Banks"||a.n=="Pool"||a.n=="Pads";
         if(!tree&&!special&&!a.n.StartsWith("Grass")&&a.n!="Fern"&&a.n!="Stone"&&a.n!="Mistcap"&&a.n!="Honeycap"&&a.n!="Sedge")return false;
+        if(a.isle==5 && (a.n=="Sedge"||a.n=="Fern"||a.n=="Mistcap"||a.n=="Honeycap"))return true;
         groups[a.isle].Add(a);
         if(tree){
             var far=world.Part("Thicket",null,a.P);
             far.localScale=Vector3.one*a.s*(a.n=="Elder"?1:.55f);
-            if(a.n=="Elder" && world.forest.Owns(a)){
+            if(world.trees.Owns(a)){
+                far.rotation=Quaternion.Euler(0,a.r,0);
+                far.localScale=new Vector3(a.s,a.h,a.s);
+                world.trees.Bind(far,a,true);
+            }else if(a.n=="Elder" && world.forest.Owns(a)){
                 far.rotation=Quaternion.Euler(0,a.r,0);
                 far.localScale=new Vector3(a.s,a.h,a.s);
                 world.forest.Bind(far,a,2);
@@ -42,7 +47,9 @@ public sealed class IslandDetail {
         // A pooled trunk can reappear on another island. Rebind by placement.
         world.BindDetail(o,a);
         o.SetPositionAndRotation(a.P,Quaternion.Euler(0,a.r,0));
-        o.localScale=new Vector3(a.s,a.h,a.s);o.gameObject.SetActive(true);
+        float size=1;
+        if(a.isle==0&&(a.n=="Mistcap"||a.n=="Honeycap"))size=.26f+.16f*Mathf.PerlinNoise(a.x,a.z);
+        o.localScale=new Vector3(a.s,a.h,a.s)*size;o.gameObject.SetActive(true);
         if(crowns.TryGetValue(a,out var tree))tree.gameObject.SetActive(false);
         live.Add(a,o);visible.Add(a);
     }

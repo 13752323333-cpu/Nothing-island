@@ -3,13 +3,16 @@ using System.Net;
 using UnityEngine;
 
 public sealed class IslandGame : MonoBehaviour {
-    static readonly string[] Names={"萤光林","听潮屿","日晷台","落樱汀","风信坡","金穗丘"};
+    static string[] Names=>IslandWoods.Names;
+    IslandMirror mirrors;
     const string SaveKey="isle.lights.1";
     Camera view;
     Meadow meadow;
     Spirit self,friend;
     SpiritMotor motor;
-    float boom,travelSpeed;
+    Footprints prints;
+    float boom,travelSpeed,panorama;
+    bool wide,swimming;
     readonly BreezeRoom room=new BreezeRoom();
     Vector3 p,velocity,other;
     float up,yaw,pitch=6,face,otherFace,clock,toastEnd,pulseTime=-9,zoom=8.53f,opening;
@@ -19,7 +22,8 @@ public sealed class IslandGame : MonoBehaviour {
     string address="127.0.0.1",localAddress="",toast="";
     GUIStyle text,button,field;
     Texture2D panel;
-    AudioSource bell,air;
+    AudioSource bell,air,bg;
+    QuietGrove forestLife;
     AudioClip chime;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Init(){
@@ -38,14 +42,16 @@ public sealed class IslandGame : MonoBehaviour {
             view=new GameObject("Breeze").AddComponent<Camera>();
             view.gameObject.tag="MainCamera";view.gameObject.AddComponent<AudioListener>();
         }
-        view.clearFlags=CameraClearFlags.Skybox;view.nearClipPlane=.066f;view.farClipPlane=770;
+        view.clearFlags=CameraClearFlags.Skybox;view.nearClipPlane=.066f;view.farClipPlane=1160;
         view.fieldOfView=58;
         meadow=new Meadow();self=new Spirit(meadow);friend=new Spirit(meadow,true);
-        motor=new SpiritMotor(transform);
+        motor=new SpiritMotor(transform,meadow.pools);
+        prints=new Footprints(meadow);
+        mirrors=new IslandMirror(meadow,view,self,friend);
         friend.root.gameObject.SetActive(false);
         mask=PlayerPrefs.GetInt(SaveKey,0)&262143;
         quiet=PlayerPrefs.GetInt("isle.quiet",0)!=0;
-        Sound();Return(0);
+        Sound();forestLife=new QuietGrove(meadow);Return(0);
 #if UNITY_EDITOR
     }
     void Restore(PlayState state){
@@ -73,7 +79,7 @@ public sealed class IslandGame : MonoBehaviour {
         }
         chime=AudioClip.Create("Wind bell",a.Length,1,22050,false);chime.SetData(a,0);
         var music=Resources.Load<AudioClip>("Breeze");
-        if(music!=null){var bg=gameObject.AddComponent<AudioSource>();bg.loop=true;bg.clip=music;bg.volume=.38f;bg.Play();}
+        if(music!=null){bg=gameObject.AddComponent<AudioSource>();bg.loop=true;bg.clip=music;bg.volume=.38f;bg.Play();}
         AudioListener.volume=quiet?0:1;
     }
     void Ring(){bell.PlayOneShot(chime,.46f);pulseTime=Time.time;}
@@ -83,7 +89,7 @@ public sealed class IslandGame : MonoBehaviour {
         p=a.P+Vector3.back*(i==0?13:a.s*.43f);
         if(i==0)p.x=-2.43f;
         p.y=a.Floor(p);
-        p=motor.Reset(p);boom=travelSpeed=0;
+        p=motor.Reset(p);boom=travelSpeed=panorama=0;wide=swimming=false;
         meadow.wake.Clear();
         yaw=0;face=i==0?87:0;pitch=i==0?0:6;opening=i==0?1:0;zoom=i==0?8.53f:7.4f;velocity=Vector3.zero;up=0;rest=false;grounded=true;
     }
@@ -95,8 +101,12 @@ public sealed class IslandGame : MonoBehaviour {
     int Count(){int n=0;for(int a=mask;a>0;a>>=1)n+=a&1;return n;}
     void Travel(float dt){
         if(Input.GetKeyDown(KeyCode.R))Return(home);
-        if(Input.GetKeyDown(KeyCode.E)){Ring();unchecked{calls++;}}
-        if(Input.GetKeyDown(KeyCode.F)&&grounded)rest=!rest;
+        if(Input.GetKeyDown(KeyCode.E)){
+            Ring();unchecked{calls++;}
+            if(current==0&&!swimming)forestLife.Listen(p,view.transform.forward);
+        }
+        if(Input.GetKeyDown(KeyCode.F)&&grounded&&!swimming)rest=!rest;
+        if(Input.GetKeyDown(KeyCode.V)){wide=!wide;opening=0;Say(wide?"远眺    ·    V 返回":"自由视角");}
         if(Input.GetMouseButton(1)||Input.GetMouseButton(0)){
             yaw+=Input.GetAxisRaw("Mouse X")*3.1f;
             pitch-=Input.GetAxisRaw("Mouse Y")*2.2f;
@@ -111,16 +121,22 @@ public sealed class IslandGame : MonoBehaviour {
         if(move.sqrMagnitude>.01f||rise||rest||Input.GetMouseButton(0)||Input.GetMouseButton(1)||
             Input.mouseScrollDelta.y!=0||yaw!=0||pitch!=0||opening<1)
             opening=Mathf.MoveTowards(opening,0,dt*1.08f);
-        velocity=Vector3.MoveTowards(velocity,move*(grounded?6.1f:Mathf.Lerp(11.4f,22,Mathf.InverseLerp(4,14,p.y-meadow.chart.Floor(p,out _)))),dt*(grounded?29:17));
+        float speed=grounded?6.1f:Mathf.Lerp(11.4f,22,Mathf.InverseLerp(4,14,p.y-meadow.chart.Floor(p,out _)));
+        if(swimming)speed=5.25f;
+        else if(!grounded)speed=Mathf.Lerp(speed,31,Mathf.InverseLerp(25,90,p.y));
+        velocity=Vector3.MoveTowards(velocity,move*speed,dt*(swimming?34:grounded?29:17));
         if(move.sqrMagnitude>.01f)face=Mathf.LerpAngle(face,Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*12))%360;
         var prior=p;
         p=motor.Move(velocity,dt,rise,sink,ref grounded,ref up);
+        var pool=meadow.pools.At(p);
+        swimming=pool!=null && p.y<pool.level+.13f;
+        if(swimming)rest=false;
         meadow.chart.Floor(p,out current);
         // Animate actual movement so pressing into a wall never looks like flight.
         var travelled=p-prior;travelled.y=0;
         travelSpeed=Mathf.Min(velocity.magnitude,travelled.magnitude/Mathf.Max(.001f,dt));
-        if(grounded){
-            if(home!=current&&current>=0){home=current;Say(Names[current]);Ring();}
+        if(grounded||swimming){
+            if(home!=current&&current>=0){home=current;Say(Names[current]+"    ·    "+IslandWoods.Themes[current]);Ring();}
         }
         if(p.y< -12 || Mathf.Abs(p.x)>360 || Mathf.Abs(p.z)>397){Return(home);Say("风送你回到了"+Names[home]);}
         for(int k=0;k<meadow.chart.seeds.Length;k++){
@@ -186,16 +202,32 @@ public sealed class IslandGame : MonoBehaviour {
         }
         paired=room.Paired;
         self.Put(p,face,travelSpeed,mode,clock,IslandContact.Surface(p));
-        var rot=Quaternion.Euler(pitch,yaw,0);
-        var focus=p+Vector3.up*(rest?.98f:1.54f);
+        prints.Step(dt,self,grounded&&!rest&&!swimming,friend,paired,paired&&room.Friend.mode==0);
+        var lake=meadow.pools.At(p);
+        float depth=lake==null?0:Mathf.Max(0,lake.level-p.y);
+        float dive=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.25f,1.85f,depth));
+        float high=Mathf.SmoothStep(0,1,Mathf.InverseLerp(11,76,p.y));
+        panorama=Mathf.MoveTowards(panorama,wide?1:0,dt*1.24f);
+        float vista=Mathf.SmoothStep(0,1,panorama)*(1-dive);
+        float angle=Mathf.Lerp(Mathf.Clamp(pitch+high*11+vista*16,-23,73),Mathf.Clamp(pitch*.48f,-17,17),dive);
+        var rot=Quaternion.Euler(angle,yaw,0);
+        var focus=p+Vector3.up*Mathf.Lerp(rest?.98f:1.54f,1.04f,dive);
         focus=Vector3.Lerp(focus,new Vector3(0,2.79f,-13),Mathf.SmoothStep(0,1,opening));
-        float distance=zoom+(grounded?0:1.47f);
-        Vector3 eye=IslandContact.CameraPosition(focus,rot*Vector3.back,distance,dt,ref boom);
+        float distance=Mathf.Lerp(zoom+(grounded?0:1.47f)+high*6.5f+vista*(17+high*42),3.82f,dive);
+        view.fieldOfView=58+high*6+vista*10+dive*5;
+        var back=rot*Vector3.back;
+        if(dive>.55f && depth>1.32f && lake!=null)
+            back.y=Mathf.Min(back.y,(lake.level-.16f-focus.y)/distance);
+        Vector3 eye=IslandContact.CameraPosition(focus,back.normalized,distance,dt,ref boom);
         view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(focus-eye));
         resident=current>=0 && (grounded || p.y-meadow.chart.Floor(p,out _)<16)?current:-1;
         meadow.wake.Tick(clock,dt,p,paired,other);
+        forestLife.Step(dt,p,rest&&grounded&&travelSpeed<.12f,grounded&&!swimming,resident==0);
         meadow.Step(clock,view.transform,p,mask,resident);
-        air.volume=grounded?.116f:.32f;
+        meadow.stories.Step(resident,p,clock,menu?0:dt);
+        mirrors.Step(resident,p,face,travelSpeed,mode,clock,dt);
+        air.volume=(swimming?.064f:grounded?.116f:.32f)*(1-.84f*forestLife.Calm);
+        if(bg)bg.volume=.38f*(1-.43f*forestLife.Calm);
     }
     bool takingPhoto;
     System.Collections.IEnumerator Photo(){
@@ -260,10 +292,11 @@ public sealed class IslandGame : MonoBehaviour {
                 float r=23+133*dt;
                 GUI.DrawTexture(new Rect(pt.x/scale-r,h-pt.y/scale-r,2*r,2*r),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(1,.94f,.61f,1-dt/1.1f),2,r);
             }
-            if(Time.timeSinceLevelLoad<32||rest||Input.GetKey(KeyCode.Tab)){
+            if(Time.timeSinceLevelLoad<32||rest||swimming||Input.GetKey(KeyCode.Tab)){
                 Box(new Rect(w/2-400,h-73,800,45),.51f);
                 Label(new Rect(w/2-400,h-73,800,45),rest?"F  起身      ·      E  摇铃      ·      H  隐藏界面":
-                "WASD  贴地飞行      鼠标拖动  环视      空格  上升      Shift  下降      E  摇铃      F  坐下      R  回岛",16);
+                swimming?"WASD  游动      Shift  下潜      空格  上浮      松开慢慢上浮      H  隐藏界面":
+                "WASD  移动      鼠标  环视      空格  飞起      Shift  下降或下潜      V  远眺      E  摇铃      F  坐下      R  回岛",16);
             }
         }
         if(!menu)return;
@@ -282,12 +315,12 @@ public sealed class IslandGame : MonoBehaviour {
             if(Action(new Rect(a+55,b+224,450,42),"离开房间，回到单机"))room.Dispose();
         }
         Label(new Rect(a,b+286,560,28),"方向键或拖动鼠标环视    ·    滚轮调整距离",16);
-        Label(new Rect(a,b+316,560,28),"按住空格飞起，松开滑翔，在光种旁自动拾取",16);
+        Label(new Rect(a,b+316,560,28),"空格上升    Shift 下降或下潜    V 切换远眺视角",16);
         Label(new Rect(a,b+346,560,28),"Tab  提示      H  隐藏界面      F8  拍照      R  回岛",16);
         if(Action(new Rect(a+55,b+400,216,45),quiet?"开启声音":"关闭声音")){
             quiet=!quiet;AudioListener.volume=quiet?0:1;PlayerPrefs.SetInt("isle.quiet",quiet?1:0);PlayerPrefs.Save();
         }
-        if(Action(new Rect(a+289,b+400,216,45),"回到萤光林")){Return(0);menu=false;}
+        if(Action(new Rect(a+289,b+400,216,45),"回到雾杉岛")){Return(0);menu=false;}
         if(Action(new Rect(a+55,b+461,450,51),"继续漫游"))menu=false;
     }
 #if UNITY_EDITOR
@@ -320,5 +353,5 @@ public sealed class IslandGame : MonoBehaviour {
         }finally{meadow.CheckDetail(prior,p);}
     }
 #endif
-    void OnDestroy(){room.Dispose();}
+    void OnDestroy(){mirrors?.Dispose();forestLife?.Dispose();room.Dispose();}
 }

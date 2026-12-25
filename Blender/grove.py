@@ -5,6 +5,7 @@ import os
 os.environ.setdefault('OPENBLAS_NUM_THREADS','1')
 import gzip,json,struct,random,math,io
 import numpy as np
+from archive_mesh import open_mesh
 from elder import build,assets,out,tree
 
 def reduced(parts,far):
@@ -37,7 +38,8 @@ def reduced(parts,far):
         elif label=='crown' and length>10:
             rings((length-2)//4,[0,1,3,5,6] if far else [0,1,3,4,6,7],[1,2] if far else [0,2,3])
         elif not far:
-            if label=='forks':strip(7,[0,3,6,9],[0,3,6])
+            if label=='sprig':add(0,1,2);add(0,2,3)
+            elif label=='forks':strip(7,[0,3,6,9],[0,3,6])
             elif label=='vines':
                 if kind==5:strip(6,sorted(set(list(range(0,length//6,4))+[length//6-1])),[0,2,4,5])
                 else:add(0,1,6);add(0,6,5)
@@ -60,14 +62,14 @@ def write_mesh(dst,data,idx):
 
 def height_grid(n):
     # Rasterize the exported mesh rather than guessing the height of a root.
-    with (assets/'Meadow.bytes').open('rb') as f:
+    with open_mesh(assets) as f:
         for _ in range(struct.unpack('<I',f.read(4))[0]):
             name,nv,ni=struct.unpack('<16sII',f.read(24))
             if name.strip(b'\0')!=b'Field0':
                 f.seek(nv*16+ni*4,1);continue
-            xyz=np.fromfile(f,'<f4',nv*4).reshape(-1,4)[:,[0,2,1]].astype(float)
+            xyz=np.frombuffer(f.read(nv*16),'<f4').reshape(-1,4)[:,[0,2,1]].astype(float)
             xyz[:,:2]=(xyz[:,:2]/160+.5)*n-.5
-            triangles=xyz[np.fromfile(f,'<i4',ni).reshape(-1,3)]
+            triangles=xyz[np.frombuffer(f.read(ni*4),'<i4').reshape(-1,3)]
             break
     grid=np.full((n,n),np.nan,dtype='f')
     for p,q,r in triangles:

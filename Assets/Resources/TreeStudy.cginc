@@ -1,6 +1,6 @@
 // First-island materials share the same moss and leaf-light scale as the bark.
 // The root atlas covers the whole island, so the floor needs one texture lookup.
-sampler2D _RootContact,_BarkMask,_BarkColor;
+sampler2D _RootContact,_BarkMask,_BarkColor,_Litter;
 float3 GroveFloor(float3 p,float3 tint,float d,float shadow){
     float3 n=cross(ddy(p),ddx(p));
     n*=rsqrt(max(1.e-16,dot(n,n)));
@@ -9,8 +9,8 @@ float3 GroveFloor(float3 p,float3 tint,float d,float shadow){
     float nl=saturate(dot(n,L));
     float sunHole=tex2D(_LeafCookie,mul(_ToCanopy,float4(p,1)).xy+.5).a;
     float sun=lerp(.30,1,shadow)*(.13+.87*sunHole)*(.16+.84*nl);
-    float3 key=float3(1.12,1.24,.72)*sun;
-    float3 fill=float3(.5,.78,.87)+.19*saturate(n.y);
+    float3 key=float3(1.17,1.065,.84)*sun;
+    float3 fill=float3(.52,.614,.68)+.22*saturate(n.y);
     float3 c;
     if(_Kind==0){
         float ao=tex2D(_RootContact,p.xz/160+.5).r;
@@ -20,18 +20,24 @@ float3 GroveFloor(float3 p,float3 tint,float d,float shadow){
         float path=abs(p.x-1.47*sin(p.z*.32));
         float edge=smoothstep(.59,1.85,path+(.5-grain)*.72);
         float trail=(1-edge)*(1-smoothstep(62,72,abs(p.z)))*smoothstep(7.3,11.2,abs(p.z+13));
-        float3 floorColor=lerp(float3(.026,.138,.16),float3(.088,.31,.239),damp);
-        floorColor=lerp(floorColor,float3(.143,.345,.296)*(.83+.30*broad),trail);
-        float pool=exp(-.041*dot(p.xz-float2(1,11),p.xz-float2(1,11)));
-        c=floorColor*(fill+key*.72)+key*(.066+pool*.065);
-        c*=1-.76*ao;
-        c+=float3(.006,.014,.022);
+        float3 soil=tex2D(_Litter,p.xz*.228).rgb;
+        float3 micro=tex2D(_Litter,p.zx*.673).rgb;
+        float grit=lerp(soil.r,micro.r,.28);
+        float green=smoothstep(.33,.77,damp+.29*(soil.r-.5))*(1-trail);
+        float3 pigment=lerp(float3(.245,.201,.159),float3(.34,.364,.174),green);
+        pigment=lerp(pigment,float3(.461,.359,.257)*(.86+.39*broad),trail);
+        float3 speck=lerp(float3(.395,.367,.32),float3(.51,.302,.105),smoothstep(.09,.86,soil.b));
+        pigment=lerp(pigment,speck,soil.g*(.61+.34*green));
+        pigment*=.41+1.19*grit+.27*(grain-.46);
+        c=pigment*(fill+key*.83);
+        c*=1-.74*ao;
+        c+=float3(.009,.011,.014);
     }else if(_Kind==15){
         float2 uv=(p.xz+float2(.37,.58)*p.y)*.37;
         float speck=tex2D(_BarkMask,uv).b;
         float moss=smoothstep(.29,.78,n.y*.64+1.52*(speck-.46)+.19*saturate(-dot(n,L)));
-        float3 slate=lerp(float3(.093,.186,.213),float3(.275,.365,.36),speck);
-        c=lerp(slate,float3(.24,.425,.176)*(.64+.72*speck),moss)*(fill+key*.94);
+        float3 slate=lerp(float3(.165,.159,.16),float3(.451,.443,.421),speck);
+        c=lerp(slate,float3(.287,.344,.158)*(.64+.72*speck),moss)*(fill+key*.86)*(.72+.56*tex2D(_Litter,uv*1.7).r);
     }else if(_Kind==17){
         // The crossing follows X. Follow its arch so the fibres run lengthwise.
         float y=p.y-(1.16+.087*cos(p.x*1.1)-.019*p.x*p.x);
@@ -39,24 +45,27 @@ float3 GroveFloor(float3 p,float3 tint,float d,float shadow){
         float3 wood=tex2D(_BarkColor,uv).rgb;
         float scuff=tex2D(_BarkMask,p.xz*.45+p.y*.21).b;
         float moss=smoothstep(.13,.68,.54*n.y+.82*(scuff-.5)+.5*smoothstep(-.37,-.04,y));
-        float3 lime=lerp(float3(.082,.282,.135),float3(.466,.638,.19),smoothstep(.17,.81,scuff));
+        float3 lime=lerp(float3(.165,.225,.096),float3(.492,.518,.219),smoothstep(.17,.81,scuff));
         float leaf=smoothstep(.075,.24,tint.g-tint.b);
         float3 pigment=lerp(wood, lime,moss);
-        pigment=lerp(pigment,tint,leaf*.52);
-        float halo=exp(-.15*(p.x+2.23)*(p.x+2.23));
-        c=pigment*(fill+key*.83+float3(.30,.235,.068)*halo);
-        c+=key*halo*.095;
+        pigment=lerp(pigment,tint,leaf*.21);
+        c=pigment*(fill+key*.85)*(.77+.49*tex2D(_Litter,p.xz*.47).r);
+    }else if(_Kind==20){
+        float bud=step(tint.r,tint.g);
+        float relief=tex2D(_Litter,(p.xz+float2(.12,.68)*p.y)*1.66).r;
+        float3 bark=tex2D(_BarkColor,float2((p.z+p.y)*2.82,p.x*.97)).rgb;
+        tint=lerp(tint,.54*tint+.62*bark,1-bud);
+        c=tint*(fill+key*.71+bud*float3(.133,.138,.055))*lerp(.51+.98*relief,.79+.42*relief,bud);
     }else if(_Kind==18){
-        float orange=saturate((tint.r-tint.b)*3.5);
-        float blue=saturate((tint.g-tint.r)*3.3);
-        c=tint*(.69+.27*fill+.38*key);
-        c+=orange*float3(.342,.132,.022)+blue*float3(.01,.21,.29);
+        float cap=smoothstep(.20,.46,max(abs(tint.r-tint.b),tint.g-tint.r));
+        float3 color=lerp(float3(.665,.591,.46),lerp(float3(.434,.334,.247),float3(.527,.255,.113),step(tint.b,tint.r)),cap);
+        c=color*(fill+key*.61)*(.65+.34*saturate(tint.g+.4*n.y));
     }else{
-        float3 foliage=tint*float3(.82,1.02,.87);
-        if(_Kind==14)foliage=lerp(float3(.036,.205,.161),foliage,.68);
-        c=foliage*(fill+key*.71+float3(.28,.195,.047)*saturate(-dot(n,L)));
+        float value=saturate(tint.g*.93+tint.r*.19);
+        float3 foliage=lerp(float3(.061,.116,.046),float3(.532,.681,.249),value);
+        if(_Kind==14)foliage=lerp(foliage,float3(.71,.64,.46),smoothstep(.49,.78,tint.r));
+        c=foliage*(fill+key*.69+float3(.19,.145,.047)*saturate(-dot(n,L)));
     }
-    c+=Amber(p)*(.112+tint*.26)*_GroveMix;
-    float3 farColor=lerp(c,float3(.28,.57,.63),.75*ForestFogAmount(d));
+    float3 farColor=lerp(c,float3(.58,.7,.78),.75*ForestFogAmount(d));
     return lerp(farColor,MistLayer(c,p,d),_GroveMix);
 }

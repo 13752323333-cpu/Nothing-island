@@ -5,6 +5,12 @@ import bmesh
 from mathutils import Matrix
 from math import exp
 
+# Preserve the source vertex ranges for the panel, its edge trim and veins.
+# The same treatment keeps fine hairs attached to the larger locks.
+swings={n:[] for n in ('Lumen','Petals','BreezeHead','Folded')}
+def track_swing(name,first,start,end):
+    swings[name].append((first,len(verts),Vector(start),Vector(end)))
+
 def clamp01(v):
     return min(1.,max(0.,v))
 
@@ -114,7 +120,9 @@ def make_skin(stroke,lathe,ovoid):
 def couture(finish,lathe,thread,ovoid,stroke):
     ivory='FFF2CE';gold='E5BB70';pale='F9D999'
     V=Vector
+    garment="Lumen"
     def panel(at,c,w=.29,n=16):
+        first=len(verts)
         for i in range(n+1):
             for j in range(9):
                 q=len(verts);verts.append(at(i/n,j/4-1))
@@ -122,6 +130,7 @@ def couture(finish,lathe,thread,ovoid,stroke):
         for edge in (-1,1):
             thread(gold,[at(i/10,edge) for i in range(3,11)],w)
         thread(pale,[at(i/10,0) for i in range(2,10)],w*.69)
+        track_swing(garment,first,at(0,0),at(1,0))
     # Seamless high collar lining. Six overlapping, folded leaves sweep over it.
     lathe('F6E6BE',[(117,-2,21,16),(136,-1,18.1,13.6),(154,0,14.1,11.91),(169,1,16.2,12.7),
                       (181,2,18.6,13.56),(189,2,19,12.03),(196,3,12.8,9.9),(199,4,9.27,8.58)])
@@ -150,6 +159,7 @@ def couture(finish,lathe,thread,ovoid,stroke):
         ovoid('FFE5A0',(3.12*sin(a),17.15,156+3.12*cos(a)),(1.53,1.24,1.95),10)
     ovoid('D49743',(0,18.42,156),(2.12,1.75,2.12))
     finish('Lumen')
+    garment='Petals'
     # Staggered, turned hems and unequal tips give each tier its own silhouette.
     for row,(count,top,drop,radius,width) in enumerate([(12,154,66,45,14.4),(11,155,53,43,14.82),(9,156,37,36,14.5)]):
         for j in range(count):
@@ -168,10 +178,13 @@ def couture(finish,lathe,thread,ovoid,stroke):
             panel(skirt,['FFF1CB','FFFADE','FFF4D4','FFEBC0','FFF9E2'][(j+row)%5],.32 if row==0 else .27)
     hem=[V(p) for p in verts];pf=faces.copy();pc=paints.copy()
     finish('Petals',(0,0,145),'Lumen')
-    for x,y,z in hem:
+    def tucked(p):
+        x,y,z=p
         frontness=clamp01(.5+y*.015)
         fold=clamp01((155-z)/60)
-        verts.append((x*(1+.16*fold),y+19*fold*frontness,z+fold*(14+45*frontness**2)))
+        return V((x*(1+.16*fold),y+19*fold*frontness,z+fold*(14+45*frontness**2)))
+    verts.extend(tucked(p) for p in hem)
+    swings['Folded']=[(a,b,tucked(root),tucked(tip)) for a,b,root,tip in swings['Petals']]
     faces.extend(pf);paints.extend(pc)
     finish('Folded',(0,0,145),'Lumen')
 
@@ -183,9 +196,11 @@ def moon_hair(lathe,stroke,thread):
         (277,-6,31.5,40),(289,-6,24,30),(297,-7,12,17),(300,-9,2,3)])
     for s in (-1,1):
         def lock(points,c,glow=True):
+            first=len(verts)
             stroke(c,[(s*x,y,z,w,d) for x,y,z,w,d in points],N=13,steps=5)
             if glow:
                 thread('FAFCFF',[(s*(x+w*.59),y,z+d*.72) for x,y,z,w,d in points[1:]],.32)
+            track_swing('BreezeHead',first,(s*points[0][0],*points[0][1:3]),(s*points[-1][0],*points[-1][1:3]))
         # Lower fan, visible above the ears in profile.
         for i in range(6):
             h=245+6.5*i; f=sin(i*4.2+.4*s)
@@ -220,16 +235,21 @@ def moon_hair(lathe,stroke,thread):
             lock([(5,10,290,1.6,2),(21,25,h+4,5.79,6.77),(31.74,20,h-7,5.85,6.38),
                   (35,12,h-16,4.85,4.9),(34,4,h-22,2.31,2.78),(29,-8,h-25,.03,.03)],(light,snow,silver)[i],False)
         for j in range(4):
-            h=294-j*4.9
+            h=294-j*4.9;first=len(verts)
             thread('F9FAFF',[(s*4,19,h-1),(s*(9+j*4),-8,h+9),(s*(11+j*5),-36,h+2),
                    (s*(9+j*6),-60,h-5),(s*(6+j*6),-78,h+2),(s*(4+j*6),-82,h+9)],.48)
+            track_swing('BreezeHead',first,(s*4,19,h-1),(s*(4+j*6),-82,h+9))
     # Offset the occipital locks to break up the part at the back.
     for j in range(7):
+        first=len(verts)
         x=(j-3)*6.39;h=270+5.46*sin(j*2.5);f=cos(2.6*j)
         stroke([silver,snow,light][j%3],[(x*.56,-31,288,4,5),(x*.92,-48,h+7,7.75,6.8),
               (x,-59,h-3,7.64,6.1),(x-4,-66,h-8+f*4,6.56,5.42),
               (x-7,-71,h-6+f*5,3.45,3.02),(x-10,-80+4*f,h+2+f*4,.02,.02)],N=12)
+        track_swing('BreezeHead',first,(x*.56,-31,288),(x-10,-80+4*f,h+2+f*4))
     for j in range(3):
+        first=len(verts)
         h=297+j*2.16
         stroke(snow,[(0,5,289,1.7),(-3,0,h,2.67),(2,-12,h+2.6,2.1),(7,-24,h+1.7,1.6),
                      (7,-35,h+4,.91),(3,-40,h+7,.02)],N=9)
+        track_swing('BreezeHead',first,(0,5,289),(3,-40,h+7))

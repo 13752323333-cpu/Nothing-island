@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 public sealed class GroveLighting : MonoBehaviour {
     static Color RGB(byte r,byte g,byte b) => new Color32(r,g,b,255);
     Camera eye;
-    Light sun,canopy,cap,insect,previousSun;
+    Light sun,canopy,previousSun;
     Material finish;
     Texture2D cookie;
     AmbientMode previousMode;
@@ -53,9 +53,9 @@ public sealed class GroveLighting : MonoBehaviour {
     void Prepare(){
         eye=GetComponent<Camera>();
         finish=new Material(Resources.Load<Shader>("GroveFinish")){hideFlags=HideFlags.HideAndDontSave};
-        finish.SetFloat("_Threshold",1.1f);finish.SetFloat("_Intensity",.6f);
-        finish.SetFloat("_Vignette",.115f);
-        sun=Lamp("Grove | canopy",LightType.Directional,RGB(216,245,160),1.2f,10);
+        finish.SetFloat("_Threshold",1.24f);finish.SetFloat("_Intensity",.14f);
+        finish.SetFloat("_Vignette",.067f);
+        sun=Lamp("Grove | canopy",LightType.Directional,RGB(255,239,201),1.14f,10);
         sun.transform.SetPositionAndRotation(new Vector3(-2.15f,1,-13),
             Quaternion.LookRotation(new Vector3(-1.23f,-1,-.52f)));
         sun.shadows=LightShadows.Soft;sun.shadowStrength=.66f;
@@ -63,11 +63,9 @@ public sealed class GroveLighting : MonoBehaviour {
         sun.shadowResolution=LightShadowResolution.High;
         // A directional with a cookie is not selected for the built-in
         // ForwardBase shadow map. Use a co-axial fill for leaf transmission.
-        canopy=Lamp("Grove | leaf transmission",LightType.Directional,RGB(255,239,145),.24f,10);
+        canopy=Lamp("Grove | leaf transmission",LightType.Directional,RGB(255,232,189),.17f,10);
         canopy.transform.SetParent(sun.transform,false);
         canopy.cookieSize2D=Vector2.one*13f;canopy.cookie=cookie=Canopy();
-        cap=Lamp("Grove | amber mushrooms",LightType.Point,RGB(255,168,67),.82f,2.25f);
-        insect=Lamp("Grove | first firefly",LightType.Point,RGB(255,202,83),.68f,1.8f);
     }
 
     void Enter(){
@@ -80,13 +78,13 @@ public sealed class GroveLighting : MonoBehaviour {
         previousHDR=eye.allowHDR;previousDistance=QualitySettings.shadowDistance;
         RenderSettings.sun=sun;
         RenderSettings.ambientMode=AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor=RGB(79,168,168);
-        RenderSettings.ambientEquatorColor=RGB(31,95,107);
-        RenderSettings.ambientGroundColor=RGB(12,42,51);
+        RenderSettings.ambientSkyColor=RGB(167,190,207);
+        RenderSettings.ambientEquatorColor=RGB(105,126,125);
+        RenderSettings.ambientGroundColor=RGB(64,57,46);
         QualitySettings.shadowDistance=38;
         eye.allowHDR=true;
         active=true;enabled=true;sun.enabled=canopy.enabled=true;
-        Shader.SetGlobalColor("_GroveFog",RGB(62,140,146));
+        Shader.SetGlobalColor("_GroveFog",RGB(177,196,195));
     }
     void Leave(){
         if(!active)return;
@@ -101,8 +99,6 @@ public sealed class GroveLighting : MonoBehaviour {
         QualitySettings.shadowDistance=previousDistance;
         if(sun)sun.enabled=false;
         if(canopy)canopy.enabled=false;
-        if(cap)cap.enabled=false;
-        if(insect)insect.enabled=false;
     }
     void OnDisable(){Leave();}
     static void Release(Object obj){
@@ -111,20 +107,10 @@ public sealed class GroveLighting : MonoBehaviour {
     }
     void OnDestroy(){
         if(sun)Release(sun.gameObject);
-        if(cap)Release(cap.gameObject);
-        if(insect)Release(insect.gameObject);
         Release(cookie);Release(finish);
     }
 
-    // The painted surfaces have no ForwardAdd pass. Feed the two local lights
-    // directly to that shader to avoid drawing the whole forest two extra times.
-    static void Accent(Light light,Vector3 anchor,Vector3 viewer,string pos,string color){
-        light.transform.position=anchor;
-        light.enabled=(anchor-viewer).sqrMagnitude<26*26 && anchor.y> -50;
-        Shader.SetGlobalVector(pos,new Vector4(anchor.x,anchor.y,anchor.z,1/(light.range*light.range)));
-        Shader.SetGlobalColor(color,light.enabled?light.color*light.intensity:Color.black);
-    }
-    public void Illuminate(float weight,Vector3 player,Vector3 guide,Vector3 mushroom){
+    public void Illuminate(float weight){
         if(weight<=.001f){Leave();enabled=false;return;}
         if(!active)Enter();
         mix=weight;
@@ -137,8 +123,6 @@ public sealed class GroveLighting : MonoBehaviour {
         Shader.SetGlobalTexture("_LeafCookie",canopy.cookie);
         Shader.SetGlobalColor("_LeafLight",canopy.color*canopy.intensity);
         Shader.SetGlobalMatrix("_ToCanopy",Matrix4x4.Scale(Vector3.one/canopy.cookieSize2D.x)*canopy.transform.worldToLocalMatrix);
-        Accent(cap,mushroom,player,"_CapPos","_CapLight");
-        Accent(insect,guide,player,"_FlyPos","_FlyLight");
     }
 
     void OnRenderImage(RenderTexture source,RenderTexture target){

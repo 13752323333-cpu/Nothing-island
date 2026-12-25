@@ -3,7 +3,16 @@ Shader "Kongling/Painted" {
  SubShader { Tags { "RenderType"="Opaque" }
  CGINCLUDE
  #include "UnityCG.cginc"
- float _Kind, _Breeze;
+ float _Kind, _Breeze, _GroveCalm;
+ float _Finish;
+ #include "LeafPaint.cginc"
+ // The smaller orchard trees retain their blossom and autumn colours.
+ float4 OrchardCoord(float3 p,float3 c){
+    float leaf=0;
+    if(_Kind==2)leaf=smoothstep(5.5,6.6,p.y)*smoothstep(.012,.07,c.g-c.r);
+    if(_Finish==3)leaf=smoothstep(2.27,2.57,p.y)*smoothstep(.39,.50,max(c.r,c.g));
+    return float4(p,leaf);
+ }
  float4 _BrushNow, _BrushNear, _BrushFar, _BrushGuest, _BrushTail;
  // Distance to a swept path, with a smooth falloff at its ends. The fixed
  // part of a stationary plant just yields around the hovering feet.
@@ -30,7 +39,16 @@ Shader "Kongling/Painted" {
         if(_BrushGuest.y>-100)
             push+=Brush(p,_BrushGuest,_BrushTail,1,0);
         push*=rsqrt(max(1,dot(push,push)));
-        float wind=sin(_Breeze*2.4+p.x*1.2+p.z*.39);
+        // Ferns lean as a single rooted plant. On actual contact allow
+        // the fronds to part around the feet as usual.
+        if(_Kind==19){
+            float3 toVisitor=_BrushNow.xyz-unity_ObjectToWorld._m03_m13_m23;
+            float dist=length(toVisitor);
+            float weight=smoothstep(.24,.81,dist)*(1-smoothstep(.96,3.18,dist));
+            p.xz+=bend.x*weight*.128*toVisitor.xz*rsqrt(.06+dot(toVisitor.xz,toVisitor.xz));
+            push*=1-smoothstep(.18,.73,dist);
+        }
+        float wind=sin(_Breeze*2.4+p.x*1.2+p.z*.39)*(1-.91*_GroveCalm);
         p.xz+=bend.x*(bend.y*push+float2((_Kind==1||_Kind==14)?.052:.019,.009)*wind);
         p.y-=bend.x*bend.y*dot(push,push)*((_Kind==7||_Kind==18)?.18:.46);
     }
@@ -48,19 +66,22 @@ Shader "Kongling/Painted" {
  #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
  #include "AutoLight.cginc"
  #include "GroveLight.cginc"
- float _Dusk, _Woods, _HasPaint;
+ #include "IslandAir.cginc"
+ float _Dusk, _Woods, _HasPaint, _WaterView, _HighView;
+ sampler2D _TrunkColor, _TrunkNormal, _TrunkMask;
  sampler2D _BarkPaint;
  float noise2(float2 p){
     float2 a=floor(p),b=frac(p);b=b*b*(3-2*b);
     float4 h=frac(sin(dot(a,float2(51.741,19.07))+float4(0,51.741,19.07,70.811))*18527.57);
     return lerp(lerp(h.x,h.y,b.x),lerp(h.z,h.w,b.x),b.y);
  }
- struct v2f { float4 pos:SV_POSITION; float3 col:TEXCOORD0; float3 world:TEXCOORD1; SHADOW_COORDS(2) };
+ struct v2f { float4 pos:SV_POSITION; float3 col:TEXCOORD0; float3 world:TEXCOORD1; SHADOW_COORDS(2) float wet:TEXCOORD3; float4 branch:TEXCOORD4; };
  v2f vert(appdata_full v) {
     UNITY_SETUP_INSTANCE_ID(v);
     v2f o;
     float3 p=AnimatedPosition(v.vertex.xyz,v.texcoord.xy);
-    o.pos=mul(UNITY_MATRIX_VP,float4(p,1));o.world=p;
+    o.pos=mul(UNITY_MATRIX_VP,float4(p,1));o.world=p;o.wet=_Kind==0?v.texcoord1.x:0;
+    o.branch=OrchardCoord(v.vertex.xyz,v.color.rgb);
     o.col=v.color.rgb;TRANSFER_SHADOW(o);return o;
  }
  #ifdef GROVE_STUDY
@@ -70,9 +91,14 @@ Shader "Kongling/Painted" {
     float d=distance(i.world,_WorldSpaceCameraPos);
     if(_Kind==2)clip(d-1.12);
     #ifdef GROVE_STUDY
-    return float4(GroveFloor(i.world,i.col,d,SHADOW_ATTENUATION(i)),1);
+    float3 islandColor=GroveFloor(i.world,i.col,d,SHADOW_ATTENUATION(i));
+    // Reserve the riverbed caustics and extra grit for the shaped terrain.
+    if(_Kind>=14){
+        float underwater=_WaterView*(1-exp(-max(0,d-1)*.133));
+        return float4(lerp(islandColor,float3(.083,.235,.218),underwater),1);
+    }
     #endif
-    float fog=1-exp(-pow(d*.009,1.63));
+    float fog=1-exp(-pow(d*lerp(.0075,.0029,_HighView),1.56));
     float3 cloud=lerp(float3(1,.955,.85),float3(.99,.659,.654),_Dusk);
     float3 mist=lerp(float3(.71,.884,.975),float3(.827,.624,.798),_Dusk);
     float3 c=i.col*lerp(float3(1.055,1.015,1.01),float3(1.06,.768,.854),_Dusk);
@@ -117,6 +143,77 @@ Shader "Kongling/Painted" {
     if(_Kind==4)c=i.col+float3(.31,.22,.087);
     if(_Kind==5||_Kind==6)c=lerp(i.col,i.col*1.057+float3(.072,.06,.044),smoothstep(.23,.6,i.col.g));
     if(_Kind==5)c=lerp(c,grove,_GroveMix);
+    #ifdef GROVE_STUDY
+    c=islandColor;
+    #endif
+    // World-space detail remains locked to the surface while the eye moves.
+    float detail=1-smoothstep(11,34,d);
+    float3 geo=cross(ddy(i.world),ddx(i.world));
+    geo*=rsqrt(max(1e-18,dot(geo,geo)));
+    float3 V=normalize(_WorldSpaceCameraPos-i.world);
+    if(dot(geo,V)<0)geo=-geo;
+    float3 sun=normalize(float3(.46,.84,.32));
+    float3 halfVec=normalize(V+sun);
+    float2 q=i.world.xz+i.world.y*float2(.39,.63);
+    float damp=smoothstep(0,.24,i.wet);
+    UNITY_BRANCH if((_Finish>0 || _Kind==9 || _Kind==12) && detail>0){
+        float stone=step(1.5,_Finish);
+        float scale=lerp(13,6,stone);
+        float a=noise2(q*scale);
+        float b=noise2(q*47+3*a);
+        float g=noise2(130*q+2*b);
+        float grain=.47*a+.33*b+.2*g;
+        float grit=(grain-.5)*.46;
+        float3 normal=normalize(geo+float3(a-b,0,b-g)*lerp(.25,.47,stone));
+        float rough=lerp(.84,.26,damp);
+        float spec=pow(saturate(dot(normal,halfVec)),lerp(13,92,1-rough))*(.056+.39*damp);
+        float diffuse=dot(normal,sun)-dot(geo,sun);
+        c*=1+detail*(grit+diffuse*.37-damp*.13);
+        c+=float3(1,.93,.81)*spec*detail;
+    }
+    UNITY_BRANCH if((_Kind==2 || _Finish==3) && detail>0){
+        float3 obj=mul(unity_WorldToObject,float4(i.world,1)).xyz;
+        float2 barkUV=float2(atan2(obj.z,obj.x)*.477465,obj.y*.31);
+        float3 albedo=tex2Dlod(_TrunkColor,float4(barkUV,0,0)).rgb;
+        float3 relief=tex2Dlod(_TrunkNormal,float4(barkUV,0,0)).rgb*2-1;
+        float3 mask=tex2Dlod(_TrunkMask,float4(barkUV,0,0)).rgb;
+        float3 tangent=normalize(float3(-geo.z,.001,geo.x));
+        float3 norm=normalize(geo+relief.x*tangent+relief.y*cross(geo,tangent));
+        float value=(.58+.46*saturate(dot(sun,norm)))*(.62+.38*mask.r);
+        float3 wood=albedo*value*float3(.82,.91,.97)+c*.34;
+        wood+=pow(saturate(dot(halfVec,norm)),26)*.095*(1-mask.g);
+        float trunk=1-smoothstep(_Kind==2?4.1:1.8,_Kind==2?6.5:2.52,obj.y);
+        c=lerp(c,wood,detail*.72*trunk);
+    }
+    UNITY_BRANCH if(i.branch.w>0 && d<34){
+        float2 leaf=OrchardLeaf(i.branch,d);
+        float3 pigment=c*(.48+.87*leaf.x+.23*(leaf.y-.45));
+        float warm=saturate(dot(-V,sun))*smoothstep(.43,.89,leaf.x);
+        pigment+=warm*float3(.095,.085,.021)+smoothstep(.63,.88,leaf.y)*float3(.054,.061,.027);
+        c=lerp(c,pigment,i.branch.w*detail);
+    }
+    if(i.wet>.02){
+        float2 r=q*2.35+float2(sin(q.y*3+_Breeze),cos(q.x*2-_Breeze))*.47;
+        float bands=abs(sin(r.x+.78*_Breeze)+cos(1.7*r.y-.61*_Breeze)+sin(r.x+r.y*1.23+_Breeze*.32));
+        float rays=1-smoothstep(.02,.24,bands);
+        rays*=lerp(1,.15*noise2(q*3.2+_Breeze*.17),_GroveMix);
+        c=lerp(c,c*lerp(float3(.47,1.15,1.23),float3(.5,.86,.89),_GroveMix)+lerp(float3(.035,.124,.141),float3(.018,.05,.054),_GroveMix),damp);
+        c+=float3(.26,.45,.33)*rays*damp*detail*(1-.57*_GroveMix);
+    }
+    if(_Kind!=4 && _Kind!=5 && _Kind!=6 && _Kind!=8)
+        c=lerp(c,_GroveFog*float3(.94,1.02,1.04),_GroveMix*smoothstep(62,102,d));
+    // Separate palettes for soil, litter and wet mud, anchored to the island.
+    if(_Finish==1 && _IslandNumber>0 && i.wet<.12){
+        float value=dot(c,float3(.28,.59,.13));
+        float3 bed=_IslandNumber==1?float3(1.21,.91,.49):
+            _IslandNumber==2?float3(.66,.73,.46):
+            _IslandNumber==3?float3(.95,.80,.74):
+            _IslandNumber==4?float3(1.11,.66,.39):float3(.82,.93,1.14);
+        c=lerp(c,bed*value,.62*_IslandPresence);
+    }
+    if(_Kind!=4 && _Kind!=5)c=IslandAir(c,i.world,d);
+    float waterFog=_WaterView*(1-exp(-max(0,d-1)*.133));
+    c=lerp(c,lerp(float3(.037,.34,.4),float3(.083,.235,.218),_GroveMix),waterFog);
     return float4(c,1);
  }
  ENDCG
@@ -131,18 +228,23 @@ Shader "Kongling/Painted" {
     #pragma fragment depth
     #pragma multi_compile_shadowcaster
     #pragma multi_compile_instancing
-    struct shadowVarying { V2F_SHADOW_CASTER; };
-    shadowVarying caster(appdata_base v){
+    struct shadowVarying { V2F_SHADOW_CASTER; float4 branch:TEXCOORD1; float dist:TEXCOORD2; };
+    shadowVarying caster(appdata_full v){
         UNITY_SETUP_INSTANCE_ID(v);
         shadowVarying o;
         float3 world=AnimatedPosition(v.vertex.xyz,v.texcoord.xy);
+        o.branch=OrchardCoord(v.vertex.xyz,v.color.rgb);
+        o.dist=distance(world,_WorldSpaceCameraPos);
         o.pos=UnityApplyLinearShadowBias(mul(UNITY_MATRIX_VP,float4(world,1)));
         #if defined(SHADOWS_CUBE) && !defined(SHADOWS_CUBE_IN_DEPTH_TEX)
             o.vec=world-_LightPositionRange.xyz;
         #endif
         return o;
     }
-    float4 depth(shadowVarying i):SV_Target{ SHADOW_CASTER_FRAGMENT(i) }
+    float4 depth(shadowVarying i):SV_Target{
+        UNITY_BRANCH if(i.branch.w>0 && i.dist<34)OrchardLeaf(i.branch,i.dist);
+        SHADOW_CASTER_FRAGMENT(i)
+    }
     ENDCG
  }
  } }

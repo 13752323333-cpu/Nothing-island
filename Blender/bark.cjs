@@ -100,39 +100,104 @@ exportMap('BarkColor',base)
 exportMap('BarkNormal',normal)
 exportMap('BarkMask',orm)
 
-// Seamless brush dabs for the larger leaf clusters: height, value, accents.
-const canopy=Buffer.alloc(M*3)
-for(let y=0;y<N;y++)for(let x=0;x<N;x++){
-  let px=x/N,py=y/N
-  let mass=noise(px,py,8,8,97)*.64+noise(px,py,16,16,58)*.35
-  put(canopy,y*N+x,.28+.4*mass,.22+.4*mass,0)
+// One repeating canopy and four isolated boughs. Linear R = pigment and
+// occlusion, G = folded surface + veins, B = blade coverage for both passes.
+// The two maps share the same curved venation, tooth and tip construction.
+const canopy=Buffer.alloc(M*3),sprigs=Buffer.alloc(M*3)
+function dab(dst,x,y,v,g,a){
+  let i=(mod(y,N)*N+mod(x,N))*3
+  dst[i]=mix(dst[i],255*clamp(v),a)
+  dst[i+1]=mix(dst[i+1],255*clamp(g),a)
+  dst[i+2]=mix(dst[i+2],255,a)
 }
-for(let n=0;n<165;n++){
-  let centerX=hash(n,71,6),centerY=hash(n,24,68)
-  let baseAngle=hash(n,10,93)*2*PI
-  let value=hash(n,51,88)
-  for(let j=0;j<11;j++){
-    let angle=baseAngle+j*2.40+.56*hash(n,j,64)
-    let width=9+10*hash(n,j,11),length=width*(1.68+.72*hash(n,j,42))
-    let dx=cos(angle),dy=sin(angle)
-    let x0=floor(centerX*N+dx*(21+54*hash(n,j,9)))
-    let y0=floor(centerY*N+dy*(22+42*hash(n,j,10)))
-    let reach=Math.ceil(length+3)
-    for(let y=-reach;y<=reach;y++)for(let x=-reach;x<=reach;x++){
-      let l=(x*dx+y*dy)/length
-      if(abs(l)>1)continue
-      let b=(y*dx-x*dy)/width+.28*l*l
-      let edge=(1-l*l)*(.91-.31*l)-abs(b)
-      if(edge<=0)continue
-      let p=(mod(y0+y,N)*N+mod(x0+x,N))*3
-      let tip=(l+1)*.5
-      let alpha=smooth(0,.13,edge)
-      let vein=exp(-b*b*100)*.12
-      let light=.22+.40*value+.16*tip+.12*(b>.0)+vein
-      canopy[p]=mix(canopy[p],255*clamp(light),alpha)
-      canopy[p+1]=mix(canopy[p+1],255*(.22+.4*value+.27*tip),alpha)
-      canopy[p+2]=mix(canopy[p+2],255*clamp(.57*tip+.4*value),alpha)
+function stem(dst,x,y,X,Y,w){
+  let dx=X-x,dy=Y-y,d=hypot(dx,dy)
+  for(let t=0;t<=d;t+=.6){
+    let px=x+dx*t/d,py=y+dy*t/d,r=w*(1-.62*t/d)
+    for(let j=floor(py-r);j<=py+r+1;j++)for(let i=floor(px-r);i<=px+r+1;i++)
+      dab(dst,i,j,.29,.24,clamp(r+.55-hypot(i-px,j-py)))
+  }
+}
+function blade(dst,x,y,angle,l,w,seed,light){
+  const dx=cos(angle),dy=sin(angle),bend=2*hash(seed,47,9)-1
+  const reach=1.48*w+2,X=x+dx*l,Y=y+dy*l
+  const roll=.28*(hash(seed,13,72)-.5),veins=5+floor(hash(seed,3,6)*3)
+  for(let j=floor(min(y,Y)-reach);j<=max(y,Y)+reach;j++){
+    for(let i=floor(min(x,X)-reach);i<=max(x,X)+reach;i++){
+      let t=((i-x)*dx+(j-y)*dy)/l
+      if(t<=0||t>=1)continue
+      let side=((j-y)*dx-(i-x)*dy)/w-.42*bend*sin(PI*t)
+      let form=pow(sin(PI*pow(t,.82)),.78)*(1.08-.25*t)
+      let cut=.024*sin(t*113+.6*side)+.018*sin(t*41+seed)
+      let distance=(form+cut-abs(side))*w
+      if(distance<-.6)continue
+      let b=abs(side)/max(.025,form),s=side<0?-1:1
+      let rib=exp(-abs(side)*w*1.21)*(1-.68*t)
+      let v=(t-.12*abs(side)-.062*side*side)*veins+.12*s
+      let net=exp(-abs(v-Math.round(v))*l/veins*1.55)*(1-clamp(b))*(1-t*.42)
+      let wrinkle=.038*cos(v*PI*2)+.018*sin(t*104+side*7)
+      let rim=exp(-max(0,distance)*.96)
+      let shade=.28+light*.39+.23*t+.13*(1-b)+s*roll+wrinkle+.18*rib+.1*net+.14*rim
+      let relief=.44+.14*s+.076*sin(t*5+seed)+.24*rib+.18*net+wrinkle+.13*rim
+      dab(dst,i,j,shade,relief,smooth(-.52,.58,distance))
     }
   }
 }
+function spray(dst,x,y,angle,len,n,size,key,tone){
+  let dx=cos(angle),dy=sin(angle)
+  stem(dst,x,y,x+dx*len,y+dy*len,.028*len)
+  for(let k=0;k<=n;k++){
+    let t=.14+.86*k/n,seed=key*541+k
+    let a=angle+(k===n?0:((k%2)*2-1)*(.81+.54*hash(seed,1,36)-.35*t))
+    let l=size*(.76+.28*hash(seed,77,11))*(1-.18*t)
+    let w=l*(.196+.079*hash(seed,7,39))
+    blade(dst,x+dx*len*t,y+dy*len*t,a,l,w,seed,tone+.31*hash(seed,2,38)+.17*t)
+  }
+}
+for(let n=0;n<238;n++){
+  let x=N*hash(n,23,9),y=N*hash(n,2,19),a=2*PI*hash(n,93,88)
+  spray(canopy,x,y,a,84+hash(n,3,6)*51,8,53+hash(n,45,67)*21,n,.38*hash(n,7,8)-.13)
+}
+for(let k=0;k<4;k++){
+  let x=256+(k%2)*512,y=488+floor(k/2)*512
+  let a=-PI/2+.28*(hash(k,72,8)-.5)
+  stem(sprigs,x,y,x+cos(a)*359,y+sin(a)*359,5.7)
+  for(let j=0;j<7;j++){
+    let s=j%2?1:-1,t=.13+j*.124
+    let dir=a+s*(1.20-.45*t+.25*(hash(k,j,7)-.5))
+    spray(sprigs,x+cos(a)*359*t,y+sin(a)*359*t,dir,146-56*t,7,78-15*t,10*k+j,.07+.28*t)
+  }
+  spray(sprigs,x+cos(a)*303,y+sin(a)*303,a,108,6,61,10*k+9,.36)
+}
 exportMap('Canopy',canopy)
+exportMap('Sprigs',sprigs)
+
+// Forest floor. R is humus/grit relief, G is the leaf/pebble mask,
+// B mixes oxidised leaf litter with the cooler mineral flecks.
+const floorMap=Buffer.alloc(3*M)
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+  let u=x/N,v=y/N
+  let h=.48+.29*noise(u,v,13,13,49)+.27*noise(u,v,43,43,48)
+      +.39*noise(u,v,122,122,47)+.29*noise(u,v,271,271,11)+.28*(hash(x,y,90)-.5)
+  put(floorMap,y*N+x,h,0,0)
+}
+for(let n=0;n<3400;n++){
+  let leaf=n%15===0, twig=n%9===1
+  let angle=hash(n,1,65)*PI*2,dx=cos(angle),dy=sin(angle)
+  let l=leaf?8+hash(n,74,27)*13:twig?7+13*hash(n,23,23):1+hash(n,71,73)**3*6
+  let w=l*(leaf?.38:twig?.075:.47+.39*hash(n,50,39))
+  let cx=floor(hash(n,7,41)*N),cy=floor(hash(n,29,8)*N)
+  let shade=hash(n,23,8),r=Math.ceil(l)+3
+  for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){
+    let p=(mod(y+cy,N)*N+mod(x+cx,N))*3
+    let a=(x*dx+y*dy)/l,b=(y*dx-x*dy)/w+(leaf?.32*a*a:0)
+    let f=leaf?abs(a)**1.38+abs(b)**1.24:a*a+b*b
+    if(f>1.45)continue
+    if(f>1){floorMap[p]*=.76+.24*smooth(1,1.45,f);continue}
+    let light=leaf?.50+.12*(b>0)+.17*exp(-b*b*160)+.10*a:.44+.23*(.81-f)+.16*b
+    floorMap[p]=255*clamp(light+.33*(shade-.53)+.24*(hash(x,y,92)-.5))
+    floorMap[p+1]=floor(235*smooth(1,.73,f))
+    floorMap[p+2]=leaf?245:twig?162:25
+  }
+}
+exportMap('Litter',floorMap)

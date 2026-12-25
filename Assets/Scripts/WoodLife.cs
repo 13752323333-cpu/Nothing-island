@@ -13,6 +13,7 @@ public sealed class WoodLife {
     readonly List<Place> colonies=new List<Place>();
     readonly Chart chart;
     readonly MeadowWake wake;
+    readonly IslandPools pools;
     readonly Vector4[] flecks=new Vector4[24];
     Vector3 previous;
     float carried;
@@ -24,39 +25,9 @@ public sealed class WoodLife {
     readonly Vector3[] lights=new Vector3[1320];
     readonly Color honey=new Color(1,.68f,.16f),aqua=new Color(.17f,.93f,.93f);
     Vector3 right,up;
-    public readonly Vector3 amberCap;
-    public static Vector3 Guide(float time)=>new Vector3(-1.17f,2.53f+.1f*Mathf.Sin(time*2),-12.78f);
-
-    // Five tapered cards share the existing additive pollen draw. The anchors
-    // stay in world space when the camera turns and narrow at the opening.
-    static readonly float[] offsets={-2.82f,-1.26f,-.24f,.85f,2.05f};
-    static readonly float[] widths={.98f,.48f,1.19f,.71f,.35f};
-    void Skylight(Vector3 player,Vector3 look,float t,float amount){
-        // Fade out at the cell boundary before changing openings.
-        float x=Mathf.Round(player.x/24)*24,z=Mathf.Round((player.z+13)/24)*24-13;
-        var land=new Vector3(x,0,z);
-        land.y=chart.islands[0].Floor(land);
-        float edge=Mathf.Max(Mathf.Abs(player.x-x),Mathf.Abs(player.z-z));
-        float opacity=amount*Mathf.SmoothStep(0,1,Mathf.InverseLerp(12,7,edge));
-        if(land.y< -50 || opacity<.001f)return;
-        Vector3 top=land+new Vector3(7.13f,7.37f,4);
-        var gold=new Color(.91f,1,.57f);
-        float pulse=.94f+.06f*Mathf.Sin(.47f*t);
-        Glow(top,2.57f,gold,.65f*opacity*pulse,1);
-        Glow(top,.96f,new Color(1,1,.78f),.96f*opacity*pulse,1);
-        for(int i=0;i<5;i++){
-            Vector3 a=land+new Vector3(-2.38f+offsets[i],-.86f,offsets[i]*.42f);
-            Vector3 b=top+new Vector3(offsets[i]*.14f,.08f*i,0);
-            var side=Vector3.Cross(look,b-a);
-            float profile=Mathf.Clamp01(side.magnitude*.23f);
-            side=side.normalized*widths[i];
-            gold.a=opacity*profile*(.122f+.019f*Mathf.Sin(.52f*t+1.37f*i));
-            Quad(a,b,side,gold,3,.24f);
-        }
-    }
     public WoodLife(Meadow world) {
         chart=world.chart;
-        wake=world.wake;
+        wake=world.wake;pools=world.pools;
         var root=new GameObject("Glow and pollen");
         mesh.MarkDynamic();
         root.AddComponent<MeshFilter>().sharedMesh=mesh;
@@ -64,13 +35,8 @@ public sealed class WoodLife {
         renderer.sharedMaterial=new Material(Resources.Load<Shader>("Spore"));
         renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         renderer.receiveShadows=false;
-        amberCap=Vector3.down*100;
-        var bridgeEnd=new Vector3(-4.4f,1,-12.33f);
-        foreach(var a in chart.props)if(a.n=="Mistcap"||a.n=="Honeycap"){
-            colonies.Add(a);
-            if(a.n=="Honeycap" && a.isle==0 && (a.P-bridgeEnd).sqrMagnitude<(amberCap-bridgeEnd).sqrMagnitude)
-                amberCap=a.P+Vector3.up*.74f*a.s;
-        }
+        foreach(var a in chart.props)
+            if(a.isle!=0 && (a.n=="Mistcap"||a.n=="Honeycap"))colonies.Add(a);
         string[] names={"MossFrog","Bramble","DewSnail"};
         void Spawn(int i,int kind,float x,float z,float size){
             var home=chart.islands[i].P+new Vector3(x,0,z);
@@ -124,10 +90,11 @@ public sealed class WoodLife {
         previous=p;
         travel.y=0;
         float distance=travel.magnitude;
+        var lake=pools.At(p);
         if(distance>2.4f){
             System.Array.Clear(flecks,0,flecks.Length);carried=0;
         }else if(distance>.001f && p.y-IslandContact.Surface(p)<.35f &&
-            !(Mathf.Abs(p.x)<8.36f && Mathf.Abs(p.z+13)<9.36f && p.y<-.5f)){
+            (lake==null || p.y>lake.level+.1f)){
             carried+=distance;
             while(carried>.34f){
                 carried-=.34f;
@@ -159,6 +126,8 @@ public sealed class WoodLife {
             float f=frog?Mathf.Floor(u)+step:u;
             Vector3 q=a.home+new Vector3((snail?.48f:.93f)*Mathf.Sin(f),0,.63f*Mathf.Cos(f));
             float floor=chart.Floor(q,out _);
+            var lake=pools.At(q);
+            if(lake!=null && !lake.spring)floor=lake.level;
             q.y=floor;
             Vector3 delta=q-wake.Nearest(q,p);
             float alert=Mathf.InverseLerp(snail?1.65f:2.72f,.52f,delta.magnitude);
@@ -198,8 +167,38 @@ public sealed class WoodLife {
     public void Tick(float t,Transform cam,Vector3 p,float woods,int index,float vista){
         Roam(t,p,index,vista);
         points.Clear();indices.Clear();colors.Clear();uv.Clear();
+        // Keep all decorative glows, footsteps and shafts out of the first island.
+        if(index==0){
+            if(mesh.vertexCount>0)mesh.Clear();
+            previous=p;carried=0;
+            return;
+        }
         right=cam.right;up=cam.up;
         if(index>=0)Scatter(t,p);
+        var lake=pools.At(p);
+        if(lake!=null && p.y<lake.level-.31f){
+            for(int i=0;i<19;i++){
+                float u=Mathf.Repeat(t*(.32f+.021f*(i%6))+i*.618f,1);
+                float a=i*5.67f;
+                float h=lake.level-p.y;
+                var q=p+new Vector3((.28f+.56f*u)*Mathf.Sin(a+u),u*h,(.33f+.32f*u)*Mathf.Cos(a-u));
+                Glow(q,.084f+.068f*u,aqua,Mathf.Sin(u*Mathf.PI)*.78f);
+            }
+        }
+        if(index==4){
+            // Broken shafts of low sun at different depths between giant trunks.
+            var a=chart.islands[4];
+            for(int k=0;k<52;k++){
+                float angle=k*2.399f;
+                Vector3 q=a.P+new Vector3(Mathf.Sin(angle),0,Mathf.Cos(angle))*(4+k*.74f);
+                q.y=a.Floor(q)-.58f;
+                Vector3 ray=new Vector3(20,24,10);
+                var side=Vector3.Cross(cam.forward,ray.normalized);
+                float fade=Mathf.Clamp01(1-(q-p).magnitude*.028f)*side.magnitude;
+                if(fade>.001f)Quad(q,q+ray,side.normalized*(1.4f+.47f*(k%5)),
+                    new Color(1,.78f,.44f,.139f*fade),3,.34f);
+            }
+        }
         float aura=index==0?1-woods:1;
         if(aura>0){
             Glow(p+Vector3.up*1.15f,1.86f,new Color(.56f,1,1),.23f*aura,1);
@@ -249,22 +248,7 @@ public sealed class WoodLife {
         }
         if(woods>.001f){
             var island=chart.islands[index==1?1:0];
-            if(index==0&&(p-new Vector3(0,1,-13)).sqrMagnitude<1600){
-                for(int k=0;k<47;k++){
-                    float f=k/46f;
-                    var q=k==0?Guide(t):new Vector3(-1.17f+f*8,2.53f+.1f*Mathf.Sin(t*2+f*12)+f*f*2.95f,-12.78f+f*2);
-                    float glow=k==0?1:.63f+.37f*Mathf.Sin(2.2f*t-35*f);
-                    Glow(q,k==0?.64f:.136f+.081f*glow,honey,glow);
-                    if(k==0)Glow(q,.96f,honey,.6f,1);
-                    if(k%7==0){
-                        Vector3 w=right*(k==0?.094f:.047f);
-                        Vector3 flap=up*(.04f+.031f*Mathf.Cos(t*20+k));
-                        for(int side=-1;side<=1;side+=2)Glow(q+w*side+flap,.119f,honey,.81f);
-                    }
-                }
-            }
-            if(index==0)Skylight(p,cam.forward,t,woods);
-            else for(int i=0;i<22;i++){
+            for(int i=0;i<22;i++){
                 float x=i<4? -3.08f+i*.91f:Mathf.Sin(i*9.27f)*island.s*.84f;
                 float z=i<4?-12.97f+i*.49f:Mathf.Cos(i*3.77f)*island.s*.84f;
                 Vector3 start=island.P+new Vector3(x,0,z);

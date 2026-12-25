@@ -32,25 +32,28 @@ public sealed class MeadowWake {
     readonly Trail local=new Trail(),guest=new Trail();
     readonly Vector4[] drops=new Vector4[8];
     int drop;
+    float lastRipple=-5;
     public Vector3 Heading {get;private set;}
     public float Delta {get;private set;}
     public Vector3 Nearest(Vector3 q,Vector3 p)=>guest.valid &&
         (q-guest.last).sqrMagnitude<(q-p).sqrMagnitude?guest.last:p;
     Material water;
-    public void Bind(Material pool){water=pool;Clear();}
+    IslandPools lakes;
+    public void Bind(Material pool,IslandPools basins){water=pool;lakes=basins;Clear();}
     public void Clear(){
         local.valid=guest.valid=false;
         System.Array.Clear(drops,0,drops.Length);
         Publish();
     }
     void Trace(Trail trail,Vector3 p,float t,float dt){
-        bool entering=trail.valid && trail.last.y>-.5f;
+        var lake=lakes.At(p);
+        bool entering=lake!=null && trail.valid && trail.last.y>lake.level+.16f;
         trail.Update(p,dt);
         trail.lastDrop-=dt;
-        if(Mathf.Abs(p.x)>8.35f || Mathf.Abs(p.z+13)>9.35f || Mathf.Abs(p.y+.64f)>.125f)return;
+        if(lake==null || p.y>lake.level+.16f || p.y<lake.level-1.52f)return;
         if(trail.lastDrop>0 || (!entering && trail.energy<.13f))return;
         drops[drop]=new Vector4(p.x,p.z,t,entering?1:trail.energy);
-        drop=(drop+1)%drops.Length;
+        lastRipple=t;drop=(drop+1)%drops.Length;
         trail.lastDrop=.155f;
     }
     public void Tick(float t,float dt,Vector3 p,bool paired,Vector3 other){
@@ -60,6 +63,7 @@ public sealed class MeadowWake {
         Trace(local,p,t,dt);
         if(paired)Trace(guest,other,t,dt);
         else guest.valid=false;
+        water.SetFloat("_HasRipples",t-lastRipple<1.15f?1:0);
         Publish();
     }
     void Publish(){

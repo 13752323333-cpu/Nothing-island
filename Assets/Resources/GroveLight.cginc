@@ -2,19 +2,10 @@
 #define KONGLING_GROVE_LIGHT
 float _GroveMix;
 float3 _GroveLight, _GroveDir, _GroveFog, _GroveSky, _GroveMid, _GroveGround;
-float4 _CapPos, _FlyPos;
-float3 _CapLight, _FlyLight, _LeafLight;
+float3 _LeafLight;
 float4x4 _ToCanopy;
 sampler2D _LeafCookie;
 
-float LocalFalloff(float3 p,float4 source){
-    float3 delta=source.xyz-p;
-    float a=saturate(1-dot(delta,delta)*source.w);
-    return a*a;
-}
-float3 Amber(float3 p){
-    return _CapLight*LocalFalloff(p,_CapPos)+_FlyLight*LocalFalloff(p,_FlyPos);
-}
 // Keep the whole orbit of a grounded camera clear. Fog belongs to distant geometry.
 float ForestFogAmount(float d){
     return 1-exp(-pow(max(0,d-15)*.020,1.55));
@@ -49,10 +40,6 @@ float3 GroveSurface(float3 p,float3 vertex,float3 pigment,float kind,float shado
     float2 uv=mul(_ToCanopy,float4(p,1)).xy+.5;
     float shafts=tex2D(_LeafCookie,uv).a;
     float3 sun=(light+_LeafLight)*shafts*(.15+.85*nl);
-    // Pool of light at the bottom of the beams, on the same 24 m lattice.
-    float2 foot=frac((p.xz+float2(2.38,13))/24+.5)*24-12;
-    float pool=exp(-dot(foot*foot,float2(.092,.32)));
-    sun+=float3(.47,.35,.072)*pool*(.35+.65*shafts)*nl*shadow;
     float3 fill=ambient*.68+float3(.142,.174,.213);
     float3 c=vertex*fill+float3(.009,.027,.042);
     if(kind==0 || kind==1 || kind==2) {
@@ -65,16 +52,12 @@ float3 GroveSurface(float3 p,float3 vertex,float3 pigment,float kind,float shado
         c=lerp(pigment*float3(.82,.89,.96),vertex*fill,top*.24);
         c+=sun*(.065+vertex*(.28+.63*top));
     }else if(kind==7){
-        float orange=saturate((vertex.r-vertex.b)*3.7);
-        float blue=saturate((vertex.g-vertex.r)*3.4);
-        float3 emission=orange*float3(.68,.22,.037)+blue*float3(.012,.31,.43);
-        c=vertex*(.53+.34*fill+.28*sun)+emission;
+        c=float3(.53,.39,.25)*(fill+.42*sun);
     }else if(kind==8){
         c=vertex*(.64+.37*fill+.36*sun);
     }else{
         c=pigment+.2*vertex*sun;
     }
-    c+=(vertex*.41+.14)*Amber(p);
     return MistLayer(c,p,d);
 }
 #endif

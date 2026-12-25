@@ -7,6 +7,53 @@ using UnityEngine.SceneManagement;
 
 // Character-only review, with no scene changes, player save or scene lighting.
 public static class LumenShots {
+    // Exercise both wardrobe variants, acceleration, turns, braking and a warp.
+    public static void VerifyMotion(Spirit hero){
+        var all=hero.root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        var baked=new Mesh();
+        try {
+            foreach(string group in new[]{"BreezeHead","Lumen","Petals","Folded"}){
+                var r=Array.Find(all,o=>o.sharedMesh.name==group);
+                if(!r||r.bones.Length<3)throw new InvalidDataException("Missing motion: "+group);
+                int pose=group=="Folded"?2:0;
+                var bones=r.bones;
+                var before=new Quaternion[bones.Length];
+                var pins=new Vector3[bones.Length];
+                var peaks=new float[bones.Length];
+                hero.Put(Vector3.zero,0,0,pose,0,0);
+                for(int j=1;j<bones.Length;j++){
+                    before[j]=bones[j].localRotation;
+                    pins[j]=bones[j].localPosition;
+                }
+                float peak=0,settled=0;
+                for(int frame=1;frame<=150;frame++){
+                    float t=frame/60f;
+                    float u=Mathf.Min(.35f,t);
+                    hero.Put(Vector3.right*(u*9),t<.35f?Mathf.Sin(t*18)*57:0,t<.35f?9:0,pose,t,0);
+                    for(int j=1;j<bones.Length;j++){
+                        if((pins[j]-bones[j].localPosition).sqrMagnitude>1e-10f)
+                            throw new InvalidDataException("Drifting attachment: "+group);
+                        float swing=Quaternion.Angle(before[j],bones[j].localRotation);
+                        if(float.IsNaN(swing) || swing>55)throw new InvalidDataException("Swing limit: "+group);
+                        peaks[j]=Mathf.Max(peaks[j],swing);
+                        peak=Mathf.Max(peak,swing);
+                        if(frame==150)settled=Mathf.Max(settled,swing);
+                    }
+                    if(frame==18||frame==150){
+                        r.BakeMesh(baked);
+                        if(baked.vertexCount!=r.sharedMesh.vertexCount||!(baked.bounds.size.magnitude<3.5f))
+                            throw new InvalidDataException("Invalid cloth mesh: "+group);
+                    }
+                }
+                for(int j=2;j<bones.Length;j+=2)if(peaks[j]<.08f)
+                    throw new InvalidDataException("Static tip: "+group+" "+j);
+                if(peak<.8f||settled>peak*.65f)throw new InvalidDataException("Unsettled: "+group);
+                Debug.Log(group+" groups "+((bones.Length-1)/2)+" peak "+peak+" settled "+settled);
+                hero.Put(new Vector3(36,0,24),0,0,pose,2.52f,0);
+                hero.Put(Vector3.zero,0,0,pose,2.54f,0);
+            }
+        }finally{UnityEngine.Object.DestroyImmediate(baked);}
+    }
     [MenuItem("Kongling/Player/Render Three Views",true)]
     static bool Enabled()=>!EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling;
     [MenuItem("Kongling/Player/Render Three Views")]
@@ -28,7 +75,8 @@ public static class LumenShots {
             SceneManager.SetActiveScene(scene);
             var model=LumenModel.Load()??throw new InvalidOperationException("Generate LumenSkin.bytes first.");
             var hero=new Spirit(model);
-            var skin=hero.root.GetComponentInChildren<SkinnedMeshRenderer>();
+            VerifyMotion(hero);
+            var skin=Array.Find(hero.root.GetComponentsInChildren<SkinnedMeshRenderer>(),o=>o.sharedMesh.name=="Skin");
             if(!skin || skin.bones.Length!=18)throw new InvalidDataException("Player rig missing");
             baked=new Mesh();
             for(int i=0;i<8;i++){

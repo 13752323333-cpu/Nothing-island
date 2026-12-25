@@ -22,7 +22,7 @@ Shader "Hidden/Kongling/Grove Finish" {
       return float4((Bright(i.uv-d)+Bright(i.uv+d)+Bright(i.uv+float2(d.x,-d.y))+Bright(i.uv+float2(-d.x,d.y)))*.25,1);
   }
   float4 Blur(v2f_img i):SV_Target{
-      float2 d=_MainTex_TexelSize.xy*1.36;
+      float2 d=_MainTex_TexelSize.xy*1.23;
       float3 color=tex2D(_MainTex,i.uv).rgb*4;
       color+=(tex2D(_MainTex,i.uv+d).rgb+tex2D(_MainTex,i.uv-d).rgb);
       color+=(tex2D(_MainTex,i.uv+float2(d.x,-d.y)).rgb+tex2D(_MainTex,i.uv+float2(-d.x,d.y)).rgb);
@@ -38,12 +38,12 @@ Shader "Hidden/Kongling/Grove Finish" {
       float3 src=tex2D(_MainTex,i.uv).rgb;
       float3 c=src+_Intensity*lerp(tex2D(_Glow,i.uv).rgb,tex2D(_Wide,i.uv).rgb,.62);
       float white=1/Curve(float3(5.3,5.3,5.3)).x;
-      float3 sceneLinear=pow(max(0,c),2.2)*1.36;
+      float3 sceneLinear=pow(max(0,c),2.2)*1.23;
       c=pow(max(0,Curve(sceneLinear*white)*white),1/2.2);
       float y=dot(c,float3(.2126,.7152,.0722));
-      c=lerp(y.xxx,c,1.045);
-      c+=float3(-.009,.009,.019)*(1-smoothstep(.11,.48,y));
-      c+=float3(.021,.017,-.013)*smoothstep(.53,.94,y);
+      c=lerp(y.xxx,c,.91);
+      c+=float3(-.002,.003,.009)*(1-smoothstep(.11,.48,y));
+      c+=float3(.013,.009,-.004)*smoothstep(.53,.94,y);
       float2 r=(i.uv-.5)*2;
       c*=1-_Vignette*smoothstep(.24,1.94,dot(r,r));
       return float4(lerp(src,c,_Mix),1);

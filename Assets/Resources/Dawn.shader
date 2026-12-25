@@ -6,7 +6,8 @@ Shader "Kongling/Dawn" {
  #pragma vertex vert
  #pragma fragment frag
  #include "UnityCG.cginc"
- float _Dusk,_Woods,_GroveMix;
+ #include "IslandAir.cginc"
+ float _Dusk,_Woods,_GroveMix,_WaterView,_HighView;
  float3 _GroveFog;
  struct v2f {float4 pos:SV_POSITION;float3 dir:TEXCOORD0;};
  v2f vert(appdata_base v){v2f o;o.pos=UnityObjectToClipPos(v.vertex);o.dir=v.vertex.xyz;return o;}
@@ -22,7 +23,22 @@ Shader "Kongling/Dawn" {
    float3 forestSky=lerp(horizon,float3(.20,.60,.61),smoothstep(.0,.72,n.y));
    float sunlight=saturate(dot(n,normalize(float3(.63,.72,.34))));
    forestSky+=float3(.60,.49,.24)*pow(sunlight,9);
-   return float4(lerp(col,forestSky,_Woods),1);
+   float3 daylight=lerp(float3(.85,.875,.86),float3(.42,.65,.84),pow(saturate(n.y),.54));
+   daylight+=float3(.44,.35,.25)*pow(sunlight,22);
+   float3 sky=lerp(col,lerp(forestSky,daylight,_GroveMix),_Woods);
+   float3 sea=float3(.67,.84,.93)+float3(.11,.03,-.052)*_Dusk;
+   sky=lerp(sky,sea,_HighView*(1-smoothstep(-.48,.12,n.y)));
+   float3 ceiling=lerp(_IslandMist,_IslandSky,smoothstep(-.03,.62,n.y));
+   float disk=distance(n,_IslandSun);
+   if(_IslandNumber==5){
+       float stars=frac(sin(dot(floor(n.xz*307),float2(17.17,73.19)))*12471.424);
+       ceiling+=float3(.78,.88,1)*(.78*(1-smoothstep(.059,.061,disk))+.27*exp(-disk*7));
+       ceiling+=smoothstep(.9981,1,stars)*smoothstep(.24,.8,n.y)*.32;
+   }else if(_IslandNumber==1||_IslandNumber==4){
+       ceiling+=_IslandLight*(.74*(1-smoothstep(.044,.047,disk))+.41*exp(-disk*4.5));
+   }
+   sky=lerp(sky,ceiling,_IslandPresence);
+   return float4(lerp(sky,lerp(float3(.17,.65,.73),float3(.19,.373,.359),_GroveMix),_WaterView),1);
  }
  ENDCG
  } } }

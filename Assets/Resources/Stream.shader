@@ -1,17 +1,21 @@
 Shader "Kongling/Stream" {
- Properties { _Kind ("Water",Float)=10 }
+ Properties { _Kind ("Water",Float)=10 _WriteDepth ("Depth",Float)=1 }
  SubShader { Tags {"RenderType"="Opaque"}
- Pass { Cull Off
+ Pass { Cull Off Blend SrcAlpha OneMinusSrcAlpha ZWrite [_WriteDepth]
  CGPROGRAM
  #pragma target 3.0
  #pragma vertex vert
  #pragma fragment frag
  #include "UnityCG.cginc"
  #include "GroveLight.cginc"
- float _Breeze,_Kind;
+ #include "IslandAir.cginc"
+ sampler2D _Mirror;
+ float _Silver;
+ float _Breeze,_Kind,_WaterView,_HighView,_HasRipples,_GroveCalm;
  float4 _Ripples[8]; // fixed world x,z, birth time and impulse
  float Wake(float2 q){
     float waves=0;
+    UNITY_BRANCH if(_HasRipples>.5){
     [unroll] for(int j=0;j<8;j++){
         float4 drop=_Ripples[j];
         float age=_Breeze-drop.z;
@@ -20,9 +24,10 @@ Shader "Kongling/Stream" {
         float strength=drop.w*smoothstep(0,.09,age)*(1-smoothstep(.14,1.12,age));
         waves+=strength*cos(25*rim)*exp2(-42*rim*rim);
     }
+    }
     return clamp(waves,-1,1);
  }
- struct io {float4 p:SV_POSITION;float3 q:TEXCOORD0;float3 c:TEXCOORD1;};
+ struct io {float4 p:SV_POSITION;float3 q:TEXCOORD0;float3 c:TEXCOORD1;float2 bed:TEXCOORD2;float4 screen:TEXCOORD3;};
  float hash(float2 a){return frac(sin(dot(a,float2(127.1,311.7)))*43758.5453);}
  float grain(float2 p){
     float2 a=floor(p),b=frac(p);b=b*b*(3.-2.*b);
@@ -30,8 +35,8 @@ Shader "Kongling/Stream" {
  }
  io vert(appdata_full v) {
     io o;float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
-    if(_Kind==10)p.y+=.012*sin(p.x*3+p.z*8+_Breeze*2.2)+.011*cos(p.z*4-_Breeze*2)+.022*Wake(p.xz);
-    o.p=mul(UNITY_MATRIX_VP,float4(p,1));o.q=p;o.c=v.color.rgb;return o;
+    o.bed=v.texcoord.xy;
+    o.p=mul(UNITY_MATRIX_VP,float4(p,1));o.screen=ComputeScreenPos(o.p);o.q=p;o.c=v.color.rgb;return o;
  }
  float4 frag(io i):SV_Target{
     float3 p=i.q;float t=_Breeze;
@@ -39,28 +44,64 @@ Shader "Kongling/Stream" {
         float2 v=float2((p.x-.56*p.z)*19,(p.y+p.z)*1.71+3.85*t);
         float ripple=grain(v)*.7+grain(v*1.71)*.35;
         float3 c=lerp(float3(.048,.416,.487),float3(.9,1,.943),ripple);
-        c=c*i.c*.46+c*.81;
+        c=lerp(c*i.c*.46+c*.81,lerp(float3(.21,.30,.297),float3(.915,.928,.91),ripple),_GroveMix);
         return float4(lerp(c,MistLayer(c,p,distance(p,_WorldSpaceCameraPos)),_GroveMix),1);
     }
+    float depth=i.bed.x;
+    clip(depth);
     float2 q=p.xz;
-    float a=grain(float2(q.x*3,q.y*24+t*1.1)+sin(q.y*4+t*.69))*.6+grain(float2(q.x*9+t*.33,q.y*49-t*1.8))*.4;
-    float3 v=normalize(p-_WorldSpaceCameraPos);
-    // Sky glints follow the waves, with no reflected panorama rotating under the player.
-    float grazing=pow(1-saturate(abs(v.y)),3);
-    float3 c=lerp(float3(.012,.138,.18),float3(.052,.431,.43),saturate(a*.51+v.y*.36));
-    float3 sky=lerp(float3(.16,.42,.48),float3(.26,.61,.57),a);
-    c=lerp(c,sky,.12+.40*grazing);
-    float stripe=exp(-pow(abs(p.x+2.32+.23*sin(p.z*12+t))*.95,2));
-    c+=float3(.97,.83,.37)*smoothstep(.57,.86,a)*stripe*1.4;
-    c+=float3(.35,.86,.86)*smoothstep(.739,.94,a);
-    float radius=length((q-float2(5.77,-13.48))*float2(.72,1.2));
-    float foam=smoothstep(.33,.81,a)*saturate(1.6-radius)+.18*pow(saturate(sin(17*radius-t*4)),8)*saturate(2-radius);
-    c+=foam*float3(.66,.92,.9);
-    float ripples=Wake(q);
-    c*=1+.14*min(0,ripples);
-    c+=saturate(ripples)*float3(.39,.74,.71);
-    float3 wet=c*float3(.79,.82,.91)+Amber(p)*.13;
-    return float4(lerp(c,MistLayer(wet,p,distance(p,_WorldSpaceCameraPos)),_GroveMix),1);
+    float3 V=normalize(_WorldSpaceCameraPos-p);
+    float d=distance(p,_WorldSpaceCameraPos);
+    float shallow=1-smoothstep(.08,2.8,depth);
+    float2 drift=float2(q.x*.84-q.y*.54,q.x*.54+q.y*.84);
+    float sw=sin(drift.x*2+sin(drift.y*3-t)+t*.72);
+    float a=grain(drift*float2(2.8,20)+float2(.4*t,1.4*t+sw));
+    float b=grain(drift*float2(8,43)-float2(t,.75*t+sw));
+    float fine=1-smoothstep(10,46,d);
+    float rim=Wake(q);
+    float wind=1-.71*_GroveCalm;
+    a=lerp(.5,a,wind);b=lerp(.5,b,wind);sw*=wind;
+    float blur=saturate(fwidth(drift.y)*22);
+    float small=1-_GroveMix*(.45+.47*blur);
+    float3 N=normalize(float3(((a-.5)*.27+sw*.052)*small,1,(b-.5)*.32*small+rim*.13));
+    float fresnel=.045+.9*pow(1-saturate(abs(dot(N,V))),4.5);
+    float3 sky=lerp(float3(.28,.62,.68),float3(.76,.91,1),_HighView);
+    float3 c=lerp(float3(.016,.191,.249),i.c*1.13,shallow);
+    float sparkle=smoothstep(.69,.91,a*.65+b*.35)*fine;
+    float path=exp(-abs(dot(q,float2(.82,.38))+6.79+.41*sw)*.52);
+    c=lerp(c,sky,fresnel)+float3(.15,.22,.19)*sw*.25;
+    c+=sparkle*(float3(.26,.69,.69)+path*float3(1.1,.88,.32));
+    float foam=(1-smoothstep(.01,.23,depth))*(.45+.55*a);
+    c+=float3(.52,.88,.79)*(foam+.83*saturate(rim));
+    c*=1+.19*min(0,rim);
+    if(_GroveMix>.001){
+        // Shade the actual depth mesh. View-dependent reflection breaks
+        // across the normals but leaves the shallow riverbed visible.
+        float opening=tex2D(_LeafCookie,q*.073+N.xz*.117).a;
+        float3 bed=lerp(float3(.088,.172,.157),float3(.345,.306,.214),shallow);
+        float3 reflection=lerp(float3(.132,.202,.136),float3(.684,.779,.822),opening);
+        float3 wet=lerp(bed*(.85+.21*b+.08*sw),reflection,saturate(.175+.67*fresnel+.062*sw));
+        wet+=float3(.27,.243,.19)*sparkle*opening*small+float3(.47,.51,.48)*(.29*foam+.79*saturate(rim));
+        c=lerp(c,wet*(1+.21*min(0,rim)),_GroveMix);
+    }
+    sparkle*=lerp(1,.51,_GroveMix);
+    float alpha=saturate(.23+.39*(1-shallow)+fresnel*.52+foam*.35+sparkle*.37+abs(rim)*.27);
+    if(_WaterView>0 && V.y<0){
+        c=lerp(c,lerp(float3(.18,.67,.73),float3(.105,.251,.231),_GroveMix)+float3(.47,.39,.24)*(a*.69+b*.31),_WaterView);
+        alpha=lerp(alpha,.6,_WaterView);
+    }
+    c=lerp(c,float3(.62,.81,.88),smoothstep(65,390,d)*.79);
+    c=IslandAir(c,i.q,d);
+    if(_Silver>.01){
+        float2 uv=i.screen.xy/i.screen.w;
+        uv+=float2(a-.5,b-.5)*.0026+float2(sw,rim)*.0016;
+        float3 mirrored=tex2D(_Mirror,saturate(uv)).rgb;
+        float glow=saturate(.22+fresnel*.28+rim*.2);
+        c=lerp(c,mirrored,(_Silver*.79+.13)*smoothstep(.001,.059,depth));
+        c+=float3(.073,.145,.171)*glow;
+        alpha=lerp(.39,.94,smoothstep(.002,.087,depth));
+    }
+    return float4(c,alpha);
  }
  ENDCG
  } } }

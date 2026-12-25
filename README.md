@@ -12,20 +12,23 @@
 
 ## 从源码运行
 
-使用 Unity 6000.7.0f1、Blender 5.3 和 Node.js 22 或更高版本。确保 node 在 PATH 中。Unity 使用内置渲染管线和传统输入接口。仓库仅包含源码、配置和美术生成脚本，首次使用需生成资源。
+使用 Unity 6000.7.0f1、内置渲染管线和传统输入接口。仓库已包含可运行的群岛、角色和森林资源。首次打开时只需添加这一个 Unity 工程。
 
 1. 在 Unity Hub 添加仓库根目录，打开工程，等待编译完成。
-2. 在顶部菜单点击 **Kongling → Generate with Blender**，选择 Blender 安装目录下的 `blender.exe`。等待 Console 提示生成完成。
-3. 选择 **Kongling → Open Meadow** 打开 `Assets/Scenes/Meadow.unity`，按 Play。在运行时创建地形、角色、天空、光种和界面，编辑状态下场景只有入口对象。
-4. 需要 Windows 程序时，安装 Windows Build Support (Mono)，选择 **Kongling → Build Windows**。程序位于 `Build/Windows/Kongling.exe`。分发时请保留整个 Windows 文件夹。
+2. 选择 **Kongling → Open Meadow** 打开 `Assets/Scenes/Meadow.unity`，按 Play。在运行时创建地形、角色、天空、光种和界面，编辑状态下场景只有入口对象。
+3. 需要 Windows 程序时，安装 Windows Build Support (Mono)，选择 **Kongling → Build Windows**。程序位于 `Build/Windows/Kongling.exe`。分发时请保留整个 Windows 文件夹。
 
-也可在工程根目录用命令行生成模型。如果 Blender 没有加入 PATH，请将 blender 换成安装路径。
+## 重新生成资源（可选）
+
+准备 Blender 5.3 和 Node.js 22 或更高版本，确保 node 在 PATH 中。退出 Play，在 **Kongling → Generate with Blender** 中选择 `blender.exe`，或在仓库根目录运行下列命令。
 
 ```powershell
 blender -b --factory-startup --python-exit-code 1 --python Blender/generate.py
 ```
 
-生成脚本会重建群岛、主角及森林资源，包括 `Blender/Kongling.blend`、`Build/Lumen/Petal.blend`、`Assets/Resources` 中的 Meadow、Isles、LumenSkin 和 OldElder 的网格与贴图。手工修改前请先另存副本。只在后台空白会话里运行生成脚本。
+生成脚本会重建群岛、主角及森林资源，包括 `Blender/Kongling.blend`、`Build/Lumen/Petal.blend`、`Assets/Resources` 中的 Meadow、Isles、LumenSkin、LumenMotion 和 OldElder 的网格与贴图。手工修改前请先另存副本。只在后台空白会话里运行生成脚本。
+
+地图使用 gzip 无损压缩，Unity 加载器和离线生成工具也能读取早期的未压缩文件。萤光林 155 棵古树共用九套树形，每套有三级细节。树冠和枝梢分别读取 `Canopy.png` 和 `Sprigs.png`，RGB 通道依次存储叶色明暗、折面与叶脉、镂空覆盖度。它们必须按线性数据导入。只重做贴图可运行 `node Blender/bark.cjs`。
 
 萤光林远景由三维树木、天空渐变和距离雾构成。根桥和溪岸使用可选的局部纹理 `Assets/Resources/Grove/Roots.png`。场景不再投影整幅森林图或叠加镜头前的叶片。
 
@@ -33,7 +36,9 @@ blender -b --factory-startup --python-exit-code 1 --python Blender/generate.py
 
 ## 单独预览精灵
 
-游戏和展示模型共用 18 个关节。Unity 从 `LumenSkin.bytes` 加载一体蒙皮和服饰。LumenIvory 与 LumenVeil 两张 Shader Graph 同时支持 URP 和内置管线。角色使用无镜面反射的双层明暗，场景仍使用内置管线。编辑模式下选择 **Kongling → Player → Render Three Views** 可验证绑定，并在 `Build/Photos` 下生成三张正交截图。
+游戏和展示模型共用 18 个关节。Unity 从 `LumenSkin.bytes` 加载一体蒙皮和服饰。LumenIvory 与 LumenVeil 两张 Shader Graph 同时支持 URP 和内置管线。角色使用无镜面反射的双层明暗，场景仍使用内置管线。编辑模式下选择 **Kongling → Player → Render Three Views** 可验证绑定、急停回摆、坐姿和动作变形，并在 `Build/Photos` 下生成三张正交截图。
+
+`Blender/Player` 保存本版的 .blend 和 .glb。Unity 根据 `LumenMotion.bytes` 分别驱动 66 束头发、17 片上衣和 32 片裙摆。坐下时替换为 32 片收拢裙摆。每束使用两个受限的阻尼弹簧，根部固定，末端响应重力、转身、气流和运动惯性。每个玩家独立模拟，传送或长时间暂停后重置。Blender 和 GLB 的预览动画只展示基础悬浮动作。
 
 在工程根目录运行以下命令，在 Build/Lumen 生成角色文件和展示图。打开 Petal.blend 并按空格，可查看从悬停到贴地滑行再减速的四秒循环。第二条命令将这个循环导出到 Petal.glb。
 

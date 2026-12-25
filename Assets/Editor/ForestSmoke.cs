@@ -21,10 +21,10 @@ public static class ForestSmoke {
         var original=SceneManager.GetActiveScene();
         var asyncShaders=ShaderUtil.allowAsyncCompilation;
         var previousTarget=RenderTexture.active;
-        var floats=new[]{"_Woods","_Dusk","_Breeze","_HasPaint","_GroveMix"}.ToDictionary(k=>k,k=>Shader.GetGlobalFloat(k));
-        var textures=new[]{"_BarkPaint","_LeafCookie"}.ToDictionary(k=>k,k=>Shader.GetGlobalTexture(k));
+        var floats=new[]{"_Woods","_Dusk","_Breeze","_HasPaint","_GroveMix","_GroveCalm","_HighView","_WaterView"}.ToDictionary(k=>k,k=>Shader.GetGlobalFloat(k));
+        var textures=new[]{"_BarkPaint","_LeafCookie","_TrunkColor","_TrunkMask","_TrunkNormal"}.ToDictionary(k=>k,k=>Shader.GetGlobalTexture(k));
         var vectors=new[]{"_GroveLight","_GroveDir","_GroveFog","_GroveSky","_GroveMid","_GroveGround",
-            "_CapPos","_FlyPos","_CapLight","_FlyLight","_LeafLight"}.ToDictionary(k=>k,k=>Shader.GetGlobalVector(k));
+            "_BrushNow","_BrushNear","_BrushFar","_BrushGuest","_BrushTail","_LeafLight"}.ToDictionary(k=>k,k=>Shader.GetGlobalVector(k));
         var canopy=Shader.GetGlobalMatrix("_ToCanopy");
         var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive);
         try {
@@ -55,6 +55,15 @@ public static class ForestSmoke {
         cam.nearClipPlane=.066f;cam.farClipPlane=770;
         var world=new Meadow();
         var spirit=new Spirit(world);
+        var forest=new QuietGrove(world);
+        if(forest.TwigCount<1)throw new InvalidOperationException("No windfall");
+        Vector3 twig=forest.FirstTwig;
+        var feet=twig-Vector3.up*.10f;
+        var away=feet+Vector3.forward*1.62f;
+        void Simulate(int frames,Vector3 pos,bool sitting=false,bool onFoot=true,bool here=true){
+            for(int i=0;i<frames;i++)forest.Step(.02f,pos,sitting,onFoot,here);
+        }
+        Simulate(1,away);
         var tree=world.ReferenceTree;
         if(tree==null)
             throw new InvalidOperationException("Incomplete grove coverage");
@@ -82,6 +91,7 @@ public static class ForestSmoke {
             if(hero)spirit.Put(p,face,0,pose,time,world.chart.Floor(p,out _));
             cam.fieldOfView=fov;
             cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
+            forest.Step(.02f,p,false,false,index==0);
             world.Step(time,cam.transform,p,0,index);
             world.CheckDetail(index,p);
             CheckLighting(index==0);
@@ -123,6 +133,33 @@ public static class ForestSmoke {
         Roots("roots-return");
         Bridge("bridge-return");
         Photo("flight",-1,new Vector3(0,26,-13),new Vector3(0,30,-20),new Vector3(0,25,-13),pose:1);
+        // Use the real scene placement, without synthesizing input or changing saves.
+        var eye=twig+new Vector3(.31f,.68f,-1.55f);
+        var aim=twig+new Vector3(.035f,.17f,0);
+        Simulate(20,feet+Vector3.up*1.7f,false,false);
+        Simulate(10,away);
+        if(forest.FirstGrowth!=0)throw new InvalidOperationException("Windfall grew without contact");
+        Photo("dry",0,away,eye,aim,fov:43,hero:false);
+        Simulate(1,feet);
+        Simulate(82,away);
+        if(forest.FirstGrowth!=1)throw new InvalidOperationException("Unfinished shoot");
+        Photo("shoot",0,away,eye,aim,fov:43,hero:false);
+        Simulate(225,away,true);
+        if(forest.Calm!=1)throw new InvalidOperationException("Wind did not settle");
+        forest.Listen(away,Vector3.forward);
+        forest.Listen(away,Vector3.forward);
+        Simulate(50,away);
+        if(forest.Replies!=0)throw new InvalidOperationException("Immediate answer");
+        Simulate(51,away);
+        if(forest.Replies!=1||(forest.ReplyPoint-away).magnitude<8)
+            throw new InvalidOperationException("Missing or duplicate distant answer");
+        Simulate(27,away);
+        if(forest.Calm!=0)throw new InvalidOperationException("Wind did not return");
+        forest.Listen(away,Vector3.forward);
+        Simulate(1,away,false,false,false);
+        Simulate(120,away);
+        if(forest.Replies!=1||forest.FirstGrowth!=1)throw new InvalidOperationException("Island transition leaked");
+        forest.Leave();
         foreach(var shader in Resources.LoadAll<Shader>(""))
             if(ShaderUtil.ShaderHasError(shader))
                 throw new InvalidOperationException("Shader error in "+shader.name);
