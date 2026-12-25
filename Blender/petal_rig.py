@@ -65,8 +65,9 @@ def bind():
     bloom=head.color_attributes.new(name='Bloom',type='FLOAT_COLOR',domain='POINT')
     for v in head.vertices:
         x,y,z=(v.co+FAE_PARTS['BreezeHead'][1])/FAE_UNIT
-        nose=.49*exp(-((z-229.2)/2.25)**2-(x/3.2)**2)*clamp01((y-38)/3)
-        cheek=.59*exp(-((z-225.48)/3.32)**2-((abs(x)-20.6)/6.52)**2)*clamp01((y-22)/6)
+        x,y,z=x/.88,5+(y-5)/.86,215+(z-209)/.8
+        nose=.49*exp(-((z-235.7)/2.25)**2-(x/3.2)**2)*clamp01((y-38)/3)
+        cheek=.59*exp(-((z-231.88)/3.32)**2-((abs(x)-20.6)/6.52)**2)*clamp01((y-22)/6)
         tint=max(nose,cheek,blend01((abs(x)-33)/17)*.29)
         bloom.data[v.index].color=(tint,tint,tint,1)
     # Preserve the label hierarchy independently of Blender parenting conventions.
@@ -130,8 +131,7 @@ def unity_hero(path):
                 tags=[0]*len(me.vertices)
                 for j,(start,stop,anchor,tip) in enumerate(groups,1):
                     origin=FAE_PARTS[name][1]
-                    offset=Vector((0,0,-6.4)) if name=='BreezeHead' else Vector()
-                    a=(anchor+offset)*FAE_UNIT-origin;b=(tip+offset)*FAE_UNIT-origin
+                    a=anchor*FAE_UNIT-origin;b=tip*FAE_UNIT-origin
                     assert (a-b).length>.008 and max(tags[start:stop])==0
                     tags[start:stop]=[j]*(stop-start)
                     motion.write(struct.pack('<6f',a.x,a.z,a.y,b.x,b.z,b.y))

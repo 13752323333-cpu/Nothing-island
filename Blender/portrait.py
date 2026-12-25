@@ -190,7 +190,7 @@ scene.frame_set(1)
 scene.view_settings.view_transform='Standard'
 scene.view_settings.look='None'
 scene.view_settings.exposure=0
-camera(0,0,.964,2.25,90)
+camera(0,0,.906,2.16,90)
 for screen in bpy.data.screens:
     for ar in screen.areas:
         if ar.type=='VIEW_3D':
@@ -200,14 +200,14 @@ for screen in bpy.data.screens:
 bpy.ops.wm.save_as_mainfile(filepath=str(dest/'Petal.blend'),compress=True)
 if mode not in ('build','rig'):
     for name,angle,y in [('Front',90,0),('Side',0,-.436),('Back',-90,0)]:
-        camera(0,y,.964,2.25,angle)
+        camera(0,y,.906,2.16,angle)
         render('Petal-'+name)
     if mode=='sheet':
         scene.render.resolution_x=scene.render.resolution_y=1152
         camera(0,.04,.119,.53,59)
         render('Petal-Feet')
     if mode=='check':
-        camera(0,.04,1.556,.85,66)
+        camera(0,.04,1.471,.786,66)
         render('Face')
         for name,frame,angle in [('Wave',109,39),('Sit',112,29),('Glide',111,21)]:
             scene.frame_set(frame)

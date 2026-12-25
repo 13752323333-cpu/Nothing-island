@@ -22,13 +22,24 @@ def make_skin(stroke,lathe,ovoid):
     # Closed overlapping sculpt volumes are fused at drawing scale. Keep the
     # fingers, the arch and the toe pads resolvable before reducing flat regions.
     c='FFF3E4'
-    lathe(c,[(108,-2,9,7),(113,-2,16,11.7),(123,-2,19.6,13.5),(136,-1,17,12),
+    trunk=[(108,-2,9,7),(113,-2,16,11.7),(123,-2,19.6,13.5),(136,-1,17,12),
              (154,0,13.3,10.8),(168,1,14.9,11.4),(181,2,18.1,12.9),
              (188,2,21.7,10.5),(192,2.6,19,9.6),(197,3.6,10.5,8.1),
-             (201,4,7,7.1),(211,5.5,6.23,6.65),(218,6.1,7.2,7.8),(223,6.5,5,5)])
+             (201,4,7,7.1),(211,5.5,6.23,6.65),(218,6.1,7.2,7.8),(223,6.5,5,5)]
+    def fill(z):
+        return 1.12-.055*blend01((z-193)/18)
+    lathe(c,[(z,y,w*fill(z),d*fill(z)) for z,y,w,d in trunk])
     for s in [-1,1]:
         def limb(rows,n=18):
-            stroke(c,[(s*x,y,z,w,d) for x,y,z,w,d in rows],N=n,steps=4)
+            shaped=[]
+            for x,y,z,w,d in rows:
+                # Ease into the palm and ankle. Enlarge the outer thigh without
+                # bridging the inner surfaces when remeshing the standing pose.
+                f=1+.12*(blend01((z-94)/13) if x>20 else blend01((z-3)/13))
+                if x<20 and z>70:
+                    x+=.12*w*blend01((z-70)/25)*(1-blend01((z-104)/12))
+                shaped.append((s*x,y,z,w*f,d*f))
+            stroke(c,shaped,N=n,steps=4)
         firstArm=len(verts)
         limb([(15,2,190,4,5),(20.6,1,188,6.43,6.91),(22.3,1,179,5.91,6.57),
               (24,-.15,160,4.58,4.98),(25,0,148,4.37,4.7),(25.5,-.1,140,5.06,5.15),
@@ -135,7 +146,7 @@ def make_skin(stroke,lathe,ovoid):
 def aster(finish,curve,stroke,thread,ovoid,lathe):
     """Pearl sprite in +Y profile, in the 6 mm drawing units of the player rig."""
     V=Vector
-    skin='FFF6ED';iris='292433'
+    skin='FFF6ED';iris='251919'
     make_skin(stroke,lathe,ovoid)
     # One wrap of pearl cloth under the loose leaf tips; the roots share
     # the bodice silhouette and only the outer edges are free to flutter.
@@ -178,6 +189,15 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
             b=a+v*.415*(1+.25*sin(pi*t))*(1-.96*t**3)
             return V((1.16*d*sin(b),4-2*t+d*.81*cos(b),199-(14+4*cos(2*a))*t))
         petal('Lumen',collar,milk)
+    def fit(tag,transform):
+        verts[:]=[transform(p) for p in verts]
+        swings[tag]=[(i,j,transform(a),transform(b)) for i,j,a,b in swings[tag]]
+    def cloth(p):
+        x,y,z=p
+        scale=1.055+.065*blend01((z-88)/55)
+        center=4*blend01((z-154)/47)-2*blend01((156-z)/33)
+        return V((x*scale,center+(y-center)*scale,z))
+    fit('Lumen',cloth)
     finish('Lumen')
     # Two complete rings of fabric meet at the waist. Leaf fans overlap
     # in the direction of the wind, progressively longer towards the back.
@@ -195,6 +215,7 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
                 d=15.05+(flare-15.25-3.1*cos(a)+1.7*sin(j*2.3))*t+(3.55+layer*1.37-2.63*v*v)*u
                 return V((d*sin(b),-8*t*t+.917*d*cos(b),top-length*t+u*(2.27*v*v+.85*v)+2.4*t**6))
             petal('Petals',leaf,[milk,'FFFCF6',cream,snow][(j+layer)%4])
+    fit('Petals',cloth)
     hem=list(map(V,verts));pf=faces.copy();pc=paints.copy()
     finish('Petals',(0,0,145),'Lumen')
     def tucked(p):
@@ -208,11 +229,16 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
     faces.extend(pf);paints.extend(pc)
     finish('Folded',(0,0,145),'Lumen')
 
-    headBase=len(verts)
+    # Chin to crown is one quarter of the standing silhouette. All detail
+    # meshes and all strand sockets share the same sculpt-space conversion.
+    def head_point(p):
+        x,y,z=p
+        return V((x*.88,5+(y-5)*.86,209+(z-215)*.8))
+
     # Plump cheeks, narrow chin. Sample between the actual profile rings so
     # the iris, cheek colour and smile stay on the face even in profile.
-    sections=[(215,22,2.1,3.8),(216.1,20.7,10,8.7),(219,16,17.8,17.1),(224,10.1,25.1,26.5),
-              (232,6.8,30.9,32.7),(242,5.1,33.3,34.5),(252,4.6,32.8,34.7),
+    sections=[(215,22.1,2.55,4.2),(216.15,20.9,10.4,9.6),(219,16.7,18.5,17.5),(224,11.3,26.35,26.2),
+              (232,7.2,32.1,32.96),(242,5.1,33.3,34.5),(252,4.6,32.8,34.7),
               (263,3.7,31.5,35.1),(273,1.1,29,32),(282,0,21,25),(288,0,3,5)]
     rings=list(curve(sections,5))
     def front(z,a,relief=0):
@@ -220,8 +246,8 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
         lo,hi=rings[j-1:j+1]
         t=(z-lo[0])/(hi[0]-lo[0])
         _,y,rx,ry=[l+t*(h-l) for l,h in zip(lo,hi)]
-        nose=1.54*math.exp(-((z-235.7)/3.05)**2-(a/.126)**2)
-        cheek=.91*math.exp(-((z-232.5)/5.4)**2-((abs(a)-.655)/.3)**2)
+        nose=1.89*math.exp(-((z-235.7)/3.05)**2-(a/.126)**2)
+        cheek=1.32*math.exp(-((z-232.5)/5.4)**2-((abs(a)-.655)/.3)**2)
         return V(((rx+relief)*sin(a),y+(ry+relief)*cos(a)+nose+cheek,z))
     base=len(verts)
     for j,(z,y,rx,ry) in enumerate(rings):
@@ -234,13 +260,11 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
 
     def feature(a,z,depth):
         return front(z,s*a,depth)
-    def shift_head():
-        for j,(x,y,z) in enumerate(verts):verts[j]=(x,y,z-6.4)
     for s in (-1,1):
         for a,z,r in [(.613,232.7,.37),(.704,233.35,.31),(.77,232.85,.19)]:
             ovoid('FFEDDA',feature(a,z,.24),r,8)
-        thread('9B817B',[feature(.304,255.1,.47),feature(.413,257.6,.62),
-                            feature(.565,257.8,.61),feature(.698,256.2,.43)],.54)
+        thread('A78879',[feature(.304,255.1,.47),feature(.413,257.6,.62),
+                            feature(.565,257.8,.61),feature(.698,256.2,.43)],.63)
     # Ears have a curled ivory rim and a recessed warm pinna, swept back far beyond the jaw.
     for s in [-1,1]:
         def shell(t,v):
@@ -256,12 +280,12 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
         thread('FFF4DC',[shell(t/10,-.45+.061*t) for t in range(10)],1.09)
         ovoid(skin,(s*29.3,-1.3,232.9),(3.21,6.21,4.91))
     moon_hair(lathe,stroke,thread)
-    shift_head()
+    fit('BreezeHead',head_point)
     finish('BreezeHead',(0,5,215),'Lumen')
     for s in (-1,1):
         # Dark limbal ring, raised cornea and warm lower iris.
         def cornea(u,v,d=0):
-            return feature(.538+.186*u+.009*v,243.1+8.11*v,.44+1.33*(1-u*u-v*v)+d)
+            return feature(.515+.201*u+.009*v,243.1+8.89*v,.49+1.38*(1-u*u-v*v)+d)
         base=len(verts)
         verts.append(cornea(0,0))
         for j in range(1,13):
@@ -272,29 +296,32 @@ def aster(finish,curve,stroke,thread,ovoid,lathe):
                 v=sin(t+pi/40)*(j-.5)/12
                 # Keep the pupil edge circular, taper colour toward both corners.
                 band=round(max(0,-sin(t+pi/40))*6)
-                c=iris if j==12 else '211E2A' if j<8 or v>0 else ('302433','3D2935','4C2F39','60373B','78433D','8F503D','9B694A')[band]
+                c=iris if j==12 else '1B1314' if j<8 or v>0 else ('221716','2C1B18','39221D','46281F','583223','623A26','76472C')[band]
                 face((base,l,h) if j==1 else (l-40,l,h,h-40),c)
-        thread('EDA774',[cornea(.785*sin(t*.14),-.785*cos(t*.14),.16) for t in range(-4,5)],.36)
-        thread('392A36',[cornea(cos(t*pi/12),sin(t*pi/12),.24) for t in range(13)],.84)
-        thread('392A36',[cornea(.78,.59,.26),feature(.746,248,.71),feature(.818,249.94,.52)],.66)
-        for u,v,r,c in [(-.31,.375,1.53,'FFFFFE'),(.35,-.42,.89,'FFF2D4'),(.14,.58,.59,'FFFFFE')]:
+        thread('B57A48',[cornea(.785*sin(t*.14),-.785*cos(t*.14),.16) for t in range(-4,5)],.36)
+        # Lid crease just above the dark lash. Both follow the blink.
+        thread('C89980',[feature(.515+.206*cos(t*pi/16),243.6+10.24*sin(t*pi/16),.53)
+                         for t in range(2,15)],.345)
+        thread('382523',[cornea(cos(t*pi/12),sin(t*pi/12),.24) for t in range(13)],.84)
+        thread('382523',[cornea(.78,.59,.26),feature(.746,248,.71),feature(.818,249.94,.52)],.66)
+        for u,v,r,c in [(-.305,.38,1.77,'FFFFFE'),(.36,-.43,.94,'FFF2DF')]:
             ovoid(c,cornea(u,v,.13),(r,r,r*1.09),12)
-    shift_head()
-    finish('Gaze',(0,35,236.7),'BreezeHead')
+    verts[:]=[head_point(p) for p in verts]
+    finish('Gaze',head_point((0,35,243.1)),'BreezeHead')
     # A separate arced lash closes over each eye. Anchor it to the same
     # sampled cheek curve so a closed eye is still rounded in profile.
     for s in (-1,1):
-        def lid(t):return feature(.558+.212*t,241.4+1.86*t*t+.51*t,.58)
+        def lid(t):return feature(.528+.222*t,241.4+1.86*t*t+.51*t,.58)
         thread('412F35',[lid(i/8) for i in range(-8,9)],.56)
-        thread('392A36',[lid(.65),lid(.89),feature(.806,245.4,.61)],.34)
-    shift_head()
-    finish('Lids',(0,35,235),'BreezeHead')
+        thread('382523',[lid(.65),lid(.89),feature(.806,245.4,.61)],.34)
+    verts[:]=[head_point(p) for p in verts]
+    finish('Lids',head_point((0,35,241.4)),'BreezeHead')
     def smile(t):
-        return front(226.56+1.29*t*t,.156*t,.32)
+        return front(226.56+1.51*t*t+.16*t,.161*t,.43)
     thread('9F6966',[smile(i/5) for i in range(-5,6)],.51)
     thread('FFBAA6',[front(225.76+.47*t*t,.092*t,.36) for t in [-1,-.5,0,.5,1]],.31)
-    shift_head()
-    finish('Smile',(0,38,220.16),'BreezeHead')
+    verts[:]=[head_point(p) for p in verts]
+    finish('Smile',head_point((0,38,226.56)),'BreezeHead')
     for s,k in [(-1,'L'),(1,'R')]:
         for n,p,parent in [('Sleeve',(21*s,1,188),'Lumen'),('Elbow',(28.82*s,0,148),'Sleeve'+k),
                            ('Palm',(34.84*s,1,107),'Elbow'+k),('Step',(10*s,-2,119),'Lumen'),
@@ -344,27 +371,27 @@ def moon_hair(lathe,stroke,thread):
                 thread('FFFEFA',[(s*(x+w*.59),y,z+d*.72) for x,y,z,w,d in points[1:]],.32)
             track_swing('BreezeHead',first,(s*points[0][0],*points[0][1:3]),(s*points[-1][0],*points[-1][1:3]))
         # Lower fan, visible above the ears in profile.
-        for i in range(6):
-            h=251+5.74*i; f=sin(i*4.2+.4*s)
-            lock([(13,23,h+6,2,2),(26,14,h+9,7.3,6.1),(33,-9,h+2,7.8,7),
-                  (31,-35,h-6+3*f,7.7,5.5),(24+i,-51-2*i,h-8+4*f,4.8,3.6),
+        for i in (0,2,3,5):
+            h=254+5.43*i; f=sin(i*4.2+.4*s)
+            lock([(13,23,h+6,2,2),(26,14,h+9,7.3,6.1),(33,-9,h+2,8.55,7.49),
+                  (29,-35,h-5+2*f,8.13,6.05),(24+i,-51-2*i,h-8+4*f,4.8,3.6),
                   (20+6*f,-62-i*2.4,h-4+4*f,2,1.67),(17+8*f,-70-i*2.1,h+1+5*f,.035,.035)],
                   [blue,light,silver,light,snow,silver][i])
         # Locks turn inwards from the temples to avoid a straight rear part.
-        for i in range(6):
+        for i in (0,2,4):
             x=3.8+5.29*i; h=232+4.7*sin(i*4.36)+4*i
             lock([(x*.42,-20,283,4.1,5),(x*.86,-36,269,8.9,9.6),
                   (x,-42.4,251+i*2.25,6.79,8),(x-2,-51,h+4,4.61,4.29),
                   (x-5,-59-5.46*cos(i*3.7),h+1.51,2.95,2.6),(x-9,-65-3.7*sin(i),h+4,.025,.025)],
                   [silver,light,blue,light,silver,snow][i])
-        for i in range(5):
+        for i in (0,2,4):
             q=i*5.9;f=cos(3.84*i+.3*s)
             lock([(1,27,280,2,3),(8+.55*q,19,293-.23*q,8.33,7.61),(10+.88*q,-8,294-.59*q,9.02,8.3),
                   (7+q,-39,283-.58*q,8.14,6.79),(3+q,-56,282-.63*q+f*3.4,5.41,4.18),
                   (q,-69+f*3,284-.44*q+f*4,2.33,2.04),(q-5,-78+f*4,291-.38*q+f*6,.023,.023)],
                   [light,snow,silver,snow,light][i])
         # Asymmetric side-part and pointed forelocks high above the eyes.
-        for i in range(4):
+        for i in (0,1,3):
             shift=i*5.64
             lock([(-s*3,8,291,3,3),(-s*4+shift*.56,24,292-.5*shift,6.16,6.86),
                   (shift+1,36,285-.9*shift,6.14,6.39),
@@ -372,32 +399,31 @@ def moon_hair(lathe,stroke,thread):
                   (shift+11,40-9.4*i/3,266-.52*shift,1.45,1.96),
                   (shift+16,37-13*i/3,261-.46*shift+2.95*s,.03,.03)],
                   (silver,light,snow,light)[i],False)
-        for i in range(3):
-            h=269+7*i
+        for i in (0,2):
+            h=272+6*i
             lock([(5,10,290,1.6,2),(21,25,h+4,5.79,6.77),(31.74,20,h-7,5.85,6.38),
                   (35,12,h-16,4.85,4.9),(34,4,h-22,2.31,2.78),(29,-8,h-25,.03,.03)],(light,snow,silver)[i],False)
-        for j in range(4):
+        for j in (1,3):
             h=294-j*4.9;first=len(verts)
             thread('FFFDFC',[(s*4,19,h-1),(s*(9+j*4),-8,h+9),(s*(11+j*5),-36,h+2),
                    (s*(9+j*6),-60,h-5),(s*(6+j*6),-78,h+2),(s*(4+j*6),-82,h+6)],.39)
             track_swing('BreezeHead',first,(s*4,19,h-1),(s*(4+j*6),-82,h+9))
     # Offset the occipital locks to break up the part at the back.
-    for j in range(7):
+    for j in (0,2,4,6):
         first=len(verts)
         x=(j-3)*6.39;h=270+5.46*sin(j*2.5);f=cos(2.6*j)
         stroke([silver,snow,light][j%3],[(x*.56,-31,288,4,5),(x*.92,-48,h+7,7.75,6.8),
-              (x,-59,h-3,7.64,6.1),(x-4,-66,h-8+f*4,6.56,5.42),
+              (x,-59,h-3,8.21,6.7),(x-4,-66,h-8+f*4,6.56,5.42),
               (x-7,-71,h-6+f*5,3.45,3.02),(x-10,-80+4*f,h+2+f*4,.02,.02)],N=10)
         track_swing('BreezeHead',first,(x*.56,-31,288),(x-10,-80+4*f,h+2+f*4))
-    for j in range(3):
-        first=len(verts)
-        h=295+j*1.73
-        stroke(snow,[(0,5,289,1.7),(-3,0,h,2.67),(2,-12,h+2.6,2.1),(7,-24,h+1.7,1.6),
-                     (7,-35,h+3,.91),(3,-40,h+2,.02)],N=9)
-        track_swing('BreezeHead',first,(0,5,289),(3,-40,h+7))
+    first=len(verts)
+    h=298.46
+    stroke(snow,[(0,5,289,1.7),(-3,0,h,2.67),(2,-12,h+2.6,2.1),(7,-24,h+1.7,1.6),
+                 (7,-35,h+3,.91),(3,-40,h+2,.02)],N=9)
+    track_swing('BreezeHead',first,(0,5,289),(3,-40,h+7))
 
     # Feathered side part. The longer lock curls across the central seam.
-    for i in range(4):
+    for i in (0,1,3):
         h=i*3.6
         first=len(verts)
         pts=[(-11-h*.38,17,290-h*.55,2.6,3.7),(-12+h*.4,33,285+h*.48,5.1,4.2),
@@ -407,11 +433,12 @@ def moon_hair(lathe,stroke,thread):
         thread('FFFEFA',[(x,y+d*.96,z+.3) for x,y,z,w,d in pts],.23)
         track_swing('BreezeHead',first,pts[0][:3],pts[-1][:3])
     for s in (-1,1):
-        for j in range(5):
-            first=len(verts);h=242+j*7.2
+        for j in (0,2,4):
+            first=len(verts);h=247+j*6.25
             pts=[(s*24,18,h+17,1,2),(s*33.2,4,h+15,3.3,3.86),
                  (s*36.3,-15,h+5,3.66,3.35),(s*(33.7-j),-32,h+3,2.86,2.68),
                  (s*30,-46-2*j,h+3.5,1.41,1.83),(s*26,-57-j*1.3,h+8+j*.68,.04,.03)]
             stroke([light,snow,snow,silver,snow][j],pts,N=9,steps=3)
             thread('FFFFFC',[(x+s*w*.88,y,z+.74) for x,y,z,w,d in pts],.24)
             track_swing('BreezeHead',first,pts[0][:3],pts[-1][:3])
+    assert len(swings['BreezeHead'])==48

@@ -84,7 +84,7 @@ public sealed class LumenMotion {
         public Transform joint,tip;
         public Vector3 axis,root,mid,previous;
         public Spring stem,fringe;
-        public float phase,stiffness,flex;
+        public float phase,stiffness,flex,lag;
     }
     sealed class Set {
         public Transform parent;
@@ -107,7 +107,17 @@ public sealed class LumenMotion {
                 axis=(b-a).normalized,phase=a.x*4.2f+a.y*2.9f+a.z*3.2f,
                 stiffness=1.11f-.28f*Mathf.Clamp01((a-b).magnitude/.49f)+.033f*Mathf.Sin(4.34f*k)};
             // The shorter forehead locks should never swing through the eyes.
-            f.flex=pattern.label=="BreezeHead"&&b.z>0?.32f:1;
+            f.flex=1;
+            if(pattern.label=="BreezeHead"){
+                // Firm temples and nape keep the flexible tips above the ear
+                // rims. The long swept crown retains the full spring range.
+                f.flex=b.z>0?.22f:Mathf.Lerp(.18f,1,Mathf.InverseLerp(.16f,.299f,b.y));
+                f.stiffness*=Mathf.Lerp(1.35f,1,f.flex);
+            }
+            if(pattern.label=="VeilL"||pattern.label=="VeilR"){
+                f.lag=k==0?.08f:.52f;
+                f.stiffness=k==0?1.3f:.98f;
+            }
             f.joint=links[k*2+1]=new GameObject("Base "+k).transform;
             f.tip=links[k*2+2]=new GameObject("Tip "+k).transform;
             f.joint.SetParent(parent,false);f.joint.localPosition=f.root;
@@ -122,7 +132,7 @@ public sealed class LumenMotion {
         return renderer;
     }
     static readonly int GroveCalm=Shader.PropertyToID("_GroveCalm");
-    public void Tick(float time,float seated=0){
+    public void Tick(float time,float seated=0,float phaseWing=0,float effort=0){
         // Sample one gust for the whole silhouette. The short cape, petals,
         // locks and the four wing lobes lag by their respective spring lengths.
         float quiet=Mathf.Max(seated,Mathf.Clamp01(Shader.GetGlobalFloat(GroveCalm)));
@@ -153,6 +163,13 @@ public sealed class LumenMotion {
                 Vector3 force=forceBase-inverse*motion*(wing?.82f:1.48f);
                 force.x+=.38f*(1-.82f*quiet)*Mathf.Sin(time*3.16f+f.phase);
                 Vector3 target=Vector3.Cross(f.axis,force)*(.1f*p.flex*f.flex);
+                if(wing){
+                    // A pressure pulse reaches the lower lobe later. Vertex
+                    // weights fade to zero at the shared, rigid wing socket.
+                    float sign=p.label=="VeilL"?1:-1;
+                    target.y+=sign*effort*.156f*Mathf.Sin(phaseWing-f.lag-.69f);
+                    target.x+=effort*.067f*Mathf.Cos(phaseWing-f.lag);
+                }
                 float cap=p.limit*f.flex;
                 target=Vector3.ClampMagnitude(target,cap);
                 if(jump||!set.active){
