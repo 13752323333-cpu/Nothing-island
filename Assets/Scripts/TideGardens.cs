@@ -1,0 +1,379 @@
+using System;
+using UnityEngine;
+using static ForestMesh;
+using Pool=IslandPools.Pool;
+using Object=UnityEngine.Object;
+
+// One garden per real basin. All scenery is permeable, so the authored
+// bottom, tree roots and the capsule stay authoritative for swimming.
+public sealed class TideGardens : IDisposable {
+    public static readonly string[] Titles={"候潮花","昨日时钟","相思枝","送花亭","守夜灯","星镜"};
+    static readonly int[] Deep={0x0a5064,0x235775,0x154844,0x512d62,0x134253,0x181e51};
+    static readonly int[] Kelp={0x27bea9,0x4bbac0,0x45b78a,0x9878c3,0x189898,0x456cce};
+    static readonly int[] Bloom={0xa6fff4,0xffce6d,0xff7661,0xff99cd,0xffae47,0xc7acff};
+    static readonly int[] Heart={0xffe293,0xfff7cc,0xffdda0,0xffeee2,0xfff599,0x7feaff};
+    static readonly Vector3 x=Vector3.right,y=Vector3.up,z=Vector3.forward;
+    const float Tau=2*Mathf.PI;
+    readonly IslandPools pools;
+    readonly Bed[] beds;
+    TideLens lens;
+
+    public TideGardens(Meadow world){
+        pools=world.pools;beds=new Bed[pools.all.Count];
+    }
+    public string Caption(Vector3 p){
+        var lake=pools.At(p);
+        return lake==null?"":IslandWoods.Themes[lake.isle]+" · "+(lake.shallow?"浅水":Titles[lake.isle]);
+    }
+    public void Play(Vector3 p,float t){
+        var lake=pools.At(p);
+        if(lake!=null)beds[pools.all.IndexOf(lake)]?.Chime(p,t);
+    }
+    public void Step(float t,Vector3 p,Transform cam,int resident){
+        Pool here=pools.At(cam.position);
+        bool wet=here!=null && cam.position.y<here.level;
+        if(wet){
+            if(!lens)lens=cam.gameObject.AddComponent<TideLens>();
+            lens.Show(t,Mathf.Clamp01((here.level-cam.position.y)*2.6f),C(Deep[here.isle]),C(Bloom[here.isle]));
+        }else if(lens)lens.enabled=false;
+        for(int i=0;i<beds.Length;i++){
+            Pool l=pools.all[i];
+            bool near=resident==l.isle && Mathf.Abs(l.x-p.x)<l.rx+23 && Mathf.Abs(l.z-p.z)<l.rz+23;
+            if(near && beds[i]==null)beds[i]=new Bed(l,i);
+            if(beds[i]==null)continue;
+            var go=beds[i].root.gameObject;
+            if(near!=go.activeSelf)go.SetActive(near);
+            if(near)beds[i].Swim(t,p);
+        }
+    }
+    static void Free(Object obj){
+        if(!obj)return;
+        if(Application.isPlaying)Object.Destroy(obj);else Object.DestroyImmediate(obj);
+    }
+    public void Dispose(){
+        if(lens)Free(lens);
+        foreach(var bed in beds)bed?.Dispose();
+    }
+
+    sealed class Bed {
+        readonly Pool l;
+        readonly int id;
+        readonly Color dark,leaf,bud,glow;
+        readonly Material mat;
+        public readonly Transform root;
+        readonly Transform[] shoal;
+        readonly Vector3[] prior;
+        readonly Vector3 focus;
+        readonly Transform relic;
+        float bell=-100,lastTime=-100,attention,still;
+        Vector3 last;
+        Vector3 At(float angle,float radius){
+            var a=l.At(angle,radius);
+            if(l.stream){
+                float v=(a.z-l.z)/l.rz;
+                a.x+=l.rx*(.53f*Mathf.Sin(v*4.8f)+.21f*Mathf.Sin(v*8.4f));
+            }
+            return a;
+        }
+        Vector3 Floor(Vector3 a){
+            float bottom=IslandContact.Surface(a-y*.015f,0);
+            if(bottom<l.level-l.depth-2 || bottom>l.level)bottom=l.Bed(a.x,a.z,l.level,l.Radius(a.x,a.z));
+            a.y=bottom;return a;
+        }
+        public Bed(Pool lake,int seed){
+            l=lake;id=l.isle;
+            dark=C(Deep[id]);leaf=C(Kelp[id]);bud=C(Bloom[id]);glow=C(Heart[id]);
+            mat=new Material(Resources.Load<Shader>("Tide"));
+            mat.SetColor("_Deep",dark);mat.SetColor("_GlowTint",bud);mat.SetFloat("_Level",l.level);
+            mat.SetVector("_Echo",new Vector4(0,0,0,bell));
+            var m=new ForestMesh(6205+317*seed);
+            focus=Floor(At(1.57f,l.shallow?0:.19f));
+            Plant(m);
+            var moving=new ForestMesh(125+seed);
+            if(!l.shallow)Monument(m,moving,seed);
+            root=m.Place("水庭 · "+IslandWoods.Themes[id],mat,Vector3.zero,false);
+            if(!l.shallow){
+                relic=moving.Place(Titles[id],mat,focus,false);
+                relic.SetParent(root,true);
+            }
+            shoal=new Transform[l.shallow?6:16];prior=new Vector3[shoal.Length];
+            for(int j=0;j<shoal.Length;j++){
+                bool lantern=!l.shallow && id==5 && j>=10;
+                int sample=lantern?10:j%2;
+                if(j==sample){
+                    var a=new ForestMesh(930+j);
+                    if(lantern)Jelly(a);
+                    else Fish(a,j==0?bud:glow);
+                    shoal[j]=a.Place(lantern?"星水母":"流光鱼",mat,focus,false);
+                }else shoal[j]=Object.Instantiate(shoal[sample]);
+                shoal[j].SetParent(root,true);
+                float size=l.shallow?Mathf.Clamp(l.depth*1.37f,.17f,.46f):j==0?1.19f:m.Range(.59f,.97f);
+                shoal[j].localScale=Vector3.one*size;
+            }
+        }
+        void Blade(ForestMesh m,Vector3 origin,float a,float h,float w,Color color,float arch){
+            var side=Rad(a+Tau*.25f);var dir=Rad(a);
+            var v=origin;var u=origin;
+            for(int i=1;i<=6;i++){
+                float f=i/6f;
+                var q=origin+y*(h*f*(1-.28f*arch*f))+dir*h*(arch*f*f+.078f*Mathf.Sin(6*f));
+                var edge=side*(.006f+w*Mathf.Sin(f*Mathf.PI));
+                m.Quad(v,u,q+edge,q-edge,Color.Lerp(color*.44f,color,f),1);
+                v=q-edge;u=q+edge;
+            }
+        }
+        void Fan(ForestMesh m,Vector3 a,Vector3 dir,int n,float r,Color color){
+            var b=a+dir;
+            m.Tube(a,b,r,r*.68f,color,6,0,false);
+            if(n==0){m.Oval(b,Vector3.one*r*1.48f,glow,2,5,3);return;}
+            for(int k=-1;k<=1;k+=2){
+                Vector3 next=Quaternion.Euler(m.Range(-18,18),m.Range(-14,14),k*m.Range(18,43))*dir;
+                Fan(m,b,next*.76f+y*dir.magnitude*.19f,n-1,r*.67f,Color.Lerp(color,bud,.3f));
+            }
+        }
+        void Plant(ForestMesh m){
+            int count=l.shallow?(l.rx>15?155:36):122;
+            for(int j=0;j<count;j++){
+                float a=m.Range(0,Tau),r=m.Range(l.shallow?.28f:.4f,.87f);
+                Vector3 q=Floor(At(a,r));
+                float h=l.level-q.y;
+                if(h<.044f)continue;
+                float f=l.shallow?Mathf.Min(.38f,h*1.45f):Mathf.Min(m.Range(.37f,1.3f),h*.74f);
+                if(!l.shallow && Mathf.Sin(a)<-.68f)f*=.41f;
+                var rock=Color.Lerp(dark,C(0x64829a),m.Range(.04f,.74f));
+                m.Oval(q,new Vector3(1,.53f,1.39f)*f*m.Range(.13f,.49f),rock,0,7,4);
+                if(!l.shallow && j%6==0){
+                    Fan(m,q,y*f*.3f+Rad(a)*f*.096f,3,f*.049f,Color.Lerp(dark,bud,.6f));continue;
+                }
+                for(int k=0;k<5;k++)Blade(m,q,a+k*2.44f,f*m.Range(.54f,1.23f),f*m.Range(.033f,.096f),
+                    Color.Lerp(leaf,k==2?bud:glow,m.Range(.01f,.48f)),m.Range(.17f,.69f));
+                if(j%3==0){
+                    var top=q+y*f*.77f;
+                    m.Tube(q,top,.015f,.01f,leaf,5,0,false);
+                    for(int k=0;k<5;k++)m.Oval(top+Rad(k*Tau/5)*f*.057f,Vector3.one*f*.049f,bud,2,5,3);
+                    m.Oval(top+y*.05f*f,Vector3.one*f*.04f,glow,2,5,3);
+                }
+            }
+            if(l.shallow)return;
+            // Scatter shell fans and trails of luminous plankton on the
+            // actual seabed, including the open strip beneath the swimmer.
+            for(int j=0;j<123;j++){
+                float a=j*2.39996f;
+                var q=Floor(At(a,m.Range(.12f,.53f)));
+                var side=Rad(a+1.57f);
+                float r=m.Range(.058f,.185f);
+                if(j%6==0){
+                    for(int k=-3;k<=3;k++){
+                        var d=(Rad(a)+side*(k*.34f)).normalized;
+                        var tip=q+d*r*1.56f+y*(r*(.91f-.06f*k*k));
+                        m.Tube(q,tip,.017f,.044f,Color.Lerp(leaf,bud,1-Mathf.Abs(k)*.23f),5,0,false);
+                    }
+                    m.Oval(q+y*r*.44f,Vector3.one*r*.32f,glow,2,6,4);
+                }else{
+                    m.Oval(q,new Vector3(1,.55f,.7f)*r,Color.Lerp(dark,leaf,m.Range(.12f,.61f)),0,6,4);
+                    for(int k=0;k<3;k++)Blade(m,q,a+k*2.23f,r*m.Range(.97f,1.91f),r*.24f,leaf,.6f);
+                }
+            }
+            for(int j=0;j<113;j++){
+                float f=j/112f;
+                var q=Floor(At(f*Tau*1.72f,.15f+.39f*f));
+                m.Oval(q+y*.043f,Vector3.one*m.Range(.009f,.034f),j%5==0?bud:glow,2,5,3);
+            }
+            for(int j=0;j<260;j++){
+                var q=At(m.Range(0,Tau),m.Range(.07f,.7f));
+                float d=l.level-Floor(q).y;
+                if(d<.7f)continue;
+                q.y-=m.Range(.29f,d-.22f);
+                float s=m.Range(.007f,.026f);
+                if(id==3 && j%4==0)m.Oval(q,new Vector3(.081f,.024f,.041f),bud,3,6,3);
+                else m.Oval(q,Vector3.one*s,j%3==0?glow:bud,3,4,2);
+            }
+        }
+        void Fish(ForestMesh m,Color color){
+            m.Oval(Vector3.zero,new Vector3(.092f,.134f,.313f),color,4,11,8);
+            m.Oval(y*.047f+z*.036f,new Vector3(.087f,.1f,.249f),Color.Lerp(color,dark,.6f),4);
+            for(int k=-1;k<=1;k+=2){
+                m.Facet(-z*.19f,-z*.48f+y*.2f*k,-z*.411f,glow,4);
+                m.Facet(-z*.15f,-z*.46f+y*.17f*k,-z*.37f,color,4);
+                var eye=x*k*.071f+z*.177f+y*.037f;
+                m.Oval(eye,Vector3.one*.029f,C(0x12233c),4,7,4);
+                m.Oval(eye+x*k*.021f+y*.009f,Vector3.one*.009f,Color.white,2,5,3);
+                m.Facet(x*k*.075f+z*.08f,x*k*.22f-z*.176f-y*.075f,x*k*.076f-z*.059f,color,4);
+                for(int j=-2;j<=2;j++)
+                    m.Oval(x*k*(.092f-.005f*j*j)+z*.062f*j,Vector3.one*.016f,glow,2,5,3);
+            }
+            m.Facet(z*.067f+y*.116f,-z*.21f+y*.214f,-z*.165f+y*.1f,color,4);
+        }
+        void Jelly(ForestMesh m){
+            m.Oval(Vector3.zero,new Vector3(.22f,.15f,.22f),bud,2,12);
+            for(int k=0;k<10;k++){
+                var v=Rad(k*Tau/10);
+                m.StemArc(v*.16f,v*.24f-y*.28f,v*.12f-y*m.Range(.36f,.75f),.017f,.004f,glow,5,1);
+            }
+        }
+        void Monument(ForestMesh m,ForestMesh mobile,int seed){
+            var a=focus;
+            var pearl=C(0xfff3ca);var metal=C(0xdca85d);
+            m.Oval(a,new Vector3(1.27f,.27f,.9f),Color.Lerp(dark,leaf,.27f),0,14);
+            for(int j=0;j<17;j++){
+                var p=a+Rad(j*Tau/17)*m.Range(.8f,1.52f);
+                m.Oval(p,new Vector3(.275f,m.Range(.12f,.38f),.24f),Color.Lerp(leaf,dark,m.Range(.28f,.93f)),0,7,4);
+                if(j%3==0)Fan(m,p,y*.22f,2,.04f,bud);
+            }
+            void Star(Vector3 o,float r){
+                mobile.Oval(o,Vector3.one*r,glow,2,14,9);
+                mobile.Hoop(o,x,z,r*1.59f,.014f,pearl,2);
+            }
+            if(id==0){
+                // A seed between two whorls of translucent-looking sepals.
+                int petals=8+seed;
+                for(int k=0;k<petals*2;k++){
+                    float u=k*Tau/petals+(k>=petals?.31f:0);
+                    float r=k>=petals?.71f:1;
+                    var side=Rad(u+Tau*.25f);
+                    var p=a+y*.22f;var q=p;
+                    for(int j=1;j<=7;j++){
+                        float f=j/7f;
+                        var b=a+y*(.22f+(1.68f-r)*f*f)+Rad(u)*r*1.39f*f;
+                        var w=side*(.35f*r*Mathf.Sin(f*Mathf.PI));
+                        m.Quad(p,q,b+w,b-w,Color.Lerp(leaf,bud,f),j>=6?2:0);
+                        p=b-w;q=b+w;
+                    }
+                }
+                // The four springs show stages of the same bloom.
+                if(seed==1 || seed==3){
+                    for(int j=0;j<2+seed;j++){
+                        var dir=Rad(j*Tau/(seed+2));
+                        var b=Floor(At(j*Tau/(seed+2),.34f));
+                        var tip=b+y*(1.01f+.47f*Mathf.Cos(j*1.22f));
+                        m.StemArc(b,b+dir*.41f+y*.56f,tip,.062f,.028f,leaf,6,0);
+                        for(int k=0;k<7;k++)Blade(m,tip,k*Tau/7,.58f,.131f,bud,1.08f);
+                        m.Oval(tip+y*.23f,Vector3.one*.126f,glow,2);
+                    }
+                }
+                if(seed>=2){
+                    mobile.Hoop(y*1.19f,x,z,.88f,.014f,bud,2);
+                    mobile.Hoop(y*1.19f,x,(z-y*.39f).normalized,.92f,.012f,bud,2);
+                }
+                Star(y*1.18f,.246f);
+                for(int j=0;j<12;j++)mobile.Oval(y*(1.18f+.34f*Mathf.Sin(j*Tau/6))+Rad(j*Tau/12)*.63f,Vector3.one*.036f,bud,2,6,4);
+            }else if(id==1){
+                var o=a+y*1.42f;
+                m.Hoop(o,x,y,1.21f,.079f,metal,0,52);m.Hoop(o,x,y,1.05f,.017f,glow,2);
+                for(int k=0;k<60;k++){
+                    var b=x*Mathf.Cos(k*Tau/60)+y*Mathf.Sin(k*Tau/60);
+                    m.Tube(o+b*(k%5==0?.76f:.91f),o+b*.995f,.011f,k%5==0?.041f:.014f,bud,6,2,false);
+                }
+                var center=Vector3.zero;
+                mobile.Tube(center,center+y*.91f,.042f,.007f,glow,7,2,false);
+                mobile.Tube(center,center+x*.52f,.056f,.014f,bud,7,2,false);
+                mobile.Oval(center,Vector3.one*.113f,metal,2);
+            }else if(id==2){
+                for(int k=-1;k<=1;k+=2){
+                    var b=a+x*.84f*k;
+                    m.StemArc(b,b+y*1.59f+x*k*.25f,a+y*1.81f-x*k*.32f,.156f,.075f,bud,8,0);
+                    Fan(m,b+y*.86f,x*.29f*k+y*.39f,3,.081f,bud);
+                    Fan(m,a+y*1.8f-x*k*.32f,-x*.18f*k+y*.31f,2,.074f,bud);
+                    Star(y*1.06f+x*k*.28f,.134f);
+                }
+                for(int k=-9;k<=9;k++)m.Oval(a+x*k*.122f+y*(1.42f+.007f*k*k),Vector3.one*.041f,glow,2,6,4);
+            }else if(id==3){
+                for(int k=-1;k<=1;k+=2){
+                    var b=a+x*k;
+                    m.Tube(b,b+y*2.15f,.12f,.081f,dark,9,0,false);
+                    m.Tube(b+y*1.86f,b+y*2.05f,.177f,.109f,metal,8,0,false);
+                    m.StemArc(b+y*1.99f,b+y*1.91f+x*k*.3f,b+y*2.4f+x*k*.71f,.12f,.019f,bud,7,0);
+                    for(int j=0;j<5;j++)Blade(m,b+y*2,j*2.5f,.55f,.17f,bud,1.05f);
+                }
+                m.StemArc(a-x*1.12f+y*2,a+y*2.27f,a+x*1.12f+y*2,.112f,.112f,metal,8,0);
+                for(int j=0;j<35;j++){
+                    var b=y*(.32f+1.51f*j/35)+Rad(j*2.4f)*(.17f+.53f*j/35);
+                    mobile.Oval(b,new Vector3(.118f,.034f,.062f),j%5==0?glow:bud,2,7,4);
+                }
+            }else if(id==4){
+                for(int k=-1;k<=1;k+=2){
+                    var b=a+x*.815f*k;float h=k>0?1.64f:1.09f;
+                    m.Tube(b,b+y*h,.17f,.098f,dark,8,0,false);
+                    b+=y*h;m.Tube(b,b+y*.14f,.46f,.32f,metal,8,0,false);
+                    for(int j=0;j<6;j++){
+                        var post=b+Rad(j*Tau/6)*.32f;
+                        m.Tube(post,post+y*.73f,.03f,.025f,metal,6,0,false);
+                    }
+                    m.Tube(b+y*.71f,b+y*1.05f,.57f,.027f,dark,8,0,false);
+                    m.Hoop(b+y*.71f,x,z,.56f,.026f,bud,2);
+                    Star(b-a+y*.412f,.195f);
+                }
+            }else{
+                var o=a+y*1.49f;
+                m.Hoop(o,x,y,1.32f,.083f,leaf,0,60);
+                m.Hoop(o,x,y,1.21f,.022f,glow,2,60);
+                for(int j=0;j<16;j++){
+                    var v=x*Mathf.Cos(j*Tau/16)+y*Mathf.Sin(j*Tau/16);
+                    m.Oval(o+v*1.32f,Vector3.one*(j%4==0?.116f:.052f),bud,2,7,5);
+                }
+                Star(y*1.49f,.17f);
+                mobile.Hoop(y*1.49f,(x+z).normalized,y,.86f,.022f,bud,2);
+                mobile.Hoop(y*1.49f,(x-z).normalized,y,.73f,.017f,glow,2);
+            }
+        }
+        public void Chime(Vector3 p,float t){
+            bell=t;mat.SetVector("_Echo",new Vector4(p.x,p.y,p.z,t));
+        }
+        public void Swim(float t,Vector3 p){
+            mat.SetFloat("_T",t);
+            float dt=t-lastTime;
+            bool jump=dt<=0||dt>.4f;
+            bool diving=l.Radius(p.x,p.z)<.89f && p.y<l.level-(l.shallow?-.1f:.58f);
+            still=!jump && diving && (p-last).sqrMagnitude<.25f*dt*dt?Mathf.Min(still+dt,4):0;
+            float answer=Mathf.Clamp01(1-(t-bell)*.21f);
+            float approach=diving?Mathf.Clamp01((5.2f-Vector3.Distance(focus+y,p+y))*.42f):0;
+            attention=Mathf.MoveTowards(attention,Mathf.Max(answer,id==0?Mathf.Clamp01(still*.56f):approach),jump?1:dt*.79f);
+            if(relic){
+                float turn=id==1?-(t*9-185*attention):id==2||id==4?0:t*19+60*attention;
+                relic.rotation=Quaternion.Euler(0,id==1?0:turn,id==1?turn:0);
+                relic.position=focus+y*(id==1?1.42f:.077f*Mathf.Sin(1.38f*t)+(id==0||id==3?.57f*attention:0));
+                if(id==2)relic.localScale=new Vector3(1-.55f*attention,1,1);
+            }
+            for(int j=0;j<shoal.Length;j++){
+                float phase=j*2.4f+t*(.29f+.03f*(j%3));
+                float a=id==2?(j/2)*2.4f+t*.33f+(j%2)*(.103f+.22f*(1-attention)):phase;
+                if(id==1)a-=attention*1.88f;
+                var q=At(a,.29f+.044f*(j%6)+.019f*Mathf.Sin(phase*3));
+                q.y-=l.shallow?l.depth*.46f:l.depth*(.38f+.17f*Mathf.Sin(phase*1.43f+j));
+                if(!l.shallow){
+                    var dest=q;
+                    if(id==0)dest=focus+Rad(a)*1.34f+y*(1.69f+.38f*Mathf.Sin(phase*2));
+                    if(id==2)dest=focus+Rad(a)*(1.37f+.27f*(j%2))+y*(1.24f+.58f*Mathf.Cos(a));
+                    if(id==3){dest=At(a,.61f);dest.y-=.42f+.24f*Mathf.Cos(phase);}
+                    if(id==4)dest=p+y*(1.13f+.69f*Mathf.Sin(phase+j*1.83f))+Rad(a)*(1.42f+.28f*(j%4));
+                    if(id==5 && j==0)dest=new Vector3(2*l.x-p.x,p.y+1.17f,2*l.z-p.z);
+                    if(id==5 && j>=10)q.y+=.24f*Mathf.Sin(phase*4);
+                    q=Vector3.Lerp(q,dest,attention);
+                    Vector3 away=q-p;away.y=0;
+                    if(diving && away.sqrMagnitude<.74f && q.y<p.y+2)
+                        q+=away.normalized*(.86f-away.magnitude);
+                    float r=l.Radius(q.x,q.z);
+                    if(r>.66f){q.x=l.x+(q.x-l.x)*.66f/r;q.z=l.z+(q.z-l.z)*.66f/r;}
+                    float floor=Floor(new Vector3(q.x,l.level,q.z)).y;
+                    q.y=Mathf.Min(l.level-.29f,Mathf.Max(q.y,floor+.29f));
+                }
+                var v=q-prior[j];prior[j]=q;
+                var fish=shoal[j];fish.position=q;
+                if(id==5 && !l.shallow && j>=10)continue;
+                if(jump)v=Rad(a+Tau*.25f);
+                if(v.sqrMagnitude>.0000001f){
+                    var rot=Quaternion.LookRotation(v);
+                    fish.rotation=jump?rot:Quaternion.Slerp(fish.rotation,rot,1-Mathf.Exp(-dt*8));
+                }
+            }
+            lastTime=t;last=p;
+        }
+        public void Dispose(){
+            if(root){
+                foreach(var f in root.GetComponentsInChildren<MeshFilter>(true))Free(f.sharedMesh);
+                Free(root.gameObject);
+            }
+            Free(mat);
+        }
+    }
+}

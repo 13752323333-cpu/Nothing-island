@@ -123,7 +123,7 @@ public sealed class WindGarden : IDisposable {
         },(u,v)=>Color.Lerp(Pearl,ink,Mathf.SmoothStep(0,1,.53f+.72f*Mathf.Sin(v*Tau))),2);
         return m.Bake("Inkwing");
     }
-    readonly Transform[] gates=new Transform[CloudFlight.Harps.Length],school=new Transform[9];
+    readonly Transform[] gates=new Transform[CloudFlight.Harps.Length],school=new Transform[RayVoyage.Count];
     // Keep a short history in seconds rather than frames. Clear the line on
     // a wrap, respawn or lost partner instead of drawing across the map.
     sealed class Ribbon {
@@ -160,6 +160,7 @@ public sealed class WindGarden : IDisposable {
     }
     readonly Ribbon[] trails=new Ribbon[4];
     GameObject root;
+    public readonly CloudHavens havens=new CloudHavens();
     Mesh gate,animal;
     Material silk,trace;
     void Create(){
@@ -181,6 +182,7 @@ public sealed class WindGarden : IDisposable {
     }
     public void Step(float clock,Vector3 p,float heading,float speed,
                      bool paired=false,Vector3 other=default,float otherFace=0,float otherSpeed=0){
+        havens.Step(p,clock);
         if(p.y<74){
             if(root && root.activeSelf){
                 foreach(var trail in trails)trail.Clear();
@@ -197,15 +199,9 @@ public sealed class WindGarden : IDisposable {
             gates[i].SetPositionAndRotation(center,Quaternion.LookRotation(CloudFlight.Normal(i)));
         }
         for(int i=0;i<school.Length;i++){
-            int family=i/3,age=i%3;
-            float a=clock*(.094f-.011f*family)+family*2.18f-.144f*age;
-            float r=92+family*18+age*10;
-            var center=family==0?new Vector3(-115,219,103):family==1?new Vector3(218,197,-96):new Vector3(-23,252,-254);
-            var pos=center+new Vector3(Mathf.Sin(a)*r,7*Mathf.Sin(2*a)-age*6,Mathf.Cos(a)*r);
-            school[i].SetPositionAndRotation(CloudFlight.Nearest(pos,p),
-                Quaternion.LookRotation(new Vector3(Mathf.Cos(a),.147f*Mathf.Cos(2*a),-Mathf.Sin(a)))*
-                Quaternion.Euler(0,0,-11+Mathf.Sin(3*a)*7));
-            school[i].localScale=Vector3.one*(age==0?1.61f:age==1?.8f:.53f);
+            var pose=RayVoyage.Sample(i,clock,p);
+            school[i].SetPositionAndRotation(pose.center,pose.rotation);
+            school[i].localScale=Vector3.one*pose.scale;
         }
         for(int i=0;i<trails.Length;i++){
             var t=trails[i];
@@ -217,6 +213,7 @@ public sealed class WindGarden : IDisposable {
         }
     }
     public void Dispose(){
+        havens.Dispose();
         foreach(UnityEngine.Object o in new UnityEngine.Object[]{root,gate,animal,silk,trace}){
             if(!o)continue;
             if(Application.isPlaying)UnityEngine.Object.Destroy(o);else UnityEngine.Object.DestroyImmediate(o);

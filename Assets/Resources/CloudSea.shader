@@ -26,7 +26,14 @@ Shader "Kongling/CloudSea" {
     float cloud=profile+(n.r-.5)*2.81+(n.g-.5)*.79+(curls.x-.5)*.76+(curls.y-.5)*.46;
     float fringe=tex3Dlod(_Density,float4(q*9+float3(.23,.52,.37),lod+.43)).g;
     cloud+=(fringe-.5)*.36;
-    return saturate((cloud-.418)*1.96)*smoothstep(70,96,p.y)*(1-smoothstep(175,222,p.y));
+    // A denser rolling deck, isolated sunlit turrets, and a detached
+    // ribbon layer drifting across the space between the flying islands.
+    float tower=smoothstep(.51,.84,n.r+.16*(curls.y-.5));
+    cloud+=tower*smoothstep(144,201,p.y)*.46;
+    float deck=saturate((cloud-.413)*1.96)*smoothstep(70,96,p.y)*(1-smoothstep(181,240,p.y));
+    float wisps=saturate((curls.x+.5*n.g+.29*fringe-1.005)*3.7);
+    float shelf=1-smoothstep(1,14,abs(p.y-184-27*(n.g-.5)));
+    return max(deck,wisps*shelf*.26);
  }
  float4 strata(v2f_img i):SV_Target{
     float2 uv=viewUV(i.uv);
@@ -34,7 +41,7 @@ Shader "Kongling/CloudSea" {
     float endDepth=LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture,uv))*length(ray);
     ray=normalize(ray);
     float y=abs(ray.y)<.0001?.0001:ray.y;
-    float2 section=(float2(70,222)-_Eye.y)/y;
+    float2 section=(float2(70,240)-_Eye.y)/y;
     float start=max(3,min(section.x,section.y));
     float end=min(min(825,endDepth),max(section.x,section.y));
     if(end<=start)return 0;
@@ -58,6 +65,7 @@ Shader "Kongling/CloudSea" {
             float3 shade=lerp(float3(.109,.204,.46),float3(.396,.559,.825),.29+.71*high);
             float silver=saturate(.34+(body-thin)*.9);
             float3 lit=lerp(shade,float3(1.02,.975,.917),saturate(sun*.89+silver*.21));
+            lit+=float3(.11,.058,.019)*silver*high*(1-body);
             lit+=float3(1,.61,.29)*gleam*(.04+.213*sun);
             lit=lerp(lit,horizon,smoothstep(137,795,d)*.84);
             float opacity=1-exp(-body*stepSize*.104*smoothstep(4,22,d));

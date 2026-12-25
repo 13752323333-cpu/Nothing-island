@@ -60,7 +60,7 @@ public sealed class BreezeRoom : IDisposable
                     if(!(Math.Abs(p.x)<=CloudFlight.HalfSpan+1 && Math.Abs(p.z)<=CloudFlight.HalfSpan+1 &&
                         p.y>=-13 && p.y<=CloudFlight.Ceiling+1 &&
                         Math.Abs(p.yaw)<10000 && p.speed>=0 && p.speed<80 && p.time>=0 && p.time<10000000
-                        && p.mode<4 && p.seeds>=0 && p.seeds<262144))continue;
+                        && p.mode<RayVoyage.FirstMode+RayVoyage.Count && p.seeds>=0 && p.seeds<262144))continue;
                     other=id;received=s;partner=sender;Friend=p;lastSeen=now;Paired=true;Status="两人同行";
                 }
             }
