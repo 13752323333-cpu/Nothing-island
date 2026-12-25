@@ -129,9 +129,13 @@ public sealed class SpiritMotor {
                 grounded=false;
             }else if(!grounded){
                 float climb=Mathf.Lerp(6.8f,13.5f,Mathf.InverseLerp(10,36,feet.y));
-                up=Mathf.MoveTowards(up,rise?climb:sink?-Mathf.Max(9,climb):-1.28f,step*13);
+                float high=Mathf.SmoothStep(0,1,Mathf.InverseLerp(49,112,feet.y));
+                climb=Mathf.Lerp(climb,27,high);
+                float target=rise?climb:sink?-Mathf.Max(9,climb)*(1+.34f*high):-1.28f*(1-high);
+                up=Mathf.MoveTowards(up,target,step*(13+high*32));
+                if(feet.y>=CloudFlight.Ceiling-.001f && up>0)up=0;
             }
-            float dy=grounded?-.055f-velocity.magnitude*step*.72f:Mathf.Min(up*step,148-body.transform.position.y);
+            float dy=grounded?-.055f-velocity.magnitude*step*.72f:Mathf.Min(up*step,CloudFlight.Ceiling-body.transform.position.y);
             var horizontal=velocity*step;
             if(wet && !sink && horizontal.sqrMagnitude>1e-8f){
                 // A rounded underside must not push a surface swimmer down

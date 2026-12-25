@@ -266,7 +266,7 @@ public sealed class WoodLife {
             Fireflies(t,p,index,presence);
             Shafts(t,cam,p,index,presence);
         }
-        float aura=index<0?1:.13f;
+        float aura=index<0?Mathf.Lerp(1,.085f,CloudFlight.Sky(p.y)):.13f;
         if(aura>0){
             Glow(p+Vector3.up*1.15f,1.86f,new Color(.56f,1,1),.23f*aura,1);
             Glow(p+Vector3.up*.25f,.84f,aqua,.32f*aura,1);

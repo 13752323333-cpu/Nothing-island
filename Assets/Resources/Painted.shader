@@ -135,7 +135,12 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
     float3 cloud=lerp(float3(1,.955,.85),float3(.99,.659,.654),_Dusk);
     float3 mist=lerp(float3(.71,.884,.975),float3(.827,.624,.798),_Dusk);
     float3 c=i.col*lerp(float3(1.055,1.015,1.01),float3(1.06,.768,.854),_Dusk);
-    if(_Kind==3)c=lerp(c*float3(.91,.95,1.08),cloud,.48);
+    if(_Kind==3){
+        // The old low clouds meet the denser bank on ascent.
+        float cloudFade=smoothstep(61,88,_WorldSpaceCameraPos.y);
+        clip(.99999-cloudFade-frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711,.00584)))));
+        c=lerp(c*float3(.91,.95,1.08),cloud,.48);
+    }
     float2 x=i.world.xz-i.world.y*float2(.51,.21);
     float f=sin(x.x*1.3+x.y*.74+sin(x.y*2.5))+.57*cos(x.y*3.52-x.x+.47*sin(_Breeze*.92))+.31*sin(6*x.x+x.y*4);
     float lit=smoothstep(.59,1.75,f);

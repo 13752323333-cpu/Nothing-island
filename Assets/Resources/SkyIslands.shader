@@ -1,17 +1,26 @@
 Shader "Kongling/SkyIslands" {
  SubShader {Tags {"RenderType"="Opaque"}
+ CGINCLUDE
+ #include "UnityCG.cginc"
+ #include "IslandAir.cginc"
+ // Outer peaks are scenery around the six islands. Ease them into the
+ // lower bank before they can intersect the repeating high-altitude route.
+ float4 Terrace(appdata_full v){
+    float4 p=v.vertex;
+    if(v.texcoord.x>2.5)p.y-=387*smoothstep(66,151,_Traveller.y);
+    return p;
+ }
+ ENDCG
  Pass {Cull Off
  CGPROGRAM
  #pragma vertex vert
  #pragma fragment frag
  #pragma target 3.0
- #include "UnityCG.cginc"
- #include "IslandAir.cginc"
  float _Breeze,_Dusk,_HighView,_Woods,_WaterView,_GroveMix;
  float3 _GroveFog;
  struct io {float4 pos:SV_POSITION;float3 world:TEXCOORD0;float3 n:TEXCOORD1;float4 c:COLOR;float kind:TEXCOORD2;};
  io vert(appdata_full v){
-    io o;o.pos=UnityObjectToClipPos(v.vertex);o.world=v.vertex.xyz;
+    io o;float4 p=Terrace(v);o.pos=UnityObjectToClipPos(p);o.world=p.xyz;
     o.n=v.normal;o.c=v.color;o.kind=v.texcoord.x;return o;
  }
  float hash(float2 x){return frac(sin(dot(x,float2(41.41,13.18)))*11421.63);}
@@ -52,4 +61,13 @@ Shader "Kongling/SkyIslands" {
     return float4(lerp(c,float3(.037,.34,.4),_WaterView*smoothstep(0,18,d)),1);
  }
  ENDCG
- } } }
+ }
+ Pass { Tags {"LightMode"="ShadowCaster"} Cull Off
+ CGPROGRAM
+ #pragma vertex depthVert
+ #pragma fragment depthFrag
+ float4 depthVert(appdata_full v):SV_POSITION{return UnityObjectToClipPos(Terrace(v));}
+ float4 depthFrag():SV_Target{return 0;}
+ ENDCG
+ }
+ } }

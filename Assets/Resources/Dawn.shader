@@ -7,6 +7,7 @@ Shader "Kongling/Dawn" {
  #pragma fragment frag
  #include "UnityCG.cginc"
  #include "IslandAir.cginc"
+ #include "UpperSky.cginc"
  float _Dusk,_Woods,_GroveMix,_WaterView,_HighView;
  float3 _GroveFog;
  struct v2f {float4 pos:SV_POSITION;float3 dir:TEXCOORD0;};
@@ -40,6 +41,7 @@ Shader "Kongling/Dawn" {
        ceiling+=_IslandLight*(.61*(1-smoothstep(.044,.047,disk))+.24*exp(-disk*4.5));
    }
    sky=lerp(sky,ceiling,_IslandPresence);
+   sky=lerp(sky,ClearAir(n),smoothstep(50,111,_WorldSpaceCameraPos.y)*(1-_IslandPresence));
    return float4(lerp(sky,lerp(float3(.17,.65,.73),float3(.19,.373,.359),_GroveMix),_WaterView),1);
  }
  ENDCG
