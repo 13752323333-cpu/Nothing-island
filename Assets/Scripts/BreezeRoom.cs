@@ -1,0 +1,88 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+
+// Two peers, one guest. All messages are bounded snapshots. No listener while solo.
+public sealed class BreezeRoom : IDisposable
+{
+    public struct Pose {
+        public float x,y,z,yaw,speed,time;
+        public int seeds;
+        public byte mode,call;
+    }
+    public const int Port=42186;
+    const int Protocol=0x32444c4b;
+    UdpClient socket;
+    IPEndPoint partner;
+    double nextSend,lastSeen;
+    int own,other;
+    uint seq,received;
+    public bool Host {get;private set;}
+    public bool Online => socket!=null;
+    public bool Paired {get;private set;}
+    public Pose Friend {get;private set;}
+    public string Status {get;private set;}="独自漫游";
+    public static bool Lan(IPAddress address) {
+        byte[] b=address.GetAddressBytes();
+        return b.Length==4 && (b[0]==127 || b[0]==10 || b[0]==192 && b[1]==168 ||
+            b[0]==172 && b[1]>=16 && b[1]<=31 || b[0]==169 && b[1]==254);
+    }
+    public void Open(string host,double now) {
+        Dispose();
+        Host=host==null;
+        if(!Host) {
+            if(!IPAddress.TryParse(host.Trim(),out IPAddress addr)||!Lan(addr)) {
+                Status="请输入局域网 IPv4 地址";return;
+            }
+            partner=new IPEndPoint(addr,Port);
+        }
+        try {
+            socket=new UdpClient(Host?Port:0);
+            socket.Client.Blocking=false;
+            own=Guid.NewGuid().GetHashCode(); other=0; seq=received=0;
+            nextSend=0;lastSeen=now;
+            Status=Host?"等候旅伴":"正在连接";
+        } catch(SocketException){ Dispose();Status="无法打开房间，请检查端口"; }
+    }
+    public void Tick(Pose me,double now) {
+        if(!Online)return;
+        try {
+            for(int n=0;n<24 && socket.Available>0;n++) {
+                IPEndPoint sender=null; byte[] data=socket.Receive(ref sender);
+                if(data.Length!=42 || !Lan(sender.Address) || partner!=null && !partner.Equals(sender))continue;
+                using(var r=new BinaryReader(new MemoryStream(data))) {
+                    if(r.ReadInt32()!=Protocol)continue;
+                    int id=r.ReadInt32();uint s=r.ReadUInt32();
+                    if(Paired && (other!=id||s<=received))continue;
+                    var p=new Pose{x=r.ReadSingle(),y=r.ReadSingle(),z=r.ReadSingle(),yaw=r.ReadSingle(),
+                        speed=r.ReadSingle(),time=r.ReadSingle(),seeds=r.ReadInt32(),mode=r.ReadByte(),call=r.ReadByte()};
+                    if(!(Math.Abs(p.x)<=150 && Math.Abs(p.z)<=150 && Math.Abs(p.y)<=60 &&
+                        Math.Abs(p.yaw)<10000 && p.speed>=0 && p.speed<35 && p.time>=0 && p.time<10000000
+                        && p.mode<3 && p.seeds>=0 && p.seeds<262144))continue;
+                    other=id;received=s;partner=sender;Friend=p;lastSeen=now;Paired=true;Status="两人同行";
+                }
+            }
+            if(now-lastSeen>6 && (Paired || !Host)) {
+                if(!Host){Dispose();Status="连接中断，已回到单机";return;}
+                Paired=false;partner=null;Status="等候旅伴";
+            }
+            if(partner==null || now<nextSend)return;
+            nextSend=now+.05;
+            using(var m=new MemoryStream(42))
+            using(var w=new BinaryWriter(m)) {
+                w.Write(Protocol);w.Write(own);w.Write(++seq);
+                w.Write(me.x);w.Write(me.y);w.Write(me.z);w.Write(me.yaw);w.Write(me.speed);w.Write(me.time);
+                w.Write(me.seeds);w.Write(me.mode);w.Write(me.call);
+                byte[] b=m.ToArray();socket.Send(b,b.Length,partner);
+            }
+        } catch(SocketException e) {
+            if(e.SocketErrorCode==SocketError.WouldBlock)return;
+            Dispose();Status="网络不可用，已回到单机";
+        }
+    }
+    public void Dispose() {
+        socket?.Close();socket=null;partner=null;Paired=false;Host=false;
+        Status="独自漫游";
+    }
+}

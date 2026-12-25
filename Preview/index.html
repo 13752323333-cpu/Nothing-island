@@ -1,0 +1,288 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>空灵岛 · 风栖原</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#fffdf2;font:15px/1.6 "Microsoft YaHei UI","PingFang SC",sans-serif;user-select:none;background:#92d4e9;overflow:hidden}canvas,#overlay{position:fixed;inset:0;width:100%;height:100%;touch-action:none}#overlay{pointer-events:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;pointer-events:auto;transition:background .23s}
+#hud{position:fixed;inset:0;pointer-events:none;padding:clamp(18px,3vw,48px);text-shadow:0 2px 8px #19475566;display:flex;align-items:flex-start;justify-content:space-between;background:linear-gradient(180deg,#133d5a39,transparent 22%,transparent 78%,#16354818)}
+#mark{display:flex;align-items:center;gap:15px}#mark svg{filter:drop-shadow(0 2px 6px #38576d60);width:48px;height:50px}
+#name{font-size:clamp(23px,2.1vw,31px);font-weight:500;letter-spacing:.18em;line-height:1.3}
+#sub{font-size:10px;letter-spacing:.31em;font-family:Georgia,serif;margin-top:4px}
+#right{display:flex;gap:12px;align-items:center}
+#counter,#right button,#help,#toast{border:1px solid #fff5;background:#12394c52;backdrop-filter:blur(15px);border-radius:32px;box-shadow:0 6px 18px #2441420c}
+#counter{height:43px;padding:0 17px;display:flex;gap:9px;align-items:center;letter-spacing:.06em;font:18px Georgia}
+#counter svg{width:21px;height:24px}#counter small{font-size:15px;opacity:.84}
+#right button{width:43px;height:43px;padding:9px;display:grid;place-items:center}
+#right button:hover,#dialog button:hover{background:#29655ecc}
+#help{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:14px;padding:11px 24px;display:flex;gap:24px;transition:opacity 1s;background:#13334178}
+#help b{font-size:13px;font-weight:500;letter-spacing:.05em;display:inline-block;margin-right:6px;color:#fff7cb}
+#toast{position:fixed;top:17%;left:50%;transform:translateX(-50%);padding:9px 24px;opacity:0;transition:opacity .5s;pointer-events:none;letter-spacing:.08em}
+#menu{position:fixed;inset:0;display:grid;place-items:center;background:#12344944;backdrop-filter:blur(6px)}
+#menu[hidden],#hud[hidden]{display:none}#dialog{width:min(420px,94vw);border-radius:26px;text-align:center;padding:34px 36px;background:#133d4bea;box-shadow:0 20px 120px #213f5b44;border:1px solid #fff4}
+h1{margin:0;font-weight:400;letter-spacing:.32em;text-indent:.32em}#dialog p{font-size:14px;margin:16px auto;color:#feefcd}
+#dialog button{background:#ffffff1f;border-radius:32px;width:100%;padding:11px;margin-top:10px;letter-spacing:.12em}
+#dialog #continue{background:#ffe2a9;color:#25494c}#keys{border-block:1px solid #fff3;padding:15px 0;line-height:2.1;font-size:14px}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#70bfd9,#fee8c2);font-size:22px;letter-spacing:.2em}
+@media(max-width:800px){#help{font-size:12px;gap:9px;padding:9px 12px}#help span:nth-child(n+5){display:none}#mark{gap:6px}#mark svg{width:32px}#counter{height:36px;padding:0 9px}#right{gap:7px}}
+</style></head>
+<body>
+<canvas id="world"></canvas><canvas id="overlay"></canvas>
+<div id="hud"><div id="mark"><svg viewBox="0 0 52 54" fill="none" stroke="#fffce9" stroke-width="1.7" stroke-linecap="round"><path d="M26 50C22 28 5 33 3 16Q24 19 26 42Q27 17 49 12Q49 30 32 35M13 37Q18 43 26 44Q35 43 40 35M14 12A18 18 0 0 1 37 10"/><path d="M26 7Q26 17 33 18Q26 20 26 28Q25 20 18 18Q25 17 26 7Z" fill="#fff3bb" stroke="none"/></svg><div><div id="name">风栖原</div><div id="sub">空 灵 岛 &nbsp; / &nbsp; KONG LING</div></div></div>
+<div id="right"><div id="counter"><svg viewBox="0 0 30 36" fill="#ffe1a0"><path d="M14 2C6 9 3 20 15 28C25 20 24 10 14 2Z"/><path d="M2 15Q1 28 14 32Q14 23 2 15M28 15Q29 28 16 32Q16 23 28 15Z"/></svg><span id="count">0</span><small>/ 18</small></div>
+<button id="open" aria-label="菜单"><svg viewBox="0 0 24 24" width="23" stroke="currentColor" stroke-linecap="round" stroke-width="1.6"><path d="M3 6H21M3 12H21M3 18H16"/></svg></button></div>
+<div id="help"><span><b>WASD</b>移动</span><span><b>拖动</b>环视</span><span><b>空格</b>飞起</span><span><b>Shift</b>下降</span><span><b>E</b>摇铃</span><span><b>F</b>坐下</span><span><b>R</b>回岛</span></div></div>
+<div id="toast"></div>
+<div id="menu" hidden><div id="dialog"><h1>空灵岛</h1><p id="info">风栖原 · 单人漫游</p>
+<div id="keys">按住空格上升，松开后顺风滑翔<br>跟随金色的光种，去点亮六座浮岛<br>方向键环视　滚轮缩放　H 隐藏界面<br>Tab 查看操作　Esc 返回</div>
+<button id="sound">关闭声音</button><button id="home">回到风栖原</button><button id="continue">继续漫游</button></div></div>
+<div id="loading">风正吹过草地…</div>
+<script>
+const chart=__WORLD__;
+const archive='__DATA__';
+</script><script>
+'use strict';
+const $=id=>document.getElementById(id),canvas=$('world'),fx=$('overlay'),ctx=fx.getContext('2d');
+const gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
+const {cos,sin,abs,hypot,max,min,PI,pow}=Math,R=PI/180,clamp=(x,a,b)=>min(b,max(a,x)),wrap=(x,m)=>(x%m+m)%m;
+const names=['风栖原','听潮屿','日晷台','落樱汀','风信坡','金穗丘'];
+let W,H,ratio;
+function resize(){W=innerWidth;H=innerHeight;ratio=min(1.7,devicePixelRatio);canvas.width=fx.width=W*ratio;canvas.height=fx.height=H*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);gl.viewport(0,0,canvas.width,canvas.height)}
+function compile(type,src){
+ const s=gl.createShader(type);gl.shaderSource(s,'#version 300 es\nprecision highp float;\n'+src);gl.compileShader(s);
+ if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;
+}
+function program(v,f){
+ const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,v));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);
+ if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+ let u={prog:p};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){
+ let n=gl.getActiveUniform(p,i).name;u[n]=gl.getUniformLocation(p,n)}return u;
+}
+let sky,world;const library={};
+async function init(){
+ if(!gl)throw Error('请在支持 WebGL 2 的浏览器中打开');
+ resize();addEventListener('resize',resize);
+ sky=program(`out vec2 uv;
+ void main(){uv=vec2(gl_VertexID==2?3.:-1.,gl_VertexID==1?3.:-1.);gl_Position=vec4(uv,1.,1.);}`,
+ `in vec2 uv;out vec4 color;uniform vec3 f,r,u;uniform vec2 size;uniform float dusk;
+ void main(){vec3 n=normalize(f+r*size.x*uv.x+u*size.y*uv.y);float t=clamp(n.y*1.55,0.,1.);
+ vec3 c=mix(mix(vec3(.975,.966,.847),vec3(.11,.607,.892),pow(t,.57)),mix(vec3(1,.719,.554),vec3(.325,.32,.698),pow(t,.71)),dusk);
+ c=mix(c,vec3(.598,.812,.955),clamp(-n.y*2.,0.,1.));
+ float s=distance(n,normalize(vec3(.42,.235,1.)));
+ c+=vec3(1.,.87,.495)*(.81*(1.-smoothstep(.043,.047,s))+.25*exp(-s*4.6)+.23*exp(-s*14.));
+ color=vec4(c,1.);}`);
+ world=program(`layout(location=0)in vec3 pos;layout(location=1)in vec4 ink;
+ uniform vec3 f,r,u,eye,origin;uniform mat3 model;uniform vec2 size;uniform float kind,time;
+ out vec3 col;out float dist;
+ void main(){
+ vec3 p=origin+model*pos;
+ if(kind==1.)p.x+=.058*sin(time*2.4+p.x*1.2+p.z*.39);
+ if(kind==2.)p.y+=.14*sin(time*4.+p.x*1.1);
+ vec3 d=p-eye;float z=dot(d,f);dist=length(d);
+ gl_Position=vec4(dot(d,r)/size.x,dot(d,u)/size.y,z*1.00032-.14,z);col=ink.rgb;}`,
+ `in vec3 col;in float dist;uniform float kind,dusk;out vec4 result;
+ void main(){float fog=1.-exp(-pow(dist*.009,1.63));
+ vec3 cloud=mix(vec3(1.,.955,.85),vec3(.99,.659,.654),dusk);
+ vec3 mist=mix(vec3(.71,.884,.975),vec3(.827,.624,.798),dusk);
+ vec3 c=col*mix(vec3(1.055,1.015,1.01),vec3(1.06,.768,.854),dusk);
+ if(kind==3.)c=mix(c*vec3(.91,.95,1.08),cloud,.48);
+ if(kind==4.)c+=vec3(.31,.22,.087);
+ result=vec4(mix(c,mist,min(.97,fog)),1.);}`);
+ const raw=Uint8Array.from(atob(archive),c=>c.charCodeAt(0));
+ let buf=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+ const dv=new DataView(buf);let off=0;function read(){off+=4;return dv.getUint32(off-4,true)}
+ let n=read();for(let j=0;j<n;j++){
+ let name=new TextDecoder().decode(new Uint8Array(buf,off,16)).replaceAll('\0','');off+=16;
+ const nv=read(),ni=read(),vao=gl.createVertexArray();gl.bindVertexArray(vao);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(buf,off,nv*16),gl.STATIC_DRAW);off+=nv*16;
+ gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12);gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(buf,off,ni),gl.STATIC_DRAW);off+=ni*4;
+ library[name]={vao,ni,kind:name.startsWith('Grass')?1:name=='Ribbon'?2:name=='Cloud'?3:name=='Seed'?4:0};
+ }
+ gl.bindVertexArray(null);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+ reset(0);refresh();requestAnimationFrame(frame);
+}
+let x,y,z,vx=0,vz=0,vy=0,face=0,yaw=0,pitch=.105,zoom=7.65,t=0,start=0,last=0,home=0,isle=0,rest=false,onGround=true,menu=false,quiet=false,mask=0,ringAt=-8,fade=0;
+let audio,wind,keys={},drag=null;
+try{mask=(Number(localStorage.getItem('meadow-lights'))||0)&262143;quiet=localStorage.getItem('meadow-mute')=='yes'}catch{}
+function sound(){
+ if(quiet||audio)return;
+ try{
+ audio=new AudioContext();
+ const len=5*audio.sampleRate,buf=audio.createBuffer(1,len,audio.sampleRate),a=buf.getChannelData(0);let f=0;
+ for(let i=0;i<len;i++){f=.981*f+.019*(Math.random()*2-1);a[i]=f*sin(PI*i/len)}
+ const src=audio.createBufferSource();src.buffer=buf;src.loop=true;wind=audio.createGain();wind.gain.value=.13;src.connect(wind).connect(audio.destination);src.start();
+ }catch{}
+}
+function ring(){
+ ringAt=t;
+ if(quiet||!audio)return;
+ for(const [f,a]of [[482,.095],[1298,.025],[1955,.012]]){
+ const o=audio.createOscillator(),g=audio.createGain(),s=audio.currentTime;
+ o.frequency.value=f;g.gain.setValueAtTime(.00001,s);g.gain.exponentialRampToValueAtTime(a,s+.023);g.gain.exponentialRampToValueAtTime(.00001,s+2.2);
+ o.connect(g).connect(audio.destination);o.start();o.stop(s+2.25);
+ }
+}
+function refresh(){
+ $('count').textContent=mask.toString(2).split('1').length-1;
+ $('name').textContent=names[isle]||'云海';
+ $('sound').textContent=quiet?'开启声音':'关闭声音';
+ $('info').textContent=(names[isle]||'云海')+'   ·   单人漫游';
+}
+function say(s){$('toast').textContent=s;fade=t+2.6}
+function toggle(){
+ menu=!menu;keys={};drag=null;$('menu').hidden=!menu;refresh();
+}
+$('open').onclick=toggle;$('continue').onclick=toggle;
+$('home').onclick=()=>{reset(0);toggle()};
+$('sound').onclick=()=>{quiet=!quiet;if(quiet){audio?.suspend()}else{sound();audio?.resume()}refresh();try{localStorage.setItem('meadow-mute',quiet?'yes':'no')}catch{}};
+addEventListener('keydown',e=>{
+ if(e.code=='Escape'&&!e.repeat)toggle();
+ if(menu)return;
+ if(['Space','ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Tab'].includes(e.code))e.preventDefault();
+ keys[e.code]=1;sound();if(e.repeat)return;
+ if(e.code=='KeyR')reset(home);
+ if(e.code=='KeyH')$('hud').hidden=!$('hud').hidden;
+ if(e.code=='KeyE')ring();
+ if(e.code=='KeyF'&&onGround)rest=!rest;
+});
+addEventListener('keyup',e=>delete keys[e.code]);addEventListener('blur',()=>{keys={};drag=null});
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];sound()};
+canvas.onpointerup=canvas.onpointercancel=()=>drag=null;
+canvas.onpointermove=e=>{if(!drag||menu)return;yaw+=(e.clientX-drag[0])*.005;pitch=clamp(pitch+(e.clientY-drag[1])*.004,-.4,1.065);drag=[e.clientX,e.clientY]};
+canvas.onwheel=e=>zoom=clamp(zoom+e.deltaY*.005,3.4,13);canvas.oncontextmenu=e=>e.preventDefault();
+function floor(px,pz){
+ for(let i=0;i<chart.islands.length;i++){
+ const a=chart.islands[i],b=px-a.x,c=pz-a.z,d=hypot(b,c)/a.s;
+ if(d<=1)return [a.y+.56*cos(b*.21+c*.09)+.43*sin(c*.32-b*.13)+.8*sin(b*.15)*sin(c*.19)-1.24*d**7,i];
+ }return [-100,-1];
+}
+function reset(k){
+ home=isle=k;let a=chart.islands[k];x=a.x;z=a.z-(k?.43*a.s:13);y=floor(x,z)[0];
+ yaw=face=vx=vz=vy=0;pitch=.105;onGround=true;rest=false;refresh();
+}
+let solids=chart.props.filter(a=>['Mill','Cherry','Laurel','Maple'].includes(a.n));
+function move(dt){
+ const axis=(p,n)=>(keys[p]||0)-(keys[n]||0);
+ yaw+=axis('ArrowRight','ArrowLeft')*dt*1.6;pitch=clamp(pitch+axis('ArrowDown','ArrowUp')*dt,-.4,1.065);
+ let a=axis('KeyD','KeyA'),b=axis('KeyW','KeyS'),lift=keys.Space,sink=keys.ShiftLeft||keys.ShiftRight;
+ if(a||b||lift)rest=false;
+ if(lift&&onGround){onGround=false;vy=6}
+ const speed=(onGround?6.1:11.4)/max(1,hypot(a,b)),dx=(a*cos(yaw)+b*sin(yaw))*speed,dz=(b*cos(yaw)-a*sin(yaw))*speed;
+ let m=min(1,dt*(onGround?29:17)/max(.001,hypot(dx-vx,dz-vz)));
+ vx+=(dx-vx)*m;vz+=(dz-vz)*m;x+=dt*vx;z+=dt*vz;
+ if(a||b)face+=(wrap(Math.atan2(dx,dz)-face+PI,2*PI)-PI)*(1-Math.exp(-dt*12));
+ for(let o of solids){
+ const mill=o.n=='Mill',d=hypot(x-o.x,z-o.z),r=(mill?2.42:.43)*o.s+.31;
+ if(d>0&&d<r&&y<o.y+(mill?9:2.6)*o.s){x+=(x-o.x)*(r-d)/d;z+=(z-o.z)*(r-d)/d}
+ }
+ let [g,k]=floor(x,z);if(k!=isle){isle=k;refresh()}
+ if(k<0)onGround=false;
+ if(!onGround){
+ vy+=clamp((lift?6.8:sink?-9:-1.28)-vy,-dt*13,dt*13);
+ y=min(39,y+dt*vy);if(y<=g&&!lift){onGround=true;vy=0}y=max(y,g);
+ }
+ if(onGround){y=g;if(home!=k&&k>=0){home=k;say(names[k]);ring()}}
+ if(y< -12||abs(x)>124||abs(z)>135){reset(home);say('风送你回到了'+names[home])}
+ chart.seeds.forEach((p,i)=>{
+ if(!(mask&1<<i)&&hypot(x-p.x,y+1-p.y,z-p.z)<1.63){
+ mask|=1<<i;refresh();ring();say(mask==262143?'风已吹遍六座岛，慢慢回家吧':'拾到一颗光种   ·   '+$('count').textContent+' / 18');
+ try{localStorage.setItem('meadow-lights',mask)}catch{}
+ }});
+ if(wind)wind.gain.setTargetAtTime(onGround?.11:.29,audio.currentTime,.36);
+}
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],plus=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],mul=(a,b)=>[a[0]*b,a[1]*b,a[2]*b];
+let f,r,u,eye,tw,th;
+function camera(){
+ const focus=[x,y+(rest?1.12:1.88),z];let dist=zoom+(onGround?0:1.47);
+ function basis(){f=[sin(yaw)*cos(pitch),-sin(pitch),cos(yaw)*cos(pitch)];r=[cos(yaw),0,-sin(yaw)];u=[sin(yaw)*sin(pitch),cos(pitch),cos(yaw)*sin(pitch)]}
+ basis();
+ for(let o of solids){
+ let a=plus([o.x,o.y+(o.n=='Mill'?4.1:4.35)*o.s,o.z],focus,-1),w=-dot(a,f),d=(3*o.s)**2-dot(a,a)+w*w;
+ if(w>1&&d>0)dist=min(dist,max(2.5,w-Math.sqrt(d)));
+ }
+ eye=plus(focus,f,-dist);
+ const ground=floor(eye[0],eye[2])[0]+.45;
+ if(eye[1]<ground){eye[1]=ground;const temp=pitch;pitch=Math.atan2(ground-focus[1],dist*cos(pitch));basis();pitch=temp}
+ th=.5543;tw=W/H*th;
+}
+function project(a){
+ const d=plus(a,eye,-1),depth=dot(d,f);if(depth<=.11)return null;
+ return [W*.5*(1+dot(d,r)/(depth*tw)),H*.5*(1-dot(d,u)/(depth*th)),H/(2*th*depth)];
+}
+function draw(n,px,py,pz,angle=0,s=1,h=s,ax=0,az=0){
+ const mesh=library[n],co=cos(angle),si=sin(angle),cx=cos(ax),sx=sin(ax),cz=cos(az),sz=sin(az);
+ gl.uniform3f(world.origin,px,py,pz);gl.uniform1f(world.kind,mesh.kind);
+ gl.uniformMatrix3fv(world.model,false,[
+ (co*cz+si*sx*sz)*s,cx*sz*s,(-si*cz+co*sx*sz)*s,
+ (-co*sz+si*sx*cz)*h,cx*cz*h,(si*sz+co*sx*cz)*h,
+ si*cx*s,-sx*s,co*cx*s]);
+ gl.bindVertexArray(mesh.vao);gl.drawElements(gl.TRIANGLES,mesh.ni,gl.UNSIGNED_INT,0);
+}
+function avatar(){
+ let air=!onGround,walk=min(1,hypot(vx,vz)/5),phase=t*11,tilt=air?.24:rest?-.126:.095*walk;
+ let by=y+(rest?-.21:air?0:.015*sin(t*2)+.083*walk*abs(sin(phase)));
+ function part(n,a,b,c,ax=0,az=0,rot=0){
+ let dz=b*sin(tilt)+c*cos(tilt);
+ draw(n,x+a*cos(face)+dz*sin(face),by+b*cos(tilt)-c*sin(tilt),z-a*sin(face)+dz*cos(face),face+rot,1,1,tilt+ax,az);
+ }
+ part('Hare',0,0,0);
+ for(let i of [-1,1]){
+ let side=i==1?'R':'L',w=i*walk*sin(phase);
+ part('Boot'+side,i*.164,.35,0,air?.61:rest?-1.38:.75*w);
+ part('Arm'+side,i*.327,.787,0,-.63*w,i*(air?2.13:.15));
+ part('Ear'+side,i*.178,1.51,0,(air?-.73:-.12)-walk*.17+.086*sin(3*t+i),i*.07);
+ }
+ part('Ribbon',.32,.93,-.313,air?.1:-.54+.38*walk,0,.14*sin(4*t));
+ if(air)part('Kite',0,2.36,0,-.454);
+}
+function frame(ms){
+ let dt=min(.058,(ms-last)*.001);last=ms;t+=dt;
+ if(!menu)move(dt);
+ camera();
+ function use(p){
+ gl.useProgram(p.prog);gl.uniform3fv(p.f,f);gl.uniform3fv(p.r,r);gl.uniform3fv(p.u,u);gl.uniform2f(p.size,tw,th);
+ gl.uniform1f(p.dusk,.5-.5*cos(t*.021));
+ }
+ gl.clear(gl.DEPTH_BUFFER_BIT);gl.bindVertexArray(null);use(sky);gl.drawArrays(gl.TRIANGLES,0,3);
+ use(world);gl.uniform3fv(world.eye,eye);gl.uniform1f(world.time,t);
+ for(const a of chart.props){
+ const px=a.x+(a.n=='Cloud'?5*sin(.031*t+a.z):0);
+ if((px-eye[0])*f[0]+(a.y-eye[1])*f[1]+(a.z-eye[2])*f[2]< -38)continue;
+ draw(a.n,px,a.y,a.z,a.r*R,a.s,a.h,0,a.n=='Sails'?t*.227:0);
+ }
+ ctx.clearRect(0,0,W,H);
+ chart.seeds.forEach((a,i)=>{
+ if(mask&1<<i)return;
+ const py=a.y+.18*sin(t*2+i);
+ draw('Seed',a.x,py,a.z,t*.92);
+ const q=project([a.x,py,a.z]);if(!q||q[2]<8)return;
+ let [px,v,sc]=q,rad=min(138,sc*1.63);
+ const g=ctx.createRadialGradient(px,v,0,px,v,rad);g.addColorStop(0,'#fffedcc9');g.addColorStop(.31,'#ffdd7369');g.addColorStop(1,'#ffc95700');
+ ctx.fillStyle=g;ctx.fillRect(px-rad,v-rad,2*rad,2*rad);
+ ctx.fillStyle='#fff7c9';
+ for(let j=0;j<8;j++){
+ let u=wrap(t*.65+j*.37,1);
+ ctx.beginPath();ctx.arc(px+cos(j*2.31+t)*rad*.39,v+(u-.63)*rad,min(2,sc*.065)*sin(PI*u),0,2*PI);ctx.fill();
+ }
+ });
+ for(let i=0;i<14;i++){
+ let a=t*.14+i*.093+Math.floor(i/5)*2.3,d=30+i%5*2.3;
+ draw('Swift',d*sin(a),13+i%5+1.7*sin(2*a),18+d*cos(a),PI*.5+a,1,1,0,.27*sin(t+i));
+ }
+ for(let i=0;i<90;i++){
+ draw('Petal',wrap(37.21*i+t*1.05-x,26)-13+x,wrap(17.21*i-.72*t-y,12)-3+y,wrap(53.77*i-z+.6*sin(t+i),26)-13+z,t+i,1,1,.77*i,.91*t);
+ }
+ avatar();
+ const q=project([x,floor(x,z)[0]+.054,z]);
+ if(q&&floor(x,z)[1]>=0){
+ let [a,b,c]=q;ctx.save();ctx.translate(a,b);ctx.scale(c*.84,c*.29);
+ const g=ctx.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'#18254072');g.addColorStop(1,'#23465a00');ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+ }
+ if(t-ringAt<1.15){
+ let w=project([x,y+1,z]),p=(t-ringAt)/1.15;if(w){ctx.strokeStyle='rgba(255,245,170,'+(1-p)+')';ctx.lineWidth=2;ctx.beginPath();ctx.arc(w[0],w[1],w[2]*(.3+p*2),0,2*PI);ctx.stroke()}
+ }
+ $('toast').style.opacity=fade>t?'1':'0';$('help').style.opacity=t<32||rest||keys.Tab?'1':'0';
+ $('loading').style.display='none';requestAnimationFrame(frame);
+}
+init().catch(e=>{$('loading').innerText=e.message;console.error(e)});
+</script></body></html>
