@@ -27,7 +27,8 @@ public sealed class TideGardens : IDisposable {
     }
     public void Play(Vector3 p,float t){
         var lake=pools.At(p);
-        if(lake!=null)beds[pools.all.IndexOf(lake)]?.Chime(p,t);
+        int index=lake==null?-1:pools.all.IndexOf(lake);
+        if(index>=0)beds[index]?.Chime(p,t);
     }
     public void Step(float t,Vector3 p,Transform cam,int resident){
         Pool here=pools.At(cam.position);

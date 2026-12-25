@@ -111,6 +111,13 @@ public sealed class SpiritMotor {
         if(land)body.Move(Vector3.down*.24f);
         return body.transform.position;
     }
+    // Neutral buoyancy in the submerged cells. The same capsule and scene
+    // layer used on land handle the inner vault and submerged architecture.
+    public Vector3 Dive(Vector3 velocity,float dt){
+        int steps=Mathf.Max(1,Mathf.CeilToInt(velocity.magnitude*dt/.16f));
+        for(int i=0;i<steps;i++)body.Move(velocity*(dt/steps));
+        return body.transform.position;
+    }
     public Vector3 Move(Vector3 velocity,float dt,bool rise,bool sink,ref bool grounded,ref float up){
         if(dt<=0)return body.transform.position;
         if(rise&&grounded){grounded=false;up=6;}

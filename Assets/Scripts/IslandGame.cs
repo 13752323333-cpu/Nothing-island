@@ -13,6 +13,8 @@ public sealed class IslandGame : MonoBehaviour {
     readonly RayVoyage ride=new RayVoyage();
     bool Rear=>room.Paired&&!room.Host;
     TideGardens reefs;
+    readonly DeepSea deep=new DeepSea();
+    float submerged,veil;
     const string SaveKey="isle.lights.1";
     Camera view;
     Meadow meadow;
@@ -67,6 +69,7 @@ public sealed class IslandGame : MonoBehaviour {
     }
     void Restore(PlayState state){
             home=state.home;
+            if(DeepSea.Region(state.position)>=0){Return(home);return;}
             p=motor.Reset(state.position,state.grounded);
             grounded=state.grounded;face=state.face;clock=state.clock;
             yaw=state.yaw;pitch=state.pitch;zoom=state.zoom;opening=state.opening;
@@ -96,6 +99,7 @@ public sealed class IslandGame : MonoBehaviour {
     void Ring(){bell.PlayOneShot(chime,.46f);pulseTime=Time.time;}
     void Say(string s){toast=s;toastEnd=Time.time+3;}
     void Return(int i){
+        deep.Close();submerged=veil=0;
         ride.End();haven=-1;flight.Reset();aloft=false;
         var a=meadow.chart.islands[i];home=current=i;
         p=a.P+Vector3.back*(i==0?13:a.s*.43f);
@@ -112,6 +116,7 @@ public sealed class IslandGame : MonoBehaviour {
     }
     int Count(){int n=0;for(int a=mask;a>0;a>>=1)n+=a&1;return n;}
     void EnterSky(){
+        deep.Close();submerged=veil=0;
         p=motor.Reset(CloudFlight.Arrival,false);
         flight.Reset();meadow.wake.Clear();
         current=resident=-1;
@@ -139,12 +144,39 @@ public sealed class IslandGame : MonoBehaviour {
             if(ride.Seated){Ring();Say("坐稳了    ·    随云鳐去看海");}
         }else yaw+=ride.Turn;
     }
+    void DiveThrough(IslandPools.Pool pool){
+        home=pool.isle;
+        p=motor.Reset(deep.Enter(pool,p),false);
+        opening=boom=panorama=face=yaw=up=travelSpeed=submerged=0;
+        wide=rest=grounded=aloft=false;swimming=true;current=resident=-1;
+        pitch=24;velocity=Vector3.zero;veil=1;
+        meadow.wake.Clear();flight.Reset();
+        Say(DeepSea.Names[deep.Isle]+"    ·    "+IslandWoods.Themes[deep.Isle]+"    ·    Tab 海图");
+    }
+    void Resurface(){
+        p=motor.Reset(deep.Exit,false);current=home=deep.Isle;
+        deep.Close();swimming=true;grounded=false;veil=1;
+        velocity=Vector3.zero;pitch=5;boom=up=travelSpeed=submerged=0;
+        meadow.wake.Clear();Say("回到"+Names[home]+"的潭口");
+    }
+    void Explore(float x,float z,bool rise,bool sink,float dt){
+        var move=Quaternion.Euler(pitch,yaw,0)*new Vector3(x,0,z);
+        if(x*x+z*z>.01f)face=Mathf.LerpAngle(face,Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*7));
+        var prior=p;
+        p=DeepSea.Swim(motor,move,rise,sink,Input.GetKey(KeyCode.Q),dt,ref velocity);
+        travelSpeed=(p-prior).magnitude/Mathf.Max(.001f,dt);
+        if(Input.GetKeyDown(KeyCode.B) || DeepSea.Depth(p)<2.6f || DeepSea.Region(p)!=deep.Isle)Resurface();
+    }
     void Travel(float dt){
         if(Input.GetKeyDown(KeyCode.R))Return(home);
         else if(Input.GetKeyDown(KeyCode.C) && !aloft)EnterSky();
         if(Input.GetKeyDown(KeyCode.E)){
             Ring();unchecked{calls++;}
-            if(swimming)reefs.Play(p,clock);
+            if(deep.Active){
+                var reply=deep.Call(p,clock);
+                if(reply!=null)Say(reply);
+                else Say("顺着石道寻找遗迹，沿着双排灯光进入洞穴");
+            }else if(swimming)reefs.Play(p,clock);
             else if(aloft && winds.havens.Play(p,clock))Say(CloudHavens.Names[CloudHavens.Nearby(p)]+"    ·    回响");
             else if(resident==0&&!aloft)forestLife.Listen(p,view.transform.forward);
         }
@@ -155,10 +187,11 @@ public sealed class IslandGame : MonoBehaviour {
             pitch-=Input.GetAxisRaw("Mouse Y")*2.2f;
         }
         yaw=(yaw+Axis(KeyCode.RightArrow,KeyCode.LeftArrow)*dt*91)%360;
-        pitch=Mathf.Clamp(pitch+Axis(KeyCode.DownArrow,KeyCode.UpArrow)*dt*60,-23,61);
+        pitch=Mathf.Clamp(pitch+Axis(KeyCode.DownArrow,KeyCode.UpArrow)*dt*60,deep.Active?-62:-23,deep.Active?75:61);
         zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.64f,3.4f,13);
         float x=Axis(KeyCode.D,KeyCode.A),z=Axis(KeyCode.W,KeyCode.S);
         bool rise=Input.GetKey(KeyCode.Space),sink=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
+        if(deep.Active){Explore(x,z,rise,sink,dt);return;}
         bool mount=Input.GetKeyDown(KeyCode.G);
         if(ride.Active && (mount||Input.GetKeyDown(KeyCode.Space)||Input.GetKeyDown(KeyCode.LeftShift)||Input.GetKeyDown(KeyCode.RightShift))){
             ReleaseRay();Say("已离开云鳐    ·    自由飞行");
@@ -199,6 +232,8 @@ public sealed class IslandGame : MonoBehaviour {
         bool dipped=pool!=null && p.y<pool.level+.13f;
         if(dipped && !swimming && !pool.shallow)Say(reefs.Caption(p)+"    ·    按住 Shift 下潜");
         swimming=dipped;
+        submerged=sink && !rise && DeepSea.CanDive(pool,p)?submerged+dt:0;
+        if(submerged>.76f){DiveThrough(pool);return;}
         if(swimming)rest=false;
         meadow.chart.Floor(p,out current);
         // Animate actual movement so pressing into a wall never looks like flight.
@@ -245,6 +280,7 @@ public sealed class IslandGame : MonoBehaviour {
 #endif
         float dt=Mathf.Min(Time.deltaTime,.06f);
         clock+=dt;
+        veil=Mathf.Max(0,veil-1.7f*dt);
         if(Input.GetKeyDown(KeyCode.Escape))ToggleMenu();
         if(!menu){
             if(Input.GetKeyDown(KeyCode.H))hidden=!hidden;
@@ -254,7 +290,9 @@ public sealed class IslandGame : MonoBehaviour {
         int mode=ride.Seated?RayVoyage.FirstMode+ride.Index:rest?2:!grounded?1:opening>.35f||Time.time-pulseTime<1?3:0;
         room.Tick(new BreezeRoom.Pose{x=p.x,y=p.y,z=p.z,yaw=face,speed=travelSpeed,
             time=clock,seeds=mask,mode=(byte)mode,call=calls},Time.realtimeSinceStartupAsDouble);
-        friend.root.gameObject.SetActive(room.Paired);
+        var guest=room.Friend;
+        bool together=room.Paired && DeepSea.Region(new Vector3(guest.x,guest.y,guest.z))==deep.Isle;
+        friend.root.gameObject.SetActive(together);
         if(room.Paired){
             var v=room.Friend;
             if(!room.Host){
@@ -271,8 +309,8 @@ public sealed class IslandGame : MonoBehaviour {
                 IslandContact.Reach(other+Vector3.up,gap.normalized,gap.magnitude,.34f)<gap.magnitude)))blend=1;
             other=Vector3.Lerp(other,next,blend);
             otherFace=Mathf.LerpAngle(otherFace,v.yaw,blend);
-            if(v.mode>=RayVoyage.FirstMode)RayVoyage.Sit(friend,v.mode-RayVoyage.FirstMode,room.Host,clock,other);
-            else friend.Put(other,otherFace,v.speed,v.mode,clock,IslandContact.Surface(other));
+            if(together && v.mode>=RayVoyage.FirstMode)RayVoyage.Sit(friend,v.mode-RayVoyage.FirstMode,room.Host,clock,other);
+            else if(together)friend.Put(other,otherFace,v.speed,v.mode,clock,IslandContact.Surface(other));
             Save(mask|v.seeds);
             if(paired&&heard!=v.call){Ring();Say("旅伴在向你问好");}
             if(!paired)Say("有一位旅伴来到了岛上");
@@ -292,22 +330,26 @@ public sealed class IslandGame : MonoBehaviour {
         float sky=CloudFlight.Sky(p.y);
         float angle=Mathf.Lerp(Mathf.Clamp(pitch+high*11*(1-sky)+vista*16,-23,73),Mathf.Clamp(pitch*.48f,-17,17),dive);
         if(ride.Seated)angle=RayVoyage.ViewPitch(angle,yaw-face);
+        if(deep.Active)angle=pitch;
         var rot=Quaternion.Euler(angle,yaw,0);
         var focus=p+Vector3.up*Mathf.Lerp(ride.Seated?.91f:rest?.98f:1.54f,1.04f,dive);
         focus=Vector3.Lerp(focus,new Vector3(0,2.79f,-13),Mathf.SmoothStep(0,1,opening));
         float distance=Mathf.Lerp(zoom+(grounded?0:1.47f)+high*6.5f*(1-sky)+vista*(17+high*42),3.82f,dive);
         if(ride.Seated)distance+=wide?4:1;
+        if(deep.Active)distance=zoom*.81f+vista*9;
         view.fieldOfView=58+high*6+vista*10+dive*5+sky*Mathf.InverseLerp(31,72,travelSpeed)*12;
         var back=rot*Vector3.back;
         if(dive>.55f && depth>1.32f && lake!=null)
             back.y=Mathf.Min(back.y,(lake.level-.16f-focus.y)/distance);
         Vector3 eye=IslandContact.CameraPosition(focus,back.normalized,distance,dt,ref boom);
         view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(focus-eye));
+        view.farClipPlane=deep.Active?325:1160;
         resident=current>=0 && (grounded || p.y-meadow.chart.Floor(p,out _)<16)?current:-1;
         meadow.wake.Tick(clock,dt,p,paired,other);
         forestLife.Step(dt,p,rest&&grounded&&travelSpeed<.12f,grounded&&!swimming,resident==0);
         meadow.Step(clock,view.transform,p,mask,resident);
         reefs.Step(clock,p,view.transform,resident);
+        deep.Step(clock,p);
         sea.SetHeight(p.y,clock);
         winds.Step(clock,p,face,travelSpeed,paired,other,otherFace,paired?room.Friend.speed:0);
         meadow.stories.Step(resident,p,clock,menu?0:dt);
@@ -376,6 +418,29 @@ public sealed class IslandGame : MonoBehaviour {
             GUI.DrawTexture(new Rect(center.x-r,center.y-r,2*r,2*r),Texture2D.whiteTexture,
                 ScaleMode.StretchToFill,true,0,color,0,r);
         }
+        if(deep.Active){
+            Vector2 Mark(Vector3 point){
+                var q=point-deep.Origin;
+                return new Vector2(250+q.x*1.69f,232-q.z*1.69f);
+            }
+            Disc(Mark(deep.Origin),179,new Color(.07f,.27f,.32f,.86f));
+            for(int j=0;j<=30;j++)Disc(Mark(deep.Passage(j/30f)),7,new Color(.16f,.52f,.58f));
+            void Site(Vector3 where,string name,int bit,float side){
+                var q=Mark(where);
+                Disc(q,5,(deep.Progress&bit)!=0?new Color(1,.82f,.42f):Color.white);
+                Label(new Rect(q.x+(side>0?8:-152),q.y-14,144,27),name+" "+Mathf.RoundToInt(DeepSea.Depth(where))+" m",15);
+            }
+            Site(deep.Ruin+Vector3.up*4,DeepSea.Sites[deep.Isle],1,-1);
+            Site(deep.Pearl,DeepSea.Caves[deep.Isle],2,1);
+            Site(deep.Passage(0),"洞口",0,1);
+            Site(DeepSea.Arrival(deep.Isle),"入口",0,-1);
+            var pos=Mark(p);
+            Disc(pos,5,new Color(1,.78f,.23f));
+            Disc(pos+new Vector2(Mathf.Sin(yaw*Mathf.Deg2Rad),-Mathf.Cos(yaw*Mathf.Deg2Rad))*10,2,Color.white);
+            if(paired && DeepSea.Region(other)==deep.Isle)Disc(Mark(other),4,Color.cyan);
+            Label(new Rect(15,425,470,29),"回响 "+deep.Count+" / 2      青线 洞道      数字 水深      B 返回潭口",15);
+            GUI.matrix=previous;return;
+        }
         for(int k=0;!aloft && k<Names.Length;k++){
             var a=meadow.chart.islands[k];Vector2 q=Pin(a.P);float radius=(aloft?.56f:.83f)*a.s;
             if(aloft && (q.x<radius+8||q.x>492-radius||q.y<radius+42||q.y>419-radius))continue;
@@ -431,9 +496,11 @@ public sealed class IslandGame : MonoBehaviour {
         float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
         GUI.matrix=Matrix4x4.Scale(Vector3.one*scale);
         float w=Screen.width/scale,h=Screen.height/scale;
+        float wash=Mathf.Max(veil,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.37f,.76f,submerged)));
+        if(wash>.001f)GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.035f,.19f,.245f,wash),0,0);
         if(!hidden&&!menu){
-            Box(new Rect(30,28,233,54));Label(new Rect(31,28,132,54),aloft?(haven>=0?CloudHavens.Names[haven]:"风眠云海"):current<0?"云海":Names[current],23);
-            Label(new Rect(160,28,96,54),aloft?Mathf.RoundToInt(p.y)+" m":Count()+"  /  18",18);
+            Box(new Rect(30,28,233,54));Label(new Rect(31,28,132,54),deep.Active?DeepSea.Names[deep.Isle]:aloft?(haven>=0?CloudHavens.Names[haven]:"风眠云海"):current<0?"云海":Names[current],23);
+            Label(new Rect(160,28,96,54),deep.Active?Mathf.RoundToInt(DeepSea.Depth(p))+" m":aloft?Mathf.RoundToInt(p.y)+" m":Count()+"  /  18",18);
             Box(new Rect(w-240,28,210,48));Label(new Rect(w-240,28,210,48),room.Status+"    ·    Esc 菜单",16);
             if(Time.time<toastEnd){Box(new Rect(w/2-184,107,368,45));Label(new Rect(w/2-184,107,368,45),toast);}
             if(Time.time-pulseTime<1.1f){
@@ -449,7 +516,8 @@ public sealed class IslandGame : MonoBehaviour {
                 ride.Active?(ride.Seated?"随云鳐遨游     鼠标  环视     G  离开     空格  飞起     Shift  下降     R  回岛":"正在靠近云鳐     G  取消     R  回岛"):
                 haven>=0?"WASD  漫游     E  地标共鸣     F  坐下     空格  飞起     G  骑云鳐     Tab  岛图":
                 aloft?"WASD  飞行     Q  乘风     G  骑云鳐     空格  上升     Shift  降落     Tab  岛图     R  回岛":
-                swimming?reefs.Caption(p)+"      WASD  游动     Shift  下潜     空格  上浮     E  摇铃":
+                deep.Active?(deep.Nearby(p)??IslandWoods.Themes[deep.Isle])+"    Q 加速    Shift 下潜    空格 上浮    E 共鸣    Tab 海图    B 返回":
+                swimming?reefs.Caption(p)+(meadow.pools.At(p)?.shallow==false?"     长按 Shift 进深海    空格 上浮    E 摇铃":"    浅水    空格 飞起    E 摇铃"):
                 "WASD  移动      鼠标  环视      空格  飞起      Shift  下降      C  云海      V  远眺      E  摇铃      F  坐下      R  回岛",16);
             }
         }
@@ -509,6 +577,6 @@ public sealed class IslandGame : MonoBehaviour {
 #endif
     void OnDestroy(){
         if(sea){sea.enabled=false;Destroy(sea);}
-        reefs?.Dispose();winds?.Dispose();mirrors?.Dispose();forestLife?.Dispose();room.Dispose();
+        deep.Dispose();reefs?.Dispose();winds?.Dispose();mirrors?.Dispose();forestLife?.Dispose();room.Dispose();
     }
 }
