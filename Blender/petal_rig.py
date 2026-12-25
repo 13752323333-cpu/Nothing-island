@@ -61,15 +61,6 @@ def bind():
             n,m,t='Calf'+k,'Bare'+k,blend01((15-z+.43*max(0,y))/14)
         if t<1:groups[n].add([v.index],1-t,'REPLACE')
         if t>0:groups[m].add([v.index],t,'REPLACE')
-    head=library['BreezeHead'][0].data
-    bloom=head.color_attributes.new(name='Bloom',type='FLOAT_COLOR',domain='POINT')
-    for v in head.vertices:
-        x,y,z=(v.co+FAE_PARTS['BreezeHead'][1])/FAE_UNIT
-        x,y,z=x/.88,5+(y-5)/.86,215+(z-209)/.8
-        nose=.49*exp(-((z-235.7)/2.25)**2-(x/3.2)**2)*clamp01((y-38)/3)
-        cheek=.59*exp(-((z-231.88)/3.32)**2-((abs(x)-20.6)/6.52)**2)*clamp01((y-22)/6)
-        tint=max(nose,cheek,blend01((abs(x)-33)/17)*.29)
-        bloom.data[v.index].color=(tint,tint,tint,1)
     # Preserve the label hierarchy independently of Blender parenting conventions.
     for n,(parent,p) in FAE_PARTS.items():
         b=rig.pose.bones[n]
@@ -106,6 +97,7 @@ def unity_hero(path):
             # Use a single tessellation for the two skirt shapes. Independent
             # triangulation of a bent quad could swap two exported vertices.
             topo=library['Petals'][0].data if name=='Folded' else me
+            opal=me.color_attributes.get('Opal')
             for t in topo.loop_triangles:
                 for ix in t.vertices:
                     key=(ix,t.material_index)
@@ -113,6 +105,8 @@ def unity_hero(path):
                         v=me.vertices[ix];p=v.co;n=v.normal
                         if name!='Skin':p=p-FAE_PARTS[name][1]
                         c=rgb(codes[t.material_index])
+                        if opal and codes[t.material_index] in ('FFFEFD','FFFEFC'):
+                            c=tuple(round(255*clamp01(ch)**(1/2.2)) for ch in opal.data[ix].color[:3])
                         if bloom and codes[t.material_index] in ('FFF2DF','FFF6ED','FFF1DA','E7B89A','FFF4DC'):
                             mix=bloom.data[ix].color[0]
                             c=tuple(round(a*(1-mix)+b*mix) for a,b in zip(c,(255,189,178)))

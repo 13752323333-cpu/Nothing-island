@@ -13,7 +13,7 @@ public sealed class LumenModel {
     readonly Vector3[] offsets;
     readonly Mesh[] parts;
     readonly LumenMotion.Library dynamics;
-    readonly Material ivory,veil;
+    readonly Material ivory,veil,portrait;
     static string Label(BinaryReader r)=>Encoding.ASCII.GetString(r.ReadBytes(16)).TrimEnd('\0');
     static Vector3 V(BinaryReader r)=>new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
     static Material Paint(string resource,string fallback) {
@@ -86,6 +86,7 @@ public sealed class LumenModel {
         dynamics=new LumenMotion.Library(parts);
         foreach(var part in parts)if(part.name.StartsWith("Veil",StringComparison.Ordinal) && !dynamics.TryGet(part.name,out _))part.UploadMeshData(true);
         ivory=Paint("LumenIvory","Pearl");
+        portrait=Paint("LumenFace","LumenIvory");
         veil=Paint("LumenVeil","Gossamer");
     }
     public Dictionary<string,Transform> Attach(Transform root,out LumenMotion motion){
@@ -114,7 +115,8 @@ public sealed class LumenModel {
                 o.AddComponent<MeshFilter>().sharedMesh=mesh;
                 render=o.AddComponent<MeshRenderer>();
             }
-            render.sharedMaterial=membrane?veil:ivory;
+            bool head=mesh.name=="BreezeHead" || mesh.name=="Gaze" || mesh.name=="Lids" || mesh.name=="Smile";
+            render.sharedMaterial=membrane?veil:head?portrait:ivory;
             render.shadowCastingMode=membrane?ShadowCastingMode.Off:ShadowCastingMode.TwoSided;
             render.receiveShadows=false;
         }

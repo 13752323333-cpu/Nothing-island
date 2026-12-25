@@ -134,6 +134,13 @@ def colour_paint(code,material):
     lit=mix(calc('MULTIPLY',halo,.58,-60,5),diffuse,(.95,.975,1,1),145,240)
     finish=mix(ink,lit,(.45,.355,.315,1),376,180)
     if min(rgb(code))<158:finish=mix(band,shadow,col,200,-50)
+    if code in ('FFFEFD','FFFEFC'):
+        attr=make('Attribute',-840,-460);attr.attribute_name='Opal'
+        soft=ramp(k,-.62,.92,-520,505)
+        shade=mix(soft,(.644,.582,.655,1),(1.04,1,.978,1),-270,520)
+        mul=make('MixRGB',0,520);mul.blend_type='MULTIPLY';mul.inputs[0].default_value=1
+        wire(attr.outputs['Color'],mul.inputs[1]);wire(shade,mul.inputs[2])
+        finish=mul.outputs[0]
     if code in ('FFF2DF','FFF6ED','FFF1DA','E7B89A','FFF4DC'):
         attr=make('Attribute',-100,-380);attr.attribute_name='Bloom'
         finish=mix(attr.outputs['Fac'],finish,(1,.515,.455,1),430,-122)

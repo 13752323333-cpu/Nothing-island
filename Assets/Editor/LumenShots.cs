@@ -138,7 +138,7 @@ public static class LumenShots {
     [MenuItem("Kongling/Player/Render Three Views")]
     public static void Render(){
         if(!Enabled())throw new InvalidOperationException("Stop Play before rendering.");
-        foreach(string graph in new[]{"LumenIvory","LumenVeil"}){
+        foreach(string graph in new[]{"LumenIvory","LumenVeil","LumenFace"}){
             var shader=Resources.Load<Shader>(graph);
             if(!shader||!shader.isSupported||ShaderUtil.ShaderHasError(shader))
                 throw new InvalidOperationException("Check Shader Graph import: "+graph);
@@ -189,7 +189,23 @@ public static class LumenShots {
                 picture.ReadPixels(new Rect(0,0,1800,1800),0,0);picture.Apply();
                 File.WriteAllBytes(Path.Combine(dir,"Lumen-"+view+".png"),picture.EncodeToPNG());
             }
+            // Align the three lenses with the SAME frozen head pose, including
+            // its idle nod. Only the camera moves between portrait views.
+            Transform face=gaze.parent;
+            void Portrait(string name,float angle,float depth,float radius){
+                Vector3 direction=Quaternion.AngleAxis(angle,Vector3.up)*Vector3.forward;
+                Vector3 center=face.TransformPoint(new Vector3(0,.171f,depth));
+                cam.orthographicSize=radius;
+                cam.transform.SetPositionAndRotation(center+face.TransformDirection(direction)*6,
+                    face.rotation*Quaternion.LookRotation(-direction));
+                preview.Sample();cam.Render();RenderTexture.active=rt;
+                picture.ReadPixels(new Rect(0,0,1800,1800),0,0);picture.Apply();
+                File.WriteAllBytes(Path.Combine(dir,"Lumen-"+name+".png"),picture.EncodeToPNG());
+            }
             Shot("Front",Vector3.forward,0);
+            Portrait("FaceFront",0,0,.321f);
+            Portrait("FaceAngle",42,-.184f,.394f);
+            Portrait("FaceSide",90,-.115f,.369f);
             Shot("Side",Vector3.right,-.446f);
             Shot("Back",Vector3.back,0);
             Shot("Pearl",new Vector3(.48f,0,1).normalized,.05f,1.474f,.388f);
