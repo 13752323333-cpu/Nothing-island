@@ -32,6 +32,7 @@ float3 GroveFloor(float3 p,float3 tint,float d,float shadow){
         c=pigment*(fill+key*.83);
         c*=1-.74*ao;
         c+=float3(.009,.011,.014);
+        c=GroundLight(c,p,d,shadow,ao);
     }else if(_Kind==15){
         float2 uv=(p.xz+float2(.37,.58)*p.y)*.37;
         float speck=tex2D(_BarkMask,uv).b;
@@ -50,6 +51,7 @@ float3 GroveFloor(float3 p,float3 tint,float d,float shadow){
         float3 pigment=lerp(wood, lime,moss);
         pigment=lerp(pigment,tint,leaf*.21);
         c=pigment*(fill+key*.85)*(.77+.49*tex2D(_Litter,p.xz*.47).r);
+        c=lerp(c,GroundLight(c,p,d,shadow,.06),smoothstep(.23,.86,n.y));
     }else if(_Kind==20){
         float bud=step(tint.r,tint.g);
         float relief=tex2D(_Litter,(p.xz+float2(.12,.68)*p.y)*1.66).r;

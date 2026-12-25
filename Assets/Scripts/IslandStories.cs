@@ -40,6 +40,7 @@ internal sealed class IslandStories {
         Cherry(spots[3]);
         lamplight=Hollow(spots[4]);
         Understory();
+        world.trees.BakeContact(world.chart,spots);
     }
     Transform OldDoor(Vector3 at){
         var mesh=new ForestMesh(48);var timber=C(0x725642);var iron=C(0x443f38);

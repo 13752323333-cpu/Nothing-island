@@ -69,7 +69,40 @@ Shader "Kongling/Painted" {
  #include "IslandAir.cginc"
  float _Dusk, _Woods, _HasPaint, _WaterView, _HighView;
  sampler2D _TrunkColor, _TrunkNormal, _TrunkMask;
- sampler2D _BarkPaint;
+ sampler2D _BarkPaint,_ForestLitter,_ForestOcclusion;
+// Break up the sun pools twice, at branch and leaf scale. The openings are
+// projected on the same reference plane as WoodLife.Shafts, never on the screen.
+float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
+    float3 local=p-_IslandOrigin;
+    float2 q=local.xz-local.y*_IslandSun.xz/max(.27,_IslandSun.y);
+    float2 cell=floor((q-float2(.9,0))*.125+.5);
+    float2 offset=float2(sin(dot(cell,float2(1.71,4.23))),cos(dot(cell,float2(3.42,1.23))));
+    float2 v=q-cell*8-1.6*offset-float2(.9,0);
+    float phase=dot(cell,float2(1.71,4.23))*2.8-dot(cell,float2(3.42,1.23))*1.3;
+    float beam=(1-smoothstep(.47,2.34,length(v)))*(.59+.41*cos(phase));
+    float2 drift=.013*float2(sin(_Breeze*.72+q.x*.46),cos(_Breeze*.63+q.y*.71));
+    float gap=tex2D(_WoodlandGaps,q*.086+drift*.34).a;
+    float canopy=tex2D(_WoodlandGaps,q*.27+drift).a;
+    float fleck=smoothstep(.35,.87,canopy*.79+gap*.36);
+    // Sample the coverage channel of the actual crown at a softened mip.
+    // Cuts through it open small patches nested within the broad light.
+    float cover=tex2Dlod(_OrchardCanopy,float4(q*.207+drift*.51,0,2.45+.058*d)).b;
+    float leaves=1-smoothstep(.11,.83,cover);
+    float open=(.12+.52*gap+1.06*beam)*(.13+.55*fleck+.61*leaves);
+    // Small pinholes between leaves, feathered and culled before subpixel size.
+    float2 uv=q*2.12+drift*4;
+    float2 k=floor(uv);
+    float3 h=frac(sin(dot(k,float2(47.34,15.21))+float3(0,12.4,18.65))*4562.61);
+    float2 delta=frac(uv)-.5-(h.xy-.5)*.42;
+    float spot=1-smoothstep(.026,.083+.203*h.z,length(delta));
+    float sparkle=spot*smoothstep(.46,.89,gap*.42+canopy*.48+leaves*.38+beam*.43);
+    open+=sparkle*(1-smoothstep(8,19,d))*1.12;
+    float amount=(1-smoothstep(16,42,d))*_IslandPresence;
+    float sun=open*lerp(.36,1,shadow)*(1-.88*ao);
+    float3 bounce=c*float3(.29,.235,.175)+float3(.019,.018,.014)*(1-ao);
+    float3 direct=(_IslandLight+float3(.29,.147,.025))*(.149+1.27*c);
+    return c+amount*(bounce+sun*direct);
+}
  float noise2(float2 p){
     float2 a=floor(p),b=frac(p);b=b*b*(3-2*b);
     float4 h=frac(sin(dot(a,float2(51.741,19.07))+float4(0,51.741,19.07,70.811))*18527.57);
@@ -152,7 +185,7 @@ Shader "Kongling/Painted" {
     geo*=rsqrt(max(1e-18,dot(geo,geo)));
     float3 V=normalize(_WorldSpaceCameraPos-i.world);
     if(dot(geo,V)<0)geo=-geo;
-    float3 sun=normalize(float3(.46,.84,.32));
+    float3 sun=normalize(lerp(float3(.46,.84,.32),_IslandSun,_IslandPresence));
     float3 halfVec=normalize(V+sun);
     float2 q=i.world.xz+i.world.y*float2(.39,.63);
     float damp=smoothstep(0,.24,i.wet);
@@ -192,7 +225,7 @@ Shader "Kongling/Painted" {
         pigment+=warm*float3(.095,.085,.021)+smoothstep(.63,.88,leaf.y)*float3(.054,.061,.027);
         c=lerp(c,pigment,i.branch.w*detail);
     }
-    if(i.wet>.02){
+    if(i.wet>.02 && _IslandNumber==0){
         float2 r=q*2.35+float2(sin(q.y*3+_Breeze),cos(q.x*2-_Breeze))*.47;
         float bands=abs(sin(r.x+.78*_Breeze)+cos(1.7*r.y-.61*_Breeze)+sin(r.x+r.y*1.23+_Breeze*.32));
         float rays=1-smoothstep(.02,.24,bands);
@@ -202,14 +235,44 @@ Shader "Kongling/Painted" {
     }
     if(_Kind!=4 && _Kind!=5 && _Kind!=6 && _Kind!=8)
         c=lerp(c,_GroveFog*float3(.94,1.02,1.04),_GroveMix*smoothstep(62,102,d));
-    // Separate palettes for soil, litter and wet mud, anchored to the island.
-    if(_Finish==1 && _IslandNumber>0 && i.wet<.12){
-        float value=dot(c,float3(.28,.59,.13));
-        float3 bed=_IslandNumber==1?float3(1.21,.91,.49):
-            _IslandNumber==2?float3(.66,.73,.46):
-            _IslandNumber==3?float3(.95,.80,.74):
-            _IslandNumber==4?float3(1.11,.66,.39):float3(.82,.93,1.14);
-        c=lerp(c,bed*value,.62*_IslandPresence);
+    // A shared litter relief, tinted by the local biome. Root occlusion is
+    // evaluated in a per-island atlas, including the trees by the story sites.
+    UNITY_BRANCH if(_Finish==1 && _IslandNumber>0 && _IslandPresence>.001){
+        float2 local=i.world.xz-_IslandOrigin.xz;
+        float2 tile=float2(fmod(_IslandNumber-1,3),floor((_IslandNumber-1)/3));
+        float2 st=(tile+clamp(local/160+.5,.002,.998))/float2(3,2);
+        float ao=tex2D(_ForestOcclusion,st).r;
+        float3 litter=tex2D(_ForestLitter,i.world.xz*.201).rgb;
+        float grit=tex2D(_ForestLitter,i.world.zx*.614).r;
+        float dampness=tex2D(_TrunkMask,i.world.xz*.061).b;
+        float tone=saturate(.48+1.4*(dampness-.5)+.62*(grit-.5));
+        float3 mud=float3(.26,.19,.135),cover=float3(.59,.44,.205),fleck=float3(.89,.60,.22);
+        if(_IslandNumber==2){mud=float3(.21,.164,.135);cover=float3(.18,.35,.16);fleck=float3(.59,.48,.21);}
+        if(_IslandNumber==3){mud=float3(.245,.198,.22);cover=float3(.43,.366,.337);fleck=float3(.88,.62,.64);}
+        if(_IslandNumber==4){mud=float3(.237,.143,.103);cover=float3(.45,.28,.155);fleck=float3(.66,.34,.155);}
+        if(_IslandNumber==5){mud=float3(.098,.128,.18);cover=float3(.29,.31,.35);fleck=float3(.47,.55,.58);}
+        float3 pigment=lerp(mud,cover,tone);
+        pigment=lerp(pigment,fleck,litter.g*(.29+.62*litter.b));
+        pigment*=.43+.65*litter.r+.51*grit;
+        float nl=saturate(dot(geo,_IslandSun));
+        float3 light=float3(.63,.72,.82)+_IslandLight*nl*SHADOW_ATTENUATION(i)*.59;
+        float3 soil=pigment*light*(1-.72*ao);
+        soil=GroundLight(soil,i.world,d,SHADOW_ATTENUATION(i),ao);
+        float wet=smoothstep(.001,.18,i.wet);
+        soil=lerp(soil,soil*float3(.36,.61,.76)+float3(.012,.046,.069),wet);
+        c=lerp(c,soil,_IslandPresence*(1-smoothstep(64,95,d)));
+    }
+    if(_IslandNumber>0 && (_Kind==1 || _Kind==7 || _Kind==19)){
+        float h=saturate(i.col.g);
+        float3 herb=lerp(float3(.054,.13,.115),float3(.31,.54,.244),h);
+        if(_IslandNumber==1)herb*=float3(1.61,.94,.69);
+        if(_IslandNumber==3)herb*=float3(1.21,.8,1.2);
+        if(_IslandNumber==5)herb*=float3(.57,.77,1.56);
+        if(_Kind==7){
+            float top=smoothstep(.12,.5,abs(i.col.r-i.col.b));
+            herb=lerp(float3(.56,.48,.34),i.col.r>i.col.b?float3(.78,.37,.12):float3(.18,.52,.51),top);
+        }
+        c=lerp(c,herb*(.62+.48*saturate(dot(geo,_IslandSun))*SHADOW_ATTENUATION(i)),_IslandPresence);
     }
     #ifndef GROVE_STUDY
     if(_Kind!=4 && _Kind!=5 && _IslandNumber!=0)c=IslandAir(c,i.world,d);

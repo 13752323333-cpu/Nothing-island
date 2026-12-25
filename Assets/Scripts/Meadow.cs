@@ -48,7 +48,7 @@ using System.IO.Compression;
 public sealed class Meadow {
     readonly Dictionary<string,Mesh> shapes=new Dictionary<string,Mesh>();
     readonly Material[] ink=new Material[13];
-    readonly Material soil,stone,timber;
+    readonly Material soil,stone,timber,fern;
     internal readonly OldElder forest;
     // Restore the ordinary materials when detail objects move to other islands.
     internal void BindDetail(Transform o,Place a){
@@ -64,9 +64,9 @@ public sealed class Meadow {
         }else{
             int kind=OldElder.Kind(a.n);
             if(kind<0)return;
-            if(a.n=="Fern")o.GetComponent<MeshFilter>().sharedMesh=a.isle==0?forest.Fronds(a):shapes[a.n];
+            if(a.n=="Fern")o.GetComponent<MeshFilter>().sharedMesh=forest.Fronds(a);
             o.GetComponent<MeshRenderer>().sharedMaterial=a.isle==0?forest.Surface(kind):
-                a.n=="Stone"?stone:ink[a.n.StartsWith("Grass")?1:a.n=="Mistcap"||a.n=="Honeycap"?7:0];
+                a.n=="Fern"?fern:a.n=="Stone"?stone:ink[a.n.StartsWith("Grass")?1:a.n=="Mistcap"||a.n=="Honeycap"?7:0];
         }
     }
     readonly List<Transform> mills=new List<Transform>();
@@ -111,7 +111,7 @@ public sealed class Meadow {
                     c[k]=new Color32(r.ReadByte(),r.ReadByte(),r.ReadByte(),r.ReadByte());
                 }
                 Buffer.BlockCopy(r.ReadBytes(ni*4),0,t,0,ni*4);
-                Vector2[] bladeFlex=name=="Grass0"?OldElder.SoftenGrass(ref p,ref c,ref t):null;
+                Vector2[] bladeFlex=name.StartsWith("Grass",StringComparison.Ordinal)?OldElder.SoftenGrass(ref p,ref c,ref t):null;
                 var mesh=new Mesh {name=name,indexFormat=p.Length>65534?IndexFormat.UInt32:IndexFormat.UInt16};
                 // Peripheral islets reuse the original second-island terrain.
                 if(name=="Field1"){
@@ -143,7 +143,9 @@ public sealed class Meadow {
             var material=new Material(ink[0]);
             material.SetFloat("_Finish",type);return material;
         }
+        fern=new Material(ink[1]);fern.SetFloat("_Kind",19);
         soil=Finish(1);stone=Finish(2);timber=Finish(3);
+        Shader.SetGlobalTexture("_ForestLitter",Resources.Load<Texture2D>("OldElder/Litter"));
         Shader.SetGlobalTexture("_OrchardCanopy",Resources.Load<Texture2D>("OldElder/Canopy"));
         Shader.SetGlobalTexture("_TrunkColor",Resources.Load<Texture2D>("OldElder/BarkColor"));
         Shader.SetGlobalTexture("_TrunkNormal",Resources.Load<Texture2D>("OldElder/BarkNormal"));
@@ -210,6 +212,7 @@ public sealed class Meadow {
         return g.transform;
     }
 #if UNITY_EDITOR
+    public Vector3 StorySpot(int index)=>stories.spots[index];
     public Place ReferenceTree {
         get {
             foreach(var a in chart.props)
@@ -217,6 +220,7 @@ public sealed class Meadow {
             return forest.reference;
         }
     }
+    public void CheckForestLight(int island)=>life.ValidateLights(island);
     public void CheckDetail(int next,Vector3 p){
         detail.Tick(p,next);detail.Validate(next);
     }
@@ -224,7 +228,7 @@ public sealed class Meadow {
     public Transform Panel(bool dark) => Make("Mist",quad,dark?shadow:glow);
     public void Step(float t,Transform cam,Vector3 p,int mask,int onIsland) {
         detail.Tick(p,onIsland);
-        IslandWeather.Set(chart,p,onIsland);
+        float presence=IslandWeather.Set(chart,p,onIsland);
         // Opening composition only controls nearby animals.
         float approach=Mathf.InverseLerp(11,1,Vector3.Distance(cam.position,new Vector3(0,2.79f,-21.53f)));
         float forward=Mathf.InverseLerp(.55f,.97f,cam.forward.z);
@@ -245,9 +249,9 @@ public sealed class Meadow {
         }
         if(onIsland<0)woods=0;
         Shader.SetGlobalFloat("_Woods",woods);
-        if(!grove && onIsland==0)grove=cam.gameObject.AddComponent<GroveLighting>();
-        if(grove)grove.Illuminate(onIsland==0?woods:0);
-        life.Tick(t,cam,p,woods,onIsland,vista);
+        if(!grove && onIsland>=0)grove=cam.gameObject.AddComponent<GroveLighting>();
+        if(grove)grove.Illuminate(onIsland,woods,presence);
+        life.Tick(t,cam,p,presence,onIsland,vista);
         foreach(var m in mills)m.localRotation=Quaternion.Euler(0,m.position.x<0?-12:0,t*13);
         int idx=0;
         foreach(var a in cloudOrigins){

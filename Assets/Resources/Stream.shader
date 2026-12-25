@@ -84,8 +84,18 @@ Shader "Kongling/Stream" {
         wet+=float3(.27,.243,.19)*sparkle*opening*small+float3(.47,.51,.48)*(.29*foam+.79*saturate(rim));
         c=lerp(c,wet*(1+.21*min(0,rim)),_GroveMix);
     }
+    if(_IslandNumber>0 && _IslandPresence>.001){
+        float3 surface=lerp(float3(.029,.141,.19),_IslandMist*.66+.039,shallow);
+        float openings=IslandShadow(p);
+        float3 reflection=lerp(_IslandSky,_IslandMist,openings);
+        float3 lake=lerp(surface,reflection,.12+fresnel*.77);
+        lake+=_IslandLight*(.024*sw+.21*sparkle*openings);
+        lake+=float3(.29,.46,.49)*(.31*foam+.64*saturate(rim));
+        c=lerp(c,lake,_IslandPresence);
+    }
     sparkle*=lerp(1,.51,_GroveMix);
     float alpha=saturate(.23+.39*(1-shallow)+fresnel*.52+foam*.35+sparkle*.37+abs(rim)*.27);
+    alpha=lerp(alpha,max(.48,alpha),_IslandPresence);
     if(_WaterView>0 && V.y<0){
         c=lerp(c,lerp(float3(.18,.67,.73),float3(.105,.251,.231),_GroveMix)+float3(.47,.39,.24)*(a*.69+b*.31),_WaterView);
         alpha=lerp(alpha,.6,_WaterView);

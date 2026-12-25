@@ -30,12 +30,14 @@ Shader "Kongling/Dawn" {
    sky=lerp(sky,sea,_HighView*(1-smoothstep(-.48,.12,n.y)));
    float3 ceiling=lerp(_IslandMist,_IslandSky,smoothstep(-.03,.62,n.y));
    float disk=distance(n,_IslandSun);
+   float horizonBand=pow(1-saturate(abs(n.y)),6);
+   ceiling+=_IslandLight*exp(-4.8*disk)*.154+float3(.012,.019,.021)*horizonBand;
    if(_IslandNumber==5){
        float stars=frac(sin(dot(floor(n.xz*307),float2(17.17,73.19)))*12471.424);
        ceiling+=float3(.78,.88,1)*(.78*(1-smoothstep(.059,.061,disk))+.27*exp(-disk*7));
        ceiling+=smoothstep(.9981,1,stars)*smoothstep(.24,.8,n.y)*.32;
    }else if(_IslandNumber==1||_IslandNumber==4){
-       ceiling+=_IslandLight*(.74*(1-smoothstep(.044,.047,disk))+.41*exp(-disk*4.5));
+       ceiling+=_IslandLight*(.61*(1-smoothstep(.044,.047,disk))+.24*exp(-disk*4.5));
    }
    sky=lerp(sky,ceiling,_IslandPresence);
    return float4(lerp(sky,lerp(float3(.17,.65,.73),float3(.19,.373,.359),_GroveMix),_WaterView),1);

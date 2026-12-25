@@ -22,7 +22,6 @@ public sealed class WoodLife {
     readonly List<Vector3> points=new List<Vector3>(4096),uv=new List<Vector3>(4096);
     readonly List<Color32> colors=new List<Color32>(4096);
     readonly List<int> indices=new List<int>(6144);
-    readonly Vector3[] lights=new Vector3[1320];
     readonly Color honey=new Color(1,.68f,.16f),aqua=new Color(.17f,.93f,.93f);
     Vector3 right,up;
     public WoodLife(Meadow world) {
@@ -60,17 +59,27 @@ public sealed class WoodLife {
                 Spawn(i,j%3,dist*Mathf.Sin(a),dist*Mathf.Cos(a),1.08f);
             }
         }
-        var rng=new System.Random(341);
-        float Next()=>(float)rng.NextDouble();
-        for(int i=0;i<lights.Length;i++){
-            var a=chart.islands[i<660?0:i<1000?1:2+i%4];
-            float angle=i*2.4f,r=a.s*.975f*Mathf.Sqrt(Next());
-            Vector3 q=a.P+new Vector3(r*Mathf.Cos(angle),0,r*Mathf.Sin(angle));
-            if(i<185)q=new Vector3(Next()*11-5.5f,0,Next()*17-17);
-            q.y=a.Floor(q)+.075f+.145f*Next();
-            lights[i]=q;
-        }
     }
+#if UNITY_EDITOR
+    public void ValidateLights(int island){
+        int low=0,high=0,shafts=0;
+        for(int i=0;i<uv.Count;i+=4){
+            float kind=uv[i].z;
+            if(kind==3)shafts++;
+            if(kind<=3.5f)continue;
+            if(island<0)throw new System.Exception("Firefly outside the forest");
+            Vector3 pos=(points[i]+points[i+2])*.5f;
+            float floor=chart.islands[island].Floor(pos);
+            var pool=pools.At(pos);
+            if(pool!=null)floor=Mathf.Max(floor,pool.level);
+            if(pos.y-floor<.29f)low++;
+            else high++;
+        }
+        if(island>=0 && (low==0||high==0||shafts==0))
+            throw new System.Exception("Missing firefly layer or shafts on island "+island);
+        if(island<0 && shafts!=0)throw new System.Exception("Forest shafts outside island");
+    }
+#endif
     void Quad(Vector3 a,Vector3 b,Vector3 w,Color c,float kind,float endWidth=1){
         int i=points.Count;
         points.Add(a-w);points.Add(a+w);points.Add(b+w*endWidth);points.Add(b-w*endWidth);
@@ -164,15 +173,83 @@ public sealed class WoodLife {
             a.model.localScale=new Vector3(1,1+.045f*Mathf.Sin(4*t+a.phase)+leap*.14f,1)*a.scale;
         }
     }
-    public void Tick(float t,Transform cam,Vector3 p,float woods,int index,float vista){
+    // Deterministic cells belong to the island. Only the visible neighbourhood
+    // is generated, so the open world needs no permanent swarm of GameObjects.
+    void Fireflies(float t,Vector3 p,int index,float presence){
+        const float pitch=2.13f;
+        var island=chart.islands[index];
+        Vector3 local=p-island.P;
+        int cx=Mathf.RoundToInt(local.x/pitch),cz=Mathf.RoundToInt(local.z/pitch);
+        for(int x=cx-10;x<=cx+10;x++)for(int z=cz-10;z<=cz+10;z++){
+            float seed=x*43.539f+z*12.374f+index*4.331f;
+            float phase=seed+1.53f*Mathf.Sin(2.6f*seed);
+            float way=Mathf.Sin(phase*3.41f);
+            bool airborne=way>-.17f;
+            float drift=phase+t*(.54f+.16f*Mathf.Cos(seed));
+            Vector3 q=island.P+new Vector3(pitch*x+.96f*Mathf.Sin(seed),0,pitch*z+.96f*Mathf.Cos(seed*3));
+            if(airborne)q+=new Vector3(.66f*Mathf.Cos(drift),0,.54f*Mathf.Sin(drift*1.43f));
+            Vector3 delta=p-q;
+            float d2=delta.x*delta.x+delta.z*delta.z;
+            if(d2>380)continue;
+            float floor=island.Floor(q);
+            if(floor< -90)continue;
+            var pool=pools.At(q);
+            if(pool!=null)floor=Mathf.Max(floor,pool.level);
+            float blink=.5f+.5f*Mathf.Sin(t*(1.67f+.46f*Mathf.Sin(seed))+phase*2.42f);
+            float fade=presence*Mathf.Clamp01((380-d2)/208)*Mathf.SmoothStep(.16f,1,d2*.86f);
+            float pulse=.36f+.64f*blink*blink;
+            float glint=Mathf.Cos(phase*1.809f);
+            bool insect=glint>-.27f;
+            Color light=glint<-.81f?new Color(.56f,.93f,.91f):new Color(1,.73f+.14f*glint,.26f);
+            float lift=airborne?.64f+2.67f*way*way+.34f*Mathf.Sin(drift*1.6f):.092f+.09f*blink;
+            q.y=floor+lift;
+            if(!airborne && insect){
+                Glow(q,.48f,light,.22f*pulse*fade,1);
+                q.y+=.046f*Mathf.Sin(phase+t);
+            }
+            float size=(insect?.235f:.123f)*(.83f+.32f*blink);
+            Glow(q,size,light,fade*pulse*(insect?1:.79f),insect?4+.24f*Mathf.Sin(t*23+phase):0);
+            if(airborne && insect){
+                // Fine suspended dust drifts slowly past a few of the brighter lights.
+                Vector3 dust=q+new Vector3(.71f*Mathf.Cos(phase),.42f*Mathf.Sin(t*.36f+phase),.74f);
+                Glow(dust,.105f,light,fade*(.48f-.29f*blink));
+            }
+        }
+    }
+
+    // Same sun-space openings as GroundLight. Depth testing splits each
+    // shaft at real branches; its foot stays fixed on the path as we orbit.
+    void Shafts(float t,Transform cam,Vector3 p,int index,float presence){
+        var island=chart.islands[index];
+        Vector3 sun=Shader.GetGlobalVector("_IslandSun");
+        Vector3 ray=sun/Mathf.Max(.27f,sun.y);
+        Vector3 side=Vector3.Cross(cam.forward,sun);
+        Color tint=Shader.GetGlobalColor("_IslandLight");
+        float power=index==5?.042f:index==4?.178f:index==3?.079f:index==1?.102f:.139f;
+        float strength=power*presence*side.magnitude;
+        if(strength<.004f)return;
+        side.Normalize();
+        int cx=Mathf.RoundToInt((p.x-island.x)/8),cz=Mathf.RoundToInt((p.z-island.z)/8);
+        for(int x=cx-4;x<=cx+4;x++)for(int z=cz-4;z<=cz+4;z++){
+            float a=x*1.71f+z*4.23f,b=x*3.42f+z*1.23f;
+            var q=island.P+new Vector3(x*8+1.6f*Mathf.Sin(a)+.9f,0,z*8+1.6f*Mathf.Cos(b));
+            float r=(q-p).sqrMagnitude;
+            if(r>1000 || island.Floor(q)< -90)continue;
+            float phase=2.8f*a-1.3f*b;
+            float weight=strength*(.59f+.41f*Mathf.Cos(phase))*(.91f+.09f*Mathf.Sin(.51f*t+phase));
+            tint.a=weight*Mathf.Clamp01((870-r)/544);
+            if(tint.a<.008f)continue;
+            Vector3 basePoint=q-ray*5.2f,top=q+ray*15;
+            float width=2.21f+.46f*Mathf.Cos(b);
+            Quad(basePoint,top,side*width,tint,3,.33f);
+            tint.a*=.52f;
+            Vector3 edge=side*(width*.58f);
+            Quad(basePoint+edge,top+edge*.33f,side*.36f,tint,3,.33f);
+        }
+    }
+    public void Tick(float t,Transform cam,Vector3 p,float presence,int index,float vista){
         Roam(t,p,index,vista);
         points.Clear();indices.Clear();colors.Clear();uv.Clear();
-        // Keep all decorative glows, footsteps and shafts out of the first island.
-        if(index==0){
-            if(mesh.vertexCount>0)mesh.Clear();
-            previous=p;carried=0;
-            return;
-        }
         right=cam.right;up=cam.up;
         if(index>=0)Scatter(t,p);
         var lake=pools.At(p);
@@ -185,80 +262,22 @@ public sealed class WoodLife {
                 Glow(q,.084f+.068f*u,aqua,Mathf.Sin(u*Mathf.PI)*.78f);
             }
         }
-        if(index==4){
-            // Broken shafts of low sun at different depths between giant trunks.
-            var a=chart.islands[4];
-            for(int k=0;k<52;k++){
-                float angle=k*2.399f;
-                Vector3 q=a.P+new Vector3(Mathf.Sin(angle),0,Mathf.Cos(angle))*(4+k*.74f);
-                q.y=a.Floor(q)-.58f;
-                Vector3 ray=new Vector3(20,24,10);
-                var side=Vector3.Cross(cam.forward,ray.normalized);
-                float fade=Mathf.Clamp01(1-(q-p).magnitude*.028f)*side.magnitude;
-                if(fade>.001f)Quad(q,q+ray,side.normalized*(1.4f+.47f*(k%5)),
-                    new Color(1,.78f,.44f,.139f*fade),3,.34f);
-            }
+        else if(index>=0 && presence>.001f){
+            Fireflies(t,p,index,presence);
+            Shafts(t,cam,p,index,presence);
         }
-        float aura=index==0?1-woods:1;
+        float aura=index<0?1:.13f;
         if(aura>0){
             Glow(p+Vector3.up*1.15f,1.86f,new Color(.56f,1,1),.23f*aura,1);
             Glow(p+Vector3.up*.25f,.84f,aqua,.32f*aura,1);
         }
         foreach(var a in colonies){
-            if(a.isle!=index)continue;
+            if(a.isle!=index || index==5)continue;
             float d=(p-a.P).sqrMagnitude;
             if(d>625)continue;
             Color col=a.n=="Honeycap"?honey:aqua;
-            Glow(a.P+Vector3.up*.74f*a.s,a.s*1.55f,col,(.42f+.08f*Mathf.Sin(t*1.91f+a.x)+.31f*Mathf.Clamp01(1-d/3.6f))*(1-d/625),1);
-        }
-        for(int i=0;i<lights.Length;i++){
-            int owner=i<660?0:i<1000?1:2+i%4;
-            if(owner!=index)continue;
-            if(vista>.52f && i%4!=0)continue;
-            var q=lights[i];
-            float d=(q-p).sqrMagnitude;
-            if(d>784)continue;
-            float phase=i*23.711f,beat=.5f+.5f*Mathf.Sin(t*(1.31f+.142f*(i%8))+phase);
-            bool hover=i%3==0;
-            if(hover){
-                q.y+=.56f+2.94f*Mathf.Repeat(i*.3714f,1)+.39f*Mathf.Sin(t*.81f+phase);
-                q.x+=.7f*Mathf.Cos(t*.64f+phase);q.z+=.53f*Mathf.Sin(t*.73f+phase);
-            }else {
-                float rise=Mathf.InverseLerp(4,0,d);
-                q+=new Vector3(.23f*Mathf.Cos(phase),.69f,.23f*Mathf.Sin(phase))*rise;
-                q.y+=.041f*beat;
-            }
-            Glow(q,(hover?.31f:.19f)*(.68f+beat*.49f),i%5==1?aqua:honey,(.41f+.59f*beat)*Mathf.Clamp01((784-d)/423));
-        }
-        if(woods>.001f && vista<.98f){
-            // A stable jittered grid prevents popping while the player crosses between groves.
-            int cx=Mathf.FloorToInt(p.x/2),cz=Mathf.FloorToInt(p.z/2);
-            for(int ix=cx-7;ix<=cx+7;ix++)for(int iz=cz-7;iz<=cz+7;iz++){
-                float h=ix*43.539f+iz*12.374f;
-                var q=new Vector3(2*ix+Mathf.Sin(h),0,2*iz+Mathf.Cos(h*3));
-                q.y=chart.Floor(q,out int owner);
-                if(owner!=index)continue;
-                float fade=Mathf.Clamp01((190-(p-q).sqrMagnitude)*.011f);
-                float b=.5f+.5f*Mathf.Sin(t*1.86f+h);
-                bool hover=(ix+iz)%3==0;
-                q.y+=hover?1.59f+1.14f*Mathf.Cos(h+.68f*t):.126f+b*.09f;
-                if(hover)q.x+=.59f*Mathf.Sin(t+h);
-                Glow(q,hover?.24f:.15f,(ix-iz)%5==0?aqua:honey,fade*(.27f+.67f*b)*woods*(1-vista));
-            }
-        }
-        if(woods>.001f){
-            var island=chart.islands[index==1?1:0];
-            for(int i=0;i<22;i++){
-                float x=i<4? -3.08f+i*.91f:Mathf.Sin(i*9.27f)*island.s*.84f;
-                float z=i<4?-12.97f+i*.49f:Mathf.Cos(i*3.77f)*island.s*.84f;
-                Vector3 start=island.P+new Vector3(x,0,z);
-                start.y=island.Floor(start)-1.4f;if(start.y< -50)continue;
-                Vector3 span=new Vector3(15.7f,15,3.1f);
-                Vector3 side=Vector3.Cross(cam.forward,span).normalized;
-                Color color=new Color(.79f,1,.57f,woods*(.128f+.026f*Mathf.Cos(.56f*t+i)));
-                Quad(start,start+span,side*(i%3==0?1.44f:.44f),color,2);
-                Glow(start+Vector3.up*1.47f,1.62f,color,.25f*woods,1);
-            }
+            float size=a.s*(.26f+.16f*Mathf.PerlinNoise(a.x,a.z));
+            Glow(a.P+Vector3.up*.74f*size,size*1.51f,col,(.24f+.08f*Mathf.Sin(t*1.91f+a.x)+.17f*Mathf.Clamp01(1-d/3.6f))*(1-d/625),1);
         }
         mesh.Clear();mesh.SetVertices(points);mesh.SetUVs(0,uv);mesh.SetColors(colors);
         mesh.SetTriangles(indices,0);

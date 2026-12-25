@@ -43,7 +43,13 @@ blender -b --factory-startup --python-exit-code 1 --python Blender/generate.py
 
 地图使用 gzip 无损压缩，Unity 加载器和离线生成工具也能读取早期的未压缩文件。雾杉岛 155 棵古树共用九套树形，每套有三级细节。树冠和枝梢分别读取 `Canopy.png` 和 `Sprigs.png`，RGB 通道依次存储叶色明暗、折面与叶脉、镂空覆盖度。它们必须按线性数据导入。只重做贴图可运行 `node Blender/bark.cjs`。
 
+六岛分别使用自己的雾色、日光方向和透光强度。树冠镂空与软阴影叠加在林地和桥面上，风会轻轻移动地上的亮斑。贴地萤火和空中的飞虫按岛内坐标生成，只绘制附近一圈。进入深水后切换为气泡。调节地面反光与斑驳度可修改 `Painted.shader` 中的 `GroundLight`，调节萤火和斜光可修改 `WoodLife.cs` 中的 `Fireflies` 和 `Shafts`。两处的透光区域共用 8 米间距和同一组偏移参数。
+
+白桦、榕树、老樱、红杉和枯木各有六种近景树形。树根、分枝与林下植物的网格由 `IslandWoods.cs` 与 `WoodlandForms.cs` 在启动时生成，远处改用简化树形。樱雨岛只有水中的倒影会开花。
+
 雾杉岛远景由三维树木、天空渐变和距离雾构成。根桥和溪岸使用可选的局部纹理 `Assets/Resources/Grove/Roots.png`。场景不再投影整幅森林图或叠加镜头前的叶片。
+
+在编辑模式打开 `Assets/Scenes/Meadow.unity`，选择 **Kongling → Check Forest**。检查会在临时场景中验证近远景网格、萤火分层、林间光束和离岛后的光照恢复，并把六座岛的画面存入 `Build/Photos/Forest-*`。
 
 在编辑器中进入单机 Play 后，选择 **Kongling → Check Islands** 可检查岛屿间隔、面积、18 颗光种、桥面高度与近景回收。该检查不会更改存档。
 

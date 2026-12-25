@@ -4,9 +4,10 @@ using UnityEngine.Rendering;
 
 // Local-space meshes. Only wood and masonry enter the collision mesh.
 // All instances of one species and silhouette share their render meshes.
-internal sealed class ForestMesh {
+internal sealed partial class ForestMesh {
     readonly List<Vector3> p=new List<Vector3>(),normals=new List<Vector3>();
     readonly List<Color32> colors=new List<Color32>();
+    readonly List<Vector2> grain=new List<Vector2>();
     readonly List<Vector2> uv=new List<Vector2>();
     readonly List<int> ids=new List<int>(),hard=new List<int>();
     readonly System.Random rng;
@@ -15,7 +16,7 @@ internal sealed class ForestMesh {
     public static Vector3 Rad(float a)=>new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
     public static Color C(int hex)=>new Color32((byte)(hex>>16),(byte)(hex>>8),(byte)hex,255);
     int Point(Vector3 q,Vector3 n,Color tint,int type){
-        int i=p.Count;p.Add(q);normals.Add(n);colors.Add(tint);uv.Add(new Vector2(type,0));return i;
+        int i=p.Count;p.Add(q);normals.Add(n);colors.Add(tint);grain.Add(Vector2.zero);uv.Add(new Vector2(type,0));return i;
     }
     void Face(int a,int b,int c,bool solid){
         ids.Add(a);ids.Add(b);ids.Add(c);
@@ -84,7 +85,7 @@ internal sealed class ForestMesh {
             }
             m.SetVertices(verts);m.SetTriangles(tris,0);
         }else{
-            m.SetVertices(p);m.SetNormals(normals);m.SetColors(colors);m.SetUVs(0,uv);m.SetTriangles(ids,0);
+            m.SetVertices(p);m.SetNormals(normals);m.SetColors(colors);m.SetUVs(0,uv);m.SetUVs(1,grain);m.SetTriangles(ids,0);
             var b=m.bounds;b.Expand(.3f);m.bounds=b;
         }
         return m;

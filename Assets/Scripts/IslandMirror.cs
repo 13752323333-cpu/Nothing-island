@@ -3,7 +3,7 @@ using UnityEngine;
 
 // One half-resolution planar reflection, shared by the cherry puddle and
 // flooded grove. Reflection-only layers never appear above the waterline.
-internal sealed class IslandMirror : IDisposable {
+public sealed class IslandMirror : IDisposable {
     public const int WaterLayer=29,BlossomLayer=28;
     const int EchoLayer=27,PlayerLayer=26;
     readonly Camera viewer;
@@ -105,12 +105,16 @@ internal sealed class IslandMirror : IDisposable {
         block.SetFloat("_Silver",isle==5?1:.88f);
         active.renderer.SetPropertyBlock(block);
     }
+    static void ReleaseObject(UnityEngine.Object value){
+        if(Application.isPlaying)UnityEngine.Object.Destroy(value);
+        else UnityEngine.Object.DestroyImmediate(value);
+    }
     void Release(){
-        if(texture){texture.Release();UnityEngine.Object.Destroy(texture);}
+        if(texture){texture.Release();ReleaseObject(texture);}
     }
     public void Dispose(){
         if(viewer)viewer.cullingMask=originalMask;
-        if(mirror){mirror.targetTexture=null;UnityEngine.Object.Destroy(mirror.gameObject);}
+        if(mirror){mirror.targetTexture=null;ReleaseObject(mirror.gameObject);}
         Release();
     }
 }

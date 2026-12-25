@@ -48,7 +48,7 @@ public sealed class IslandDetail {
         world.BindDetail(o,a);
         o.SetPositionAndRotation(a.P,Quaternion.Euler(0,a.r,0));
         float size=1;
-        if(a.isle==0&&(a.n=="Mistcap"||a.n=="Honeycap"))size=.26f+.16f*Mathf.PerlinNoise(a.x,a.z);
+        if(a.n=="Mistcap"||a.n=="Honeycap")size=.26f+.16f*Mathf.PerlinNoise(a.x,a.z);
         o.localScale=new Vector3(a.s,a.h,a.s)*size;o.gameObject.SetActive(true);
         if(crowns.TryGetValue(a,out var tree))tree.gameObject.SetActive(false);
         live.Add(a,o);visible.Add(a);

@@ -1,21 +1,50 @@
 #ifndef KONG_ISLAND_AIR
 #define KONG_ISLAND_AIR
 float _IslandPresence,_IslandNumber,_MistDistance;
-float3 _IslandSky,_IslandMist,_IslandLight,_IslandSun,_Traveller,_TeaLamp;
+float3 _IslandSky,_IslandMist,_IslandLight,_IslandSun,_Traveller,_TeaLamp,_IslandOrigin;
+sampler2D _WoodlandGaps;
+float IslandShadow(float3 p){
+    // Project along the local sun direction, so that the pools of light
+    // line up across bark, rocks, ground and water even when the view rotates.
+    float2 projected=p.xz-p.y*_IslandSun.xz/max(.27,_IslandSun.y);
+    return tex2D(_WoodlandGaps,projected*.053).a;
+}
 float3 IslandAir(float3 c,float3 p,float d){
     float m=_IslandPresence;
     if(m<.001)return c;
+    float3 local=p-_IslandOrigin;
+    float gap=IslandShadow(p);
+    float fire=step(3.5,_IslandNumber)*(1-step(4.5,_IslandNumber));
     float night=step(4.5,_IslandNumber);
-    float3 result=c*lerp(.62+.45*_IslandLight,float3(.43,.56,.76),night);
-    if(_IslandNumber==0)result=lerp(result,dot(result,float3(.28,.57,.15))*.97,.25);
-    if(_IslandNumber==2)result*=float3(.79,.96,.76);
-    if(_IslandNumber==3)result=lerp(result,dot(result,float3(.29,.55,.16))*float3(1.09,.98,1),.39);
-    if(_IslandNumber==4){
+    float grove=1-step(.5,_IslandNumber);
+    float cloud=1-smoothstep(4,18,local.y);
+    float noon=lerp(.30,1,smoothstep(.18,.94,gap));
+    float highlight=smoothstep(.68,1.3,max(c.r,max(c.g,c.b)));
+    // Grade only forest surfaces. The player and light seeds have separate shaders.
+    float3 shade=lerp(float3(.41,.55,.66),float3(.28,.55,.68),grove);
+    shade=lerp(shade,float3(.32,.44,.65),night);
+    float3 filtered=lerp(shade,shade+_IslandLight*lerp(.34,.16,night),noon);
+    float3 result=c*filtered;
+    result+=float3(.009,.024,.039)*saturate(1-c.g*1.3);
+    result=lerp(result,c*.93,highlight*.68);
+    if(_IslandNumber==2)result*=float3(.86,1.05,.91);
+    if(_IslandNumber==3)result=lerp(result,dot(result,float3(.29,.55,.16))*float3(1.08,.95,1.14),.31);
+    if(fire>.5){
         float3 delta=p-_TeaLamp;
-        result+=float3(1,.51,.18)*(.12+result)*1.76/(.86+dot(delta,delta));
+        result+=float3(1,.55,.22)*(.135+result)*1.48/(.9+dot(delta,delta));
     }
-    float extinction=1-exp(-pow(max(0,d-5)/max(1,_MistDistance),1.52));
-    float fog=extinction*lerp(.98,.87,night);
-    return lerp(c,lerp(result,_IslandMist,fog),m);
+    // Keep the near silhouette crisp. Cooler, low fog lies between trunks,
+    // with intermittent warm light through the high branches.
+    float bank=(1-smoothstep(.25,4.9,local.y))*smoothstep(6,30,d);
+    float veil=1-exp(-pow(max(0,d-6)/max(1,_MistDistance),1.45));
+    float3 fog=lerp(_IslandMist*.76,_IslandMist,cloud);
+    fog+=bank*float3(.023,.064,.074);
+    float3 ray=(_WorldSpaceCameraPos-p)/max(d,.01);
+    float angle=pow(saturate(dot(-ray,_IslandSun)),3);
+    float shafts=smoothstep(.43,.98,gap)*smoothstep(3,23,d)*cloud*(1-.88*night);
+    float mist=saturate(veil*.97+bank*.107);
+    result=lerp(result,fog,mist);
+    result+=_IslandLight*shafts*(.012+.071*angle+.034*fire)*(1-veil);
+    return lerp(c,result,m);
 }
 #endif

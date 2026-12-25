@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 // The built-in pipeline renders gamma-encoded vertex colours. Only this camera
-// gets an HDR image effect, and only while the player is under the first canopy.
+// gets an HDR image effect. Each island has its own key and atmospheric fill.
 [ExecuteAlways, DisallowMultipleComponent, RequireComponent(typeof(Camera))]
 public sealed class GroveLighting : MonoBehaviour {
     static Color RGB(byte r,byte g,byte b) => new Color32(r,g,b,255);
@@ -53,8 +53,8 @@ public sealed class GroveLighting : MonoBehaviour {
     void Prepare(){
         eye=GetComponent<Camera>();
         finish=new Material(Resources.Load<Shader>("GroveFinish")){hideFlags=HideFlags.HideAndDontSave};
-        finish.SetFloat("_Threshold",1.24f);finish.SetFloat("_Intensity",.14f);
-        finish.SetFloat("_Vignette",.067f);
+        finish.SetFloat("_Threshold",.91f);finish.SetFloat("_Intensity",.19f);
+        finish.SetFloat("_Vignette",.101f);
         sun=Lamp("Grove | canopy",LightType.Directional,RGB(255,239,201),1.14f,10);
         sun.transform.SetPositionAndRotation(new Vector3(-2.15f,1,-13),
             Quaternion.LookRotation(new Vector3(-1.23f,-1,-.52f)));
@@ -84,7 +84,7 @@ public sealed class GroveLighting : MonoBehaviour {
         QualitySettings.shadowDistance=38;
         eye.allowHDR=true;
         active=true;enabled=true;sun.enabled=canopy.enabled=true;
-        Shader.SetGlobalColor("_GroveFog",RGB(177,196,195));
+        Shader.SetGlobalColor("_GroveFog",RGB(35,99,109));
     }
     void Leave(){
         if(!active)return;
@@ -110,11 +110,20 @@ public sealed class GroveLighting : MonoBehaviour {
         Release(cookie);Release(finish);
     }
 
-    public void Illuminate(float weight){
+    public void Illuminate(int island,float woods,float presence){
+        float weight=island==0?woods:presence;
         if(weight<=.001f){Leave();enabled=false;return;}
         if(!active)Enter();
         mix=weight;
-        Shader.SetGlobalFloat("_GroveMix",mix);
+        // Keep the main island's terrain shader and wildlife switch separate
+        // from the directional light, shadows and HDR shared by all islands.
+        Shader.SetGlobalFloat("_GroveMix",island==0?woods:0);
+        Vector3 key=Shader.GetGlobalVector("_IslandSun");
+        sun.transform.rotation=Quaternion.LookRotation(-key);
+        sun.color=Shader.GetGlobalColor("_IslandLight");
+        sun.intensity=island==5?.58f:1.04f;
+        canopy.color=sun.color;
+        Shader.SetGlobalTexture("_WoodlandGaps",cookie);
         Shader.SetGlobalVector("_GroveDir",-sun.transform.forward);
         Shader.SetGlobalColor("_GroveLight",sun.color*sun.intensity);
         Shader.SetGlobalColor("_GroveSky",RenderSettings.ambientSkyColor);

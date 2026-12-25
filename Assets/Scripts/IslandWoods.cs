@@ -2,13 +2,14 @@ using UnityEngine;
 using System.Collections.Generic;
 using static ForestMesh;
 
-internal sealed class IslandWoods {
+internal sealed partial class IslandWoods {
     public static readonly string[] Names={"雾杉岛","白桦岛","榕树岛","樱雨岛","红杉岛","枯海岛"};
     public static readonly string[] Themes={"等待","回忆","思念","告别","陪伴","自我"};
     static readonly int[] Bark={0x584f40,0xe4ddd0,0x625640,0x554346,0x87462d,0x586270};
     static readonly int[] Leaf={0x315c4b,0xe3b454,0x416b38,0xc69193,0x396048,0x46434b};
     readonly Dictionary<Place,int> variants=new Dictionary<Place,int>();
-    readonly Mesh[] close=new Mesh[18],far=new Mesh[18],solid=new Mesh[18];
+    const int Forms=6,Models=3+5*Forms;
+    readonly Mesh[] close=new Mesh[Models],far=new Mesh[Models],solid=new Mesh[Models];
     public readonly Material wood;
     public bool Owns(Place a)=>variants.ContainsKey(a);
     public Mesh Collision(Place a)=>variants.TryGetValue(a,out int i)?solid[i]:null;
@@ -18,8 +19,41 @@ internal sealed class IslandWoods {
         mr.shadowCastingMode=distant?UnityEngine.Rendering.ShadowCastingMode.Off:UnityEngine.Rendering.ShadowCastingMode.TwoSided;
         obj.GetComponent<MeshFilter>().sharedMesh=distant?far[id]:close[id];
     }
+    // Five small R8 fields shared across the whole floor, one tile per island.
+    public void BakeContact(Chart map,Vector3[] landmarks){
+        const int n=256;
+        var mask=new byte[6*n*n];
+        void Stamp(int id,Vector3 point,float size){
+            var p=(point-map.islands[id].P)*(n/160f);
+            int x0=(id-1)%3*n,z0=(id-1)/3*n;
+            float cx=n*.5f+p.x,cz=n*.5f+p.z;
+            float r=size*(n/160f);
+            int span=Mathf.CeilToInt(1.7f*r);
+            for(int y=Mathf.Max(0,(int)cz-span);y<=Mathf.Min(n-1,(int)cz+span);y++)
+            for(int x=Mathf.Max(0,(int)cx-span);x<=Mathf.Min(n-1,(int)cx+span);x++){
+                float dx=x+.5f-cx,dz=y+.5f-cz;
+                int k=(z0+y)*3*n+x0+x;
+                byte shade=(byte)(255*Mathf.Exp(-(dx*dx+dz*dz)/(r*r)));
+                if(shade>mask[k])mask[k]=shade;
+            }
+        }
+        var sizes=new[]{0f,.78f,2.23f,1.29f,3.39f,1.01f};
+        foreach(var pair in variants){
+            var a=pair.Key;if(a.isle==0)continue;
+            Stamp(a.isle,a.P,sizes[a.isle]*a.s);
+        }
+        foreach(var a in map.props)
+            if(a.isle>0&&a.n=="Stone")Stamp(a.isle,a.P,.63f*a.s+.2f);
+        for(int i=1;i<=3;i++)Stamp(i,landmarks[i],sizes[i]);
+        for(int i=0;i<18;i++)Stamp(4,landmarks[4]+Rad(i*Mathf.PI/9)*3.2f,1.57f);
+        var atlas=new Texture2D(3*n,2*n,TextureFormat.R8,false,true){
+            name="Under the roots",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
+        atlas.LoadRawTextureData(mask);atlas.Apply(false,true);
+        Shader.SetGlobalTexture("_ForestOcclusion",atlas);
+    }
     public IslandWoods(Chart chart){
         wood=new Material(Resources.Load<Shader>("IslandWood")){enableInstancing=true};
+        wood.SetTexture("_Sprigs",Resources.Load<Texture2D>("OldElder/Sprigs"));
         wood.SetTexture("_Fiber",Resources.Load<Texture2D>("OldElder/BarkColor"));
         wood.SetTexture("_Grain",Resources.Load<Texture2D>("OldElder/BarkNormal"));
         wood.SetTexture("_Rough",Resources.Load<Texture2D>("OldElder/BarkMask"));
@@ -27,7 +61,7 @@ internal sealed class IslandWoods {
         var rng=new System.Random(276);
         foreach(var a in chart.props){
             if(a.isle<=0 || (a.n!="Maple"&&a.n!="Laurel"&&a.n!="Cherry"&&a.n!="Elder"))continue;
-            variants[a]=a.isle*3+rng.Next(3);
+            variants[a]=3+(a.isle-1)*Forms+rng.Next(Forms);
         }
         // Retain the sculpted old growth and fill the gaps with much taller firs.
         for(int j=0;j<148;j++){
@@ -47,38 +81,57 @@ internal sealed class IslandWoods {
             props.Add(fir);variants.Add(fir,rng.Next(3));
         }
         chart.props=props.ToArray();
-        for(int j=0;j<18;j++){
-            int i=j/3;
-            var high=Tree(i,j%3,false);
+        for(int j=0;j<Models;j++){
+            int i=j<3?0:1+(j-3)/Forms;
+            int shape=j<3?j:(j-3)%Forms;
+            var high=Tree(i,shape,false);
             close[j]=high.Bake(Names[i]+" "+j);
             solid[j]=high.Bake(Names[i]+" trunk",true);
-            far[j]=Tree(i,j%3,true).Bake(Names[i]+" silhouette");
+            far[j]=Tree(i,shape,true).Bake(Names[i]+" silhouette");
+#if UNITY_EDITOR
+            if(close[j].GetIndexCount(0)>45000 || far[j].GetIndexCount(0)>1500 ||
+               !close[j].HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord1))
+                throw new System.Exception("Invalid tree detail on "+Names[i]+" variant "+shape);
+#endif
         }
     }
 
     public static ForestMesh Tree(int isle,int variant,bool distant,bool flowering=false){
         var m=new ForestMesh(1331+variant*81+isle);
+        int form=variant%3;
         var y=Vector3.up;
-        float h=new[]{24f,13.4f,10.1f,7.1f,32f,7.6f}[isle]*(.94f+variant*.07f);
-        float r=new[]{.57f,.225f,.96f,.57f,1.83f,.42f}[isle]*(1.09f-variant*.083f);
+        float h=new[]{24f,13.4f,10.1f,7.1f,32f,7.6f}[isle]*(.94f+form*.07f);
+        float r=new[]{.57f,.225f,.96f,.57f,1.83f,.42f}[isle]*(1.09f-form*.083f);
         int kind=isle==1?4:0;
         bool tall=isle==0||isle==4;
         float bend=tall?.37f:isle==1?.65f:1.09f;
-        Vector3 Stem(float f)=>y*h*f+bend*(Rad(.72f+variant)*Mathf.Sin(f*4.3f)*f+Rad(variant+2)*f*f*.63f);
-        Color bark=C(Bark[isle]),leaves=C(Leaf[isle]);
-        int bands=distant?3:7;
-        for(int j=0;j<bands;j++){
-            float a=j/(float)bands,b=(j+1)/(float)bands;
-            m.Tube(j==0?-y*.68f:Stem(a),Stem(b),r*(1-a*.92f)*(j==0?1.24f:1),r*(1-b*.92f),
-                bark,distant?6:tall?16:12,kind);
+        Vector3 Stem(float f){
+            Vector3 lean=bend*(Rad(.72f+variant)*Mathf.Sin(f*4.3f)*f+Rad(variant+2)*f*f*.63f);
+            if(isle==3)lean+=Rad(variant*.84f)*Mathf.Sin(f*3.7f)*1.21f*Mathf.SmoothStep(0,1,f*2.4f);
+            if(isle==5)lean+=Rad(variant*1.41f)*Mathf.Pow(f,1.64f)*2.65f+Rad(variant)*Mathf.Sin(9*f)*f*.59f;
+            return y*h*f+lean;
         }
-        if(!distant && isle!=1){
-            for(int j=0;j<7;j++){
-                var d=Rad(j*.893f+variant*.4f);
-                var bendPoint=d*r*m.Range(1.1f,1.52f)+y*r*.23f;
-                m.Tube(y*r*1.99f+d*r*.53f,bendPoint,r*.36f,r*.27f,bark,7);
-                m.Tube(bendPoint,d*r*m.Range(1.61f,2.48f)-y*.53f,r*.275f,r*.027f,bark,7);
+        Color bark=C(Bark[isle]),leaves=C(Leaf[isle]);
+        if(!distant && isle>0){
+            int steps=tall?18:14;
+            var spine=new Vector3[steps+2];var sizes=new float[steps+2];
+            spine[0]=Vector3.down*(.67f+r*.33f);sizes[0]=r*1.51f;
+            for(int k=0;k<=steps;k++){
+                float t=k/(float)steps;
+                spine[k+1]=Stem(t);
+                sizes[k+1]=r*(1-.90f*t+.36f*Mathf.Exp(-t*21)+.043f*Mathf.Sin(4.8f*t+variant));
             }
+            m.Sweep(spine,sizes,bark,tall?24:18,kind,true,isle==1?.026f:isle==4?.125f:.082f);
+            Flare(m,isle,variant,r,bark);
+            Undergrowth(m,isle,variant,r,bark);
+        }else{
+            int bands=distant?3:7;
+            for(int j=0;j<bands;j++){
+                float a=j/(float)bands,b=(j+1)/(float)bands;
+                m.Tube(j==0?-y*.68f:Stem(a),Stem(b),r*(1-a*.92f)*(j==0?1.24f:1),r*(1-b*.92f),
+                    bark,distant?6:tall?16:12,kind);
+            }
+            if(!distant)Flare(m,isle,variant,r,bark);
         }
         if(tall){
             // Whorls of downward-pointing sprays with a much higher crown on redwoods.
@@ -94,6 +147,12 @@ internal sealed class IslandWoods {
                     var side=Vector3.Cross(y,d);
                     var tip=basePos+width*(d*m.Range(.78f,1.14f)-y*m.Range(.11f,.37f));
                     m.Tube(basePos,tip,.104f,.023f,bark,5,0,false);
+                    if(isle==4){
+                        for(int pair=-1;pair<=1;pair+=2){
+                            var limb=Vector3.Lerp(basePos,tip,.62f);
+                            m.Spray(limb,(d*.62f+pair*side*.26f-y*.37f)*width,side*width*.23f,leaves,(j+k+pair+1)%4);
+                        }
+                    }
                     for(int b=0;b<6;b++){
                         float u=.06f+b*.145f;
                         var p=Vector3.Lerp(basePos,tip,u);var t=Vector3.Lerp(basePos,tip,u+.24f);
@@ -119,8 +178,17 @@ internal sealed class IslandWoods {
             float reach=width*(1.02f-.49f*f);
             Vector3 b=a+d*reach*.66f+y*m.Range(.44f,1.62f);
             Vector3 c=b+d*reach*.54f+y*m.Range(.1f,1.62f);
-            m.Tube(a,b,r*.38f,r*.189f,bark,6,kind);
-            m.Tube(b,c,r*.193f,r*.055f,bark,5,kind,false);
+            if(dead){b+=d*.63f-y*(.81f+.36f*form);c+=d*.93f-y*.26f;}
+            if(oldCherry){b+=d*.48f-y*.52f;c+=d*.88f-y*.76f;}
+            if(distant){
+                m.Tube(a,b,r*.38f,r*.189f,bark,6,kind);
+                m.Tube(b,c,r*.193f,r*.055f,bark,5,kind,false);
+                if(dead||oldCherry)m.Tube(b,b+Rad(j+.83f)*.74f+y*1.16f,.087f,.012f,bark,4,kind,false);
+            }else{
+                var elbow=Vector3.Lerp(a,b,.49f)+Rad(j+1.3f)*.17f+y*(dead?-.26f:.09f);
+                m.Sweep(new[]{a,elbow,b,Vector3.Lerp(b,c,.46f)-y*.12f,c},
+                    new[]{r*.44f,r*.31f,r*.21f,r*.128f,r*.052f},bark,8,kind,true);
+            }
             if(!distant){
                 for(int k=-1;k<=1;k++){
                     var off=Rad(j*2.399f+variant+.88f*k);
@@ -129,19 +197,17 @@ internal sealed class IslandWoods {
                     m.Tube(twig,end,.066f,.014f,bark,5,kind,false);
                     if(dead||oldCherry)m.Tube(end,end+off*.38f+Vector3.Cross(off,y)*.33f+y*.52f,.022f,.004f,bark,4,0,false);
                 }
-                if(isle==2){
-                    for(int k=0;k<4;k++){
-                        var root=Vector3.Lerp(b,c,.14f+k*.21f);
-                        var mid=root*.5f+new Vector3(root.x,0,root.z)*.5f+Rad(j+k)*.16f;
-                        var foot=new Vector3(root.x,-.85f,root.z)+Rad(j+k)*.25f;
-                        float size=k==0?.129f:.036f;
-                        m.Tube(root,mid,size*.82f,size,bark,6,0,false);
-                        m.Tube(mid,foot,size,1.31f*size,bark,6,0,k==0);
-                    }
-                }
+                Epiphytes(m,isle,variant,j,b,c,bark,leaves);
             }
             if(!dead && (!oldCherry||flowering)){
                 float w=isle==2?2.74f:isle==1?1.28f:1.32f;
+                if(flowering && !distant){
+                    for(int n=0;n<8;n++){
+                        var dir=Rad(n*2.4f+j);
+                        buds.Spray(c+dir*.52f,(dir-.62f*y)*1.23f,Vector3.Cross(y,dir)*.63f,
+                            Color.Lerp(C(0xd98198),C(0xffddce),n/8f),(n+j)%4);
+                    }
+                }
                 buds.Crown(c,new Vector3(w,w*.63f,w*.91f),flowering?C(0xffcbd4):leaves*m.Range(.81f,1.11f),distant?5:9);
                 if(!distant)for(int k=0;k<5;k++){
                     var off=Rad(j+2.4f*k)*w*.82f;

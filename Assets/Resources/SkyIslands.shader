@@ -6,6 +6,7 @@ Shader "Kongling/SkyIslands" {
  #pragma fragment frag
  #pragma target 3.0
  #include "UnityCG.cginc"
+ #include "IslandAir.cginc"
  float _Breeze,_Dusk,_HighView,_Woods,_WaterView,_GroveMix;
  float3 _GroveFog;
  struct io {float4 pos:SV_POSITION;float3 world:TEXCOORD0;float3 n:TEXCOORD1;float4 c:COLOR;float kind:TEXCOORD2;};
@@ -46,6 +47,8 @@ Shader "Kongling/SkyIslands" {
     haze=lerp(haze,_GroveFog*float3(.94,1.02,1.04),_GroveMix);
     fog=max(fog,_GroveMix*smoothstep(19,74,d)*.989);
     c=lerp(c,haze,fog);
+    float3 ceiling=lerp(_IslandMist,_IslandSky,smoothstep(-.03,.62,-view.y));
+    c=lerp(c,ceiling,_IslandPresence*smoothstep(24,93,d));
     return float4(lerp(c,float3(.037,.34,.4),_WaterView*smoothstep(0,18,d)),1);
  }
  ENDCG

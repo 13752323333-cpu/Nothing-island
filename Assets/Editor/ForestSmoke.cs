@@ -22,9 +22,9 @@ public static class ForestSmoke {
         var asyncShaders=ShaderUtil.allowAsyncCompilation;
         var previousTarget=RenderTexture.active;
         var floats=new[]{"_Woods","_Dusk","_Breeze","_HasPaint","_GroveMix","_GroveCalm","_HighView","_WaterView","_IslandPresence","_IslandNumber","_MistDistance"}.ToDictionary(k=>k,k=>Shader.GetGlobalFloat(k));
-        var textures=new[]{"_BarkPaint","_LeafCookie","_TrunkColor","_TrunkMask","_TrunkNormal","_OrchardCanopy"}.ToDictionary(k=>k,k=>Shader.GetGlobalTexture(k));
+        var textures=new[]{"_BarkPaint","_LeafCookie","_TrunkColor","_TrunkMask","_TrunkNormal","_OrchardCanopy","_WoodlandGaps","_ForestLitter","_ForestOcclusion"}.ToDictionary(k=>k,k=>Shader.GetGlobalTexture(k));
         var vectors=new[]{"_GroveLight","_GroveDir","_GroveFog","_GroveSky","_GroveMid","_GroveGround",
-            "_BrushNow","_BrushNear","_BrushFar","_BrushGuest","_BrushTail","_LeafLight","_Traveller","_IslandSun","_IslandMist","_IslandSky","_IslandLight"}.ToDictionary(k=>k,k=>Shader.GetGlobalVector(k));
+            "_BrushNow","_BrushNear","_BrushFar","_BrushGuest","_BrushTail","_LeafLight","_Traveller","_IslandSun","_IslandMist","_IslandSky","_IslandLight","_IslandOrigin","_TeaLamp"}.ToDictionary(k=>k,k=>Shader.GetGlobalVector(k));
         var canopy=Shader.GetGlobalMatrix("_ToCanopy");
         var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive);
         try {
@@ -55,6 +55,8 @@ public static class ForestSmoke {
         cam.nearClipPlane=.066f;cam.farClipPlane=770;
         var world=new Meadow();
         var spirit=new Spirit(world);
+        var guest=new Spirit(world,true);guest.root.gameObject.SetActive(false);
+        using var mirror=new IslandMirror(world,cam,spirit,guest);
         var forest=new QuietGrove(world);
         if(forest.TwigCount<1)throw new InvalidOperationException("No windfall");
         Vector3 twig=forest.FirstTwig;
@@ -74,10 +76,10 @@ public static class ForestSmoke {
         var sun=RenderSettings.sun;
         var fog=RenderSettings.fog;
         const float time=4;
-        void CheckLighting(bool inGrove){
+        void CheckLighting(int index){
             var component=cam.GetComponent<GroveLighting>();
-            if(inGrove){
-                if(!component || !component.enabled || Shader.GetGlobalFloat("_GroveMix")<=0 ||
+            if(index>=0){
+                if(!component || !component.enabled || (Shader.GetGlobalFloat("_GroveMix")>0)!=(index==0) || Shader.GetGlobalFloat("_IslandPresence")<=0 ||
                    !cam.allowHDR || !RenderSettings.sun || RenderSettings.sun.shadows!=LightShadows.Soft)
                     throw new InvalidOperationException("Missing grove lighting");
             }else if((component && component.enabled) || Shader.GetGlobalFloat("_GroveMix")!=0 ||
@@ -94,13 +96,15 @@ public static class ForestSmoke {
             forest.Step(.02f,p,false,false,index==0);
             world.Step(time,cam.transform,p,0,index);
             world.CheckDetail(index,p);
-            CheckLighting(index==0);
+            CheckLighting(index);
+            if(name=="path"||name=="flight"||name.StartsWith("story"))world.CheckForestLight(index);
             const int w=1600,h=900;
             var rt=RenderTexture.GetTemporary(w,h,24,RenderTextureFormat.ARGBHalf,RenderTextureReadWrite.Linear,4);
             var prev=RenderTexture.active;
             var tex=new Texture2D(w,h,TextureFormat.RGB24,false,true);
             try {
                 cam.targetTexture=rt;
+                mirror.Step(index,p,face,0,pose,time,.0333f);
                 cam.Render();cam.Render();
                 RenderTexture.active=rt;
                 tex.ReadPixels(new Rect(0,0,w,h),0,0);tex.Apply();
@@ -129,6 +133,16 @@ public static class ForestSmoke {
         for(int i=1;i<world.chart.islands.Length;i++){
             var island=world.chart.islands[i].P;
             Photo("isle"+i,i,island+Vector3.back*13,island+new Vector3(0,3.2f,-20),island+new Vector3(0,1,-13));
+            var place=world.StorySpot(i);
+            var at=place+new Vector3(-.94f,0,i==4?-4.12f:-2.7f);
+            var camera=place+new Vector3(-1.43f,2.35f,-7.5f);
+            var storyAim=place+new Vector3(.25f,1.47f,0);
+            if(i==1){camera=place+new Vector3(-3.4f,2.9f,8.51f);at=place+new Vector3(-2.18f,0,3.74f);}
+            if(i==2){camera=place+new Vector3(1.25f,2.5f,-8.9f);storyAim=place+new Vector3(.52f,1.03f,-.72f);at=place+new Vector3(.12f,0,-3.43f);}
+            if(i==3){camera=place+new Vector3(-.45f,1.87f,-10.9f);at=place+new Vector3(1.76f,0,-6.72f);storyAim=place+Vector3.up*1.03f;}
+            if(i==4){camera=place+new Vector3(.91f,2.69f,-9.42f);storyAim=place+Vector3.up*1.64f;}
+            if(i==5){camera=place+new Vector3(2.4f,2.12f,-6.14f);storyAim=place+Vector3.up*1.24f;}
+            Photo("story"+i,i,at,camera,storyAim,i==1?149:33,fov:54);
         }
         Roots("roots-return");
         Bridge("bridge-return");

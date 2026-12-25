@@ -1,5 +1,6 @@
 Shader "Kongling/IslandWood" {
  Properties {
+    _Sprigs ("Leaf sprays",2D)="white"{}
     _Fiber ("Wood",2D)="white"{}
     _Grain ("Normal",2D)="bump"{}
     _Rough ("Surface",2D)="white"{}
@@ -8,6 +9,7 @@ Shader "Kongling/IslandWood" {
  CGINCLUDE
  #include "UnityCG.cginc"
  #include "LeafPaint.cginc"
+ sampler2D _Sprigs;
  float _Breeze,_GroveCalm;
  float3 WoodPoint(appdata_full v){
     float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
@@ -28,6 +30,7 @@ Shader "Kongling/IslandWood" {
  sampler2D _Fiber,_Grain,_Rough;
  struct io {
     float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 n:TEXCOORD1;
+    float3 chart:TEXCOORD5;
     float3 local:TEXCOORD2; float3 rgb:COLOR; float type:TEXCOORD3; SHADOW_COORDS(4)
  };
  io vert(appdata_full v){
@@ -35,7 +38,7 @@ Shader "Kongling/IslandWood" {
     io o;
     o.local=v.vertex.xyz;
     o.p=WoodPoint(v);
-    o.type=v.texcoord.x;
+    o.type=v.texcoord.x;o.chart=float3(v.texcoord1.xy,v.texcoord.y);
     o.rgb=v.color.rgb;
     o.n=UnityObjectToWorldNormal(v.normal);
     o.pos=mul(UNITY_MATRIX_VP,float4(o.p,1));
@@ -43,6 +46,8 @@ Shader "Kongling/IslandWood" {
  }
  float4 frag(io i):SV_Target{
     float d=distance(i.p,_WorldSpaceCameraPos);
+    // Retract only the very near geometry that can sit inside the lens.
+    clip(d-.49);
     float3 v=normalize(_WorldSpaceCameraPos-i.p),n=normalize(i.n);
     if(dot(n,v)<0)n=-n;
     float3 sun=normalize(lerp(float3(.41,.86,.29),_IslandSun,_IslandPresence));
@@ -50,11 +55,12 @@ Shader "Kongling/IslandWood" {
     float3 pigment=i.rgb;
     float2 coords=float2(i.p.x*.76+i.p.z*.55+i.p.y*.04,i.p.y*.38);
     float2 uv=coords+float2(.024*sin(coords.y*7+i.p.x),.017*sin(i.p.z*4));
+    if(i.chart.z>.5)uv=i.chart.xy;
     float3 grain=tex2D(_Fiber,uv).rgb;
     float3 detail=tex2D(_Grain,uv).rgb*2-1;
     float3 packed=tex2D(_Rough,uv).rgb;
     float rough=.88;
-    if(i.type<.5 || i.type>3.5){
+    if(i.type<.5 || abs(i.type-4)<.1){
         float3 tangent=normalize(float3(-n.z,.014,n.x));
         n=normalize(n+.52*(tangent*detail.x+cross(n,tangent)*detail.y));
         rough=clamp(.63+.29*packed.g,.48,.93);
@@ -86,13 +92,21 @@ Shader "Kongling/IslandWood" {
     float gloss=pow(saturate(dot(n,H)),lerp(132,6,rough));
     c+=gloss*(1-rough)*shadow*.38;
     UNITY_BRANCH if(abs(i.type-1)<.1){
-        float2 paint=OrchardLeaf(float4(i.local,1),d);
+        float2 paint=0;
+        if(i.chart.z>1.5){
+            float3 sprig=tex2D(_Sprigs,i.chart.xy).rgb;
+            clip(sprig.b-.36);
+            paint=sprig.rg/max(.36,sprig.b);
+        }else{
+            paint=OrchardLeaf(float4(i.local,1),d);
+        }
         float view=1-smoothstep(12,34,d);
         float veins=smoothstep(.61,.87,paint.g)*view;
         c*=lerp(1,.47+.85*paint.r+.26*(paint.g-.44),view);
         c+=float3(.051,.059,.014)*veins*shadow;
         c+=pigment*saturate(-dot(n,sun))*(.29+.21*paint.r)*shadow;
     }
+    if(abs(i.type-5)<.1)c+=pigment*.18*saturate(-dot(n,sun));
     if(i.type==3)c=pigment*(1.55+.08*sin(_Breeze*5.24));
     float distanceFog=1-exp(-pow(max(0,d-9)*.0037,1.45));
     c=lerp(c,float3(.63,.81,.93),distanceFog);
@@ -109,11 +123,12 @@ Shader "Kongling/IslandWood" {
     #pragma fragment depth
     #pragma multi_compile_shadowcaster
     #pragma multi_compile_instancing
-    struct ShadowTree { V2F_SHADOW_CASTER; float4 branch:TEXCOORD1; float dist:TEXCOORD2; };
+    struct ShadowTree { V2F_SHADOW_CASTER; float4 branch:TEXCOORD1; float dist:TEXCOORD2; float3 chart:TEXCOORD3; };
     ShadowTree caster(appdata_full v){
         UNITY_SETUP_INSTANCE_ID(v);
         ShadowTree o;
         float3 world=WoodPoint(v);
+        o.chart=float3(v.texcoord1.xy,v.texcoord.y);
         o.branch=float4(v.vertex.xyz,v.texcoord.x==1?1:0);
         o.dist=distance(world,_WorldSpaceCameraPos);
         o.pos=UnityApplyLinearShadowBias(mul(UNITY_MATRIX_VP,float4(world,1)));
@@ -123,7 +138,8 @@ Shader "Kongling/IslandWood" {
         return o;
     }
     float4 depth(ShadowTree i):SV_Target{
-        UNITY_BRANCH if(i.branch.w>.5 && i.dist<34)OrchardLeaf(i.branch,i.dist);
+        if(i.chart.z>1.5)clip(tex2D(_Sprigs,i.chart.xy).b-.36);
+        else if(i.branch.w>.5 && i.dist<34)OrchardLeaf(i.branch,i.dist);
         SHADOW_CASTER_FRAGMENT(i)
     }
     ENDCG
