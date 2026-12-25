@@ -3,6 +3,13 @@
 float _IslandPresence,_IslandNumber,_MistDistance;
 float3 _IslandSky,_IslandMist,_IslandLight,_IslandSun,_Traveller,_TeaLamp,_IslandOrigin;
 sampler2D _WoodlandGaps;
+float4 _PorchA,_PorchB;
+float PaperLight(float3 p,float4 lamp){
+    float3 v=p-lamp.xyz;
+    float r2=dot(v,v);
+    float fade=saturate(1-r2*.058);
+    return lamp.w*fade*fade/(.61+r2);
+}
 float IslandShadow(float3 p){
     // Project along the local sun direction, so that the pools of light
     // line up across bark, rocks, ground and water even when the view rotates.
@@ -34,6 +41,11 @@ float3 IslandAir(float3 c,float3 p,float d){
         float3 delta=p-_TeaLamp;
         result+=float3(1,.55,.22)*(.17+result)*2.34/(.81+dot(delta,delta));
     }
+    // Two local pools of light per island. Never tint a travelling camera.
+    float glow=PaperLight(p,_PorchA)+PaperLight(p,_PorchB);
+    float3 paper=lerp(float3(1,.49,.127),float3(.25,.79,1),night);
+    if(_IslandNumber==3)paper=float3(1,.43,.38);
+    result+=paper*(.29+result)*glow*1.6;
     // Keep the near silhouette crisp. Cooler, low fog lies between trunks,
     // with intermittent warm light through the high branches.
     float bank=(1-smoothstep(.25,4.9,local.y))*smoothstep(6,30,d);

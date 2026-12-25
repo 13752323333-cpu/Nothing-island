@@ -24,7 +24,7 @@ public static class ForestSmoke {
         var floats=new[]{"_Woods","_Dusk","_Breeze","_HasPaint","_GroveMix","_GroveCalm","_HighView","_WaterView","_IslandPresence","_IslandNumber","_MistDistance"}.ToDictionary(k=>k,k=>Shader.GetGlobalFloat(k));
         var textures=new[]{"_BarkPaint","_LeafCookie","_TrunkColor","_TrunkMask","_TrunkNormal","_OrchardCanopy","_WoodlandGaps","_ForestLitter","_ForestOcclusion"}.ToDictionary(k=>k,k=>Shader.GetGlobalTexture(k));
         var vectors=new[]{"_GroveLight","_GroveDir","_GroveFog","_GroveSky","_GroveMid","_GroveGround",
-            "_BrushNow","_BrushNear","_BrushFar","_BrushGuest","_BrushTail","_LeafLight","_Traveller","_IslandSun","_IslandMist","_IslandSky","_IslandLight","_IslandOrigin","_TeaLamp"}.ToDictionary(k=>k,k=>Shader.GetGlobalVector(k));
+            "_BrushNow","_BrushNear","_BrushFar","_BrushGuest","_BrushTail","_LeafLight","_Traveller","_IslandSun","_IslandMist","_IslandSky","_IslandLight","_IslandOrigin","_TeaLamp","_PorchA","_PorchB"}.ToDictionary(k=>k,k=>Shader.GetGlobalVector(k));
         var canopy=Shader.GetGlobalMatrix("_ToCanopy");
         var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive);
         try {
@@ -89,6 +89,10 @@ public static class ForestSmoke {
         }
         void Photo(string name,int index,Vector3 p,Vector3 eye,Vector3 aim,float face=0,int pose=0,int fov=58,bool hero=true){
             if(index>=0)p.y=world.chart.Floor(p,out _);
+            if(name.StartsWith("house")){
+                var ground=IslandContact.Surface(p,2.23f);
+                if(ground>p.y-2)p.y=ground;
+            }
             spirit.root.gameObject.SetActive(hero);
             if(hero)spirit.Put(p,face,0,pose,time,world.chart.Floor(p,out _));
             cam.fieldOfView=fov;
@@ -143,6 +147,18 @@ public static class ForestSmoke {
             if(i==4){camera=place+new Vector3(.91f,2.69f,-9.42f);storyAim=place+Vector3.up*1.64f;}
             if(i==5){camera=place+new Vector3(2.4f,2.12f,-6.14f);storyAim=place+Vector3.up*1.24f;}
             Photo("story"+i,i,at,camera,storyAim,i==1?149:33,fov:54);
+        }
+        string[] homes={"Moss keeper's hut","Binder's cottage","Wind gallery","Rain pavilion","Woodworker's lodge","Moon landing"};
+        for(int i=0;i<homes.Length;i++){
+            var home=GameObject.Find(homes[i]).transform;
+            Vector3 From(float x,float y,float z)=>home.TransformPoint(new Vector3(x,y,z));
+            bool pier=i==5;
+            var standing=From(pier?.15f:-.61f,0,pier?3.8f:i==4||i==2?-3.97f:-4.93f);
+            var viewpoint=From(i==0?-1.05f:i==1?-4.2f:pier?-.6f:i==4?-.25f:i==2?-.61f:2.3f,pier?2.32f:2.48f,pier?9.43f:i==2?-8.35f:i==4?-9.78f:-11.35f);
+            var houseAim=From(0,pier?1.76f:i==2?1.81f:i==4?1.82f:2.08f,pier?-3.47f:-1.54f);
+            Photo("house"+i,i,standing, viewpoint,houseAim,pier?180:i==0?-63:i==1?48:i==3?-50:i==2?41:38,fov:i==2?72:i==4?66:58,hero:!pier);
+            if(i==0||i==1||i==4)
+                Photo("room"+i,i,home.position,From(-.81f,1.67f,-1.76f),From(.38f,1.41f,1.01f),fov:69,hero:false);
         }
         Roots("roots-return");
         Bridge("bridge-return");

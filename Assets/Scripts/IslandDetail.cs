@@ -20,6 +20,7 @@ public sealed class IslandDetail {
     }
     public bool Track(Place a) {
         if(a.isle<0)return false;
+        if((a.n=="Sedge"||a.n=="Fern"||a.n=="Mistcap"||a.n=="Honeycap") && TrailShelters.Beneath(world.chart,a))return true;
         if(a.n=="Chimes"){GroveCarvings.Gate(a,world.trees.wood);return true;}
         bool tree=a.n=="Fir"||a.n=="Elder"||a.n=="Cherry"||a.n=="Laurel"||a.n=="Maple";
         bool special=a.n=="RootSpan"||a.n=="Cascade"||a.n=="Banks"||a.n=="Pool"||a.n=="Pads";
@@ -92,6 +93,7 @@ public sealed class IslandDetail {
         return a.n=="Sedge"||a.n=="Fern"?23:a.n=="Stone"?53:a.n=="Elder"?33:31;
     }
     public void Tick(Vector3 p,int index){
+        if(index!=Active)world.stories.shelters.Focus(index);
         verge.Tick(p,index);
         if(index!=Active){
             for(int j=visible.Count-1;j>=0;j--)Hide(j);

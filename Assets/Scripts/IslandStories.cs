@@ -6,6 +6,7 @@ using static ForestMesh;
 internal sealed class IslandStories {
     readonly Meadow world;
     readonly Material mat;
+    public readonly TrailShelters shelters;
     readonly Transform bell,clapper,doorLatch;
     readonly Light lamplight;
     readonly AudioSource knock,chime;
@@ -41,6 +42,7 @@ internal sealed class IslandStories {
         lamplight=Hollow(spots[4]);
         Understory();
         world.trees.BakeContact(world.chart,spots);
+        shelters=new TrailShelters(m);
     }
     Transform OldDoor(Vector3 at){
         var mesh=new ForestMesh(48);var timber=C(0x725642);var iron=C(0x443f38);
@@ -202,6 +204,8 @@ internal sealed class IslandStories {
         clip.SetData(samples,0);source.clip=clip;source.volume=bronze?.31f:.55f;return source;
     }
     public void Step(int isle,Vector3 p,float t,float dt){
+        if(isle>=0 && dt>0 && Input.GetKeyDown(KeyCode.E))shelters.Call(isle,p,t);
+        shelters.Step(isle,p,t,dt);
         if(isle!=last){untilKnock=.82f;untilBell=1.74f;hits=0;last=isle;}
         if(isle==0){
             knock.volume=.55f*(1-.79f*Shader.GetGlobalFloat("_GroveCalm"));
