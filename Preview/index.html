@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>空灵岛 · 风栖原</title>
+<title>空灵岛 · 萤光林</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#fffdf2;font:15px/1.6 "Microsoft YaHei UI","PingFang SC",sans-serif;user-select:none;background:#92d4e9;overflow:hidden}canvas,#overlay{position:fixed;inset:0;width:100%;height:100%;touch-action:none}#overlay{pointer-events:none}
 button{font:inherit;color:inherit;border:0;cursor:pointer;pointer-events:auto;transition:background .23s}
@@ -27,14 +27,14 @@ h1{margin:0;font-weight:400;letter-spacing:.32em;text-indent:.32em}#dialog p{fon
 </style></head>
 <body>
 <canvas id="world"></canvas><canvas id="overlay"></canvas>
-<div id="hud"><div id="mark"><svg viewBox="0 0 52 54" fill="none" stroke="#fffce9" stroke-width="1.7" stroke-linecap="round"><path d="M26 50C22 28 5 33 3 16Q24 19 26 42Q27 17 49 12Q49 30 32 35M13 37Q18 43 26 44Q35 43 40 35M14 12A18 18 0 0 1 37 10"/><path d="M26 7Q26 17 33 18Q26 20 26 28Q25 20 18 18Q25 17 26 7Z" fill="#fff3bb" stroke="none"/></svg><div><div id="name">风栖原</div><div id="sub">空 灵 岛 &nbsp; / &nbsp; KONG LING</div></div></div>
+<div id="hud"><div id="mark"><svg viewBox="0 0 52 54" fill="none" stroke="#fffce9" stroke-width="1.7" stroke-linecap="round"><path d="M26 50C22 28 5 33 3 16Q24 19 26 42Q27 17 49 12Q49 30 32 35M13 37Q18 43 26 44Q35 43 40 35M14 12A18 18 0 0 1 37 10"/><path d="M26 7Q26 17 33 18Q26 20 26 28Q25 20 18 18Q25 17 26 7Z" fill="#fff3bb" stroke="none"/></svg><div><div id="name">萤光林</div><div id="sub">空 灵 岛 &nbsp; / &nbsp; KONG LING</div></div></div>
 <div id="right"><div id="counter"><svg viewBox="0 0 30 36" fill="#ffe1a0"><path d="M14 2C6 9 3 20 15 28C25 20 24 10 14 2Z"/><path d="M2 15Q1 28 14 32Q14 23 2 15M28 15Q29 28 16 32Q16 23 28 15Z"/></svg><span id="count">0</span><small>/ 18</small></div>
 <button id="open" aria-label="菜单"><svg viewBox="0 0 24 24" width="23" stroke="currentColor" stroke-linecap="round" stroke-width="1.6"><path d="M3 6H21M3 12H21M3 18H16"/></svg></button></div>
-<div id="help"><span><b>WASD</b>移动</span><span><b>拖动</b>环视</span><span><b>空格</b>飞起</span><span><b>Shift</b>下降</span><span><b>E</b>摇铃</span><span><b>F</b>坐下</span><span><b>R</b>回岛</span></div></div>
+<div id="help"><span><b>WASD</b>贴地飞行</span><span><b>拖动</b>环视</span><span><b>空格</b>飞起</span><span><b>Shift</b>下降</span><span><b>E</b>摇铃</span><span><b>F</b>坐下</span><span><b>R</b>回岛</span></div></div>
 <div id="toast"></div>
-<div id="menu" hidden><div id="dialog"><h1>空灵岛</h1><p id="info">风栖原 · 单人漫游</p>
+<div id="menu" hidden><div id="dialog"><h1>空灵岛</h1><p id="info">萤光林 · 单人漫游</p>
 <div id="keys">按住空格上升，松开后顺风滑翔<br>跟随金色的光种，去点亮六座浮岛<br>方向键环视　滚轮缩放　H 隐藏界面<br>Tab 查看操作　Esc 返回</div>
-<button id="sound">关闭声音</button><button id="home">回到风栖原</button><button id="continue">继续漫游</button></div></div>
+<button id="sound">关闭声音</button><button id="home">回到萤光林</button><button id="continue">继续漫游</button></div></div>
 <div id="loading">风正吹过草地…</div>
 <script>
 const chart=__WORLD__;
@@ -44,7 +44,7 @@ const archive='__DATA__';
 const $=id=>document.getElementById(id),canvas=$('world'),fx=$('overlay'),ctx=fx.getContext('2d');
 const gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
 const {cos,sin,abs,hypot,max,min,PI,pow}=Math,R=PI/180,clamp=(x,a,b)=>min(b,max(a,x)),wrap=(x,m)=>(x%m+m)%m;
-const names=['风栖原','听潮屿','日晷台','落樱汀','风信坡','金穗丘'];
+const names=['萤光林','听潮屿','日晷台','落樱汀','风信坡','金穗丘'];
 let W,H,ratio;
 function resize(){W=innerWidth;H=innerHeight;ratio=min(1.7,devicePixelRatio);canvas.width=fx.width=W*ratio;canvas.height=fx.height=H*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);gl.viewport(0,0,canvas.width,canvas.height)}
 function compile(type,src){
@@ -63,30 +63,33 @@ async function init(){
  resize();addEventListener('resize',resize);
  sky=program(`out vec2 uv;
  void main(){uv=vec2(gl_VertexID==2?3.:-1.,gl_VertexID==1?3.:-1.);gl_Position=vec4(uv,1.,1.);}`,
- `in vec2 uv;out vec4 color;uniform vec3 f,r,u;uniform vec2 size;uniform float dusk;
+ `in vec2 uv;out vec4 color;uniform vec3 f,r,u;uniform vec2 size;uniform float dusk,woods;
  void main(){vec3 n=normalize(f+r*size.x*uv.x+u*size.y*uv.y);float t=clamp(n.y*1.55,0.,1.);
  vec3 c=mix(mix(vec3(.975,.966,.847),vec3(.11,.607,.892),pow(t,.57)),mix(vec3(1,.719,.554),vec3(.325,.32,.698),pow(t,.71)),dusk);
  c=mix(c,vec3(.598,.812,.955),clamp(-n.y*2.,0.,1.));
  float s=distance(n,normalize(vec3(.42,.235,1.)));
  c+=vec3(1.,.87,.495)*(.81*(1.-smoothstep(.043,.047,s))+.25*exp(-s*4.6)+.23*exp(-s*14.));
- color=vec4(c,1.);}`);
+ color=vec4(mix(c,vec3(.127,.454,.512)+t*.108,woods),1.);}`);
  world=program(`layout(location=0)in vec3 pos;layout(location=1)in vec4 ink;
  uniform vec3 f,r,u,eye,origin;uniform mat3 model;uniform vec2 size;uniform float kind,time;
  out vec3 col;out float dist;
  void main(){
  vec3 p=origin+model*pos;
  if(kind==1.)p.x+=.058*sin(time*2.4+p.x*1.2+p.z*.39);
- if(kind==2.)p.y+=.14*sin(time*4.+p.x*1.1);
+ if(kind==2.)p.x+=.12*smoothstep(4.,8.,pos.y)*sin(time+p.z);
  vec3 d=p-eye;float z=dot(d,f);dist=length(d);
  gl_Position=vec4(dot(d,r)/size.x,dot(d,u)/size.y,z*1.00032-.14,z);col=ink.rgb;}`,
- `in vec3 col;in float dist;uniform float kind,dusk;out vec4 result;
+ `in vec3 col;in float dist;uniform float kind,dusk,woods;out vec4 result;
  void main(){float fog=1.-exp(-pow(dist*.009,1.63));
  vec3 cloud=mix(vec3(1.,.955,.85),vec3(.99,.659,.654),dusk);
  vec3 mist=mix(vec3(.71,.884,.975),vec3(.827,.624,.798),dusk);
  vec3 c=col*mix(vec3(1.055,1.015,1.01),vec3(1.06,.768,.854),dusk);
  if(kind==3.)c=mix(c*vec3(.91,.95,1.08),cloud,.48);
  if(kind==4.)c+=vec3(.31,.22,.087);
- result=vec4(mix(c,mist,min(.97,fog)),1.);}`);
+ vec3 shade=col*(kind==6.?vec3(.87,1.,.95):vec3(.25,.56,.68));
+ shade=mix(shade,vec3(.14,.44,.50),1.-exp(-pow(max(0.,dist-6.)*.045,1.62)));
+ result=vec4(kind==5.?col*1.11:kind==4.?c:mix(mix(c,mist,min(.97,fog)),shade,woods),1.);
+ if(kind==7.)result=col.r>.72?vec4(1.,1.,.96,.85):vec4(.79,.9,.94,.134);}`);
  const raw=Uint8Array.from(atob(archive),c=>c.charCodeAt(0));
  let buf=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
  const dv=new DataView(buf);let off=0;function read(){off+=4;return dv.getUint32(off-4,true)}
@@ -96,12 +99,12 @@ async function init(){
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(buf,off,nv*16),gl.STATIC_DRAW);off+=nv*16;
  gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12);gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(buf,off,ni),gl.STATIC_DRAW);off+=ni*4;
- library[name]={vao,ni,kind:name.startsWith('Grass')?1:name=='Ribbon'?2:name=='Cloud'?3:name=='Seed'?4:0};
+ library[name]={vao,ni,kind:name.startsWith('Grass')?1:name=='Elder'?2:name=='Cloud'?3:name=='Seed'?4:/^(Lumen|Veil|Step|Sleeve)/.test(name)?5:/^(Honeycap|Mistcap|DewSnail|MossFrog|Bramble|RootSpan|Cascade|Pads|Pool)/.test(name)?6:0};
  }
  gl.bindVertexArray(null);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
  reset(0);refresh();requestAnimationFrame(frame);
 }
-let x,y,z,vx=0,vz=0,vy=0,face=0,yaw=0,pitch=.105,zoom=7.65,t=0,start=0,last=0,home=0,isle=0,rest=false,onGround=true,menu=false,quiet=false,mask=0,ringAt=-8,fade=0;
+let x,y,z,vx=0,vz=0,vy=0,face=0,yaw=0,pitch=.105,zoom=8.53,opening=1,resident=-1,t=0,start=0,last=0,home=0,isle=0,rest=false,onGround=true,menu=false,quiet=false,mask=0,ringAt=-8,fade=0;
 let audio,wind,keys={},drag=null;
 try{mask=(Number(localStorage.getItem('meadow-lights'))||0)&262143;quiet=localStorage.getItem('meadow-mute')=='yes'}catch{}
 function sound(){
@@ -153,27 +156,38 @@ canvas.onwheel=e=>zoom=clamp(zoom+e.deltaY*.005,3.4,13);canvas.oncontextmenu=e=>
 function floor(px,pz){
  for(let i=0;i<chart.islands.length;i++){
  const a=chart.islands[i],b=px-a.x,c=pz-a.z,d=hypot(b,c)/a.s;
- if(d<=1)return [a.y+.56*cos(b*.21+c*.09)+.43*sin(c*.32-b*.13)+.8*sin(b*.15)*sin(c*.19)-1.24*d**7,i];
+ if(d<=1){
+ let h=a.y+.56*cos(b*.21+c*.09)+.43*sin(c*.32-b*.13)+.8*sin(b*.15)*sin(c*.19)-1.24*d**7+.98*sin(b*.076)*cos(c*.127)+.76*sin(.081*c-.056*b);
+ if(i==0){
+ let v=abs(b),w=abs(c+13),m=clamp((1.28-hypot(b/7.55,w/9.2))/.56,0,1);
+ h+=(-1.34+.142*cos(b*.51)+.1*sin(c)-h)*m;
+ h+=(.44+.096*sin(b)-h)*clamp((v-4)/1.91,0,1)*clamp((3.55-w)/1.95,0,1)*clamp((10.9-v)/3,0,1);
+ if(v<8.35&&w<9.35)h=max(h,-.697);
+ if(v<=6.74&&w<1.29+.014*b*b)h=max(h,1.16+.087*cos(1.1*b)-.019*b*b);
+ }
+ return [h,i];
+ }
  }return [-100,-1];
 }
 function reset(k){
- home=isle=k;let a=chart.islands[k];x=a.x;z=a.z-(k?.43*a.s:13);y=floor(x,z)[0];
- yaw=face=vx=vz=vy=0;pitch=.105;onGround=true;rest=false;refresh();
+ home=isle=resident=k;let a=chart.islands[k];x=k?a.x:-2.43;z=a.z-(k?.43*a.s:13);y=floor(x,z)[0];
+ yaw=vx=vz=vy=0;pitch=k?.105:0;face=k?0:1.52;opening=k?0:1;onGround=true;rest=false;refresh();
 }
-let solids=chart.props.filter(a=>['Mill','Cherry','Laurel','Maple'].includes(a.n));
+let solids=chart.props.filter(a=>['Mill','Cherry','Laurel','Maple','Elder'].includes(a.n));
 function move(dt){
  const axis=(p,n)=>(keys[p]||0)-(keys[n]||0);
  yaw+=axis('ArrowRight','ArrowLeft')*dt*1.6;pitch=clamp(pitch+axis('ArrowDown','ArrowUp')*dt,-.4,1.065);
  let a=axis('KeyD','KeyA'),b=axis('KeyW','KeyS'),lift=keys.Space,sink=keys.ShiftLeft||keys.ShiftRight;
  if(a||b||lift)rest=false;
  if(lift&&onGround){onGround=false;vy=6}
- const speed=(onGround?6.1:11.4)/max(1,hypot(a,b)),dx=(a*cos(yaw)+b*sin(yaw))*speed,dz=(b*cos(yaw)-a*sin(yaw))*speed;
+ if(a||b||lift||yaw||pitch||rest||drag||opening<1)opening=max(0,opening-dt);
+ const speed=(onGround?6.1:11.4+10.6*clamp((y-floor(x,z)[0]-4)/10,0,1))/max(1,hypot(a,b)),dx=(a*cos(yaw)+b*sin(yaw))*speed,dz=(b*cos(yaw)-a*sin(yaw))*speed;
  let m=min(1,dt*(onGround?29:17)/max(.001,hypot(dx-vx,dz-vz)));
  vx+=(dx-vx)*m;vz+=(dz-vz)*m;x+=dt*vx;z+=dt*vz;
  if(a||b)face+=(wrap(Math.atan2(dx,dz)-face+PI,2*PI)-PI)*(1-Math.exp(-dt*12));
  for(let o of solids){
- const mill=o.n=='Mill',d=hypot(x-o.x,z-o.z),r=(mill?2.42:.43)*o.s+.31;
- if(d>0&&d<r&&y<o.y+(mill?9:2.6)*o.s){x+=(x-o.x)*(r-d)/d;z+=(z-o.z)*(r-d)/d}
+ const mill=o.n=='Mill',d=hypot(x-o.x,z-o.z),r=(o.n=="Elder"?.96:mill?2.42:.43)*o.s+.31;
+ if(d>0&&d<r&&y<o.y+(o.n=="Elder"?8:mill?9:2.6)*o.s){x+=(x-o.x)*(r-d)/d;z+=(z-o.z)*(r-d)/d}
  }
  let [g,k]=floor(x,z);if(k!=isle){isle=k;refresh()}
  if(k<0)onGround=false;
@@ -182,7 +196,8 @@ function move(dt){
  y=min(39,y+dt*vy);if(y<=g&&!lift){onGround=true;vy=0}y=max(y,g);
  }
  if(onGround){y=g;if(home!=k&&k>=0){home=k;say(names[k]);ring()}}
- if(y< -12||abs(x)>124||abs(z)>135){reset(home);say('风送你回到了'+names[home])}
+ if(onGround)resident=k;else if(k!=resident||y-g>16)resident=-1;
+ if(y< -12||abs(x)>360||abs(z)>397){reset(home);say('风送你回到了'+names[home])}
  chart.seeds.forEach((p,i)=>{
  if(!(mask&1<<i)&&hypot(x-p.x,y+1-p.y,z-p.z)<1.63){
  mask|=1<<i;refresh();ring();say(mask==262143?'风已吹遍六座岛，慢慢回家吧':'拾到一颗光种   ·   '+$('count').textContent+' / 18');
@@ -193,11 +208,11 @@ function move(dt){
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],plus=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],mul=(a,b)=>[a[0]*b,a[1]*b,a[2]*b];
 let f,r,u,eye,tw,th;
 function camera(){
- const focus=[x,y+(rest?1.12:1.88),z];let dist=zoom+(onGround?0:1.47);
+ const focus=[x*(1-opening),(y+(rest?.98:1.54))*(1-opening)+2.79*opening,z];let dist=zoom+(onGround?0:1.47);
  function basis(){f=[sin(yaw)*cos(pitch),-sin(pitch),cos(yaw)*cos(pitch)];r=[cos(yaw),0,-sin(yaw)];u=[sin(yaw)*sin(pitch),cos(pitch),cos(yaw)*sin(pitch)]}
  basis();
  for(let o of solids){
- let a=plus([o.x,o.y+(o.n=='Mill'?4.1:4.35)*o.s,o.z],focus,-1),w=-dot(a,f),d=(3*o.s)**2-dot(a,a)+w*w;
+ let elder=o.n=='Elder',a=plus([o.x,elder?clamp(focus[1],o.y,o.y+7*o.s):o.y+(o.n=='Mill'?4.1:4.35)*o.s,o.z],focus,-1),w=-dot(a,f),d=((elder?1.18:3)*o.s)**2-dot(a,a)+w*w;
  if(w>1&&d>0)dist=min(dist,max(2.5,w-Math.sqrt(d)));
  }
  eye=plus(focus,f,-dist);
@@ -219,21 +234,62 @@ function draw(n,px,py,pz,angle=0,s=1,h=s,ax=0,az=0){
  gl.bindVertexArray(mesh.vao);gl.drawElements(gl.TRIANGLES,mesh.ni,gl.UNSIGNED_INT,0);
 }
 function avatar(){
- let air=!onGround,walk=min(1,hypot(vx,vz)/5),phase=t*11,tilt=air?.24:rest?-.126:.095*walk;
- let by=y+(rest?-.21:air?0:.015*sin(t*2)+.083*walk*abs(sin(phase)));
- function part(n,a,b,c,ax=0,az=0,rot=0){
- let dz=b*sin(tilt)+c*cos(tilt);
- draw(n,x+a*cos(face)+dz*sin(face),by+b*cos(tilt)-c*sin(tilt),z-a*sin(face)+dz*cos(face),face+rot,1,1,tilt+ax,az);
+ const air=!onGround,hello=!rest&&!air&&(opening>.35||t-ringAt<1);
+ const eased=q=>{q=clamp(q,0,1);return q*q*(3-2*q)};
+ const mix=(a,b,k)=>a+(b-a)*k;
+ const ground=floor(x,z)[0],speed=hypot(vx,vz);
+ const drift=eased(speed/6.1),fly=eased((speed-2)/8),lift=air?eased((y-ground)/.72):0;
+ const bend=rest?-5:mix(-1-14*drift,-9-37*fly,lift),breath=sin(PI*t),beat=sin(3*PI*t);
+ const rx=a=>{let c=cos(a*R),s=sin(a*R);return [1,0,0,0,c,-s,0,s,c]};
+ const ry=a=>{let c=cos(a*R),s=sin(a*R);return [c,0,-s,0,1,0,s,0,c]};
+ const rz=a=>{let c=cos(a*R),s=sin(a*R);return [c,s,0,-s,c,0,0,0,1]};
+ const transform=(m,v)=>[0,1,2].map(i=>v[0]*m[i]+v[1]*m[i+3]+v[2]*m[i+6]);
+ const product=(a,b)=>[0,3,6].flatMap(i=>transform(a,b.slice(i,i+3)));
+ const bones=[];
+ function bone(n,parent,q,rot=rx(0)){
+    const pos=plus(parent.pos,transform(parent.matrix,q)),matrix=product(parent.matrix,rot);
+    const b={n,pos,matrix};bones.push(b);return b;
  }
- part('Hare',0,0,0);
- for(let i of [-1,1]){
- let side=i==1?'R':'L',w=i*walk*sin(phase);
- part('Boot'+side,i*.164,.35,0,air?.61:rest?-1.38:.75*w);
- part('Arm'+side,i*.327,.787,0,-.63*w,i*(air?2.13:.15));
- part('Ear'+side,i*.178,1.51,0,(air?-.73:-.12)-walk*.17+.086*sin(3*t+i),i*.07);
+ const hip=[0,119,-2],root={pos:[0,0,0],matrix:ry(face/R)};
+ const body=bone('Lumen',root,plus(hip,transform(rx(bend),hip),-1),rx(bend));
+ bone('BreezeHead',body,[0,215,5],rx(rest?1:hello?6-bend:mix(2.5-bend+1.25*breath,7+34*fly,lift)));
+ bone(rest?'Folded':'Petals',body,[0,145,0]);
+ let low=Infinity;
+ for(let s of [-1,1]){
+    const k=s==1?'R':'L',near=s==1;
+    // Low and high flight use the same pose on both sides, even while waving.
+    const [hipAngle,knee,ankle]=rest?[near?138:134,near?-90:-86,-43]:
+      [mix(1-3*drift,-5*fly,lift),mix(-5-3*drift,-8+3*fly,lift),mix(-19-6*drift,-22-20*fly,lift)];
+    const [shoulder,elbow,palm,spread]=rest?[11,96,-53,5]:
+      hello?[near?-45:99+breath,near?6:14,7,14]:
+      [mix(-9-24*drift+1.75*breath,-25+11*fly,lift),mix(9-4*drift,10,lift),-3,mix(16+9*drift,20,lift)];
+    const rake=rest?4:mix(3-bend,12+37*fly,lift);
+    const flap=rest?28+breath:mix(44+8*drift+(20+6*drift)*beat,69-31*fly+(35-19*fly)*beat,lift);
+    let thigh=bone('Step'+k,body,[s*10,119,-2],rx(hipAngle));
+    let calf=bone('Calf'+k,thigh,[0,-53,3],rx(knee));
+    let foot=bone('Bare'+k,calf,[0,-54,-3],rx(ankle));
+    let arm=bone('Sleeve'+k,body,[20*s,188,1],product(rz(s*spread),rx(shoulder)));
+    let fore=bone('Elbow'+k,arm,[3*s,-39,-1],rx(elbow));
+    bone('Palm'+k,fore,[s,-39,1],rx(palm));
+    bone('Veil'+k,body,[s*11,186,-12],product(rx(rake),ry(-s*flap)));
+    if(lift<1)for(let pt of [[0,-12,-6],[0,-11,29]]){
+        const q=plus(foot.pos,transform(foot.matrix,pt));
+        const slope=rest?0:floor(x+.006*q[0],z+.006*q[2])[0]-ground;
+        low=min(low,.006*q[1]-(abs(slope)<.18?slope:0));
+    }
  }
- part('Ribbon',.32,.93,-.313,air?.1:-.54+.38*walk,0,.14*sin(4*t));
- if(air)part('Kite',0,2.36,0,-.454);
+ const hover=rest?0:.036+.01*breath;
+ const offset=mix(lift>=1?0:hover-low,.06+.041*sin(t*4),lift);
+ for(let transparent of [false,true]){
+    if(transparent){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
+    for(let b of bones){
+      if(b.n.startsWith('Veil')!=transparent)continue;
+      const mesh=library[b.n],pos=plus([x,y+offset,z],b.pos,.006);
+      gl.uniform3fv(world.origin,pos);gl.uniform1f(world.kind,transparent?7:5);
+      gl.uniformMatrix3fv(world.model,false,b.matrix);gl.bindVertexArray(mesh.vao);gl.drawElements(gl.TRIANGLES,mesh.ni,gl.UNSIGNED_INT,0);
+    }
+    if(transparent){gl.depthMask(true);gl.disable(gl.BLEND)}
+ }
 }
 function frame(ms){
  let dt=min(.058,(ms-last)*.001);last=ms;t+=dt;
@@ -241,13 +297,18 @@ function frame(ms){
  camera();
  function use(p){
  gl.useProgram(p.prog);gl.uniform3fv(p.f,f);gl.uniform3fv(p.r,r);gl.uniform3fv(p.u,u);gl.uniform2f(p.size,tw,th);
- gl.uniform1f(p.dusk,.5-.5*cos(t*.021));
+ gl.uniform1f(p.dusk,.5-.5*cos(t*.021));gl.uniform1f(p.woods,resident==0||resident==1?clamp((14-y+chart.islands[resident].y)/11,0,1):0);
  }
  gl.clear(gl.DEPTH_BUFFER_BIT);gl.bindVertexArray(null);use(sky);gl.drawArrays(gl.TRIANGLES,0,3);
  use(world);gl.uniform3fv(world.eye,eye);gl.uniform1f(world.time,t);
  for(const a of chart.props){
+ const tree=/^(Elder|Laurel|Maple|Cherry)$/.test(a.n);
+ const detail=tree||/^(Sedge|Fern|Honeycap|Mistcap|Stone|Grass|Pads|Cascade|RootSpan|Banks|Pool)/.test(a.n);
+ const far=a.isle>=0&&detail&&(a.isle!=resident||(!/^(Grass|RootSpan|Banks|Cascade|Pool|Pads)/.test(a.n)&&hypot(a.x-x,a.z-z)>34));
+ if(far&&!tree)continue;
  const px=a.x+(a.n=='Cloud'?5*sin(.031*t+a.z):0);
  if((px-eye[0])*f[0]+(a.y-eye[1])*f[1]+(a.z-eye[2])*f[2]< -38)continue;
+ if(far){draw("Thicket",px,a.y,a.z,a.r*R,a.s*(a.n=="Elder"?1:.55));continue}
  draw(a.n,px,a.y,a.z,a.r*R,a.s,a.h,0,a.n=='Sails'?t*.227:0);
  }
  ctx.clearRect(0,0,W,H);
@@ -271,6 +332,18 @@ function frame(ms){
  }
  for(let i=0;i<90;i++){
  draw('Petal',wrap(37.21*i+t*1.05-x,26)-13+x,wrap(17.21*i-.72*t-y,12)-3+y,wrap(53.77*i-z+.6*sin(t+i),26)-13+z,t+i,1,1,.77*i,.91*t);
+ }
+ if(resident>=0){
+ let island=chart.islands[resident];
+ for(const [n,j] of [["MossFrog",0],["DewSnail",1],["Bramble",2]]){
+ let xx=island.x+[-4.6,-5.44,3.55][j]+.52*sin(t*.48+j),zz=island.z+(resident?1:-13)+.31*cos(t*.59+j);
+ draw(n,xx,floor(xx,zz)[0],zz,2+sin(t*.37+j),.75);
+ }
+ for(let j=0;j<130;j++){
+ let xx=island.x+sin(j*12.43)*11,zz=island.z+(resident?1:-13)+cos(j*8.04)*7;
+ let q=project([xx,floor(xx,zz)[0]+.15+(j%2)*(1.61+1.3*sin(t+j)),zz]);
+ if(q&&q[2]>9&&q[2]<260){let [a,b,s]=q;ctx.fillStyle='#ffe597';ctx.beginPath();ctx.arc(a,b,s*.023,0,PI*2);ctx.fill()}
+ }
  }
  avatar();
  const q=project([x,floor(x,z)[0]+.054,z]);

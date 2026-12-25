@@ -1,0 +1,228 @@
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+// One instanced bark material, three meshes per family. All shape choices
+// are baked offline. Switching detail levels never generates a tree.
+internal sealed class OldElder {
+    const string Dir="OldElder/";
+    readonly Mesh[,] trees;
+    readonly Vector3[][] hulls;
+    readonly int[][] faces;
+    readonly Texture2D terrain;
+    readonly Dictionary<Place,Profile> profiles=new Dictionary<Place,Profile>();
+    readonly MaterialPropertyBlock props=new MaterialPropertyBlock();
+    static readonly int Form=Shader.PropertyToID("_Form"), Seed=Shader.PropertyToID("_Seed");
+    public readonly Material bark,ground;
+    public readonly Place reference;
+    readonly Material[] surfaces=new Material[5];
+    public static int Kind(string name){
+        if(name.StartsWith("Grass"))return 14;
+        switch(name){
+            case "Banks":case "Stone":return 15;
+            case "Sedge":case "Fern":case "Pads":return 16;
+            case "RootSpan":return 17;
+            case "Mistcap":case "Honeycap":return 18;
+            default:return -1;
+        }
+    }
+    public Material Surface(int kind)=>surfaces[kind-14];
+    struct Profile {
+        public int family;
+        public Vector4 form,seed;
+    }
+    public bool Owns(Place a)=>profiles.ContainsKey(a);
+    public OldElder(Chart chart,Material field){
+        ground=new Material(field){name="Grove | fern floor"};
+        ground.EnableKeyword("GROVE_STUDY");
+        bark=new Material(Resources.Load<Shader>(Dir+"OldElder")){name="Grove | bark and understory",enableInstancing=true};
+        Texture2D Texture(string key)=>Resources.Load<Texture2D>(Dir+key);
+        bark.SetTexture("_BarkColor",Texture("BarkColor"));
+        bark.SetTexture("_BarkNormal",Texture("BarkNormal"));
+        bark.SetTexture("_BarkMask",Texture("BarkMask"));
+        bark.SetTexture("_Canopy",Texture("Canopy"));
+        ground.SetTexture("_BarkMask",Texture("BarkMask"));
+        var locations=new Dictionary<Vector2Int,Place>();
+        foreach(var a in chart.props)if(a.isle==0&&a.n=="Elder")locations.Add(Key(a.x,a.z),a);
+        var packed=Resources.Load<TextAsset>(Dir+"Grove");
+        using(var zip=new GZipStream(new MemoryStream(packed.bytes),CompressionMode.Decompress))
+        using(var r=new BinaryReader(new BufferedStream(zip,65536))){
+            if(r.ReadUInt32()!=0x33565247)throw new InvalidDataException("Unexpected grove header");
+            int count=r.ReadInt32(),n=r.ReadInt32(),heightSize=r.ReadInt32(),aoSize=r.ReadInt32();
+            if(count!=9||heightSize!=1024||aoSize!=2048)throw new InvalidDataException("Invalid grove package");
+            trees=new Mesh[count,3];hulls=new Vector3[count][];faces=new int[count][];
+            using(var src=new BinaryReader(new MemoryStream(Resources.Load<TextAsset>(Dir+"Elder").bytes))){
+                if(src.ReadUInt32()!=0x32444c45)throw new InvalidDataException("Unexpected path elder header");
+                trees[0,0]=ReadTree(src,0,0);
+            }
+            for(int j=0;j<count;j++)for(int k=j==0?1:0;k<3;k++)trees[j,k]=ReadTree(r,j,k);
+            for(int i=0;i<n;i++){
+                var position=Key(r.ReadSingle(),r.ReadSingle());
+                var record=new Profile{family=r.ReadInt32(),form=Vector(r),seed=Vector(r)};
+                if(locations.TryGetValue(position,out var a)){
+                    profiles.Add(a,record);
+                    if(record.family==0)reference=a;
+                }
+            }
+            if(profiles.Count!=locations.Count)Debug.LogWarning("New tree locations require a fresh Blender/grove.py bake.");
+            terrain=Grid(r,heightSize,TextureFormat.RHalf,2);
+            bark.SetTexture("_Terrain",terrain);
+            ground.SetTexture("_RootContact",Grid(r,aoSize,TextureFormat.R8,1));
+            ground.SetTexture("_BarkColor",Texture("BarkColor"));
+            for(int k=0;k<5;k++){
+                var surface=new Material(ground){name="Grove | surface "+(14+k),enableInstancing=true};
+                surface.SetFloat("_Kind",14+k);
+                surface.SetTexture("_BarkColor",Texture("BarkColor"));
+                surface.SetTexture("_BarkMask",Texture("BarkMask"));
+                surfaces[k]=surface;
+            }
+        }
+    }
+    static Vector4 Vector(BinaryReader r)=>new Vector4(r.ReadSingle(),r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
+    static Vector2Int Key(float x,float z)=>new Vector2Int(Mathf.RoundToInt(x*100),Mathf.RoundToInt(z*100));
+    static Texture2D Grid(BinaryReader r,int size,TextureFormat format,int bytes){
+        var tex=new Texture2D(size,size,format,bytes==1,true){name=bytes==1?"Grove | root contact":"Grove | ground elevation",
+            wrapMode=TextureWrapMode.Clamp,filterMode=bytes==1?FilterMode.Trilinear:FilterMode.Bilinear};
+        tex.SetPixelData(r.ReadBytes(size*size*bytes),0);tex.Apply(bytes==1,bytes==1);
+        return tex;
+    }
+    Mesh ReadTree(BinaryReader r,int family,int lod){
+        int n=r.ReadInt32(),m=r.ReadInt32();
+        if(family==0&&lod==0)r.ReadInt32(); // legacy footprint dimension
+        if(n<=0||n>=65536||m<=0||m>45000||m%3!=0)throw new InvalidDataException("Invalid elder mesh or triangle budget");
+        var mesh=new Mesh{name="Grove elder "+family+" L"+lod};
+        mesh.SetVertexBufferParams(n,
+            new VertexAttributeDescriptor(VertexAttribute.Position,VertexAttributeFormat.Float32,3,0),
+            new VertexAttributeDescriptor(VertexAttribute.Normal,VertexAttributeFormat.Float32,3,0),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2,0),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord1,VertexAttributeFormat.Float32,2,0),
+            new VertexAttributeDescriptor(VertexAttribute.Color,VertexAttributeFormat.UNorm8,4,1));
+        var raw=r.ReadBytes(n*44);
+        var vertex=new byte[n*40];var tint=new byte[n*4];
+        for(int i=0;i<n;i++){
+            System.Buffer.BlockCopy(raw,i*44,vertex,i*40,40);
+            System.Buffer.BlockCopy(raw,i*44+40,tint,i*4,4);
+        }
+        mesh.SetVertexBufferData(vertex,0,0,vertex.Length,0);
+        mesh.SetVertexBufferData(tint,0,0,tint.Length,1);
+        var idx=new ushort[m];
+        System.Buffer.BlockCopy(r.ReadBytes(m*2),0,idx,0,m*2);
+        mesh.SetIndices(idx,MeshTopology.Triangles,0,true);
+        if(lod==(family==0?0:1)){
+            // Compact the trunk, roots and supporting limbs. Ignore undergrowth
+            // and overhanging leaves, which should never become invisible walls.
+            var pos=mesh.vertices;var normals=mesh.normals;
+            var keep=new List<Vector3>();var solid=new List<int>();var map=new int[n];
+            int Map(int i){
+                if(map[i]==0){keep.Add(pos[i]);map[i]=keep.Count;}
+                return map[i]-1;
+            }
+            for(int k=0;k<m;k+=3){
+                int a=idx[k],b=idx[k+1],c=idx[k+2];
+                if(tint[4*a+3]!=0)continue;
+                var normal=Vector3.Cross(pos[b]-pos[a],pos[c]-pos[a]);
+                if(Vector3.Dot(normal,normals[a]+normals[b]+normals[c])<0){int tmp=b;b=c;c=tmp;}
+                solid.Add(Map(a));solid.Add(Map(b));solid.Add(Map(c));
+            }
+            hulls[family]=keep.ToArray();faces[family]=solid.ToArray();
+        }
+        mesh.RecalculateTangents();
+        // Include the animated tips, per-instance lean and terrain drape in culling.
+        var bounds=mesh.bounds;bounds.Expand(new Vector3(5.4f,4.4f,5.4f));mesh.bounds=bounds;
+        mesh.UploadMeshData(true);
+        return mesh;
+    }
+    // Retain the grass placement, flower stems and petals. Replace the flat,
+    // parallel triangles with bent blades oriented around their original bases.
+    public static Vector2[] SoftenGrass(ref Vector3[] points,ref Color32[] colors,ref int[] ids){
+        int blades=0;
+        for(int k=0;k<ids.Length;k+=3)
+            if(Blade(points[ids[k]],points[ids[k+1]],points[ids[k+2]]))blades++;
+        var v=new Vector3[points.Length+2*blades];var col=new Color32[v.Length];
+        var indices=new int[ids.Length+6*blades];
+        System.Array.Copy(points,v,points.Length);System.Array.Copy(colors,col,colors.Length);
+        var flex=new Vector2[v.Length];
+        for(int j=0;j<points.Length;j++)flex[j]=new Vector2(1,.29f);
+        int next=points.Length,at=0;
+        for(int k=0;k<ids.Length;k+=3){
+            int i=ids[k],j=ids[k+1],l=ids[k+2];
+            Vector3 a=points[i],b=points[j],c=points[l];
+            if(!Blade(a,b,c)){
+                if(Mathf.Abs(a.y-b.y)<.0001f&&Mathf.Abs(a.z-b.z)<.0001f&&c.y-a.y>.06f)flex[i]=flex[j]=Vector2.zero;
+                indices[at++]=i;indices[at++]=j;indices[at++]=l;continue;
+            }
+            float theta=2.39996f*(k/3);
+            var f=new Vector3(Mathf.Sin(theta),0,Mathf.Cos(theta));
+            float scale=c.y-a.y;
+            var r=new Vector3(f.z,0,-f.x)*(.021f+.075f*scale);
+            var p=(a+b)*.5f;
+            var mid=p+(Vector3.up*.65f+f*.224f)*scale;
+            v[i]=p-r*.48f;v[j]=p+r*.48f;
+            v[next]=mid-r;v[next+1]=mid+r;
+            v[l]=p+(Vector3.up*.93f+f*.77f)*scale;
+            flex[i]=flex[j]=Vector2.zero;
+            flex[next]=flex[next+1]=new Vector2(.44f,scale*.71f);
+            flex[l]=new Vector2(1,scale*.79f);
+            Color hue=colors[i];
+            col[i]=col[j]=hue*.44f;col[next]=col[next+1]=hue*.94f;col[l]=hue*1.29f;
+            indices[at++]=i;indices[at++]=j;indices[at++]=next;
+            indices[at++]=next;indices[at++]=j;indices[at++]=next+1;
+            indices[at++]=next;indices[at++]=next+1;indices[at++]=l;next+=2;
+        }
+        points=v;colors=col;ids=indices;return flex;
+    }
+    static bool Blade(Vector3 a,Vector3 b,Vector3 c)=>Mathf.Abs(a.y-b.y)<.00001f&&
+        Mathf.Abs(a.z-b.z)<.00001f&&Mathf.Abs(Mathf.Abs(a.x-b.x)-.086f)<.001f&&c.y>a.y;
+    // Same equations as GrovePosition in the vertex shader. Cook once at
+    // scene load: no collider replacement on a distance or island change.
+    public Mesh Solid(Place a){
+        if(!profiles.TryGetValue(a,out var data))return null;
+        Vector4 seed=data.seed,form=data.form;
+        var pts=(Vector3[])hulls[data.family].Clone();
+        var yaw=Quaternion.Euler(0,a.r,0);
+        float Ramp(float x,float low,float high)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(low,high,x));
+        if(seed.w>0)for(int i=0;i<pts.Length;i++){
+            var q=pts[i];float h=q.y;
+            float angle=Mathf.Atan2(q.z,q.x+.000001f);
+            float radial=1+seed.z*Mathf.Sin(angle*3+seed.x)*(1-Ramp(h,.5f,2.45f));
+            float lean=.97f*Ramp(h,1.27f,7.7f)+.216f*Mathf.Sin(h*1.45f+seed.x)*Ramp(h,.86f,3.4f);
+            q.x=q.x*form.x*radial+form.z*lean;
+            q.z=q.z*form.y*radial+form.w*lean;
+            if(h<2.42f){
+                var p=a.P+yaw*(q*a.s);
+                float delta=terrain.GetPixelBilinear(p.x/160+.5f,p.z/160+.5f).r-a.y;
+                q.y+=delta*(1-Ramp(h,.72f,2.42f))/a.h;
+            }
+            pts[i]=q;
+        }
+        return new Mesh{name="Grove solid",vertices=pts,triangles=faces[data.family]};
+    }
+    public void FinishBake(){
+        terrain.Apply(false,true);
+        System.Array.Clear(hulls,0,hulls.Length);System.Array.Clear(faces,0,faces.Length);
+    }
+    public void Bind(Transform o,Place a,int level){
+        var shape=profiles[a];
+        var renderer=o.GetComponent<MeshRenderer>();
+        o.GetComponent<MeshFilter>().sharedMesh=trees[shape.family,level];
+        renderer.sharedMaterial=bark;
+        props.SetVector(Form,shape.form);props.SetVector(Seed,shape.seed);
+        renderer.SetPropertyBlock(props);
+        renderer.receiveShadows=level<2;
+        renderer.shadowCastingMode=level<2?ShadowCastingMode.TwoSided:ShadowCastingMode.Off;
+    }
+    public void Detail(Transform o,Place a,float distanceSq){
+        var data=profiles[a];var mf=o.GetComponent<MeshFilter>();
+        var high=trees[data.family,0];
+        float r=Mathf.Clamp(13.6f*a.s,12,18)+(mf.sharedMesh==high?2.4f:0);
+        var target=distanceSq<r*r?high:trees[data.family,1];
+        if(mf.sharedMesh!=target)mf.sharedMesh=target;
+    }
+#if UNITY_EDITOR
+    internal bool Matches(Place p,Mesh mesh,int level){
+        return profiles.TryGetValue(p,out var shape) && mesh==trees[shape.family,level];
+    }
+#endif
+}

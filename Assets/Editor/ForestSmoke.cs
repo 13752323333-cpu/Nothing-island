@@ -1,0 +1,130 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+// Render the lighting, colour study and player checks together, without moving
+// a live character, changing saves or watching for files in a second project.
+public static class ForestSmoke {
+    [MenuItem("Kongling/Check Forest",true)]
+    static bool Ready() => !EditorApplication.isPlayingOrWillChangePlaymode &&
+        !EditorApplication.isCompiling && SceneManager.GetActiveScene().path=="Assets/Scenes/Meadow.unity";
+
+    [MenuItem("Kongling/Check Forest")]
+    public static void Check(){
+        if(!Ready())throw new InvalidOperationException("Open Meadow in Edit mode first.");
+        var path=Path.GetFullPath("Build/Photos/Forest-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
+        Directory.CreateDirectory(path);
+        var original=SceneManager.GetActiveScene();
+        var asyncShaders=ShaderUtil.allowAsyncCompilation;
+        var previousTarget=RenderTexture.active;
+        var floats=new[]{"_Woods","_Dusk","_Breeze","_HasPaint","_GroveMix"}.ToDictionary(k=>k,k=>Shader.GetGlobalFloat(k));
+        var textures=new[]{"_BarkPaint","_LeafCookie"}.ToDictionary(k=>k,k=>Shader.GetGlobalTexture(k));
+        var vectors=new[]{"_GroveLight","_GroveDir","_GroveFog","_GroveSky","_GroveMid","_GroveGround",
+            "_CapPos","_FlyPos","_CapLight","_FlyLight","_LeafLight"}.ToDictionary(k=>k,k=>Shader.GetGlobalVector(k));
+        var canopy=Shader.GetGlobalMatrix("_ToCanopy");
+        var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive);
+        try {
+            SceneManager.SetActiveScene(scene);
+            ShaderUtil.allowAsyncCompilation=false;
+            Render(path);
+            Debug.Log("Kongling forest check passed. "+path);
+        } finally {
+            ShaderUtil.allowAsyncCompilation=asyncShaders;
+            RenderTexture.active=previousTarget;
+            // Release the transient camera's settings before switching scenes.
+            foreach(var root in scene.GetRootGameObjects())
+                if(root.TryGetComponent<GroveLighting>(out var lighting))lighting.enabled=false;
+            SceneManager.SetActiveScene(original);
+            EditorSceneManager.CloseScene(scene,true);
+            foreach(var kv in floats)Shader.SetGlobalFloat(kv.Key,kv.Value);
+            foreach(var kv in textures)Shader.SetGlobalTexture(kv.Key,kv.Value);
+            foreach(var kv in vectors)Shader.SetGlobalVector(kv.Key,kv.Value);
+            Shader.SetGlobalMatrix("_ToCanopy",canopy);
+            EditorUtility.UnloadUnusedAssetsImmediate();
+        }
+    }
+
+    static void Render(string path){
+        var cam=new GameObject("Forest check").AddComponent<Camera>();
+        cam.enabled=false;
+        cam.clearFlags=CameraClearFlags.Skybox;
+        cam.nearClipPlane=.066f;cam.farClipPlane=770;
+        var world=new Meadow();
+        var spirit=new Spirit(world);
+        var tree=world.ReferenceTree;
+        if(tree==null)
+            throw new InvalidOperationException("Incomplete grove coverage");
+        var o=tree.P;
+        var ambient=RenderSettings.ambientMode;
+        var distance=QualitySettings.shadowDistance;
+        var hdr=cam.allowHDR;
+        var sun=RenderSettings.sun;
+        var fog=RenderSettings.fog;
+        const float time=4;
+        void CheckLighting(bool inGrove){
+            var component=cam.GetComponent<GroveLighting>();
+            if(inGrove){
+                if(!component || !component.enabled || Shader.GetGlobalFloat("_GroveMix")<=0 ||
+                   !cam.allowHDR || !RenderSettings.sun || RenderSettings.sun.shadows!=LightShadows.Soft)
+                    throw new InvalidOperationException("Missing grove lighting");
+            }else if((component && component.enabled) || Shader.GetGlobalFloat("_GroveMix")!=0 ||
+                     QualitySettings.shadowDistance!=distance || RenderSettings.ambientMode!=ambient ||
+                     RenderSettings.sun!=sun || cam.allowHDR!=hdr || RenderSettings.fog!=fog)
+                throw new InvalidOperationException("Forest settings leaked outside the grove");
+        }
+        void Photo(string name,int index,Vector3 p,Vector3 eye,Vector3 aim,float face=0,int pose=0,int fov=58,bool hero=true){
+            if(index>=0)p.y=world.chart.Floor(p,out _);
+            spirit.root.gameObject.SetActive(hero);
+            if(hero)spirit.Put(p,face,0,pose,time,world.chart.Floor(p,out _));
+            cam.fieldOfView=fov;
+            cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
+            world.Step(time,cam.transform,p,0,index);
+            world.CheckDetail(index,p);
+            CheckLighting(index==0);
+            const int w=1600,h=900;
+            var rt=RenderTexture.GetTemporary(w,h,24,RenderTextureFormat.ARGBHalf,RenderTextureReadWrite.Linear,4);
+            var prev=RenderTexture.active;
+            var tex=new Texture2D(w,h,TextureFormat.RGB24,false,true);
+            try {
+                cam.targetTexture=rt;
+                cam.Render();cam.Render();
+                RenderTexture.active=rt;
+                tex.ReadPixels(new Rect(0,0,w,h),0,0);tex.Apply();
+                File.WriteAllBytes(Path.Combine(path,name+".png"),tex.EncodeToPNG());
+            } finally {
+                cam.targetTexture=null;
+                RenderTexture.active=prev;
+                RenderTexture.ReleaseTemporary(rt);
+                UnityEngine.Object.DestroyImmediate(tex);
+            }
+        }
+        var start=new Vector3(-2.43f,0,-13);
+        void Bridge(string name)=>Photo(name,0,start,new Vector3(0,2.79f,-21.53f),new Vector3(0,2.79f,-13),87,3);
+        void Roots(string name)=>Photo(name,0,o,o+new Vector3(4.3f,2.54f,-5.7f),o+new Vector3(.86f,1.31f,-.45f),fov:50,hero:false);
+        Bridge("bridge");
+        Photo("face",0,start,new Vector3(-2.43f,2.46f,-16.4f),new Vector3(-2.43f,2.16f,-13),155);
+        Photo("path",0,new Vector3(0,0,9),new Vector3(0,3.6f,1.65f),new Vector3(0,1.62f,9));
+        var clearing=new Vector3(0,0,9);
+        var pivot=clearing+Vector3.up*(world.chart.Floor(clearing,out _)+1.54f);
+        Photo("side-near",0,clearing,pivot-Vector3.right*3.4f,pivot);
+        Photo("side-far",0,clearing,pivot-Vector3.right*13f,pivot);
+        Photo("reverse",0,clearing,pivot+Vector3.forward*7f,pivot);
+        Roots("roots");
+        Photo("bark",0,o,o+new Vector3(-.73f,2.18f,-6.29f),o+new Vector3(.58f,1.37f,-.56f),fov:49,hero:false);
+        Photo("clearing",0,o,o+new Vector3(5.78f,3.34f,-5.05f),o+new Vector3(1.07f,1.43f,-.52f),fov:52,hero:false);
+        for(int i=1;i<world.chart.islands.Length;i++){
+            var island=world.chart.islands[i].P;
+            Photo("isle"+i,i,island+Vector3.back*13,island+new Vector3(0,3.2f,-20),island+new Vector3(0,1,-13));
+        }
+        Roots("roots-return");
+        Bridge("bridge-return");
+        Photo("flight",-1,new Vector3(0,26,-13),new Vector3(0,30,-20),new Vector3(0,25,-13),pose:1);
+        foreach(var shader in Resources.LoadAll<Shader>(""))
+            if(ShaderUtil.ShaderHasError(shader))
+                throw new InvalidOperationException("Shader error in "+shader.name);
+    }
+}

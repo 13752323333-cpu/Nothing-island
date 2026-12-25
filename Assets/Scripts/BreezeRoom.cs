@@ -12,7 +12,7 @@ public sealed class BreezeRoom : IDisposable
         public byte mode,call;
     }
     public const int Port=42186;
-    const int Protocol=0x32444c4b;
+    const int Protocol=0x33444c4b;
     UdpClient socket;
     IPEndPoint partner;
     double nextSend,lastSeen;
@@ -57,9 +57,9 @@ public sealed class BreezeRoom : IDisposable
                     if(Paired && (other!=id||s<=received))continue;
                     var p=new Pose{x=r.ReadSingle(),y=r.ReadSingle(),z=r.ReadSingle(),yaw=r.ReadSingle(),
                         speed=r.ReadSingle(),time=r.ReadSingle(),seeds=r.ReadInt32(),mode=r.ReadByte(),call=r.ReadByte()};
-                    if(!(Math.Abs(p.x)<=150 && Math.Abs(p.z)<=150 && Math.Abs(p.y)<=60 &&
+                    if(!(Math.Abs(p.x)<=361 && Math.Abs(p.z)<=398 && Math.Abs(p.y)<=60 &&
                         Math.Abs(p.yaw)<10000 && p.speed>=0 && p.speed<35 && p.time>=0 && p.time<10000000
-                        && p.mode<3 && p.seeds>=0 && p.seeds<262144))continue;
+                        && p.mode<4 && p.seeds>=0 && p.seeds<262144))continue;
                     other=id;received=s;partner=sender;Friend=p;lastSeen=now;Paired=true;Status="两人同行";
                 }
             }

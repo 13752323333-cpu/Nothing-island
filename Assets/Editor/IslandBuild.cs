@@ -8,7 +8,11 @@ using Debug = UnityEngine.Debug;
 
 public static class IslandBuild {
     const string Scene="Assets/Scenes/Meadow.unity";
-    static bool Ready => File.Exists("Assets/Resources/Meadow.bytes") && File.Exists("Assets/Resources/Isles.json");
+    static bool Ready => File.Exists("Assets/Resources/Meadow.bytes") && File.Exists("Assets/Resources/Isles.json") &&
+        File.Exists("Assets/Resources/LumenSkin.bytes") && File.Exists("Assets/Resources/OldElder/Grove.bytes") &&
+        File.Exists("Assets/Resources/OldElder/Elder.bytes") && File.Exists("Assets/Resources/OldElder/Canopy.png") &&
+        File.Exists("Assets/Resources/OldElder/BarkColor.png") && File.Exists("Assets/Resources/OldElder/BarkNormal.png") &&
+        File.Exists("Assets/Resources/OldElder/BarkMask.png");
 
     [MenuItem("Kongling/Open Meadow")]
     public static void OpenMeadow(){
@@ -24,21 +28,28 @@ public static class IslandBuild {
         }
         string exe=EditorUtility.OpenFilePanel("选择 Blender 5 的可执行文件","","");
         if(string.IsNullOrWhiteSpace(exe))return;
-        if(Ready && !EditorUtility.DisplayDialog("重新生成群岛","将覆盖生成的网格、岛屿布局和 Blender/Meadow.blend。请先另存手工修改。","生成","取消"))return;
+        if(Ready && !EditorUtility.DisplayDialog("重新生成群岛","将更新生成的地图、树木、树皮贴图、精灵和 Blender 文件。请先另存手工修改。","生成","取消"))return;
         var root=Directory.GetParent(Application.dataPath).FullName;
-        var args="-b --factory-startup --python-exit-code 1 --python \""+Path.Combine(root,"Blender","create.py")+"\"";
+        var args="-b --factory-startup --python-exit-code 1 --python \""+Path.Combine(root,"Blender","generate.py")+"\"";
         var start=new ProcessStartInfo(exe,args){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root};
         try{
-            EditorUtility.DisplayProgressBar("空灵岛","正在生成群岛、风筝和角色…",.5f);
+            EditorUtility.DisplayProgressBar("空灵岛","正在生成群岛、密林和精灵…",.5f);
             using(var p=Process.Start(start)){
                 if(p==null)throw new InvalidOperationException("Could not launch Blender");
                 p.WaitForExit();
-                if(p.ExitCode!=0||!Ready)throw new Exception("Blender did not generate the world.");
+                if(p.ExitCode!=0||!Ready)throw new Exception("Generation failed. Check Blender 5.3, Node.js on PATH, and the generator log.");
             }
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             Debug.Log("空灵岛已生成。打开 Meadow 场景并按 Play。");
         }finally{EditorUtility.ClearProgressBar();}
     }
+    [MenuItem("Kongling/Check Islands")]
+    public static void CheckIslands(){
+        var game=UnityEngine.Object.FindAnyObjectByType<IslandGame>();
+        if(!EditorApplication.isPlaying||game==null)throw new InvalidOperationException("Enter Play mode in Meadow.");
+        game.AuditMap();
+    }
+
     [MenuItem("Kongling/Build Windows")]
     public static void Windows(){
         if(!Ready)throw new InvalidOperationException("Run Kongling > Generate with Blender first.");
@@ -52,5 +63,19 @@ public static class IslandBuild {
         var report=BuildPipeline.BuildPlayer(new[]{Scene},"Build/Windows/Kongling.exe",BuildTarget.StandaloneWindows64,BuildOptions.None);
         if(report.summary.result!=BuildResult.Succeeded)throw new Exception("Build failed: "+report.summary.totalErrors);
         Debug.Log("Built "+report.summary.outputPath);
+    }
+}
+
+// Generated maps have no committed PNGs or importer metadata on a fresh checkout.
+internal sealed class GroveMapSettings : AssetPostprocessor {
+    void OnPreprocessTexture(){
+        if(!assetPath.StartsWith("Assets/Resources/OldElder/",StringComparison.Ordinal))return;
+        string map=Path.GetFileNameWithoutExtension(assetPath);
+        if(map!="BarkColor"&&map!="BarkMask"&&map!="BarkNormal"&&map!="Canopy")return;
+        var t=(TextureImporter)assetImporter;
+        t.textureType=TextureImporterType.Default;
+        t.sRGBTexture=map=="BarkColor";
+        t.wrapMode=TextureWrapMode.Repeat;t.filterMode=FilterMode.Trilinear;t.anisoLevel=8;
+        t.mipmapEnabled=true;t.textureCompression=TextureImporterCompression.Uncompressed;
     }
 }

@@ -72,66 +72,7 @@ def cloth(c,rows):
             a=base+2*j
             face((a-2,a-1,a+1,a),c)
 cream='FFF6D9'; white='FFFEF3'; peach='F49C79';red='DE553D'; golden='F7AD39';ink='34334B';blue='246584';aqua='43B7B2';umber='854742';dusk='473554';wood='9D6250'
-# A little courier hare carrying a seed satchel, with movable ears, paws and scarf.
-ball('F5BB63',(0,0,.62),(.36,.3,.42),18)
-loft('EF8938',[(0,0,.3,.37,.32),(0,0,.38,.4,.34),(0,0,.87,.34,.27)],24)
-loft(golden,[(0,0,.33,.382,.336),(0,0,.37,.405,.35)],24)
-ball(white,(0,0,1.22),(.49,.413,.456),24)
-for side in (-1,1):
-    x=side*.18
-    ball(ink,(x,.384,1.225),(.039,.033,.063))
-    ball(white,(x-.009,.41,1.247),.011,8)
-    ball(peach,(side*.27,.336,1.134),(.077,.033,.034))
-    tube(umber,(side*.18,-.215,.87),(side*.225,-.3,.52),.043)
-ball(umber,(0,.419,1.164),(.031,.02,.02))
-ball(white,(0,-.307,.33),(.13,.11,.119))
-ball('197688',(0,-.31,.638),(.29,.133,.243),16)
-ball('46B9AE',(0,-.35,.724),(.286,.114,.137),16)
-ball(golden,(0,-.474,.655),(.056,.026,.056))
-ball(red,(0,0,.925),(.457,.392,.138),22)
-ball('FF8552',(0,-.015,.966),(.451,.385,.095),22)
-ball(red,(.308,-.259,.938),.129)
-ball(golden,(0,.384,.872),.082)
-save('Hare',(0,0,0))
-for side,suffix in [(-1,'L'),(1,'R')]:
-    a=Quaternion((0,1,0),side*.24)
-    ball(white,(side*.084,0,.28),(.124,.098,.414),18,a)
-    ball('FEB09A',(side*.1,.06,.347),(.077,.047,.281),14,a)
-    if side==1:
-        tube(aqua,(.028,0,.109),(.056,0,.181),.129)
-        ball(golden,(.16,-.056,.147),.047)
-    save('Ear'+suffix,(side*.178,0,1.51))
-    ball('FFCF75',(side*.043,0,-.088),(.111,.12,.18))
-    ball(cream,(side*.057,0,-.244),(.103,.103,.115))
-    save('Arm'+suffix,(side*.327,0,.787))
-    ball(cream,(0,0,-.114),(.14,.119,.176))
-    ball('82464A',(0,.04,-.227),(.138,.178,.112))
-    save('Boot'+suffix,(side*.164,0,.35))
-for k in range(2):
-    for j in range(12):
-        def ends(i):
-            t=i/12
-            x=t*(.52-.5*k)+.065*sin(5*t)
-            y=-(1.13-.3*k)*t
-            z=-.25*t+.154*sin(6*t)-.109*k
-            return [(x-.069,y,z+.046),(x+.069,y,z-.046)]
-        cloth('FFE49A' if j in (9,10) else red,[ends(j),ends(j+1)])
-save('Ribbon',(.32,-.313,.93))
-# Kite made from curved, ribbed leaf panels
-for side in (-1,1):
-    def edge(u,v):
-        return (side*u*2.19,.89-u*1.35-v*1.55*(1-u**2)**.65,.29*sin(u*pi)+.135*cos(v*pi)-.2*u)
-    for j in range(10):
-        for k in range(6):
-            a,b=j/10,(j+1)/10
-            d,e=k/6,(k+1)/6
-            cloth(golden if j in (0,8) or k==5 else ['218D96','49C0B0','87DCC1','FFF3BF'][min(3,j//3)],[(edge(a,d),edge(b,d)),(edge(a,e),edge(b,e))])
-        tube(cream,edge(j/10,0),edge((j+1)/10,0),.034)
-    for a in [.2,.4,.6,.8]:
-        tube(cream,edge(a,0),edge(a,1),.019)
-    tube(umber,(0,0,-.46),edge(.6,.5),.028)
-    ball(golden,edge(1,0),.073)
-save('Kite',(0,0,2.51))
+exec((BASE/'woodland.py').read_text(encoding='utf8'))
 # Sculpted blossom canopies and old branches
 for name,colors in [('Cherry',['E77B92','F28A95','FFAFAC','FFC5AC','FFD2B7']),('Maple',['D97439','EA8B3D','F5983D','FFB542','FFCE60']),('Laurel',['258782','329B86','54BA84','79CD82','ADDF81'])]:
     tube(dusk,(0,0,-.36),(-.24,0,1.85),.43,.225)
@@ -258,11 +199,32 @@ def export():
                         if name.startswith('Grass'):k=.91 if z>0 else .52
                         shade=.74+.29*max(-.63,k)
                         col=tuple(max(0,min(255,round(c[j]*shade+max(0,1-shade)*[0,23,74][j]))) for j in range(3))
+                        if name in FAE_PARTS:
+                            if name.startswith('Veil'):
+                                col=(255,255,254) if inks[t.material_index]=='FFFFFD' else (113,164,181)
+                            else:
+                                # Pearl shadows, an ivory key and a narrow cool reflection.
+                                light=.76+.225*max(-.36,k)+.042*abs(normal.y)
+                                col=tuple(min(255,max(0,round(v*light+(1-light)*w*(v/255)))) for v,w in zip(c,[48,48,75]))
                         data+=struct.pack('<fff4B',x,z,y,*col,255)
                     indices.append(mapping[key])
             f.write(struct.pack('<16sII',name.encode(),len(mapping),len(indices)))
             f.write(data);f.write(struct.pack('<%dI'%len(indices),*indices))
     print(len(library),'models,', (out/'Meadow.bytes').stat().st_size,'bytes')
+exec((BASE/'brook.py').read_text(encoding='utf8'))
 exec((BASE/'world.py').read_text(encoding='utf8'))
 export()
-bpy.ops.wm.save_as_mainfile(filepath=str(BASE/'Meadow.blend'),compress=True)
+# Arrange the library model for inspection. In-game transforms are set by Spirit.
+for n,(parent,pos) in FAE_PARTS.items():
+    obj=library[n][0]
+    if parent:
+        obj.parent=library[parent][0]
+        obj.location=pos-FAE_PARTS[parent][1]
+    if n=='Folded':obj.hide_viewport=True;obj.hide_render=True
+    if n.startswith('Veil'):obj.rotation_euler.z=math.radians(43 if n.endswith("R") else -43)
+    if n.startswith('Sleeve'):obj.rotation_euler.y=math.radians(-14 if n.endswith("R") else 14)
+for code in ('77A9BC','689FAE'):
+    m=mats[code]
+    m.diffuse_color=(*m.diffuse_color[:3],.21)
+    next(n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs['Alpha'].default_value=.21
+bpy.ops.wm.save_as_mainfile(filepath=str(BASE/'Kongling.blend'),compress=True)

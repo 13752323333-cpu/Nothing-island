@@ -1,12 +1,18 @@
 # 空灵岛 · Kongling
 
-一只寄送光种的兔子、一架叶片风筝和六座浮岛。沿着风车旁的小径出发，飞到高处的日晷台，也可以在落樱汀坐下听风。没有战斗、体力倒计时或坠落惩罚。
+白色叶翼精灵在萤光林的树根桥上醒来。沿溪流追逐金色萤火，飞到高处的日晷台，也可以在落樱汀坐下听风。没有战斗、体力倒计时或坠落惩罚。
 
-这是一个 PC 原型。Unity 版支持单机和双人局域网同行，另有使用相同模型的浏览器单机预览。
+这是一个 PC 原型。Unity 版支持单机和双人局域网同行，另有使用简化角色和场景的浏览器单机预览。
+
+## 群岛与细节
+
+六座浮岛共用一个三维场景。每座岛的半径和岛心间距按 √10 倍缩放，可探索圆盘的水平面积为初版的 10 倍，精灵和草木保持原尺寸。萤光林半径约 79.06，岛上有溪水、三级瀑布、可穿行的树根桥和小动物。转动镜头或移动即可离开开场构图。按 R 可重置所在岛的落脚点。
+
+远岛保留地形、建筑和简化树冠。落地后启用所在岛的草地、菌丛和动物，细节随距离切换。离岛或飞到离地 16 个单位以上时回收近景，飞越相邻岛时需要落地才会重新开启。基础网格仍共用同一份资源包。
 
 ## 从源码运行
 
-使用 Unity 6000.7.0f1 和 Blender 5.3。Unity 使用内置渲染管线和传统输入接口。仓库仅包含源码、配置和美术生成脚本，首次使用需生成资源。
+使用 Unity 6000.7.0f1、Blender 5.3 和 Node.js 22 或更高版本。确保 node 在 PATH 中。Unity 使用内置渲染管线和传统输入接口。仓库仅包含源码、配置和美术生成脚本，首次使用需生成资源。
 
 1. 在 Unity Hub 添加仓库根目录，打开工程，等待编译完成。
 2. 在顶部菜单点击 **Kongling → Generate with Blender**，选择 Blender 安装目录下的 `blender.exe`。等待 Console 提示生成完成。
@@ -16,10 +22,25 @@
 也可在工程根目录用命令行生成模型。如果 Blender 没有加入 PATH，请将 blender 换成安装路径。
 
 ```powershell
-blender -b --factory-startup --python-exit-code 1 --python Blender/create.py
+blender -b --factory-startup --python-exit-code 1 --python Blender/generate.py
 ```
 
-运行脚本会重写 `Blender/Meadow.blend`、`Assets/Resources/Meadow.bytes` 和 `Assets/Resources/Isles.json`。手工修改前请先另存副本。只在后台空白会话里运行生成脚本。
+生成脚本会重建群岛、主角及森林资源，包括 `Blender/Kongling.blend`、`Build/Lumen/Petal.blend`、`Assets/Resources` 中的 Meadow、Isles、LumenSkin 和 OldElder 的网格与贴图。手工修改前请先另存副本。只在后台空白会话里运行生成脚本。
+
+萤光林远景由三维树木、天空渐变和距离雾构成。根桥和溪岸使用可选的局部纹理 `Assets/Resources/Grove/Roots.png`。场景不再投影整幅森林图或叠加镜头前的叶片。
+
+在编辑器中进入单机 Play 后，选择 **Kongling → Check Islands** 可检查岛屿间隔、面积、18 颗光种、桥面高度与近景回收。该检查不会更改存档。
+
+## 单独预览精灵
+
+游戏和展示模型共用 18 个关节。Unity 从 `LumenSkin.bytes` 加载一体蒙皮和服饰。LumenIvory 与 LumenVeil 两张 Shader Graph 同时支持 URP 和内置管线。角色使用无镜面反射的双层明暗，场景仍使用内置管线。编辑模式下选择 **Kongling → Player → Render Three Views** 可验证绑定，并在 `Build/Photos` 下生成三张正交截图。
+
+在工程根目录运行以下命令，在 Build/Lumen 生成角色文件和展示图。打开 Petal.blend 并按空格，可查看从悬停到贴地滑行再减速的四秒循环。第二条命令将这个循环导出到 Petal.glb。
+
+```powershell
+blender -b --factory-startup --python-exit-code 1 --python Blender/portrait.py -- Build/Lumen sheet
+blender -b Build/Lumen/Petal.blend --python-exit-code 1 --python Blender/interchange.py
+```
 
 ## 浏览器单人预览
 
@@ -29,13 +50,13 @@ blender -b --factory-startup --python-exit-code 1 --python Blender/create.py
 python Preview/build.py
 ```
 
-双击根目录生成的 `Kongling.html`。预览版与 Unity 版分别存档，界面和光照略有差异。
+双击根目录生成的 `Kongling-Forest.html`。预览版与 Unity 版分别存档，预览版使用简化着色，不包含手绘纹理、联机和游戏内拍照。
 
 ## 操作
 
 | 输入 | 动作 |
 | --- | --- |
-| WASD | 相对镜头移动 |
+| WASD | 相对镜头贴地飞行，松开后原地悬停 |
 | 鼠标拖动或方向键 | 转动镜头 |
 | 鼠标滚轮 | 拉近或拉远 |
 | 按住空格，松开 | 上升，然后滑翔 |
@@ -43,6 +64,7 @@ python Preview/build.py
 | E | 摇铃问候 |
 | F | 坐下或起身 |
 | R | 回到最近落脚的岛 |
+| F8 | Unity 无界面拍照，编辑器保存在 Build/Photos，Windows 版保存在游戏持久化目录的 Photos 文件夹 |
 | H / Tab | 隐藏界面 / 查看操作 |
 | Esc | 菜单、声音、返回起点和 Unity 联机 |
 
@@ -56,7 +78,13 @@ python Preview/build.py
 
 ## 工程结构
 
-- `Blender/create.py` 构造角色、建筑、树木和风筝，并导出带顶点颜色的网格。
+- `Blender/create.py` 构造基础网格、建筑和植被，并导出带顶点颜色的网格。
+- `Blender/faerie.py` 创建白发精灵、面部细节、花瓣裙和透明叶翼。
+- `Blender/portrait.py` 生成独立角色及 4 秒贴地飞行循环。第 105 至 112 帧另存八个展示姿势。`Blender/interchange.py` 导出带循环动画的 GLB。
+- `Blender/woodland.py` 创建林下小动物、古树和菌丛。
+- `Blender/brook.py` 创建树根桥、藤蔓、水面、睡莲和瀑布。
+- `Assets/Scripts/IslandDetail.cs` 根据落地点回收和复用近景对象。
+- `Assets/Scripts/WoodLife.cs` 驱动小动物、萤火和林间光束。
 - `Blender/world.py` 生成六座岛的地表、植被、云层、建筑位置和光种坐标。
 - `Assets/Scripts/Meadow.cs` 读取资源，创建场景并驱动风车、飞鸟与角色动画。
 - `Assets/Scripts/IslandGame.cs` 管理控制、镜头、收集、存档、环境声与菜单。
