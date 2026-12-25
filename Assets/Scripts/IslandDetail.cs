@@ -5,6 +5,7 @@ using System.Collections.Generic;
 // Only one island owns the small models. Reuse renderers on the next landing.
 public sealed class IslandDetail {
     readonly Meadow world;
+    readonly WildGarden verge;
     readonly List<Place>[] groups;
     readonly Dictionary<string,Stack<Transform>> pool=new Dictionary<string,Stack<Transform>>();
     readonly List<Place> visible=new List<Place>();
@@ -13,12 +14,13 @@ public sealed class IslandDetail {
     Vector3 last;
     public int Active {get;private set;}=-1;
     public IslandDetail(Meadow m) {
-        world=m;
+        world=m;verge=new WildGarden(m);
         groups=new List<Place>[m.chart.islands.Length];
         for(int i=0;i<groups.Length;i++) groups[i]=new List<Place>();
     }
     public bool Track(Place a) {
         if(a.isle<0)return false;
+        if(a.n=="Chimes"){GroveCarvings.Gate(a,world.trees.wood);return true;}
         bool tree=a.n=="Fir"||a.n=="Elder"||a.n=="Cherry"||a.n=="Laurel"||a.n=="Maple";
         bool special=a.n=="RootSpan"||a.n=="Cascade"||a.n=="Banks"||a.n=="Pool"||a.n=="Pads";
         if(!tree&&!special&&!a.n.StartsWith("Grass")&&a.n!="Fern"&&a.n!="Stone"&&a.n!="Mistcap"&&a.n!="Honeycap"&&a.n!="Sedge")return false;
@@ -61,6 +63,7 @@ public sealed class IslandDetail {
     }
 #if UNITY_EDITOR
     public void Validate(int expected){
+        verge.Validate();
         if(Active!=expected||(expected<0?live.Count!=0:live.Count==0))throw new System.Exception("Wrong active island");
         foreach(var e in live)
             if(e.Key.isle!=expected||!e.Value.gameObject.activeSelf)throw new System.Exception("Leaked detail");
@@ -89,6 +92,7 @@ public sealed class IslandDetail {
         return a.n=="Sedge"||a.n=="Fern"?23:a.n=="Stone"?53:a.n=="Elder"?33:31;
     }
     public void Tick(Vector3 p,int index){
+        verge.Tick(p,index);
         if(index!=Active){
             for(int j=visible.Count-1;j>=0;j--)Hide(j);
             Active=index;

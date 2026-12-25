@@ -1,5 +1,6 @@
 Shader "Kongling/IslandWood" {
  Properties {
+    _Door ("Light behind the door", Float)=0
     _Sprigs ("Leaf sprays",2D)="white"{}
     _Fiber ("Wood",2D)="white"{}
     _Grain ("Normal",2D)="bump"{}
@@ -14,6 +15,7 @@ Shader "Kongling/IslandWood" {
  float3 WoodPoint(appdata_full v){
     float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
     if(v.texcoord.x==1)p.x+=sin(_Breeze*1.4+p.x*1.74+p.z*.83)*.068*(1-.88*_GroveCalm)*smoothstep(.21,4,v.vertex.y);
+    if(v.texcoord.x==9)p.z+=.033*sin(_Breeze*1.88+p.y*4+p.x);
     return p;
  }
  ENDCG
@@ -28,6 +30,7 @@ Shader "Kongling/IslandWood" {
  #include "AutoLight.cginc"
  #include "IslandAir.cginc"
  sampler2D _Fiber,_Grain,_Rough;
+ float _Door;
  struct io {
     float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 n:TEXCOORD1;
     float3 chart:TEXCOORD5;
@@ -60,9 +63,15 @@ Shader "Kongling/IslandWood" {
     float3 detail=tex2D(_Grain,uv).rgb*2-1;
     float3 packed=tex2D(_Rough,uv).rgb;
     float rough=.88;
+    float relief=1-smoothstep(11,30,d);
+    float mossNoise=tex2D(_Rough,i.p.xz*.29+i.p.y*.11).b;
+    float3 micro=tex2D(_Fiber,uv*float2(3.71,2.19)+.57).rgb;
+    float pore=dot(micro,float3(.3,.5,.2));
     if(i.type<.5 || abs(i.type-4)<.1){
         float3 tangent=normalize(float3(-n.z,.014,n.x));
-        n=normalize(n+.52*(tangent*detail.x+cross(n,tangent)*detail.y));
+        float2 fold=tex2D(_Grain,uv*float2(3.71,2.19)+.57).rg*2-1;
+        float2 ridge=detail.xy+.47*fold*relief;
+        n=normalize(n+(.52+.49*relief)*(tangent*ridge.x+cross(n,tangent)*ridge.y));
         rough=clamp(.63+.29*packed.g,.48,.93);
         if(i.type>3.5){
             float3 p=i.local;
@@ -80,12 +89,34 @@ Shader "Kongling/IslandWood" {
             pigment=lerp(pigment,lerp(float3(.51,.38,.29),float3(.089,.074,.063),max(iris,closed)),shape);
             pigment*=1-.7*(1-smoothstep(.026,.129,abs(crease-width*aperture)))*(1-smoothstep(.92,1.24,abs(eye.x)));
         }else{
-            pigment*=.66+grain*.91;
-            float moss=(1-smoothstep(.24,2.08,i.local.y))*(.32+.68*packed.b);
+            // Sapwood, deep furrows and damp green growth occupy different
+            // slopes. The second scale breaks up repeated vertical bands.
+            float occlusion=lerp(1,.64+.46*packed.r,relief);
+            pigment*=occlusion*(.42+grain*1.29)*(.74+.83*pore);
+            pigment*=1+relief*clamp(1.24*(grain.g-.31)+.66*(pore-.32),-.35,.32);
+            float roots=(1-smoothstep(.26,2.96,i.local.y));
+            float patches=smoothstep(.32,.81,packed.b*.62+mossNoise*.54+.27*n.y+.27*roots);
+            float3 felt=lerp(float3(.095,.18,.098),float3(.44,.56,.128),saturate(.42*packed.b+.73*pore));
+            if(_IslandNumber!=5)pigment=lerp(pigment,felt,.58*patches*saturate(roots+.71*n.y));
+
+            float moss=roots*(.14+.61*packed.b)*patches;
             pigment=lerp(pigment,float3(.22,.33,.14)*(.58+packed.b),moss);
         }
     }
-    if(i.type==2)rough=.34;
+    if(abs(i.type-6)<.1){
+        float2 rock=float2(i.p.x*.44+i.p.z*.53,i.p.y+.31*i.p.z);
+        float3 wear=tex2D(_Rough,rock).rgb;
+        float3 flake=tex2D(_Grain,rock*2.83).xyz*2-1;
+        n=normalize(n+.31*flake.xzy);
+        pigment*=.51+.43*wear.r+.48*pore;
+        pigment=lerp(pigment,float3(.21,.29,.12)*(.71+mossNoise),smoothstep(.56,.84,wear.b*.65+.54*mossNoise));
+        rough=.29+.37*wear.g;
+    }
+    if(abs(i.type-2)<.1||abs(i.type-7)<.1){
+        float verde=smoothstep(.46,.82,mossNoise*.89+packed.g*.27);
+        pigment=lerp(pigment,float3(.117,.45,.352),verde*.63);
+        rough=.22+.31*verde;
+    }
     float diffuse=saturate(dot(n,sun));
     float shadow=SHADOW_ATTENUATION(i);
     float3 c=pigment*(float3(.46,.51,.56)+.15*n.y+.77*diffuse*shadow*lerp(1,_IslandLight,_IslandPresence));
@@ -106,10 +137,35 @@ Shader "Kongling/IslandWood" {
         c+=float3(.051,.059,.014)*veins*shadow;
         c+=pigment*saturate(-dot(n,sun))*(.29+.21*paint.r)*shadow;
     }
-    if(abs(i.type-5)<.1)c+=pigment*.18*saturate(-dot(n,sun));
-    if(i.type==3)c=pigment*(1.55+.08*sin(_Breeze*5.24));
-    float distanceFog=1-exp(-pow(max(0,d-9)*.0037,1.45));
+    if(abs(i.type-5)<.1)c+=pigment*.34*saturate(-dot(n,sun));
+    if(abs(i.type-7)<.1 || abs(i.type-2)<.1){
+        float rim=pow(1-saturate(dot(n,v)),3);
+        float stripe=pow(saturate(dot(normalize(float3(.34,.16,-.98)),reflect(-v,n))),17);
+        c+=pigment*(.24+.61*stripe)+float3(.53,.48,.31)*rim;
+    }
+    // Translucent laminae show a warm edge against the shaded side.
+    if(abs(i.type-1)<.1 || abs(i.type-5)<.1){
+        float facing=pow(saturate(dot(-v,sun)),3);
+        c+=pigment*(.16+.59*facing)*(.47+.53*shadow);
+        if(pigment.r-pigment.g>.09 && pigment.b>.33 && _IslandNumber==3)
+            c+=float3(1,.26,.38)*(.64+.42*pore);
+    }
+    if(abs(i.type-9)<.1)c+=pigment*.47;
+    if(abs(i.type-10)<.1)c=pigment*(2.26+.18*sin(_Breeze*1.52));
+    if(i.type==3)c=pigment*(3.25+.08*sin(_Breeze*5.24));
+    float aerial=(1-_IslandPresence)*smoothstep(9,29,_WorldSpaceCameraPos.y);
+    if(abs(i.type-1)<.1){
+        float soft=tex2D(_Rough,i.local.zx*.19+i.local.y*.137).b;
+        c=lerp(c,c*(.84+.48*soft)+float3(.026,.088,.062),aerial);
+    }
+    float distanceFog=1-exp(-pow(max(0,d-9)*lerp(.0037,.009,aerial),1.45));
     c=lerp(c,float3(.63,.81,.93),distanceFog);
+    // Warmth in the cracks and a glancing reflection on the still bell.
+    if(_IslandPresence>.01 && _IslandNumber==0 && i.type<.5 && _Door>.5){
+        float3 off=i.local-float3(0,.61,0);
+        c+=float3(.52,.235,.052)*(.36+pigment)*exp(-dot(off,off)*.97);
+    }
+    if(_IslandNumber==2 && abs(i.type-7)<.1)c+=pigment*.54;
     return float4(IslandAir(c,i.p,d),1);
  }
  ENDCG

@@ -141,13 +141,29 @@ internal sealed partial class IslandWoods {
                 float level=Mathf.Lerp(isle==4?.57f:.27f,1,f);
                 var basePos=Stem(level);
                 float width=(isle==4?5.5f:3.18f)*(1-.77f*f);
-                if(distant){m.Crown(basePos,new Vector3(width,h*.107f,width),leaves,6);continue;}
+                if(distant){
+                    // Strata of open, drooping boughs instead of five solid cones.
+                    // Two sloped fans per limb still fit the 500-triangle distant budget.
+                    for(int arm=0;arm<8;arm++){
+                        var d=Rad(arm*.7854f+2.399f*k+variant);
+                        var side=Vector3.Cross(y,d)*width*.49f;
+                        var tip=basePos+width*(d*m.Range(.89f,1.27f)-y*m.Range(.18f,.56f));
+                        var high=basePos+y*Mathf.Max(width*.94f,h*(isle==4?.135f:.17f));
+                        var shade=leaves*m.Range(.9f,1.41f);
+                        var left=Vector3.Lerp(basePos,tip,.61f)+side;
+                        var right=Vector3.Lerp(basePos,tip,.61f)-side;
+                        m.Quad(high,left,tip,basePos,shade,1);
+                        m.Quad(high,basePos,tip,right,shade*.88f,1);
+                        m.Spray(Vector3.Lerp(high,basePos,.38f),tip-basePos-y*.74f,side*1.51f,shade,(k+arm)%4);
+                    }
+                    continue;
+                }
                 for(int j=0;j<7;j++){
                     var d=Rad(.898f*j+k*2.4f+variant*.63f);
                     var side=Vector3.Cross(y,d);
                     var tip=basePos+width*(d*m.Range(.78f,1.14f)-y*m.Range(.11f,.37f));
                     m.Tube(basePos,tip,.104f,.023f,bark,5,0,false);
-                    if(isle==4){
+                    if(isle==4 || j%2==1){
                         for(int pair=-1;pair<=1;pair+=2){
                             var limb=Vector3.Lerp(basePos,tip,.62f);
                             m.Spray(limb,(d*.62f+pair*side*.26f-y*.37f)*width,side*width*.23f,leaves,(j+k+pair+1)%4);
@@ -195,12 +211,37 @@ internal sealed partial class IslandWoods {
                     var twig=Vector3.Lerp(b,c,.72f-.27f*k);
                     var end=twig+off*.77f+y*m.Range(.35f,1.21f);
                     m.Tube(twig,end,.066f,.014f,bark,5,kind,false);
-                    if(dead||oldCherry)m.Tube(end,end+off*.38f+Vector3.Cross(off,y)*.33f+y*.52f,.022f,.004f,bark,4,0,false);
+                    if(dead||oldCherry){
+                        var cross=Vector3.Cross(off,y);
+                        var fork=end+off*.38f+cross*.33f+y*.52f;
+                        m.Tube(end,fork,.022f,.004f,bark,4,0,false);
+                        // Terminal ramification. Keep the branch skeleton in the
+                        // same random stream for the cherry and its reflection.
+                        var joint=Vector3.Lerp(end,fork,.44f);
+                        float phase=variant*.49f+j*2.88f+k;
+                        var spur=joint+Rad(phase)*.47f+y*(.11f+.28f*Mathf.Cos(phase));
+                        m.Tube(joint,spur,.015f,.003f,bark,3,0,false);
+                        var split=Vector3.Lerp(twig,end,.7f);
+                        var tip2=split+Rad(phase+2.21f)*.62f+y*.21f;
+                        m.Tube(split,tip2,.026f,.006f,bark,4,0,false);
+                        m.Tube(tip2,tip2+Rad(phase+1.7f)*.25f+y*.27f,.009f,.002f,bark,3,0,false);
+                    }
                 }
                 Epiphytes(m,isle,variant,j,b,c,bark,leaves);
             }
             if(!dead && (!oldCherry||flowering)){
-                float w=isle==2?2.74f:isle==1?1.28f:1.32f;
+                float w=isle==2?2.74f:isle==1?1.62f:1.32f;
+                if(!distant){
+                    for(int u=0;u<12;u++){
+                        float phase=u*2.39996f+j+variant;
+                        var dir=Rad(phase);
+                        var start=c+dir*w*.54f+y*(w*.34f*Mathf.Sin(phase*4));
+                        var spray=(dir*.97f-y*(.48f+.31f*Mathf.Cos(phase*3)))*w;
+                        var shade=flowering?Color.Lerp(C(0xf480a5),C(0xffebe5),.52f+.46f*Mathf.Sin(phase)):
+                            Color.Lerp(leaves,isle==1?C(0xffca4c):C(0x8ba442),.37f+.33f*Mathf.Sin(phase));
+                        buds.Spray(start,spray,Vector3.Cross(y,dir)*w*.44f,shade,(u+j)%4);
+                    }
+                }
                 if(flowering && !distant){
                     for(int n=0;n<8;n++){
                         var dir=Rad(n*2.4f+j);
@@ -208,7 +249,7 @@ internal sealed partial class IslandWoods {
                             Color.Lerp(C(0xd98198),C(0xffddce),n/8f),(n+j)%4);
                     }
                 }
-                buds.Crown(c,new Vector3(w,w*.63f,w*.91f),flowering?C(0xffcbd4):leaves*m.Range(.81f,1.11f),distant?5:9);
+                buds.Crown(c,new Vector3(w,w*.63f,w*.91f),flowering?C(0xffaabc):leaves*m.Range(.81f,1.11f),distant?5:9);
                 if(!distant)for(int k=0;k<5;k++){
                     var off=Rad(j+2.4f*k)*w*.82f;
                     buds.Crown(c+off+y*(k*.16f-.27f),new Vector3(.62f,.46f,.68f)*w*.85f,

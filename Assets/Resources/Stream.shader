@@ -111,6 +111,16 @@ Shader "Kongling/Stream" {
         c+=float3(.073,.145,.171)*glow;
         alpha=lerp(.39,.94,smoothstep(.002,.087,depth));
     }
+    // Broken specular path across ripples toward the local sun or moon.
+    float3 source=normalize(_IslandSun+float3(.0001,0,0));
+    float3 R=reflect(-V,N);
+    float ribbon=pow(saturate(dot(normalize(R.xz+.0001),normalize(source.xz))),17);
+    float spangle=pow(saturate(dot(R,source)),128)*.42+.14*ribbon*smoothstep(.63,.95,a);
+    float moon=step(4.5,_IslandNumber);
+    float edgeLight=smoothstep(.7,.94,b)*ribbon*(.12+.42*moon);
+    float glint=(spangle*.94+edgeLight)*(.18+.82*fine)*(1-.84*blur);
+    c+=_IslandLight*_IslandPresence*glint*(1-_WaterView);
+    c+=float3(.047,.121,.131)*moon*_IslandPresence*fresnel;
     return float4(c,alpha);
  }
  ENDCG

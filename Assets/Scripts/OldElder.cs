@@ -177,6 +177,44 @@ internal sealed class OldElder {
         tex.SetPixelData(r.ReadBytes(size*size*bytes),0);tex.Apply(bytes==1,false);
         return tex;
     }
+    // Distant crowns are seen in silhouette during flight. Pick actual outer
+    // vertices and grow a fringe of clustered, cut-out sprays without adding
+    // a renderer or a draw call. The collision mesh only uses the lower bole.
+    static void FeatherDistantCrown(Mesh mesh,int family){
+        var p=new List<Vector3>(mesh.vertices);
+        var n=new List<Vector3>(mesh.normals);
+        var uv=new List<Vector2>(mesh.uv);
+        var chart=new List<Vector2>(mesh.uv2);
+        var colors=new List<Color32>(mesh.colors32);
+        var triangles=new List<int>(mesh.triangles);
+        var rng=new System.Random(9038+family);
+        int count=p.Count;
+        for(int j=0;j<114;j++){
+            int k=rng.Next(count);
+            for(int t=0;t<count && (colors[k].a!=1||p[k].y<4);t++)k=(k+1)%count;
+            if(colors[k].a!=1||p[k].y<4)continue;
+            var dir=ForestMesh.Rad(j*2.39996f);
+            float size=.72f+(float)rng.NextDouble()*.84f;
+            var axis=(dir+Vector3.up*((float)rng.NextDouble()-.38f)).normalized;
+            var side=Vector3.Cross(Vector3.up,dir);
+            var normal=(Vector3.up*.81f+dir*.43f).normalized;
+            int tile=j%4;
+            var basePoint=p[k]-dir*(size*.21f);
+            int first=p.Count;
+            for(int a=0;a<4;a++){
+                float across=(a%2)*2-1,t=a/2;
+                p.Add(basePoint+(axis*t+side*(across*.61f))*size);
+                n.Add(normal);colors.Add(colors[k]);
+                uv.Add(new Vector2(2+.5f*(tile%2+a%2),.5f*(tile/2+1-t)));
+                chart.Add(Vector2.zero);
+            }
+            triangles.Add(first);triangles.Add(first+2);triangles.Add(first+1);
+            triangles.Add(first+2);triangles.Add(first+3);triangles.Add(first+1);
+        }
+        mesh.Clear(false);
+        mesh.SetVertices(p);mesh.SetNormals(n);mesh.SetColors(colors);
+        mesh.SetUVs(0,uv);mesh.SetUVs(1,chart);mesh.SetTriangles(triangles,0);
+    }
     Mesh ReadTree(BinaryReader r,int family,int lod){
         int n=r.ReadInt32(),m=r.ReadInt32();
         if(family==0&&lod==0)r.ReadInt32(); // legacy footprint dimension
@@ -217,6 +255,7 @@ internal sealed class OldElder {
             }
             hulls[family]=keep.ToArray();faces[family]=solid.ToArray();
         }
+        if(lod==2)FeatherDistantCrown(mesh,family);
         mesh.RecalculateTangents();
         // Include the animated tips, per-instance lean and terrain drape in culling.
         var bounds=mesh.bounds;bounds.Expand(new Vector3(5.4f,4.4f,5.4f));mesh.bounds=bounds;

@@ -41,7 +41,7 @@ Shader "Kongling/OldElder" {
  }
  void LeafCut(float coverage,float kind,float distanceToEye) {
     // Preserve fine gaps at grazing angles. Close distant subpixel holes.
-    float threshold=kind>1.5?.37:(.41-.32*smoothstep(13,33,distanceToEye))*saturate(kind);
+    float threshold=kind>1.5?.37:(.43-.26*smoothstep(24,65,distanceToEye))*saturate(kind);
     clip(coverage-threshold);
  }
  float3 GrovePosition(appdata_full v,float4 form,float4 seed) {
@@ -65,6 +65,10 @@ Shader "Kongling/OldElder" {
         float phase=_Breeze*1.13+p.z*.84+seed.x;
         float reach=(1-.88*_GroveCalm)*smoothstep(1.5,7,h);
         p.x+=.081*sin(phase)*reach;
+        if(v.texcoord.x<1.5){
+            float irregular=.16*sin(q.x*3.18+q.z*4.38)+.094*sin(q.z*6.1+q.y*5.7);
+            p+=UnityObjectToWorldNormal(v.normal)*irregular*smoothstep(4,8,h);
+        }
         if(v.texcoord.x>1.5){
             p.y+=.076*sin(phase*1.71+q.x*1.35)*reach;
             p.z+=.058*sin(phase*1.32+q.y*1.6)*reach;
@@ -202,13 +206,12 @@ Shader "Kongling/OldElder" {
             if(type==1 || type==5)tint=lerp(tint,float3(.765,.87,.388)*tint.g,.76*saturate(4*(tint.g-tint.r)));
             c=tint*(float3(.59,.66,.71)+saturate(N.y)*.12+key*nl*sun*.59);
             if(type==1)c+=tint*float3(.57,.39,.12)*bounce*sun;
-            // Beyond the medium LOD the silhouette already fades into the mist.
-            // Only true cutout cards still need to sample the leaf atlas.
-            UNITY_BRANCH if(type==1 && i.leaf.w>.001 && (i.leaf.w>1.5||d<33)){
+            // Keep leaf silhouettes in the middle distance, including from above.
+            UNITY_BRANCH if(type==1 && i.leaf.w>.001 && (i.leaf.w>1.5||d<64)){
                 float3 sampleLeaf=LeafMap(i.leaf.xyz,N,i.st.xy);
                 LeafCut(sampleLeaf.b,i.leaf.w,d);
                 float2 paint=sampleLeaf.rg/max(.37,sampleLeaf.b);
-                float nearDetail=1-smoothstep(12,32,d);
+                float nearDetail=1-smoothstep(12,55,d);
                 float tilt=(paint.g-.46)*nearDetail;
                 // The folded halves pick up different amounts of skylight.
                 float3 blade=normalize(N+float3(tilt*.38,tilt*.83,-tilt*.62));
@@ -228,6 +231,19 @@ Shader "Kongling/OldElder" {
             if(type==3)c=float3(.469,.273,.139)*(.51+.67*tint.g)*(.61+.69*nl*sun);
             if(type==4)c=float3(.613,.543,.435)*(.68+.41*nl*sun);
         }
+        if(type==1 && i.leaf.w>.01){
+            // Soft sky fill and cloud shadows unify near and distant leaf clumps.
+            float aerial=1-_GroveMix;
+            float open=tex2D(_LeafCookie,i.world.xz*.069+.002*_Breeze).a;
+            float height=smoothstep(5,16,p.y);
+            float3 shade=float3(.21,.44,.49)+float3(.38,.36,.19)*height;
+            float3 crown=c*lerp(shade,float3(.78,.89,.67),.64*open);
+            crown+=float3(.025,.061,.079)+float3(.17,.149,.049)*height*open*open;
+            c=lerp(c,crown,aerial);
+        }
+        float altitude=smoothstep(9,28,_WorldSpaceCameraPos.y)*(1-_GroveMix);
+        float mist=1-exp(-pow(max(0,d-12)*.013,1.32));
+        c=lerp(c,float3(.42,.67,.75),mist*.85*altitude);
         // From a different island these crowns are distant silhouettes.
         if(_IslandNumber>.5)c=lerp(c,_IslandMist*.88,_IslandPresence*smoothstep(42,110,d));
         return float4(lerp(c,MistLayer(c,i.world,d),_GroveMix),1);
@@ -267,7 +283,7 @@ Shader "Kongling/OldElder" {
         return o;
     }
     float4 shadowPixel(ShadowVaryings i):SV_Target{
-        UNITY_BRANCH if(i.leaf.w>1.5 || (i.leaf.w>.001 && i.st.z<24)){
+        UNITY_BRANCH if(i.leaf.w>1.5 || (i.leaf.w>.001 && i.st.z<40)){
             float alpha=LeafMap(i.leaf.xyz,normalize(i.n),i.st.xy).b;
             LeafCut(alpha,i.leaf.w,i.st.z);
         }

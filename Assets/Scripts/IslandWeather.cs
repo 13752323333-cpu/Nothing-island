@@ -3,9 +3,9 @@ using static ForestMesh;
 
 internal static class IslandWeather {
     // Linear distance to atmospheric extinction, with distinct sky and ground fill.
-    static readonly int[] Haze={0x23636d,0x80705a,0x22564f,0x6c6179,0x725446,0x264065};
-    static readonly int[] Sky={0x0b303f,0x243c50,0x0e3637,0x343451,0x1e3541,0x0a142f};
-    static readonly int[] Light={0xcce5ba,0xffc270,0xf2d687,0xffc9d8,0xffb062,0x8bb5eb};
+    static readonly int[] Haze={0x23636d,0xc48e4d,0x277567,0xac879b,0x975432,0x2d5982};
+    static readonly int[] Sky={0x0b303f,0x625660,0x0e3637,0x514968,0x354256,0x101637};
+    static readonly int[] Light={0xcce5ba,0xffc65b,0xffdd9a,0xffcddd,0xffb368,0x9edcff};
     static readonly float[] Distance={37,55,36,47,48,53};
     static readonly Vector3[] Sun={
         new Vector3(1.23f,1,.52f),new Vector3(-.88f,.31f,.34f),new Vector3(.41f,.66f,-.58f),

@@ -21,7 +21,7 @@ float3 IslandAir(float3 c,float3 p,float d){
     float noon=lerp(.30,1,smoothstep(.18,.94,gap));
     float highlight=smoothstep(.68,1.3,max(c.r,max(c.g,c.b)));
     // Grade only forest surfaces. The player and light seeds have separate shaders.
-    float3 shade=lerp(float3(.41,.55,.66),float3(.28,.55,.68),grove);
+    float3 shade=lerp(float3(.43,.56,.69),float3(.28,.55,.68),grove);
     shade=lerp(shade,float3(.32,.44,.65),night);
     float3 filtered=lerp(shade,shade+_IslandLight*lerp(.34,.16,night),noon);
     float3 result=c*filtered;
@@ -29,9 +29,10 @@ float3 IslandAir(float3 c,float3 p,float d){
     result=lerp(result,c*.93,highlight*.68);
     if(_IslandNumber==2)result*=float3(.86,1.05,.91);
     if(_IslandNumber==3)result=lerp(result,dot(result,float3(.29,.55,.16))*float3(1.08,.95,1.14),.31);
+    if(_IslandNumber==1)result*=float3(1.17,1.054,.91);
     if(fire>.5){
         float3 delta=p-_TeaLamp;
-        result+=float3(1,.55,.22)*(.135+result)*1.48/(.9+dot(delta,delta));
+        result+=float3(1,.55,.22)*(.17+result)*2.34/(.81+dot(delta,delta));
     }
     // Keep the near silhouette crisp. Cooler, low fog lies between trunks,
     // with intermittent warm light through the high branches.
@@ -45,6 +46,15 @@ float3 IslandAir(float3 c,float3 p,float d){
     float mist=saturate(veil*.97+bank*.107);
     result=lerp(result,fog,mist);
     result+=_IslandLight*shafts*(.012+.071*angle+.034*fire)*(1-veil);
+    // Air between the crowns is warmer in the direction of the sun.
+    // Integrate a second sample inside the sight line, never on the lens.
+    float path=smoothstep(3,25,d)*(1-veil*.86);
+    float volume=smoothstep(.25,.91,IslandShadow(p+ray*min(4.7,d*.24)));
+    float silver=night*pow(saturate(dot(-ray,_IslandSun)),7);
+    float scatter=path*volume*(.24+.76*volume)*(.39+.61*cloud);
+    float lit=lerp(.071,.19,angle)+.05*fire;
+    result+=_IslandLight*scatter*lerp(lit,.043+silver*.19,night);
+    result+=_IslandLight*path*angle*(.105+.064*fire);
     return lerp(c,result,m);
 }
 #endif

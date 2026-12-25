@@ -44,6 +44,7 @@ public sealed class IslandPools {
     }
     public readonly List<Pool> all=new List<Pool>();
     readonly Chart chart;
+    readonly Pool birchPool;
     readonly List<Pool> owners=new List<Pool>();
     readonly List<Mesh> water=new List<Mesh>();
     readonly List<Vector3> origins=new List<Vector3>();
@@ -59,13 +60,14 @@ public sealed class IslandPools {
         Add(0,17,-19,6.3f,5.5f,-1.15f,3.76f,167,196);
         Add(0,19,-43,8.2f,6.9f,1.12f,4.72f,202,182);
         Add(1,3,-15,7.1f,6.3f,-.48f,4.26f,188,218);
+        birchPool=all[all.Count-1];
         Add(2,19,-3,7.78f,6.55f,-.38f,4.03f,202,192);
         Add(3,-3,13,8.3f,6.72f,.49f,4.48f,166,218);
         Add(4,-21,3,8,7.1f,-.38f,4.62f,191,168);
         Add(5,3,-35,6.9f,6.1f,-.52f,4.1f,191,202);
         // The last three waters have a shallow, walkable bed. Puddles and the
         // flooded grove use the same geometry for reflections and contact.
-        Add(1,-4.8f,-15.2f,2.15f,12.4f,-.44f,.29f,186,190);
+        Add(1,-4.8f,-15.2f,2.15f,12.4f,-.48f,.29f,186,190);
         all[all.Count-1].shallow=all[all.Count-1].stream=true;
         Add(3,0,-16.8f,4.15f,3.94f,-.44f,.135f,171,191);
         all[all.Count-1].shallow=all[all.Count-1].mirror=true;
@@ -122,6 +124,8 @@ public sealed class IslandPools {
                     continue;
                 }
                 float y=l.Bed(x,z,v[k].y+island.y,r);
+                // Where creek and pool meet, preserve the deepest bed.
+                if(l.stream && birchPool.Radius(x,z)<1.08f)y=Mathf.Min(y,v[k].y+island.y);
                 v[k].y=y-island.y;
                 float d=l.level-y;
                 if(r<1.14f && d>-.24f){
@@ -130,8 +134,10 @@ public sealed class IslandPools {
                     tint[k]=Color.Lerp(tint[k],sand,Mathf.Clamp01((d+.24f)*3.6f));
                 }
             }
-            if(field)Surface(l,island,v,triangles);
         }
+        // Every surface reads the final bed and both halves of the confluence
+        // share a waterline. Do not blend overlapping triangles twice.
+        if(field)foreach(var l in all)if(l.isle==i)Surface(l,island,v,triangles);
         return wet;
     }
     void Surface(Pool l,Place island,Vector3[] field,int[] tris){
@@ -143,6 +149,7 @@ public sealed class IslandPools {
             var a=field[tris[j]];var b=field[tris[j+1]];var c=field[tris[j+2]];
             if(a.y>=height && b.y>=height && c.y>=height)continue;
             var mid=(a+b+c)/3+island.P;
+            if(l.stream && birchPool.Radius(mid.x,mid.z)<=1.15f)continue;
             if(l.Radius(mid.x,mid.z)>(l.spring?1.24f:1.15f))continue;
             for(int k=j;k<j+3;k++){
                 int idx=tris[k];
