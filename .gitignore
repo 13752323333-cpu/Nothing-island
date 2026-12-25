@@ -22,3 +22,7 @@ Thumbs.db
 /Assets/Resources/Meadow.bytes.meta
 /Assets/Resources/Isles.json
 /Assets/Resources/Isles.json.meta
+/ProjectSettings/PackageManager.policy
+/ProjectSettings/PackageManagerSettings.asset
+/ProjectSettings/ProjectAuditorSettings.asset
+/ProjectSettings/UIToolkitProjectSettings.asset

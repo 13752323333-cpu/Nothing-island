@@ -10,7 +10,7 @@
 
 1. 在 Unity Hub 添加仓库根目录，打开工程，等待编译完成。
 2. 在顶部菜单点击 **Kongling → Generate with Blender**，选择 Blender 安装目录下的 `blender.exe`。等待 Console 提示生成完成。
-3. 打开 `Assets/Scenes/Meadow.unity`，按 Play。在运行时创建地形、角色、天空、光种和界面，编辑状态下场景只有入口对象。
+3. 选择 **Kongling → Open Meadow** 打开 `Assets/Scenes/Meadow.unity`，按 Play。在运行时创建地形、角色、天空、光种和界面，编辑状态下场景只有入口对象。
 4. 需要 Windows 程序时，安装 Windows Build Support (Mono)，选择 **Kongling → Build Windows**。程序位于 `Build/Windows/Kongling.exe`。分发时请保留整个 Windows 文件夹。
 
 也可在工程根目录用命令行生成模型。如果 Blender 没有加入 PATH，请将 blender 换成安装路径。

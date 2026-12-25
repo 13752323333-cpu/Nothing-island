@@ -10,6 +10,13 @@ public static class IslandBuild {
     const string Scene="Assets/Scenes/Meadow.unity";
     static bool Ready => File.Exists("Assets/Resources/Meadow.bytes") && File.Exists("Assets/Resources/Isles.json");
 
+    [MenuItem("Kongling/Open Meadow")]
+    public static void OpenMeadow(){
+        if(!EditorApplication.isPlayingOrWillChangePlaymode &&
+            UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene(Scene);
+    }
+
     [MenuItem("Kongling/Generate with Blender")]
     public static void Generate(){
         if(EditorApplication.isPlayingOrWillChangePlaymode){
