@@ -4,8 +4,8 @@
 
 float4 _BranchWake;
 float2 BranchRoot(float3 basePoint){
-    if(basePoint.z>.5)return mul(unity_ObjectToWorld,float4(basePoint.x,0,basePoint.y,1)).xz;
-    return unity_ObjectToWorld._m03_m23;
+    float2 offset=basePoint.z>.5?basePoint.xy:float2(0,0);
+    return mul(unity_ObjectToWorld,float4(offset.x,0,offset.y,1)).xz;
 }
 // Both characters move the plant, including in the shadow caster. Only
 // the local camera needs to part the fringe between the boom and the face.

@@ -85,9 +85,14 @@ public sealed partial class IslandGame {
             if(current==1)sound.Play(Fx.Clock,Spring(1),.19f,15,1.36f,.72f);
             return;
         }
-        if(current>=0 && travelSpeed>.45f && (brushIn-=dt)<=0){
+        if((brushIn-=dt)<=0){
             brushIn=.11f;
-            meadow.wild.BrushSound(sound,current,p,travelSpeed);
+            if(travelSpeed>.45f)meadow.wild.BrushSound(sound,meadow.chart,current,p,travelSpeed,false);
+            if(paired && friend.root.gameObject.activeInHierarchy && room.Friend.speed>.45f && (p-other).sqrMagnitude<16*16){
+                meadow.chart.Floor(other,out int neighbor);
+                if(HiddenCove.Above(other))neighbor=HiddenCove.Index;
+                meadow.wild.BrushSound(sound,meadow.chart,neighbor,other,room.Friend.speed,true);
+            }
         }
         if(current>=0 && dew!=null && grove.Island==current && (beeIn-=dt)<=0){
             beeIn=.55f;
@@ -202,11 +207,14 @@ internal sealed partial class WildPlaces {
     }
     // Plants are GPU instances. Reuse their existing cells for a cheap
     // near-field query instead of adding thousands of trigger colliders.
-    internal void BrushSound(IslandSound audio,int island,Vector3 at,float speed){
+    internal void BrushSound(IslandSound audio,Chart chart,int island,Vector3 at,float speed,bool guest){
+        int rim=island>=0?-1:RimSurface.Near(chart,at,1.25f);
+        if(island<0 && rim<0)return;
+        var cells=rim<0?atlas.regions[island].cells:chart.rim[rim].cells;
         float best=1;
         Vector3 source=default;
         Fx material=Fx.Leaves;
-        foreach(var cell in atlas.regions[island].cells){
+        foreach(var cell in cells){
             if(cell.bounds.SqrDistance(at)>16)continue;
             foreach(var plant in cell.plants){
                 var k=plant.kind;
@@ -222,7 +230,7 @@ internal sealed partial class WildPlaces {
                 material=k==Cover.Deadwood?Fx.Twig:k==Cover.Grass?Fx.Grass:Fx.Leaves;
             }
         }
-        if(best<1)audio.Motion(false,material,source,(1-.56f*best)*Lerp(.064f,.174f,speed/9),13,.33f);
+        if(best<1)audio.Motion(guest,material,source,(guest?.67f:1)*(1-.56f*best)*Lerp(.064f,.174f,speed/9),13,.33f);
     }
 }
 

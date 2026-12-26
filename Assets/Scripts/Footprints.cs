@@ -14,6 +14,7 @@ public sealed class Footprints {
     readonly Mesh mesh;
     readonly IslandPools lakes;
     readonly IslandPaths paths;
+    readonly Chart chart;
     sealed class Track {
         public Vector3 last,centre;
         public bool touching,valid;
@@ -24,7 +25,7 @@ public sealed class Footprints {
     float clock;
     bool dirty;
     public Footprints(Meadow world){
-        lakes=world.pools;paths=world.trees.paths;
+        lakes=world.pools;paths=world.trees.paths;chart=world.chart;
         var obj=new GameObject("Footprints");
         mesh=new Mesh{name="Hover wake"};mesh.MarkDynamic();
         mesh.vertices=points;
@@ -68,6 +69,10 @@ public sealed class Footprints {
         float shore=lake!=null?Mathf.Clamp01(1-(h.point.y-lake.level)*2):0;
         float wear=type==HiddenCove.Name?IslandPaths.Cove.Wear(h.point):
             soft && type.Length==6 && type[5]>='0' && type[5]<='5'?paths.Route(type[5]-'0').Wear(h.point):0;
+        if(soft && type.StartsWith("FieldFar",System.StringComparison.Ordinal)){
+            int i=RimSurface.Near(chart,h.point,.22f);
+            if(i>=0)wear=chart.rim[i].Wear(h.point);
+        }
         float wet=Mathf.Max(trail.wet,shore);
         float duration=soft?Mathf.Lerp(.67f+wear*.23f,1.14f,wet):wood?.62f:.48f;
         float depth=soft?.18f+.056f*wear+.13f*wet:wood?.13f+.16f*wet:.18f*wet;

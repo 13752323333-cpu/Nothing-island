@@ -100,7 +100,7 @@ internal sealed partial class WindMotes : System.IDisposable {
             if(sample){
                 rise[j]=-500;
                 if(surface && j>0 && f<.99f){
-                    float ground=HiddenCove.Above(q)?HiddenCove.Floor(q):world.chart.Floor(q,out _);
+                    float ground=world.pools.FlightFloor(q);
                     if(ground> -80){
                         q.y=Max(q.y,ground+1);
                         var at=q;at.y=ground+1.1f;

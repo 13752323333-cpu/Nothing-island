@@ -12,7 +12,7 @@ public sealed partial class IslandGame {
     }
     void SelectJournalIsland(int i){
         if(!rain.Open(i)){Say("墨雨未散   ·   先去"+NameOf(rain.Frontier));PlayUiTone(.10f,.82f);return;}
-        fieldIsland=-1;meadow.wild.circuit.End();
+        EndMail();fieldIsland=-1;meadow.wild.circuit.End();
         traceReturn=false;optional=-1;
         pinned=pinned==i?-1:i;
         compass=true;
@@ -229,12 +229,14 @@ public sealed partial class IslandGame {
         // --- Right Column: Island Detail & Feng's Letters / Keepsakes ---
         Card(new Rect(rx,oy,rw,ch),.92f*a,16,UiBorderSoft,UiMistDeep);
         float rTabW=(rw-28)*.5f;
-        if(TabButton(new Rect(rx+14,oy+10,rTabW,32),"岛屿与来信",!journalKeepsakes,a))journalKeepsakes=false;
+        if(TabButton(new Rect(rx+14,oy+10,rTabW,32),ReadingRim?"远屿信册":"岛屿与来信",!journalKeepsakes,a))journalKeepsakes=false;
         if(TabButton(new Rect(rx+14+rTabW,oy+10,rTabW,32),"留在手边的光 (E)",journalKeepsakes,a))journalKeepsakes=true;
         Hairline(rx+16,oy+44,rw-32);
 
         if(journalKeepsakes){
             DrawKeepsakes(rx,oy,rw,ch,a);
+        }else if(ReadingRim){
+            MailAlbum(rx,oy,rw,a);
         }else{
             DrawStyledText(new Rect(rx+20,oy+52,rw-40,28),DeepSea.Names[id]+"   ·   "+TideMoment.Titles[id],textLeft,18,UiIvory,a);
             var quoteBox=new Rect(rx+18,oy+84,rw-36,58);
@@ -298,7 +300,7 @@ public sealed partial class IslandGame {
         bx+=158;
         if(OnHealedShore && !ritual.Talking){
             if(ActionButton(new Rect(bx,bar.y+7,148,32),traceReturn?"K  取消雨后回访":"K  开启雨后回访",false,traceReturn,a,14)){
-                traceReturn=!traceReturn;if(traceReturn){compass=true;pinned=optional=-1;}
+                traceReturn=!traceReturn;if(traceReturn){EndMail();compass=true;pinned=optional=-1;}
             }
             bx+=158;
         }

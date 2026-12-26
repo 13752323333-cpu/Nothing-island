@@ -1,0 +1,142 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEditor.SceneManagement;
+using static UnityEngine.Mathf;
+using static UnityEngine.Vector3;
+
+// Use the game capsule, its real obstacle layers, acceleration, altitude and
+// rescue policy for a complete round trip. This never touches PlayerPrefs.
+public static class RimChecks {
+    static void Need(bool ok,string reason){
+        if(!ok)throw new InvalidOperationException("Outer islands: "+reason);
+    }
+    public static void Run(){
+        Need(Application.isBatchMode,"run in a fresh batch scene");
+        var material=Resources.Load<Material>("BriarSeason");
+        Need(material && material.shader.name=="Kongling/Briar" && material.enableInstancing,
+            "instanced material required to keep foliage in the standalone build");
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+        var world=new Meadow();
+        using var cove=new HiddenCove(world.pools,world.canopy);
+        var motor=new SpiritMotor(new GameObject("Mail courier").transform,world.pools){branches=world.canopy};
+        var chart=world.chart;
+        Physics.SyncTransforms();
+        Need(chart.rim.Length==RimSurface.Count && chart.outliers.Count==RimSurface.Count,"land count");
+        Need(RimLetters.Titles.Length==RimSurface.Count && RimLetters.Text.Length==RimSurface.Count,"missing letters");
+        var names=new HashSet<string>();
+        int patches=0,stops=0,woods=0,probes=0;
+        foreach(var r in chart.rim){
+            var q=r.landing;int id=r.index;
+            Need(names.Add(RimSurface.Names[id]) && names.Add(RimLetters.Text[id]) && names.Add(RimLetters.Titles[id]),"duplicate "+id);
+            Need(r.sites.Count>=2 && r.grove.Count>=2,"empty "+id);
+            Need(r.grove.TrueForAll(g=>g.view && world.trees.Collision(g.prop)),"missing tree "+id);
+            Need(r.sites.TrueForAll(s=>r.Contains(s.point,-2.62f)),"shore support "+id);
+            Need(world.wild.posts[id].solid.sharedMesh.GetIndexCount(0)>30,"empty post "+id);
+            Need(world.wild.posts[id].where==r.lodge,"mailbox position "+id);
+            Need(RimSurface.Near(chart,q,0)==id && !chart.NeedsRescue(q),"excluded from chart "+id);
+            Need(Abs(world.pools.FlightFloor(q)-q.y)<.16f,"flight support "+id);
+            Need(!chart.NeedsRescue(r.Box) && RimLetters.InReach(chart,r.Box-up)==id,"mailbox "+id);
+            Need(RimLetters.InReach(chart,r.Box+up*3)<0,"opened from roof "+id);
+            foreach(var cell in r.cells)patches+=cell.plants.Count;
+            stops+=r.sites.Count;woods+=r.grove.Count;
+            for(int j=-4;j<=4;j++){
+                var spot=q+r.east*(j*.421f);
+                float surface=IslandContact.Surface(spot,2.01f);
+                Need(Abs(surface-r.Surface(spot))<.136f,"landing skin "+id+" "+j+" y "+surface+" vs "+r.Surface(spot));
+                Need(!Physics.CheckCapsule(spot+up*.578f,spot+up*5.34f,.499f,IslandContact.Obstacles,QueryTriggerInteraction.Ignore),
+                    "blocked lawn "+id+" "+j);
+                probes++;
+            }
+        }
+        Need(chart.NeedsRescue(new Vector3(1379,-4,1437)) && chart.NeedsRescue(new Vector3(156,-26,177)),"lost rescue boundary");
+        Debug.Log($"MAIL habitat {stops} sites, {woods} trees, {patches} clumps and {probes} landing samples");
+        foreach(int hz in new[]{30,60,120})Fly(chart,motor,hz);
+        Response(world);
+    }
+    static void Fly(Chart chart,SpiritMotor motor,int hz){
+        var letters=new RimLetters();
+        var route=new CloudFlight();
+        int n=chart.rim.Length,visits=0;
+        var origin=chart.rim[0].landing;
+        var q=motor.Reset(origin+up*(111-origin.y),false);
+        var velocity=zero;
+        bool ground=false;
+        float climb=0,metres=0,dt=1f/hz;
+        void Step(Vector3 heading,bool rise,bool drop,float speed){
+            var start=q;
+            route.Steer(ref velocity,heading,speed,q.y,ground?29:17,dt);
+            motor.pilot=heading;
+            q=motor.Move(velocity,dt,rise,drop,ref ground,ref climb);
+            Need(!chart.NeedsRescue(q),"rescued in flight");
+            metres+=Distance(start,q);
+        }
+        for(int leg=0;leg<=n;leg++){
+            int i=hz==60?(n-leg)%n:leg%n;
+            var r=chart.rim[i];
+            var land=r.landing;
+            if(leg!=0){
+                for(int k=0;k<hz*30;k++){
+                    var delta=ProjectOnPlane(land-q,up);
+                    float d=delta.magnitude;
+                    if(d<.38f && velocity.magnitude<.16f)break;
+                    float speed=Min(CloudFlight.TargetSpeed(31,q.y,false,route.boost),Max(6.1f,Sqrt(31*d)));
+                    var heading=delta.normalized*Clamp01(d*.76f);
+                    Step(heading,false,false,speed);
+                }
+                Need(RimLetters.Range(r,q)<.45f,"missed "+i+" from "+q+" at "+hz);
+            }
+            letters.Target=i;
+            for(int k=0;k<hz*22 && !ground;k++)Step(zero,false,true,6.1f);
+            Need(ground && Distance(q,land)<.795f,"landing "+i+" from "+q+" expected "+land+" at "+hz);
+            Need(Distance(RimLetters.Aim(r,q),r.Box)<1.04f,"lamp approach "+i);
+            for(int k=0;k<hz*3 && Dot(q-r.Box,r.facing)>1.29f;k++)Step(-r.facing,false,false,5.61f);
+            int box=RimLetters.InReach(chart,q);
+            Need(box==i && ground && Dot(q-r.Box,r.facing)<1.42f,"approach "+i+" "+q);
+            Need(letters.Open(box)==(leg<n) && letters.Target==-1 && !letters.Open(box),"duplicate reward "+i);
+            Need(new RimLetters(letters.Mask).Read(i),"reload "+i);
+            visits++;
+            for(int k=0;k<hz*3;k++){
+                var d=ProjectOnPlane(land-q,up);
+                if(d.magnitude<.45f && velocity.magnitude<.12f)break;
+                Step(d.normalized*Clamp01(d.magnitude*.74f),false,false,5.97f);
+            }
+            for(int k=0;k<hz*20 && q.y<101.7f;k++)Step(zero,true,false,0);
+            for(int k=0;k<hz;k++)Step(zero,false,false,0);
+            Need(q.y>103 && !ground,"depart "+i);
+        }
+        Need(letters.Mask==RimLetters.Full && letters.Total==n && letters.Nearest(chart.rim,q,true)<0,"full mailbag");
+        for(int i=0;i<6;i++)Need(letters.Series(i)==3,"missing series "+i);
+        Need(new RimLetters(int.MaxValue).Total==n && new RimLetters(1<<24).Total==0,"mask sanitation");
+        Debug.Log($"MAIL flight {hz} Hz, {visits} landings and departures, {metres:F0} metres, 18 letters and one revisit");
+    }
+    static void Response(Meadow world){
+        var camera=new GameObject("Observer").AddComponent<Camera>();
+        camera.enabled=false;
+        float t=0;
+        int peak=0;
+        foreach(var r in world.chart.rim){
+            var site=world.wild.posts[r.index];
+            var at=r.Box+r.facing*1.3f-up;
+            camera.transform.SetPositionAndRotation(r.landing+up*3,Quaternion.LookRotation(-r.facing));
+            site.blessed=t;
+            for(int j=0;j<106;j++){
+                var q=at+up*21;
+                t+=.05f;
+                world.wake.Tick(t,.05f,q,j<44,at);
+                world.wild.Step(camera.transform,q,world.wake,t);
+                if(j==38)Need(site.response>.693f && site.inside && site.seen,"guest "+r.index);
+                Need(world.wild.RimDrops==0,"effect capacity "+r.index);
+                peak=Max(peak,world.wild.RimMarks);
+            }
+            Need(!site.inside && site.response<.001f,"failed to settle "+r.index);
+        }
+        Debug.Log($"MAIL companion and post effects {106*RimSurface.Count} frames, peak {peak}, zero drops");
+    }
+}
+internal sealed partial class WildPlaces {
+    internal int RimDrops=>wind.Dropped;
+    internal int RimMarks=>wind.Count;
+}
+#endif

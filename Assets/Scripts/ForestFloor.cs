@@ -6,24 +6,19 @@ using static UnityEngine.Mathf;
 // count with circumference. Each edge belongs to both the visible and solid bed.
 internal static class ForestFloor {
     const float Tau=2*PI;
-    internal static void Build(Place land,ref Vector3[] points,ref Color32[] colors,ref int[] faces,bool outlier=false){
+    internal static void Build(Place land,ref Vector3[] points,ref Color32[] colors,ref int[] faces){
         const int count=241;
         var rim=new Vector3[count];
         float radius=land.relief.SourceRadius;
         foreach(var q in points){
             if(Abs(q.x*q.x+q.z*q.z-radius*radius)>.022f)continue;
             int i=(RoundToInt(Atan2(q.z,q.x)*count/Tau)+count)%count;
-            rim[i]=outlier?q:land.relief.Warp(q);
+            rim[i]=land.relief.Warp(q);
         }
         foreach(var v in rim)if(v==Vector3.zero)throw new System.IO.InvalidDataException("Incomplete field rim");
-        float extent=outlier?radius:land.s;
+        float extent=land.s;
         Vector3 Ground(float angle,float r){
             var direction=ForestMesh.Rad(angle);
-            if(outlier){
-                var point=direction*r;
-                point.y=land.Terrain(point.x,point.z,r)+IslandRelief.Humus(point.x,point.z,1);
-                return point;
-            }
             float d=Spread(r,extent,land.relief.Coast(direction.x,direction.z));
             var q=direction*d;
             float x=q.x,z=q.z;
@@ -31,7 +26,7 @@ internal static class ForestFloor {
             q.y=land.Terrain(x,z,d)+land.relief.Rise(x,z)+land.relief.Foothills(q.x,q.z);
             return q;
         }
-        Grid(rim,extent,outlier?1.15f:.68f,Ground,out points,out faces);
+        Grid(rim,extent,.68f,Ground,out points,out faces);
         // Terrain colour is sampled in world space. Vertex tint is reserved
         // for the waterline, which IslandPools also uses to build its surface.
         colors=new Color32[points.Length];

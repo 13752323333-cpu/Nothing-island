@@ -47,15 +47,13 @@ using System.IO.Compression;
     public Place[] islands,props,seeds;
     [NonSerialized] public IslandPools pools;
     [NonSerialized] internal List<Place> outliers;
-    // A few small islands extend beyond the normal rescue plane. Allow a
-    // landing and a short approach only above those shelves, never below.
+    [NonSerialized] internal RimSurface[] rim;
+    // Keep the complete outer mail run above the rescue plane. A low
+    // departure from the north or west islet must not send a player home.
     internal bool NeedsRescue(Vector3 p){
-        if(p.y>=45 || (p.y>=-12 && Mathf.Abs(p.x)<=360*IslandRelief.Scale && Mathf.Abs(p.z)<=397*IslandRelief.Scale))return false;
-        foreach(var a in outliers){
-            float r=islands[1].relief.SourceRadius*a.s+8;
-            if(p.y>=a.y-4 && (p.x-a.x)*(p.x-a.x)+(p.z-a.z)*(p.z-a.z)<r*r)return false;
-        }
-        return true;
+        if(p.y>=45 || (p.y>=-12 && Mathf.Abs(p.x)<=450*IslandRelief.Scale && Mathf.Abs(p.z)<=450*IslandRelief.Scale))return false;
+        int i=RimSurface.Near(this,p,7);
+        return i<0 || p.y<rim[i].Center.y-4;
     }
     public Vector3 Home(int id){
         var island=islands[id];
@@ -247,6 +245,8 @@ public sealed class Meadow {
         }
         trees=new IslandWoods(chart);
         var contact=new IslandContact();
+        chart.rim=RimSurface.Layout(chart);
+        foreach(var rim in chart.rim)rim.Bake(shapes,contact);
         var grass=new List<(string name,Vector3[] points,Color32[] color,int[] faces)>();
         var bytes=Resources.Load<TextAsset>("Meadow").bytes;
         Stream source=new MemoryStream(bytes);
@@ -265,21 +265,7 @@ public sealed class Meadow {
                 if(name.StartsWith("Grass",StringComparison.Ordinal)){
                     grass.Add((name,p,c,t));continue;
                 }
-                // Peripheral islets reuse the original second-island terrain.
-                if(name=="Field1" || name=="Rock1"){
-                    string alias=name=="Field1"?"FieldFar":"RockFar";
-                    var v=p;var color=c;var faces=t;
-                    if(name=="Field1")ForestFloor.Build(chart.islands[1],ref v,ref color,ref faces,true);
-                    var far=new Mesh{name=alias,indexFormat=v.Length>65534?IndexFormat.UInt32:IndexFormat.UInt16,
-                        vertices=v,colors32=color,triangles=faces};
-                    if(name=="Field1")far.RecalculateNormals();
-                    far.UploadMeshData(true);shapes.Add(alias,far);
-                    contact.Read(alias,v,faces,color);
-                    foreach(var a in chart.props)if(a.isle<0&&a.n==name){
-                        a.n=alias;
-                        if(name=="Field1")chart.outliers.Add(a);
-                    }
-                }
+                // Mainland cliff meshes retain the exported seam.
                 if(name.Length==5 && name.StartsWith("Rock",StringComparison.Ordinal)){
                     int id=name[4]-'0';
                     if(id>=0 && id<chart.islands.Length)
@@ -327,6 +313,7 @@ public sealed class Meadow {
         Shader.SetGlobalTexture("_TrunkMask",Resources.Load<Texture2D>("OldElder/BarkMask"));
         forest=new OldElder(chart,soil,pools);
         trees.OpenPaths(chart,forest);
+        trees.RootRims(chart);
         contact.Build(chart.props,null,a=>trees.Owns(a)?trees.Collision(a):
             a.n=="Elder"&&a.isle==0?forest.Solid(a):null,(a,c)=>trees.Register(a,c,canopy));
         forest.FinishBake();
@@ -352,6 +339,7 @@ public sealed class Meadow {
         foreach(var a in chart.props){
             if(a.n=="Pool" || detail.Track(a))continue;
             Transform o=Part(a.n,null,a.P);
+            if(a.isle<0)trees.BindRim(a,o);
             if(a.isle==0){
                 if(a.n=="Field0")o.GetComponent<MeshRenderer>().sharedMaterial=forest.ground;
                 if(a.n=="Rock0"||a.n=="Basalt")o.GetComponent<MeshRenderer>().sharedMaterial=forest.Surface(15);
@@ -461,6 +449,7 @@ public sealed class Meadow {
         sky.Follow(p);
         int visible=IslandWeather.Nearby(chart,p,onIsland);
         detail.Tick(p,visible,cam.position);
+        foreach(var rim in chart.rim)foreach(var tree in rim.grove)tree.Show(trees,cam.position);
         beacons.Step(t,p,wake,Sound);
         wild.Step(cam,p,wake,t,Sound);
         Shader.SetGlobalFloat("_SkyClock",t);

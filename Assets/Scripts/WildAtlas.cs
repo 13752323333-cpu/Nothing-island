@@ -383,7 +383,9 @@ internal sealed class WildAtlas {
         tr.position=cloud.P;
     }
     internal readonly Region[] regions=new Region[HiddenCove.Index+1];
+    internal readonly RimSurface[] rims;
     internal WildAtlas(Meadow world){
         for(int id=0;id<regions.Length;id++)regions[id]=new Region(world,id);
+        rims=world.chart.rim;
     }
 }

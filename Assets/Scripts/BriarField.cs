@@ -32,10 +32,12 @@ internal sealed class BriarField : System.IDisposable {
     internal int rendered,faces,calls;
     internal BriarField(WildAtlas data){
         atlas=data;
-        var shader=Resources.Load<Shader>("Briar");
+        // The material is part of Resources. Unity can then see the instanced
+        // variant at build time, before the seven seasonal copies exist.
+        var source=Resources.Load<Material>("BriarSeason");
         string[] keys={"_LowLeaf","_SunLeaf","_Flower","_Reed","_Slate","_Fruit"};
         for(int i=0;i<pigments.Length;i++){
-            var skin=pigments[i]=new Material(shader){enableInstancing=instancing};
+            var skin=pigments[i]=new Material(source){enableInstancing=instancing};
             skin.SetTexture("_Sprigs",Resources.Load<Texture2D>("OldElder/Sprigs"));
             skin.SetTexture("_Bark",Resources.Load<Texture2D>("OldElder/BarkColor"));
             for(int j=0;j<keys.Length;j++)skin.SetVector(keys[j],C(Colours[i,j]));
@@ -91,21 +93,28 @@ internal sealed class BriarField : System.IDisposable {
             float far=high?548:132;
             float limit=region.radius*1.38f+far;
             if((p-region.origin).sqrMagnitude>limit*limit)continue;
-            var pigment=pigments[region.id];
-            foreach(var cell in region.cells){
-                if(cell.bounds.SqrDistance(p)>far*far || !GeometryUtility.TestPlanesAABB(planes,cell.bounds))continue;
-                foreach(var plant in cell.plants){
-                    float dist=(plant.foot-p).sqrMagnitude;
-                    int tier=Tier(plant.kind,dist,high);
-                    if(tier<0)continue;
-                    if(!instancing && dist>26*26 && plant.kind!=Kind.Sapling)continue;
-                    int k=tier*Types+(int)plant.kind;
-                    batches[k][used[k]++]=plant.pose;
-                    if(used[k]>=Limit)Submit(k,pigment,eye);
-                }
-            }
-            for(int i=0;i<used.Length;i++)Submit(i,pigment,eye);
+            DrawPatches(eye,p,high,far,pigments[region.id],region.cells);
         }
+        foreach(var rim in atlas.rims){
+            float limit=rim.radius*1.22f+134;
+            if((p-rim.Center).sqrMagnitude>limit*limit)continue;
+            DrawPatches(eye,p,false,132,pigments[rim.season],rim.cells);
+        }
+    }
+    void DrawPatches(Camera eye,Vector3 p,bool high,float far,Material pigment,System.Collections.Generic.List<WildAtlas.Patch> cells){
+        foreach(var cell in cells){
+            if(cell.bounds.SqrDistance(p)>far*far || !GeometryUtility.TestPlanesAABB(planes,cell.bounds))continue;
+            foreach(var plant in cell.plants){
+                float dist=(plant.foot-p).sqrMagnitude;
+                int tier=Tier(plant.kind,dist,high);
+                if(tier<0)continue;
+                if(!instancing && dist>26*26 && plant.kind!=Kind.Sapling)continue;
+                int k=tier*Types+(int)plant.kind;
+                batches[k][used[k]++]=plant.pose;
+                if(used[k]>=Limit)Submit(k,pigment,eye);
+            }
+        }
+        for(int i=0;i<used.Length;i++)Submit(i,pigment,eye);
     }
     public void Dispose(){
         if(solids){solids.gameObject.SetActive(false);IslandResources.Free(solids.gameObject);}

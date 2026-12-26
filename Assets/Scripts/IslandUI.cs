@@ -253,13 +253,16 @@ public sealed partial class IslandGame {
         string theme=AtBellStage?"雨钟":aloft?(haven>=0?CloudHavens.Themes[haven]:"自由"):deep.Active?DeepSea.Themes[deep.Isle]:current>=0?IslandWoods.Themes[current]:"无垠";
         int garden=aloft && !ride.Active?SkyIslands.Nearby(p):-1;
         if(garden>=0){region=SkyIslands.Name(garden);theme="花庭";}
+        int rim=current<0 && !aloft && !deep.Active?RimSurface.Near(meadow.chart,p,.63f):-1;
+        if(rim>=0){region=RimSurface.Names[rim];theme=RimLetters.Crafts[rim%6];}
         // Use the existing badge while the player is choosing an altitude.
         // No recurring warning or extra overlay over a witness's face.
         bool flying=ShoreHover && motor.Wings && !rest;
         float height=flying?Mathf.Max(0,p.y-GroundForFlight(p)):0;
         bool atLimit=flying && height>LowFlight.Height-.075f;
         if(flying)theme=atLimit?"限高 "+LowFlight.Height+" 米":"离地 "+height.ToString("0.0")+" 米";
-        string stat=deep.Active?"水深 "+Mathf.RoundToInt(DeepSea.Depth(p))+" m":
+        string stat=rim>=0?"远屿来信 "+rimMail.Total+" / "+RimSurface.Count:
+            deep.Active?"水深 "+Mathf.RoundToInt(DeepSea.Depth(p))+" m":
             aloft?"海拔 "+Mathf.RoundToInt(p.y)+" m":
             !rain.Healed?"雨声 "+rain.Count+"/7"+(current>=0?"  ·  主线 "+rain.MainSteps(current)+"/2":""):
             "光种 "+Count()+" / 18";
@@ -293,7 +296,7 @@ public sealed partial class IslandGame {
 
         // Collapsible objective strip: shown when compass is active or right after an update.
         bool showObj=(compass || objectiveTimer>0 || traceTime>0 || (rain.Clear && aloft && !rain.Healed)) &&
-            (!rain.Healed || HomePending || traceReturn || WildWalk || deep.Charting) && !ritual.Raising && !Surfacing;
+            (!rain.Healed || HomePending || traceReturn || WildWalk || MailRun || deep.Charting) && !ritual.Raising && !Surfacing;
         if(showObj){
             string obj=Objective();
             if(!string.IsNullOrEmpty(obj)){

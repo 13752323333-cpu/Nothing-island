@@ -73,6 +73,7 @@ public sealed partial class IslandGame {
         return spot;
     }
     string Objective(){
+        if(MailRun)return MailTask();
         if(WildWalk){
             var walk=meadow.wild.circuit;
             if(walk.Single)return "林间指引    ·    "+walk.Next.Name+"    ·    Tab 管理路线";
@@ -109,6 +110,12 @@ public sealed partial class IslandGame {
     bool Destination(out Vector3 q,out string name){
         q=default;name=null;
         if(ritual.AtKey || duel.Active || ritual.Performing)return false;
+        if(MailRun){
+            var rim=meadow.chart.rim[rimMail.Target];
+            q=RimLetters.Aim(rim,p);
+            name=RimSurface.Names[rim.index];
+            return true;
+        }
         if(deep.Charting && !PauseWay){
             q=deep.GardenPin(deep.ChartTarget);name=deep.GardenName(deep.ChartTarget);
             return true;
@@ -200,11 +207,13 @@ public sealed partial class IslandGame {
             }
             if(Input.GetKeyDown(KeyCode.K) && OnHealedShore && !ritual.Talking){
                 traceReturn=!traceReturn;
-                if(traceReturn){compass=true;pinned=optional=-1;}
+                if(traceReturn){EndMail();compass=true;pinned=optional=-1;}
                 PlayUiTone(.12f,1.18f);
             }
-            if(Input.GetKeyDown(KeyCode.LeftArrow))StepLetterPage(-1);
-            if(Input.GetKeyDown(KeyCode.RightArrow))StepLetterPage(1);
+            if(Input.GetKeyDown(KeyCode.LeftArrow)){if(ReadingRim)TurnPost(-1);else StepLetterPage(-1);}
+            if(Input.GetKeyDown(KeyCode.RightArrow)){if(ReadingRim)TurnPost(1);else StepLetterPage(1);}
+            if(RimOpen && Input.GetKeyDown(KeyCode.G)){ChangeMailChart();PlayUiTone(.11f,1.18f);}
+            if(ReadingRim && Input.GetKeyDown(KeyCode.Return)){FlyToPost(mailFocus);return true;}
             if(Input.GetKeyDown(KeyCode.UpArrow))StepShoreTarget(-1);
             if(Input.GetKeyDown(KeyCode.DownArrow))StepShoreTarget(1);
             if(deep.Active && Input.GetKeyDown(KeyCode.G))ChangeSeaChart();
@@ -298,6 +307,7 @@ public sealed partial class IslandGame {
         }
         if(ShoreInput(dt,e))return true;
         if(!e || ride.Active || passage.Cover>.01f)return false;
+        if(OpenPost())return true;
         if(ritual.Enter(narrator.LetterComplete,AtOldDoor,ByRainBell)){
             pinned=-1;
             rest=false;velocity=Vector3.zero;up=travelSpeed=0;
@@ -362,6 +372,10 @@ public sealed partial class IslandGame {
     }
     string RainVoice=>!ritual.Talking?null:ritual.Speaker=="风"?ritual.Words:"";
     string RainPrompt(){
+        if(!deep.Active && !aloft && !swimming && !sailing && rimMail!=null){
+            int post=RimLetters.InReach(meadow.chart,p);
+            if(post>=0)return "E   "+(rimMail.Read(post)?"重读":"拆信")+"   ·   "+RimLetters.Titles[post];
+        }
         if(ritual.Raising)return ritual.Holding?"按住空格    升台提绳     Shift    降台":"绕到绳结前，踏上七瓣升台";
         if(ride.Active)return null;
         if(HomePending && aloft)return "R   回雾杉岛，去旧门前敲两下";

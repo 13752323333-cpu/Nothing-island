@@ -132,7 +132,7 @@ public sealed partial class IslandGame {
     }
     void DewHud(float w,float h){
         bool full=FreeToVisit;
-        float top=traceReturn || !full?152:96;
+        float top=traceReturn || !full || WildWalk || MailRun || deep.Charting?152:96;
         var label=new Rect(26,top,248,36);
         if(full){
             if(ActionButton(label,"M   雨后手记      ·      雨露 "+dew.dew,false,false,.93f,15,!sailing))OpenDew();

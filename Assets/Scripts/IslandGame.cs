@@ -98,6 +98,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         mirrors=new IslandMirror(meadow,view,self,friend);
         friend.root.gameObject.SetActive(false);
         mask=PlayerPrefs.GetInt(SaveKey,0)&262143;
+        LoadMail();
         Sound();LoadPreferences();BeginRain();StartShores();forestLife=new QuietGrove(meadow);Return(rain.Clear?0:rain.Frontier);
 #if UNITY_EDITOR
     }
@@ -134,6 +135,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     void Ring(){bell.PlayOneShot(chime,.46f);pulseTime=Time.time;}
     void Say(string s){toast=s;toastStart=Time.time;toastEnd=Time.time+3.2f;}
     void Return(int i){
+        EndMail();
         sailing=false;
         witnessLens.Clear();
         StopTrial();
@@ -358,6 +360,12 @@ public sealed partial class IslandGame : MonoBehaviour {
             speed=Mathf.Min(speed,grounded?6.1f:12);
             velocity=Vector3.MoveTowards(velocity,move*speed,dt*86);
         }
+        if(!glide && !fast && MailRun && !grounded){
+            // Ease off close to the marked lawn. Holding Q always overrides
+            // the approach speed and the direction remains fully manual.
+            float d=RimLetters.Range(meadow.chart.rim[rimMail.Target],p);
+            speed=Mathf.Min(speed,Mathf.Max(6.1f,Mathf.Sqrt(31*d)));
+        }
         if(!glide)flight.Steer(ref velocity,move,speed,p.y,swimming?34:grounded?29:17,dt);
         else velocity=Vector3.MoveTowards(velocity,move*speed,dt*(swimming?34:41));
         if(move.sqrMagnitude>.01f)face=Mathf.LerpAngle(face,Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*12))%360;
@@ -479,7 +487,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             if(together && v.mode>=RayVoyage.FirstMode)RayVoyage.Sit(friend,v.mode-RayVoyage.FirstMode,room.Host,clock,other);
             else if(together)friend.Put(other,otherFace,v.speed,v.mode,clock,IslandContact.Surface(other),hopping:v.hopping);
             Save(mask|v.seeds);
-            if(paired&&heard!=v.call){Ring();Say("旅伴在向你问好");}
+            if(paired&&heard!=v.call){Ring();FriendPost();}
             if(!paired)Say("有一位旅伴来到了岛上");
             heard=v.call;
         }
@@ -601,6 +609,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         try{foreach(var ip in Dns.GetHostAddresses(Dns.GetHostName()))if(BreezeRoom.Lan(ip)&&!IPAddress.IsLoopback(ip))localAddress+=ip+"  ";}catch(Exception){}
     }
     void IslandMap(float alpha,ChartRect page){
+        if(ReadingRim){MailChart(alpha,page);return;}
         if(ReadingField){DrawField(alpha,page);return;}
         fieldIsland=-1;
         Card(page.Box(0,0,500,468),.88f*alpha,16,UiBorderSoft,UiMistDeep);
@@ -610,6 +619,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             if(ActionButton(page.Box(358,7,127,30),deep.GardenChart?"G   返回海图":"G   六处海庭",false,deep.GardenChart,alpha,14))
                 deep.GardenChart=!deep.GardenChart;
         }else Label(page.Box(18,10,464,30),AtBellStage?"落 泉 岛   ·   雨 钟   ·   北 ↑":aloft?"云 海   ·   自 由   ·   北 ↑":"空 灵 岛   ·   北 ↑",17,.92f*alpha);
+        if(RimOpen && ActionButton(page.Box(355,7,130,30),"G   远屿来信",false,MailRun,alpha,14))ChangeMailChart();
         Hairline(page.x+24,page.y+42,452);
         Vector2 Pin(Vector3 q)=>aloft?new Vector2(250+(q.x-p.x)*.56f,236-(q.z-p.z)*.56f):
             ShoreMap.Pin(q);
@@ -733,7 +743,7 @@ public sealed partial class IslandGame : MonoBehaviour {
                 Disc(beacon,3,Color.white);
                 Label(page.Box(beacon.x-48,beacon.y+6,96,24),"雨钟 209 m",14,alpha);
             }
-        }else if(Destination(out var aim,out _)){
+        }else if(!MailRun && Destination(out var aim,out _)){
             var point=Pin(aim);
             Disc(point,7,new Color(.99f,.72f,.27f));
             Disc(point,4,new Color(.11f,.51f,.53f));

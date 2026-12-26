@@ -53,7 +53,7 @@ internal sealed partial class IslandWoods {
         }
         var sizes=new[]{0f,.78f,2.23f,1.29f,3.39f,1.01f};
         foreach(var pair in variants){
-            var a=pair.Key;if(a.isle==0)continue;
+            var a=pair.Key;if(a.isle<=0)continue;
             Stamp(a.isle,a.P,sizes[a.isle]*a.s);
         }
         foreach(var a in map.props)

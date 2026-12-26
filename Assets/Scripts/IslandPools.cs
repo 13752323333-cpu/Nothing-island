@@ -122,7 +122,11 @@ public sealed class IslandPools {
         // The original height field still runs across the excavated basins.
         // Over water use the actual surface, except for the first root bridge.
         if(lake!=null)return lake.spring?Mathf.Max(lake.level,Place.Deck(point.x,point.z)):lake.level;
-        return HiddenCove.Above(point)?HiddenCove.Floor(point):chart.Floor(point,out _);
+        if(HiddenCove.Above(point))return HiddenCove.Floor(point);
+        float y=chart.Floor(point,out _);
+        if(y> -90)return y;
+        int i=RimSurface.Near(chart,point,0);
+        return i>=0?chart.rim[i].Surface(point):y;
     }
     public Pool At(Vector3 p){
         if(p.y< -135){

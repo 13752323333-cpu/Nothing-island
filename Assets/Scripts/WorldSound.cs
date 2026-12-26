@@ -54,21 +54,12 @@ public sealed partial class IslandGame {
         if(cloud>=0)return 7+cloud;
         return island>=0?island:11;
     }
-    // These small, walkable islets share one mesh and have no journey ID.
-    // Use the same order and translated positions as the physical terrain.
+    // The ground, stair, shelter and foliage share one coastal outline.
     static int RimAt(Chart chart,Vector3 position){
-        if(position.y>42 || position.y< -20)return -1;
-        int count=Min(chart.outliers.Count,IslandSound.Titles.Length-IslandSound.RimStart);
-        for(int i=0;i<count;i++){
-            var a=chart.outliers[i];
-            var d=position-a.P;
-            float radius=chart.islands[1].relief.SourceRadius*a.s*1.25f+2;
-            if(d.y< -5 || d.y>19 || d.x*d.x+d.z*d.z>radius*radius)continue;
-            if(Physics.Raycast(position+Vector3.up*1.5f,Vector3.down,out var hit,17.5f,
-                1<<IslandContact.Layer,QueryTriggerInteraction.Ignore) &&
-                (hit.collider.name=="FieldFar" || hit.collider.name=="RockFar" || hit.collider.name=="Laurel"))return i;
-        }
-        return -1;
+        int i=RimSurface.Near(chart,position,.38f);
+        if(i<0 || i+IslandSound.RimStart>=IslandSound.Titles.Length)return -1;
+        float height=position.y-chart.rim[i].Surface(position);
+        return height< -2.7f || height>19?-1:i;
     }
     void ListenToWorld(float dt,int shore,int cloud,float dive,bool together,bool guestLow){
         float under=deep.Active?1:dive;
@@ -317,6 +308,14 @@ public sealed partial class IslandGame {
             if(i>=0 && i<=HiddenCove.Index){
                 if(world.trees.paths.Route(i).Wear(hit.point)>.56f)kind=Fx.Soil;
                 else if(i==1||i==3)kind=Fx.Litter;
+            }
+            if(i<0 && soft){
+                int id=RimSurface.Near(world.chart,hit.point,.22f);
+                if(id>=0){
+                    var island=world.chart.rim[id];
+                    if(island.Wear(hit.point)>.56f)kind=Fx.Soil;
+                    else if(island.season==1 || island.season==3)kind=Fx.Litter;
+                }
             }
             if(drips>0)audio.Motion(remote,Fx.Drops,hit.point,.039f*gain*drips--,11,.2f);
             audio.Motion(remote,kind,hit.point,(land?.24f:.138f)*gain,14,.105f,land?.84f:1);

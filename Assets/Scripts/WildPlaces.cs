@@ -49,12 +49,12 @@ internal sealed partial class WildPlaces : System.IDisposable {
         internal MeshFilter filter;
         internal MeshRenderer view;
         internal MeshCollider solid;
-        internal int model;
+        internal int model,post=-1;
         internal bool close,seen,inside,showing,crowned;
         internal float blessed=-100;
         internal float response,turn,since=-100,voiceAt=-100;
         internal bool Large=>stop.feature==Feature.Refuge;
-        internal string Name=>Large?Refuges[stop.island]:Names[(int)stop.feature];
+        internal string Name=>post>=0?RimSurface.Names[post]:Large?Refuges[stop.island]:Names[(int)stop.feature];
     }
     sealed class Form {
         internal readonly Mesh solid,art,far;
@@ -63,6 +63,12 @@ internal sealed partial class WildPlaces : System.IDisposable {
             solid=shape.Bake(label+" hull",true);
             art=shape.Bake(label,false);
             far=new WaysideCraft(what,version,false).Bake(label+" ridge",false);
+        }
+        internal Form(int island,string label){
+            var shape=new WaysideCraft(island,true);
+            solid=shape.Bake(label+" hull",true);
+            art=shape.Bake(label,false);
+            far=new WaysideCraft(island,false).Bake(label+" crest",false);
         }
         internal void Release(){
             IslandResources.Free(art);IslandResources.Free(far);IslandResources.Free(solid);
@@ -80,37 +86,48 @@ internal sealed partial class WildPlaces : System.IDisposable {
         soil=new WaysideSoil(atlas);
         paint.SetTexture("_Bark",Resources.Load<Texture2D>("OldElder/BarkColor"));
         paint.SetTexture("_Litter",Resources.Load<Texture2D>("OldElder/Litter"));
+        var regions=new List<Scene[]>();
         foreach(var region in atlas.regions){
             var stops=region.sites;
             var area=areas[region.id]=new Scene[stops.Count];
+            regions.Add(area);
             for(int i=0;i<area.Length;i++){
                 var stop=stops[i];
                 var s=area[i]=new Scene{stop=stop,where=stop.point};
-                int version=s.Large?region.id:stop.seed%3;
-                s.model=10*(int)stop.feature+version;
-                if(!models.TryGetValue(s.model,out var model))
-                    models.Add(s.model,model=new Form(stop.feature,version,s.Name));
                 if(s.Large){
                     for(int j=0;j<16;j++){
                         var q=stop.point+stop.rotation*ForestMesh.Rad(j*PI/8)*3.47f;
                         s.where.y=Max(s.where.y,region.Surface(q)-.151f);
                     }
                 }
-                var obj=new GameObject(s.Name){layer=IslandContact.Layer};
-                var tr=obj.transform;tr.SetParent(root,false);
-                tr.SetPositionAndRotation(s.where,stop.rotation);tr.localScale=Vector3.one*stop.size;
-                // Unity automatically tries to cook an existing filter when
-                // a MeshCollider is added. The distant art is already GPU-only.
-                s.solid=obj.AddComponent<MeshCollider>();s.solid.sharedMesh=model.solid;
-                s.filter=obj.AddComponent<MeshFilter>();
-                s.filter.sharedMesh=model.far;
-                s.view=obj.AddComponent<MeshRenderer>();s.view.sharedMaterial=paint;
-                s.view.shadowCastingMode=ShadowCastingMode.Off;
-                s.view.enabled=false;
-                Pose(s);
+                Install(s);
             }
         }
+        BuildRims(world,regions);
+        all=regions.ToArray();
         Physics.SyncTransforms();
+    }
+    readonly Scene[][] all;
+    void Install(Scene s){
+        var stop=s.stop;
+        int version=s.Large?stop.island:stop.seed%3;
+        s.model=s.post>=0?200+s.post:10*(int)stop.feature+version;
+        if(!models.TryGetValue(s.model,out var model)){
+            model=s.post>=0?new Form(s.post,s.Name):new Form(stop.feature,version,s.Name);
+            models.Add(s.model,model);
+        }
+        var obj=new GameObject(s.Name){layer=IslandContact.Layer};
+        var tr=obj.transform;tr.SetParent(root,false);
+        tr.SetPositionAndRotation(s.where,stop.rotation);tr.localScale=Vector3.one*stop.size;
+        // Unity automatically tries to cook an existing filter when
+        // a MeshCollider is added. The distant art is already GPU-only.
+        s.solid=obj.AddComponent<MeshCollider>();s.solid.sharedMesh=model.solid;
+        s.filter=obj.AddComponent<MeshFilter>();
+        s.filter.sharedMesh=model.far;
+        s.view=obj.AddComponent<MeshRenderer>();s.view.sharedMaterial=paint;
+        s.view.shadowCastingMode=ShadowCastingMode.Off;
+        s.view.enabled=false;
+        Pose(s);
     }
     void Pose(Scene s){
         response.SetVector(Answer,new Vector4(s.response,s.turn,.001f*(s.stop.seed%16181),s.seen?1:0));
@@ -133,7 +150,7 @@ internal sealed partial class WildPlaces : System.IDisposable {
         Vector3 eye=cam.position;
         float dt=Clamp(wake.Delta,0,.086f);
         wind.Begin(eye,t);
-        foreach(var sites in areas)foreach(var s in sites){
+        foreach(var sites in all)foreach(var s in sites){
             var where=s.where;
             float d=(eye-where).sqrMagnitude;
             float range=s.Large?625:eye.y-where.y>61?241:129;
@@ -156,11 +173,13 @@ internal sealed partial class WildPlaces : System.IDisposable {
                 s.seen=true;s.since=t;
             }
             if(audio!=null && inside && t>=s.voiceAt){
-                SiteSound(audio,s);
+                if(s.post>=0)PostSound(audio,s);
+                else SiteSound(audio,s);
                 s.voiceAt=t+audio.Range(6.4f,12.1f);
             }
             s.inside=inside;
-            Breathe(s,t,d);
+            if(s.post>=0)PostAir(s,t,d);
+            else Breathe(s,t,d);
             if(s.showing && d<53*53 && (s.crowned || t-s.blessed<3.1f))Welcome(s,t);
             if(!inside && s.response==0)continue;
             float goal=inside?SmoothStep(.17f,1,1-dist/(reach*reach)):0;
@@ -168,6 +187,7 @@ internal sealed partial class WildPlaces : System.IDisposable {
             s.turn=Repeat(s.turn+dt*s.response,TauTurn);
             Pose(s);
         }
+        Roam(eye,feet,wake,t);
         wind.Flush();
     }
     const float TauTurn=2*PI/1.49f;

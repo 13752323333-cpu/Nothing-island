@@ -88,6 +88,7 @@ public sealed partial class IslandGame {
             land.circuit.End();Say(land.circuit.Single?"已收起地点指引":"已收起漫游路线");
         }else if(OnTrialShore){
             pinned=optional=-1;traceReturn=false;
+            EndMail();
             land.circuit.Begin(land,current);
             compass=true;journalOpen=false;
             Say("林间漫游    ·    沿光路去"+land.circuit.Next.Name);

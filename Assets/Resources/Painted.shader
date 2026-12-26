@@ -279,12 +279,16 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
     if(_Kind==1 || _Kind==19)c=LeafDetail(c,i.bed,i.world,d);
     #ifndef GROVE_STUDY
     if(_Finish==1 && _LandOrigin.w<.5){
-        // Peripheral islets reuse Field1 but have no root atlas of their own.
+        // The small islands have individual turf colours and a worn path
+        // to the outer post. v.uv2.y uses the same metre scale at every stop.
         float3 litter=tex2D(_ForestLitter,i.world.xz*.24).rgb;
         float moss=tex2D(_TrunkMask,i.world.xz*.071).b;
-        float3 cover=lerp(float3(.109,.219,.186),float3(.302,.47,.244),moss);
-        float3 land=cover*(.54+.78*litter.r)*(.68+.48*saturate(dot(geo,sun))*_IslandLight);
-        land=SoilFinish(land,i.world,normalize(-i.normal),sun,SHADOW_ATTENUATION(i),0,d,float3(.32,.23,.14));
+        float trail=smoothstep(.06,.88,i.bed.y+(litter.r-.48)*.47);
+        float3 cover=i.col*(.68+.55*moss);
+        cover=lerp(cover,float3(.444,.306,.181)*(.79+.64*litter.g),trail*.82);
+        float3 land=cover*(.58+.78*litter.r)*(.72+.56*saturate(dot(geo,sun))*_IslandLight);
+        land=SoilFinish(land,i.world,normalize(-i.normal),sun,SHADOW_ATTENUATION(i),float2(0,trail),d,float3(.32,.23,.14));
+        land*=1.-.54*i.bed.x;
         c=FlightAir(land,i.world,d);
     }
     if(_Finish==2){

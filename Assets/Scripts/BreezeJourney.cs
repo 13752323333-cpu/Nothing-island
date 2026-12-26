@@ -15,6 +15,7 @@ public sealed partial class IslandGame {
     bool GuidedSide=>optional>=0 && OnTrialShore && !rain.Restored(current,optional);
     void GuideSide(){
         if(!CanGuideSide)return;
+        EndMail();
         // Cycle the seven optional encounters, then return to the main route.
         for(int k=optional+1;k<9;k++){
             if(k==BreezeTrial.Site(current) || k==ShoreVisit.Heart(current) || rain.Restored(current,k))continue;
@@ -25,6 +26,7 @@ public sealed partial class IslandGame {
     }
     void StartTrial(int island,bool replay){
         if(sailing || island<0 || island!=current || kin.Island!=island || trial!=null)return;
+        EndMail();
         trial=new BreezeTrial(island,replay,kin.Sites);
         trial.FitToGround(meadow);
         trialStage=new BreezeStage(trial,meadow);

@@ -112,6 +112,7 @@ public sealed partial class IslandGame {
     void FollowField(WildPin place){
         if(!ReadingField || current!=place.Island)return;
         pinned=optional=-1;traceReturn=false;compass=true;
+        EndMail();
         meadow.wild.circuit.Direct(meadow.wild,place);
         journalOpen=false;
         Say("林间指引    ·    沿光路去"+place.Name);
