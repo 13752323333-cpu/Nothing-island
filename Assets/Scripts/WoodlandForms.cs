@@ -23,18 +23,68 @@ internal sealed partial class ForestMesh {
                 float a=i==sides?0:t*Mathf.PI*2;
                 float flute=groove*(Mathf.Cos(a*5+.35f*height)+.57f*Mathf.Cos(a*3-.14f*height));
                 Vector3 n=x*Mathf.Cos(a)+z*Mathf.Sin(a);
-                int k=Point(nodes[j]+radii[j]*(1+flute)*n,(n+slope*axis).normalized,bark*(1+flute*.8f),kind);
+                // Differentiate both windings of the bark for grazing light.
+                float around=groove*(-5*Mathf.Sin(a*5+.35f*height)-1.71f*Mathf.Sin(a*3-.14f*height));
+                var normal=n-Vector3.Cross(axis,n)*(around/Mathf.Max(.1f,1+flute))+axis*(slope*(1+flute));
+                int k=Point(nodes[j]+radii[j]*(1+flute)*n,normal.normalized,bark*(1+flute*.8f),kind);
                 uv[k]=new Vector2(kind,1);grain[k]=new Vector2(t*repeat,height*.42f);
                 if(i==0 || j==0)continue;
                 Face(k-stride-1,k-stride,k,solid);Face(k-stride-1,k,k-1,solid);
             }
         }
-        // End fans seal the outer tips, including the collider and its roots.
         int top=first+(nodes.Length-1)*stride;
-        for(int i=1;i<sides-1;i++){
-            Face(first,first+i+1,first+i,solid);
-            Face(top,top+i,top+i+1,solid);
+        bool split=detail!=Detail.Distant && (radii[0]>=.065f || detail==Detail.Close);
+        Cap(first,1,sides,(nodes[0]-nodes[1]).normalized,bark,kind,true,split);
+        Cap(top,1,sides,(nodes[nodes.Length-1]-nodes[nodes.Length-2]).normalized,bark,kind,false,split);
+        if(solid)for(int i=1;i<sides-1;i++){
+            Hull(first,first+i+1,first+i);
+            Hull(top,top+i,top+i+1);
         }
+    }
+    // A curved, folded vane with a raised midrib and two tapered ends.
+    public void Vane(Vector3 root,Vector3 length,Vector3 half,Vector3 bend,Color baseColor,Color tip,int kind){
+        const int rows=8,cols=4;
+        Vector3 ridge=FacetNormal(length,half)*(half.magnitude*.27f);
+        for(int j=0;j<=rows;j++){
+            float t=j/(float)rows,w=j==0||j==rows?0:Mathf.Sin(Mathf.PI*t);
+            float slope=Mathf.PI*Mathf.Cos(Mathf.PI*t);
+            var stem=root+length*t+bend*(4*t*(1-t));
+            for(int i=0;i<=cols;i++){
+                float u=i*.5f-1,fold=1-Mathf.Abs(u);
+                var rib=half*u+ridge*fold;
+                var along=length+bend*(4-8*t)+rib*slope;
+                var cross=half-ridge*(u==0?0:Mathf.Sign(u));
+                Color tint=Color.Lerp(baseColor,tip,t*.86f+fold*.14f);
+                int k=Point(stem+rib*w,FacetNormal(along,cross),tint,kind);
+                if(j==0||i==0)continue;
+                if(j>1)Face(k-cols-2,k-1,k-cols-1,false);
+                if(j<rows)Face(k-cols-1,k-1,k,false);
+            }
+        }
+    }
+    // Built in the creature's local frame (+Z gaze), including the lower
+    // iris, a dark limbal ring and two convex reflections.
+    public void Iris(Vector3 center,Vector3 size,Color dark,Color iris,Color gleam,int kind,int lit){
+        int count=detail==Detail.Close?20:12;
+        int first=p.Count;
+        for(int j=0;j<=8;j++){
+            float a=j==0?0:j==1?.39f:j==2?.47f:j==3?.82f:j==4?.91f:
+                Mathf.Lerp(.91f,Mathf.PI,(j-4)*.25f);
+            float radius=j==8?0:Mathf.Sin(a);
+            for(int i=0;i<count;i++){
+                float angle=i*(2*Mathf.PI/count);
+                var d=new Vector3(radius*Mathf.Cos(angle),radius*Mathf.Sin(angle),Mathf.Cos(a));
+                var n=new Vector3(d.x/size.x,d.y/size.y,d.z/size.z).normalized;
+                float glint=(j==2||j==3)?(.5f-.45f*Mathf.Sin(angle)):0;
+                int k=Point(center+Vector3.Scale(size,d),n,Color.Lerp(dark,iris,glint),kind);
+                if(j==0)continue;
+                int next=first+j*count+(i+1)%count;
+                if(j>1)Face(k-count,k,next-count,false);
+                if(j<8)Face(k,next,next-count,false);
+            }
+        }
+        Oval(center+Vector3.Scale(size,new Vector3(-.29f,.37f,.86f)),size*.239f,gleam,lit,7,5);
+        Oval(center+Vector3.Scale(size,new Vector3(.31f,-.26f,.89f)),size*.095f,gleam,lit,6,4);
     }
     public void StemArc(Vector3 a,Vector3 b,Vector3 c,float r,float end,Color color,int sides=6,int kind=0,bool solid=false){
         Sweep(new[]{a,a*.25f+b*.68f+c*.07f,b*.44f+c*.56f,c},
@@ -62,11 +112,19 @@ internal sealed partial class ForestMesh {
     }
     // Folded individual leaves, used where a repeating canopy would be too coarse.
     public void Blade(Vector3 basePoint,Vector3 direction,Vector3 width,Color c){
+        var axis=FacetNormal(direction,width);
+        if(axis.y<0)axis=-axis;
         Vector3 mid=basePoint+direction*.46f;
-        Vector3 ridge=mid+Vector3.up*(width.magnitude*.38f);
+        Vector3 ridge=mid+axis*(width.magnitude*.38f);
         Vector3 tip=basePoint+direction;
-        Quad(ridge,basePoint,mid-width,tip,c*.85f,5);
-        Quad(ridge,tip,mid+width,basePoint,c,5);
+        var wing=width.normalized*.42f;
+        int i=Point(basePoint,axis,c*.69f,5);
+        Point(mid-width,(axis-wing).normalized,c*.87f,5);
+        Point(ridge,axis,Color.Lerp(c,C(0xffde89),.14f),5);
+        Point(mid+width,(axis+wing).normalized,c*.94f,5);
+        Point(tip,(axis+direction.normalized*.22f).normalized,Color.Lerp(c,C(0xffefb8),.19f),5);
+        Face(i,i+1,i+2,false);Face(i,i+2,i+3,false);
+        Face(i+1,i+4,i+2,false);Face(i+2,i+4,i+3,false);
     }
 }
 

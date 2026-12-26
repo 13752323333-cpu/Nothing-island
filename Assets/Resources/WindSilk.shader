@@ -45,7 +45,12 @@ Shader "Kongling/WindSilk" {
         float sun=saturate(dot(n,Morning)*.6+.4);
         float3 c=i.c.rgb*(float3(.6,.68,.87)+float3(.57,.45,.23)*sun);
         c+=rim*float3(.28,.36,.32);
-        if(i.kind>1.5)c+=float3(.024,.066,.102)*(.5+.5*sin(i.p.y*1.37+_WindClock));
+        if(i.kind>1.5){
+            float facing=saturate(dot(n,view));
+            float3 silk=.5+.5*cos(float3(1.9,3.2,4.7)+facing*5.1+sun*2.7);
+            c+=float3(.024,.066,.102)*(.5+.5*sin(i.p.y*1.37+_WindClock));
+            c+=silk*(.026+rim*.122)*(1-smoothstep(18,87,d));
+        }
         if(i.kind>.5 && i.kind<1.5)c=i.c.rgb*1.21+float3(.15,.12,.02)*sin(i.p.y+_WindClock*3);
         c=lerp(c,ClearAir(-view),smoothstep(70,342,d)*.92);
         return float4(c,1);

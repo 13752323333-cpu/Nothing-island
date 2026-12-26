@@ -22,7 +22,7 @@ internal sealed class ShoreKin : System.IDisposable {
     public ShoreKin(){
         ink=new Material(Resources.Load<Shader>("ShoreKin"));
         for(int i=0;i<9;i++){
-            var m=new ForestMesh(345+i);
+            var m=new ForestMesh(345+i,ForestMesh.Detail.Close);
             int kind=i/3;
             if(i%3==0)Animal(m,kind);
             else if(i%3==1)Plant(m,kind);
@@ -60,8 +60,7 @@ internal sealed class ShoreKin : System.IDisposable {
         for(int side=-1;side<=1;side+=2){
             var x=X*side;
             var eye=head+x*.178f+Z*.29f+Y*.024f;
-            m.Oval(eye,new Vector3(.056f,.077f,.046f),Night,1);
-            m.Oval(eye+Z*.043f+Y*.024f,Vector3.one*.018f,Milk,3);
+            m.Iris(eye,new Vector3(.056f,.077f,.046f),Night,bird?Jade:Honey,Milk,1,3);
             if(!bird){
                 Vector3 ear=head+x*.151f+Y*.15f;
                 var tip=ear+x*(deer?.42f:.235f)+Y*(deer?.26f:.84f+side*.065f)-Z*.095f;

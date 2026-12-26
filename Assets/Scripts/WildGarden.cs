@@ -103,11 +103,15 @@ internal sealed partial class ForestMesh {
         var tip=root+length;
         var rib=centre+n*(half.magnitude*.39f);
         int i=p.Count;
-        LeafPoint(root,n,color,.5f,0,lift,flex);
+        // Same contact and wind coordinates, including on the smallest fern.
+        var light=Color.Lerp(color,C(0xffefbf),.126f);
+        var shade=Color.Lerp(color,C(0x162d24),.29f);
+        var tilt=length.normalized*Mathf.Clamp(curve/Mathf.Max(.018f,length.magnitude),-.26f,.26f);
+        LeafPoint(root,(n-tilt).normalized,shade,.5f,0,lift,flex);
         LeafPoint(centre-half,(n-half.normalized*.52f).normalized,color,0,.44f,lift+centre.y-root.y,flex);
-        LeafPoint(rib,n,color,.5f,.44f,lift+rib.y-root.y,flex);
+        LeafPoint(rib,n,light,.5f,.44f,lift+rib.y-root.y,flex);
         LeafPoint(centre+half,(n+half.normalized*.52f).normalized,color,1,.44f,lift+centre.y-root.y,flex);
-        LeafPoint(tip,n,color,.5f,1,lift+length.y,flex);
+        LeafPoint(tip,(n+tilt).normalized,light,.5f,1,lift+length.y,flex);
         Face(i,i+1,i+2,false);Face(i,i+2,i+3,false);
         Face(i+1,i+4,i+2,false);Face(i+2,i+4,i+3,false);
     }

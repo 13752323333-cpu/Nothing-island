@@ -24,15 +24,14 @@ internal sealed class RainBell : System.IDisposable {
         metal=new Material(shader);
         water=new Material(shader);
         var body=new ForestMesh(600);
-        var bell=new ForestMesh(205);
+        var bell=new ForestMesh(205,ForestMesh.Detail.Close);
         var rope=new ForestMesh(22);
         var thread=new ForestMesh(47);
         var drops=new ForestMesh(105);
         var sky=new ForestMesh(79);
         var twin=new ForestMesh(80);
         void Rim(Vector3 p,float radius,float width,Color color,int kind=1,int count=56){
-            for(int j=0;j<count;j++)body.Tube(p+Rad(j*Tau/count)*radius,p+Rad((j+1)*Tau/count)*radius,
-                width,width,color,6,kind,false);
+            body.SeaRing(p,X,Z,radius,width,color,kind,count,9);
         }
         // Bell bronze, an outward rolled skirt, underside and petalled lip.
         float[] height={10.62f,10.49f,10.02f,9.32f,8.21f,5.6f,4.22f,3.54f,3.11f,2.75f,2.47f,2.38f,2.51f,3.12f,4.65f,8.8f};
@@ -72,6 +71,15 @@ internal sealed class RainBell : System.IDisposable {
                 var shoulder=d*3.52f+Y*6.8f;
                 body.Quad(shoulder-Y*1.26f,shoulder+across*s*1.32f+d*.15f,
                     shoulder+Y*1.18f,shoulder+d*.53f,tint,4+j);
+            }
+            var boss=d*4.09f+Y*6.8f;
+            body.Hoop(boss,across,Y,.243f,.031f,Brass,1,28);
+            body.Oval(boss,Vector3.one*.194f,tint,4+j,14,9);
+            for(int k=0;k<8;k++){
+                float angle=k*Tau/8;
+                var ray=across*Cos(angle)+Y*Sin(angle);
+                var side=across*Sin(angle)-Y*Cos(angle);
+                body.Vane(boss+ray*.24f,ray*.84f-d*.32f,side*.131f,d*.055f,Brass,tint,1);
             }
             for(int k=0;k<8;k++){
                 var offset=d*body.Range(5.9f,11)+across*body.Range(-1.9f,1.9f);

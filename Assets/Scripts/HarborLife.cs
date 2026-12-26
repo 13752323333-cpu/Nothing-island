@@ -27,8 +27,8 @@ public sealed partial class DeepSea {
         "亭子里的信都没封口。你放心，我只吹干纸上的水，不翻页。"
     };
     void SpawnNeighbors(){
-        var body=new ForestMesh(405+isle);
-        var fin=new ForestMesh(911+isle);
+        var body=new ForestMesh(405+isle,ForestMesh.Detail.Close);
+        var fin=new ForestMesh(911+isle,ForestMesh.Detail.Close);
         var jade=C(0x239f85);var ink=C(0x101533);
         var paint=new[]{0xed784c,0xffbc54,0xfa4840,0xff8fb7,0xffb92b,0xb198ff,0x75da68};
         Color skin=C(paint[isle]);
@@ -39,8 +39,7 @@ public sealed partial class DeepSea {
         void Eyes(float width,float height,float front,float r){
             for(int s=-1;s<=1;s+=2){
                 var p=new Vector3(s*width,height,front);
-                body.Oval(p,Vector3.one*r,ink,5,9,6);
-                body.Oval(p+Y*r*.39f+Z*r*.79f,Vector3.one*r*.32f,Color.white,4,6,4);
+                body.Iris(p,Vector3.one*r,ink,Color.Lerp(jade,rim,.16f*isle),Color.white,Cornea,4);
             }
         }
         void Wing(float span,float sweep,float size){
@@ -48,12 +47,17 @@ public sealed partial class DeepSea {
                 float w=size*Mathf.Sqrt(Mathf.Max(0,Sin(t*Mathf.PI)));
                 return X*(span*t)+Y*(.22f*Sin(t*3.14f)+.081f*s)+Z*(s*w-sweep*t);
             }
-            for(int k=0;k<14;k++){
-                float a=k/14f,b=(k+1)/14f;
+            for(int k=0;k<24;k++){
+                float a=k/24f,b=(k+1)/24f;
                 for(int s=-1;s<=1;s+=2){
                     fin.Quad(Edge(a,0),Edge(a,s),Edge(b,s),Edge(b,0),Color.Lerp(skin,glow,b*b),18);
                     fin.Tube(Edge(a,s),Edge(b,s),.023f,.016f,glow,5,4,false);
-                    if(k%3==1)fin.Tube(Edge(a,0),Edge(b,s),.012f,.004f,bone,4,5,false);
+                    if(k%4==1){
+                        var start=Edge(a,0);
+                        var finish=Edge(b,s);
+                        fin.Vane(start,finish-start,X*(span*.048f),Y*.016f,bone,skin,18);
+                        fin.Tube(start,finish,.011f,.003f,bone,4,5,false);
+                    }
                 }
             }
         }

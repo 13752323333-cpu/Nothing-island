@@ -59,7 +59,7 @@ internal sealed partial class ForestMesh {
         }
         for(int i=0;i<p.Count;i++){
             int kind=(int)uv[i].x;
-            if(kind>2 && kind!=5 && kind!=16)continue;
+            if(kind>2 && kind!=5 && kind!=16 && kind!=20 && kind!=21 && kind!=23)continue;
             Vector3 pos=p[i];
             if(!tiles.TryGetValue(new Vector2Int(Tile(pos.x),Tile(pos.z)),out var nearby))continue;
             float energy=0;
@@ -82,11 +82,13 @@ internal sealed partial class ForestMesh {
         Vector3 axis=Vector3.Cross(across,up).normalized;
         for(int j=0;j<steps;j++){
             float a=j*2*Mathf.PI/steps;
-            var outwards=across*Mathf.Cos(a)+up*Mathf.Sin(a);
+            var radial=across*Mathf.Cos(a)+up*Mathf.Sin(a);
+            var tangent=up*Mathf.Cos(a)-across*Mathf.Sin(a);
+            var outwards=Vector3.Cross(tangent,axis).normalized;
             for(int i=0;i<sides;i++){
                 float b=i*2*Mathf.PI/sides;
                 var n=outwards*Mathf.Cos(b)+axis*Mathf.Sin(b);
-                Point(center+radius*outwards+n*wire,n,color,kind);
+                Point(center+radius*radial+n*wire,n,color,kind);
                 int k=start+j*sides+i,delta=(i+1)%sides-i;
                 int next=start+(j+1)%steps*sides+i;
                 Face(k,next,next+delta,false);Face(k,next+delta,k+delta,false);

@@ -32,7 +32,7 @@ Shader "Kongling/Undersea" {
         o.p=p;o.pos=mul(UNITY_MATRIX_VP,float4(p,1));o.n=UnityObjectToWorldNormal(v.normal);
         o.kind=k;o.c=v.color;
         // Static rock, metal and coral carry baked light in the second UV component.
-        o.warm=(k<2.5 || abs(k-5)<.2 || abs(k-16)<.2)?v.texcoord.y*1.72:0;
+        o.warm=(k<2.5 || abs(k-5)<.2 || abs(k-16)<.2 || abs(k-20)<.2 || abs(k-21)<.2 || abs(k-23)<.2)?v.texcoord.y*1.72:0;
         [unroll]for(int j=0;j<4;j++){
             float3 delta=_Fires[j].xyz-q;
             float r2=dot(delta,delta);
@@ -235,6 +235,29 @@ Shader "Kongling/Undersea" {
             albedo=lerp(albedo,float3(.142,.342,.296),patina);
             rough=.27+.31*patina;
         }
+        // Keep the weave in object space and filter at its pixel footprint.
+        if(abs(k-20)<.2){
+            float2 loom=i.skin.xy+float2(.23,.14)*i.skin.z;
+            float2 yarn=loom*float2(168,141);
+            float2 visibleThread=1-smoothstep(.72,2.9,fwidth(yarn));
+            float2 threadWave=cos(yarn+.39*sin(.5*yarn.yx))*visibleThread;
+            float fabric=dot(threadWave,float2(.61,.39))*nearDetail;
+            albedo*=.94+.11*grain+.086*fabric;
+            relief=.00136*fabric;
+            rough=.84;
+        }
+        if(abs(k-21)<.2){
+            float2 plank=float2(i.skin.x*.52,i.skin.z+i.skin.y*.38);
+            float curl=noise(plank*float2(.48,2.82));
+            float fibres=plank.y*81+curl*13+.6*sin(plank.x*3.7);
+            float lines=sin(fibres+.77*sin(fibres))*(1-smoothstep(.33,2.8,fwidth(fibres)));
+            float weather=smoothstep(.46,.74,grain+.11*curl);
+            albedo*=.92+.21*curl+.073*lines;
+            albedo=lerp(albedo,float3(.31,.43,.37),weather*.34);
+            relief=.0027*lines+.011*curl;
+            rough=.65+.21*weather;
+        }
+        if(abs(k-22)<.2)rough=.17;
         float3 dx=ddx(q),dy=ddy(q);
         float3 r1=cross(dy,n),r2=cross(n,dx);
         float det=dot(dx,r1);
@@ -269,6 +292,16 @@ Shader "Kongling/Undersea" {
         if(abs(k-5)<.2){
             // Deep bronze takes a cool reflection along its turned edges.
             c+=diffuse*(.21+.28*rim)+float3(.024,.13,.157)*rim;
+        }
+        if(abs(k-20)<.2)c+=diffuse*(.21+.25*rim+.14*grain);
+        if(abs(k-22)<.2){
+            float lens=pow(saturate(dot(n,normalize(L+v))),52);
+            c+=diffuse*.27+float3(.11,.19,.23)*rim*rim+key*lens*.4;
+        }
+        if(abs(k-23)<.2){
+            float stria=sin(i.skin.y*15+grain*6);
+            float3 pearl=.5+.5*cos(float3(.4,2.3,4.2)+rim*5+n.y*2.7+.36*stria);
+            c+=diffuse*(.22+.23*rim+.12*grain)+pearl*(.038+.112*rim)*nearDetail;
         }
         if(abs(k-16)<.2){
             float calyx=.7+.38*grain;
@@ -349,7 +382,7 @@ Shader "Kongling/Undersea" {
             float radius=distance(i.p,_Echo.xyz)-t*17;
             c+=lumen*.32*exp(-radius*radius*.34-t*.59);
         }
-        c+=spill*(diffuse+.042)*i.warm*(1-.92*step(16.5,k));
+        c+=spill*(diffuse+.042)*i.warm*(1-.92*step(16.5,k)*(1-step(19.5,k)));
         float3 torch=_Diver-i.p;
         c+=float3(.39,.512,.56)*diffuse*(k>12.5?.28:1)*(.1+.9*saturate(dot(normalize(torch+.0001),n)))/(1+dot(torch,torch)*.24);
         // Local, reversible ink in the actual water column. Leave the light
@@ -372,7 +405,7 @@ Shader "Kongling/Undersea" {
         float fade=exp(-.043*d);
         result+=float3(.72,.18,.025)*fade*(i.warm*(diffuse+.032)*.96+power*diffuse*.29)
                 *warmLight*(1-beacon);
-        if(abs(k-17)<.2 || abs(k-16)<.2 || abs(k-18)<.2 || abs(k-4)<.2)
+        if(abs(k-17)<.2 || abs(k-16)<.2 || abs(k-18)<.2 || abs(k-4)<.2 || abs(k-20)<.2 || abs(k-23)<.2)
             result+=c*float3(.29,.055,.012)*fade;
         return float4(sqrt(max(0,result)),1);
     }

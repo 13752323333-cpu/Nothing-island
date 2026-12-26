@@ -14,6 +14,12 @@ public sealed partial class HiddenCove {
         m.Tube(p+Y*.34f*s,p+Y*.54f*s,.37f*s,.09f*s,Brass,9,6,false);
         m.Tube(p-Y*.44f*s,p-Y*.31f*s,.12f*s,.3f*s,Brass,9,6,false);
         m.Oval(p-Y*.56f*s,Vector3.one*.073f*s,Gold,4);
+        for(int k=0;k<6;k++){
+            var d=Rad(Tau*(k+.5f)/6);
+            m.Vane(p+(d*.184f-Y*.36f)*s,(d*.134f+Y*.43f)*s,
+                Vector3.Cross(d,Y)*(.104f*s),d*(.071f*s),Brass,Gold,6);
+        }
+        m.Hoop(p+Y*.35f*s,X,Z,.359f*s,.019f*s,Brass,6,24);
     }
     void MoonGate(ForestMesh m){
         var o=new Vector3(0,7.4f,25);

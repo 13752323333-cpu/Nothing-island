@@ -130,7 +130,7 @@ internal sealed partial class TrailShelters {
         clip.SetData(data,0);return clip;
     }
     void Chime(int id,Vector3 at,int ordinal){
-        var cup=new ForestMesh(38+ordinal);
+        var cup=new ForestMesh(38+ordinal,ForestMesh.Detail.Close);
         var color=Color.Lerp(C(Glass[id]),C(0xfff4d6),.4f);
         cup.Tube(Vector3.zero,-Y*.31f,.013f,.013f,Dark,5,0,false);
         float size=.147f+.024f*((id+ordinal)%3);
@@ -138,9 +138,16 @@ internal sealed partial class TrailShelters {
         cup.Tube(-Y*.38f,-Y*.58f,size*.8f,size,color,18,9,false);
         cup.Tube(-Y*.58f,-Y*.62f,size*1.07f,size*1.09f,Brass,18,7,false);
         cup.Tube(-Y*.62f,-Y*.625f,size*.89f,size*.89f,Dark,16,0,false);
+        cup.Hoop(-Y*.571f,X,Z,size,.008f,Brass,7,32);
+        int petals=5+id;
+        for(int k=0;k<petals;k++){
+            var d=Rad(k*6.283185f/petals);
+            cup.Vane(d*(.85f*size)-Y*.39f,d*(.16f*size)-Y*.154f,
+                Vector3.Cross(d,Y)*size*.213f,d*.011f,C(Roof[id]),Brass,7);
+        }
         var t=cup.Place("A porcelain bell",mat,Vector3.zero,false);
         t.SetParent(sites[id],false);t.localPosition=at;
-        var tail=new ForestMesh(104);
+        var tail=new ForestMesh(104,ForestMesh.Detail.Close);
         tail.Tube(Vector3.zero,-Y*.18f,.017f,.017f,Brass,6,7,false);
         tail.Tube(-Y*.1f,-Y*.19f,.056f,.048f,Brass,9,7,false);
         for(int k=0;k<5;k++){

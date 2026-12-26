@@ -5,11 +5,51 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine.SceneManagement;
 
+internal sealed partial class ForestMesh {
+    [MenuItem("Kongling/Check Model Detail")]
+    internal static void CheckDetail(){
+        void Check(ForestMesh m,int hullTriangles,bool convex){
+            int count=m.p.Count;
+            if(count==0 || count!=m.normals.Count || count!=m.colors.Count ||
+               count!=m.uv.Count || count!=m.grain.Count || m.hard.Count!=3*hullTriangles)
+                throw new System.Exception("Invalid model attributes or collision density");
+            for(int j=0;j<m.ids.Count;j+=3){
+                var a=m.p[m.ids[j]];var b=m.p[m.ids[j+1]];var c=m.p[m.ids[j+2]];
+                var cross=Vector3.Cross(b-a,c-a);
+                if(!(cross.sqrMagnitude>1e-20f) || (convex && !(Vector3.Dot(a,cross)>0)))
+                    throw new System.Exception("Degenerate or reversed model face "+j/3);
+                for(int k=j;k<j+3;k++)
+                    if(!(Mathf.Abs(m.normals[m.ids[k]].sqrMagnitude-1)<.002f))
+                        throw new System.Exception("Invalid model normal");
+            }
+        }
+        var up=Vector3.up;
+        foreach(var mode in new[]{Detail.Distant,Detail.World,Detail.Close}){
+            var m=new ForestMesh(23,mode);
+            m.Box(Vector3.zero,new Vector3(3,.18f,.72f),Color.white);
+            Check(m,12,true);
+            m=new ForestMesh(23,mode);
+            m.Tube(-up,up,.24f,.133f,Color.white,9,5);
+            Check(m,32,true);
+            m=new ForestMesh(23,mode);
+            m.Oval(Vector3.zero,new Vector3(.37f,.041f,.191f),Color.white,1);
+            Check(m,0,true);
+            m=new ForestMesh(23,mode);
+            m.Hoop(Vector3.zero,Vector3.right,up,.7f,.02f,Color.white,5);
+            m.Vane(Vector3.zero,up,Vector3.right*.19f,Vector3.back*.17f,Color.white,Color.yellow,5);
+            m.Iris(Vector3.zero,Vector3.one*.057f,Color.black,Color.cyan,Color.white,1,3);
+            Check(m,0,false);
+        }
+        Debug.Log("Mesh detail checks passed. Three tiers, original hulls and non-solid ornament.");
+    }
+}
+
 internal sealed partial class Keepsakes {
     [MenuItem("Kongling/Check Keepsakes")]
     static void Check(){
         if(EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)
             throw new System.InvalidOperationException("Use Edit mode");
+        ForestMesh.CheckDetail();
         var prior=SceneManager.GetActiveScene();
         var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive);
         try{

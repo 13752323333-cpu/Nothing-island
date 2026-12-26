@@ -31,7 +31,7 @@ public sealed class WindGarden : IDisposable {
             },(t,v)=>color,kind);
         }
         public void Jewel(Vector3 where,Vector3 size,Color c,int kind=1){
-            Surface(6,8,(u,v)=>where+Vector3.Scale(size,new Vector3(Mathf.Sin(u*Mathf.PI)*Mathf.Cos(v*Tau),
+            Surface(kind==2?12:9,kind==2?18:14,(u,v)=>where+Vector3.Scale(size,new Vector3(Mathf.Sin(u*Mathf.PI)*Mathf.Cos(v*Tau),
                 Mathf.Cos(u*Mathf.PI),Mathf.Sin(u*Mathf.PI)*Mathf.Sin(v*Tau))),(u,v)=>c,kind);
         }
         public Mesh Bake(string name){
@@ -86,7 +86,7 @@ public sealed class WindGarden : IDisposable {
         }
         return m.Bake("Wind harp");
     }
-    static Mesh Manta(){
+    static Mesh Manta(bool near){
         var m=new Form();
         var ink=new Color(.066f,.178f,.372f);
         // A butterfly ray. The bowed leading edge, notched trailing edge and
@@ -100,24 +100,37 @@ public sealed class WindGarden : IDisposable {
                 return new Vector3(side*x,1.54f*Mathf.Sin(u*Mathf.PI)-u*u*1.62f+
                     (1-u)*(.55f*Mathf.Sin(Mathf.PI*v)-.44f*v),sweep-v*width);
             }
-            m.Surface(40,20,Wing,(u,v)=>Color.Lerp(Color.Lerp(ink,Jade,v),Light,u*u*.84f),2);
-            m.Cord(36,t=>Wing(t,0),t=>.19f*(1-.83f*t),Gold,2);
-            m.Cord(36,t=>Wing(t,.045f),t=>.068f,Pearl,2);
-            m.Cord(36,t=>Wing(t,1),t=>.121f*(1-.89f*t),Light,2);
-            for(int k=1;k<12;k++){
+            m.Surface(near?72:40,near?32:20,Wing,(u,v)=>Color.Lerp(Color.Lerp(ink,Jade,v),Light,u*u*.84f),2);
+            // The ocelli follow the bowed membrane through each wingbeat.
+            for(int k=0;k<(near?3:0);k++){
+                float center=.41f+.175f*k,span=.067f-.009f*k;
+                Vector3 Spot(float t,float r)=>Wing(center+r*span*Mathf.Cos(Tau*t),
+                    .395f+r*.122f*Mathf.Sin(Tau*t))+Vector3.up*.027f;
+                m.Cord(32,t=>Spot(t,1),t=>.031f,Gold,2);
+                m.Cord(26,t=>Spot(t,.68f),t=>.024f,Light,2);
+                m.Jewel(Spot(0,0),new Vector3(.145f,.088f,.225f),Pearl,2);
+            }
+            int segments=near?64:36;
+            m.Cord(segments,t=>Wing(t,0),t=>.19f*(1-.83f*t),Gold,2);
+            m.Cord(segments,t=>Wing(t,.045f),t=>.068f,Pearl,2);
+            m.Cord(segments,t=>Wing(t,1),t=>.121f*(1-.89f*t),Light,2);
+            for(int k=1;k<12;k+=near?1:2){
                 float f=k/12f;
                 var q=Wing(f,.25f+.09f*Mathf.Cos(f*12));
-                m.Jewel(q+Vector3.up*.05f,new Vector3(.16f,.073f,.28f)*(1-f*.6f),Pearl,2);
+                if(near)m.Jewel(q+Vector3.up*.05f,new Vector3(.16f,.073f,.28f)*(1-f*.6f),Pearl,2);
                 m.Cord(14,t=>Wing(f*(.6f+.4f*t),.46f+.54f*t)+Vector3.up*.033f,
                     t=>.037f*(1-t*.62f),new Color(.51f,.84f,.87f),2);
             }
             m.Cord(14,t=>new Vector3(side*(1.35f+1.46f*t-.81f*t*t),.7f*t*t,2.8f+t*3.67f),
                 t=>.42f*(1-t*.93f),Pearl,2);
-            m.Jewel(new Vector3(1.32f*side,.44f,2.53f),new Vector3(.22f,.16f,.26f),Gold,2);
+            var eye=new Vector3(1.32f*side,.44f,2.53f);
+            m.Jewel(eye,new Vector3(.22f,.16f,.26f),Gold,2);
+            m.Jewel(eye+new Vector3(side*.09f,.034f,.087f),new Vector3(.165f,.138f,.203f),ink,2);
+            m.Jewel(eye+new Vector3(side*.187f,.103f,.166f),Vector3.one*.054f,Pearl,2);
             m.Cord(42,t=>new Vector3(side*(.69f+.77f*t+.69f*Mathf.Sin(t*8)),.3f+1.21f*t,-3.81f-t*16.6f),
                 t=>.125f*(1-.87f*t),Light,2);
         }
-        m.Surface(32,24,(u,v)=>{
+        m.Surface(near?48:32,near?36:24,(u,v)=>{
             float w=Mathf.Pow(Mathf.Max(0,Mathf.Sin(Mathf.PI*u)),.61f)*(1.11f+u*1.19f);
             return new Vector3(w*Mathf.Cos(v*Tau),.12f+w*.62f*Mathf.Sin(v*Tau),u*11.2f-6.38f);
         },(u,v)=>Color.Lerp(Pearl,ink,Mathf.SmoothStep(0,1,.53f+.72f*Mathf.Sin(v*Tau))),2);
@@ -161,13 +174,14 @@ public sealed class WindGarden : IDisposable {
     readonly Ribbon[] trails=new Ribbon[4];
     GameObject root;
     public readonly CloudHavens havens=new CloudHavens();
-    Mesh gate,animal;
+    Mesh gate,animal,farAnimal;
+    readonly MeshFilter[] rayMeshes=new MeshFilter[RayVoyage.Count];
     Material silk,trace;
     void Create(){
         root=new GameObject("风眠云海");
         silk=new Material(Resources.Load<Shader>("WindSilk"));
         trace=new Material(Resources.Load<Shader>("WindTrail"));
-        gate=Harp();animal=Manta();
+        gate=Harp();animal=Manta(true);farAnimal=Manta(false);
         Transform Show(Mesh m){
             var go=new GameObject(m.name);
             go.transform.SetParent(root.transform,false);
@@ -177,7 +191,10 @@ public sealed class WindGarden : IDisposable {
             return go.transform;
         }
         for(int i=0;i<gates.Length;i++)gates[i]=Show(gate);
-        for(int i=0;i<school.Length;i++)school[i]=Show(animal);
+        for(int i=0;i<school.Length;i++){
+            school[i]=Show(farAnimal);
+            rayMeshes[i]=school[i].GetComponent<MeshFilter>();
+        }
         for(int i=0;i<trails.Length;i++)trails[i]=new Ribbon(root.transform,trace,i<2);
     }
     public void Step(float clock,Vector3 p,float heading,float speed,
@@ -202,6 +219,11 @@ public sealed class WindGarden : IDisposable {
             var pose=RayVoyage.Sample(i,clock,p);
             school[i].SetPositionAndRotation(pose.center,pose.rotation);
             school[i].localScale=Vector3.one*pose.scale;
+            // Hysteresis prevents switching every frame during a slow turn.
+            var current=rayMeshes[i].sharedMesh;
+            float threshold=(current==animal?112:94)*pose.scale;
+            var target=(pose.center-p).sqrMagnitude<threshold*threshold?animal:farAnimal;
+            if(current!=target)rayMeshes[i].sharedMesh=target;
         }
         for(int i=0;i<trails.Length;i++){
             var t=trails[i];
@@ -214,7 +236,7 @@ public sealed class WindGarden : IDisposable {
     }
     public void Dispose(){
         havens.Dispose();
-        foreach(UnityEngine.Object o in new UnityEngine.Object[]{root,gate,animal,silk,trace}){
+        foreach(UnityEngine.Object o in new UnityEngine.Object[]{root,gate,animal,farAnimal,silk,trace}){
             if(!o)continue;
             if(Application.isPlaying)UnityEngine.Object.Destroy(o);else UnityEngine.Object.DestroyImmediate(o);
         }

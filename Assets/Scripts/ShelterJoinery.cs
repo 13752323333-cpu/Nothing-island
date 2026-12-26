@@ -15,6 +15,10 @@ internal sealed partial class TrailShelters {
         for(int k=0;k<20;k++){
             float z=-3.06f+k*.28f;
             m.Box(P(0,-.03f,z),P(w*2+m.Range(.01f,.074f),.06f,.27f),C(0xb47c4f)*m.Range(.78f,1.14f),0,false);
+            for(int s=-1;s<=1;s+=2){
+                var nail=P(s*(w-.18f),0,z);
+                m.Tube(nail-Y*.003f,nail+Y*.009f,.031f,.024f,Dark,6,7,false);
+            }
         }
         for(int sign=-1;sign<=1;sign+=2){
             for(int k=0;k<4;k++){
@@ -65,9 +69,19 @@ internal sealed partial class TrailShelters {
         Part(-.228f,-.14f,.166f,.236f,light,10);
         Part(-.279f,-.214f,.154f,.201f,Brass,7);
         Part(-.349f,-.274f,.043f,.105f,Dark,0);
+        m.Hoop(q+Y*(.238f*scale),X,Z,.292f*scale,.012f*scale,Brass,7,24);
+        m.Hoop(q-Y*(.219f*scale),X,Z,.201f*scale,.011f*scale,Brass,7,24);
         for(int k=0;k<sides;k++){
             var outDir=Rad(6.283185f*k/sides)*.234f;
             Beam(m,q+(outDir-Y*.21f)*scale,q+(outDir+Y*.207f)*scale,.014f*scale,Dark);
+            var d=Rad(6.283185f*(k+.5f)/sides);
+            var across=Vector3.Cross(d,Y);
+            float reach=id==3?.346f:id==0?.23f:.29f;
+            var root=q+(d*.191f-Y*.204f)*scale;
+            var end=(d*.054f+Y*reach+across*(id==2?.084f:0))*scale;
+            m.Vane(root,end,across*((id==1?.066f:.041f)*scale),d*(.061f*scale),
+                C(Frame[id]),Brass,7);
+            if(k%2==0)m.Oval(root+end,Vector3.one*(.024f*scale),Brass,7,7,5);
         }
         for(int k=-1;k<=1;k++){
             var top=q+(X*(.021f*k)-Y*.31f)*scale;

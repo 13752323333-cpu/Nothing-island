@@ -5,26 +5,37 @@ using static ForestMesh;
 // Small reusable surfaces for both the sky meadows and the sunken gardens.
 internal sealed partial class ForestMesh {
     public void Facet(Vector3 a,Vector3 b,Vector3 c,Color col,int kind,bool solid=false){
-        Vector3 n=Vector3.Cross(b-a,c-a).normalized;
+        Vector3 n=FacetNormal(b-a,c-a);
         int k=Point(a,n,col,kind);Point(b,n,col,kind);Point(c,n,col,kind);
         Face(k,k+1,k+2,solid);
     }
     public void Oval(Vector3 center,Vector3 size,Color tint,int kind,int sides=9,int rows=6){
+        float radius=Mathf.Max(size.x,Mathf.Max(size.y,size.z));
+        if(detail==Detail.Close || (detail==Detail.World && radius>=.35f && sides>=8)){
+            sides+=sides/2;rows+=rows/2;
+        }
+        Vector3 inv=new Vector3(1/Mathf.Max(.00001f,size.x),1/Mathf.Max(.00001f,size.y),1/Mathf.Max(.00001f,size.z));
+        int north=Point(center+Vector3.up*size.y,Vector3.up,tint,kind);
+        int south=Point(center-Vector3.up*size.y,Vector3.down,tint,kind);
         int first=p.Count;
-        for(int j=0;j<=rows;j++)for(int i=0;i<sides;i++){
+        for(int j=1;j<rows;j++){
             float a=j*Mathf.PI/rows;
-            Vector3 n=Rad(i*2*Mathf.PI/sides)*Mathf.Sin(a)+Vector3.up*Mathf.Cos(a);
-            int k=Point(center+Vector3.Scale(n,size),n,tint,kind);
-            if(j==0)continue;
-            int next=first+j*sides+(i+1)%sides;
-            if(j>1)Face(k-sides,next-sides,k,false);
-            if(j<rows)Face(k,next-sides,next,false);
+            float r=Mathf.Sin(a),h=Mathf.Cos(a);
+            for(int i=0;i<sides;i++){
+                Vector3 n=Rad(i*2*Mathf.PI/sides)*r+Vector3.up*h;
+                int k=Point(center+Vector3.Scale(n,size),Vector3.Scale(n,inv).normalized,tint,kind);
+                int next=first+(j-1)*sides+(i+1)%sides;
+                if(j==1)Face(k,north,next,false);
+                else{
+                    Face(k-sides,next-sides,k,false);
+                    Face(k,next-sides,next,false);
+                }
+                if(j==rows-1)Face(k,next,south,false);
+            }
         }
     }
     public void Hoop(Vector3 center,Vector3 x,Vector3 y,float r,float thickness,Color tint,int kind,int steps=36){
-        Vector3 At(float a)=>center+r*(Mathf.Cos(a)*x+Mathf.Sin(a)*y);
-        for(int k=0;k<steps;k++)
-            Tube(At(k*6.283185f/steps),At((k+1)*6.283185f/steps),thickness,thickness,tint,6,kind,false);
+        SeaRing(center,x,y,r,thickness,tint,kind,steps,detail==Detail.Close?10:7);
     }
 }
 public sealed class CloudHavens : IDisposable {
@@ -162,7 +173,17 @@ public sealed class CloudHavens : IDisposable {
         var o=z*5;
         void Disk(float a,float b,float r,Color c,int kind=1)=>m.Tube(o+a*up,o+b*up,r,r,c,32,kind,false);
         Disk(-.05f,.084f,5.92f,stone);Disk(.084f,.1f,5.3f,slate);Disk(.1f,.125f,4.89f,C(0x98b3b0));
-        m.Hoop(o+.14f*up,x,z,4.1f,.059f,gold,3);
+        m.Hoop(o+.14f*up,x,z,4.1f,.059f,gold,3,72);
+        m.Hoop(o+.14f*up,x,z,3.21f,.022f,gold,1,72);
+        int marks=12+4*i;
+        for(int k=0;k<marks;k++){
+            var d=Rad(Tau*k/marks);
+            var across=Vector3.Cross(d,up);
+            var root=o+d*3.26f+up*.142f;
+            m.Vane(root,d*.76f,across*.207f,up*.017f,ink,C(Bud[i]),1);
+            m.Vane(root+d*.91f,d*(k%2==0?.59f:.32f),across*.135f,up*.018f,gold,stone,1);
+            m.Oval(root+across*.287f+d*.4f,new Vector3(.058f,.022f,.058f),gold,3,8,5);
+        }
         if(i==0){
             for(int k=0;k<8;k++){
                 var q=o+Rad(k*Tau/8+Mathf.PI/8)*5.37f;
@@ -257,7 +278,7 @@ public sealed class CloudHavens : IDisposable {
         }
     }
     void Build(int i){
-        var shape=new ForestMesh(377+i);var motion=new ForestMesh(97+i);
+        var shape=new ForestMesh(377+i);var motion=new ForestMesh(97+i,Detail.Close);
         Shape(shape,i);Garden(shape,i);Landmark(shape,motion,i);
         land[i]=shape.Place(Names[i],paint,Places[i]);
         mobile[i]=motion.Place("Breeze",paint,Places[i]+5*z,false);

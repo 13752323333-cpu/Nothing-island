@@ -22,6 +22,62 @@ public sealed class LumenMotion {
             if(t>.5f){int swap=a;a=b;b=swap;t=1-t;}
             return new BoneWeight{boneIndex0=a,boneIndex1=b,weight0=1-t,weight1=t};
         }
+        // Attach dew to actual scallops after consuming the original WISP
+        // indices. Each pearl uses its anchor's exact pair of spring weights.
+        static void Dew(Mesh mesh,Pattern pattern,Vector3[] points,byte[] tags){
+            var centers=new List<int>();
+            for(int k=0;k<pattern.end.Length;k++){
+                var axis=pattern.end[k]-pattern.socket[k];
+                if(axis.sqrMagnitude<.001f)continue;
+                var side=Vector3.ProjectOnPlane(Vector3.up,axis).normalized;
+                for(int j=0;j<4;j++){
+                    int best=-1;
+                    float peak=0;
+                    for(int i=0;i<points.Length;i++){
+                        if(tags[i]!=k+1)continue;
+                        var rel=points[i]-pattern.socket[k];
+                        float t=Vector3.Dot(rel,axis)/axis.sqrMagnitude;
+                        if(Mathf.Abs(t-(.32f+.177f*j))>.029f)continue;
+                        float height=Vector3.Dot(rel,side)*(axis.y>0?1:-1);
+                        if(height>peak){best=i;peak=height;}
+                    }
+                    if(best>=0)centers.Add(best);
+                }
+            }
+            if(centers.Count==0)return;
+            const int sides=10,rows=6;
+            var normals=mesh.normals;var colors=mesh.colors32;var indices=new List<int>(mesh.triangles);
+            int first=points.Length;
+            int total=first+centers.Count*((rows-1)*sides+2);
+            if(total>65534)return;
+            Array.Resize(ref points,total);Array.Resize(ref normals,total);
+            Array.Resize(ref colors,total);Array.Resize(ref pattern.weights,total);
+            foreach(int anchor in centers){
+                float size=.0075f+.0035f*Mathf.Abs(points[anchor].z);
+                int v=first;
+                void Vertex(Vector3 n){
+                    points[v]=points[anchor]+size*n;
+                    normals[v]=n;pattern.weights[v]=pattern.weights[anchor];
+                    colors[v++]=n.y>.2f?new Color32(255,254,234,255):new Color32(149,234,248,255);
+                }
+                void Tri(int a,int b,int c){indices.Add(a);indices.Add(b);indices.Add(c);}
+                Vertex(Vector3.up);Vertex(Vector3.down);
+                for(int row=1;row<rows;row++){
+                    float angle=Mathf.PI*row/rows;
+                    int start=v;
+                    for(int i=0;i<sides;i++){
+                        int a=v,b=start+(i+1)%sides;
+                        Vertex(ForestMesh.Rad(2*Mathf.PI*i/sides)*Mathf.Sin(angle)+Vector3.up*Mathf.Cos(angle));
+                        if(row==1)Tri(a,first,b);
+                        else{Tri(a-sides,b-sides,a);Tri(a,b-sides,b);}
+                        if(row==rows-1)Tri(a,b,first+1);
+                    }
+                }
+                first=v;
+            }
+            mesh.vertices=points;mesh.normals=normals;mesh.colors32=colors;
+            mesh.SetTriangles(indices,0,true);
+        }
         public Library(Mesh[] all){
             var data=Resources.Load<TextAsset>("LumenMotion");
             if(!data)return;
@@ -49,14 +105,17 @@ public sealed class LumenMotion {
                         p.bind[2*k+2]=Matrix4x4.Translate(-Vector3.Lerp(a,b,.57f));
                     }
                     var points=mesh.vertices;
+                    var tags=wing?new byte[count]:null;
                     for(int v=0;v<count;v++){
                         int k=r.ReadByte()-1;
+                        if(wing)tags[v]=(byte)(k+1);
                         if(k>=number)throw new InvalidDataException("Invalid motion group: "+n);
                         if(k<0){p.weights[v]=Pair(0,0,0);continue;}
                         Vector3 axis=p.end[k]-p.socket[k];
                         float u=Vector3.Dot(points[v]-p.socket[k],axis)/Mathf.Max(.00001f,axis.sqrMagnitude);
                         p.weights[v]=u<.39f?Pair(0,2*k+1,(u-.09f)/.3f):Pair(2*k+1,2*k+2,(u-.39f)/.45f);
                     }
+                    if(wing)Dew(mesh,p,points,tags);
                     mesh.bindposes=p.bind;mesh.boneWeights=p.weights;groups.Add(n,p);
                 }
                 if(r.BaseStream.Position!=r.BaseStream.Length)throw new InvalidDataException("Trailing motion tags");

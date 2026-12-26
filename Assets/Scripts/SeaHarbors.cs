@@ -36,6 +36,8 @@ public sealed partial class DeepSea {
     }
     static readonly Color pine=C(0x925736),rim=C(0xffbf6c),bone=C(0xffe9bd),tile=C(0x24516a);
     Color Dye=>Color.Lerp(bud,green,.24f);
+    // Matching channels in Undersea.shader.
+    const int Textile=20,Plank=21,Cornea=22,Nacre=23;
     void Harbors(ForestMesh m,ForestMesh bed){
         var sites=Quays[isle];
         for(int j=0;j<2;j++){
@@ -51,7 +53,7 @@ public sealed partial class DeepSea {
             for(int k=-2*d;k<2*d;k++){
                 var plank=o+Z*(k*.5f+.25f)-Y*.06f;
                 m.Box(plank,new Vector3(2*w+.13f*Cos(k*3),.12f,.47f),
-                    Color.Lerp(wood,Dye,.13f+.07f*Sin(4*k)),2,false);
+                    Color.Lerp(wood,Dye,.13f+.07f*Sin(4*k)),Plank,false);
             }
             foreach(int s in new[]{-1,1}){
                 for(int i=-1;i<=1;i++){
@@ -76,13 +78,7 @@ public sealed partial class DeepSea {
             }
             // A coloured inlay leads the eye to the keepsake, even from above.
             var stand=Relic(j)-Origin+Y*.018f;
-            m.Tube(stand,stand+Y*.027f,.87f,.87f,tile,20,16,false);
-            for(int k=0;k<2;k++)
-                m.SeaRing(stand+Y*.035f,X,Z,.76f+k*.13f,.024f,k==0?rim:light,5,24,4);
-            for(int i=0;i<8;i++){
-                var v=Rad(i*Tau/8);var u=Vector3.Cross(v,Y);
-                m.Facet(stand+v*.9f-u*.11f,stand+v*1.27f,stand+v*.9f+u*.11f,Dye,16);
-            }
+            InlaidCompass(m,stand);
             if(j==1){Outpost(m,o);continue;}
             switch(isle){
                 case 0: RainShell(m,o);break;
@@ -95,6 +91,25 @@ public sealed partial class DeepSea {
             }
         }
     }
+    // Low settings. Both ends of each crossing share a distinct petal cut.
+    void InlaidCompass(ForestMesh m,Vector3 stand){
+        m.Tube(stand,stand+Y*.027f,.91f,.91f,tile,48,16,false);
+        var c=stand+Y*.038f;
+        m.SeaRing(c,X,Z,.89f,.023f,rim,5,48);
+        m.SeaRing(c,X,Z,.75f,.016f,light,4,48);
+        m.SeaRing(c,X,Z,.39f,.012f,rim,5,32,5);
+        int lobes=6+isle;
+        for(int k=0;k<lobes;k++){
+            float a=k*Tau/lobes;
+            var d=Rad(a);var side=Vector3.Cross(d,Y);
+            var start=c+d*.445f;
+            float longTip=k%2==0?.39f:.235f;
+            m.Vane(start,d*.284f,side*.109f,Y*.021f,Dye,bone,16);
+            m.Vane(c+d*.91f,d*longTip,side*.125f,Y*.029f,rim,Dye,5);
+            m.Tube(start,start+d*.26f+Y*.041f,.012f,.004f,bone,5,5,false);
+            m.Oval(c+Rad(a+Mathf.PI/lobes)*.823f,new Vector3(.042f,.024f,.042f),bud,4,8,5);
+        }
+    }
     void Lantern(ForestMesh m,Vector3 hook,float drop,float size){
         var q=hook-Y*drop;
         m.Tube(hook,q,.03f,.027f,rim,5,5,false);
@@ -105,7 +120,13 @@ public sealed partial class DeepSea {
         m.Tube(a,a+Y*height,r,r*.78f,pine,10,2);
         for(int j=0;j<3;j++){
             float h=j==0?.19f:height-(j==1?.32f:.61f);
-            m.Tube(a+Y*h,a+Y*(h+.105f),r*1.14f,r*1.14f,rim,10,5,false);
+            m.Tube(a+Y*h,a+Y*(h+.105f),r*1.14f,r*1.14f,rim,16,5,false);
+            m.SeaRing(a+Y*h,X,Z,r*1.15f,r*.095f,bone,5,16,5);
+        }
+        for(int k=0;k<6;k++){
+            var d=Rad(k*Tau/6);
+            var start=a+Y*(height-.51f)+d*r*.91f;
+            m.Vane(start,-Y*(2.3f*r)-d*r*.075f,Vector3.Cross(d,Y)*r*.32f,d*r*.13f,rim,Dye,5);
         }
     }
     // Layered, scalloped nacre fans fold down around the back of the refuge.
@@ -116,17 +137,34 @@ public sealed partial class DeepSea {
                 Y*(.15f+(7.2f+rib)*Sin(t*1.71f)*(.37f+.63f*Cos(a))+.38f*t*Cos(24*a));
         }
         m.Oval(o+Z*3.29f,new Vector3(1.74f,.64f,.82f),tile,16,15,7);
+        // Inset pearl chains follow the scallops on the inner face.
+        for(int k=-5;k<=5;k++){
+            float angle=k*Mathf.PI/12;
+            for(int n=0;n<9;n++){
+                float u=n/8f;
+                var bead=Shell(angle,.61f+.365f*u)-Y*.061f;
+                float size=.044f+.079f*u*u;
+                m.Oval(bead,Vector3.one*size,n==8?light:bone,n==8?4:16,8,5);
+            }
+        }
         for(int k=0;k<72;k++){
             float a=(k-36)*Mathf.PI/72,b=(k-35)*Mathf.PI/72;
             for(int n=0;n<10;n++){
                 float t=n*.1f,u=t+.1f;
                 var p=Shell(a,t);var q=Shell(a,u);
                 var c=Color.Lerp(tile,C(0xafe9fa),.27f+.58f*t+.12f*Cos(24*a));
-                if(n==0)m.Facet(p,q,Shell(b,u),c,16,true);
-                else m.Quad(p,q,Shell(b,u),Shell(b,t),c,16,true);
+                if(n==0)m.Facet(p,q,Shell(b,u),c,Nacre,true);
+                else m.Quad(p,q,Shell(b,u),Shell(b,t),c,Nacre,true);
                 if(k%6==0)m.Tube(p,q,.083f,.077f,bone,5,5,false);
             }
             m.Tube(Shell(a,1),Shell(b,1),.085f,.09f,light,6,4,false);
+            var lip=Shell(a,.89f)-Y*.092f;
+            m.Tube(lip,Shell(b,.89f)-Y*.092f,.042f,.042f,rim,5,5,false);
+            if(k%6==3){
+                var d=Shell(a,1);
+                m.Vane(d,-Y*.64f-Z*.08f,X*.127f,-Z*.17f,rim,light,16);
+                m.Oval(d-Y*.64f-Z*.08f,Vector3.one*.081f,bone,4);
+            }
             if(k%6==0 && k>6 && k<66)Lantern(m,Shell(a,1),.84f+.26f*Cos(k),.19f);
         }
         for(int s=-1;s<=1;s+=2){
@@ -163,7 +201,18 @@ public sealed partial class DeepSea {
         }
         var dial=o+Y*6.35f-Z*2.9f;
         m.Tube(dial,dial+Z*.59f,1.49f,1.49f,tile,40,2,true);
-        m.SeaRing(dial,X,Y,1.47f,.11f,rim,5);
+        m.SeaRing(dial,X,Y,1.47f,.11f,rim,5,56,9);
+        m.SeaRing(dial-Z*.055f,X,Y,1.36f,.024f,bone,5,56);
+        m.SeaRing(dial-Z*.04f,X,Y,1.03f,.019f,rim,5,48);
+        m.SeaRing(dial-Z*.03f,X,Y,.48f,.013f,rim,5,36);
+        for(int j=0;j<60;j++){
+            var d=Y*Cos(j*Tau/60)+X*Sin(j*Tau/60);
+            if(j%5!=0)m.Tube(dial+d*1.24f-Z*.05f,dial+d*1.32f-Z*.05f,.016f,.012f,rim,5,5,false);
+            else m.Vane(dial+d*.19f-Z*.04f,d*.78f,Vector3.Cross(d,Z)*.102f,-Z*.032f,
+                j%15==0?rim:Dye,bone,5);
+        }
+        m.Oval(dial-Z*.175f,new Vector3(.143f,.143f,.083f),rim,5,16,8);
+        m.Oval(dial-Z*.25f,Vector3.one*.062f,light,4);
         for(int j=0;j<12;j++){
             var d=Y*Cos(j*Tau/12)+X*Sin(j*Tau/12);
             m.Tube(dial+d*1.12f-Z*.1f,dial+d*1.34f-Z*.1f,.047f,.047f,light,5,4,false);
@@ -195,13 +244,23 @@ public sealed partial class DeepSea {
             var start=top+Z*.81f+X*(k*.36f);
             var at=start-Y*(6.7f+.46f*Cos(k*.62f));
             m.Tube(start-Z*.82f,start,.075f,.08f,rim,5,5,false);
-            m.Box((start+at)*.5f,new Vector3(.351f,start.y-at.y,.06f),k%3==0?pine:tile,16,false);
+            m.Box((start+at)*.5f,new Vector3(.351f,start.y-at.y,.06f),k%3==0?pine:tile,Textile,false);
             for(int row=0;row<3;row++){
                 var mark=at+Y*(.36f+row*.33f)-Z*.055f;
                 if(row==1 && k%2==0)continue;
                 m.Box(mark,new Vector3(.35f,row==1?.28f:.07f,.042f),row==1?bud:rim,5,false);
             }
-            m.Tube(at,at-Y*(.4f+.17f*Sin(k)),.056f,.022f,bud,5,16,false);
+            // Diamond brocade and tassels follow the warp.
+            int phase=(k+12)%6;
+            for(int row=0;row<3;row++){
+                var center=at+Y*(1.42f+row*1.45f+.26f*Mathf.Abs(phase-3))-Z*.044f;
+                m.Vane(center,Y*.61f,X*.166f,-Z*.026f,row==1?bone:bud,rim,16);
+                m.Box(center-Y*.076f,new Vector3(.32f,.036f,.038f),rim,5,false);
+            }
+            var end=at-Y*(.4f+.17f*Sin(k));
+            m.Tube(at,end,.056f,.022f,bud,5,16,false);
+            m.Oval(end,Vector3.one*.083f,rim,5,8,5);
+            for(int h=-1;h<=1;h++)m.Tube(end,end-Y*.23f+X*h*.07f,.019f,.009f,bone,5,16,false);
         }
         for(int i=0;i<3;i++){
             var p=top-Z*(.64f+i*.18f);
@@ -222,11 +281,21 @@ public sealed partial class DeepSea {
             for(int j=0;j<12;j++)for(int k=0;k<8;k++){
                 float t=j/12f,u=k/8f;
                 m.Quad(Sail(t,u),Sail(t+1/12f,u),Sail(t+1/12f,u+.125f),Sail(t,u+.125f),
-                    Color.Lerp(C(0xb93764),bone,.12f+.8f*u),18,true);
+                    Color.Lerp(C(0xb93764),bone,.12f+.8f*u),Textile,true);
                 if(k%2==0)m.Tube(Sail(t,u),Sail(t+1/12f,u),.054f,.054f,rim,5,5,false);
             }
+            // Sew a blossom in sail coordinates to follow the cloth.
+            Vector3 Stitch(float a,float radius)=>Sail(.48f+radius*Cos(a),.42f+.65f*radius*Sin(a))-Z*.064f;
+            Vector3 Petal(float v)=>Stitch(v,.206f-.099f*Cos(5*v));
+            for(int j=0;j<80;j++){
+                float a=j*Tau/80,b=(j+1)*Tau/80;
+                m.Tube(Petal(a),Petal(b),.028f,.028f,bone,5,5,false);
+                if(j%16==8)m.Tube(Stitch(a,.043f),Stitch(a,.196f),.028f,.009f,rim,5,5,false);
+            }
+            m.Oval(Stitch(0,0),Vector3.one*.094f,rim,5);
             for(int k=0;k<=4;k++){
                 var eye=Sail(0,k*.25f);
+                m.SeaRing(eye-Z*.033f,X,Y,.108f,.031f,rim,5,14,5);
                 m.Tube(eye-X*s*.42f,eye,.053f,.041f,rim,6,5,false);
             }
             var perch=o+X*s*5.34f-Z*1.94f;
@@ -291,6 +360,19 @@ public sealed partial class DeepSea {
                 if(k%2==0)m.Tube(p,Dome(b,u),.056f,.056f,bone,5,5,false);
                 m.Quad(p,q,Dome(b,u+.125f),Dome(b,u),j%2==0?green:light,13,true);
             }
+            var branch=Dome(a,0);
+            for(int k=1;k<=8;k++){
+                float t=k*.125f;
+                float sweep=Mathf.Sin(Mathf.PI*t);
+                var next=Dome(Mathf.Lerp(a,b,.5f*sweep),t*.51f)-Y*.076f;
+                m.Tube(branch,next,.036f,.032f,green,5,3,false);
+                if(k%2==1){
+                    var across=Rad(a+1.57f)*(k%4==1?1:-1);
+                    m.Vane(next,across*.67f+Y*.27f,Rad(a)*.21f,-Y*.21f,green,bud,3);
+                    m.Oval(next-Y*.07f,Vector3.one*.081f,bone,4,7,5);
+                }
+                branch=next;
+            }
             if(j%4==0)Lantern(m,Dome(a,.57f),1.32f,.34f);
         }
         var sun=Dome(0,1);
@@ -306,7 +388,11 @@ public sealed partial class DeepSea {
             var top=p+Y*h;
             m.Tube(p,top,.339f,.307f,Color.Lerp(tile,bud,.27f+.26f*Cos(a*4)),10,5,true);
             m.Tube(top,top+Y*.56f,.323f,.48f,bud,10,19,false);
-            m.SeaRing(top+Y*.56f,X,Z,.46f,.049f,light,4,13,4);
+            m.SeaRing(top+Y*.56f,X,Z,.46f,.049f,light,4,24,6);
+            m.Tube(top+Y*.55f,top+Y*.56f,.395f,.395f,Color.Lerp(tile,Color.black,.69f),16,2,false);
+            m.SeaRing(top,X,Z,.336f,.037f,rim,5,20,5);
+            m.SeaRing(p+Y*.34f,X,Z,.36f,.049f,rim,5,20,5);
+            m.Vane(top-Z*.322f,-Y*Mathf.Min(h*.35f,1.18f),X*.132f,-Z*.06f,rim,bud,5);
             m.Box(p+Y*h*.64f-Z*.31f,new Vector3(.19f,h*.38f,.049f),j%3==0?light:bud,4,false);
             if(j%4==0){
                 var k=top-Z*.54f;
@@ -319,6 +405,18 @@ public sealed partial class DeepSea {
             var p=o+Z*1.22f+Y*(j*.18f);
             m.Tube(p,p+Y*.18f,r,r,tile,36,2);
             m.SeaRing(p+Y*.15f,X,Z,r,.035f,j==2?light:rim,4);
+        }
+        // A mobile of suspended stars in the negative space of the crescent.
+        for(int j=-1;j<=1;j++){
+            float offset=.38f+.49f*j;
+            var top=o+Z*1.44f+Y*(4.63f+Mathf.Sqrt(1.99f*1.99f-offset*offset))+X*offset;
+            var star=top-Y*(1.67f-.84f*j*j+.31f*j);
+            m.Tube(top,star,.014f,.014f,rim,5,5,false);
+            for(int k=0;k<4;k++){
+                var ray=X*Cos(k*Tau/4)+Y*Sin(k*Tau/4);
+                m.Vane(star,ray*(k%2==0?.237f:.42f),Vector3.Cross(ray,Z)*.084f,-Z*.056f,bone,light,4);
+            }
+            m.Oval(star,Vector3.one*.11f,rim,5);
         }
         // The missing arc makes a crescent above the empty stage.
         for(int i=0;i<23;i++){
@@ -334,7 +432,7 @@ public sealed partial class DeepSea {
             Lantern(m,o+X*s*4.91f+Y*5.19f-Z*2.78f,1.49f,.52f);
             for(int j=0;j<8;j++){
                 var a=o+X*s*(2.72f+.27f*j)-Z*2.57f+Y*4.95f;
-                m.Box(a-Y*.86f,new Vector3(.23f,1.59f+.41f*Cos(j*1.3f),.045f),j%3==1?bone:green,16,false);
+                m.Box(a-Y*.86f,new Vector3(.23f,1.59f+.41f*Cos(j*1.3f),.045f),j%3==1?bone:green,Textile,false);
             }
         }
         for(int level=0;level<2;level++)for(int s=-1;s<=1;s+=2){
@@ -350,6 +448,18 @@ public sealed partial class DeepSea {
                 m.Quad(p,Eave(t+.03125f,u),Eave(t+.03125f,u+.2f),q,tile,2,true);
                 m.Tube(p,q,.069f,.069f,j%4==0?green:tile,5,5,false);
                 if(k==0)m.Tube(p,Eave(t+.03125f,0),.12f,.12f,rim,6,5,false);
+            }
+        }
+        // Latticed clerestory beneath the upturned second roof.
+        for(int s=-1;s<=1;s+=2){
+            for(int j=-6;j<=6;j++){
+                var q=o+X*(j*.57f)+Y*6.07f+Z*s*1.783f;
+                m.Box(q,new Vector3(.49f,1.23f,.051f),Dye,16,false);
+                for(int k=-1;k<=1;k+=2){
+                    m.Tube(q-Y*.53f,q+X*k*.236f,.038f,.031f,rim,5,5,false);
+                    m.Tube(q+X*k*.236f,q+Y*.53f,.031f,.038f,rim,5,5,false);
+                }
+                if(j%2==0)m.Oval(q+Z*s*.048f,new Vector3(.072f,.16f,.072f),bone,4,7,5);
             }
         }
         TeaService(m,o);

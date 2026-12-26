@@ -53,11 +53,12 @@ public sealed class SkyIslands {
             Band(a+At(u,j),a+At(u,j+1),b+At(v,j+1),b+At(v,j),c,kind);
     }
     void Halo(Vector3 p,Vector3 x,Vector3 y,float radius,float width,Color tint,float kind,int n){
+        if(n>=16)n+=n/2;
         Vector3 normal=Vector3.Cross(x,y).normalized*width;
         Vector3 Ray(int i)=>x*Mathf.Cos(i*Tau/n)+y*Mathf.Sin(i*Tau/n);
         for(int i=0;i<n;i++){
             var u=Ray(i);var v=Ray(i+1);
-            Sweep(p+radius*u,p+radius*v,u*width,v*width,normal,tint,kind,4);
+            Sweep(p+radius*u,p+radius*v,u*width,v*width,normal,tint,kind,8);
         }
     }
     void Gem(Vector3 p,float r,float lower,float upper,int sides){
@@ -274,7 +275,7 @@ public sealed class SkyIslands {
     void Rivers(Vector3 p,float r,float seed){
         // Joined spring, lip and spreading curtains. UVs follow the water
         // rather than the world axes, preserving flow around the bend.
-        const int steps=42,lanes=12;
+        const int steps=64,lanes=20;
         Vector3 At(float x,float t){
             float u=2*x-1;
             float fall=Mathf.Clamp01((t-.18f)/.82f);

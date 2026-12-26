@@ -128,7 +128,7 @@ internal sealed partial class IslandWoods {
     }
 
     public static ForestMesh Tree(int isle,int variant,bool distant,bool flowering=false,bool approach=false){
-        var m=new ForestMesh(1331+variant*81+isle);
+        var m=new ForestMesh(1331+variant*81+isle,distant||approach?Detail.Distant:Detail.World);
         int form=variant%3;
         var y=Vector3.up;
         float h=new[]{24f,13.4f,10.1f,7.1f,32f,7.6f}[isle]*(.94f+form*.07f);

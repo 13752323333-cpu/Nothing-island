@@ -90,13 +90,19 @@ blender -b --factory-startup --python-exit-code 1 --python Blender/generate.py
 
 白桦、榕树、老樱、红杉和枯木各有六种近景树形。树根、分枝与林下植物的网格由 `IslandWoods.cs` 与 `WoodlandForms.cs` 在启动时生成，远处改用简化树形。樱雨岛只有水中的倒影会开花。
 
-雾杉岛远景由三维树木、天空渐变和距离雾构成。根桥和溪岸使用可选的局部纹理 `Assets/Resources/Grove/Roots.png`。场景不再投影整幅森林图或叠加镜头前的叶片。
+雾杉岛远景由三维树木、天空渐变和距离雾构成。`Assets/Resources/Grove/Roots.png` 为根桥和溪岸提供局部纹理。同目录下保留早期手绘场景的远景层 `Far.png` 和前景层 `Underleaf.png`。当前场景不再叠加这两层。
+
+岛上的路灯、风铃和七海码头的嵌饰共用曲面生成工具。可交互小物件使用近景精度，木板倒角、金属包边和珠饰不额外占用通行空间。云鳐按距离切换两套网格。精灵叶翼上的露珠继承相邻翅缘顶点的骨骼权重。
+
+在编辑模式选择 **Kongling → Check Model Detail** 检查三档网格的法线、面朝向和碰撞面数。**Kongling → Check Keepsakes** 还会检查互动道具的可见性和七海码头的通行。
 
 在编辑模式打开 `Assets/Scenes/Meadow.unity`，选择 **Kongling → Check Forest**。检查会在临时场景中验证近远景网格、萤火分层、林间光束和离岛后的光照恢复，并把六座岛的画面存入 `Build/Photos/Forest-*`。
 
 在编辑器中进入单机 Play 后，选择 **Kongling → Check Islands** 可检查岛屿间隔、面积、18 颗光种、桥面高度与近景回收。该检查不会更改存档。
 
 ## 单独预览精灵
+
+`Blender/Player/Muguet.fbx` 是铃兰精灵半身肖像。生成、表情和动画的使用方法见 [Muguet.md](Blender/Muguet.md)。游戏继续使用带全身绑定的 Petal。
 
 游戏和展示模型共用 21 个关节，包含眼睛、闭眼时的眼睑和微笑三个独立控制点。Unity 从 `LumenSkin.bytes` 加载一体蒙皮和服饰。LumenIvory、LumenVeil 和 LumenFace 分别处理衣装与身体、透明叶翼和头部。面部用镜头左前上方的中性柔光，耳朵和发束保留原先的轮廓光。Opal 顶点色只保留脸颊和鼻尖的红润、金绿色虹膜和瞳孔渐变。导出到 Unity 的不透明头部用顶点 Alpha 区分面部皮肤（0）和其他部位（255）。在项目根目录运行 `blender -b Blender/Player/Petal.blend -P Blender/neutral_portraits.py -- Build/Portrait 1800` 可用白色面光源和中性灰背景渲染同帧的 0°、45° 和 90° 特写。编辑模式下选择 **Kongling → Player → Render Three Views** 可验证绑定、急停回摆、脚底漂移、起降缓冲、坐姿和动作变形，并在 `Build/Photos` 下生成正面、侧面、背面、面部、伸手、抱膝和滑翔七张正交截图，一张八帧侧面动作表，以及同帧的正面、42° 和 90° 三张头部特写。
 

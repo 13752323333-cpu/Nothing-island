@@ -31,8 +31,7 @@ public sealed partial class DeepSea {
     void Creature(ForestMesh m){
         Color ink=C(0x102337);
         void Eye(Vector3 p,float size){
-            m.Oval(p,Vector3.one*size,ink,6,8,6);
-            m.Oval(p+Y*size*.48f+Z*size*.66f,Vector3.one*size*.37f,Color.white,4,6,4);
+            m.Iris(p,Vector3.one*size,ink,Color.Lerp(green,bud,.46f),Color.white,6,4);
         }
         if(isle==0){
             // A hollow, scalloped bell and four internal horseshoes.

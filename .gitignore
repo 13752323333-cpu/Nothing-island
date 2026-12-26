@@ -25,6 +25,11 @@ Thumbs.db
 /Blender/Kongling.blend
 /Art/
 /Kongling-Forest.html
-/Assets/Resources/Grove/
-/Assets/Resources/Grove.meta
+/Assets/Resources/Grove/*
+!/Assets/Resources/Grove/Roots.png
+!/Assets/Resources/Grove/Roots.png.meta
+!/Assets/Resources/Grove/Underleaf.png
+!/Assets/Resources/Grove/Underleaf.png.meta
+!/Assets/Resources/Grove/Far.png
+!/Assets/Resources/Grove/Far.png.meta
 /Blender/*.blend

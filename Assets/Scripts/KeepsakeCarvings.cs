@@ -18,7 +18,7 @@ internal sealed partial class Keepsakes {
     }
 
     sealed class Maker {
-        public readonly ForestMesh main=new ForestMesh(83),moving=new ForestMesh(17);
+        public readonly ForestMesh main=new ForestMesh(83,ForestMesh.Detail.Close),moving=new ForestMesh(17,ForestMesh.Detail.Close);
         public Vector3 pivot,travel,axis;
         public float degrees;
         ForestMesh m;
@@ -49,12 +49,20 @@ internal sealed partial class Keepsakes {
             m.Hoop(at-pivot,X,flat?Z:Y,radius,tube,c,Surface(c),18);
         void Tri(Vector3 a,Vector3 b,Vector3 d,Color c)=>m.Facet(a-pivot,b-pivot,d-pivot,c,Surface(c));
         void Plate(Vector3 q,float r,Color c)=>Rod(q+Z*.023f,q-Z*.023f,r,c,-1,24);
+        // Inlays share the pivot, material and motion of the surface beneath.
+        void Inlay(Vector3 root,Vector3 length,Vector3 half,Vector3 curve,Color a,Color b)=>
+            m.Vane(root-pivot,length,half,curve,a,b,Surface(a));
         void Tea(Vector3 q,Color c,int side){
             Rod(q-Y*.17f,q+Y*.09f,.127f,c,.2f,16);
             Ring(q+Y*.09f,.2f,gold,true,.012f);
             Rod(q+Y*.09f,q+Y*.096f,.172f,oak,-1,16);
             Ring(q+X*side*.205f-Y*.02f,.087f,c);
             Rod(q-Y*.2f,q-Y*.17f,.223f,paper,.258f,16);
+            Ring(q-Y*.167f,.244f,gold,true,.007f);
+            for(int j=0;j<8;j++){
+                var d=Rad(j*Mathf.PI*.25f);
+                Inlay(q+d*.144f-Y*.14f,Y*.193f+d*.054f,Vector3.Cross(d,Y)*.043f,d*.009f,gold,paper);
+            }
         }
         void Seat(Vector3 q){
             Block(q,.43f,.07f,.43f,oak);
@@ -71,9 +79,16 @@ internal sealed partial class Keepsakes {
         }
         void Feather(Vector3 v,Vector3 d,float w,Color c){
             var s=Vector3.Cross(Z,d).normalized*w;
-            var h=v+d*.51f-Z*.052f;
-            Tri(v,h+s,v+d,c);Tri(v,v+d,h-s,Color.Lerp(c,paper,.21f));
-            Rod(v,v+d,.008f,gold);
+            Inlay(v,d,s,-Z*.038f,c,Color.Lerp(c,paper,.58f));
+            Vector3 Spine(float f)=>v+d*f-Z*((.039f*4*f*(1-f))+.27f*w*Mathf.Sin(f*Mathf.PI));
+            for(int j=0;j<8;j++){
+                float t=j*.125f;
+                Rod(Spine(t),Spine(t+.125f),.006f,gold,-1,5);
+                if(j>0 && j<7)for(int k=-1;k<=1;k+=2){
+                    float u=t+.138f;
+                    Rod(Spine(t),v+d*u+s*(k*Mathf.Sin(u*Mathf.PI))-Z*(.152f*u*(1-u)),.004f,paper,.001f,4);
+                }
+            }
         }
         public void Draw(Form form){
             const float tau=2*Mathf.PI;
@@ -83,6 +98,12 @@ internal sealed partial class Keepsakes {
                 for(int s=-1;s<=1;s+=2){
                     Rod(Y*s*.21f,Y*s*.25f,.39f,paper,-1,24);
                     Ring(Y*s*.2f,.39f,gold,true,.026f);
+                    Ring(Y*s*.252f,.324f,gold,true,.006f);
+                    for(int k=0;k<8;k++){
+                        var dir=Rad(tau*(k+.5f)/8);
+                        Inlay(Y*s*.253f+dir*.079f,dir*.227f,Vector3.Cross(Y,dir)*.05f,Y*s*.004f,silk,gold);
+                        Bead(Y*s*.188f+dir*.398f,.021f,.021f,.021f,gold);
+                    }
                 }
                 for(int k=0;k<16;k++)
                     Rod(Rad(k*tau/16)*.39f+Y*(k%2==0?.2f:-.2f),Rad((k+1)*tau/16)*.39f+Y*(k%2==0?-.2f:.2f),.011f,oak);
@@ -95,6 +116,12 @@ internal sealed partial class Keepsakes {
                 Hinge(O,Z,-14,Y*.26f);
                 Rod(O,Y*.107f,.25f,gold,-1,20);
                 Rod(Y*.107f,Y*.41f,.19f,oak,.066f);
+                Ring(Y*.114f,.19f,gold,true,.012f);
+                Ring(Y*.346f,.097f,gold,true,.012f);
+                for(int j=0;j<8;j++){
+                    var d=Rad(tau*j/8);
+                    Inlay(d*.189f+Y*.129f,Y*.187f-d*.077f,Vector3.Cross(d,Y)*.034f,d*.008f,gold,paper);
+                }
                 Bead(Y*.48f,.196f,.139f,.18f,oak);
                 Bead(V(0,.47f,-.17f),.039f,.046f,.024f,light);break;
             case Form.Shuttle:
@@ -118,6 +145,11 @@ internal sealed partial class Keepsakes {
             case Form.WateringCan:
                 Rod(-Y*.27f,Y*.19f,.29f,silk,.25f,16);
                 Ring(Y*.19f,.25f,gold,true);
+                Ring(-Y*.24f,.292f,gold,true,.011f);
+                for(int j=0;j<9;j++){
+                    var d=Rad(tau*(j+.25f)/9);
+                    Inlay(d*.292f-Y*.215f,Y*.344f-d*.03f,Vector3.Cross(d,Y)*.075f,d*.012f,paper,gold);
+                }
                 Ring(X*.26f,.21f,oak,false,.031f);
                 Rod(-X*.24f-Y*.14f,V(-.57f,.23f),.083f,silk,.044f);
                 Rod(V(-.57f,.23f),V(-.63f,.3f),.046f,gold,.12f);
@@ -140,6 +172,11 @@ internal sealed partial class Keepsakes {
                 Rod(-X*.24f,V(-.49f,.09f),.089f,paper,.055f);
                 Rod(V(-.49f,.09f),V(-.54f,.21f),.055f,paper,.072f);
                 Ring(-Y*.208f,.169f,gold,true);
+                for(int j=0;j<12;j++){
+                    var dir=Rad(j*tau/12);
+                    var wide=Vector3.Cross(dir,Y);
+                    Inlay(dir*.228f-Y*.19f,Y*.36f,wide*.067f,dir*.112f,gold,paper);
+                }
                 Hinge(Y*.21f,Z,13,Y*.147f);
                 Bead(Y*.23f,.233f,.059f,.225f,paper);
                 Bead(Y*.31f,.055f,.06f,.055f,light);break;
@@ -149,6 +186,10 @@ internal sealed partial class Keepsakes {
                 Ring(Y*.477f,.082f,gold);Ring(-Z*.07f,.333f,silk,false,.009f);
                 for(int i=0;i<12;i++){
                     var d=Dial(tau*i/12);Rod(d*(i%3==0?.236f:.277f)-Z*.073f,d*.313f-Z*.073f,.014f,gold);
+                }
+                for(int j=0;j<8;j++){
+                    var ray=Dial(tau*j/8);
+                    Inlay(ray*.044f-Z*.069f,ray*(j%2==0?.177f:.108f),Vector3.Cross(ray,Z)*.027f,-Z*.003f,gold,silk);
                 }
                 if(!compass)Rod(-Z*.083f,V(-.17f,.098f,-.083f),.025f,ink);
                 Hinge(O,Z,compass?158:-108);
@@ -235,6 +276,12 @@ internal sealed partial class Keepsakes {
                 Hinge(V(-w*.5f,0,-d*.5f),Y,113);
                 Block(-Z*(d*.5f+.028f),w+.041f,h+.034f,.05f,silk);
                 Ring(-Z*(d*.5f+.06f),.142f,gold);
+                for(int a=-1;a<=1;a+=2)for(int b=-1;b<=1;b+=2){
+                    var corner=V(a*(w*.5f-.035f),b*(h*.5f-.035f),-d*.5f-.061f);
+                    Rod(corner,corner-X*a*.13f,.009f,gold);
+                    Rod(corner,corner-Y*b*.13f,.009f,gold);
+                    Inlay(corner,V(-a*.096f,-b*.096f),V(a*.026f,-b*.026f),-Z*.009f,gold,paper);
+                }
                 Bead(-Z*(d*.5f+.07f),.057f,.085f,.031f,light);break;
             }
             case Form.Frame:case Form.Mirror:case Form.Locket:{
