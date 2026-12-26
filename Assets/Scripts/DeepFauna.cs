@@ -127,26 +127,7 @@ public sealed partial class DeepSea {
                 m.StemArc(X*s*.12f+Z*.36f,X*s*.46f-Z*.08f,X*s*.23f-Z*.63f,.096f,.012f,light,7,6);
             }
         }else{
-            m.Oval(Z*.61f,new Vector3(1.1f,.93f,2.07f),stone,6,18,12);
-            m.Oval(Z*.92f-Y*.31f,new Vector3(1,.71f,1.66f),bud,6,16,9);
-            m.StemArc(-Z*.58f,-Z*2,-Z*3.14f+Y*.19f,.88f,.22f,stone,12,6);
-            for(int s=-1;s<=1;s+=2){
-                m.StemArc(X*s*.84f+Z*.65f,X*s*1.88f-Z*.46f,X*s*2.37f-Z*1.29f,.36f,.02f,light,9,12);
-                for(int k=0;k<9;k++){
-                    Vector3 Fluke(float f,float trailing){
-                        float breadth=(1-f*f)*(.68f+.42f*Sin(f*Mathf.PI));
-                        return X*(s*1.78f*f)-Z*(2.99f+.83f*f+trailing*breadth)+Y*(.14f+.16f*f);
-                    }
-                    float u=k/9f,v=(k+1)/9f;
-                    m.Quad(Fluke(u,0),Fluke(v,0),Fluke(v,1),Fluke(u,1),stone,6);
-                }
-                Eye(X*s*.85f+Z*1.65f,.134f);
-                for(int j=0;j<16;j++){
-                    float a=j*2.4f;
-                    var b=new Vector3(s*(.91f-.17f*Sin(a)),.43f+.21f*Sin(a),1.66f-j*.14f);
-                    m.Oval(b,Vector3.one*m.Range(.019f,.072f),C(0x91aaa8),6,6,4);
-                }
-            }
+            m.SongWhale();
         }
     }
     Vector3 SwimPath(int j,float t,Vector3 p){

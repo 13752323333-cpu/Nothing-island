@@ -22,8 +22,8 @@ internal sealed partial class BreezeStage {
         m.SeaRing(pos,X,Y,radius,tube,c,k,n,8);
 
     static void Casing(ForestMesh m,int island){
-        int[] palette={0x123344,0x184358,0x16483f,0x482a48,0x4d302e,0x182751,0x12394b};
-        m.Quad(P(-4,-1.91f),P(4,-1.91f),P(4,1.91f),P(-4,1.91f),C(palette[island]),5);
+        m.Quad(P(-4,-1.91f),P(4,-1.91f),P(4,1.91f),P(-4,1.91f),C(island==1?0x15495a:0x12394b),5);
+        if(island==1){Album(m);return;}
         for(int s=-1;s<=1;s+=2){
             Bar(m,0,s*1.951f,.013f,8.26f,.137f,Bark,0);
             Bar(m,4.052f*s,0,.013f,.132f,3.93f,Bark,0);
@@ -82,13 +82,23 @@ internal sealed partial class BreezeStage {
             m.Vane(d*.49f,d*.105f,Vector3.Cross(d,Z)*.072f,Z*.011f,Milk,Gold,3);
         }
     }
-    static void Disc(ForestMesh m){
+    static void Disc(ForestMesh m,bool linked){
+        Color metal=linked?Gold:C(0x479c9b);
         Dot(m,Z*.011f,.357f,Dark,2);
-        Band(m,-Z*.028f,.37f,.037f,Gold,1);
-        Band(m,-Z*.038f,.298f,.013f,Jade,4);
-        for(int i=0;i<12;i++)Dot(m,.325f*Ray(i*Tau/12)-Z*.054f,.018f,Gold,1);
-        Bar(m,0,0,.164f,.783f,.095f,Gold,1);
-        Bar(m,0,0,.196f,.671f,.062f,Ice,3);
+        Band(m,-Z*.028f,.376f,linked?.056f:.043f,metal,linked?1:4);
+        Band(m,-Z*.068f,.285f,.013f,metal,4);
+        for(int i=0;i<12;i++){
+            var d=Ray(i*Tau/12);
+            var side=Vector3.Cross(d,Z);
+            Dot(m,.323f*d-Z*.084f,.018f,metal,1);
+            if(linked){
+                var q=d*.414f-Z*.035f;
+                m.Quad(q-side*.066f,q+side*.066f,q+side*.043f+d*.069f,q-side*.043f+d*.069f,Gold,1);
+                Rod(m,q+d*.061f-side*.044f,q+d*.061f+side*.044f,.011f,Milk);
+            }else m.Vane(d*.303f-Z*.071f,d*.114f+side*.047f,side*.037f,-Z*.013f,Jade,Ice,3);
+        }
+        Bar(m,0,0,.164f,.783f,.095f,metal,1);
+        Bar(m,0,0,.196f,.671f,.062f,linked?Milk:Ice,3);
         for(int s=-1;s<=1;s+=2)Dot(m,P(.369f*s,0,.176f),.05f,Milk);
     }
     static void Envelope(ForestMesh m){

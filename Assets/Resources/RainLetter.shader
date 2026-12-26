@@ -56,7 +56,7 @@ Shader "Kongling/RainLetter" {
                 for(int j=0;j<3;j++){
                     float y=-.144-.039*j+noise(float2(14*p.x,j+.21))*.072
                        +.017*noise(float2(p.x*62,j))-.108*(1-smoothstep(.09,.48,abs(p.x)));
-                    c=lerp(c,float3(.163,.343,.375),.19*smoothstep(y+.005,y-.004,p.y));
+                    c=lerp(c,float3(.163,.343,.375),.19*(1-smoothstep(y-.004,y+.005,p.y)));
                 }
                 c+=float3(.19,.163,.083)*_Knock;
                 c+=float3(.04,.029,.01)*smoothstep(0,1.2,_InkAge);

@@ -305,6 +305,7 @@ public sealed partial class IslandGame {
         rainSound?.Step(ritual,dt==0,meadow.stories.DoorKnock,meadow.stories.BronzeVoice,chime,rain.Ending);
         ShoreStep(dt,shore);
         int bank=ritual.AtWindow?ritual.VisitIsland:shore;
+        if(trialStage!=null && trialStage.WaterSet)bank=-1;
         rainBell.Step(p,deep,bank,bank>=0?Spring(bank):default,rain,ritual,dt,meadow.stories.spots[0]);
     }
     string RainVoice=>!ritual.Talking?null:ritual.Speaker=="风"?ritual.Words:"";

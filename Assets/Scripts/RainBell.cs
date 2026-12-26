@@ -145,6 +145,7 @@ internal sealed partial class RainBell : System.IDisposable {
         var center=dive?sea.Encounter:pool;
         veil.position=center;
         veil.localScale=Vector3.one*(dive?1:.67f);
+        water.SetFloat("_Near",dive?SmoothStep(0,1,InverseLerp(14,5,(p-center).magnitude)):0);
         water.SetFloat("_RainTime",time);water.SetFloat("_Down",clear?1:0);
         water.SetColor("_Dew",C(Pigment(id)));water.SetFloat("_Strike",glow);
         if(dive)sea.WaterMaterial.SetVector("_RainScar",new Vector4(center.x,center.y,center.z,clear?1+glow:-1));

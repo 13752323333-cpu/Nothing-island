@@ -31,6 +31,20 @@ Shader "Kongling/ShoreKin" {
                     p.xz*=1+_Ease*.45+.048*sway;
                     p.y+=_Ease*_Ease*.74;
                 }
+                if(k>4.5){
+                    float a=_WindTime;
+                    float ear=smoothstep(1.29,1.98,p.y);
+                    float twitch=pow(saturate(sin(a*1.36+p.x*2.7)),15);
+                    float side=p.x<0?-1:1;
+                    p.x+=side*ear*(.018*sway+.111*twitch);
+                    p.z+=ear*(.041*sway+.117*twitch);
+                    if(k>5.5){
+                        float blink=1-smoothstep(.024,.135,abs(frac(a*.248)-.47)*4.03);
+                        p.y=lerp(p.y,1.066,blink*.91);
+                    }
+                    p.y+=.016*sin(a*3.82)*smoothstep(.11,.85,p.y);
+                    p.z+=.025*sin(a*2.63)*smoothstep(.52,.97,p.y);
+                }
                 o.pos=UnityObjectToClipPos(p);
                 o.p=mul(unity_ObjectToWorld,float4(p,1)).xyz;
                 o.n=UnityObjectToWorldNormal(v.normal);
@@ -49,7 +63,13 @@ Shader "Kongling/ShoreKin" {
                 c=lerp(float3(.088,.068,.157)+c*float3(.31,.38,.56),c,lift);
                 c+=rim*lerp(float3(.44,.31,.68),_Tint,_Ease)*.62;
                 if(i.k>2.5 && i.k<3.5)c=lerp(float3(.76,.28,.42),i.c*1.43+.31*_Tint,_Ease);
-                if(i.k>3.5){
+                if(i.k>4.5 && i.k<5.5){
+                    float tufts=.5+.5*sin(173*i.local.x+69*i.local.z+sin(i.local.y*122)*1.61);
+                    c+=i.c*(.147+.12*light+.036*tufts)*(1-lift);
+                    c+=float3(.23,.171,.093)*rim;
+                    c*=.71+.29*smoothstep(.0,.405,i.local.y);
+                }else if(i.k>6.5)c=float3(1.,.983,.886);
+                else if(i.k>3.5 && i.k<4.5){
                     clip(i.local.y+wave*.086+.16-_Ease*3.7);
                     c=float3(.052,.031,.09)+float3(.24,.09,.35)*(rim+.16*wave)+_Ease*.49*_Tint;
                 }

@@ -27,7 +27,8 @@ public sealed partial class IslandGame {
         if(island<0 || island!=current || kin.Island!=island || trial!=null)return;
         trial=new BreezeTrial(island,replay,kin.Sites);
         trial.FitToGround(meadow);
-        trialStage=new BreezeStage(trial);
+        trialStage=new BreezeStage(trial,meadow);
+        witnessLens.Clear();
         uiClickE=uiClickF=uiWantCross=trialBack=false;
         trialButton=Move.None;
         pinned=optional=-1;traceReturn=journalOpen=hidden=rest=false;
@@ -78,6 +79,7 @@ public sealed partial class IslandGame {
         if(Press(KeyCode.W,KeyCode.UpArrow))move=Move.Up;
         if(Press(KeyCode.S,KeyCode.DownArrow))move=trial.Island==4?Move.Middle:Move.Down;
         if(Input.GetKeyDown(KeyCode.E))move=Move.Use;
+        if(Input.GetKeyDown(KeyCode.G) && trial.CanAsk)move=Move.Hint;
         if(Input.GetKeyDown(KeyCode.Space) && !trial.Flight)move=Move.Undo;
         if(trial.Flight && move==Move.Use && !trial.Done)FaceGate();
         int pick=Input.GetMouseButtonDown(0) && !trial.Flight?trialStage.Pick(view,Input.mousePosition):-1;

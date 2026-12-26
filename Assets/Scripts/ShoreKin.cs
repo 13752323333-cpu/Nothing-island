@@ -24,7 +24,8 @@ internal sealed class ShoreKin : System.IDisposable {
         for(int i=0;i<9;i++){
             var m=new ForestMesh(345+i,ForestMesh.Detail.Close);
             int kind=i/3;
-            if(i%3==0)Animal(m,kind);
+            if(i==0)ShoreHare.Build(m,false);
+            else if(i%3==0)Animal(m,kind);
             else if(i%3==1)Plant(m,kind);
             else Relic(m,kind);
             // Loose ends of the seven knots wind up around each witness.
@@ -333,7 +334,7 @@ internal sealed class ShoreKin : System.IDisposable {
         ink.SetColor("_Tint",C(RainBell.Pigment(Island)));
         ink.SetFloat("_WindTime",t);
         for(int i=0;i<9;i++){
-            float f=story.Restored(Island,i)?1:story.Free(Island)?.72f:i==visit.Site?visit.Progress*.66f:0;
+            float f=story.Restored(Island,i)?1:story.Free(Island)?.72f:i==visit.Site?.24f+visit.Progress*.44f:0;
             bloom[i]=MoveTowards(bloom[i],f,dt*1.37f);
             props.SetFloat("_Ease",bloom[i]);
             skins[i].SetPropertyBlock(props);

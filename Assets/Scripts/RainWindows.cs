@@ -90,19 +90,25 @@ internal sealed class RainWindows {
                 "石阶上摆着两只碗。一只盛着热汤，一只盛着剥好的栗子。");
         }
     }
+    // Recall what the player actually heard, even when the opposite face
+    // of that window has never been opened.
     public string AtBell(){
-        return (Last>=7?"你让我听了窗外的声音。":"你让我听了屋里的声音。")+
-            "我一直记着那扇窗。"+FollowThrough(Last%7);
-    }
-    static string FollowThrough(int island){
-        switch(island){
-            case 0:return "我想把绳子松开一点。好让那一角毛巾，明天能晒到太阳。";
-            case 1:return "我想把手伸过去。她要是也伸手，我就接住。";
-            case 2:return "我也想给迟归的人，留一点火。";
-            case 3:return "今晚月亮出来的时候，我想再替那条小鱼吹一条河。";
-            case 4:return "回去的路上，咱们也合撑一把伞吧。";
-            case 5:return "待会儿我若是慢一拍，你替我留个空，好吗？";
-            default:return "这一次，就算门不开，我也会在台阶上等一等。";
+        switch(Last){
+            case 0:return "她抽出毛巾一角的时候，我正躲在窗缝里。你说……那一角，会不会也有我的份？";
+            case 1:return "我也想在纸背上画只手。就画你握着绳子这只。她一看就知道，有人陪我来了。";
+            case 2:return "她护着灯芯，我大气都不敢出。你松绳子的时候，我还想像那晚一样，轻轻吹一口。";
+            case 3:return "她把钥匙往右转，银鱼就往左游。你猜我练了多久，才学会追上它的尾巴？";
+            case 4:return "两把伞在她腕上撞了两下。我一路跟着响，响到她终于笑出来。今天也让我试试。";
+            case 5:return "老人挪椅子的时候，我偷偷坐了一会儿。听不清的那句，他又唱了一遍。";
+            case 6:return "她说第二遍「再等一会儿」的时候，手放下来了。这次我听清了。我等得起。";
+            case 7:return "那只兔子擦完脸，又把毛巾角推回去一点。你瞧，连它都知道要回个信儿。";
+            case 8:return "我把翅膀贴在那张纸上，手影刚好碰到翅尖。等会儿，你也别急着把手收回去。";
+            case 9:return "路口那盏灯还亮着。要是有人今夜才想好回家，走到那儿，就知道该往哪边拐了。";
+            case 10:return "窗玻璃上的那条河，是我一口气吹出来的。等雨停了，我们去给小鱼续一段吧。";
+            case 11:return "他们挤在一把伞下，走得好慢。待会儿回去，咱们也慢一点吧。";
+            case 12:return "远处那人清了两回嗓子才接上。我也得先试一试……你听得见我吗？";
+            case 13:return "那颗栗子隔着手套还烫呢。门没开，屋里的人已经回过话了。";
+            default:return null;
         }
     }
 }

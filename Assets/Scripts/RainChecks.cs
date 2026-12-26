@@ -136,6 +136,10 @@ internal static class RainChecks {
                 Require(r.OpenWindow(id),"resume");
                 r.Tick(.55f,p,!outside,outside);r.Tick(.86f,p,true,false);
                 Require(r.WindowChoice && r.Speaker=="风" && rows.Add(r.Words),"distinct reply");
+                var memory=story.Windows.AtBell();
+                Require(!string.IsNullOrEmpty(memory) && rows.Add(memory) &&
+                    new RainStory(false,127,0,2,story.Windows.Snapshot).Windows.AtBell()==memory,
+                    "a distinct remembered scene per face");
                 Require(story.Windows.Heard(id,outside) && !story.Windows.Heard(id,!outside),"only heard side saved");
                 r.Tick(.51f,p,false,true);
                 Require(r.Outside!=outside && r.TurnFromOutside==outside && r.Toll,"turn the paper");
@@ -161,7 +165,8 @@ internal static class RainChecks {
             Require(home.HomeAnswered && !coda.Talking,"no extra gate after coda");
         }
         var fresh=new RainStory(false,0,0,0,32767);
-        Require(!new RainRitual(fresh).OpenWindow(0) && fresh.Windows.Snapshot==0,"locked spring");
+        Require(!new RainRitual(fresh).OpenWindow(0) && fresh.Windows.Snapshot==0 &&
+            fresh.Windows.AtBell()==null,"locked spring");
         Require(new RainStory(false,127,0,0,-1).Windows.Last<0,"invalid window save");
         Require(new RainStory(false,127).Windows.Last<0,"legacy window save");
         Debug.Log("Rain windows passed: seven two-sided stories, reversal, interruption, reload and two codas.");
@@ -312,7 +317,11 @@ internal static class RainChecks {
                     break;
             }
             Require(solved && story.Free(i) && !story.Observe(m,true) && story.Count==original+1,"resolution "+i);
-            return new RainStory(false,story.Snapshot);
+            // A current save contains the individual shore bits. Reload those as
+            // well, otherwise the legacy fallback would silently complete them.
+            var past=new int[7];
+            for(int j=0;j<7;j++)past[j]=story.Shore(j);
+            return new RainStory(false,story.Snapshot,0,story.Memory,story.Windows.Snapshot,past);
         }
         var path=new RainStory();
         for(int i=0;i<7;i++){
@@ -331,6 +340,21 @@ internal static class RainChecks {
             path=TryOne(path,i);
         }
         Require(path.Clear && path.Frontier==-1,"open sky");
+        var direct=new RainStory();
+        for(int i=0;i<7;i++){
+            int heart=ShoreVisit.Heart(i),play=BreezeTrial.Site(i);
+            Require(direct.Help(i,heart,i==0?2:0) && !direct.CanDive(i),"heart alone "+i);
+            Require(direct.Help(i,play) && direct.CanDive(i),"two visits "+i);
+            direct=TryOne(direct,i);
+            for(int j=0;j<=i;j++)Require(direct.Helped(j)==2 && direct.CanDive(j),"optional stays open "+j);
+        }
+        Require(direct.FirstLight==2 && direct.KeyReply==RainStory.Manner.Bell && direct.Clear &&
+            direct.Answer(true) && direct.Ending==2,"unbroken short path");
+        for(int i=6;i>=0;i--){
+            for(int j=0;j<RainStory.Sites;j++)if(!direct.Restored(i,j))Require(direct.Help(i,j),"late return "+i);
+            Require(direct.Shore(i)==RainStory.FullShore && direct.Ending==2,"all optional "+i);
+        }
+        Debug.Log("Rain direct route passed: 14 mandatory scenes, 7 dives with reloads, 49 late returns.");
         for(int mask=0;mask<128;mask++){
             var legacy=new RainStory(false,mask);
             for(int i=0;i<7;i++){

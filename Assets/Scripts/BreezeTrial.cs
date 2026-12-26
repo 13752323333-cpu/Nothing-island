@@ -3,8 +3,8 @@ using static UnityEngine.Mathf;
 
 // Simulation only. Physical controls, the little stage, replays and the
 // editor checks all speak the same set of discrete actions.
-internal sealed class BreezeTrial {
-    internal enum Move { None, Left, Right, Up, Down, Use, Undo, Middle }
+internal sealed partial class BreezeTrial {
+    internal enum Move { None, Left, Right, Up, Down, Use, Undo, Middle, Hint }
     internal enum Cue { None, Turn, Miss, Spark, Throw, Call, Answer, Finish }
     const float HelpTime=2.3f;
     static readonly int[] sites={1,2,3,0,3,4,2};
@@ -86,11 +86,18 @@ internal sealed class BreezeTrial {
         if(dt<=0)return;
         Pulse=Max(0,Pulse-dt*2.6f);Miss=Max(0,Miss-dt*1.37f);
         if(Done){FinishAge+=dt;return;}
-        Age+=dt;
         if(!aid)canHelp=true;
         Help=MoveTowards(Help,canHelp && aid?1:0,dt*(aid?1/HelpTime:2));
         if(Help>=1){Assisted=true;Finish();return;}
         if(aid && canHelp)return;
+        // Holding for help also holds the action. Releasing early cannot
+        // move a target out from underneath a fire already in the air.
+        Age+=dt;
+        if(CanAsk){
+            if(move==Move.Hint){Suggest();Chime(Cue.Turn);return;}
+            if(pick>=0 || move==Move.Use || move==Move.Undo || Island==6 && move!=Move.None)hintTime=0;
+            else hintTime=Max(0,hintTime-dt);
+        }
         switch(Island){
             case 0:
                 if((Gates[Gate]-feet-Vector3.up).sqrMagnitude<=2.72f*2.72f)Earn();
@@ -104,7 +111,8 @@ internal sealed class BreezeTrial {
         }
     }
 
-    // A ray meets the mirrors in order. Each one can be either diagonal.
+    // Opposite brass mirrors share a drive chain. The jade pair turn alone.
+    public static bool Coupled(int i)=>i==0 || i==2;
     public static Vector2 MirrorAt(int i)=>new Vector2(i<2?-1.83f:1.61f,i==0 || i==3?-.84f:1.09f);
     public static Vector2 StartLight=>new Vector2(-3.43f,-.84f);
     public static Vector2 Letter=>new Vector2(3.28f,-.84f);
@@ -121,7 +129,8 @@ internal sealed class BreezeTrial {
             if(Vector2.Dot(reflection,next-q)<0){
                 // The unlit leg ends just inside the edge of the stage.
                 var d=reflection.normalized;
-                EndLight=q+d*(Abs(d.x)>.5f?3.63f-Abs(q.x):1.64f-Abs(q.y));
+                float length=Abs(d.x)>.5f?3.63f-q.x*d.x:1.64f-q.y*d.y;
+                EndLight=q+d*(i==3?q.x-MirrorAt(0).x:length);
                 return;
             }
             Score++;
@@ -131,7 +140,7 @@ internal sealed class BreezeTrial {
     void Mirror(Move move,int pick){
         if(pick>=0 && pick<4){Focus=pick;move=Move.Use;}
         if(move==Move.Use){
-            slashes^=1<<Focus;
+            slashes^=Coupled(Focus)?5:1<<Focus;
             Chime(Cue.Turn);Trace();
         }else if(move==Move.Left || move==Move.Right){
             Focus=(Focus+(move==Move.Right?1:3))%4;Chime(Cue.Turn);
@@ -161,6 +170,8 @@ internal sealed class BreezeTrial {
     public const int Petals=7;
     readonly int[] caught={-1,-1,-1,-1,-1,-1,-1};
     public float Gust {get;private set;}
+    float hop;
+    public float Jump=>hop*(1-hop)*3.35f;
     public bool Ink(int i)=>i==2 || i==6;
     public bool Falling(int i,out Vector2 at,out int wave){
         float phase=Age*.278f+i*.147f;
@@ -173,12 +184,14 @@ internal sealed class BreezeTrial {
     void Harvest(float dt,Move move,float steer){
         Gust=Max(0,Gust-dt);
         if(move==Move.Use && Gust<=0){Gust=1.61f;Chime(Cue.Throw);}
+        if(move==Move.Undo && hop<=0){hop=1;Chime(Cue.Throw);}
+        hop=Max(0,hop-dt*1.39f);
         X=Clamp(X+steer*dt*(Miss>0?2.61f:4.78f),-3.12f,3.12f);
         for(int i=0;i<Petals;i++){
             if(!Falling(i,out var at,out int wave))continue;
             bool wind=Gust>1.21f;
             float reach=wind?1.61f:.64f;
-            if(Abs(at.x-X)>reach || at.y< -1.37f || at.y>(wind?.34f:-.72f))continue;
+            if(Abs(at.x-X)>reach || at.y< -1.37f+Jump || at.y>(wind?.34f:-.72f)+Jump)continue;
             caught[i]=wave;
             if(Ink(i)){
                 if(!wind){Streak=0;Bump();}

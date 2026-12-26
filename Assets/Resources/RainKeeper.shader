@@ -4,7 +4,7 @@ Shader "Kongling/RainKeeper" {
     Cull Off
     CGINCLUDE
         #include "UnityCG.cginc"
-        float _RainTime,_RainMask,_Down,_Strike,_LaneClock,_BellWave,_Knocker;
+        float _RainTime,_RainMask,_Down,_Strike,_LaneClock,_BellWave,_Knocker,_Near;
         float3 _Dew;
         struct io{
             float4 pos:SV_POSITION;
@@ -45,6 +45,14 @@ Shader "Kongling/RainKeeper" {
         void visibility(io i,float d){
             if(i.type.x>12.5)clip(.48-_Down);
             if(i.type.x>10.5)clip(d-.9);
+            if(i.type.x>11.5 && _Near>.01){
+                // Open the screen-facing half as the swimmer comes close.
+                // The same cut belongs in the camera depth pass.
+                float2 visitor=_WorldSpaceCameraPos.xz-unity_ObjectToWorld._m03_m23;
+                float facing=dot(i.local.xz,normalize(visitor+1e-5));
+                float mask=lerp(5.6,i.type.x>12.5?-.42:.16,_Near);
+                clip(mask-facing+.08*sin(i.local.y*4+_RainTime));
+            }
         }
     ENDCG
     Pass {
@@ -142,6 +150,10 @@ Shader "Kongling/RainKeeper" {
             }else{
                 float3 fresh=k<11.5?i.ink:_Dew;
                 float3 dark=float3(.061,.042,.13)+float3(.19,.13,.28)*rim;
+                if(k>11.5){
+                    float edge=pow(saturate(.5+.5*sin(i.local.y*5.2-_RainTime*2.1)),8);
+                    dark+=_Dew*(.05+.14*_Near+edge*.34);
+                }
                 c=lerp(dark,fresh*(1.34+_Strike)+rim*.2,_Down);
             }
             visibility(i,d);

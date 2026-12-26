@@ -3,42 +3,6 @@ using static ForestMesh;
 using static UnityEngine.Mathf;
 
 internal sealed partial class BreezeStage {
-    static void Boat(ForestMesh m){
-        // Curved gunwales, covered cabin, oar and the three lamp hooks.
-        Vector3 Hull(float u,float row)=>P(u*.87f,row*.28f+.26f*u*u-.291f,.02f+row*.01f);
-        for(int i=0;i<20;i++){
-            float a=-1+i*.1f,b=a+.1f;
-            m.Quad(Hull(a,0),Hull(b,0),Hull(b,1),Hull(a,1),i%2==0?Bark:C(0x82523b),0);
-            for(int j=0;j<=1;j++)Rod(m,Hull(a,j),Hull(b,j),.022f,j==0?Jade:Gold);
-        }
-        for(int i=0;i<3;i++)Rod(m,P(i*.29f-.29f,.013f),P(i*.29f-.29f,.536f),.017f,Bark,0);
-        Rod(m,P(-.54f,.533f),P(.54f,.533f),.031f,Bark,0);
-        for(int j=0;j<2;j++){
-            var a=P(-.61f,.53f+.048f*j);
-            var b=P(.61f,.53f+.048f*j);
-            m.StemArc(a,P(0,.82f),b,.055f,.055f,j==0?Gold:Jade,8,1);
-        }
-        Rod(m,P(-.72f,.41f,.11f),P(-.42f,-.49f,.11f),.021f,Gold);
-        m.Vane(P(-.485f,-.287f,.115f),P(.128f,-.254f),X*.076f,Z*.044f,Gold,Bark,1);
-    }
-    static void Pier(ForestMesh m){
-        for(int s=0;s<2;s++){
-            float x=s*.289f;
-            Bar(m,x,-.35f,0,.083f,.79f,Bark,0);
-            Bar(m,x,.02f,.022f,.101f,.049f,Gold,1);
-            m.StemArc(P(x-.063f,.097f),P(x,.338f),P(x+.063f,.097f),.023f,.015f,Gold);
-        }
-        Bar(m,.089f,-.078f,.052f,.854f,.102f,Gold,1);
-        Dot(m,P(.117f,.153f,.051f),.143f,Red,4);
-        Dot(m,P(.117f,.153f,.103f),.097f,Milk);
-    }
-    static void River(ForestMesh m){
-        for(int i=0;i<5;i++){
-            Vector3 Wave(int k)=>P((k-30)*.126f,-1.04f-.122f*i+.042f*Sin(k*.55f+i*3.98f));
-            for(int j=0;j<60;j++)if(j%14!=i*3)
-                Rod(m,Wave(j),Wave(j+1),.011f,i==0?Sky:Blue,2);
-        }
-    }
     static void Flower(ForestMesh m,bool ink){
         for(int i=0;i<5;i++){
             var d=Ray(i*Tau/5);
@@ -73,26 +37,27 @@ internal sealed partial class BreezeStage {
         float R(float y){
             if(id==0)return .18f+.25f*y+.24f*y*y;
             if(id==1)return .06f+.486f*Sin(PI*Pow(y,1.38f));
-            return .11f+.43f*Pow(Sin(y*PI),.47f);
+            return .11f+.43f*Pow(Max(0,Sin(y*PI)),.47f);
         }
         for(int i=0;i<17;i++){
             float a=i/17f,b=(i+1)/17f;
             m.Tube(P(0,.568f-1.026f*a),P(0,.568f-1.026f*b),R(a),R(b),
                 i%6==2?Gold:body,26,i%6==2?1:4,false);
         }
-        for(int j=-1;j<=1;j++){
-            float x=.23f*j;
-            Dot(m,P(x,-.065f,.483f),.042f,Milk,3);
+        for(int i=0;i<20;i++){
+            float a=i*Tau/20;
+            var dir=Rad(a);
+            Vector3 At(float f)=>Y*(.568f-1.026f*f)+dir*(R(f)+.02f);
+            var tip=At(.584f);
+            var across=Vector3.Cross(dir,Y);
+            m.Vane(At(.385f),tip-At(.385f),across*.042f,dir*.018f,Gold,Milk,1);
+            Dot(m,tip,.031f,i%5==0?Milk:Gold,i%5==0?3:1);
+            m.StemArc(tip,At(.67f)+across*.067f,At(.77f),.009f,.007f,Gold,6,1);
         }
-    }
-    static void Whale(ForestMesh m){
-        m.Oval(P(.084f,.062f),P(1.64f,.652f,-.172f),Blue,4,25,10);
-        m.Oval(P(.396f,-.176f,.036f),P(1.293f,.403f,-.177f),C(0x40888d),2,25,9);
-        var tip=P(-1.55f,.14f,.014f);
-        for(int s=-1;s<=1;s+=2)m.Vane(tip,-X*.65f+Y*(s*.48f),Y*.277f,Z*.1f,Jade,Sky,4);
-        m.Vane(P(.545f,.072f,.221f),P(-.572f,-.733f),P(.347f,-.083f),Z*.07f,Blue,Jade,4);
-        Dot(m,P(1.16f,.127f,.222f),.075f,Milk,3);
-        for(int i=0;i<9;i++)Dot(m,P(-1.1f+i*.16f,.163f+.066f*Sin(i),.184f),.021f,Ice);
+        for(int i=0;i<4;i++){
+            float f=i==0?.225f:i==1?.332f:i==2?.836f:.916f;
+            m.Hoop(Y*(.568f-1.026f*f),X,Z,R(f)+.016f,.014f,Gold,1,32);
+        }
     }
     static Vector2 Tile(int cell,bool right)=>new Vector2((right?2.01f:-2.01f)+(cell%4-1.5f)*.832f,(cell/4-1.5f)*.832f);
     static void Maze(ForestMesh m){
@@ -104,27 +69,59 @@ internal sealed partial class BreezeStage {
             Color tint=right?Sky:Gold;
             Bar(m,p.x,p.y,.026f,.802f,.802f,wall?Bark:(right?C(0x225268):C(0x574437)),0);
             if(wall){
-                for(int k=0;k<3;k++){
-                    var tile=P(p.x,p.y+.212f*(k-1),.082f);
-                    m.Box(tile,new Vector3(.73f,.195f,.083f),k==1?C(0x984e33):C(0x80513a),0,false);
-                    Rod(m,tile-X*.278f-Z*.043f,tile+X*.278f-Z*.043f,.012f,Gold,1);
+                m.Box(P(p.x,p.y,.076f),P(.751f,.754f,-.058f),C(0x38252c),0,false);
+                for(int k=0;k<6;k++){
+                    var at=P(p.x+.115f*(k-2.5f),p.y,.116f);
+                    m.Box(at,P(.103f,.68f,-.08f),k%2==0?C(0x955237):C(0x76402f),0,false);
+                }
+                for(int s=-1;s<=1;s+=2){
+                    var at=P(p.x,p.y+s*.235f,.158f);
+                    Bar(m,at.x,at.y,.164f,.74f,.102f,C(0x3c3233),1);
+                    for(int j=-1;j<=1;j++)Dot(m,at+X*(j*.26f)-Z*.033f,.021f,Gold,1);
+                }
+                var center=P(p.x,p.y,.201f);
+                for(int s=0;s<4;s++){
+                    float a=s*PI*.5f;
+                    Rod(m,center+.125f*Ray(a),center+.125f*Ray(a+PI*.5f),.014f,C(0xbe894c));
                 }
             }else if(end){
-                for(int s=-1;s<=1;s+=2)
-                    Bar(m,p.x+s*.205f,p.y,.106f,.042f,.543f,tint,3);
-                Bar(m,p.x,p.y+.276f,.126f,.56f,.056f,tint,3);
-                Band(m,P(p.x,p.y,.147f),.112f,.021f,tint,3,24);
-            }else Dot(m,P(p.x,p.y,.069f),.034f,tint,1);
+                for(int s=-1;s<=1;s+=2){
+                    Bar(m,p.x+s*.228f,p.y-.022f,.092f,.075f,.499f,Bark,0);
+                    Rod(m,P(p.x+s*.225f,p.y-.265f,.137f),P(p.x+s*.225f,p.y+.211f,.137f),.017f,tint,3);
+                    Bar(m,p.x+s*.226f,p.y-.244f,.138f,.116f,.087f,Gold,1);
+                    m.StemArc(P(p.x,p.y+.288f,.122f),P(p.x+s*.195f,p.y+.18f,.122f),
+                        P(p.x+s*.346f,p.y+.22f,.122f),.044f,.016f,tint,7,3);
+                }
+                Band(m,P(p.x,p.y-.012f,.132f),.113f,.018f,tint,3,24);
+                Bar(m,p.x,p.y-.29f,.125f,.638f,.043f,Gold,1);
+            }else{
+                for(int k=0;k<4;k++){
+                    var dir=Ray(k*PI*.5f);
+                    m.Vane(P(p.x,p.y,.067f),dir*.084f,Vector3.Cross(dir,Z)*.026f,-Z*.021f,tint,Blue,1);
+                }
+            }
         }
-        Rod(m,P(0,-1.6f),P(0,1.6f),.018f,Gold);
-        Dot(m,Vector3.zero,.071f,Milk);
+        Rod(m,P(0,-1.83f),P(0,1.83f),.039f,Gold);
+        for(int j=-2;j<=2;j++){
+            var q=P(0,j*.706f,.044f);
+            m.Box(q,P(.331f,.161f,-.114f),C(0x354248),1,false);
+            Rod(m,q-Y*.11f-Z*.069f,q+Y*.11f-Z*.069f,.046f,Gold);
+            for(int s=-1;s<=1;s+=2)Dot(m,q+X*(.117f*s)-Z*.066f,.017f,Milk);
+        }
     }
-    static void Traveller(ForestMesh m,Color c){
+    static void Traveller(ForestMesh m,Color c,bool breeze){
         Dot(m,P(0,.122f),.149f,c,3);
         m.Tube(P(0,.023f),P(0,-.203f),.073f,.195f,c,17,4,false);
         for(int s=-1;s<=1;s+=2){
             Dot(m,P(s*.054f,.132f,.064f),.024f,Dark,2);
-            m.Vane(P(s*.064f,.034f),P(s*.213f,.159f),Y*.075f,Z*.021f,Milk,c,3);
+            if(breeze){
+                m.Vane(P(s*.064f,.034f),P(s*.216f,.188f),Y*.075f,Z*.021f,Milk,c,3);
+                m.Vane(P(s*.064f,.032f),P(s*.218f,-.096f),Y*.052f,Z*.012f,Milk,Ice,4);
+            }else{
+                m.Vane(P(s*.068f,.223f),P(s*.118f,.127f),X*.05f,Z*.033f,Gold,Milk,3);
+                m.Vane(P(s*.016f,-.011f,.053f),P(s*.163f,-.176f,.021f),X*.069f,Z*.037f,Milk,c,4);
+            }
         }
+        Band(m,P(0,-.045f,.149f),.031f,.009f,breeze?Ice:Gold,3,14);
     }
 }

@@ -115,6 +115,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     void Ring(){bell.PlayOneShot(chime,.46f);pulseTime=Time.time;}
     void Say(string s){toast=s;toastStart=Time.time;toastEnd=Time.time+3.2f;}
     void Return(int i){
+        witnessLens.Clear();
         StopTrial();
         if(!rain.Open(i))i=rain.Frontier;
         transfer=-1;visitShore.Reset();pinned=optional=-1;traceReturn=false;ritual.Cancel();duel.Stop();
@@ -445,11 +446,15 @@ public sealed partial class IslandGame : MonoBehaviour {
         float distance=FlightRules.Close*(deep.Active?.9f:1);
         view.fieldOfView=62;
         var back=rot*Vector3.back;
+        var look=ObserveNearby(focus,ref back,distance,dt);
         Vector3 eye=IslandContact.CameraPosition(focus,back,distance,dt,ref boom);
         if(lake!=null && !lake.shallow)
             eye=SpringTransit.SubmergedEye(focus,eye,lake.level-(deep.Active?.42f:0),depth);
+        focus+=look*Mathf.InverseLerp(.54f,1.89f,(eye-focus).magnitude);
         mirrors.Insert(ritual.AtWindow || ritual.Threshold || trial!=null && !trial.Flight);
-        if(ritual.Threshold){
+        if(trialStage!=null && trialStage.Scenic){
+            view.fieldOfView=trialStage.Frame(view.aspect,ref eye,ref focus);
+        }else if(ritual.Threshold){
             float lens=view.fieldOfView;
             RainThreshold.Frame(meadow.stories.spots[0],ritual,view.aspect,ref eye,ref focus,ref lens);
             view.fieldOfView=lens;
@@ -480,7 +485,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         winds.Step(clock,p,face,travelSpeed,paired,other,otherFace,paired?room.Friend.speed:0);
         memories.Step(p,clock,!ride.Active && !menu && passage.Cover<.01f,view);
         meadow.stories.Step(resident,p,clock,menu || journalOpen || trial!=null?0:dt,narrator.Delivered,ritual,rain.Mask);
-        mirrors.Step(resident,p,face,travelSpeed,mode,clock,dt);
+        mirrors.Step(resident,trialStage!=null && trialStage.WaterSet?trialStage.Pond:p,face,travelSpeed,mode,clock,dt);
         int shore=current==HiddenCove.Index && p.y<HiddenCove.Floor(p)+16?current:resident;
         RainStep(dt,shore);
         int cloud=aloft && !ride.Active?CloudHavens.Nearby(p,2):-1;

@@ -36,6 +36,7 @@ internal static class BreezeChecks {
         var sites=new Vector3[9];
         for(int i=0;i<sites.Length;i++)sites[i]=Vector3.right*(44*i);
         foreach(float dt in new[]{1/144f,1/60f,1/24f,.06f}){
+            CheckLens(dt);
             BreezeTrial trial=null;
             void Step(Move move=Move.None,float steer=0,int pick=-1)=>trial.Tick(dt,move,steer,false,default,pick);
             void Passed(int id){
@@ -48,17 +49,20 @@ internal static class BreezeChecks {
             Passed(0);
 
             trial=new BreezeTrial(1);
-            for(int i=0;i<4;i++){
-                if(i>0)Step(Move.Right);
-                Step(Move.Use);Check(trial.Score==i+1,"reflected beam "+i);
-            }
+            Step(Move.Hint);Check(trial.PointAt==0 && trial.Score==0,"brass suggestion");
+            Step(Move.Use);Check(trial.Score==1 && !trial.Slash(2),"one drive chain");
+            Step(Move.Right);Step(Move.Use);Check(trial.Score==3,"light reaches final mirror");
+            Step(Move.Right);Step(Move.Right);Step(Move.Use);
             Passed(1);
             trial=new BreezeTrial(1);
-            for(int i=3;i>=0;i--)Step(pick:i);
+            Step(pick:3);Step(pick:2);Step(pick:1);
             Passed(1);
 
             trial=new BreezeTrial(2);
             Step(Move.Use);
+            float launched=trial.Age;
+            for(int k=0;k<1/dt;k++)trial.Tick(dt,Move.None,0,true);
+            Check(trial.Age==launched && trial.ThrowAge==0 && !trial.Done,"hold the boat and flame together");
             for(int i=0;i<50/dt && !trial.Done;i++){
                 float delta=trial.Boat(trial.Age+BreezeTrial.FlightTime)-trial.X;
                 Step(trial.Aligned?Move.Use:Move.None,Mathf.Clamp(delta*6,-1,1));
@@ -66,6 +70,11 @@ internal static class BreezeChecks {
             Passed(2);
 
             trial=new BreezeTrial(3);
+            Step(Move.Undo);
+            for(int i=0;i<.29f/dt;i++)Step();
+            Check(trial.Jump>.74f,"jump clears the low ink");
+            for(int i=0;i<.6f/dt;i++)Step(Move.None);
+            Check(trial.Jump==0,"rabbit lands");
             for(int i=0;i<32/dt && !trial.Done;i++){
                 var best=new Vector2(0,4);
                 for(int j=0;j<BreezeTrial.Petals;j++){
@@ -102,6 +111,20 @@ internal static class BreezeChecks {
             Step(Move.Undo);Check(trial.Right==3 && trial.Moves==0,"paired undo");
             foreach(char c in "WDDWDWWWD")Step(c=='W'?Move.Up:Move.Right);
             Passed(6);
+            foreach(int id in new[]{1,5,6}){
+                trial=new BreezeTrial(id);
+                if(id==5)foreach(int n in new[]{3,4,5,2,1,6,5})Step(pick:n);
+                if(id==6){Step(Move.Right);Step(Move.Up);Step(Move.Right);}
+                for(int i=0;i<36 && !trial.Done;i++){
+                    int before=trial.Score;
+                    Step(Move.Hint);
+                    Check(trial.Suggestion!=null && trial.Score==before && !trial.Done,"the hint is not an action");
+                    if(id==6)Step(trial.Direction);
+                    else if(trial.PointAt<0)Step(Move.Undo);
+                    else Step(pick:trial.PointAt);
+                }
+                Passed(id);
+            }
             for(int i=0;i<7;i++){
                 trial=new BreezeTrial(i,true,sites);
                 for(int n=0;n<3/dt;n++)trial.Tick(dt,Move.None,0,true);
@@ -113,6 +136,27 @@ internal static class BreezeChecks {
             }
         }
         Debug.Log("Seven shore games passed at 4 timesteps, 3584 partial shores, both orders, assistance, optional revisits.");
+    }
+    static void CheckLens(float dt){
+        var lens=new WitnessLens();
+        var pivot=Vector3.up*500;
+        var target=pivot+Vector3.forward*1.85f-Vector3.up*.54f;
+        Vector3 back=Vector3.zero,look=Vector3.zero;
+        float field=0;
+        void Tick(float step,int id,bool manual=false,float speed=0){
+            look=lens.Sample(pivot,Vector3.back,target,3.4f,step,id,speed,manual,out back,out field);
+        }
+        for(int i=0;i<1/dt;i++)Tick(dt,0);
+        var eye=pivot+back*3.4f;
+        Check(Mathf.Abs(back.sqrMagnitude-1)<.0001f && Vector3.Angle(target-eye,pivot-eye)>15 &&
+            look.z>.71f && field<55,"line of sight over shoulder");
+        var pose=back;
+        Tick(0,-1,true);
+        Check(back==pose,"paused camera");
+        for(int i=0;i<.4f/dt;i++)Tick(dt,0,true);
+        Check(Vector3.Angle(back,Vector3.back)<.2f && field>61.9f,"give up orbit on manual input");
+        lens.Clear();Tick(dt,0,false,4);
+        Check(look==Vector3.zero && back==Vector3.back,"no orbit while travelling");
     }
 }
 #endif

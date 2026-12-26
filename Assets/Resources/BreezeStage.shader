@@ -13,6 +13,7 @@ Shader "Kongling/BreezeStage" {
         #pragma vertex vert
         #pragma fragment frag
         #include "UnityCG.cginc"
+        #include "SongWhale.cginc"
         float _Light,_Hour,_Dialect;
         struct V {
             float4 clip:SV_POSITION;
@@ -23,6 +24,7 @@ Shader "Kongling/BreezeStage" {
         };
         V vert(appdata_full v){
             V o;
+            if(v.texcoord.x>23.5)v.vertex.xyz=SongWhaleStroke(v.vertex.xyz,_Hour);
             o.clip=UnityObjectToClipPos(v.vertex);
             o.pos=v.vertex.xyz;
             o.n=mul((float3x3)UNITY_MATRIX_V,UnityObjectToWorldNormal(v.normal));
@@ -86,6 +88,14 @@ Shader "Kongling/BreezeStage" {
                 }
                 float2 dust=p*float2(3.3,3.8)+float2(0,-.19*t);
                 c+=float3(.41,.29,.12)*(1-smoothstep(0,.043,length(frac(dust)-.5)))*step(.935,speck(floor(dust)));
+            }else if(k>23.5){
+                float2 skin=i.pos.zy*float2(2.7,8)+i.pos.x*float2(1.73,-1.6);
+                float specks=wash(skin)+.52*wash(skin*5.4);
+                float rim=pow(saturate(1-n.z),2);
+                c*=(.45+.23*specks+.58*face);
+                c+=float3(.13,.46,.49)*(rim+.59*spec);
+                c+=float3(.04,.102,.16)*pow(.5+.5*sin(.73*t+i.pos.z*3.53+specks),6);
+                if(k>24.5)c+=float3(.41,.88,1.32)*(.81+.22*sin(t*1.94-i.pos.z*3.15));
             }else{
                 float u=abs(p.y);
                 c*=.94-.35*u+.28*pow(saturate(1-u),7);

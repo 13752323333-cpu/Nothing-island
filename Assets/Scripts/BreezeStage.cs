@@ -1,8 +1,8 @@
 using UnityEngine;
 using static UnityEngine.Mathf;
 
-// The first game shares the forest route. The other six unfold in the
-// camera's near field, with the actual shore still visible around the stage.
+// Keep one simulation for the travelling puzzles and the real water sets.
+// The forest, ferry and blossom pool all use world-space geometry.
 internal sealed partial class BreezeStage : System.IDisposable {
     readonly BreezeTrial game;
     readonly GameObject root=new GameObject("七岛 · 风的戏匣");
@@ -11,7 +11,10 @@ internal sealed partial class BreezeStage : System.IDisposable {
     readonly Part[] pieces=new Part[12],beams=new Part[12],lights=new Part[24];
     readonly System.Collections.Generic.List<Mesh> meshes=new System.Collections.Generic.List<Mesh>();
     Part focus,token,outline;
+    Vector3 lookout;
+    public bool Scenic=>game.Island>=2 && game.Island<=5;
     float lastTime;
+    readonly float[] angles=new float[4];
 
     sealed class Part {
         public Transform tr;
@@ -54,19 +57,26 @@ internal sealed partial class BreezeStage : System.IDisposable {
         set[0]=Make(label,build);
         for(int i=1;i<n;i++)set[i]=Copy(set[0]);
     }
-    public BreezeStage(BreezeTrial game){
+    public BreezeStage(BreezeTrial game,Meadow world){
         this.game=game;
         root.name=game.Title;
         mat.SetFloat("_Dialect",game.Island);
+        radiance=new Radiance(root.transform);
         if(game.Flight){
             Group(pieces,4,"风环",Wreath);
             for(int i=0;i<4;i++)pieces[i].tr.position=game.Gates[i];
             return;
         }
-        Make("漆木嵌金",m=>Casing(m,game.Island));
+        if(WaterSet)SetWater(world);
+        else if(Scenic)lookout=world.stories.spots[game.Island];
+        else Make("漆木嵌金",m=>Casing(m,game.Island));
         switch(game.Island){
             case 1:
-                Group(pieces,4,"折光镜",Disc);
+                for(int i=0;i<4;i++){
+                    bool linked=BreezeTrial.Coupled(i);
+                    pieces[i]=i<2?Make(linked?"咬合的金镜":"独转的青镜",m=>Disc(m,linked)):Copy(pieces[i-2]);
+                    angles[i]=game.Slash(i)?45:-45;
+                }
                 Group(beams,5,"一缕光",m=>Beam(m,Ice,6));
                 token=Make("未拆的信",Envelope);
                 token.Put(BreezeTrial.Letter);
@@ -74,21 +84,28 @@ internal sealed partial class BreezeStage : System.IDisposable {
                 focus=Make("取镜",Halo);
                 break;
             case 2:
-                Make("水波",River);
-                Make("渡头",Pier).Put(new Vector2(-3.28f,-.775f));
+                Make("荷塘渡头",Pier).Put(new Vector2(-3.28f,-.775f));
                 token=Make("篷船",Boat);
-                Group(lights,20,"灯火",m=>Glow(m,Gold));
+                outline=Make("船桨",Paddle);
+                wake=Make("船头涟漪",Ripple);
+                Group(lights,3,"纸灯",Lantern);
+                lights[3]=Make("火星",m=>Glow(m,Gold));
+                for(int i=4;i<20;i++)lights[i]=Copy(lights[3]);
                 focus=Make("火种",m=>Glow(m,Pink));
-                outline=Make("落点",Halo);
+                target=Make("落点",Halo);
                 break;
             case 3:
+                Make("照水樱枝",Blossoms);
                 token=Make("花篓",Basket);
+                helper=Make("捧花的兔子",Courier);
+                wake=Make("涟漪",Ripple);
                 for(int i=0;i<BreezeTrial.Petals;i++)pieces[i]=i<2?Make("落英",m=>Flower(m,false)):
                     game.Ink(i)?Make("墨团",m=>Flower(m,true)):Copy(pieces[0]);
                 focus=Make("阵风",Halo);
                 Group(lights,5,"花瓣",m=>Flower(m,false));
                 break;
             case 4:
+                Make("风声亭",Arch);
                 for(int i=0;i<3;i++)pieces[i]=Make("回声",m=>Chime(m,i));
                 Group(lights,4,"听过的声音",m=>Glow(m,Milk));
                 focus=Make("余韵",Halo);
@@ -99,17 +116,30 @@ internal sealed partial class BreezeStage : System.IDisposable {
                     pieces[i].Put(BreezeTrial.Stars[i],0,1,.372f);
                 }
                 Group(beams,BreezeTrial.Edges.Length,"鲸歌",m=>Beam(m,Ice,6));
-                token=Make("鲸",Whale);
+                token=Make("星纹鲸",m=>m.SongWhale());
+                Make("镜渊星群",Fireflies);
                 focus=Make("下一颗星",Halo);
                 outline=Make("手上的线",m=>Glow(m,Gold));
                 break;
             case 6:
                 Make("两扇门",Maze);
-                pieces[0]=Make("灯",m=>Traveller(m,Gold));
-                pieces[1]=Make("风",m=>Traveller(m,Sky));
+                pieces[0]=Make("灯",m=>Traveller(m,Gold,false));
+                pieces[1]=Make("风",m=>Traveller(m,Sky,true));
                 pieces[0].Put(Tile(0,false));pieces[1].Put(Tile(3,true));
                 break;
         }
+    }
+    public float Frame(float aspect,ref Vector3 eye,ref Vector3 focus){
+        if(WaterSet)return OverWater(aspect,ref eye,ref focus);
+        float t=game.Age+game.FinishAge;
+        if(game.Island==5){
+            eye=lookout+P(0,2.47f,6.1f);
+            focus=eye+Quaternion.Euler(-22,92+1.81f*Sin(.31f*t),0)*Z;
+            return 56;
+        }
+        eye=lookout+P(0,2.47f,4.88f);
+        focus=eye+Quaternion.Euler(-7+1.32f*Sin(.58f*t),211,0)*Z;
+        return 54;
     }
 
     public bool Cursor(Camera eye,Vector3 screen,out float x){
@@ -150,19 +180,23 @@ internal sealed partial class BreezeStage : System.IDisposable {
                 item.tr.localScale=Vector3.one*(active?1+.038f*Sin(3.23f*t):.78f);
                 Light(item,active?1.17f+.28f*Sin(t*4):.44f);
             }
+            Illuminate(t);
             return;
         }
-        const float d=.61f;
-        float scale=2*d*Tan(eye.fieldOfView*Deg2Rad*.5f)/Max(6.25f,9.64f/Max(.5f,eye.aspect));
-        var tr=root.transform;
-        tr.SetPositionAndRotation(eye.transform.TransformPoint(new Vector3(0,.147f*scale,d)),eye.transform.rotation);
-        tr.localScale=Vector3.one*scale;
+        if(!WaterSet){
+            const float d=.61f;
+            float scale=2*d*Tan(eye.fieldOfView*Deg2Rad*.5f)/Max(6.25f,9.64f/Max(.5f,eye.aspect));
+            var tr=root.transform;
+            tr.SetPositionAndRotation(eye.transform.TransformPoint(new Vector3(0,.147f*scale,d)),eye.transform.rotation);
+            tr.localScale=Vector3.one*scale;
+        }
         switch(game.Island){
             case 1:
                 var from=BreezeTrial.StartLight;
                 for(int i=0;i<4;i++){
                     Vector2 to=BreezeTrial.MirrorAt(i);
-                    pieces[i].Put(to,game.Slash(i)?45:-45);
+                    angles[i]=MoveTowards(angles[i],game.Slash(i)?45:-45,elapsed*562);
+                    pieces[i].Put(to,angles[i]);
                     Light(pieces[i],i<=game.Score?1:.64f);
                     beams[i].Visible(i<=game.Score);
                     beams[i].Stretch(from,to,.032f);
@@ -170,46 +204,25 @@ internal sealed partial class BreezeStage : System.IDisposable {
                 }
                 int last=Min(3,game.Score);
                 beams[4].Stretch(BreezeTrial.MirrorAt(last),game.EndLight,.032f);
-                focus.Put(BreezeTrial.MirrorAt(game.Focus),38*t,1.26f,.297f);
+                focus.Put(BreezeTrial.MirrorAt(game.Focus),38*t,1.33f,.297f);
                 Light(token,game.Done?1.49f:.83f);
                 break;
             case 2:
-                float x=game.Boat(t);
-                float lift=.046f*Sin(4.41f*t);
-                token.Put(new Vector2(x,-.691f+lift),3*Sin(3.9f*t));
-                for(int i=0;i<3;i++){
-                    lights[i].Put(new Vector2(x+(i-1)*.286f,-.439f+lift),0,.93f,.306f);
-                    Light(lights[i],i<game.Score?1.62f:.19f);
-                }
-                for(int j=3;j<20;j++){
-                    lights[j].Put(game.Ember((j-2f)/18f),0,.252f,.391f);
-                    Light(lights[j],game.Aligned?1.21f:.64f);
-                }
-                focus.Put(game.Ember(Max(0,game.ThrowAge)/BreezeTrial.FlightTime),0,1.08f,.41f);
-                outline.Put(game.Ember(1),t*43,.55f,.389f);
-                Light(outline,game.Aligned?1.64f:.61f);
+                Ferry(t);
                 break;
             case 3:
-                for(int j=0;j<BreezeTrial.Petals;j++){
-                    pieces[j].Visible(game.Falling(j,out var p,out _));
-                    pieces[j].Put(p,58*t+27*j);
-                }
-                var basket=new Vector2(game.X,-1.04f);
-                token.Put(basket,game.Miss*8*Sin(t*35),1,.296f);
-                focus.Visible(game.Gust>1.21f);
-                focus.Put(basket+Vector2.up*.46f,t*160,Max(0,1.63f-game.Gust)*5.38f,.32f);
-                for(int j=0;j<5;j++){
-                    lights[j].Visible(j<game.Score);
-                    lights[j].Put(basket+new Vector2(.169f*(j-2),.126f+.074f*(j%2)),35*j,.61f,.4f);
-                }
+                CatchFlowers(t,elapsed);
                 break;
             case 4:
                 for(int j=0;j<3;j++){
                     float ring=game.Lit==j?game.Pulse:0;
                     var point=new Vector2((j-1)*2.35f,.115f);
-                    pieces[j].Put(point,ring*Sin(28*t)*7,1+.137f*ring);
+                    var clapper=pieces[j];
+                    float swing=ring*Sin(25*t)*7+1.32f*Sin(t*1.67f+j);
+                    clapper.Put(point,swing);
+                    clapper.tr.localPosition+=Y*1.69f-clapper.tr.localRotation*(Y*1.69f);
                     Light(pieces[j],.86f+ring*1.1f);
-                    if(game.Lit==j)focus.Put(point,62*t,1.97f+.35f*ring,.313f);
+                    if(game.Lit==j)focus.Put((Vector2)clapper.tr.localPosition,62*t,2.31f-.47f*ring,.313f);
                 }
                 focus.Visible(game.Lit>=0 && game.Pulse>0);
                 for(int j=0;j<4;j++){
@@ -219,12 +232,15 @@ internal sealed partial class BreezeStage : System.IDisposable {
                 }
                 break;
             case 5:
-                token.Put(new Vector2(.101f,.021f+.078f*Sin(t*1.7f)),3*Sin(t),1.21f,.012f);
-                Light(token,game.Done?1.3f:.59f);
+                float rise=SmoothStep(0,1,game.FinishAge*.91f);
+                token.tr.localPosition=P(.29f+.23f*rise,.11f+.078f*Sin(t*1.7f)+.36f*rise,-1.22f);
+                token.tr.localRotation=Quaternion.Euler(-4+2*Sin(t)-9*rise,90,24);
+                token.tr.localScale=new Vector3(.36f,.792f,.89f);
+                Light(token,game.Done?1.43f:.74f+.04f*game.Score);
                 for(int j=0;j<BreezeTrial.Edges.Length;j++){
                     var e=BreezeTrial.Edges[j];
-                    beams[j].Stretch(BreezeTrial.Stars[e.x],BreezeTrial.Stars[e.y],game.Used(j)?.029f:.014f,.32f);
-                    Light(beams[j],game.Used(j)?1.28f:.47f);
+                    beams[j].Stretch(BreezeTrial.Stars[e.x],BreezeTrial.Stars[e.y],game.Used(j)?.027f:.015f,.32f);
+                    Light(beams[j],(game.Used(j)?1.28f:.52f)*(1-rise*.86f));
                 }
                 for(int j=0;j<8;j++)Light(pieces[j],game.Reach(j) || game.Done?1.29f:j==5?1:.59f);
                 outline.Put(BreezeTrial.Stars[game.Star],0,1.46f,.49f);
@@ -240,9 +256,11 @@ internal sealed partial class BreezeStage : System.IDisposable {
                 }
                 break;
         }
+        Illuminate(t);
     }
     public void Dispose(){
         if(root)root.SetActive(false);
+        radiance.Dispose();
         foreach(var mesh in meshes)RainThreshold.Free(mesh);
         RainThreshold.Free(root);RainThreshold.Free(mat);
     }

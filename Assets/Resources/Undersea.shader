@@ -7,6 +7,7 @@ Shader "Kongling/Undersea" {
     #pragma fragment frag
     #include "UnityCG.cginc"
     #include "MarineWater.cginc"
+    #include "SongWhale.cginc"
     sampler2D _MarineDepth;
     float4 _Mist,_Lamp,_Petal,_Echo,_SeaSun,_Atlas;
     float4 _Memory,_MemoryColor,_Fires[4],_RuinBeam,_CaveBeam;
@@ -18,6 +19,7 @@ Shader "Kongling/Undersea" {
         io o;
         float k=v.texcoord.x;
         float3 a=v.vertex.xyz;o.skin=a;
+        if(k>23.5 && k<25.5)a=SongWhaleStroke(a,_T);
         float swim=_T*2.61+unity_ObjectToWorld._m03*.71;
         if(abs(k-11)<.2)a.x+=.29*saturate(-a.y*.34)*sin(swim+a.y*1.56);
         if(abs(k-12)<.2)a.y+=.27*abs(a.x)*sin(swim-abs(a.x)*.92);
@@ -192,7 +194,7 @@ Shader "Kongling/Undersea" {
             float3 sky=k>8.5?Ceiling(q,-v):float3(.001,.009,.016);
             return float4(sqrt(max(0,WaterPath(sky,q,-v,d))),1);
         }
-        if((k>2.5 && abs(k-5)>.2 && k<9.5)||(k>10.5 && k<12.5)){
+        if((k>2.5 && abs(k-5)>.2 && k<9.5)||(k>10.5 && k<12.5)||(k>23.5 && k<25.5)){
             bool swimmer=abs(k-6)<.22||k>10.5;
             float fade=swimmer?smoothstep(1.67,2.83,d):smoothstep(.73,1.61,d);
             clip(fade-.0001-frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711,.00584)))));
@@ -323,6 +325,13 @@ Shader "Kongling/Undersea" {
                 c+=float3(.055,.18,.17)*(.12+rim+.33*veins);
                 c+=fill*.18*pow(saturate(-dot(v,L)),2);
             }
+        }
+        if(k>23.5 && k<25.5){
+            float2 uvHide=i.skin.zy*float2(3.4,8)+i.skin.x*float2(1.87,-.94);
+            float freckle=noise(uvHide)+.45*noise(uvHide*5.7);
+            float shimmer=.5+.5*sin(_T*1.94-i.skin.z*3.15);
+            c+=diffuse*(.36+.19*freckle)+float3(.006,.063,.124)*rim*(.44+freckle);
+            if(k>24.5)c+=float3(.22,.87,1.28)*(.5+.47*shimmer);
         }
         // Story glass, the shell lining and the revealed pearl keep their
         // own response, followed by the same optical path as the seabed.
