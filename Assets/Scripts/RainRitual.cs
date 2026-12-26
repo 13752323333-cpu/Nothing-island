@@ -1,7 +1,7 @@
 using UnityEngine;
 
-// Two knocks and an unhurried third beat. The red loop is at the side
-// of the bell so the player can actually fly up through the knot.
+// Two knocks and an unhurried third beat. The red loop hangs above
+// the counterweight plate, a short walk from the outer landing.
 internal sealed class RainRitual {
     internal enum Act { Wander, Letter, Confess, Lift, Listen, Choice, Rain, Home, Wait, Reply, Key, Skyfall, Visit, Window }
     public Act Stage {get;private set;}
@@ -241,13 +241,14 @@ internal sealed class RainRitual {
             return;
         }
         if(Stage==Act.Lift){
-            // The lower loop must actually catch the traveller. Flying across
-            // the top of the bell, or reading the dialogue there, isn't a lift.
+            // Step onto the inset before raising it. A previous visit to
+            // the upper gallery cannot start this sequence in midair.
             Vector3 delta=p-Start(p);
             if(delta.sqrMagnitude>36*36){Cancel();return;}
             var offset=new Vector3(delta.x,0,delta.z);
-            if(Holding && (offset.sqrMagnitude>7*7 || delta.y< -6))Holding=false;
-            if(!Holding && offset.sqrMagnitude<=3.4f*3.4f && Mathf.Abs(delta.y)<=3.2f){
+            bool onPlate=offset.sqrMagnitude<=FlightRules.PlateRadius*FlightRules.PlateRadius+.001f;
+            if(Holding && (!onPlate || delta.y< -.1f))Holding=false;
+            if(!Holding && onPlate && Mathf.Abs(delta.y)<=.14f){
                 Holding=true;Toll=true;
             }
             float fraction=Holding?Mathf.InverseLerp(0,10.5f,delta.y):0;

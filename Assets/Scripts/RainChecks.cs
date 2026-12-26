@@ -11,22 +11,35 @@ internal static class RainChecks {
         var fresh=new RainStory();
         var seven=new RainStory(false,127);
         Require(!FlightRules.Free(fresh) && !FlightRules.BellVisit(fresh,true),"no early clouds");
-        Require(FlightRules.Ceiling(fresh,3)==11 && FlightRules.Ceiling(fresh,-100)==8,"local low flight");
-        Require(FlightRules.Ceiling(seven,66)==69 && !FlightRules.Free(seven),"coast cap after seven");
+        for(int mask=0;mask<=127;mask++){
+            var beforeHome=new RainStory(false,mask,0,4);
+            Require(!FlightRules.Free(beforeHome),"shore and letter cannot unlock wings "+mask);
+        }
+        Require(!FlightRules.Free(seven),"no flight after seven");
         Require(!FlightRules.BellVisit(seven,false) && FlightRules.BellVisit(seven,true),"letter before bell");
         var start=RainRitual.Start(CloudFlight.Arrival);
         var p=start;
         for(int k=0;k<100;k++)p=FlightRules.BellStep(p,Vector3.forward,.05f,false,false,true,false);
         Require(p.y==start.y && (p-start).magnitude<=10.01f,"no free flight at the bell");
+        for(int k=0;k<100;k++)p=FlightRules.BellStep(p,Vector3.right,.05f,true,true,true,false);
+        Require(p.y==start.y,"grounded fight");
+        p=FlightRules.BellStep(p,Vector3.zero,.05f,false,true,true,false);
+        Require(p.y==start.y,"no lift outside platform");
         p=start;
-        for(int k=0;k<100;k++)p=FlightRules.BellStep(p,Vector3.zero,.05f,false,true,true,false);
+        for(int k=0;k<100;k++)p=FlightRules.BellStep(p,Vector3.right,.05f,false,true,true,false);
         Require((p-RainRitual.Knot(start)).sqrMagnitude<.001f,"rope reaches knot");
+        for(int k=0;k<100;k++)p=FlightRules.BellStep(p,Vector3.zero,.05f,false,true,false,true);
+        Require((p-start).sqrMagnitude<.001f,"plate back at foot of bell");
+        var blossom=new ShoreVisit();
+        var high=Vector3.up*1.3f;
+        bool Petal(bool press,float jump)=>blossom.Step(7,press,false,false,.05f,3,false,high+Vector3.up*jump);
+        Require(!Petal(true,0) && !Petal(false,0) && Petal(false,.9f),"catch from uneven ground");
         foreach(int ending in new[]{1,2}){
             var home=new RainStory(false,127|(ending<<7));
             Require(!FlightRules.Free(home) && !FlightRules.BellVisit(home,true),"return before free flight");
             home.FinishHome();
             var restored=new RainStory(false,home.Snapshot,0,home.Memory);
-            Require(FlightRules.Free(restored) && FlightRules.Ceiling(restored,-100)==CloudFlight.Ceiling,"home unlock persists");
+            Require(FlightRules.Free(restored),"home unlock persists");
         }
     }
     static void CheckVoices(){

@@ -126,7 +126,7 @@ public sealed class Meadow {
                     if(budget<=0)throw new InvalidOperationException("Blocked trail "+island+"/"+j+" near "+pos);
                     var direction=sites[j]-pos;direction.y=0;
                     motor.pilot=direction.normalized;
-                    pos=motor.Move(motor.pilot*6,.05f,false,false,ref grounded,ref up);
+                    pos=motor.Walk(motor.pilot*6,.05f,false,false,false,ref grounded,ref up);
                     budget-=.05f;
                 }
             }
@@ -135,6 +135,7 @@ public sealed class Meadow {
     }
     public void CheckApproaches(SpiritMotor motor){
         BranchFlight.CheckRoutes(pools);
+        WalkChecks.Check(this,motor);
         // Keep the minimap clear of its title and legend, and verify the
         // inverse used by ground contact all the way to the cliff seam.
         for(int i=0;i<=HiddenCove.Index;i++){
@@ -171,7 +172,7 @@ public sealed class Meadow {
                     var p=start;
                     float up=0;
                     bool grounded=true;
-                    for(int n=0;n<20;n++)p=motor.Move(d*6,.05f,false,false,ref grounded,ref up);
+                    for(int n=0;n<20;n++)p=motor.Walk(d*6,.05f,false,false,false,ref grounded,ref up);
                     if(Vector3.Dot(p-start,d)>5.4f && p.y>-80)exits++;
                     var ray=(d+Vector3.up*.24f).normalized;
                     if(IslandContact.Reach(q+Vector3.up*1.6f,ray,11,.21f)>=6)views++;
@@ -481,7 +482,7 @@ public sealed class Spirit {
     readonly SpiritGestures gestures=new SpiritGestures();
     public void Cue(SpiritGestures.Gesture action)=>gestures.Cue(action);
     float lastPose=-100,lastHeading,sitPhase,handPhase,bank;
-    float gait,walkPhase,wingPhase,launchAge,impactAge,launchY,flightPhase;
+    float gait,walkPhase,wingPhase,launchAge,impactAge,launchY,flightPhase,hopPhase;
     bool airborne;
     sealed class Side {
         public Transform thigh,calf,foot,arm,forearm,palm,wing;
@@ -594,7 +595,7 @@ public sealed class Spirit {
         side.foot.localRotation=Quaternion.Slerp(side.foot.localRotation,Quaternion.Inverse(thigh*shin)*flat,weight);
     }
     internal float leafBrush;
-    public void Put(Vector3 p,float heading,float speed,int mode,float t,float floor,float rainShot=-1,bool joined=false){
+    public void Put(Vector3 p,float heading,float speed,int mode,float t,float floor,float rainShot=-1,bool joined=false,bool hopping=false){
         bool air=mode==1,rest=mode==2,greet=mode==3;
         var pool=lakes?.At(p);
         float swim=pool==null?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(.12f,1.6f,pool.level-p.y));
@@ -612,19 +613,21 @@ public sealed class Spirit {
             wingPhase=Mathf.Repeat(t*4.25f,2*Mathf.PI);
             foreach(var side in sides)side.pinned=false;
         }else{
-            if(air!=airborne){
-                launchAge=air && travel.y>0 && swim<.1f?0:1;
-                impactAge=air||swim>.1f?1:0;
+            if((air || hopping)!=airborne){
+                launchAge=(air || hopping) && travel.y>0 && swim<.1f?0:1;
+                impactAge=air||hopping||swim>.1f?1:0;
                 launchY=root.position.y;
             }
             launchAge=Mathf.Min(1,launchAge+dt);
             impactAge=Mathf.Min(1,impactAge+dt);
         }
-        airborne=air;
+        airborne=air || hopping;
         float Approach(float value,float target,float seconds)=>cut?target:Mathf.MoveTowards(value,target,dt/seconds);
         sitPhase=Approach(sitPhase,rest?1:0,.25f);
         handPhase=Approach(handPhase,greet?1:0,.21f);
-        walkPhase=Approach(walkPhase,speed>.075f&&!air&&!rest?1:0,.18f);
+        walkPhase=Approach(walkPhase,speed>.075f&&!airborne&&!rest?1:0,.18f);
+        hopPhase=Approach(hopPhase,hopping?1:0,.12f);
+        float hop=Mathf.SmoothStep(0,1,hopPhase);
         float targetFlight=air?1:0;
         if(air && travel.y<0 && floor>-90)targetFlight=Mathf.Lerp(.29f,1,Ease(.04f,1.06f,p.y-floor));
         flightPhase=Approach(flightPhase,targetFlight,.22f);
@@ -637,13 +640,13 @@ public sealed class Spirit {
         float tuck=load+.89f*absorb;
         bank=Mathf.Lerp(bank,spin,cut?1:1-Mathf.Exp(-dt*10));
         float wind=Mathf.Sin(t*1.81f+p.x*.23f+p.z*.17f);
-        float walk=Mathf.SmoothStep(0,1,walkPhase)*(1-lift)*(1-swim)*(1-sit)*(1-tuck);
+        float walk=Mathf.SmoothStep(0,1,walkPhase)*(1-lift)*(1-swim)*(1-sit)*(1-tuck)*(1-hop);
         float spacing=Mathf.Clamp(speed*.218f,.586f,1.33f);
         float vertical=cut||dt<.0001f?0:travel.y/dt;
         var acting=gestures.Step(dt,cut,speed,vertical,bank,walk,lift,swim,sit,reach,tuck,t);
         if(rainShot>=0)acting=RainFinale.Acting(rainShot,joined);
         travel.y=0;
-        if(!cut && !air && speed>.075f)gait=Mathf.Repeat(gait+travel.magnitude/spacing,2);
+        if(!cut && !airborne && speed>.075f)gait=Mathf.Repeat(gait+travel.magnitude/spacing,2);
         float phase=Mathf.PI*(gait+.5f*(1-.586f/spacing));
         float stride=Mathf.Cos(phase-.16f);
         float breath=Mathf.Sin(t*2.64f+.18f*Mathf.Sin(.87f*t));
@@ -707,6 +710,7 @@ public sealed class Spirit {
             skirt.SetBlendShapeWeight(0,100*(closed?1-sit:sit));
         float flap=Mathf.Lerp(29-9*walk+(14-5*walk)*beat,60-25*glide+(26-10*glide)*beat,lift);
         flap=Mathf.Lerp(flap,27+10*Mathf.Sin(t*3.65f),swim);
+        flap=Mathf.Lerp(flap,16,hop);
         float rake=Mathf.Lerp(-2-tilt+wind*2,-9+56*glide,lift);
         float low=float.PositiveInfinity;
         for(int i=0;i<2;i++){
@@ -724,6 +728,16 @@ public sealed class Spirit {
             float elbow=10+3*s*breath+5*listen+walk*(6-5*step);
             float palm=-4+4*Mathf.Sin(t*2.13f+s*.72f-.52f)+walk*s*7*Mathf.Sin(phase-.42f);
             float spread=Mathf.Lerp(15+3*sway,20+4*sway+s*6*bank,lift);
+            // A stride over a root. The leading knee lifts, the trailing leg
+            // follows, then both feet reach for the ground on the way down.
+            if(hop>0){
+                float tuckLeg=Ease(-6,2,vertical);
+                hipAngle+=hop*(9+(24+13*s)*tuckLeg);
+                knee-=hop*(14+(32-8*s)*tuckLeg);
+                ankle-=hop*(11+8*tuckLeg);
+                spread+=hop*22;
+                shoulder-=hop*(s*24+5)*tuckLeg;
+            }
             float wrist=4*Mathf.Sin(t*2.13f+s*.72f-.81f);
             if(swim>0){
                 float stroke=t*3.1f+s*Mathf.PI*.5f;
@@ -769,7 +783,7 @@ public sealed class Spirit {
         }
         float suspension=Ease(.586f/spacing,1,Mathf.Repeat(gait,1));
         float bound=Mathf.Pow(Mathf.Sin(Mathf.PI*suspension),2)*.037f*walk*run;
-        float offset=lift>=1?0:.003f+bound-low;
+        float offset=lift>=1?0:(.003f+bound-low)*(1-hop);
         float hold=(1-depart)*Mathf.Clamp(p.y-launchY,0,1.4f);
         body.localPosition+=Vector3.up*(Mathf.Lerp(offset,.052f+.036f*Mathf.Sin(t*4),lift)-hold);
         motion?.Tick(t,sit,wingPhase,Mathf.Lerp(.38f,1,lift)*(1-sit),leafBrush);

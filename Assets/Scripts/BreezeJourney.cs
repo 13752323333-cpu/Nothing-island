@@ -35,11 +35,12 @@ public sealed partial class IslandGame {
         visitShore.Reset();opening=travelSpeed=up=0;velocity=Vector3.zero;
         invitation=answerIn=-1;
         self.Cue(SpiritGestures.Gesture.CatchLight);
-        if(trial.Flight)FaceGate();
+        if(trial.ForestRun)FaceGate();
         bell.PlayOneShot(chime,.32f);
     }
-    void FaceGate(){
-        Vector3 to=trial.Gates[trial.Gate]-p-Vector3.up;
+    void FaceGate()=>FacePath(trial.Gates[trial.Gate]);
+    void FacePath(Vector3 dest){
+        Vector3 to=(footpath.For(dest)?footpath.Aim:dest)-p-Vector3.up;
         yaw=face=Mathf.Atan2(to.x,to.z)*Mathf.Rad2Deg;
         pitch=Mathf.Clamp(5-Mathf.Asin(Mathf.Clamp(to.normalized.y,-1,1))*Mathf.Rad2Deg,-14,33);
     }
@@ -69,7 +70,7 @@ public sealed partial class IslandGame {
         if(trialBack || Input.GetKeyDown(KeyCode.B)){
             LeaveTrial(trial.Done);return true;
         }
-        if(trial.Flight && (current>=0 && current!=trial.Island ||
+        if(trial.ForestRun && (current>=0 && current!=trial.Island ||
             !trial.Done && (p-trial.Gates[trial.Gate]).sqrMagnitude>190*190)){
             LeaveTrial(trial.Done);return true;
         }
@@ -80,9 +81,9 @@ public sealed partial class IslandGame {
         if(Press(KeyCode.S,KeyCode.DownArrow))move=trial.Island==4?Move.Middle:Move.Down;
         if(Input.GetKeyDown(KeyCode.E))move=Move.Use;
         if(Input.GetKeyDown(KeyCode.G) && trial.CanAsk)move=Move.Hint;
-        if(Input.GetKeyDown(KeyCode.Space) && !trial.Flight)move=Move.Undo;
-        if(trial.Flight && move==Move.Use && !trial.Done)FaceGate();
-        int pick=Input.GetMouseButtonDown(0) && !trial.Flight?trialStage.Pick(view,Input.mousePosition):-1;
+        if(Input.GetKeyDown(KeyCode.Space) && !trial.ForestRun)move=Move.Undo;
+        if(trial.ForestRun && move==Move.Use && !trial.Done)FaceGate();
+        int pick=Input.GetMouseButtonDown(0) && !trial.ForestRun?trialStage.Pick(view,Input.mousePosition):-1;
         float steer=Mathf.Clamp(Axis(KeyCode.D,KeyCode.A)+Axis(KeyCode.RightArrow,KeyCode.LeftArrow),-1,1);
         if(trial.Island==2 || trial.Island==3){
             if(Input.GetMouseButton(0) && trialStage.Cursor(view,Input.mousePosition,out float aim))
@@ -102,6 +103,6 @@ public sealed partial class IslandGame {
             case Cue.Finish:bell.PlayOneShot(meadow.stories.BronzeVoice,.64f);break;
         }
         if(trial.Done && trial.FinishAge>1.24f){LeaveTrial(true);return true;}
-        return !trial.Flight || trial.Done;
+        return !trial.ForestRun || trial.Done;
     }
 }

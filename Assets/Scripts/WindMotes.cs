@@ -72,16 +72,18 @@ internal sealed class WindMotes : System.IDisposable {
             Dot(q,3.7f+f*3,C(0x362044),fog*.27f*Sin(PI*f),1);
         }
     }
-    void Thread(Vector3 from,Vector3 to,float t,Meadow world,bool surface){
-        var delta=to-from;
-        float distance=delta.magnitude;
-        if(distance<4.1f)return;
+    void Thread(Vector3 from,Vector3 to,float t,Meadow world,bool surface,WalkRoute route){
+        if(route!=null && route.Searching)return;
+        bool guided=route!=null && route.For(to);
+        var delta=(guided?route.Aim:to)-from;
+        float distance=guided?route.Distance:delta.magnitude;
+        if(distance<(guided?1.83f:4.1f))return;
         float length=Min(distance,34);
         var axis=delta.normalized;
         var side=Vector3.Cross(Y,axis).normalized;
         if(side.sqrMagnitude<.1f)side=Vector3.right;
         if(surface && axis.x*axis.x+axis.z*axis.z>.25f){
-            Shader.SetGlobalVector(Track,new Vector4(from.x,from.z,t*.53f,length));
+            Shader.SetGlobalVector(Track,new Vector4(from.x,from.z,t*.53f,guided?Min(delta.magnitude,length):length));
             Shader.SetGlobalVector(TrackAxis,new Vector4(axis.x,axis.z,side.x,side.z));
         }
         // Refresh ground clearance at walking intervals, never raycast each mote.
@@ -90,7 +92,7 @@ internal sealed class WindMotes : System.IDisposable {
         for(int j=0;j<line.Length;j++){
             float u=j/22f,z=u*length,f=z/distance;
             float weight=SmoothStep(0,1,Min(z,distance-z)*.38f);
-            var q=from+axis*z+weight*(side*(Sin(z*.49f+t*.53f)*.51f+Sin(z*.91f)*.18f)+
+            var q=(guided?route.Sample(from,z):from+axis*z)+weight*(side*(Sin(z*.49f+t*.53f)*.51f+Sin(z*.91f)*.18f)+
                 Y*(.21f+.36f*Sin(z*.77f-t*.93f)));
             if(sample){
                 rise[j]=-500;
@@ -363,7 +365,7 @@ internal sealed class WindMotes : System.IDisposable {
     }
     public void Draw(Meadow world,ShoreKin kin,RainStory story,Vector3 p,Transform camera,float t,float dt,
         float fog,bool guide,Vector3 destination,bool surface,bool speaking,Vector3 flare,int isle,float age,bool wide,
-        ShoreVisit scene=null,InkDuel fight=null,RainRitual ritual=null,bool resting=false,float replyAge=10,Spirit player=null){
+        ShoreVisit scene=null,InkDuel fight=null,RainRitual ritual=null,bool resting=false,float replyAge=10,Spirit player=null,WalkRoute route=null){
         count=0;
         if(fight!=null && fight.Active)Clash(fight,p+Y);
         else if(scene!=null && scene.Active && scene.Chapter>=0 && kin.Island>=0)TraceScene(kin,scene,p,t);
@@ -376,7 +378,7 @@ internal sealed class WindMotes : System.IDisposable {
         else if(home)DoorLight(flare,p,ritual.LightAge,story.FirstLight);
         else if(age>=0 && isle>=0)Burst(flare,isle,age,wide);
         Shader.SetGlobalVector(Track,Vector4.zero);
-        if(guide)Thread(p+Y*1.08f,destination,t,world,surface);
+        if(guide)Thread(p+Y*1.08f,destination,t,world,surface,route);
         if(!above && (!story.Healed || speaking || age>=0 || home || finale || resting || kin.Island>=0)){
             var at=p+Y*1.57f+camera.right*1.38f+camera.forward*.32f;
             var hand=p+Y*1.14f+camera.right*.42f+camera.forward*.32f;
@@ -412,7 +414,7 @@ internal sealed class WindMotes : System.IDisposable {
                 if(scene.ClosingEyes || scene.Choosing){at=hand;still=true;}
             }else if(guide && surface && (destination-p).sqrMagnitude>49){
                 float lead=story.KeyReply==RainStory.Manner.Unknown?.23f:.78f;
-                var onward=(destination-p).normalized;
+                var onward=((route!=null && route.For(destination)?route.Aim:destination)-p).normalized;
                 var scout=p+Y*1.61f+onward*(2.9f+Sin(t*1.63f))+.6f*camera.right;
                 at=Vector3.Lerp(at,scout,lead*(.59f+.41f*Sin(t*.95f)));
             }

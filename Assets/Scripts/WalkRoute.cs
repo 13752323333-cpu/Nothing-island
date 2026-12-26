@@ -1,0 +1,195 @@
+using UnityEngine;
+using System.Collections.Generic;
+using static UnityEngine.Mathf;
+
+// The ground and the collision hulls stay put when a renderer changes LOD.
+// Explore just the part of that surface the traveller needs, one shore at a
+// time. A search never moves the player's collider, even for a test step.
+internal sealed class WalkRoute {
+    const int Side=192, Count=Side*Side, Mask=1<<IslandContact.Layer;
+    const float Cell=1.3f;
+    static readonly Vector3 Y=Vector3.up;
+    static readonly int[] Step={1,1+Side,Side,Side-1,-1,-1-Side,-Side,1-Side};
+    struct CellData {
+        internal Vector3 foot;
+        internal int status,parent,heap;
+        internal float cost,rank;
+        internal byte terrain,checkedEdges,passable;
+    }
+    readonly CellData[] map=new CellData[Count];
+    readonly int[] open=new int[Count];
+    readonly List<Vector3> path=new List<Vector3>(128);
+    readonly List<Vector3> trace=new List<Vector3>(128);
+    Meadow world;
+    int island=-1,serial,front,processed,cursor;
+    Vector3 origin,goal,source;
+    bool mostRecent;
+    internal bool Ready=>mostRecent && path.Count>0;
+    internal bool Searching=>mostRecent && front>0;
+    internal Vector3 Aim=>Ready?path[cursor]:goal;
+    internal float Distance {get;private set;}
+    internal bool For(Vector3 target)=>Ready && Flat(target-goal)<.18f;
+    static float Flat(Vector3 v)=>Sqrt(v.x*v.x+v.z*v.z);
+    static int Index(int x,int z)=>z*Side+x;
+    int Nearest(Vector3 p){
+        var d=(p-origin)/Cell;
+        return Index(Clamp(RoundToInt(d.x),2,Side-3),Clamp(RoundToInt(d.z),2,Side-3));
+    }
+    bool Ground(ref Vector3 q){
+        if(ShoreVisit.Margin(world.chart,q,island)>-1.4f)return false;
+        float h=island==HiddenCove.Index?HiddenCove.Floor(q):world.chart.islands[island].Floor(q);
+        q.y=h;
+        var lake=world.pools.At(q);
+        if(lake!=null)q.y=Max(h,lake.level);
+        if(!Physics.Raycast(q+Y*1.7f,-Y,out var hit,9,Mask,QueryTriggerInteraction.Ignore))return false;
+        if(lake!=null && hit.point.y<lake.level+.12f)q.y=lake.level+.025f;
+        else{
+            if(hit.normal.y<.724f || hit.point.y<h-1.2f)return false;
+            q=hit.point;
+        }
+        return !Physics.CheckCapsule(q+Y*.817f,q+Y*1.42f,.59f,Mask,QueryTriggerInteraction.Ignore);
+    }
+    bool Stand(int i){
+        ref var cell=ref map[i];
+        if(cell.terrain==0){
+            int x=i%Side,z=i/Side;
+            var p=origin+new Vector3(x*Cell,0,z*Cell);
+            bool good=x>0 && z>0 && x<Side-1 && z<Side-1 && Ground(ref p);
+            cell.foot=p;
+            cell.terrain=(byte)(good?1:2);
+        }
+        return cell.terrain==1;
+    }
+    static bool Across(Vector3 a,Vector3 b){
+        var d=b-a;
+        if(Abs(d.y)>Flat(d)*.88f+.11f)return false;
+        float clearance=.727f+.13f*InverseLerp(.25f,.51f,Abs(d.normalized.y));
+        return !Physics.CapsuleCast(a+Y*clearance,a+Y*1.41f,.575f,d.normalized,d.magnitude,Mask,QueryTriggerInteraction.Ignore);
+    }
+    bool Link(int a,int b,int direction){
+        ref var c=ref map[a];
+        int bit=1<<direction;
+        if((c.checkedEdges&bit)!=0)return (c.passable&bit)!=0;
+        int reverse=1<<((direction+4)&7);
+        c.checkedEdges|=(byte)bit;
+        map[b].checkedEdges|=(byte)reverse;
+        var middle=(c.foot+map[b].foot)*.5f;
+        if(!Ground(ref middle) || !Across(c.foot,middle) || !Across(middle,map[b].foot))return false;
+        c.passable|=(byte)bit;map[b].passable|=(byte)reverse;
+        return true;
+    }
+    // The highest priority is at the root. Decreasing a cost reuses its slot.
+    void Set(int slot,int item){open[slot]=item;map[item].heap=slot;}
+    void Push(int i,float cost,int parent){
+        ref var c=ref map[i];
+        int k=c.status==serial?c.heap:front++;
+        c.status=serial;c.parent=parent;c.cost=cost;c.rank=cost+1.23f*Flat(c.foot-goal);
+        while(k>0){
+            int p=(k-1)>>1;
+            if(map[open[p]].rank<=c.rank)break;
+            Set(k,open[p]);k=p;
+        }
+        Set(k,i);
+    }
+    int Pop(){
+        int i=open[0],last=open[--front];
+        int k=0;
+        while(2*k+1<front){
+            int n=2*k+1;
+            if(n+1<front && map[open[n+1]].rank<map[open[n]].rank)n++;
+            if(map[last].rank<=map[open[n]].rank)break;
+            Set(k,open[n]);k=n;
+        }
+        if(front>0)Set(k,last);
+        map[i].status=-serial;
+        return i;
+    }
+    void Start(Vector3 p,Vector3 to){
+        path.Clear();goal=to;source=p;cursor=front=processed=0;serial++;
+        mostRecent=true;
+        if(Flat(p-to)<3.6f){path.Add(to);return;}
+        int near=Nearest(p);
+        // Start on either side of a grid boundary without trusting a point
+        // on the other side of a tree. The player may be mid-jump.
+        for(int z=-1;z<=1;z++)for(int x=-1;x<=1;x++){
+            int i=near+Index(x,z);
+            if(!Stand(i))continue;
+            var a=p;a.y=map[i].foot.y;
+            if(Across(a,map[i].foot))Push(i,Flat(p-map[i].foot),-1);
+        }
+    }
+    bool Clear(Vector3 a,Vector3 b){
+        int n=CeilToInt(Flat(a-b)/.58f);
+        var last=a;
+        for(int i=1;i<=n;i++){
+            var q=Vector3.Lerp(a,b,i/(float)n);
+            if(!Ground(ref q) || !Across(last,q))return false;
+            last=q;
+        }
+        return true;
+    }
+    void Finish(int end){
+        trace.Clear();front=0;
+        for(int i=end;i!=-1;i=map[i].parent)trace.Add(map[i].foot);
+        if(Flat(trace[trace.Count-1]-source)>.32f)path.Add(trace[trace.Count-1]+Y);
+        for(int i=trace.Count-1;i>0;){
+            int next=i-1;
+            for(int j=Max(0,i-6);j<i-1;j++){
+                if(Clear(trace[i],trace[j])){next=j;break;}
+            }
+            path.Add(trace[next]+Y);i=next;
+        }
+        if(path.Count>0 && Flat(path[path.Count-1]-goal)<.38f)path.RemoveAt(path.Count-1);
+        path.Add(goal);
+    }
+    void Search(int budget){
+        while(front>0 && budget-->0){
+            if(++processed>4096){front=0;return;}
+            int a=Pop();
+            ref var current=ref map[a];
+            if(Flat(current.foot-goal)<=1.3f){Finish(a);return;}
+            for(int dir=0;dir<8;dir++){
+                int b=a+Step[dir];
+                ref var other=ref map[b];
+                if(other.status==-serial || !Stand(b))continue;
+                var delta=other.foot-current.foot;
+                float cost=current.cost+delta.magnitude+Abs(delta.y)*.36f;
+                if(other.status==serial && cost>=other.cost || !Link(a,b,dir))continue;
+                Push(b,cost,a);
+            }
+        }
+    }
+    internal void Hide(){mostRecent=false;}
+    internal void Guide(Meadow meadow,int index,Vector3 p,Vector3 target,int budget=34){
+        if(index<0 || index>HiddenCove.Index){Hide();return;}
+        if(index!=island || world!=meadow){
+            System.Array.Clear(map,0,Count);
+            world=meadow;island=index;
+            origin=(index==HiddenCove.Index?HiddenCove.Center:world.chart.islands[index].P)
+                -new Vector3(Side*.5f*Cell,0,Side*.5f*Cell);
+            mostRecent=false;
+        }
+        bool changed=!mostRecent || Flat(target-goal)>.17f;
+        if(!changed && Ready){
+            while(cursor+1<path.Count && Flat(p-path[cursor])<.38f)cursor++;
+            var start=cursor==0?source:path[cursor-1];
+            var edge=path[cursor]-start;edge.y=0;
+            var nearest=start+edge*Clamp01(Vector3.Dot(p-start,edge)/Max(.001f,edge.sqrMagnitude));
+            changed=Flat(p-nearest)>2.45f;
+        }else if(!changed)changed=Flat(p-source)>(Searching?6:3);
+        if(changed)Start(p,target);
+        if(Searching)Search(budget);
+        Distance=0;
+        if(!Ready)return;
+        var v=p;
+        for(int i=cursor;i<path.Count;i++){Distance+=Flat(path[i]-v);v=path[i];}
+    }
+    internal Vector3 Sample(Vector3 from,float length){
+        for(int i=cursor;i<path.Count;i++){
+            float d=Flat(path[i]-from);
+            if(length<d)return Vector3.Lerp(from,path[i],length/d);
+            length-=d;from=path[i];
+        }
+        return goal;
+    }
+}

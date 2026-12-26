@@ -46,9 +46,12 @@ public sealed partial class IslandGame {
         !CanAnswerDoor && !CanTakeName() && (kin.Heart-p).sqrMagnitude<20.25f;
     bool NearWindow=>OnHealedShore && !rest && !AtOldDoor && !NearReturn && !CanCallWind &&
         !CanAnswerDoor && !CanTakeName() && !ride.Active && !duel.Active && passage.Cover<.01f &&
-        (!Surfacing || flareAge>=2.4f) && (Spring(current)-p).sqrMagnitude<64;
+        (!Surfacing || flareAge>=2.4f) && (Spring(current)-p).sqrMagnitude<64 &&
+        kin.Nearest(rain,p,4.25f)<0;
     bool HomePending=>rain.Healed && !rain.HomeAnswered;
     bool AtOldDoor=>OnFirstShore && (p-meadow.stories.spots[0]).sqrMagnitude<64;
+    bool ApproachDoor=>current==0 && !deep.Active && swimming && rain.Clear &&
+        (HomePending || !narrator.LetterComplete) && (p-meadow.stories.spots[0]).sqrMagnitude<64;
     bool ByRainBell=>aloft && !ride.Active && RainRitual.AtBell(p);
     int Selected()=>rain.Frontier;
     Vector3 Spring(int index){
@@ -67,7 +70,7 @@ public sealed partial class IslandGame {
         if(GuidedSide)return "支线    ·    寻找"+ShoreVoice.Name(optional)+"    ·    Tab + L 换一处";
         if(traceReturn && OnHealedShore)return "雨后回访    ·    "+RainLines.ReturnTitles[current]+"    ·    Tab + K 取消";
         if(ritual.AtKey)return "落英海    ·    "+ritual.Prompt;
-        if(ritual.Raising && !duel.Active)return "飞进红绳，按住空格向上提起绳结";
+        if(ritual.Raising && !duel.Active)return "走上中央的升降台，按住空格提绳";
         if(duel.Active)return duel.Title+"   ·   E 铃光    F 护翼    长按 B 安抚";
         if(deep.Active && rain.Free(deep.Isle))return "按 B 浮出水面，看看岸上";
         if(aloft && HomePending)return "尾声   ·   按 R 回雾杉岛，再敲一次门";
@@ -198,7 +201,7 @@ public sealed partial class IslandGame {
         ritual.Tick(dt,p,e,f);
         if(!recalling && ritual.WindowAtBell)bell.PlayOneShot(chime,.31f);
         if(lastReply && FlightRules.Free(rain)){
-            Say("高空飞行已解锁    ·    C 前往云海");
+            Say("羽翼已舒展    ·    长按空格飞行，C 前往云海");
         }
         if(wasKeyChoice && ritual.WaitingForWind)self.Cue(SpiritGestures.Gesture.CatchLight);
         if(ritual.LetterKnocks && ritual.Toll){
@@ -310,9 +313,10 @@ public sealed partial class IslandGame {
     }
     string RainVoice=>!ritual.Talking?null:ritual.Speaker=="风"?ritual.Words:"";
     string RainPrompt(){
-        if(ritual.Raising)return ritual.Holding?"按住空格    提起红绳":"靠近红绳圈    穿进圈心";
+        if(ritual.Raising)return ritual.Holding?"按住空格    升台提绳     Shift    降台":"走进红绳圈，踏上升降台";
         if(ride.Active)return null;
         if(HomePending && aloft)return "R   回雾杉岛，去旧门前敲两下";
+        if(ApproachDoor)return "从浅滩走上岸，到旧门前停下    ·    G 对准光路";
         if(HomePending && AtOldDoor)return "E   试着敲门";
         if(!rest && NearReturn)return "E   "+RainLines.ReturnTitles[current];
         if(visitShore.Site>=0){

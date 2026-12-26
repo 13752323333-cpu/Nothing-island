@@ -71,26 +71,20 @@ public sealed class CloudFlight {
 // Seven seas open the last encounter. Only the saved answer at the old
 // door opens free flight, independently of the co-op partner and seeds.
 internal static class FlightRules {
-    internal const float Close=3.4f, LowHeight=8f, CoastLimit=69f;
-    internal static bool Free(RainStory story)=>story.HomeAnswered;
+    internal const float Close=3.4f, CoastLimit=69f, PlateRadius=2.57f;
+    internal static bool Free(RainStory story)=>story.Clear && story.Healed && story.HomeAnswered;
     internal static bool BellVisit(RainStory story,bool letter)=>
         story.Clear && letter && !story.Healed;
-    internal static float Ceiling(RainStory story,float ground){
-        if(Free(story))return CloudFlight.Ceiling;
-        // The chart uses -100 for gaps between shores. Never follow a tree,
-        // roof or another elevated collider upwards when holding Space.
-        return Mathf.Min(CoastLimit,(ground> -90?ground:0)+LowHeight);
-    }
-
-    // The bell is a local stage, never a launch point. The loop still needs
-    // to catch the player, and the ten-metre pull remains under player control.
+    // A walkable circular stage with a counterweighted inset. Only the plate
+    // can move vertically. Once it leaves the deck the rider stays on it.
     internal static Vector3 BellStep(Vector3 p,Vector3 move,float dt,bool fight,bool holding,bool rise,bool sink){
         var origin=RainRitual.Start(p);
         var offset=p-origin;
         var flat=Vector3.ProjectOnPlane(offset,Vector3.up);
-        flat=Vector3.ClampMagnitude(flat+move*((fight?9:6)*dt),10);
-        float target=fight?(rise?2.5f:sink?-2.5f:0):
-            holding?(rise?RainRitual.Knot(p).y-origin.y:sink?0:offset.y):0;
+        bool lift=holding && !fight && flat.sqrMagnitude<=PlateRadius*PlateRadius+.001f;
+        if(lift && (offset.y>.001f || rise))flat=Vector3.MoveTowards(flat,Vector3.zero,dt*2.6f);
+        else flat=Vector3.ClampMagnitude(flat+Vector3.ProjectOnPlane(move,Vector3.up)*((fight?9:6)*dt),10);
+        float target=lift?(rise?RainRitual.Knot(p).y-origin.y:sink?0:offset.y):0;
         return origin+flat+Vector3.up*Mathf.MoveTowards(offset.y,target,dt*6);
     }
 }

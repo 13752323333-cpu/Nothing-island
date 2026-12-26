@@ -81,8 +81,9 @@ public sealed partial class IslandGame : MonoBehaviour {
             home=rain.Open(state.home)?state.home:0;
             if(DeepSea.Region(state.position)>=0 || !ShoreVisit.Allowed(rain,meadow.chart,state.position)){Return(home);return;}
             var saved=state.position;
-            float limit=FlightRules.Ceiling(rain,GroundForFlight(saved));
-            if(!state.grounded && saved.y>limit+.1f){Return(home);return;}
+            // A hot reload may restore an old airborne pose. Never restore a
+            // suspended player above this chapter's shore or bell platform.
+            if(!FlightRules.Free(rain) && (!state.grounded || saved.y>FlightRules.CoastLimit)){Return(home);return;}
             p=motor.Reset(saved,state.grounded);
             aloft=FlightRules.Free(rain) && p.y>=137;
             grounded=state.grounded;face=state.face;clock=state.clock;
@@ -154,8 +155,8 @@ public sealed partial class IslandGame : MonoBehaviour {
         opening=face=yaw=up=boom=travelSpeed=0;
         velocity=Vector3.zero;
         pitch=5;aloft=true;
-        rest=grounded=swimming=false;
-        if(!free){FaceBell();Say("风把你送到了雨钟前    ·    E 靠近红绳");}
+        rest=swimming=false;grounded=!free;
+        if(!free){FaceBell();Say("落泉钟台    ·    E 听红绳里的声音");}
         else Say("风眠云海    ·    按住 Q 乘风");
     }
     void MoveAtBell(Vector3 move,float dt,bool rise,bool sink){
@@ -163,7 +164,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         var target=FlightRules.BellStep(p,move,dt,duel.Active,ritual.Holding,rise,sink);
         var before=p;
         p=motor.Displace(target-p);
-        travelSpeed=(p-before).magnitude/Mathf.Max(.001f,dt);
+        travelSpeed=Vector3.ProjectOnPlane(p-before,Vector3.up).magnitude/Mathf.Max(.001f,dt);
         if(move.sqrMagnitude>.01f)
             face=Mathf.LerpAngle(face,Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg,1-Mathf.Exp(-12*dt));
     }
@@ -300,20 +301,32 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(move.sqrMagnitude>.01f||rise||rest||Input.GetMouseButton(0)||Input.GetMouseButton(1)||
             yaw!=0||pitch!=HomePitch||opening<1)
             opening=Mathf.MoveTowards(opening,0,dt*1.08f);
-        float floor=GroundForFlight(p);
-        float speed=grounded?6.1f:Mathf.Lerp(11.4f,22,Mathf.InverseLerp(4,14,p.y-floor));
-        if(swimming)speed=5.25f;
-        else if(!grounded)speed=Mathf.Lerp(speed,31,Mathf.InverseLerp(25,90,p.y));
-        if(!grounded && FlightRules.Free(rain))speed=CloudFlight.TargetSpeed(speed,p.y,Input.GetKey(KeyCode.Q),flight.boost);
+        bool fly=FlightRules.Free(rain);
+        if(!fly && trial==null && !duel.Active && Input.GetKeyDown(KeyCode.G)){
+            compass=true;
+            if(Destination(out var dest,out _) && LocalTrail){
+                FacePath(dest);opening=0;
+            }
+        }
+        bool fast=Input.GetKey(KeyCode.Q);
+        float speed=swimming?5.25f:!fly && fast?8.65f:6.1f;
+        if(fly && !grounded && !swimming){
+            speed=Mathf.Lerp(11.4f,22,Mathf.InverseLerp(4,14,p.y-GroundForFlight(p)));
+            speed=Mathf.Lerp(speed,31,Mathf.InverseLerp(25,90,p.y));
+            speed=CloudFlight.TargetSpeed(speed,p.y,fast,flight.boost);
+        }
         if(aloft && CloudHavens.Nearby(p,13)>=0 && (sink||grounded||!Input.GetKey(KeyCode.Q))){
             speed=Mathf.Min(speed,grounded?6.1f:12);
             velocity=Vector3.MoveTowards(velocity,move*speed,dt*86);
         }
-        flight.Steer(ref velocity,move,speed,p.y,swimming?34:grounded?29:17,dt);
+        if(fly)flight.Steer(ref velocity,move,speed,p.y,swimming?34:grounded?29:17,dt);
+        else velocity=Vector3.MoveTowards(velocity,move*speed,dt*(swimming?34:grounded?43:21));
         if(move.sqrMagnitude>.01f)face=Mathf.LerpAngle(face,Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*12))%360;
         var prior=p;
         motor.pilot=move;
-        p=motor.Move(velocity,dt,rise,sink,ref grounded,ref up,trial!=null?floor+9:FlightRules.Ceiling(rain,floor));
+        if(fly)p=motor.Move(velocity,dt,rise,sink,ref grounded,ref up,
+            trial!=null?GroundForFlight(p)+9:CloudFlight.Ceiling);
+        else p=motor.Walk(velocity,dt,Input.GetKeyDown(KeyCode.Space) && !swimming,rise,sink,ref grounded,ref up);
         RespectCoast(prior);
         if(FlightRules.Free(rain) && flight.Cross(prior,p,dt)){Ring();Say("风弦共鸣    ·    顺风加速");}
         var folded=CloudFlight.Fold(p);
@@ -393,7 +406,8 @@ public sealed partial class IslandGame : MonoBehaviour {
             if(!takingPhoto&&Input.GetKeyDown(KeyCode.F8))StartCoroutine(Photo());
             Travel(dt);
         }else if(ride.Active)FollowRay(dt);
-        int mode=ride.Seated?RayVoyage.FirstMode+ride.Index:rest?2:!grounded?1:opening>.35f||Time.time-pulseTime<1?3:0;
+        bool hopping=!grounded && !swimming && !deep.Active && !FlightRules.Free(rain);
+        int mode=ride.Seated?RayVoyage.FirstMode+ride.Index:rest?2:hopping?0:!grounded?1:opening>.35f||Time.time-pulseTime<1?3:0;
         room.Tick(new BreezeRoom.Pose{x=p.x,y=p.y,z=p.z,yaw=face,speed=travelSpeed,
             time=clock,seeds=mask,mode=(byte)mode,call=calls},Time.realtimeSinceStartupAsDouble);
         var guest=room.Friend;
@@ -424,15 +438,15 @@ public sealed partial class IslandGame : MonoBehaviour {
         }
         paired=room.Paired;
         meadow.canopy.Draw(p,travelSpeed,clock,dt,meadow.trees.wood,
-            !grounded && !aloft && !swimming && !deep.Active && !ride.Active && !menu && transfer<0);
+            !grounded && !hopping && !aloft && !swimming && !deep.Active && !ride.Active && !menu && transfer<0);
         self.leafBrush=meadow.canopy.Brush;
         if(ride.Seated)RayVoyage.Sit(self,ride.Index,Rear,clock,p);
         else if(ritual.Performing){
             float shot=ritual.PageAge;
-            self.Put(p,face+RainFinale.Turn(shot),0,1,clock,IslandContact.Surface(p),shot,rain.Ending==2);
-        }else self.Put(p,face,travelSpeed,mode,clock,IslandContact.Surface(p));
+            self.Put(p,face+RainFinale.Turn(shot),0,AtBellStage?0:1,clock,AtBellStage?p.y:IslandContact.Surface(p),shot,rain.Ending==2);
+        }else self.Put(p,face,travelSpeed,mode,clock,AtBellStage?p.y:IslandContact.Surface(p),hopping:hopping);
         self.root.localRotation*=Quaternion.Euler(0,0,flight.bank);
-        prints.Step(dt,self,grounded&&!rest&&!swimming,friend,paired,paired&&room.Friend.mode==0);
+        prints.Step(dt,self,grounded&&!rest&&!swimming&&!AtBellStage,friend,paired,paired&&room.Friend.mode==0);
         var lake=meadow.pools.At(p);
         float depth=lake==null?0:Mathf.Max(0,lake.level-p.y);
         float dive=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.25f,1.85f,depth));
@@ -451,7 +465,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(lake!=null && !lake.shallow)
             eye=SpringTransit.SubmergedEye(focus,eye,lake.level-(deep.Active?.42f:0),depth);
         focus+=look*Mathf.InverseLerp(.54f,1.89f,(eye-focus).magnitude);
-        mirrors.Insert(ritual.AtWindow || ritual.Threshold || trial!=null && !trial.Flight);
+        mirrors.Insert(ritual.AtWindow || ritual.Threshold || trial!=null && !trial.ForestRun);
         if(trialStage!=null && trialStage.Scenic){
             view.fieldOfView=trialStage.Frame(view.aspect,ref eye,ref focus);
         }else if(ritual.Threshold){

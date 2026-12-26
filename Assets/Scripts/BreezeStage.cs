@@ -62,7 +62,7 @@ internal sealed partial class BreezeStage : System.IDisposable {
         root.name=game.Title;
         mat.SetFloat("_Dialect",game.Island);
         radiance=new Radiance(root.transform);
-        if(game.Flight){
+        if(game.ForestRun){
             Group(pieces,4,"风环",Wreath);
             for(int i=0;i<4;i++)pieces[i].tr.position=game.Gates[i];
             return;
@@ -168,7 +168,7 @@ internal sealed partial class BreezeStage : System.IDisposable {
         float elapsed=Max(0,t-lastTime);
         lastTime=t;
         mat.SetFloat("_Hour",t);
-        if(game.Flight){
+        if(game.ForestRun){
             for(int i=0;i<4;i++){
                 var item=pieces[i];
                 item.Visible(i>=game.Score && !game.Assisted);

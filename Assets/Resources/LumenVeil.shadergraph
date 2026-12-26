@@ -12,6 +12,9 @@
     ],
     "m_Nodes": [
         {
+            "m_Id": "734b1dec4b3542d297bcdd24b7439c6a"
+        },
+        {
             "m_Id": "45f81c8e8e1958eb9b280e2f02f27ab2"
         },
         {
@@ -42,6 +45,20 @@
     "m_GroupDatas": [],
     "m_StickyNoteDatas": [],
     "m_Edges": [
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "734b1dec4b3542d297bcdd24b7439c6a"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "c7ac89748ce85657842ec71277eedef5"
+                },
+                "m_SlotId": 5
+            }
+        },
         {
             "m_OutputSlot": {
                 "m_Node": {
@@ -547,6 +564,9 @@
             "m_Id": "94091ed211995cd98f133ceafe34be03"
         },
         {
+            "m_Id": "247dd7ba06102cbc6545fbcb17994087"
+        },
+        {
             "m_Id": "a37507f54ca9585dbfb61dff8abc8c6b"
         },
         {
@@ -564,10 +584,10 @@
     "m_CustomColors": {
         "m_SerializableColors": []
     },
-    "m_SourceType": 1,
+    "m_SourceType": 0,
     "m_FunctionName": "LumenVeil",
-    "m_FunctionSource": "",
-    "m_FunctionBody": "float edge=1.-abs(dot(normalize(UnitNormal),normalize(ToCamera)));\nfloat vein=smoothstep(.54,.91,Pigment.x);\nfloat glint=saturate(dot(normalize(UnitNormal),float3(.49,.824,.287))*.5+.5);\nfloat film=saturate(.45+.44*sin(9.*edge+6.6*glint+3.*Pigment.z));\nfloat3 membrane=lerp(float3(.49,.79,.833),float3(.846,.74,.967),film);\nmembrane=lerp(membrane,float3(1.,.84,.7),smoothstep(.69,1.,edge)*.55);\nPaint=lerp(membrane,float3(1.,.938,.804),vein);\nOpacity=lerp(.262+.134*edge*edge,.814,vein);\n#ifndef UNITY_COLORSPACE_GAMMA\nPaint = pow(abs(Paint),2.2);\n#endif"
+    "m_FunctionSource": "365afc03dc674bb5ae8e9c7241a8fc6d",
+    "m_FunctionBody": ""
 }
 
 {
@@ -635,6 +655,86 @@
         "x": 0.0,
         "y": 0.0,
         "z": 0.0
+    },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "247dd7ba06102cbc6545fbcb17994087",
+    "m_Id": 5,
+    "m_DisplayName": "WorldPosition",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "WorldPosition",
+    "m_StageCapability": 3,
+    "m_Value": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+    },
+    "m_DefaultValue": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+    },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.PositionNode",
+    "m_ObjectId": "734b1dec4b3542d297bcdd24b7439c6a",
+    "m_Group": {
+        "m_Id": ""
+    },
+    "m_Name": "Position",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": -778,
+            "y": 476,
+            "width": 206,
+            "height": 130.4999237060547
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "585010fe6c1ac268584867514352f2da"
+        }
+    ],
+    "synonyms": [],
+    "m_Precision": 0,
+    "m_PreviewExpanded": false,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 2,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_Space": 2
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "585010fe6c1ac268584867514352f2da",
+    "m_Id": 0,
+    "m_DisplayName": "Out",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Out",
+    "m_StageCapability": 3,
+    "m_Value": {
+        "x": 0,
+        "y": 0,
+        "z": 1
+    },
+    "m_DefaultValue": {
+        "x": 0,
+        "y": 0,
+        "z": 1
     },
     "m_Labels": []
 }

@@ -11,7 +11,7 @@ public sealed partial class IslandGame {
         switch(g.Island){
             case 0:
                 int distance=RoundToInt((g.Gates[g.Gate]-p).magnitude);
-                return "走或飞进亮起的花环    ·    还有 "+distance+" 米";
+                return "穿过亮起的花环    ·    还有 "+distance+" 米";
             case 1:return "把光送到信封。两面带齿的金镜一起转，青镜各自转动。";
             case 2:return g.ThrowAge>=0?"看，火种飞起来了。":g.Miss>0?"差一点。船在动，往前多留半步。":
                 g.Aligned?"落点正好，按 E 抛出火种！":"移动弧线的落点，提前瞄准小船。光点变亮时抛出。";
@@ -40,7 +40,7 @@ public sealed partial class IslandGame {
             bool bright=g.Done || g.Score>i;
             GlowDot(x+step*(i-(g.Goal-1)*.5f),top.y+48,bright?5.1f:3.8f,bright?UiGold:WithAlpha(UiMuted,.53f));
         }
-        if(g.Flight && !g.Done){
+        if(g.ForestRun && !g.Done){
             var destination=view.WorldToViewportPoint(g.Gates[g.Gate]);
             if(destination.z<=0 || destination.x<.03f || destination.x>.97f || destination.y<.05f || destination.y>.95f){
                 bool left=Vector3.Dot(g.Gates[g.Gate]-p,view.transform.right)<0;
@@ -67,7 +67,7 @@ public sealed partial class IslandGame {
             DrawStyledText(new Rect(x+center-width*.5f,baseRect.y+49,width,35),words,text,15,UiCeladon,1);
         switch(g.Island){
             case 0:
-                HelpText(-98,411,"WASD  移动    空格  起飞    Shift  下降");
+                HelpText(-98,411,FlightRules.Free(rain)?"WASD  移动    空格 / Shift  起落":"WASD  前进    Q  快跑    空格  跳跃");
                 Button(184,148,"E  对准花环",Move.Use,true);break;
             case 1:
                 Button(-186,148,"A  上一面",Move.Left);

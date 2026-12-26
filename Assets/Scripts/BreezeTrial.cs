@@ -23,7 +23,7 @@ internal sealed partial class BreezeTrial {
     public static string Target(int island,int site)=>site==Site(island)?names[island]:ShoreVoice.Name(site);
     public readonly int Island;
     public readonly bool Replay;
-    public bool Flight=>Island==0;
+    public bool ForestRun=>Island==0;
     public string Title=>names[Island];
     public string Reply=>replies[Island];
     public static string ReplyFor(int island)=>replies[island];
@@ -47,7 +47,7 @@ internal sealed partial class BreezeTrial {
     public int Gate=>Min(3,Score);
     public BreezeTrial(int island,bool replay=false,Vector3[] anchors=null){
         Island=island;Replay=replay;
-        if(Flight && anchors!=null){
+        if(ForestRun && anchors!=null){
             // Stay within the cleared corridor between the flower and lamp.
             // A slight slalom also leaves a walking line through all four.
             var a=anchors[1];var b=anchors[2];
@@ -62,14 +62,14 @@ internal sealed partial class BreezeTrial {
         if(island==6)Focus=-1;
     }
     public void FitToGround(Meadow world){
-        if(!Flight)return;
+        if(!ForestRun)return;
         for(int i=0;i<Gates.Length;i++){
             var q=Gates[i];
             q.y=world.chart.islands[0].Floor(q);
             float ground=IslandContact.Surface(q,2.35f);
             var pool=world.pools.At(q);
             if(pool!=null)ground=Max(ground,pool.level);
-            Gates[i].y=Max(q.y,ground)+(i==1?2.68f:i==3?2.35f:1.98f);
+            Gates[i].y=Max(q.y,ground)+(i%2==0?1.68f:1.84f);
         }
     }
     void Chime(Cue cue){Sound=cue;Pulse=1;}

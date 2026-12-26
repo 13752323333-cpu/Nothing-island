@@ -10,8 +10,8 @@ internal sealed partial class ForestMesh {
     }
 }
 
-// The whole installation hangs from the cloud layer. It has no solid shell:
-// the player must be able to fly up through the loose loop and out again.
+// BellStep constrains feet to the deck and moving plate during the story.
+// The dais retracts once free flight replaces the story encounter.
 internal sealed partial class RainBell : System.IDisposable {
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
     static readonly Color Verdigris=C(0x327570),Brass=C(0xeeb566),Ink=C(0x28213d),Silk=C(0xb72127);
@@ -64,6 +64,7 @@ internal sealed partial class RainBell : System.IDisposable {
         clapper=Child(bell,"第三声");
         second=Child(twin,"第二滴雨");
         Child(sky,"逆雨");
+        MakeDais();
         veil=drops.Place("没说完的话",water,Vector3.zero,false);
         foreach(var mesh in tower.GetComponentsInChildren<MeshFilter>()){
             var b=mesh.sharedMesh.bounds;b.Expand(mesh.transform==shafts?22:6);mesh.sharedMesh.bounds=b;
@@ -93,7 +94,8 @@ internal sealed partial class RainBell : System.IDisposable {
         if(high){
             tower.position=RainRitual.Bell(act.Performing && RainFinale.Overhead(act.PageAge)?Vector3.zero:p);
             Show(chasing,(p-tower.position).sqrMagnitude<82*82 && !(act.Performing && RainFinale.Overhead(act.PageAge)));
-            knot.localPosition=act.GripOffset+new Vector3(0,.99f+act.Pull*10.5f,-8.8f);
+            PositionDais(p,!FlightRules.Free(story) && chasing.gameObject.activeSelf);
+            knot.localPosition=act.GripOffset+new Vector3(0,1.88f+act.Pull*10.5f,-8.8f);
             float size=1-SmoothStep(0,1,act.RainTime*.52f);
             knot.localScale=Vector3.one*Max(.001f,size);
             Show(knot,size>.001f);Show(tether,size>.001f);

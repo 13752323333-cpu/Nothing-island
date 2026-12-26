@@ -312,12 +312,13 @@ public sealed partial class IslandGame {
         bool guide=compass || ritual.Raising || (rain.Clear && aloft && !rain.Healed);
         if(guide && !ride.Active && LocalTrail && !Surfacing && !PauseWay &&
             Destination(out var q,out string name)){
-            var v=q-p;
-            float range=v.magnitude;
-            if(range>=(ritual.Raising?1.1f:5.2f)){
+            bool routed=footpath.For(q);
+            var v=(routed?footpath.Aim:q)-p;
+            float range=routed?footpath.Distance:v.magnitude;
+            if(range>=(ritual.Raising?1.1f:ApproachDoor?1.7f:5.2f)){
                 int turn=Mathf.RoundToInt(Mathf.DeltaAngle(yaw,Mathf.Atan2(v.x,v.z)*Mathf.Rad2Deg));
                 string arrow=Mathf.Abs(turn)<10?"↑ 前方":(turn<0?"← 左转 ":"→ 右转 ")+Mathf.Abs(turn)+"°";
-                string shift=Mathf.Abs(v.y)<4?"":(v.y>0?"  ↑ ":"  ↓ ")+Mathf.RoundToInt(Mathf.Abs(v.y))+"m";
+                string shift=routed || Mathf.Abs(v.y)<4?"":(v.y>0?"  ↑ ":"  ↓ ")+Mathf.RoundToInt(Mathf.Abs(v.y))+"m";
                 string info=name+"   ·   "+Mathf.RoundToInt(range)+"m   ·   "+arrow+shift;
                 float bw=Mathf.Clamp(MeasureWidth(info,text,15)+44,240,480);
                 var bar=new Rect((w-bw)*.5f,nextY,bw,38);
@@ -326,7 +327,7 @@ public sealed partial class IslandGame {
                 nextY=bar.yMax+10;
 
                 // World-space beacon dot.
-                var point=view.WorldToViewportPoint(q);
+                var point=view.WorldToViewportPoint(routed?footpath.Sample(p+Vector3.up,Mathf.Min(range,7.6f)):q);
                 if(point.z>0 && point.x>.08f && point.x<.92f && point.y>.22f && point.y<.82f){
                     float bx=point.x*w,by=(1-point.y)*h;
                     GlowDot(bx,by,10+1.5f*Mathf.Sin(Time.unscaledTime*2.4f),new Color(1,.88f,.42f,.30f));
@@ -408,9 +409,9 @@ public sealed partial class IslandGame {
                 ?(rain.CanDive(pool.isle)
                     ?new[]{("长按 Shift","潜入深海"),("空格","上浮"),("E","摇铃")}
                     :new[]{("提示","净化岸上后可下潜"),("空格","上浮"),("E","摇铃")})
-                :new[]{("空格","飞起"),("E","摇铃")};
+                :new[]{("空格",FlightRules.Free(rain)?"飞起":"上浮"),("E","摇铃")};
         }else if(FlightRules.Free(rain))items=new[]{("WASD","移动"),("空格/Shift","起落"),("E","回应"),("C","云海"),("F","坐下"),("Tab","手记")};
-        else items=new[]{("WASD","移动"),("空格/Shift","低飞/下落"),("E","互动"),("Tab","手记"),("J","光路"),("C","随风")};
+        else items=new[]{("WASD","移动"),("空格","跳跃"),("Q","快跑"),("E","互动"),("Tab","手记"),("J","光路"),("C","随风")};
 
         float totalW=0;
         const float gap=16;
@@ -572,15 +573,15 @@ public sealed partial class IslandGame {
         float ky=y+142;
         DrawStyledText(new Rect(x,ky,w,22),"操作速查",textLeft,14,UiGold,a);
         var leftKeys=new[]{
-            ("WASD","移动 / 贴地飞行"),
-            ("空格 / Shift",AtBellStage?"提绳 / 下降":FlightRules.Free(rain)?"上升 / 下降与下潜":"低飞 / 下降与下潜"),
+            ("WASD",FlightRules.Free(rain)?"移动 / 自由飞行":"步行 / 游泳"),
+            ("空格 / Shift",AtBellStage?"升台 / 降台":FlightRules.Free(rain)?"上升 / 下降与下潜":"跳跃、上浮 / 下潜"),
             ("E / F","互动摇铃 / 坐下护翼"),
             ("C / B",FlightRules.Free(rain)?"前往云海 / 离开深海":"随风 / 离开深海")
         };
         var rightKeys=new[]{
             ("鼠标 / 方向键","环视（固定近景）"),
             ("Tab / J","风的手记 / 光路指引"),
-            ("Q / G",FlightRules.Free(rain)?"高空乘风 / 骑乘云鳐":"深海加速 / 尾声解锁高飞"),
+            ("Q / G",FlightRules.Free(rain)?"高空乘风 / 骑乘云鳐":"快跑、游泳加速 / 面向光路"),
             ("R / H / F8","回岛 / 隐界面 / 拍照")
         };
         for(int i=0;i<leftKeys.Length;i++){

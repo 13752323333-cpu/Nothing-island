@@ -3,6 +3,7 @@ using static UnityEngine.Mathf;
 
 public sealed partial class IslandGame {
     readonly ShoreVisit visitShore=new ShoreVisit();
+    readonly WalkRoute footpath=new WalkRoute();
     ShoreKin kin;
     WindMotes motes;
     int landTarget=-1,arrival=-1,returningLight=-1,flareIsle=-1,transfer=-1;
@@ -25,8 +26,7 @@ public sealed partial class IslandGame {
     }
     void RespectCoast(Vector3 prior){
         if(ShoreVisit.Allowed(rain,meadow.chart,p))return;
-        // Resolve axes separately so skimming the ceiling never pins the player
-        // and the traveller can still rise when pressing against a closed coast.
+        // Keep falling or landing possible even at the edge of a sealed shore.
         var next=p;
         if(next.y>FlightRules.CoastLimit){next.y=FlightRules.CoastLimit;up=Min(up,0);}
         if(!ShoreVisit.Allowed(rain,meadow.chart,next)){
@@ -243,12 +243,14 @@ public sealed partial class IslandGame {
         Vector3 dest=default;
         bool path=trial==null && compass && !ritual.Talking && !ride.Active && !Surfacing && !hidden &&
             !PauseWay && !duel.Active && LocalTrail && Destination(out dest,out _);
-        if(trial!=null && trial.Flight && !trial.Done){path=true;dest=trial.Gates[trial.Gate];}
+        if(trial!=null && trial.ForestRun && !trial.Done){path=true;dest=trial.Gates[trial.Gate];}
+        if(path && island>=0 && !FlightRules.Free(rain))footpath.Guide(meadow,island,p,dest);
+        else footpath.Hide();
         if(deep.Active && path && !deep.Story.InReach &&
             (p-deep.Encounter).sqrMagnitude>11*11)dest+=Vector3.back*7+Vector3.up*4;
         shadows?.Show(duel,p);
         motes.Draw(meadow,kin,rain,p,view.transform,windClock,dt,fog,path,dest,
-            !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise,visitShore,duel,ritual,rest,answerAge,self);
+            !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise,visitShore,duel,ritual,rest,answerAge,self,footpath);
     }
     bool PauseWay=>deep.Active && !rain.Free(deep.Isle) &&
         ((deep.Isle==TideMoment.Pearl && rain.Promise && !rain.Away) ||

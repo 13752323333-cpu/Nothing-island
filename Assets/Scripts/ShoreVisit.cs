@@ -30,7 +30,7 @@ internal sealed class ShoreVisit {
     public bool SteppingOut=>Leaving || (Chapter==4 && Active);
     public bool ClosingEyes=>Chapter==6 && Active && Progress>0;
     public bool Choosing=>Chapter==0 && Reply;
-    float elapsed;
+    float elapsed,petalStart;
     public string Title{
         get{
             switch(Chapter){
@@ -50,7 +50,7 @@ internal sealed class ShoreVisit {
             case 0:return !Active?"E   收起铃":!Reply?"在它旁边静静等一会儿":"E   把光放在它脚边        F   照亮它回家的路";
             case 1:return !Active?"按住 E   看清椅背上的字":Reply?"松开 E   把最后一行留白":"按住 E   读到省略号";
             case 2:return !Active?"E   点亮归途灯":"灯亮了，离它远些，让它替你守夜";
-            case 3:return !Active?"E   摇落一片花瓣":"空格   飞起接花，或按住 E 等它落下";
+            case 3:return !Active?"E   摇落一片花瓣":"空格   跳起接花，或按住 E 等它落下";
             case 4:return !Active?"E   和小风铃约好明天见":!Reply?"离开六米，让风铃等你一次":"回来吧，再靠近一点";
             case 5:return !Active?"E   听蓝尾雀唱歌":Reply?"两声都听见了。E   和它唱第三声":Beat==0?"它在吸气……":"第一声……先不要回答";
             case 6:return !Active?"E   在空椅旁停下":"转开视线，或按住 F 闭上眼睛";
@@ -62,6 +62,7 @@ internal sealed class ShoreVisit {
             if(!pressed)return false;
             Active=true;
             if(Chapter==2 || Chapter==4)Pulse=true;
+            if(Chapter==3)petalStart=relative.y;
             return false;
         }
         float age=elapsed;
@@ -90,7 +91,7 @@ internal sealed class ShoreVisit {
                 Progress=Clamp01(distance/8);
                 return distance>=8;
             case 3:
-                Progress=Max(Clamp01(relative.y/2.75f),MoveTowards(Progress,held?1:0,dt*.38f));
+                Progress=Max(Clamp01((relative.y-petalStart)/.78f),MoveTowards(Progress,held?1:0,dt*.38f));
                 return Progress>=1;
             case 4:
                 if(!Reply && distance>=6){Reply=true;Pulse=true;}
