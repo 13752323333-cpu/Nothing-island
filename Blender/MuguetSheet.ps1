@@ -1,10 +1,12 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Directory,
-    [ValidateRange(1,99)][int]$Edition = 13,
-    [int]$Triangles = 117624,
+    [ValidateRange(1,99)][int]$Edition = 14,
+    [int]$Triangles = 117454,
     [int]$Materials = 4,
-    [string]$Blender = '5.3'
+    [string]$Blender = '5.3',
+    [string]$PreviousDirectory,
+    [string]$ReferencePath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -55,7 +57,9 @@ finally { $g.Dispose(); $sheet.Dispose() }
 
 
 # One shared projection for all three views. No stretching or fitting per feature.
-$refPath = Join-Path $dir 'Reference.png'
+$refPath = if ($ReferencePath) {
+    (Resolve-Path -LiteralPath $ReferencePath).Path
+} else { Join-Path $dir 'Reference.png' }
 if (Test-Path -LiteralPath $refPath) {
     $ref = [Drawing.Bitmap]::new($refPath)
     $fitting = [Drawing.Bitmap]::new(1512,2274)
@@ -103,6 +107,18 @@ if (Test-Path -LiteralPath $refPath) {
                     }
                 }
                 Write-Host $p[0] 'RGB MAE / 255' ([Math]::Round($acc/(120*175*3),3))
+                # Fixed face regions on the 1024 x 576 design plate.
+                $left = @(60,36,27)[$i]
+                $right = @(180,155,89)[$i]
+                [long]$faceError = 0
+                for ($iy=226; $iy -lt 442; $iy++) {
+                    for ($ix=2*$left; $ix -lt 2*$right; $ix++) {
+                        $a=$photo.GetPixel($ix,$iy)
+                        $b=$shot.GetPixel($ix,$iy)
+                        $faceError += [Math]::Abs($a.R-$b.R)+[Math]::Abs($a.G-$b.G)+[Math]::Abs($a.B-$b.B)
+                    }
+                }
+                Write-Host $p[0] 'Face RGB MAE / 255' ([Math]::Round($faceError/(2*($right-$left)*216*3),3))
             } finally {
                 $reg.Dispose(); $res.Dispose(); $img.Dispose(); $shot.Dispose(); $photo.Dispose()
             }
@@ -110,4 +126,48 @@ if (Test-Path -LiteralPath $refPath) {
         }
         $fitting.Save((Join-Path $dir 'Fitting.png'),[Drawing.Imaging.ImageFormat]::Png)
     } finally { $g.Dispose(); $fitting.Dispose(); $attr.Dispose(); $ref.Dispose() }
+}
+
+# Optional private comparison. Each row uses the same fixed crop and scale.
+if ($PreviousDirectory -and (Test-Path -LiteralPath $refPath)) {
+    $previous = (Resolve-Path -LiteralPath $PreviousDirectory).Path
+    $review = [Drawing.Bitmap]::new(1560,1390)
+    $g = [Drawing.Graphics]::FromImage($review)
+    try {
+        $g.Clear([Drawing.Color]::FromArgb(26,32,38))
+        $g.InterpolationMode = 'HighQualityBicubic'
+        $g.TextRenderingHint = 'AntiAliasGridFit'
+        $views = @('Front','ThreeQuarter','Profile')
+        $labels = @('REFERENCE', (Split-Path -Leaf $previous).ToUpperInvariant(), "MUGUET $Edition")
+        for ($row=0; $row -lt 3; $row++) {
+            $y = 12 + $row*456
+            for ($col=0; $col -lt 3; $col++) {
+                $x = 20 + $col*512
+                $shift = @(0,-21,-39)[$col]
+                $source = switch ($row) {
+                    0 { $refPath }
+                    1 { Join-Path $previous ($views[$col]+'.png') }
+                    2 { Join-Path $dir ($views[$col]+'.png') }
+                }
+                $img = [Drawing.Image]::FromFile($source)
+                try {
+                    if ($row -eq 0) {
+                        $u = $img.Width/1024.0
+                        $cx = @(135,386,637)[$col]*$u
+                        $top = 222*$u
+                    } else {
+                        $u = $img.Height/353.0
+                        $cx = $img.Width/2
+                        $top = 99.5*$u
+                    }
+                    $roi = [Drawing.RectangleF]::new(($cx+($shift-82.5)*$u),$top,(165*$u),(130*$u))
+                    $rect = [Drawing.RectangleF]::new($x,($y+41),495,390)
+                    $g.DrawImage($img,$rect,$roi,[Drawing.GraphicsUnit]::Pixel)
+                    $title = $labels[$row]+'     '+$dot+'     '+$views[$col].ToUpperInvariant()
+                    Add-MuguetType $title ($x-3) $y 21 '#f3f1e1' 'Bold'
+                } finally { $img.Dispose() }
+            }
+        }
+        $review.Save((Join-Path $dir 'FaceReview.png'),[Drawing.Imaging.ImageFormat]::Png)
+    } finally { $g.Dispose(); $review.Dispose() }
 }

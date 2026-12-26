@@ -1,5 +1,5 @@
 """Muguet | long-lens portrait bust. Coordinates in plate pixels (X, depth, row).
-blender -b --factory-startup -t 10 -P muguet.py -- Build/Muguet [--final] [--edition 13] [--compact-fbx] [--camera-guides front.png oblique.png right.png]
+blender -b --factory-startup -t 10 -P muguet.py -- Build/Muguet14 [--final | --study] [--edition 14] [--compact-fbx] [--camera-guides front.png oblique.png right.png]
 """
 import shutil, subprocess
 import bpy, bmesh, numpy as np, math, sys, os, json, time
@@ -9,7 +9,9 @@ from mathutils import Vector as V, Matrix
 args=sys.argv[sys.argv.index('--')+1:]
 out=Path(args[0]).resolve();out.mkdir(exist_ok=True,parents=True)
 final='--final' in args
-edition=int(args[args.index('--edition')+1]) if '--edition' in args else 13
+study='--study' in args
+if study and final:raise ValueError('Choose either --study or --final')
+edition=int(args[args.index('--edition')+1]) if '--edition' in args else 14
 if not 1<=edition<=99:raise ValueError('--edition must be between 1 and 99')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
@@ -172,21 +174,29 @@ def surface(x,z):
     y=d+(mid-d)*(1-sqrt(max(0,1-min(.9999,ab/w)**2)))**1.13
     y+=8.62*G(ab-51,12.8)*G(z-273,14.5)+10.1*G(ab-33,18)*G(z-272,15)-1.24*G(ab-32,21)*G(z-296.1,13.2)
     y-=1.66*G(ab-29,19)*G(z-249,8)
-    y+=1.25*G(x,10)*G(z-275,7.6)
-    y-=G(x,7.41)*(5.36*G(z-293.28,5.92)+2.97*G(z-288.5,8.55))
-    y-=1.98*G(ab-4.55,3.8)*G(z-296.7,3.25)
-    y+=1.32*G(x,6)*G(z-302,2.9)-1.93*G(x,10)*G(z-315,6.36)-.74*G(x,9)*G(z-307,4.4)
+    # A low bridge rises into the tip, then softens into the philtrum.
+    y-=.65*G(x,10)*G(z-273,12)
+    y-=G(x,6.68)*(7.15*G(z-294.28,5.72)+3.75*G(z-291.8,9.4))
+    y-=1.76*G(ab-4.85,3.25)*G(z-298.2,3.47)
+    y-=2.48*G(x,6.7)*G(z-302,4.9)+1.62*G(x,10)*G(z-310,5.55)
+    y+=1.93*G(x,13)*G(z-322,5.18)
+    y+=5.23*G(ab-15,10.5)*G(z-315.4,8.83)*ease_span(ab/13)
     return y
 def skin(x,z):
-    c=mix(lin('ffdabf'),lin('ff7972'),G(abs(x)-39,22.3)*G(z-297,18.3)*.77)
-    c=mix(c,lin('ec7365'),G(x,6.25)*G(z-295.7,5.02)*.75)
-    c=mix(c,lin('c67768'),G(abs(x)-34,20)*G(z-264,10)*.54)
-    c=mix(c,lin('ed887f'),G(x,15)*G(z-318,6)*.59)
-    return c*(1+.115*G(z-308,39))
+    c=mix(lin('ffd4b2'),lin('fb786f'),G(abs(x)-41,20.2)*G(z-297.8,15.9)*.77)
+    c=mix(c,lin('e8756b'),G(x,6.15)*G(z-299.35,6.36)*.50)
+    c=mix(c,lin('fff0cf')*1.63,G(x+2,3.9)*G(z-293.4,4.1)*.47)
+    c=mix(c,lin('b56351'),.35*G(abs(x)-2.74,2.33)*G(z-300.25,2.15))
+    c=mix(c,lin('ff9484'),G(abs(x)-36,22)*G(z-261,9.3)*.22)
+    c=mix(c,lin('e88780'),G(x,15)*G(z-318,7)*.50)
+    c=mix(c,lin('bd6859'),.49*ease_span((z-334+.53*abs(x))/11))
+    c=mix(c,lin('bd7c72'),.42*G(x,7.5)*G(z-329.1,1.68))
+    c=mix(c,lin('d2897a'),.34*G(abs(x)-50,8)*G(z-284,31))
+    return c*(1+.19*G(z-305,68)+.105*G(z-252,18)+.07*G(z-335,9)*G(x,11))
 head=Part(0,"01 • Rosy cheeks / continuous orbit and oral loops")
 zs=[160,164,170,180,192,206,220,231,239,246,250,255,260,265,270,275,280,285,290,293,295,297,299,301,303,306,309,312,315,318,321,324,327,330,333,336,338,340,342,343.6]
 # A paired window in the quad grid is bridged by nested eyelid rings.
-grid={};holes=[(-12,-4,10,18),(4,12,10,18),(-4,4,25,32)]
+grid={};holes=[(-12,-4,10,18),(4,12,10,18),(-4,4,25,33)]
 def skip(j,i,v=False):
     return any(a<j<b and u<i<l for a,b,u,l in holes)
 for i,z in enumerate(zs):
@@ -196,11 +206,13 @@ for i,z in enumerate(zs):
         if j<=20:
             angle=j*pi/40
             x=w*sin(angle)-7*G(z-273,21)*G(abs(j)-4,2.6)*sin(j*pi/8)
+            x-=1.73*G(z-296,12)*G(abs(j)-1.32,1.3)*sin(j*pi/3)
             y=surface(x,z) if abs(j)<20 else mid
             color=skin(x,z)
         else:
             x=w*cos((j-20)*pi/20);y=mid+(back-mid)*sin((j-20)*pi/20);color='f7c8b1'
-        grid[j,i]=head.pt((x,y,z),color,(.51-.085*G(z-295,6)*G(x,9),0,.044))
+        glow=.086+.083*G(z-302,42)+.12*G(z-294,4)*G(x+2.5,4)
+        grid[j,i]=head.pt((x,y,z),color,(.51-.14*G(z-294,6)*G(x,8),0,glow))
 for i in range(len(zs)-1):
     for j in range(-20,40):
         if skip(j+.5,i+.5):continue
@@ -214,87 +226,115 @@ for i in (0,len(zs)-1):
 def loop(window):
     a,b,u,l=window
     return [grid[j,u] for j in range(a,b)]+[grid[b,i] for i in range(u,l)]+[grid[j,l] for j in range(b,a,-1)]+[grid[a,i] for i in range(l,u,-1)]
-def oval(q):
-    a=cos(q);b=sin(q);return a,b*(1-.31*abs(a)**3)
 def socket(x,z):
-    return 599.14+.51*(abs(x)-32)-sqrt(max(1,21**2-((abs(x)-32)*.936)**2-((z-275)*1.02)**2))
+    # A shallow cap under the upper lid turns into a deeper temporal sclera.
+    u=abs(x)-32
+    return 580.15+.347*u+.012*u*u+.016*max(u,0)**2+.0102*(z-275.3)**2
+def closed_lid(x):
+    u=(abs(x)-33)/18
+    return 276.83-.52*u+1.98*(1-u*u)
 def lid(s,a):
-    u,v=oval(a)
-    outer=max(0,u)
-    x=s*(32+18.58*u+1.51*outer**3)
-    z=274.16+(13.6 if v<0 else 12.35)*v-.74*u+2.13*outer**4
-    z+=outer**2*(.56 if v<0 else -.91)*abs(v)
-    return x,socket(x,z)-1.12,z
+    u,v=cos(a),sin(a)
+    x=s*(33.86+17.49*u+.44*max(u,0)**3)
+    z=275.31+.08*u+(14.48 if v<0 else 12.15)*v*(1-.30*abs(u)**3)
+    z-=.69*u*v*v
+    return x,socket(x,z)-1.09,z
 for s,window in zip([-1,1],holes[:2]):
     rings=[loop(window)]
-    for h,t in enumerate([.18,.38,.59,.77,.91,1,1.08]):
+    for t in [.18,.34,.445,.509,.567,.65,.77,.91,1,1.08]:
         ring=[]
         for j,idx in enumerate(rings[0]):
             q=tau*j/32-3*pi/4
             if s<0:q=pi-q
             x,y,z=lid(s,q);p=head.v[idx];x0=p.x/unit;z0=473-p.z/unit
             xx=x+(x0-x)*(1-t);zz=z+(z0-z)*(1-t)
-            yy=mix(surface(xx,zz),y,t**2)-1.5*G(t-.81,.13)
-            if t>.6:yy=min(yy,socket(xx,zz)-.96)
-            if h==6:yy=y+2
+            # Blend the square orbital window into concentric arches, especially
+            # at the outer third where a linear bridge leaves a sharp corner.
+            arch=max(0,-sin(q))
+            fold=ease_span(t/.49)*ease_span((1-t)/.42)*arch
+            zz=mix(zz,z-(1-t)*9.52*arch,fold)
+            xx=mix(xx,x+s*cos(q)*(1-t)*4.25,fold*.86)
+            yy=mix(surface(xx,zz),y,t**1.5)-1.04*G(t-.81,.145)
+            if t>1:
+                xx=x-s*cos(q)*.18;zz=z-.18*sin(q);yy=y+2.2
             lower=sin(q)>0
-            c=mix(skin(xx,zz),lin('c5786d'),t**6*(.35 if lower else .76))
+            c=mix(skin(xx,zz),lin('a45655'),t**5*(.57 if lower else .67))
             if lower:
                 # A lifted roll above a narrow, feathered warm shadow.
                 mask=sin(q)**1.15
                 yy-=.39*mask*G(t-.56,.23)
                 c=mix(c,lin('ffe0ce'),.29*G(t-.57,.23)*mask)
-                c=mix(c,lin('c66e72'),.39*G(t-.29,.21)*mask)
-            k=head.pt((xx,yy,zz),c);ring.append(k)
-            if h<6:
-                shut=277-1.5*cos(q)+1.45*sin(q)**2
-                newz=mix(zz,shut,t**1.3)
-                head.keys.setdefault('Blink',{})[k]=vec((xx,min(yy,socket(xx,newz)-1.38),newz))
-            else:head.keys['Blink'][k]=vec((xx,yy,shut))
+                c=mix(c,lin('dc9189'),.23*G(t-.33,.21)*mask)
+            else:
+                # Sculpt the crease in the lid itself so neither the profile
+                # nor a half-blink can expose a detached strip of geometry.
+                crease=G(t-.509,.046)*arch**3
+                yy+=.72*crease-.44*G(t-.662,.115)*arch
+                c=mix(c,lin('783b32'),.93*crease)
+                c=mix(c,lin('ffe6c3'),.19*G(t-.698,.122)*arch)
+            k=head.pt((xx,yy,zz),c,(.51,0,.15));ring.append(k)
+            newz=mix(zz,closed_lid(xx)+.046*sin(q),min(t,1)**1.32)
+            shut_depth=socket(xx,newz)+(1.2 if t>1 else -1.49)
+            newy=mix(surface(xx,newz),shut_depth,min(t,1)**1.55)
+            head.keys.setdefault('Blink',{})[k]=vec((xx,newy,newz))
         rings.append(ring)
     head.strip(rings)
     for j,k in enumerate(rings[-1]):head.seams.append((k,rings[-1][j-1]))
 
-# The neutral contact line retains its original width. Only the smile
-# opens outward, including the tongue, incisors and the cavity behind it.
-smile_gain=1.064*1.065
-smile_width=1.025*smile_gain
+# A 32-point oral opening leaves enough room for the lower lip at full smile.
+# The contact curve sinks into the cheeks at the corners in the neutral pose.
+smile_width=13.87
 rings=[loop(holes[-1])]
 for h,t in enumerate([.18,.39,.62,.82,.94,1,1.04,1.12,1.21,1.35]):
     ring=[]
     for j,idx in enumerate(rings[0]):
-        q=tau*(j-4)/30-pi/2;u=cos(q);v=sin(q)
-        x=13.63*smile_width*u*(1-.076*max(0,v)**1.7)
-        z=312.82-.17*u*u-.16*u**4
-        z+=1.86*v+.16*G(u,.25) if v<0 else 14.96*v**1.35
+        q=tau*(j-4)/32-pi/2;u=cos(q);v=sin(q)
+        x=smile_width*u*(1-.068*max(0,v)**1.7)
+        z=313.67-.21*u*u
+        z+=2.05*v+.19*G(u,.25) if v<0 else 12.59*v**1.35
         x0=head.v[idx].x/unit;z0=473-head.v[idx].z/unit
         xx=mix(x0,x,t);zz=mix(z0,z,t)
         yy=surface(xx,zz)-(.72+.33*G(xx,3.3)*G(zz-313,1.7))*G(t-.81,.23)
-        c=mix(skin(xx,zz),lin('c9635e'),.63*G(t-.95,.23))
+        c=mix(skin(xx,zz),lin('863c40'),.88*G(t-.96,.218))
+        if v>0:c=mix(c,lin('d17770'),.52*v*G(t-.71,.22))
         if h>=6:
-            xx=x*[.99,1.04,1.08,.89][h-6];yy=[556.15,560.23,566,569][h-6]+u*u*1.9
+            xx=x*[.99,1.04,1.08,.89][h-6]
+            # The inner wall follows the depth of the lips even at the corners.
+            yy=surface(x,z)+[1.69,5.15,8.73,12.56][h-6]
             zz=z+(h-6)*.42*v
-            c=mix(lin(['e0877d','be706b','9e5350','894943'][h-6]),lin('ffb1a1'),.57*max(0,v))
-        jx=head.pt((xx,yy,zz),c,(.46 if t>.55 else .54,0,.338+.18*v if h>=6 else .095))
+            c=mix(lin(['743d41','7d464e','864f53','7f454c'][h-6]),lin('dd8785'),.61*max(0,v))
+        jx=head.pt((xx,yy,zz),c,(.46 if t>.55 else .54,0,.34+.16*v if h>=6 else .16))
         # Keep the cavity open for the atlas, then make lip contact the basis.
         tight=min(t,1)
-        nx=xx*(1-.29*tight*tight)/(1+(smile_gain-1)*tight)
-        if v>0:nx/=1-.076*v**1.7*tight
-        ny=553.1+.029*nx*nx+1.27*G(t-1,.105)+max(0,h-5)*2.55
-        ny+=.22*max(v,0)*G(nx,8)-1.12*G(t-.75,.18)*G(nx,9)*max(v,0)
-        nz=315.24-2.1*u*u+v*(.26+max(0,h-5)*.46)
-        head.keys.setdefault('Lip contact',{})[jx]=vec((nx,mix(yy,ny,tight**.88),mix(zz,nz,tight**1.55)))
+        nx=mix(xx,10.36*u,tight**1.38)
+        ny=554.51+.092*nx*nx+1.87*G(t-1,.11)+max(0,h-5)*2.75
+        ny+=max(v,0)*(2.31-1.08*G(t-.74,.17))
+        nz=317.41-2.03*u*u+v*(.045+max(0,h-5)*.48)
+        head.keys.setdefault('Lip contact',{})[jx]=vec((nx,mix(yy,ny,tight**1.65),mix(zz,nz,tight**1.55)))
         ring.append(jx)
     rings.append(ring)
 head.strip(rings)
 for j,k in enumerate(rings[6]):head.seams.append((k,rings[6][j-1]))
-for j in range(14):head.fs.append(tuple(rings[-1][a] for a in [j,j+1,-j-2,-j-1]))
-orb(0,'Tongue',(0,565.8,325.15),(11.56*smile_width,3.3,6.33),'f6a29a',16,6,(.46,0,.43))
-orb(0,'Upper incisors',(0,561,310.46),(11.62*smile_width,2.8,2.11),'ffebd8',16,6,(.47,0,.12))
+for j in range(15):head.fs.append(tuple(rings[-1][a] for a in [j,j+1,-j-2,-j-1]))
+# Separate dental and tongue surfaces follow the arch of the mouth. Retract
+# their visible portions into the shallow, closed oral cavity at rest.
+tongue=orb(0,'Tongue',(0,568.3,321.99),(10.65,2.18,4.63),
+    lambda a,b,c:mix(lin('a25057'),lin('ec928c'),.78+.7*c-.38*a*a),24,10,(.46,0,.43))
+incisors=orb(0,'Upper incisors',(0,561.4,311.79),(9.75,1.15,1.22),'ffd5bc',20,8,(.47,0,.09))
+for part,rx,cy,cz in [(tongue,10.65,568.3,321.99),(incisors,9.75,561.4,311.79)]:
+    contact=part.keys['Lip contact']={}
+    lower=part==tongue
+    for i,v in enumerate(part.v):
+        u=v.x/unit/rx;dy=v.y/unit+632-cy;dz=473-v.z/unit-cz
+        v.y+=unit*(2.72 if lower else 4.71)*u*u
+        v.z+=unit*(1.49 if lower else -.52)*u*u
+        ny=(565.15 if lower else 563.1)+.28*dy+2.42*u*u
+        nz=(318.48 if lower else 316.72)+(.065 if lower else .18)*dz-.7*u*u
+        contact[i]=vec((u*5.6,ny,nz))
 def flowing(controls,t):
     # A uniform cubic spline rounds sharp turns while clamping the root and tip.
     f=max(0,min(1,t))*(len(controls)-1)
-    j=int(f);u=f-j
+    j=min(int(f),len(controls)-2);u=f-j
     a,b,c,d=[np.asarray(controls[min(len(controls)-1,max(0,j+i))],float) for i in (-1,0,1,2)]
     if j==0:a=2*b-c
     if j>=len(controls)-2:d=2*c-b
@@ -335,127 +375,168 @@ def stroke(k,name,controls,c,n=6,l=12,finish=None,axis=(0,1,0),editable=False,ha
     part.strip(rings);return part
 def wire(k,name,coords,r,c,n=5,l=10,finish=None,axis=(0,1,0)):
     return stroke(k,name,[(*p,r,r) for p in coords],c,n,l,finish,axis)
-iris_x,iris_z=31.81,274.65
-iris_rx,iris_rz=11.14*1.04*1.05,13.02*1.04*1.05
+iris_x,iris_z=31.96,275.21
+iris_rx,iris_rz=11.38,13.52
 def cornea(x,z):
     r2=((abs(x)-iris_x)/iris_rx)**2+((z-iris_z)/iris_rz)**2
-    return socket(x,z)-.47-.58*(1-r2)
+    return socket(x,z)-.53-.56*(1-r2)
+
+def cap_eye(part,rim):
+    # A tiny radial opening still shows up as a pinhole on a full-size
+    # portrait. Bridge the two halves of the innermost ring with quads.
+    for j in range(len(rim)//2-1):
+        part.fs.append((rim[j],rim[j+1],rim[-j-2],rim[-j-1]))
+    part.seams.extend(zip(rim,rim[1:]+rim[:1]))
 
 for s in [-1,1]:
-    # Curved sclera, a separate annular iris with limbal ring, pupil and two glints
+    # Curved sclera, a separate annular iris with limbal ring, pupil and glints.
     q=Part(1,'Sclera');rings=[]
-    for r in [.012,.45,.83,1.06,1.19]:
+    for r in [.012,.34,.61,.82,.96,1.06,1.15]:
         ring=[]
         for j in range(32):
             a=tau*j/32;x,y,z=lid(s,a);x=s*32+(x-s*32)*r;z=275+(z-275)*r
-            ring.append(q.pt((x,socket(x,z)+max(0,r-1)*9,z),mix(lin('fff4e4'),lin('cc9286'),.4*r**2+.3*max(0,-sin(a))),(.47,0,.25)))
+            ring.append(q.pt((x,socket(x,z)+max(0,r-1)*10,z),mix(lin('fffaf4'),lin('a4928f'),.41*r**2+.48*max(0,-sin(a))),(.4,0,.29)))
         rings.append(ring)
     q.strip(rings,rev=s<0)
+    cap_eye(q,rings[0])
     # Iris and catchlights conform to the same corneal cap. Keep the pupil
     # boundary sharp and let the upper lashes shade the top third of the iris.
     q=Part(1,'Iris • Peridot');rings=[]
-    for r in [.005,.288,.373,.435,.603,.746,.865,.93,.995]:
+    for r in [.056,.21,.305,.375,.422,.491,.575,.69,.797,.88,.94,.998]:
         ring=[]
-        for j in range(28):
-            a=tau*j/28;u=r*cos(a);v=r*sin(a)
+        for j in range(48):
+            a=tau*j/48;u=r*cos(a);v=r*sin(a)
             # Keep the pupil slightly taller than wide.
-            v*=1+.067*G(r-.385,.145)
+            v*=1-.028*G(r-.385,.145)
             x=iris_x*s+iris_rx*u;z=iris_z+iris_rz*v
-            c=mix(lin('20342b'),lin('65805b'),(v+.4)*1.71)
-            c=mix(c,lin('a9ba82'),(v-.035)*1.97)
-            c=mix(c,lin('e7d99f'),(v-.48)*2.48)
-            if .45<r<.92:
-                c*=1+.265*sin(11*a+.6*r)+.135*sin(23*a+2*r)
-                c+=lin('f2d67b')*(.24*G(r-.7,.12)*G(v-.57,.25))
-            if r>.91:c=mix(c,lin('222f1a'),.74 if r<.95 else .96)
-            if r<.41:c=mix(lin('22302c'),lin('4e6852'),max(0,v+.085))
-            c*=1-.12*ease_span((-v-.14)/.38)
-            ring.append(q.pt((x,cornea(x,z),z),c,(.18,0,.269+.067*max(0,v))))
+            c=mix(lin('272531'),lin('375448'),(v+.52)*1.84)
+            c=mix(c,lin('94b264'),(v+.05)*1.82)
+            c=mix(c,lin('f5dda3'),(v-.33)*2.76)
+            if .4<r<.92:
+                c*=1+.171*sin(11*a+.6*r)+.132*sin(19*a+2*r)
+                c+=lin('e9c477')*(.16*G(r-.53,.092)*G(v-.39,.3))
+            if r>.88:c=mix(c,lin('223532'),.24 if r<.91 else .93)
+            if r<.39:c=mix(lin('292638'),lin('56604e'),(v+.36)*1.37)
+            # Sky reflected in the upper cornea, warmer bounced light below.
+            c+=lin('9fc0d9')*.103*G(r-.63,.19)*G(v+.54,.23)
+            ring.append(q.pt((x,cornea(x,z),z),c,(.18,0,.33+.108*max(0,v))))
         rings.append(ring)
     q.strip(rings)
-    for dx,dz,r,steps,rows in [(-3.65,-4.33,2.08,14,8),(-.96,-5.31,.61,8,5),(3.61,4.87,.84,8,5)]:
+    cap_eye(q,rings[0])
+    for dx,dz,r,steps,rows in [(-4.12,-6.39,2.07,14,8),(-1.13,-6.85,.83,8,5),
+                              (3.98,-.59,.67,8,5),(-5.82,3.27,.59,8,5)]:
         x=s*iris_x+dx;z=iris_z+dz
         def glint(nx,ny,nz):
             return mix(lin('9fb5a7'),lin('fffdf3'),min(1,-1.6*ny))
-        light=orb(1,'Corneal light',(x,0,z),(r,.61,r*1.04),glint,steps,rows,(.19,0,.86))
+        light=orb(1,'Corneal light',(x,0,z),(r,.44,r*.91),glint,steps,rows,(.19,0,1.25 if dz<-1 else .26))
         for point in light.v:
+            point.x+=.36*(point.z-(473-z)*unit)
             point.y+=unit*cornea(point.x/unit,473-point.z/unit)
-    for h in [0,1,2]:
+    # Stroke the edge in the lid's tangent plane, then wrap the whole cross
+    # section onto the same cap as the sclera. Keep lashes attached on blink.
+    for h in [0,1]:
         controls=[]
-        for j in range(11):
-            t=j/10;q=pi+pi*t if h!=1 else pi-pi*t
+        for j in range(17):
+            t=j/16;q=pi+pi*t if h!=1 else pi-pi*t
             x,y,z=lid(s,q)
-            if h==2:z-=4.55*sin(pi*t);y=surface(x,z)+.73
-            r=(.31+1.81*sin(pi*t*.86)**1.12+.78*t if not h else .055+.21*t if h==1 else .33*sin(pi*t))
-            if h==0:y=min(y-.21,surface(x,z)-.6)
-            controls.append((x,y-(1.72 if h!=2 else 1.35),z,r,r*.79))
-        p=stroke(0,['Chestnut lashes','Waterline','Eyelid crease'][h],controls,['462c28','edb99d','c78e7c'][h],6,24)
-        p.keys['Blink']={j:vec((v.x/unit,socket(v.x/unit,277)-2.9,277-1.5*(abs(v.x/unit)-32)/16+1.6*(1-((abs(v.x/unit)-32)/16)**2)+.64*sin(j%6*pi/3))) for j,v in enumerate(p.v)}
-    # Bring the fan out from under the temple. The upper tips curl upward
-    # and the last tip tapers out of the lower corner.
-    for angle,length,rise,radius in [(1.622,3.81,-2.3,.51),(1.717,5.24,-2.17,.72),
-                                     (1.808,5.96,-1.52,1.0),(1.922,6.92,.18,1.14)]:
+            r=.065+2.05*sin(pi*t*.87)**1.41+.76*t if not h else .04+.31*t**1.8
+            if not h:r*=1-.87*ease_span((t-.936)/.064)
+            controls.append((x,632,z,r,r*.72))
+        p=stroke(0,['Chestnut lashes','Waterline'][h],controls,
+                 ['301d1c','ab6559'][h],8,32,(.68,0,.04))
+        p.keys['Blink']={}
+        for j,pt in enumerate(p.v):
+            x=pt.x/unit;z=473-pt.z/unit
+            t=(j//8)/32;dy=pt.y/unit
+            limit=socket(x,z)-1.88
+            if not h:limit-=2.74*sin(pi*t)**1.35
+            pt.y=unit*(limit-632+dy)
+            shut=closed_lid(x)
+            p.keys['Blink'][j]=vec((x,socket(x,shut)-2.1+.62*dy,shut+(.95 if not h else .26)*sin(j%8*pi/4)))
+    for angle,length,rise,radius in [(1.588,5.12,-1.09,.83),(1.688,5.69,-1.39,.94),
+                                     (1.757,6.63,-1.45,1.22),(1.824,5.48,-.74,1.14),
+                                     (1.951,5.76,1.26,1.65)]:
         x,y,z=lid(s,pi*angle)
-        root=min(y-2.55,surface(x,z)-2.8)
+        root=y-.61-2.74*abs(sin(pi*angle))**1.35
+        z-=1.12*abs(sin(pi*angle))
         ctrl=[]
         for t,r in [(0,1),(.34,.78),(.73,.31),(1,.012)]:
-            ctrl.append((x+s*t*length,root-t*2.14-1.1*sin(pi*t),z+rise*t+.76*sin(pi*t)-.83*t**3,radius*r,radius*r*.8))
-        lash=stroke(0,'Silk lash',ctrl,'573632',7,8)
-        lash.keys['Blink']={j:vec((v.x/unit,socket(x,277)-4.2+(j//7)*.21,
-                         277-1.5*(abs(x)-32)/16+.52*(473-v.z/unit-z))) for j,v in enumerate(lash.v)}
-    stroke(0,'Soft brow',[(s*x,surface(x,z)-.85,z,r,.62*r) for x,z,r in [(13.4,247.3,.10),(21.7,244.2,1.10),(32,243,1.24),(42,244.3,.88),(49.2,248,.06)]],'886d62',6,12)
-    wire(0,'Nostril',[(s*x,surface(x,z)+.02,z) for x,z in [(2.7,298.24),(4.1,298.16),(5.5,297.85)]],.28,'d28775',4,4)
+            curl=1.84+11.65*G(angle-1.69,.125)-6.23*ease_span((angle-1.84)/.1)
+            ctrl.append((x+s*t*length,root-t*curl-.73*sin(pi*t),z+rise*t+.93*sin(pi*t)-.52*t**3,radius*r,radius*r*.8))
+        lash=stroke(0,'Silk lash',ctrl,'301d1e',7,8,(.68,0,.04))
+        lash.keys['Blink']={j:vec((v.x/unit,socket(x,closed_lid(x))-2.26+(v.y/unit+632-root),
+                         closed_lid(x)+.52*(473-v.z/unit-z))) for j,v in enumerate(lash.v)}
+    # A short, finer fan at the lower outer corner follows the waterline.
+    for angle,length in [(.268,1.87),(.32,1.67),(.38,1.1)]:
+        x,y,z=lid(s,pi*angle)
+        ctrl=[(x+s*t*length,y-1.05-1.21*t,z+1.27*t,r,r*.77)
+              for t,r in [(0,.27),(.52,.17),(1,.03)]]
+        lash=stroke(0,'Lower lash',ctrl,'986054',6,5,(.66,0,.06))
+        lash.keys['Blink']={j:vec((v.x/unit,socket(x,closed_lid(x))-2.3+(v.y/unit+632-y),
+                         closed_lid(x)+.39*(473-v.z/unit-z))) for j,v in enumerate(lash.v)}
+    stroke(0,'Soft brow',[(s*x,surface(x,z)-.71,z,r,.62*r) for x,z,r in [(13.4,246.6,.10),(21.7,244.1,1.26),(32,243,1.44),(42,244.2,1.1),(49.2,248,.06)]],'886f63',8,18)
+    stroke(0,'Nostril',[(s*x,surface(x,z)+.91,z,r,r) for x,z,r in [
+        (1.6,300.24,.04),(2.6,300.09,.39),(3.65,299.7,.29),(4.1,299.39,.03)]],'c58677',6,7)
     # Rolled helix, warm concha, antihelix
     ear=Part(0,'Bell ear');rings=[]
     def ear_depth(x,z):
-        return 641+.855*(x-60)+2.05*G(x-83,15)+2.45*G(x-107,29)-3*G(z-285,10)
+        return 642.1+.837*(x-60)+2.15*G(x-83,15)+2.45*G(x-107,29)-2.24*G(z-285,10)
     # Full earlobe, rounded scapha and an almost horizontal upper rim.
-    contours=[(54,266),(65,263),(78,262),(93,262),(107,263),(116,265),
-              (109,270),(98,277),(86,286),(74,294),(60,298),(53,287)]
-    for h,(r,offset,col) in enumerate([(0.01,6,'f2b399'),(.57,4,'f5bea4'),(.94,2,'f8b699'),(1,0,'ffcfb2'),(.97,-3,'ffddc6'),(.84,-5,'ffe0ca'),(.72,-4,'f8b092'),(.71,-.75,'ad564d'),(.42,1.5,'ec9e7f'),(.008,2.5,'aa594e')]):
+    contours=[(54,265),(65,262),(78,261),(93,262),(107,263),(116,265),
+              (109,271),(98,278),(86,287),(74,296),(61,299),(54,287)]
+    for h,(r,offset,col) in enumerate([(0.01,8,'df9b85'),(.57,6.5,'f5bea4'),(.94,2,'f8b699'),
+          (1,0,'ffceb0'),(.97,-3,'ffddc6'),(.845,-5.1,'ffd9bb'),(.75,-4.5,'f1a98d'),
+          (.70,-1.65,'a35347'),(.55,.05,'ca7562'),(.34,1.1,'edab91'),(.008,1.8,'c88169')]):
         ring=[]
         for j in range(40):
             x,z=interp([contours[-1],*contours,*contours[:2]],(1+j*len(contours)/40)/(len(contours)+2))
             x=79+r*(x-79);z=279+r*(z-279)
             z-=3.45*G(z-263,12)
             z-=2.24*G(z-264,15)*G(x-69,13)+1.97*G(x-110,24)
-            z+=3.1*G(z-296,25)*G(x-71,21)+2.68+3.7*G(z-261,20)*G(x-68,23)
+            z+=2.2*G(z-296,25)*G(x-71,21)+3.45+3.4*G(z-261,20)*G(x-68,23)
             x+=14.65*max(0,(x-75)/41)**1.22
-            ring.append(ear.pt((s*x,ear_depth(x,z)+offset*(1.09+.395*G(x-67,18)),z),mix(lin(col),lin('ff8576'),.57*max(0,x-77)/39),(.505,0,.074+.216*G(x-111,23))))
+            depth=ear_depth(x,z)+offset*(1.09+.395*G(x-67,18))
+            c=mix(lin(col),lin('fa9883'),.34*max(0,x-77)/39)
+            if h>=6:
+                hollow=G(x-70,11)*G(z-285,11)
+                ridge=G(z-274-.49*(x-68),3.9)*G(x-76,14)
+                depth+=2.61*hollow-4.81*ridge
+                c=mix(c,lin('a24f44'),.83*hollow)
+                c=mix(c,lin('fdc2ad'),.77*ridge)
+            ring.append(ear.pt((s*x,depth,z),c,(.505,0,.089+.086*G(x-111,23))))
         rings.append(ring)
     ear.strip(rings,rev=s>0)
     for i,v in enumerate(rings[3]):ear.seams.append((v,rings[3][i-1]))
-    stroke(0,'Antihelix',[(s*x,ear_depth(x,z)-1.0,z,r,r) for x,z,r in [(60,293,.34),(68,287,.74),(76,282,.6),(85,278,.06)]],'ffb9a0',6,8)
+    stroke(0,'Tragus',[(s*x,ear_depth(x,z)-1.4,z,r,r*1.2)
+           for x,z,r in [(59,276,.09),(63,281,2.51),(65,285,1.9),(61,289,.14)]],'e99884',8,10)
 
-# Leave a fine warm contact shadow at rest. In the open expression it
-# travels inside the cavity, hidden behind the tongue and upper lip.
-lip_line=stroke(0,'Vermilion contact',
-                [(x,565,315,.58,.61) for x in (-10,-7,-3,0,3,7,10)],
-                '75423d',6,22,finish=(.63,0,.035))
-for i,v in enumerate(lip_line.v):
-    x=v.x/unit
-    t=x/10
-    lip_line.keys.setdefault('Lip contact',{})[i]=vec((
-        x,553.93+.005*x*x+(v.y/unit+67),315.24-2.04*t*t+(473-v.z/unit-315)*(1-t*t)))
 # The jaw, inner lip loops and both expression targets share a single lift.
 # Compress progressively below the nose without shrinking the skull.
 def raise_chin(v):
     height=max(0,473-v.z/unit-298)
     x,y=abs(v.x/unit),632+v.y/unit
-    # Smoothly narrow the lateral jaw, leaving the commissures untouched.
+    # Retain cheek volume to the turn of the jaw; taper into a small round chin.
     side=ease_span((x-16)/17)
-    v.x*=(1-.025*G(height-22,12.5)*side)*(1-.05*G(height-21.5,12.8)*side)
-    # Leave a rounded pad under the centre of the chin, with no corner at the jaw.
-    v.x*=1+.045*G(height-38,5.8)*G(x-18,13)
+    v.x*=1+.075*G(height-29,7)*side-.082*G(height-40,4.8)*G(x-17,11)
+    v.x*=1-.061*G(473-v.z/unit-304,11.1)*ease_span((x-35)/16)
     v.z+=unit*1.06*G(473-v.z/unit-302,13.5)*G(x-45,16)*G(y-581,27)
-    v.y+=unit*1.29*G(height-24.25,4.57)*G(x,13.4)*G(y-561,10)
-    v.z+=unit*(1.58*(height/45.6)**1.43+1.04*ease_span((height-27)/18.6)-.53*ease_span((height-32)/13.6))
-for part in B[0][:3]+[lip_line]:
+    v.y+=unit*(1.75*G(height-25,5.55)+.91*G(height-34,6))*G(x,13.4)*G(y-561,10)
+    v.z+=unit*(.65*(height/45.6)**1.43+.52*G(height-31,7.8)*side)
+for part in B[0][:3]:
     for point in part.v:raise_chin(point)
     for coords in part.keys.values():
         for point in coords.values():raise_chin(point)
 for part in B[1]:
-    part.keys['Blink']={i:v+V((0,12*unit,0)) for i,v in enumerate(part.v)}
+    part.keys['Blink']={i:v+V((0,3.2*unit,0)) for i,v in enumerate(part.v)}
+    if part.name=='Sclera':continue
+    # The oblique portrait looks slightly past the camera. Slide the iris
+    # and its glints along the curved sclera, with a little convergence.
+    glance=part.keys['Side glance']={}
+    for i,v in enumerate(part.v):
+        x,z=v.x/unit,473-v.z/unit
+        dx=-2.34-(.93 if x>0 else -.93)
+        dy=socket(x+dx,z-.43)-socket(x,z)
+        glance[i]=v+unit*V((dx,dy,.43))
 
 nose_id=grid[0,20]
 
@@ -488,16 +569,7 @@ def lock(points,s=1,n=10,l=19,label="Moon silk",axis=(0,-1,0)):
     # Sample the section and the longitudinal spline separately. Preserve
     # the hollow underside even where a strand turns toward the camera.
     n=max(8,n+3)
-    l=round(l*(1.85 if label in ('Ear wisp','Temple','Ahoge','Cheek','Side locks') else 1.5))
-    if label in ('Parted fringe','Soft fringe','Moon silk') and points[-1][2]<270:
-        fan=[]
-        for x,y,z,r,d in points:
-            end=ease_span((z-199)/55)
-            side=1 if points[-1][0]>0 else -1
-            turn=side*(6.7*end**2-3.25*sin(pi*end))
-            drop=side*1.3*end if abs(x)<32 else -2.15*end
-            fan.append((x+turn,y-.35,z+drop+2.1*end,r*(.836-.235*end),d*(.448-.196*end)))
-        points=fan
+    l=round(l*(1.85 if label in ('Ahoge',) else 1.5))
     return stroke(2,label,[(x*s,y,z,r,d) for x,y,z,r,d in points],satin,n,l,editable=True,axis=axis,hair=not braid)
 # A continuous underlayer runs from the parting down past the occiput.
 # Angle around the skull changes along each ribbon, so the ends interleave.
@@ -521,7 +593,7 @@ for i in range(21):
     ring=[]
     for j in range(cap.steps):
         a=tau*j/cap.steps+pi
-        stop=1.28+.58*(1-cos(a))+.31*max(0,-cos(a))
+        stop=1.28+.58*(1-cos(a))+.31*max(0,-cos(a))-.23*G(cos(a),.32)
         t=.005+stop*i/20
         p=dome(a,t)-(1.7-5.25*G(t,.32))*skin_normal(a,t)
         # Recess the lining just beneath the seam, especially at the temples.
@@ -589,6 +661,7 @@ for s in (-1,1):
             (40,88,1.73,14,6.8),(64,105,1.88,16,7.9),
             (85,116,2.05,16,7.3),(104,132,2.34,13,8.7),
             (126,151,2.51,15,6.3),(149,164,2.76,13,7.8)]):
+        if j<2:continue
         guide_points=[]
         for i in range(10):
             t=i/9
@@ -598,7 +671,7 @@ for s in (-1,1):
             weight=sin(t*pi)**.75
             p=dome(phi,a)+normal*(1.4+(rise-2.4)*weight-4*t**7-2.2*G(j-4.4,1.32))
             p.z+=1.9*sin(5*t+j*.9)
-            if j<3:p.y+=5.3*G(p.z-254,15)
+            if j==2:p.y+=5.3*G(p.z-254,15)
             guide_points.append((*p,.06+1.18*breadth*weight,.06+4.3*weight))
         axis=(s*sin(radians(start+22)),-cos(radians(start+22)),-.27)
         lock(guide_points,1,9,23,'Crown sweep',axis)
@@ -635,35 +708,10 @@ for s in [-1,1]:
             breadth=r*(1+.10*sin(3*j+5*t)+.09*wave)*(1.05,1.02,1.12,.97,1.03)[j]
             knots.append((*p,breadth,max(.025,breadth*.78)))
         lock(knots,1,7 if j<3 else 8,14,'Long wave',(s*sin(a),cos(a),.05))
-    lock([(52,609,237,4,4),(61,605,273,6,5),(60,611,304,3.36,2.6),
-          (58,604,324,2.85,2.1),(53,607,341,1.57,1.4),(51,611,355,1.11,.87),
-          (50,606,363,.88,.81),(43,594,377,.02,.02)],s,6,16,'Ear wisp')
-    lock([(28,562,173,12,11),(50,565,209,15,12),(66,587,252,12,10),(63,591,290,12,8),(54,593,318,10,7),(43,588,340,.06,.07)],s,8,18,'Temple',(.85*s,-1,0))
-    lock([(55,565,213,4,4),(59,568,253,7,6),(58,573,285,5,4),(43,568,301,.1,.1)],s,6,12,'Cheek')
     # The fine strands follow the shoulder instead of branching out at the ears.
     lock([(66,674,273,1,1),(92,681,302,2.12,1.87),
           (106,692,327,2.49,1.78),(117,714,356,2.66,1.84),
           (116,730,387,1.83,1.42),(103,739,417,.09,.08)],s,5,15,'Loose silk')
-    lock([(5,590,155,4,5),(27,565,175,15,11),(39,553,192,14,11),(52,549,217,14,8),(67,563,239,8,5),(78,588,247,.06,.08)],s,8,17,'Parted fringe',(.73*s,-1,0))
-    lock([(2,585,155,3,4),(18,552,177,14,10),(33,544,209,13,8),(40,547,230,5,3.9),(50,562,249+2*s,.04,.04)],s,8,16,'Soft fringe')
-lock([(-3,583,155,5,4),(-15,550,181,13,8),(-20,544,213,13,7),(-26,546,232,7,4),(-36,553,248,.04,.04)])
-lock([(-2,591,155,5,4),(-6,555,166,11,8),(-9,543,186,15,10),(-8,540,216,16,7),(-3,540,238,11.5,5.5),(3,541,249,7.2,4),(10,545,259,.08,.04)],l=19)
-lock([(0,589,155,4,4),(7,554,170,9,8),(13,543,187,11,9),(16,536,211,11,7),(18,540,231,6.6,3.5),(29,550,245,.09,.09)])
-lock([(-1,585,155,1,1),(-8,549,184,1,1),(-11,539,198,1,.8),(-6,537,232,.85,.6),(10,546,260,.1,.06)],n=5,l=16)
-# Separate the two edge flicks from the centre part, leaving the brow visible.
-for s in (-1,1):
-    lock([(5,581,162,1.6,1.1),(15,549,183,3.6,1.6),(23,537,209,3.25,1.36),
-          (28,535,227,2.7,1.35),(39,544,239+2*s,1.46,.65),
-          (52,553,243+4*s,.035,.025)],s,n=6,l=20,label='Soft fringe')
-    lock([(7,584,161,1.2,1),(17,546,180,1.84,.8),(24,535,204,1.7,.83),
-          (23,535,222,1.29,.63),(21,537,237,.57,.42),
-          (23,541,248+3*s,.03,.02)],s,n=5,l=18,label='Soft fringe')
-# Split the two broadest tips at different heights and curl the tips
-# toward the temples. The underlying cards supply the finer filaments.
-lock([(-2,587,157,1.1,1.2),(-13,549,183,4.7,2.3),(-16,540,213,4.6,1.8),
-      (-13,536,230,2.8,1.2),(-6,538,245,1.6,.7),(5,544,253,.06,.03)],n=6,l=21)
-lock([(1,585,158,2,1),(7,549,180,3.5,1.5),(10,535,207,3.8,1.48),
-      (8,535,222,2.6,.94),(6,537,237,1.3,.55),(11,544,246,.05,.04)],n=6,l=20)
 lock([(0,605,159,3,3),(-8,580,143,3.1,3.1),(-4,585,132,3.2,3.25),(5,598,128,2.57,2.6),(15,611,131,1.6,1.67),(20,619,136,.07,.1)],n=6,l=23,label='Ahoge')
 lock([(-21,599,167,1,1),(-51,583,182,2.4,2),(-81,600,188,1.58,1.3),(-91,617,178,.09,.09)],n=6)
 lock([(-58,627,282,4,4),(-64,607,324,7,5),(-62,610,342,6.7,5),
@@ -683,7 +731,8 @@ for j in range(3):
         x=60-t+5.5*sin(pi*t)**1.24+9.99*cos(a)*w*(1-.70*cinch)
         x+=3.14*G(z-326,19)-1.75*lead-1.73*G(z-374,28)
         y=664-90*t+4.1*sin(2*pi*t)+12.1*sin(pi*t)**2+7.45*sin(2*a)*w*(1-.72*cinch)
-        y+=6.8*G(z-317,20)-9.4*G(z-368,21)-5.6*G(z-357,11)+7.9*lead
+        y+=12.8*G(z-294,17)+6.8*G(z-317,20)-9.4*G(z-368,21)-5.6*G(z-357,11)+7.9*lead
+        x-=4.7*G(z-293,13)
         z+=G(z-329,20)-1.25*cinch
         controls.append((x,y,z,(9.12+.57*sin(a))*w*(1-.45*cinch),6.1*w*(1-.37*cinch)))
     lock(controls,n=7,l=39,label='Three strand plait')
@@ -692,8 +741,6 @@ braid_ends.append(lock([(60,565,415,4,3),(60,561,427,10,7),(57,560,445,8.1,6.7),
 braid_ends.append(lock([(60,566,417,4,3),(53,561,435,5,3),(54,561,449,4,3),(59,564,459,.01,.01)],n=6,l=13))
 
 for s in (1,-1):
-    lock([(3,598,156,5,5),(36,558,175,19,14),(60,560,209,19,13),(74,580,236,13,10),(81,623,258,.2,.1)],s,9,16,'Over ear',(s,-.72,0))
-    lock([(3,607,156,4,3),(48,589,175,10,8),(68,588,212,9,6),(75,604,239,7,6),(79,632,260,5,3),(70,671,263,.01,.02)],s,7,16,'Feathering',(s,-.4,0))
     # Silver underlocks frame the neck without pulling the overlying curls flat.
     for inner in (0,1):
         locks=lock([(58,659,274,6,4),(64,647,310,14,7),
@@ -715,27 +762,6 @@ for s in (1,-1):
           (104,709,428,8,5),(89,716,455,4,3),(76,719,466,.08,.1)],s,8,17,'Nape curl',(s,.16,0))
     lock([(55,651,269,4,3),(69,645,303,10,7),(75,632,327,10,7),
           (74,646,345,10,7),(87,659,358,7,5),(93,674,389,.06,.06)],s,7,13,'Nape curl',(s,.37,0))
-    for j in range(2):
-        lock([(s*(j+2),600,157,1,1),(s*(24+8*j),552+8*j,180,1,1),(s*(38+9*j),547+11*j,215,1.25,1),(s*(44+10*j),557+9*j,247,.05,.08)],1,5,11,'Filament')
-
-for s in [-1,1]:
-    lock([(48,586,213,6,3),(69,601,250,11,7),(69,609,273,14,8),(67,607,302,11,6),(46,590,338,.04,.04)],s,7,17,'Side locks',(s,-.04,0))
-    # Bridge the crown into the brow, with two fine overlapping sweeps at
-    # the hairline. Neither lock hangs freely in front of the eye.
-    lock([(3,592,154,2,1),(26,558,167,8,5),(45,547,191,10,6),
-          (57,551,219,8,4),(71,571,242,4,3),(78,612,254,.04,.03)],
-         s,9,21,'Crown sweep',(.8*s,-1,0))
-    lock([(8,592,154,1,1),(33,565,171,3,2),(47,548,196,2.8,1.5),
-          (51,545,214,1.7,1.1),(59,550,231,.05,.03)],
-         s,6,18,'Crown accent',(.8*s,-1,0))
-    lock([(54,571,206,5,3),(68,582,235,10,5),(74,606,249,10,6),
-          (78,631,253,6,4),(72,654,252,.04,.04)],s,8,18,'Temple fold',(s,-.25,0))
-    lock([(17,578,161,3,2),(39,563,169,8,4),(55,562,187,10,6),
-          (65,569,217,9,5),(71,581,233,5,3),(77,601,247,.05,.05)],
-         s,9,21,'Crown sweep',(s,-.65,0))
-    lock([(60,605,234,3,2),(68,598,260,5,3),(62,593,287,4.4,2.2),
-          (55,578,304,2.4,1.2),(45,575,311,.04,.05)],s,7,17,'Cheek sweep',(.76*s,-1,0))
-
 # A long crest and two differently phased, thin waves bridge each ear
 # to the nape. Their sweep is independent of the combed underlayer.
 for s in (-1,1):
@@ -747,8 +773,6 @@ for s in (-1,1):
           s,6,24,'Loose silk',(.44*s,.7,0))
 # Thin strands on the far side of the face leave the eyes clear in profile.
 for s in (-1,1):
-    lock([(62,601,220,3,3),(78,594,245,4.4,2.7),(72,598,280,3.8,2.2),
-          (69,598,306,2.7,1.6),(54,592,331,1.3,.87),(41,585,338,.06,.08)],s,6,23,'Side locks')
     lock([(65,661,263,.4,.5),(79,679,299,1.14,1.47),(101,684,317,1.15,.97),
           (111,721,341,1.37,1.46),(102,730,352,.05,.05)],s,6,19,'Loose silk')
     if s>0:continue
@@ -762,25 +786,6 @@ for s in (-1,1):
     lock([(63,663,269,.3,.27),(80,675,316,1.52,.89),(116,704,348,2.88,1.97),
           (128,719,377,2.63,1.64),(103,742,428,.07,.09)],
           s,6,21,'Loose silk',(.72*s,.6,0))
-    lock([(61,577,201,2,1.7),(69,583,228,4,2.8),(66,592,264,4,2.2),
-          (66,595,289,2.6,2.5),(59,589,301,1.4,1.5),(48,582,307,.02,.02)],
-          s,7,19,'Cheek sweep',(s,-.81,0))
-    lock([(8,605,154,2.1,2.4),(33,570,156,6.1,6.5),(55,557,183,8,8),
-          (69,569,219,11,7),(75,586,239,7,6),(78,608,248,3,3),(76,626,252,.05,.03)],
-          s,8,21,'Crown sweep',(s,-.56,0))
-lock([(8,594,153,.4,.4),(28,561,161,1.3,1.1),(48,546,182,1.6,1.4),
-      (54,541,203,1.25,1.1),(49,542,221,1,1.1),(35,547,229,.03,.03)],n=6,l=24,label='Crown accent')
-
-# The two narrow arcs leave the central part and sweep towards the temples.
-for s in (-1,1):
-    lock([(3,603,154,1,1),(15,570,155,3.8,3.1),(34,553,170,8,5.1),
-          (47,545,192,11,5.6),(57,548,214,6,3.9),(64,559,228,3,1.5),
-          (71,581,236,.06,.05)],s,9,26,'Crown sweep',(.69*s,-1,0))
-    lock([(1,604,156,.6,.6),(20,563,153,1.55,1.14),(44,549,174,1.47,1.06),
-          (53,544,194,1.08,.91),(49,541,210,.6,.59),(34,547,224,.04,.03)],
-          s,6,28,'Crown accent',(.7*s,-1,0))
-    lock([(59,605,248,1.4,1.2),(63,610,278,3.15,2.2),(58,598,303,2.9,1.95),
-          (52,589,321,2.07,1.5),(43,587,335,.04,.03)],s,6,19,'Cheek sweep')
 # Two interleaved locks join the nape to the shoulder. Their wave crests
 # are staggered so that they meet behind the braid without a hard V.
 for s in (-1,1):
@@ -924,6 +929,81 @@ for path in paths.objects:
                 co=pt.co.copy();crown(co)
                 lie_over_brow(co,path.name.removeprefix('Guide • ').split('.')[0])
                 pt.co=co
+
+# Fit the face-framing locks in the same 3-D coordinates as the eyelids and
+# cheekbones. Each guide carries half width and depth. Turn the section's
+# normal towards the temple rather than flattening it against the camera.
+def ribbon(name,points,s=1,tone=1.,steps=36):
+    controls=[(x*s,y,z,w,d) for x,y,z,w,d in points]
+    guide(controls,name)
+    part=Part(2,name)
+    thin=max(p[3] for p in points)<4
+    part.steps=10 if thin else 18
+    section=[]
+    for i in range(steps+1):
+        t=i/steps
+        x,y,z,w,d=flowing(controls,t)
+        taper=ease_span((t-.71)/.29)
+        w*=1-.46*taper
+        d*=1-.56*taper
+        tangent=V((flowing(controls,t+.002)-flowing(controls,t-.002))[:3]).normalized()
+        outward=V((x/86,-max(.16,(636-y)/81),min(0,(z-228)/87))).normalized()
+        across=outward.cross(tangent).normalized()
+        normal=tangent.cross(across).normalized()
+        ring=[]
+        for j in range(part.steps):
+            a=tau*j/part.steps-pi/2
+            u=cos(a)
+            pt=V((x,y,z))+across*(u*w)+normal*(d*(.78*sin(a)-.62*u*u))
+            bright=.59+.096*sin(a)+.054*sin(5*a+t)+.028*sin(9*a-1.5*t)
+            col=mix(lin('787885'),lin('d5d3d3'),bright)
+            col*=tone*(1-.29*G(t,.16)-.15*u**8-.13*G(t-1,.18))
+            ring.append(part.pt(pt,col,(.354+.03*cos(3*a),0,.067)))
+        section.append(ring)
+    part.strip(section)
+
+# The fringe splits to either side of the bridge. A narrow transparent card
+# can add flyaways but does not define any of these silhouettes.
+ribbon('Parted fringe',[(0,600,157,1,.7),(-6,565,167,11,4),(-11,548,185,17,6),
+       (-10,543,208,18,6),(-7,545,232,15,5),(0,553,251,10,3),
+       (8,558,262,5,1.4),(14.6,562,266.6,.08,.08)])
+ribbon('Soft fringe',[(0,599,157,.1,.1),(7,563,167,7,3),(13,547,187,11,4),
+       (14,542,210,11,4),(13,545,232,7,3),(11,554,247,3,1),(12,558,255,.08,.08)],tone=.96)
+ribbon('Soft fringe',[(-1,591,157,.1,.1),(-5,558,171,4,1.7),(-6,541,192,5,2.1),
+       (-4,536,211,4,1.8),(2,539,227,2,.7),(11,545,239,1.4,.4),(18,550,243,.06,.03)],tone=1.07)
+ribbon('Soft fringe',[(-2,588,160,.1,.1),(-16,553,178,6,2),(-21,544,202,7,2.8),
+       (-23,545,222,5.1,1.8),(-19,548,244,3,1.25),(-10,551,261,.02,.02)],tone=.92)
+for s in (-1,1):
+    ribbon('Parted fringe',[(2,598,158,1,.8),(15,565,164,10,4.3),(27,549,181,15.4,5),
+           (34,546,204,15.7,5.2),(40,552,224,13.4,4),(46,562,242,9.3,2.7),
+           (58,587,260-s*1.61,.09,.08)],s)
+    ribbon('Soft fringe',[(4,592,158,.1,.1),(19,556,173,4,2),(26,545,200,6,2.8),
+           (30,548,221,4.9,1.8),(34,555,240,3.37,1.2),(42,568,255+s*2,.08,.08)],s,.94)
+    ribbon('Over ear',[(4,602,156,1,1),(25,574,161,11,4.1),(44,559,178,16,5.1),
+           (53,556,205,17,5.9),(59,568,223,15,5.8),(65,583,238,11,4.5),
+           (76,610,255,9.6,2.3),(83,649,262,.08,.06)],s,.94)
+    ribbon('Crown sweep',[(2,603,155,.1,.1),(27,587,153,10,4.5),(51,575,171,15,5.7),
+           (66,573,198,17,6.7),(73,585,228,14,5),(79,609,246,8,3),(85,635,254,.04,.04)],s)
+    ribbon('Crown sweep',[(7,610,154,.2,.1),(39,605,159,9,3),(61,592,176,14,4),
+           (73,592,201,16,5.4),(79,610,229,14,6),(80,637,249,8,3),(76,665,254,.04,.04)],s,.95)
+    # The short tip turns in above the blush, the longer lock clears the jaw.
+    ribbon('Cheek',[(44,565,206,3,1.6),(58,582,230,8,3.5),(64,601,252,8.1,3.5),
+           (64,609,274,7.2,3.4),(60,604,290,5,2.1),(55,596,298,3.2,1.7),
+           (45.4,580.3,303.5+s*.84,.06,.06)],s,1.1)
+    ribbon('Temple',[(49,573,209,4,3),(65,598,236,11,4.7),(69,616,263,12,5.1),
+           (67,619,290,13,5.2),(61,615,316,11,4.3),(51,608,332,9.7,2),
+           (39,596,341+s*.85,.06,.06)],s,1.025)
+    ribbon('Side locks',[(65,591,216,4,2),(71,617,243,10,4),(74,630,268,10,5),
+           (73,632,289,10.4,4.6),(66,627,313,7.8,3),(56,616,328,.08,.06)],s,.94)
+    ribbon('Cheek sweep',[(59,579,238,1,.7),(67,606,268,2.8,1.3),(63,607,291,2.9,1.3),
+           (55,598,308,1.34,.7),(48,590,314,.05,.04)],s,.93,24)
+    ribbon('Cheek sweep',[(65,597,239,1,.5),(70,609,274,2.1,.9),(69,607,294,2.35,.82),
+           (59,605,318,1.9,.8),(47,595,337,.03,.03)],s,1.05,26)
+    ribbon('Crown accent',[(1,598,155,.1,.1),(21,563,162,2.2,.8),(37,548,175,2.7,.95),
+           (49,543,194,2.3,.7),(55,545,211,1.6,.6),(62,557,225,.04,.03)],s,1.06)
+ribbon('Crown accent',[(26,554,164,.08,.04),(48,553,177,1.6,.74),(63,553,200,1.3,.71),
+       (62,553,213,1,.52),(54,549,221,1,.42),(41,544,220,.05,.04)],tone=1.16)
+
 
 def nape_spread(z):
     # Fullest directly behind the ears. Fade out at the existing outer turn,
@@ -1089,7 +1169,7 @@ for element in B[3]:
         # The stem, petals and pollen share the same final attachment.
         pt[:]=lily_pivot+(pt-lily_pivot)*.904+unit*V((3.6,5.3,2.9))
         # Pivot at the centre of the bells so a smaller spray stays above the helix.
-        pt[:]=pin+(pt-pin)*.85+unit*V((-1.05,2.14,-2.46))
+        pt[:]=pin+(pt-pin)*1.07+unit*V((-2.46,-10.3,-3.1))
 # Remember the boundary before adding clothing. All trim and the brooch
 # must follow the same turn into the sternum as the cloth beneath them.
 costume_start=len(B[3])
@@ -1106,6 +1186,9 @@ def torso(k,name,rows,col,n=28):
         grid.append(ring)
     part.strip(grid,rev=True)
 torso(0,'Neck',[(304,27,31,627),(330,23,29,624),(347,22,26,622),(358,24,28,620),(367,31,32,618),(376,40,34,621),(387,54,37,623),(408,60,39,625)],'ffceb5')
+neck=B[0][-1]
+for i,pt in enumerate(neck.v):
+    neck.col[i]=mix(neck.col[i],lin('966058'),.95*G(473-pt.z/unit-338,18))
 torso(3,'Bodice',[(386,40,33,622),(405,53,46,629),(446,78,59,629),(482,92,72,624)],'f8e8cd')
 for s in (1,-1):
     orb(3,'Linen sleeve',(s*84,642,481),(36,44,51),'f8e8d7',12,8)
@@ -1312,7 +1395,7 @@ def finish_mesh():
         low.append(o)
     print('JOINED',[(o.name,len(o.data.polygons)*2,len(o.data.materials)) for o in low],flush=True)
     return low
-def unwrap(o):
+def unwrap(o,portrait_quads):
     select(o);me=o.data
     me.uv_layers.new(name='Portrait')
     bpy.ops.object.mode_set(mode='EDIT')
@@ -1323,7 +1406,6 @@ def unwrap(o):
         bm=bmesh.from_edit_mesh(me);uv=bm.loops.layers.uv.active
         for f in bm.faces:
             if f.index>=len(head.fs):continue
-            center=f.calc_center_median()
             # Scale the whole front island uniformly, including its eyelid loops.
             if f.index in portrait_quads:
                 for lp in f.loops:lp[uv].uv*=2.6
@@ -1348,6 +1430,30 @@ def high_mesh(o,k):
     sub=h.modifiers.new('Porcelain smoothing','SUBSURF');sub.levels=2;sub.render_levels=2;sub.uv_smooth='NONE'
     select(h);bpy.ops.object.modifier_apply(modifier=sub.name)
     me=h.data
+    if k==0:
+        # Model-space accents stay attached to the skin as the head turns.
+        # Restrict them to the nose and the blush, away from the oral cavity.
+        tint=me.color_attributes['Tint'].data
+        finish=me.color_attributes['Finish'].data
+        for v in me.vertices:
+            x,y,z=v.co.x/unit,632+v.co.y/unit,473-v.co.z/unit
+            if not (286<z<306 and y<593):continue
+            col=tint[v.index].color
+            if abs(x)<12 and y<559:
+                wing=G(abs(x)-3,1.82)*G(z-299.95,1.23)
+                bridge=G(x+3.1+.36*(z-293),1.08)*G(z-293,2.46)
+                shade=G(x-3.8,3.3)*G(z-295.7,4.72)
+                for ch in range(3):
+                    col[ch]*=1-(.19,.32,.31)[ch]*wing-(.042,.12,.143)[ch]*shade
+                values=finish[v.index].color
+                values[2]+=.37*bridge
+                finish[v.index].color=values
+            elif 30<abs(x)<52:
+                # Faint, tapered brush marks run diagonally across each cheek.
+                f=abs(x)-.38*(z-296)
+                blush=sum(G(f-a,.52)*G(z-b,1.88) for a,b in [(36,296),(39.5,296.5),(43,295.5),(46.5,294.7)])
+                for ch in (1,2):col[ch]*=1-.17*blush
+            tint[v.index].color=col
     if k==1:
         # Vary the iris fibres on the dense surface for the colour bake only.
         # The corneal glints and sclera keep their own finish.
@@ -1360,10 +1466,14 @@ def high_mesh(o,k):
             r=sqrt(u*u+w*w)
             if r<.44 or r>1.03:continue
             angle=atan2(w,u)
-            fibres=.17*sin(31*angle+2.8*r)+.12*sin(46*angle-2.2*r)+.09*cos(19*angle)
+            fibres=.23*sin(31*angle+2.8*r)+.15*sin(46*angle-2.2*r)+.09*cos(19*angle)
             depth=G(r-.695,.224)*(.38+.62*G(w-.27,.61))
             col=tint[v.index].color
-            for ch in range(3):col[ch]*=1+fibres*depth
+            spark=G(r-.652,.074)*G(w-.35,.31)*max(0,sin(23*angle+3*r))**4
+            rim=G(r-.866,.065)*G(w-.63,.23)
+            for ch in range(3):
+                col[ch]*=1+fibres*depth-.17*rim
+                col[ch]+=(.33,.28,.17)[ch]*spark
             tint[v.index].color=col
     if k in (0,2,3):
         verts=me.vertices
@@ -1375,7 +1485,7 @@ def high_mesh(o,k):
             fibre=np.empty_like(xyz)
             me.attributes['Fibre'].data.foreach_get("vector",fibre.ravel())
             f=np.arctan2(fibre[:,1],fibre[:,0])
-            bump=.066*np.sin(f*8+fibre[:,2]*7)+.043*np.cos(f*17)+.021*np.sin(f*13+fibre[:,2]*5.8)
+            bump=.047*np.sin(f*8+fibre[:,2]*7)+.028*np.cos(f*17)+.011*np.sin(f*13+fibre[:,2]*5.8)
         elif k==3:bump=.041*np.sin(X*4.1+Y*.8)*np.cos(Z*4.2+Y*.6)
         else:bump=.008*np.sin(X*7+Y)*np.cos(Z*6)
         xyz+=nor*(unit*bump[:,None])
@@ -1395,33 +1505,30 @@ def high_mesh(o,k):
             o.data.vertices[i].co=o.data.shape_keys.key_blocks[0].data[i].co
         o.data.update()
     return h
-build()
-low=finish_mesh()
-counts=[sum(len(p.vertices)-2 for p in o.data.polygons) for o in low]
-print('RESULT',counts,sum(counts),flush=True)
-portrait_quads=set()
-nose=nose_id
-links={}
-for i,f in enumerate(head.fs):
-    for j,v in enumerate(f):links.setdefault(tuple(sorted((v,f[j-1]))),[]).append(i)
-seams={tuple(sorted(e)) for e in head.seams}
-todo=[i for i,f in enumerate(head.fs) if nose in f]
-while todo:
-    i=todo.pop()
-    if i in portrait_quads:continue
-    portrait_quads.add(i);f=head.fs[i]
-    for j,v in enumerate(f):
-        edge=tuple(sorted((v,f[j-1])))
-        if edge not in seams:todo.extend(links[edge])
-print('Portrait UV',len(portrait_quads),flush=True)
-for o in low:unwrap(o)
-high=[high_mesh(o,k) for k,o in enumerate(low)]
-for o in high:
-    game.objects.unlink(o);clay.objects.link(o)
-select(low[0])
-scene.camera=cameras[0]
-bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'Atelier.blend'),compress=True)
+def prepare_sculpt():
+    portrait_quads=set()
+    links={}
+    for i,f in enumerate(head.fs):
+        for j,v in enumerate(f):links.setdefault(tuple(sorted((v,f[j-1]))),[]).append(i)
+    seams={tuple(sorted(e)) for e in head.seams}
+    todo=[i for i,f in enumerate(head.fs) if nose_id in f]
+    while todo:
+        i=todo.pop()
+        if i in portrait_quads:continue
+        portrait_quads.add(i);f=head.fs[i]
+        for j,v in enumerate(f):
+            edge=tuple(sorted((v,f[j-1])))
+            if edge not in seams:todo.extend(links[edge])
+    print('Portrait UV',len(portrait_quads),flush=True)
+    for o in low:unwrap(o,portrait_quads)
+    sculpt=[high_mesh(o,k) for k,o in enumerate(low)]
+    for o in sculpt:
+        game.objects.unlink(o);clay.objects.link(o)
+    select(low[0])
+    scene.camera=cameras[0]
+    bpy.context.preferences.filepaths.save_version=0
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/'Atelier.blend'),compress=True)
+    return sculpt
 
 # Bake directly in Blender, with the high surfaces and their matching UVs.
 def inp(tree,name,rgb,x,y):
@@ -1455,7 +1562,7 @@ def detail_normal(tr,k,base=None):
         amount=weight.outputs[0]
     relief=node(tr,'Bump',-100,-1330)
     relief.label='Combed filaments' if k==2 else 'Woven linen'
-    relief.inputs['Strength'].default_value=(.241 if k==2 else .215) if base else .42
+    relief.inputs['Strength'].default_value=(.139 if k==2 else .215) if base else .42
     relief.inputs['Distance'].default_value=.00028 if k==2 else .00024
     tr.links.new(amount,relief.inputs['Height'])
     if base:tr.links.new(base,relief.inputs['Normal'])
@@ -1510,7 +1617,7 @@ def bake():
             contrast=node(tr,'MapRange');contrast.inputs['From Min'].default_value=.25;contrast.inputs['From Max'].default_value=.75
             tr.links.new(noise.outputs[0],contrast.inputs[0])
         woven=node(tr,'MixRGB');woven.blend_type='OVERLAY'
-        woven.inputs[0].default_value=[.026,.04,.315,.236][k]
+        woven.inputs[0].default_value=[.026,.04,.161,.236][k]
         tr.links.new(tint.outputs[0],woven.inputs[1]);tr.links.new(contrast.outputs[0] if k==2 else noise.outputs[0],woven.inputs[2])
         color=paint('Color',woven.outputs[0])
         if k==2:
@@ -1540,7 +1647,7 @@ def bake():
         aoin=inp(tr,'Occlusion',occ,-1050,230);inp(tr,'Curvature',curve,-1050,-810)
         controls=inp(tr,'Roughness / metal / glow',controls,-1050,-115)
         nor=inp(tr,'Tangent normals',normal,-1050,-460)
-        bump=node(tr,'NormalMap',-300,-535);bump.inputs['Strength'].default_value=[.125,.05,.178,.21][k]
+        bump=node(tr,'NormalMap',-300,-535);bump.inputs['Strength'].default_value=[.09,.05,.082,.21][k]
         tr.links.new(nor.outputs[0],bump.inputs[1]);tr.links.new(bump.outputs[0],bs.inputs['Normal'])
         split=node(tr,'SeparateColor',-640,-80);tr.links.new(controls.outputs[0],split.inputs[0])
         for channel,prop in enumerate(['Roughness','Metallic','Emission Strength']):tr.links.new(split.outputs[channel],bs.inputs[prop])
@@ -1548,6 +1655,14 @@ def bake():
         mult=node(tr,'MixRGB',-640,490);mult.blend_type='MULTIPLY';mult.inputs[0].default_value=[.125,.165,.265,.234][k]
         tr.links.new(alb.outputs[0],mult.inputs[1]);tr.links.new(aoin.outputs[0],mult.inputs[2])
         tr.links.new(mult.outputs[0],bs.inputs['Base Color'])
+        if k==0:
+            # The skin atlas is stored in 8-bit sRGB. Restore some of the
+            # warm fill lost to red-channel clipping on the brightest areas.
+            warm=node(tr,'MixRGB',-275,740);warm.blend_type='MULTIPLY'
+            warm.inputs[0].default_value=1
+            warm.inputs[2].default_value=(1.18,1.035,1.018,1)
+            tr.links.new(mult.outputs[0],warm.inputs[1])
+            tr.links.new(warm.outputs[0],bs.inputs['Base Color'])
         if k==2:
             cutout=inp(tr,'Fringe opacity',opacity,-1060,911)
             tr.links.new(cutout.outputs[0],bs.inputs['Alpha'])
@@ -1560,7 +1675,7 @@ def bake():
             # Soft studio reflection along the fibre tangent. Falls off as the head turns.
             view=node(tr,'NewGeometry',-1810,-870)
             half=node(tr,'VectorMath',-1590,-870);half.operation='ADD'
-            half.inputs[1].default_value=(-.21,-.824,.667)
+            half.inputs[1].default_value=(-.21,-.824,.41)
             tr.links.new(view.outputs['Incoming'],half.inputs[0])
             normalise=node(tr,'VectorMath',-1410,-840);normalise.operation='NORMALIZE'
             tr.links.new(half.outputs[0],normalise.inputs[0])
@@ -1610,7 +1725,6 @@ def bake():
     scene.cycles.max_bounces=8
     select(low[0])
     bpy.ops.wm.save_as_mainfile(filepath=str(out/'Muguet.blend'),compress=True)
-bake()
 def camera_backgrounds():
     # Use separate front, oblique and right crops, all registered on the same
     # plate rows. They never become part of the FBX or the render.
@@ -1656,7 +1770,7 @@ def portrait_fibres():
             points.append(p)
         return points
     for name,locks in [('Fringe',('Soft fringe','Parted fringe','Over ear','Crown sweep','Crown accent')),
-                       ('Temples',('Temple','Side locks','Cheek','Ear wisp','Cheek sweep','Temple fold')),
+                       ('Temples',('Temple','Side locks','Cheek','Cheek sweep')),
                        ('Back',('Nape curl','Loose silk','Long wave'))]:
         strands=[];radii=[]
         for part in B[2]:
@@ -1701,12 +1815,15 @@ def rest_mouth():
     contact.value=0
     mesh.update()
 
-def setup():
+def prepare_pose():
     rest_mouth()
     portrait_fibres()
     for o in low[:2]:
         soft=o.modifiers.new('Portrait smoothing','SUBSURF')
         soft.levels=1;soft.render_levels=1;soft.uv_smooth='NONE'
+
+def setup():
+    prepare_pose()
     camera_backgrounds()
     # Row measurements remain available in front and profile. Rectified crops
     # (240 x 356 starting at row 117) remain private in the working scene.
@@ -1814,16 +1931,34 @@ def limestone():
     mat.roughness=.79
     return mat
 
-def portrait_sheet(sculpt):
+def portrait_views(height,samples):
     # Match the poses of the original three views in 3D. Keep reference pixels
     # out of the beauty renders and keep the exported neutral pose closed.
     smile=low[0].data.shape_keys.key_blocks['Open smile']
+    glance=low[1].data.shape_keys.key_blocks['Side glance']
     try:
         for i,nm in enumerate(['Front','ThreeQuarter','Profile']):
             smile.value=1 if i<2 else 0
-            render(i,nm,1800 if final else 800,24 if final else 8)
+            glance.value=1 if i==1 else 0
+            render(i,nm,height,samples)
     finally:
         smile.value=0
+        glance.value=0
+
+def portrait_study():
+    """Fast geometry and expression review before UV packing and PBR baking."""
+    prepare_pose()
+    configure_device()
+    scene.render.use_persistent_data=True
+    portrait_views(1059,7)
+    for name,blink,smile in [('Rest',0,0),('Partial',.58,.43),('Blink',1,0)]:
+        for o in low[:2]:o.data.shape_keys.key_blocks['Blink'].value=blink
+        low[0].data.shape_keys.key_blocks['Open smile'].value=smile
+        render(0,name,882,6)
+
+def portrait_sheet(sculpt):
+    portrait_views(1800 if final else 800,24 if final else 8)
+    smile=low[0].data.shape_keys.key_blocks['Open smile']
     for o in scene.objects:
         if o.type=='CURVES':o.hide_render=True
     ink=bpy.data.materials.new('Graphite');ink.diffuse_color=(.016,.02,.024,1)
@@ -1892,13 +2027,21 @@ def configure_device():
             scene.cycles.device='GPU'
             print('Rendering on',devices[0].name,flush=True)
 
-setup()
-configure_device()
-portrait_sheet(limestone())
-# Reopen to remove the temporary wireframe materials and modifiers.
-load_portrait()
-configure_device()
-additional_views(limestone())
-# The FBX exporter edits shader sockets, so it runs on the saved source.
-load_portrait()
-export()
+if __name__=='__main__':
+    build()
+    low=finish_mesh()
+    if study:
+        portrait_study()
+    else:
+        high=prepare_sculpt()
+        bake()
+        setup()
+        configure_device()
+        portrait_sheet(limestone())
+        # Reopen to remove the temporary wireframe materials and modifiers.
+        load_portrait()
+        configure_device()
+        additional_views(limestone())
+        # The FBX exporter edits shader sockets, so it runs on the saved source.
+        load_portrait()
+        export()
