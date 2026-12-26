@@ -9,7 +9,7 @@ using static UnityEngine.Mathf;
 internal sealed class WispCanvas : System.IDisposable {
     internal enum Ink {
         Glow, Fog, Rain, Star, Petal, Feather, Bubble, Drop, Moth, Leaf, Chord,
-        Bee, Spark, Scroll, Eclipse, Seed, Ribbon, Wave
+        Bee, Spark, Scroll, Eclipse, Seed, Ribbon, Wave, Foil, Barrier
     }
     [StructLayout(LayoutKind.Sequential)]
     struct Sample {
@@ -128,6 +128,66 @@ internal sealed class WispCanvas : System.IDisposable {
         if(loop)curve[steps]=curve[0];
         Stroke(curve,steps+1,width,color,color,opacity,phase,true,loop);
     }
+    // A double-curved membrane. The two halves meet on a raised midrib.
+    // Both the tip and the outer vein move with the authored joints.
+    internal void Lobe(Vector3 root,Vector3 delta,Vector3 bend,Vector3 halfSpan,
+        Color baseColor,Color tipColor,float opacity,float phase,int steps=11){
+        if(opacity<=.002f || delta.sqrMagnitude<1e-6f)return;
+        steps=Clamp(steps,4,34);
+        if((total+steps*2)*4>samples.Length){Dropped+=steps*2;return;}
+        var shape=new Vector4(0,(float)Ink.Foil,phase,1);
+        Vector3 normal=Vector3.Cross(delta,halfSpan).normalized*(halfSpan.magnitude*.19f);
+        Sample first=default,middle=default,last=default;
+        for(int k=0;k<=steps;k++){
+            float u=k/(float)steps;
+            float wave=Max(0,Sin(u*PI));
+            float spread=(.72f+.47f*u)*Sqrt(wave)+.009f;
+            var mid=root+delta*u+bend*wave;
+            var fold=normal*(wave*(1+.29f*Sin(phase+u*6.28f)));
+            var a=mid-halfSpan*spread;
+            var b=mid+halfSpan*spread;
+            var col=Color.Lerp(baseColor,tipColor,u);
+            col.a=Clamp01(opacity);
+            var left=new Sample(a,col,u,-1,shape);
+            var rib=new Sample(mid+fold,col,u,0,shape);
+            var right=new Sample(b,col,u,1,shape);
+            if(k!=0){
+                int i=total*4;total+=2;
+                samples[i]=first;samples[i+1]=left;samples[i+2]=rib;samples[i+3]=middle;
+                samples[i+4]=middle;samples[i+5]=rib;samples[i+6]=right;samples[i+7]=last;
+            }
+            first=left;middle=rib;last=right;
+            Include(mid,halfSpan.magnitude*1.42f);
+        }
+    }
+    // A faceted bell shield. Only its rim is opaque enough to catch
+    // highlights. Positions and intersections are in the scene, so an
+    // incoming spark passes behind the near side and in front of the far side.
+    internal void Shell(Vector3 center,float radius,float spin,Color hue,float opacity){
+        const int bands=9,slices=22;
+        if(opacity<=.002f || radius<=0)return;
+        if((total+bands*slices)*4>samples.Length){Dropped+=bands*slices;return;}
+        var towards=(eye-center).normalized;
+        hue.a=Clamp01(opacity);
+        Color32 tint=hue;
+        Sample Node(int j,int k){
+            float u=k/(float)slices,v=j/(float)bands;
+            float a=u*2*PI+spin,vAngle=(v-.5f)*2.841f;
+            var n=new Vector3(Cos(a)*Cos(vAngle),Sin(vAngle),Sin(a)*Cos(vAngle));
+            var shape=new Vector4(0,(float)Ink.Barrier,Vector3.Dot(n,towards),spin);
+            return new Sample(center+n*radius,tint,u,v,shape);
+        }
+        for(int j=0;j<bands;j++){
+            var a=Node(j,0);var b=Node(j+1,0);
+            for(int k=1;k<=slices;k++){
+                var c=Node(j,k);var d=Node(j+1,k);
+                int i=total++*4;
+                samples[i]=a;samples[i+1]=c;samples[i+2]=d;samples[i+3]=b;
+                a=c;b=d;
+            }
+        }
+        Include(center,radius);
+    }
     internal void Flush(){
         if(enabled!=(total>0))view.enabled=enabled=total>0;
         if(total==0)return;
@@ -137,6 +197,23 @@ internal sealed class WispCanvas : System.IDisposable {
         mesh.SetSubMesh(0,new SubMeshDescriptor(0,total*6){bounds=box,vertexCount=total*4},Update);
         mesh.bounds=box;
     }
+#if UNITY_EDITOR
+    internal void Check(){
+        if(Dropped>0 || total*4>samples.Length || view.enabled!=(total>0))
+            throw new System.InvalidOperationException(mat.name+" overflow or stale frame: "+Dropped);
+        if(total==0)return;
+        if(mesh.GetIndexCount(0)!=6*total)
+            throw new System.InvalidOperationException(mat.name+" index range");
+        var box=mesh.bounds;
+        box.Expand(.017f);
+        for(int i=0;i<total*4;i++){
+            var point=samples[i];
+            if(!box.Contains(point.position) || !(point.shape.sqrMagnitude<float.MaxValue) ||
+                !(point.uv.sqrMagnitude<float.MaxValue))
+                throw new System.InvalidOperationException(mat.name+" non-finite vertex or invalid bounds");
+        }
+    }
+#endif
     internal void Show(bool value){if(root.activeSelf!=value)root.SetActive(value);}
     public void Dispose(){
         if(root)root.SetActive(false);

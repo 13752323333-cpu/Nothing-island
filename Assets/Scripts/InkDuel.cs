@@ -46,7 +46,7 @@ internal sealed class InkDuel {
         Chapter==2?"灯一亮，影子就从灯罩里钻出来了。看它眼里的红光，亮起来就躲开。":
         "小雀的声音被它们吞下去了。红光快碰到你时，按 F 把声音送回去。";
     Vector3 right,forward,previous;
-    const float GuardTime=.68f;
+    internal const float GuardTime=.68f,StrongGuard=.33f,HitRadius=.89f,FanAngle=22;
     public void Stop(){
         Chapter=-1;Target=-1;
         System.Array.Clear(Sparks,0,Sparks.Length);
@@ -106,8 +106,8 @@ internal sealed class InkDuel {
         var speed=Sky?8.3f:Chapter==2?5.3f:6.7f;
         Emit(foe.Position,d*speed,i,false);
         if(Sky && i==0){
-            Emit(foe.Position,Quaternion.Euler(0,-22,0)*d*speed,i,false);
-            Emit(foe.Position,Quaternion.Euler(0,22,0)*d*speed,i,false);
+            Emit(foe.Position,Quaternion.Euler(0,-FanAngle,0)*d*speed,i,false);
+            Emit(foe.Position,Quaternion.Euler(0,FanAngle,0)*d*speed,i,false);
         }
         foe.Next=Sky && !Protected?2.05f:Chapter==2?3.78f:3.37f;
         foe.Charging=false;
@@ -115,7 +115,7 @@ internal sealed class InkDuel {
     static bool Swept(Vector3 a,Vector3 b){
         Vector3 d=b-a;
         float u=Clamp01(-Vector3.Dot(a,d)/Max(.00001f,d.sqrMagnitude));
-        return (a+u*d).sqrMagnitude<.89f*.89f;
+        return (a+u*d).sqrMagnitude<HitRadius*HitRadius;
     }
     void Advance(ref Spark shot,float dt,Vector3 chest,Vector3 aim){
         if(shot.Life<=0)return;
@@ -139,7 +139,7 @@ internal sealed class InkDuel {
             if((Protected && sender==0) || Foes[sender].Hearts<=0)sender=Pick(chest,aim);
             if(sender>=0){
                 Parried=true;shot.Friendly=true;shot.Owner=sender;shot.Life=3;
-                shot.Power=Guard>GuardTime-.33f?3:2;
+                shot.Power=Guard>GuardTime-StrongGuard?3:2;
             }
         }else if(Grace<=0 && Hearts>0){
             Hearts--;Grace=1.08f;Hurt=.4f;

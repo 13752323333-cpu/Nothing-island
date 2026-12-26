@@ -31,6 +31,7 @@ internal sealed class ShoreVisit {
     public bool ClosingEyes=>Chapter==6 && Active && Progress>0;
     public bool Choosing=>Chapter==0 && Reply;
     float elapsed,petalStart;
+    internal float Age=>elapsed;
     internal float PetalAge=>Chapter==3 && Active?elapsed:0;
     public string Title{
         get{

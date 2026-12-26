@@ -38,7 +38,7 @@ internal static class RainFinale {
         return new Vector4((.52f+.48f*Ease(t,0,1.38f))*(1-Ease(t,7,14.6f)),
             Ease(t,4.4f,7.3f)-Ease(t,14.2f,16.4f),
             Ease(t,8,13.2f)-Ease(t,16.8f,Duration),
-            Lerp(28,535,Ease(t,4.55f,13.4f)));
+            Lerp(28,490*IslandRelief.Reach,Ease(t,4.55f,13.4f)));
     }
     // Fly poses normally suppress grounded gestures. Drive the arms and
     // gaze directly, leaving the flight motor, foot contacts and partner alone.
@@ -115,7 +115,7 @@ internal static class RainFinale {
             float k=InverseLerp(Wide,Return,t);
             position=Vector3.Lerp(new Vector3(-77,650,-260),new Vector3(-128,598,-296),k)*IslandRelief.Reach;
             target=new Vector3(-18,87,-16)*IslandRelief.Reach;
-            lens=Max(58-4*k,2*Rad2Deg*Atan(.75f/Max(.65f,aspect)));
+            lens=Max(62-2*k,2*Rad2Deg*Atan(.79f/Max(.65f,aspect)));
         }else{
             float k=Ease(t,Return,20.4f);
             var toBell=Vector3.ProjectOnPlane(tower-p,Vector3.up);

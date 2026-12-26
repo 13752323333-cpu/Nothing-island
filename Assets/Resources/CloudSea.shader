@@ -54,7 +54,10 @@ Shader "Kongling/CloudSea" {
     float y=abs(ray.y)<.0001?.0001:ray.y;
     float2 section=(float2(70,240)-_Eye.y)/y;
     float start=max(3,min(section.x,section.y));
-    float end=min(min(825,endDepth),max(section.x,section.y));
+    bool skyShot=_RainSky.y>0 && _Eye.y>650;
+    // Use the distant deck only when the camera cuts to the seven shores.
+    // A ceiling of 825 m left the entire bank closer to sea level invisible.
+    float end=min(min(skyShot?2360.:825.,endDepth),max(section.x,section.y));
     if(end<=start)return 0;
     float3 color=0;
     float remain=1;
@@ -78,7 +81,7 @@ Shader "Kongling/CloudSea" {
             float3 lit=lerp(shade,float3(1.02,.975,.917),saturate(sun*.89+silver*.21));
             lit+=float3(.11,.058,.019)*silver*high*(1-body);
             lit+=float3(1,.61,.29)*gleam*(.04+.213*sun);
-            lit=lerp(lit,horizon,smoothstep(137,795,d)*.84);
+            lit=lerp(lit,horizon,smoothstep(137,795,d)*(skyShot?.262:.84));
             UNITY_BRANCH if(_RainSky.y>0){
                 float rim=1-smoothstep(0,68,abs(shoreRadius(p)-_RainSky.w));
                 lit+=float3(.78,.53,.24)*rim*_RainSky.y*(.52+.48*silver);
@@ -107,9 +110,24 @@ Shader "Kongling/CloudSea" {
         float visible=(1-smoothstep(48,104,world.y))*smoothstep(-102,-32,world.y);
         float2 x=world.xz;
         float v=sin(x.x*.076+x.y*.057)+.62*cos(x.y*.143-x.x*.03);
-        float3 grove=lerp(float3(.044,.178,.204),float3(.28,.54,.427),saturate((world.y+2*v+4)*.047));
-        float edge=1-smoothstep(0,6,abs(world.y+3+v));
-        c=lerp(c,grove+.28*edge*float3(.41,.91,1),.75*visible*_RainSky.y);
+        float2 grain=tex3Dlod(_Density,float4(world.xzz*float3(.003,.005,.001),0)).rg;
+        float3 grove=lerp(float3(.026,.141,.184),float3(.174,.531,.387),saturate((world.y+3*v+6)*.038));
+        grove+=float3(.073,.109,.083)*(grain.y-.52);
+        float edge=1-smoothstep(0,7,abs(world.y+3+v));
+        // Look into a second, much lower bank through openings in the high
+        // cloud. It moves in world space and cannot paint over island depth.
+        float3 bank=_Eye+ray*((-133-_Eye.y)/min(-.004,ray.y));
+        float3 drift=(bank+float3(2.4,0,.72)*_CloudClock)/1267;
+        float2 tuft=tex3Dlod(_Density,float4(drift,.7)).rg;
+        float2 veil=tex3Dlod(_Density,float4(drift.zyx*2.39,.5)).rg;
+        float lo=tuft.x+.41*tuft.y+.29*veil.x+.12*veil.y;
+        float sun=tex3Dlod(_Density,float4(drift+Morning*.024,.4)).r;
+        float3 blue=lerp(float3(.018,.092,.211),float3(.099,.29,.493),saturate(lo*.83-.263));
+        float3 white=lerp(float3(.248,.465,.656),float3(.942,.797,.614),saturate(.39+3.7*(tuft.x-sun)));
+        float3 low=lerp(blue,white,smoothstep(.761,1.199,lo));
+        float behind=1-smoothstep(-153,-73,world.y);
+        c=lerp(c,low,behind);
+        c=lerp(c,grove+.24*edge*float3(.41,.91,1),.87*visible*_RainSky.y);
     }
     float2 az=ray.xz/max(.01,length(ray.xz));
     float haze=pow(saturate(dot(ray,Morning)),8);

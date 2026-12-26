@@ -38,6 +38,9 @@ Shader "Kongling/Wisp" {
                 o.tint=v.color;
                 float haze=abs(kind-1.)<.25?1.:0.;
                 o.tint.a*=smoothstep(.31+haze,1.04+1.82*haze,-p.z);
+                // A large stamp crossing the camera should never fill the view.
+                if(kind<15.5 && haze<.5 && abs(kind-2.)>.2)
+                    o.tint.a*=smoothstep(1.1,4.36,-p.z/max(.0001,v.texcoord1.x));
                 return o;
             }
             float hash(float2 p){
@@ -71,7 +74,33 @@ Shader "Kongling/Wisp" {
                 float3 c=base;
                 float amount=0.,bloom=0.;
                 UNITY_BRANCH
-                if(kind>15.5){
+                if(kind>18.5){
+                    float glancing=pow(saturate(1.-abs(i.aux.x)),3.);
+                    float2 tess=p*float2(16.,7.);
+                    float beam=abs(sin(3.141593*tess.y));
+                    float prism=abs(sin(3.141593*tess.x+.571*beam));
+                    float fret=max(mask(prism,.029,.172),mask(beam,.031,.137));
+                    float pulse=exp2(-108.*pow(abs(p.y-.5-.32*sin(clock*4.41)),2.));
+                    float visible=smoothstep(0.,.13,min(1.-p.y,p.y));
+                    amount=visible*(.018+.094*fret+.45*glancing+.112*pulse);
+                    c=lerp(base,1.,.29*glancing+.327*fret*pulse);
+                    bloom=visible*glancing*(.62+.44*pulse);
+                }else if(kind>17.5){
+                    float u=p.x,v=abs(p.y);
+                    float edge=smoothstep(.773,1.,v);
+                    float shaft=mask(v,.008,.069);
+                    float curl=cos(i.aux.x+u*7.1);
+                    float strand=abs(sin((u-.186*v+.031*v*v)*(17.+6.026*u)+.52*curl));
+                    float ribs=mask(strand,.016,.137)*(1.-v)*.71;
+                    float dew=disk(float2(u,v),float2(.737,.44),float2(.065,.217));
+                    float facet=disk(float2(u,v),float2(.804,.42),float2(.029,.117));
+                    float shimmer=pow(saturate(.51+.5*cos(u*7.63+v*3.68-.51*i.aux.x-clock*1.4)),4.);
+                    float glint=shaft*.62+edge*.71+ribs+.483*dew+.32*facet;
+                    c=lerp(base,1.,saturate(glint+.152*shimmer));
+                    c+=float3(.063,.023,.126)*v*shimmer;
+                    amount=.174+.55*glint+.141*shimmer+.153*(1.-u);
+                    bloom=.112*shaft+.058*shimmer+.119*edge;
+                }else if(kind>15.5){
                     // Ribbons use arc progress and signed distance across
                     // the joined strip. Waves have a second, broken crest.
                     float u=p.x,v=p.y,phase=i.aux.x;
@@ -110,9 +139,9 @@ Shader "Kongling/Wisp" {
                     float halo=exp2(-19.*(ray.x+ray.y));
                     float core=exp2(-94.*ray.x*ray.y-4.3*ray.x-2.4*ray.y);
                     float facet=1.-smoothstep(.403,.452,sqrt(ray.x)+sqrt(ray.y));
-                    amount=sharp+.31*aura+core*2.8+facet;
+                    amount=.73*sharp+.239*aura+core*1.92+facet;
                     c=lerp(base,1.,saturate(halo+core*3.+.48*sharp));
-                    bloom=.51*aura+.72*sharp+core*1.26;
+                    bloom=.332*aura+.419*sharp+core*.962;
                 }else if(kind<4.5 || abs(kind-9.)<.25){
                     float rose=kind<4.5?1.:0.;
                     float u=saturate(p.y*.5+.5);
@@ -204,13 +233,18 @@ Shader "Kongling/Wisp" {
                     c=base*(1.-.34*glyph-.22*fold);
                     amount=mask(border,.724,.048);bloom=.118*aura;
                 }else{
-                    float2 q=float2(p.x,p.y+.22);
-                    float husk=disk(q,float2(0.,-.241),float2(.116,.341));
-                    float stem=mask(q.x,.014,.035)*mask(q.y-.231,.36,.057);
-                    float fan=mask(q.y-.586+.535*q.x*q.x,.132,.071)*mask(q.x,.559,.09);
-                    float floret=mask(a.x-(q.y-.233)*1.18,.052,.036)*mask(q.y-.397,.192,.042);
-                    c=lerp(base,1.,.68*fan);
-                    amount=saturate(husk+stem+fan+floret);bloom=.18*aura;
+                    // Dandelion seed with a curved stalk and a fine radial tuft.
+                    float x=p.x-.142*(p.y+.76)*(.29-p.y);
+                    float husk=disk(float2(x,p.y),float2(0.,-.621),float2(.081,.227));
+                    float stem=mask(x,.008,.026)*mask(p.y+.173,.475,.04);
+                    float2 tuft=float2(p.x,p.y-.26);
+                    float length2=dot(tuft,tuft);
+                    float branch=tuft.y/sqrt(.0001+length2);
+                    float rays=abs(sin(13.*branch+3.4*tuft.x));
+                    float hairs=mask(rays,.063,.279)*smoothstep(.03,.34,branch);
+                    float silk=(1.-smoothstep(.248,.36,length2))*smoothstep(-.04,.12,tuft.y);
+                    c=lerp(base*float3(1.,.726,.55),1.,saturate(.91*silk+stem*.48));
+                    amount=saturate(husk+stem+silk*(.131+.824*hairs));bloom=.108*aura;
                 }
                 float coverage=saturate(amount)*alpha;
                 return float4(c*(coverage+bloom*alpha),coverage);
