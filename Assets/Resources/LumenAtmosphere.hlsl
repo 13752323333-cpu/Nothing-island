@@ -10,6 +10,21 @@ float _IslandPresence,_SkyClock,_WaterView;
 float4 _GardenBeacon;
 sampler2D _WoodlandGaps;
 
+// A common screen-door mask keeps hair, face, clothing and jewellery
+// together. Only the obstructed following camera supplies this position.
+float4 _TravelerLens;
+void ClearNearLens(float2 pixel,float3 world)
+{
+    UNITY_BRANCH if (_TravelerLens.w>0. && unity_OrthoParams.w<.5) {
+        float3 offset=_WorldSpaceCameraPos-_TravelerLens.xyz;
+        float3 ray=world-_WorldSpaceCameraPos;
+        if (dot(offset,offset)<.0001 && dot(ray,ray)<12.25) {
+            float sampleAt=frac(52.982*frac(dot(floor(pixel),float2(.06711,.00584))));
+            clip(sampleAt-_TravelerLens.w);
+        }
+    }
+}
+
 float3 LumenLight(float3 studio,float3 pigment,float3 normal,float3 view,float3 position,float weight)
 {
 #if defined(SHADERGRAPH_PREVIEW)

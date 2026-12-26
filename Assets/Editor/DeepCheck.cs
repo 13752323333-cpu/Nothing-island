@@ -59,7 +59,18 @@ public static class DeepCheck {
                 sea.Step(t,b);
                 Shot("Memory"+i,sea.Encounter+new Vector3(-1,0,-5),sea.Encounter,t,4);
                 Shot("Window"+i,sea.Origin+new Vector3(0,-12,-34),sea.Origin+new Vector3(8,0,-24),t,4);
-                Shot("Gate"+i,b+new Vector3(-2.8f,7.4f,-19),b+new Vector3(.3f,7,0),t,7);
+                // Keep the swimmer and the whole camera arm clear of the
+                // wreck's gunwale and the bamboo screen behind the last gate.
+                var gate=b+((i==TideMoment.Ship || i==TideMoment.Door)
+                    ?new Vector3(-6.65f,8.36f,-12.8f):new Vector3(-2.8f,7.4f,-19));
+                var look=b+new Vector3(.3f,7,0);
+                var focus=gate+Vector3.up*1.17f;
+                float arm=0;
+                var view=IslandContact.CameraPosition(focus,(focus-look).normalized,7,1/60f,ref arm);
+                if(Physics.CheckCapsule(gate+Vector3.up*.51f,gate+Vector3.up*1.43f,.50f,
+                    1<<IslandContact.Layer,QueryTriggerInteraction.Ignore) || (view-focus).sqrMagnitude<6.9f*6.9f)
+                    throw new Exception("Obstructed ruin approach "+i);
+                Shot("Gate"+i,gate,look,t,7);
                 Shot("Vista"+i,b+new Vector3(6,20,-30),b+Vector3.up*3,t+2,9);
                 Shot("Flank"+i,sea.Origin+new Vector3(24,-19,-38),sea.Origin+new Vector3(48,-34,-9),t,6);
                 Shot("Cave"+i,sea.Passage(.365f),sea.Pearl,t+3,5);

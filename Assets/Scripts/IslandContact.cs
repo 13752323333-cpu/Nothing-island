@@ -78,18 +78,121 @@ public sealed class IslandContact {
         return Physics.SphereCast(origin,radius,direction,out var hit,distance,Obstacles,QueryTriggerInteraction.Ignore)
             ? Mathf.Max(0,hit.distance-.035f):distance;
     }
-    public static Vector3 CameraPosition(Vector3 focus,Vector3 back,float zoom,float dt,ref float boom){
-        float safe=Reach(focus,back,zoom,EyeRadius);
-        // Retract immediately, extend gradually. At a wall the boom can pivot
-        // above the character instead of travelling through the back of its head.
-        boom=boom<=0?safe:Mathf.Min(safe,Mathf.Lerp(boom,safe,1-Mathf.Exp(-dt*6)));
-        var offset=back*boom;
-        if(boom<2.2f){
-            offset.y+=Mathf.Max(0,2.2f-boom)*1.14f;
-            var ray=offset.normalized;
-            offset=ray*Reach(focus,ray,offset.magnitude,EyeRadius);
+    // A thin, one-sided wall can face the camera instead of the player.
+    // Check both directions without changing the global backface setting
+    // used by terrain probes. Bisect only a failed sightline.
+    static bool CameraOpen(Vector3 focus,Vector3 eye){
+        return !Physics.Linecast(eye,focus,Obstacles,QueryTriggerInteraction.Ignore)
+            && !Physics.Linecast(focus,eye,Obstacles,QueryTriggerInteraction.Ignore)
+            && !Physics.CheckSphere(eye,EyeRadius,Obstacles,QueryTriggerInteraction.Ignore);
+    }
+    internal static float CameraReach(Vector3 focus,Vector3 ray,float distance){
+        float reach=Reach(focus,ray,distance,EyeRadius);
+        if(reach<=.001f || CameraOpen(focus,focus+ray*reach))return reach;
+        float low=0;
+        for(int j=0;j<7;j++){
+            float mid=(low+reach)*.5f;
+            if(CameraOpen(focus,focus+ray*mid))low=mid;
+            else reach=mid;
         }
-        return focus+offset.normalized*Mathf.Max(.04f,offset.magnitude);
+        return low;
+    }
+    public static Vector3 CameraPosition(Vector3 focus,Vector3 back,float zoom,float dt,ref float boom){
+        float safe=CameraReach(focus,back,zoom);
+        // Pull in immediately. Retain a positive spring length on contact so
+        // next frame cannot mistake a retracted camera for a fresh teleport.
+        float length=boom<=0?safe:Mathf.Min(safe,Mathf.Lerp(boom,safe,1-Mathf.Exp(-dt*6)));
+        boom=Mathf.Max(.001f,length);
+        if(length>=2.2f)return focus+back*length;
+        var direct=back*length;
+        var lifted=direct+Vector3.up*((2.2f-length)*1.14f);
+        Vector3 ray=Vector3.RotateTowards(back,lifted.normalized,.96f,0);
+        var best=ray*CameraReach(focus,ray,lifted.magnitude);
+        // Account for both the land focus and the lower swimming focus.
+        // When the lintel cuts off the raised view, try the original pitch,
+        // a shallower lift and a lower view, without changing azimuth.
+        float Room(Vector3 d)=>Mathf.Min(d.sqrMagnitude,(d-Vector3.up*.47f).sqrMagnitude);
+        if(Room(best)<1.18f*1.18f){
+            if(Room(direct)>Room(best))best=direct;
+            void Try(Vector3 axis){
+                if(Room(best)>=1.18f*1.18f)return;
+                var candidate=axis*CameraReach(focus,axis,Mathf.Min(zoom,1.94f));
+                if(Room(candidate)>Room(best)+.018f)best=candidate;
+            }
+            Try((ray+back).normalized);
+            Try(Vector3.RotateTowards(back,Vector3.down,.67f,0));
+            if(Room(best)<1.0f){
+                // A low beam and a rear wall can occlude the whole vertical
+                // arc. Only then move to one shoulder, favouring the original
+                // heading and trying both sides of the narrowest corner.
+                var side=Vector3.Cross(Vector3.up,back).normalized;
+                var middle=(back+ray).normalized;
+                Try((middle+side*.87f).normalized);
+                Try((middle-side*.87f).normalized);
+                var up=Vector3.Cross(back,side);
+                for(int k=0;k<12 && Room(best)<1.0f;k++){
+                    float angle=k*Mathf.PI/6;
+                    var radial=side*Mathf.Cos(angle)+up*Mathf.Sin(angle);
+                    Try((back+radial*1.66f).normalized);
+                }
+            }
+        }
+        return focus+(best.sqrMagnitude<.0016f?back*.04f:best);
+    }
+    // Fade only the player-view colour passes in a corner that cannot
+    // fit a third-person arm. The shadow pass stays intact.
+    public static Vector4 NearLens(Vector3 feet,Vector3 eye){
+        Vector3 gap=eye-feet;
+        gap.y-=Mathf.Clamp(gap.y,.9f,1.68f);
+        float fade=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.45f,.84f,gap.magnitude));
+        return new Vector4(eye.x,eye.y,eye.z,fade);
+    }
+    // Work in the requested view's coordinates: manual yaw and pitch stay
+    // immediate. Only the offset due to an obstruction follows a damped arc.
+    public static Vector3 FollowPosition(Vector3 focus,Vector3 back,float zoom,float dt,ref float boom,ref Vector3 previous){
+        bool cut=boom<=0 || previous.sqrMagnitude<.0001f;
+        Vector3 wanted=CameraPosition(focus,back,zoom,dt,ref boom)-focus;
+        var frame=Quaternion.LookRotation(back);
+        var local=Quaternion.Inverse(frame)*wanted;
+        if(cut){
+            previous=local;
+            return focus+wanted;
+        }
+        float length=local.magnitude;
+        var axis=local.normalized;
+        float elapsed=Mathf.Max(0,dt);
+        var turn=Vector3.RotateTowards(previous.normalized,axis,4.71f*elapsed,0);
+        float span=Mathf.Min(length,previous.magnitude+elapsed*8);
+        if((turn-axis).sqrMagnitude>.00001f || span+.001f<length){
+            var dir=frame*turn;
+            span=Mathf.Max(.04f,CameraReach(focus,dir,span));
+            // Interpolating between two clear shoulders can point through
+            // the wall between them. Slide along its rim in small steps.
+            if(span<1.41f && elapsed>0){
+                var from=previous.normalized;
+                var right=Vector3.Cross(Vector3.up,from).normalized;
+                var top=Vector3.Cross(from,right);
+                float cost=Score(turn,span);
+                float angle=Mathf.Min(.15f,4.71f*elapsed);
+                float probe=Mathf.Min(Mathf.Max(length,1.48f),previous.magnitude+elapsed*8);
+                for(int j=0;j<8;j++){
+                    float a=j*Mathf.PI*.25f;
+                    var tangent=right*Mathf.Cos(a)+top*Mathf.Sin(a);
+                    var candidate=from*Mathf.Cos(angle)+tangent*Mathf.Sin(angle);
+                    if(candidate.z<.512f)continue;
+                    float room=CameraReach(focus,frame*candidate,probe);
+                    float score=Score(candidate,room);
+                    if(score>cost+.0001f){cost=score;turn=candidate;span=room;}
+                }
+                float Score(Vector3 aim,float amount){
+                    var arm=frame*aim*amount;
+                    float gap=Mathf.Min(amount,(arm-Vector3.up*.48f).magnitude);
+                    return Mathf.Min(gap,1.13f)+.42f*Vector3.Dot(aim,axis);
+                }
+            }
+            previous=turn*span;
+        }else previous=local;
+        return focus+frame*previous;
     }
 }
 

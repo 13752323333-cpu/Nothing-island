@@ -190,6 +190,7 @@ public static class ForestSmoke {
     }
 
     static void Render(string path){
+        CameraChecks.Run();
         var cam=new GameObject("Forest check").AddComponent<Camera>();
         cam.enabled=false;
         cam.clearFlags=CameraClearFlags.Skybox;
@@ -293,7 +294,7 @@ public static class ForestSmoke {
         Photo("clearing",0,o,o+new Vector3(5.78f,3.34f,-5.05f),o+new Vector3(1.07f,1.43f,-.52f),fov:52,hero:false);
         for(int i=1;i<world.chart.islands.Length;i++){
             var island=world.chart.islands[i].P;
-            Photo("isle"+i,i,island+Vector3.back*13,island+new Vector3(0,3.2f,-20),island+new Vector3(0,1,-13));
+            Photo("isle"+i,i,island+Vector3.back*13,island+new Vector3(i==2?4.5f:0,3.2f,-20),island+new Vector3(0,1,-13));
             var place=world.StorySpot(i);
             var at=place+new Vector3(-.94f,0,i==4?-4.12f:-2.7f);
             var camera=place+new Vector3(-1.43f,2.35f,-7.5f);
@@ -311,7 +312,7 @@ public static class ForestSmoke {
             Vector3 From(float x,float y,float z)=>home.TransformPoint(new Vector3(x,y,z));
             bool pier=i==5;
             var standing=From(pier?.15f:-.61f,0,pier?3.8f:i==4||i==2?-3.97f:-4.93f);
-            var viewpoint=From(i==0?-1.05f:i==1?-4.2f:pier?-.6f:i==4?-.25f:i==2?-.61f:2.3f,pier?2.32f:2.48f,pier?9.43f:i==2?-8.35f:i==4?-9.78f:-11.35f);
+            var viewpoint=From(i==0?-1.05f:i==1?3.83f:pier?-.6f:i==4?-.25f:i==2?-.61f:2.3f,pier?2.32f:2.48f,pier?9.43f:i==2?-8.35f:i==4?-9.78f:-11.35f);
             var houseAim=From(0,pier?1.76f:i==2?1.81f:i==4?1.82f:2.08f,pier?-3.47f:-1.54f);
             Photo("house"+i,i,standing, viewpoint,houseAim,pier?180:i==0?-63:i==1?48:i==3?-50:i==2?41:38,fov:i==2?72:i==4?66:58,hero:!pier);
             if(i==0||i==1||i==4)

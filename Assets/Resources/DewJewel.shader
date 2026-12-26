@@ -42,6 +42,7 @@ Shader "Kongling/Dew Jewel" {
             return o;
         }
         float4 frag(io i):SV_Target{
+            if(_Flutter<.01)ClearNearLens(i.pos.xy,i.world);
             if(i.data.x>7.5){
                 float2 p=i.data.yz*float2(.882,1.)-float2(0.,.056);
                 float radius=length(p);

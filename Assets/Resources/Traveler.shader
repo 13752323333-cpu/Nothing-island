@@ -37,6 +37,7 @@ Shader "Kongling/Traveler" {
             return o;
         }
         float4 frag(io i):SV_Target{
+            ClearNearLens(i.pos.xy,i.world);
             float4 ink=tex2D(_MainTex,i.uv);
             if(_Surface==2.)clip(ink.a-.24);
             float3 view=normalize(lerp(UnityWorldSpaceViewDir(i.world),UNITY_MATRIX_V[2].xyz,unity_OrthoParams.w));

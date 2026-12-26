@@ -31,6 +31,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     SpiritMotor motor;
     Footprints prints;
     float boom,travelSpeed;
+    Vector3 cameraArm;
     bool swimming;
     bool AtBellStage=>aloft && !FlightRules.Free(rain);
     readonly BreezeRoom room=new BreezeRoom();
@@ -500,9 +501,10 @@ public sealed partial class IslandGame : MonoBehaviour {
         view.fieldOfView=62;
         var back=rot*Vector3.back;
         var look=ObserveNearby(focus,ref back,distance,dt);
-        Vector3 eye=IslandContact.CameraPosition(focus,back,distance,dt,ref boom);
+        Vector3 eye=IslandContact.FollowPosition(focus,back,distance,dt,ref boom,ref cameraArm);
         if(lake!=null && !lake.shallow)
             eye=SpringTransit.SubmergedEye(focus,eye,lake.level-(deep.Active?.42f:0),depth);
+        var followEye=eye;
         focus+=look*Mathf.InverseLerp(.54f,1.89f,(eye-focus).magnitude);
         mirrors.Insert(ritual.AtWindow || ritual.Threshold || trial!=null && !trial.ForestRun);
         if(trialStage!=null && trialStage.Scenic){
@@ -523,6 +525,8 @@ public sealed partial class IslandGame : MonoBehaviour {
         StudyCamera(dt,ref eye,ref focus);
         if(dewOpen && dewTab==1 && OnDeck)TerraceView(ref eye,ref focus);
         view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(focus-eye));
+        Shader.SetGlobalVector("_TravelerLens",eye==followEye && !study.Showing ?
+            IslandContact.NearLens(p,eye):Vector4.zero);
         trialStage?.Show(view);
         view.farClipPlane=deep.Active?325:ritual.Performing && RainFinale.Overhead(ritual.PageAge)?1160*IslandRelief.Reach:1160;
         resident=current>=0 && current!=HiddenCove.Index && (grounded || p.y-meadow.chart.Floor(p,out _)<16)?current:-1;
@@ -856,6 +860,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
 #endif
     void OnDestroy(){
+        Shader.SetGlobalVector("_TravelerLens",Vector4.zero);
         DisposeDew();
         meadow?.wake.Clear();
         meadow?.sky.Dispose();

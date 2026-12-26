@@ -47,6 +47,6 @@ public sealed class SpringTransit {
         var adjusted=axis*Mathf.Sqrt(Mathf.Max(0,length*length-dy*dy))+Vector3.up*dy;
         var dir=adjusted.normalized;
         if(dir.sqrMagnitude<.5f)return eye;
-        return focus+dir*IslandContact.Reach(focus,dir,adjusted.magnitude,.21f);
+        return focus+dir*IslandContact.CameraReach(focus,dir,adjusted.magnitude);
     }
 }
