@@ -3,7 +3,7 @@ using UnityEngine;
 using static ForestMesh;
 
 internal sealed partial class Keepsakes {
-    enum Area { Island, Sea, Haven, Ledge, Outlier, Harp }
+    enum Area { Island, Sea, Haven }
     sealed class Patch {
         public readonly Area area;
         public readonly int id,chapter;
@@ -14,7 +14,7 @@ internal sealed partial class Keepsakes {
         public Patch(Area area,int id,int chapter,Vector3 origin,float radius){
             this.area=area;this.id=id;this.chapter=chapter;this.origin=origin;this.radius=radius;
         }
-        public bool Sky=>area==Area.Haven||area==Area.Harp;
+        public bool Sky=>area==Area.Haven;
         public Vector3 Center(Vector3 p)=>Sky?CloudFlight.Nearest(origin,p):origin;
     }
 
@@ -30,138 +30,117 @@ internal sealed partial class Keepsakes {
             patches.Add(new Patch(Area.Sea,i,SeaStart+i,DeepSea.Center(i),DeepSea.Radius));
         for(int i=0;i<CloudHavens.Places.Length;i++)
             patches.Add(new Patch(Area.Haven,i,SkyStart+i,CloudHavens.Places[i],CloudHavens.Radius[i]));
-        for(int i=0;i<CloudFlight.Harps.Length;i++)
-            patches.Add(new Patch(Area.Harp,i,SkyStart+i%4,CloudFlight.Harps[i],CloudFlight.Radius+6));
-        for(int i=0;i<SkyIslands.Ledges.Length;i++)
-            patches.Add(new Patch(Area.Ledge,i,SkyStart+i%4,SkyIslands.Ledges[i],SkyIslands.Radii[i]));
-        // Each outer rock carries a little of its nearest home island.
-        int n=0;
-        foreach(var a in map.outliers){
-            int near=0;
-            for(int i=1;i<map.islands.Length;i++)
-                if((a.P-map.islands[i].P).sqrMagnitude<(a.P-map.islands[near].P).sqrMagnitude)near=i;
-            patches.Add(new Patch(Area.Outlier,n++,near,a.P,a.s*map.islands[1].s));
-        }
     }
 
     const int Solid=1<<IslandContact.Layer;
     static readonly Vector3 Up=Vector3.up;
-    // Positions are stored relative to the patch so a cloud-sea wrap never
-    // rerolls its objects. Spots have no physics, like the existing light seeds.
-    static bool Add(Patch patch,Vector3 center,Vector3 q,float spacing,float size=1){
-        if(Physics.CheckSphere(q,size*.79f,Solid,QueryTriggerInteraction.Ignore) ||
-               Physics.CheckCapsule(q-Up*.5f-Vector3.forward*1.4f,q+Up*.52f-Vector3.forward*1.4f,
-                   .51f,Solid,QueryTriggerInteraction.Ignore) ||
-               Physics.Linecast(q-Vector3.forward*1.4f,q,Solid,QueryTriggerInteraction.Ignore))return false;
-        Vector3 local=q-center;
-        foreach(var other in patch.sites)if((other.offset-local).sqrMagnitude<spacing*spacing)return false;
-        // Space repeated designs as far apart as possible, even across rings.
-        int first=(patch.sites.Count+patch.id*5)%PerChapter,which=first;
-        float best=-1;
-        for(int i=0;i<PerChapter;i++){
-            int test=(first+i)%PerChapter;
-            float gap=float.MaxValue;
-            foreach(var other in patch.sites)if(other.index%PerChapter==test)
-                gap=Mathf.Min(gap,(other.offset-local).sqrMagnitude);
-            if(gap>best){best=gap;which=test;}
-            if(best==float.MaxValue)break;
-        }
-        patch.sites.Add(new Site(local,patch.chapter*PerChapter+which,size));
-        return true;
-    }
-    static bool FloorAt(Vector3 from,float span,out RaycastHit hit)=>
-        Physics.Raycast(from,Vector3.down,out hit,span,Solid,QueryTriggerInteraction.Ignore);
-
-    void Scatter(Patch patch,Vector3 center){
-        patch.ready=true;
+    enum Mount { Stone, Timber, Hook, Hanging, Table, Floor, Slab, Lectern }
+    // Authored in chapter order. Locate a flat shoulder beside the chosen
+    // landmark, never roll an item or aim its model at the viewer.
+    void SetPlaces(Patch patch,Vector3 center){
         int id=patch.id;
-        var rng=new System.Random(377+id*7919+(int)patch.area*103);
-        float Roll()=>(float)rng.NextDouble();
-        if(patch.area==Area.Sea){AtSea(patch,center,Roll);return;}
-        if(patch.area==Area.Harp){
-            var side=Vector3.Cross(Up,CloudFlight.Normal(id)).normalized;
-            for(int j=-1;j<=1;j+=2)
-                Add(patch,center,center+j*side*17+Up*(2*j),7,1.46f);
-            return;
+        int first=patch.chapter*PerChapter;
+        bool diving=patch.area==Area.Sea;
+        void Put(Vector3 p,Mount kind,float yaw,float size){
+            int index=first+patch.sites.Count;
+            patch.sites.Add(new Site(p-center,index,size,kind,Quaternion.Euler(0,yaw,0)));
         }
-        bool island=patch.area==Area.Island;
-        bool cove=island&&id==HiddenCove.Index;
-        bool home=island&&!cove;
-        float radius=patch.radius;
-        bool Ground(Vector3 q,float gap){
-            if(home){
-                if(world.trees.paths.LowCover(id,q)||world.pools.At(q)!=null)return false;
-                if((q-world.stories.spots[id]).sqrMagnitude<49)return false;
-            }
-            if(cove && (q-center).sqrMagnitude<14*14)return false;
-            if(patch.area==Area.Haven && (q-center-Vector3.forward*5).sqrMagnitude<90)return false;
-            if(!FloorAt(q+Up*5,10,out var hit) || hit.normal.y<.71f)return false;
-            if(home && hit.collider.name!="Field"+id)return false;
-            if(patch.area==Area.Outlier && (hit.collider.name!="FieldFar" || world.chart.NeedsRescue(hit.point)))return false;
-            if(patch.area==Area.Ledge && Mathf.Abs(hit.point.y-center.y)>.12f)return false;
-            if(patch.area==Area.Haven && Mathf.Abs(hit.point.y-center.y)>2.4f)return false;
-            var spot=hit.point+Up*(1.24f+.28f*Roll());
-            return Add(patch,center,spot,gap,.87f+.26f*Roll());
+        void Room(float x,float y,float z,Mount kind,float size=.8f,float yaw=0){
+            var house=world.stories.shelters.Anchor(id);
+            Put(house.TransformPoint(x,y,z),kind,house.eulerAngles.y+yaw,size);
         }
-        if(island){
-            var spawn=home?world.chart.Home(id):HiddenCove.Spawn;
-            spawn.y=center.y;
-            for(int i=0;i<16;i++){
-                var q=spawn+Rad(.31f+i*.165f)*9.84f;
-                if(Ground(q,6))break;
-            }
-            foreach(var pool in world.pools.all){
-                if(id!=pool.isle || pool.shallow)continue;
-                // Stay to the sides of the plunge and clear of the garden relic.
-                for(int side=-1;side<=1;side+=2)for(int k=0;k<8;k++){
-                    var p=pool.At(side*(.43f+k*.33f),.58f);
-                    if(pool.spring && Mathf.Abs(p.z-pool.z)<3.1f)continue;
-                    if(FloorAt(p-Up*.03f,8,out var bed) && bed.point.y<p.y-1.36f &&
-                       Add(patch,center,p-Up*.71f,4,.69f))break;
+        void Bank(float x,float z,Mount kind=Mount.Stone,float yaw=0,float size=1){
+            var target=center+new Vector3(x,0,z);
+            bool cove=patch.area==Area.Island&&id==HiddenCove.Index;
+            bool field=patch.area==Area.Island&&!cove;
+            for(int attempt=0;attempt<580;attempt++){
+                var q=target+Rad(attempt*2.4f)*(.61f*Mathf.Sqrt(attempt));
+                if(field){
+                    bool Blocks(Vector3 spawn){
+                        spawn.y=q.y;
+                        return (q-spawn).sqrMagnitude<14*14;
+                    }
+                    if(Blocks(world.chart.Home(id)))continue;
+                    bool close=false;
+                    foreach(var seed in world.chart.seeds)if(Blocks(seed.P)){close=true;break;}
+                    if(close)continue;
                 }
+                if(field&&(world.trees.paths.LowCover(id,q)||world.pools.At(q)!=null||
+                   (q-world.stories.spots[id]).sqrMagnitude<15))continue;
+                if(!Physics.Raycast(q+Up*(diving?-1:6),Vector3.down,out var hit,diving?92:13,Solid,QueryTriggerInteraction.Ignore))continue;
+                if(hit.normal.y<.75f || (field&&hit.collider.name!="Field"+id))continue;
+                var p=hit.point;
+                if(patch.Sky && Mathf.Abs(p.y-center.y)>2.4f)continue;
+                if(diving && (p.y>center.y-6 || (z>=16 && z<75 &&
+                  Mathf.Abs(p.x-sea.Passage(Mathf.Clamp01((z-18)/54)).x)<17)))continue;
+                if(Physics.CheckCapsule(p+Up*.8f,p+Up*1.9f,.58f,Solid,QueryTriggerInteraction.Ignore))continue;
+                if(patch.sites.Exists(site=>site!=null&&(p-center-site.offset).sqrMagnitude<16))continue;
+                Put(p,kind,yaw,diving?size*1.24f:size);
+                return;
             }
+            Debug.LogError("No safe footing for "+Stories[first+patch.sites.Count].title);
+            // Reserve the index even if an edited environment removed its support.
+            patch.sites.Add(null);
         }
-        // Stratified bearings leave small surprises on every side of the rim.
-        int rings=home?4:island||patch.area==Area.Haven?2:1;
-        for(int band=1;band<=rings;band++){
-            float dist=radius*(rings==1?.59f:rings==2?.24f+.29f*band:.05f+.21f*band);
-            int count=Mathf.Max(rings==1?4:5,Mathf.RoundToInt(6.283f*dist/(home?21:15)));
-            for(int n=0;n<count;n++)for(int attempt=0;attempt<12;attempt++){
-                float a=(n+Roll())*6.283185f/count+band*1.98f;
-                var q=center+Rad(a)*Mathf.Min(radius*.93f,dist*(.83f+Roll()*.31f));
-                if(Ground(q,home?10:rings==1?4:7))break;
-            }
+        const Mount wood=Mount.Timber,hook=Mount.Hook,baseRock=Mount.Slab,desk=Mount.Lectern;
+        switch(patch.chapter){
+        case 0: // Slow clock by the door, porch light, chair, hourglass, tea and bell
+            Bank(5,-4,wood,76);Bank(-9,-13,hook);Room(-1.64f,.01f,-2.61f,Mount.Floor,.84f,-16);
+            Bank(17,28);Room(.44f,.807f,1.68f,Mount.Table,.63f);Bank(-6,2,hook,-60);break;
+        case 1: // Pressed flowers on the book stack
+            Room(-.404f,1.154f,1.53f,Mount.Table,.49f,8);Bank(20,-13,wood,25);
+            Bank(-9,-25,desk);Bank(-15,8,wood,-38);Bank(8,18,desk,12);Bank(28,25,hook,34);break;
+        case 2:
+            Bank(-24,-10,wood,-42);Bank(-8,-16,hook,-45);Bank(11,-7,baseRock,68);
+            Bank(-18,22,desk,-58);Room(1.96f,3.91f,.15f,Mount.Hanging,.98f,80);Bank(27,13,wood,50);break;
+        case 3:
+            Room(-1.7f,0,-1.62f,Mount.Floor,1,-13);Bank(6,11,wood);Bank(-18,8,baseRock);
+            Bank(6,-14,wood,71);Room(.41f,.807f,1.68f,Mount.Table,.48f);Bank(-23,-21,desk,-140);break;
+        case 4:
+            Put(world.stories.TeaTable,Mount.Table,0,.84f);Room(.37f,.807f,1.68f,Mount.Table,.51f);
+            Bank(-14,5,baseRock,-75);Bank(14,-20,desk,55);Bank(-17,-22,wood,-100);Bank(16,28,wood,47);break;
+        case 5:
+            Room(.89f,0,-4.25f,desk,.78f,-155);Bank(17,-23,hook,135);Bank(-31,11,wood,-58);
+            Bank(-9,-30,desk,-155);Bank(19,21,hook,21);Bank(-17,28,desk,-38);break;
+        case 6:
+            Bank(13,-8,wood,62);Bank(-17,3,baseRock);Bank(-16,-17,hook,-120);
+            Bank(4,15,baseRock);Bank(-8,21,desk);Bank(21,7,hook,65);break;
+        // One resting place per sea story, along the flanks of the descent,
+        // on the far shelf and on either side of the cave approach.
+        case 7:
+            Bank(-24,-24,baseRock);Bank(29,-32,hook,85);Bank(44,4);
+            Bank(-32,15,baseRock,-65);Bank(37,42);Bank(-38,53);break;
+        case 8:
+            Bank(24,-22,desk,105);Bank(-29,-43);Bank(43,0,desk,81);
+            Bank(-31,9);Bank(36,37,desk,35);Bank(-41,48,baseRock);break;
+        case 9:
+            Bank(-25,3,baseRock);Bank(25,-28,hook,90);Bank(-37,-31,desk);
+            Bank(43,11);Bank(33,41,hook,35);Bank(-40,43,hook,-27);break;
+        case 10:
+            Bank(-32,7,hook,-69);Bank(31,-20,baseRock);Bank(-32,-29,desk);
+            Bank(42,20);Bank(-45,34);Bank(27,49,desk,40);break;
+        case 11:
+            Bank(24,-14);Bank(-23,-23,hook);Bank(43,-6,wood,-90);
+            Bank(-40,6);Bank(-30,39,baseRock);Bank(32,44,wood,40);break;
+        case 12:
+            Bank(-24,-16,baseRock,-90);Bank(25,-26,wood,90);Bank(41,18,hook,80);
+            Bank(-37,34,hook);Bank(31,49);Bank(-36,-42);break;
+        case 13:
+            Bank(25,9,baseRock);Bank(-35,0,hook);Bank(33,-33);
+            Bank(-23,-25,desk);Bank(41,37);Bank(-40,42,hook,-40);break;
+        case 14:
+            Bank(-12,10,hook);Bank(9,15);Bank(17,2,wood,80);Bank(-17,-7,desk);
+            Bank(11,-11,hook);Bank(-5,-15,hook,172);break;
+        case 15:
+            Bank(-13,8);Bank(18,-5,wood);Bank(-19,-11,hook);Bank(9,22,desk,34);
+            Bank(-17,18,wood);Bank(8,-15,wood,143);break;
+        case 16:
+            Bank(11,4,desk);Bank(-10,-9);Bank(-19,7,baseRock);
+            Bank(17,-11,wood,120);Bank(-7,18,baseRock);Bank(8,18,hook);break;
+        case 17:
+            Bank(19,6,wood,110);Bank(-14,12,hook);Bank(-8,-12,desk,170);
+            Bank(8,20,wood,45);Bank(13,-14,hook);Bank(-22,-5);break;
         }
-    }
-
-    void AtSea(Patch patch,Vector3 center,System.Func<float> roll){
-        // Lantern side niches, above the line used by the swimming capsule.
-        for(int k=0;k<6;k++){
-            float t=k<3?.055f+.14f*k:.752f+.1f*(k-3);
-            var q=sea.Passage(t)+Vector3.right*((k%2==0?-1:1)*5.95f)+Up*.86f;
-            Add(patch,center,q,6,1.17f);
-        }
-        // The descent, middle water and seafloor are separate habitats.
-        for(int j=-1;j<=1;j+=2)Add(patch,center,DeepSea.Arrival(patch.id)+new Vector3(6*j,-3,6),6,1.27f);
-        for(int band=0;band<4;band++){
-            int count=band==0?12:band==1?11:band==2?16:21;
-            for(int n=0;n<count;n++)for(int attempt=0;attempt<12;attempt++){
-                var d=Rad((n+roll())*6.283185f/count+band*1.58f);
-                var q=center+d*(band==0?32+roll()*44:band*22+roll()*15);
-                if(!FloorAt(q-Up,90,out var hit))continue;
-                if(band==0){
-                    q.y-=7+roll()*19;
-                    if(q.y<hit.point.y+4)continue;
-                }else{
-                    if(hit.normal.y<.51f)continue;
-                    q=hit.point+Up*(2.18f+roll()*1.47f);
-                }
-                var local=q-center;
-                if(local.y> -4 || (Mathf.Abs(local.x)<16 && local.z> -48 && local.z<16))continue;
-                if(local.z>=16 && local.z<75 &&
-                   Mathf.Abs(q.x-sea.Passage(Mathf.Clamp01((local.z-18)/54)).x)<19)continue;
-                if(Add(patch,center,q,13,1.18f+roll()*.34f))break;
-            }
-        }
+        patch.ready=true;
     }
 }

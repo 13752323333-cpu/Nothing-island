@@ -1,94 +1,123 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
+using static ForestMesh;
 
 internal sealed partial class Keepsakes : System.IDisposable {
+    static Vector3 P(float x,float y,float z)=>new Vector3(x,y,z);
     sealed class Site {
         public readonly Vector3 offset;
         public readonly int index;
         public readonly float size;
+        public readonly Mount mount;
+        public readonly Quaternion rotation;
         public View view;
         public float struck=-100;
-        public Site(Vector3 offset,int index,float size){
-            this.offset=offset;this.index=index;this.size=size;
+        public Site(Vector3 offset,int index,float size,Mount mount,Quaternion rotation){
+            this.offset=offset;this.index=index;this.size=size;this.mount=mount;this.rotation=rotation;
         }
     }
     sealed class View {
-        public readonly Transform root,hinge;
-        readonly MeshRenderer body,part;
-        public Carving model;
-        public View(Transform parent){
-            MeshRenderer Piece(Transform anchor,string label){
-                var o=new GameObject(label);
-                o.transform.SetParent(anchor,false);
-                o.AddComponent<MeshFilter>();
-                var r=o.AddComponent<MeshRenderer>();
-                r.shadowCastingMode=ShadowCastingMode.Off;
-                return r;
+        public readonly Transform root,hinge,body;
+        public readonly Carving art;
+        public readonly BoxCollider collider;
+        readonly MeshRenderer[] renderers;
+        public View(Site site,Tale story,bool upper,bool water,Transform parent){
+            var m=new ForestMesh(113+site.index);
+            art=new Carving(site.index,story,upper);
+            var mount=site.mount;
+            bool hanging=mount==Mount.Hanging || mount==Mount.Hook;
+            bool flat=story.form==Form.Book || story.form==Form.Letter || story.form==Form.Key ||
+                story.form==Form.Leaf || story.form==Form.Pen || story.form==Form.Compass;
+            float pitch=flat?90:0;
+            var turn=Quaternion.Euler(pitch,0,0);
+            // Use the actual vertices. The render bounds have spare room for animation.
+            var local=new Bounds(art.body.vertices[0],Vector3.zero);
+            float top=float.MinValue,baseY=float.MaxValue;
+            void Measure(Mesh mesh,Vector3 pivot){
+                foreach(var v in mesh.vertices){
+                    var p=v+pivot;
+                    local.Encapsulate(p);
+                    float y=(turn*p).y*site.size;
+                    top=Mathf.Max(top,y);baseY=Mathf.Min(baseY,y);
+                }
             }
-            body=Piece(parent,"Keepsake");root=body.transform;
-            part=Piece(root,"Response");hinge=part.transform;
+            Measure(art.body,Vector3.zero);Measure(art.detail,art.pivot);
+            float level=0;
+            var timber=C(water?0x456a67:0x825436);
+            var bronze=C(0xc49354);
+            int metal=water?5:2;
+            if(mount==Mount.Hook){
+                level=2.14f;
+                m.Tube(P(-.57f,-.47f,0),P(-.57f,2.49f,0),.088f,.067f,timber);
+                m.Tube(P(-.76f,2.4f,0),P(.16f,2.4f,0),.063f,.049f,timber);
+                m.Tube(P(-.57f,2,0),P(-.2f,2.4f,0),.04f,.033f,timber);
+                m.Tube(Up*level,Up*2.42f,.015f,.015f,bronze,7,metal,false);
+            }else if(mount==Mount.Hanging){
+                level=-.94f;
+                m.Tube(Up*level,Up*.05f,.014f,.014f,bronze,7,metal,false);
+            }else if(mount==Mount.Timber || mount==Mount.Lectern){
+                level=.88f;
+                m.Tube(Up*-.46f,Up*.83f,.28f,.183f,timber,12);
+                m.Tube(Up*.71f,Up*.759f,.217f,.214f,bronze,12,metal);
+                m.Box(Up*.818f,P(1.09f,.124f,.88f),timber);
+            }else if(mount==Mount.Stone || mount==Mount.Slab){
+                level=mount==Mount.Slab?.12f:.72f;
+                float r=Mathf.Max(.53f,Mathf.Max(local.extents.x,local.extents.z)*site.size+.075f);
+                var rock=C(water?0x487475:0x696860);
+                m.Tube(Up*-.5f,Up*(level-.085f),r*1.2f,r*.94f,rock,9);
+                m.Tube(Up*(level-.102f),Up*level,r*1.06f,r,C(water?0x628883:0x848877),10);
+            }
+            root=mount==Mount.Table||mount==Mount.Floor?new GameObject(story.title).transform:
+                m.Place(story.title,null,Vector3.zero);
+            root.SetParent(parent,false);
+            root.rotation=site.rotation;
+            Transform Piece(Transform holder,Mesh mesh){
+                var o=new GameObject(mesh.name);
+                o.transform.SetParent(holder,false);
+                o.AddComponent<MeshFilter>().sharedMesh=mesh;
+                o.AddComponent<MeshRenderer>();
+                return o.transform;
+            }
+            body=Piece(root,art.body);hinge=Piece(body,art.detail);
+            body.localScale=Vector3.one*site.size;body.localRotation=turn;
+            body.localPosition=Up*(level-(hanging?top:baseY));
+            body.gameObject.layer=IslandContact.Layer;
+            collider=body.gameObject.AddComponent<BoxCollider>();
+            collider.center=local.center;collider.size=Vector3.Max(local.size,Vector3.one*.035f);
+            renderers=root.GetComponentsInChildren<MeshRenderer>();
         }
-        public void Show(Carving art,Material surface){
-            model=art;
-            root.name=art.body.name;
-            body.GetComponent<MeshFilter>().sharedMesh=art.body;
-            part.GetComponent<MeshFilter>().sharedMesh=art.detail;
-            body.sharedMaterial=part.sharedMaterial=surface;
+        public void Bind(Material surface){
+            foreach(var r in renderers)r.sharedMaterial=surface;
             root.gameObject.SetActive(true);
         }
+        public void Move(float age){
+            float answer=Mathf.SmoothStep(0,1,age*1.45f)*(1-Mathf.SmoothStep(0,1,(age-3.2f)*.76f));
+            hinge.localPosition=art.pivot+art.travel*answer;
+            hinge.localRotation=Quaternion.AngleAxis(art.degrees*answer,art.degrees==180?Up:art.axis);
+        }
+        public Vector3 Center=>body.TransformPoint(collider.center);
+        public bool Visible(Vector3 from)=>!Physics.Linecast(from,Center,out var hit,Solid,QueryTriggerInteraction.Ignore)
+            ||hit.transform.IsChildOf(root);
     }
-
     readonly Meadow world;
     readonly DeepSea sea;
-    readonly Stack<View> pool=new Stack<View>();
-    readonly Carving[] designs;
     readonly Transform root=new GameObject("拾光").transform;
     Material sky;
     Site focus;
-    public string Caption {get;private set;}
-    public string Reply {get;private set;}
+    public string Caption=>focus==null?null:Stories[focus.index].title;
+    public string Story=>focus==null?null:Stories[focus.index].line;
+    public string Reply=>focus==null?null:Stories[focus.index].letter;
+    public float Opacity {get;private set;}
     public Keepsakes(Meadow world,DeepSea sea){
         this.world=world;this.sea=sea;
-        designs=new Carving[Stories.Length];
         ChartWorld();
     }
-    void Show(Site site,Patch patch,Vector3 eye,Vector3 at){
-        if(site.view!=null)return;
-        int id=site.index;
-        bool high=patch.chapter>=SkyStart;
-        if(high && !sky)sky=new Material(Resources.Load<Shader>("Haven"));
-        if(designs[id]==null)designs[id]=new Carving(id,Stories[id],high);
-        var surface=high?sky:patch.area==Area.Sea?sea.WaterMaterial:world.trees.wood;
-        var v=site.view=pool.Count==0?new View(root):pool.Pop();
-        v.Show(designs[id],surface);
-        v.root.rotation=Facing(at-eye);
-    }
-    void Hide(Site site){
-        if(site.view==null)return;
-        site.view.root.gameObject.SetActive(false);
-        pool.Push(site.view);site.view=null;
-    }
-    static Quaternion Facing(Vector3 d){
-        d.y=0;
-        return d.sqrMagnitude<.01f?Quaternion.identity:Quaternion.LookRotation(d);
-    }
-    static void Animate(Site s,Vector3 at,Vector3 delta,float t,float distance,float range){
-        var v=s.view;var art=v.model;
-        float phase=s.offset.x*.83f+s.offset.z*1.37f;
-        float age=t-s.struck;
-        float answer=Mathf.SmoothStep(0,1,age*1.45f)*(1-Mathf.SmoothStep(0,1,(age-3.2f)*.76f));
-        float drift=Mathf.Sin(phase+t*1.53f);
-        var pos=at+Up*(.086f*drift+.17f*answer);
-        // Keep the engraved face legible without snapping when passing through.
-        if(distance<11 && distance>.9f)
-            v.root.rotation=Quaternion.Slerp(v.root.rotation,Facing(delta),1-Mathf.Exp(-Time.deltaTime*4));
-        v.root.position=pos;
-        float far=Mathf.SmoothStep(0,1,(range-distance)/8);
-        float close=Mathf.SmoothStep(.23f,1,distance*.88f);
-        v.root.localScale=Vector3.one*(s.size*far*close*(1+.12f*answer));
-        v.hinge.localPosition=art.pivot+art.travel*answer;
-        v.hinge.localRotation=Quaternion.AngleAxis(art.degrees*answer+drift*1.6f,art.axis);
+    public bool ScreenPoint(Camera camera,out Vector3 screen){
+        screen=default;
+        if(focus==null||!focus.view.Visible(camera.transform.position))return false;
+        var b=focus.view.collider.bounds;
+        screen=camera.WorldToScreenPoint(b.center+Up*(b.extents.y+.16f));
+        return screen.z>0&&screen.x>0&&screen.x<Screen.width&&screen.y>0&&screen.y<Screen.height;
     }
     public void Step(Vector3 p,float t,bool available){
         var eye=p+Up;
@@ -98,49 +127,51 @@ internal sealed partial class Keepsakes : System.IDisposable {
         foreach(var patch in patches){
             var center=patch.Center(p);
             bool water=patch.area==Area.Sea;
-            float range=water?42:patch.Sky?44:33;
-            float limit=patch.radius+range;
+            float limit=patch.radius+31;
             bool active=water?sea.Active && sea.Isle==patch.id:
-                !sea.Active && (p-center).sqrMagnitude<limit*limit;
+                !sea.Active && (!patch.Sky||p.y>86) && (p-center).sqrMagnitude<limit*limit;
             if(!active){
-                if(patch.visible)foreach(var item in patch.sites)Hide(item);
+                if(patch.visible)foreach(var item in patch.sites)
+                    if(item?.view!=null)item.view.root.gameObject.SetActive(false);
                 patch.visible=false;continue;
             }
-            if(!patch.ready)Scatter(patch,center);
+            if(!patch.ready)SetPlaces(patch,center);
+            bool bind=!patch.visible;
             patch.visible=true;
             foreach(var s in patch.sites){
-                var at=center+s.offset;
-                var delta=at-eye;
-                float d=delta.sqrMagnitude;
-                if(d>=range*range){Hide(s);continue;}
-                Show(s,patch,eye,at);
-                Animate(s,at,delta,t,Mathf.Sqrt(d),range);
-                if(!available || d>=best || Physics.Linecast(eye,at,Solid,QueryTriggerInteraction.Ignore))continue;
+                if(s==null)continue;
+                if(s.view==null)s.view=new View(s,Stories[s.index],patch.Sky,water,root);
+                var v=s.view;
+                if(bind){
+                    if(patch.Sky&&!sky)sky=new Material(Resources.Load<Shader>("Haven"));
+                    v.Bind(patch.Sky?sky:water?sea.WaterMaterial:world.trees.wood);
+                }
+                if(bind||(patch.Sky&&v.root.position!=center+s.offset))v.root.position=center+s.offset;
+                if(bind||t-s.struck<5)v.Move(t-s.struck);
+                var d=(v.Center-eye).sqrMagnitude;
+                if(!available||d>=best||!v.Visible(eye))continue;
                 nearest=s;best=d;
             }
         }
         if(sky)sky.SetFloat("_T",t);
         focus=nearest;
-        Caption=Reply=null;
-        if(focus==null)return;
-        var tale=Stories[focus.index];
-        bool read=t-focus.struck<4.6f;
-        Caption=read?tale.title:tale.hint;
-        if(read)Reply=tale.line;
+        Opacity=Mathf.SmoothStep(0,1,Mathf.InverseLerp(4.35f,3.05f,Mathf.Sqrt(best)));
     }
     public string Listen(Vector3 p,float t){
-        if(focus?.view==null || (focus.view.root.position-p-Up).sqrMagnitude>22)return null;
-        focus.struck=t;
-        return Stories[focus.index].line;
+        if(focus==null || (focus.view.Center-p-Up).sqrMagnitude>22)return null;
+        focus.struck=t;return Story;
     }
     static void Release(Object o){
         if(!o)return;
         if(Application.isPlaying)Object.Destroy(o);else Object.DestroyImmediate(o);
     }
     public void Dispose(){
-        if(root)root.gameObject.SetActive(false);
-        Release(root);
-        foreach(var art in designs)if(art!=null){Release(art.body);Release(art.detail);}
+        if(root){
+            root.gameObject.SetActive(false);
+            foreach(var f in root.GetComponentsInChildren<MeshFilter>(true))Release(f.sharedMesh);
+            foreach(var c in root.GetComponentsInChildren<MeshCollider>(true))Release(c.sharedMesh);
+            Release(root);
+        }
         Release(sky);
     }
 }

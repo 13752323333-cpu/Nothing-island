@@ -7,6 +7,7 @@ internal sealed class IslandStories {
     readonly Meadow world;
     readonly Material mat;
     public readonly TrailShelters shelters;
+    internal Vector3 TeaTable {get;private set;}
     readonly Transform bell,clapper,doorLatch;
     readonly Light lamplight;
     readonly AudioSource knock,chime;
@@ -134,16 +135,7 @@ internal sealed class IslandStories {
         var shelf=new ForestMesh(186);
         shelf.Tube(P(0,-.35f,0),P(0,.68f,0),.72f,.59f,C(0x673f30),19);
         shelf.Tube(P(0,.68f,0),P(0,.78f,0),.91f,.92f,C(0xb17a50),24);
-        for(int j=-1;j<=1;j+=2){
-            Vector3 cup=P(j*.346f,.78f,-.354f);
-            Color clay=C(j==1?0xc5af88:0x83a597);
-            shelf.Tube(cup,cup+Vector3.up*.205f,.086f,.134f,clay,16,2,false);
-            shelf.Tube(cup+Vector3.up*.205f,cup+Vector3.up*.21f,.118f,.118f,C(0x64371e),16,0,false);
-            for(int i=0;i<9;i++){
-                Vector3 Handle(int h)=>cup+P(j*(.096f+.115f*Mathf.Sin(h*Mathf.PI/9)),.117f+.075f*Mathf.Cos(h*Mathf.PI/9),0);
-                shelf.Tube(Handle(i),Handle(i+1),.019f,.019f,clay,6,2,false);
-            }
-        }
+        TeaTable=q+P(0,.78f,-.354f);
         var bulb=P(0,1.28f,.23f);
         var metal=C(0x89633e);
         shelf.Tube(P(0,.78f,.23f),bulb-Vector3.up*.2f,.187f,.12f,metal,14,2,false);

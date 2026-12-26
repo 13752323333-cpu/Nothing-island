@@ -579,19 +579,23 @@ public sealed class IslandGame : MonoBehaviour {
                     Label(new Rect(w/2-196,h-126,392,31),hint,15,.91f);
                 }
             }
-            bool showMemory=!Input.GetKey(KeyCode.Tab) && memories.Caption!=null && !(deep.Active && deep.Story.InReach);
+            Vector3 point=default;
+            bool showMemory=!Input.GetKey(KeyCode.Tab) && !(deep.Active && deep.Story.InReach) &&
+                memories!=null && memories.ScreenPoint(view,out point);
             if(showMemory){
-                bool reading=memories.Reply!=null;
-                float width=reading?536:264;
-                float height=reading?78:42;
-                var r=new Rect((w-width)*.5f,subtitleBottom-height,width,height);
-                subtitleBottom=r.y-10;
-                Box(r,.7f);
-                Label(new Rect(r.x,r.y,r.width,40),memories.Caption,reading?16:17,.91f);
-                if(reading)Label(new Rect(r.x,r.y+32,r.width,36),memories.Reply,18);
+                float x=point.x/scale, y=h-point.y/scale;
+                float width=Mathf.Min(464,w-20),left=Mathf.Clamp(x-width/2,10,w-width-10);
+                float ink=memories.Opacity*Mathf.InverseLerp(84,144,y);
+                var r=new Rect(left,y-121,width,107);
+                Box(r,.78f*ink);
+                Label(new Rect(left,r.y+4,width,30),memories.Caption,16,.85f*ink);
+                Label(new Rect(left,r.y+34,width,30),memories.Story,17,ink);
+                Label(new Rect(left,r.y+64,width,34),"「"+memories.Reply+"」",18,ink);
+                GUI.DrawTexture(new Rect(x-1,y-14,2,11),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
+                    new Color(1,.85f,.59f,.8f*ink),0,1);
             }
             string spoken=narrator.Caption;
-            if(spoken!=null && !Input.GetKey(KeyCode.Tab) && !(showMemory && spoken==memories.Reply) &&
+            if(spoken!=null && !Input.GetKey(KeyCode.Tab) && !(showMemory && (spoken==memories.Story || spoken==memories.Reply)) &&
                 !(deep.Active && deep.Story.Reading && spoken==TideMoment.LetterText)){
                 float width=Mathf.Clamp(spoken.Length*20+66,280,986);
                 float height=spoken==TideMoment.LetterText?78:50;

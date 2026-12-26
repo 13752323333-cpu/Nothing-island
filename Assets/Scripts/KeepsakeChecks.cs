@@ -27,49 +27,49 @@ internal sealed partial class Keepsakes {
         }
     }
 
-    // Check from the free space in front of each object. This also cycles
-    // through scene materials and periodic sky copies using the same pool.
     public void Verify(CloudHavens havens){
-        int count=0;
-        float t=0;
-        var visited=new HashSet<int>();
+        float t=1;
+        var ids=new HashSet<int>();
+        var lines=new HashSet<string>();
+        var titles=new HashSet<string>();
+        int failures=0;
         foreach(var patch in patches){
             var center=patch.origin;
             if(patch.area==Area.Sea)sea.Open(patch.id);else sea.Close();
-            havens.Step(center,t);
-            Step(center,t,true);
-            if(patch.sites.Count==0)throw new System.Exception("Empty region "+patch.area+" "+patch.id);
+            havens.Step(center,t);Physics.SyncTransforms();
+            Step(center,t,true);Physics.SyncTransforms();
+            if(patch.sites.Count!=PerChapter)throw new System.Exception("Incomplete chapter "+patch.chapter);
             foreach(var site in patch.sites){
-                var at=center+site.offset;
-                var player=at-Up-Vector3.forward*1.4f;
-                t+=5;
-                Step(player,t,true);
-                if(patch.area==Area.Outlier && world.chart.NeedsRescue(player))
-                    throw new System.Exception("Premature rescue at "+at);
-                if(focus!=site || Listen(player,t)!=Stories[site.index].line)
-                    throw new System.Exception("Unreachable or mismatched keepsake at "+at);
-                Step(player,t+.8f,true);
-                if(Reply!=Stories[site.index].line || Caption!=Stories[site.index].title ||
-                    site.view==null || site.view.root.GetComponentInChildren<Collider>())
-                    throw new System.Exception("Broken response at "+at);
-                if(visited.Add(site.index)){
-                    var art=site.view.model;
-                    if(art.body.vertexCount<3 || art.detail.vertexCount<3)
-                        throw new System.Exception("Incomplete mesh "+Caption);
+                if(site==null){failures++;continue;}
+                var v=site.view;
+                var tale=Stories[site.index];
+                if(!ids.Add(site.index)||!lines.Add(tale.letter)||!titles.Add(tale.title)||
+                    v==null||!v.collider.enabled||v.body.gameObject.layer!=IslandContact.Layer)
+                    throw new System.Exception("Missing or repeated object "+tale.title);
+                var before=v.body.position;
+                var facing=v.body.rotation;
+                var scale=v.body.lossyScale;
+                bool found=false;
+                for(int j=0;j<16&&!found;j++){
+                    var q=v.Center+ForestMesh.Rad(j*.3926991f)*1.67f;
+                    if(patch.area!=Area.Sea)q.y=v.root.position.y+(site.mount==Mount.Hanging?-2.9f:1.25f);
+                    if(Physics.CheckSphere(q,.21f,Solid,QueryTriggerInteraction.Ignore))continue;
+                    var player=q-Up;
+                    Step(player,t+=.15f,true);
+                    if(focus!=site||Caption!=tale.title||Story!=tale.line||Reply!=tale.letter||Opacity<.1f)continue;
+                    found=Listen(player,t)==tale.line;
+                    Step(player+Vector3.right*.23f,t+=.8f,true);
+                    if(before!=v.body.position||facing!=v.body.rotation||scale!=v.body.lossyScale)
+                        throw new System.Exception("Unstable pose "+Caption);
                 }
-                count++;
+                if(!found){Debug.LogError("MISS "+site.index+" "+tale.title+" "+before);failures++;}
+                Step(before+Up*8,t+=6,true);
+                if(Caption!=null)throw new System.Exception("Stuck caption "+Caption);
             }
-            if(patch.Sky){
-                var at=center+patch.sites[0].offset+Vector3.right*CloudFlight.Tile-Up;
-                havens.Step(at,t);Step(at,t,true);
-                if(focus!=patch.sites[0])throw new System.Exception("Lost sky keepsake across seam");
-            }
-            Step(Up*400,t,false);
-            if(Caption!=null || Reply!=null || focus!=null || root.childCount!=pool.Count)
-                throw new System.Exception("Keepsake leaked between regions");
         }
-        if(visited.Count!=Stories.Length)throw new System.Exception("Missing story");
-        Debug.Log("Keepsakes passed "+count+" sites, "+visited.Count+" stories, "+patches.Count+" regions");
+        sea.Close();
+        if(ids.Count!=Stories.Length||failures>0)throw new System.Exception("FAIL "+failures+" of "+Stories.Length);
+        Debug.Log("Keepsakes passed "+ids.Count+" unique, physical, readable, fixed poses");
     }
 }
 #endif
