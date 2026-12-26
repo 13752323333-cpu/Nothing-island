@@ -47,8 +47,14 @@ internal sealed partial class ForestMesh {
             }
         }
         if(caps){
-            normals[lo]=meanA.sqrMagnitude>1e-12f?meanA.normalized:(p[lo]-p[last]).normalized;
-            normals[hi]=meanB.sqrMagnitude>1e-12f?meanB.normalized:(p[hi]-p[first]).normalized;
+            // A thin fin ray can have a valid cap area below the cutoff
+            // of Vector3.normalized. Normalize the accumulated area directly.
+            Vector3 CapNormal(Vector3 mean,Vector3 fallback){
+                float area=mean.sqrMagnitude;
+                return area>1e-20f?mean/Sqrt(area):fallback.normalized;
+            }
+            normals[lo]=CapNormal(meanA,p[lo]-p[last]);
+            normals[hi]=CapNormal(meanB,p[hi]-p[first]);
         }
     }
     internal void BindJoint(int start,int joint,float pivot=0){

@@ -149,6 +149,7 @@ public sealed partial class DeepSea : IDisposable {
     void Clear(){
         IslandResources.FreeMeshes(root,true);
         IslandResources.Free(glass);glass=null;
+        IslandResources.Free(veil);veil=null;
         IslandResources.Free(letterInk);letterInk=null;
         IslandResources.Free(whaleCall);whaleCall=null;voice=answer=null;
         IslandResources.Free(sediment);sediment=null;

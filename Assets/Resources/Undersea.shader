@@ -10,6 +10,8 @@ Shader "Kongling/Undersea" {
     #include "SongWhale.cginc"
     #include "Kiln.cginc"
     #include "YieldingLeaves.cginc"
+    #include "ReefStroke.cginc"
+    #include "ReefTone.cginc"
     sampler2D _MarineDepth,_InkSheet,_Sediment;
     float4 _Mooring;
     float4 _Mist,_Lamp,_Petal,_Echo,_SeaSun,_Atlas;
@@ -18,16 +20,24 @@ Shader "Kongling/Undersea" {
     float3 _Origin,_Diver,_Ruin,_Core;
     float _T,_Lit,_Calf;
     float4 _Song;
-    struct io{float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float kind:TEXCOORD2;float4 c:COLOR;float warm:TEXCOORD3;float3 skin:TEXCOORD4;float2 ink:TEXCOORD5;};
+    struct io{float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float kind:TEXCOORD2;float4 c:COLOR;float warm:TEXCOORD3;float3 skin:TEXCOORD4;float2 ink:TEXCOORD5;float3 reef:TEXCOORD6;};
     io vert(appdata_full v){
         io o;
         float k=v.texcoord.x;
         float3 a=v.vertex.xyz;o.skin=a;o.ink=v.texcoord1.xy;
         if(k>23.5 && k<25.5)a=SongWhaleStroke(a,_T*(1.+.33*_Calf)+1.61*_Calf);
-        float swim=_T*2.61+unity_ObjectToWorld._m03*.71;
-        if(abs(k-11)<.2)a.x+=.29*saturate(-a.y*.34)*sin(swim+a.y*1.56);
-        if(abs(k-12)<.2)a.y+=.27*abs(a.x)*sin(swim-abs(a.x)*.92);
-        if(abs(k-6)<.22||abs(k-11)<.2)a.x+=.18*max(0,-a.z)*sin(swim+a.z*1.17);
+        o.reef=0;
+        if(v.texcoord.y<-31.5 && (abs(k-6)<.2 || (k>10.5 && k<12.5))){
+            float tag=-v.texcoord.y-32;
+            float family=floor(tag*.125);
+            o.reef=float3(family+1,tag-8*family,_FinBeat.w);
+            ReefStroke(a,v.normal,o.reef.x,k);
+        }else{
+            float swim=_T*2.61+unity_ObjectToWorld._m03*.71;
+            if(abs(k-11)<.2)a.x+=.29*saturate(-a.y*.34)*sin(swim+a.y*1.56);
+            if(abs(k-12)<.2)a.y+=.27*abs(a.x)*sin(swim-abs(a.x)*.92);
+            if(abs(k-6)<.22||abs(k-11)<.2)a.x+=.18*max(0,-a.z)*sin(swim+a.z*1.17);
+        }
         float3 p=mul(unity_ObjectToWorld,float4(a,1)).xyz;
         float3 q=p-_Origin;
         float wave=sin(_T*.91+q.x*.53+q.z*.37+q.y*.72);
@@ -204,6 +214,10 @@ Shader "Kongling/Undersea" {
         if((k>3.5 && abs(k-5)>.2 && k<9.5)||(k>10.5 && k<12.5)){
             bool swimmer=abs(k-6)<.22||k>10.5;
             float fade=swimmer?smoothstep(1.67,2.83,d):smoothstep(.73,1.61,d);
+            if(i.reef.x>.5){
+                float nearPlane=clamp(.21+.18*i.reef.z,.27,.82);
+                fade=smoothstep(nearPlane,nearPlane+.45,d);
+            }
             clip(fade-.0001-frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711,.00584)))));
         }
         float3 n=normalize(i.n+.00001);
@@ -440,6 +454,7 @@ Shader "Kongling/Undersea" {
         c+=float3(.39,.512,.56)*diffuse*(k>12.5?.28:1)*(.1+.9*saturate(dot(normalize(torch+.0001),n)))/(1+dot(torch,torch)*.24);
         // Local, reversible ink in the actual water column. Leave the light
         // path, cave exits and the rest of the sea visible in both states.
+        [branch] if(i.reef.x>.5)c=ReefTone(c,i.reef,i.skin,i.ink,albedo,n,v,d);
         float radiusToStory=distance(i.p,_RainScar.xyz);
         if(radiusToStory<19 && abs(_RainScar.w)>.5){
             float area=1-smoothstep(3,19,radiusToStory);
