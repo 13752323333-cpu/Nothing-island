@@ -51,24 +51,33 @@ internal sealed class WindStory {
         return (p-TrailShelters.Site(meadow.chart,place)).sqrMagnitude<42?WindLines.Shelter[place]:null;
     }
 
+    internal readonly FengLetter Letter;
+    internal WindStory(bool remember=false){Letter=new FengLetter(remember);}
     readonly HashSet<string> heard=new HashSet<string>();
     readonly float[] departed=new float[WindLines.Arrival.Length];
-    int place=-1,fragment,seeds=-1;
+    int place=-1,seeds=-1;
     string detail,pickup;
-    float here,near,walking,sitting,travelling,silence=10,pickupLife;
+    float here,near,walking,sitting,silence=10,pickupLife;
     float time;
-    bool resurfaced,returning;
-    internal bool Portable(string line)=>fragment<WindLines.Journey.Length && line==WindLines.Journey[fragment];
+    bool resurfaced,returning,homeAfterReply;
+    internal bool ReadyToAnswer {get;private set;}
+    internal bool Portable(string line)=>line!=null && (line==Letter.Next || line==Letter.Echo);
     internal void Started(string line){heard.Add(line);silence=0;}
     internal void Finished(string line){
-        if(Portable(line)){fragment++;travelling=0;}
+        if(line==WindLines.AtDoor)ReadyToAnswer=true;
+        Letter.Finish(line);
+    }
+    internal bool Answer(){
+        if(!ReadyToAnswer || !Letter.Answer())return false;
+        ReadyToAnswer=false;silence=0;
+        return true;
     }
     bool New(string line)=>line!=null&&!heard.Contains(line);
     string lookingAt;
     float dwell;
     internal string Observe(string line,float dt){
         if(line!=lookingAt){lookingAt=line;dwell=0;}
-        if(!New(line))return null;
+        if(Letter.InEnding || !New(line))return null;
         dwell+=dt;
         return dwell>=.7f?line:null;
     }
@@ -81,13 +90,16 @@ internal sealed class WindStory {
             if(place>=0 && here>=1.35f)departed[place]=time;
             returning=departed[v.place]>0 && time-departed[v.place]>25;
             resurfaced=place==v.place+Sea && v.place<Sea;
+            homeAfterReply=v.place==0 && Letter.Delivered && !Letter.InEnding;
             place=v.place;here=walking=near=sitting=0;detail=pickup=null;
         }
         here+=dt;
-        if(v.detail!=detail){near=0;detail=v.detail;}
+        bool door=v.detail==WindLines.Landmark[0];
+        string local=door && Letter.Delivered?(homeAfterReply?WindLines.QuietDoor:null):v.detail;
+        if(local!=detail){near=0;detail=local;}
         near+=dt;
         sitting=v.rest?sitting+dt:0;
-        if(v.moving && !v.rest){walking+=dt;travelling+=dt;}
+        if(v.moving && !v.rest)walking+=dt;
         if(v.seeds>seeds && seeds>=0){
             pickup=v.seeds==18?"十八颗光种都亮了。你看，我们走过的路，连起来像一条星河。":
                 v.seeds==1?"把这点光收好吧。很久以前，也有人这样替我照过路。":
@@ -98,7 +110,12 @@ internal sealed class WindStory {
         seeds=v.seeds;pickupLife-=dt;
         if(busy){silence=0;return null;}
         silence+=dt;
+        if(Letter.InEnding)return silence>=2.1f?Letter.Next:null;
         if(here<1.35f || silence<1.4f)return null;
+        if(door && Letter.Waiting){
+            if(!ReadyToAnswer && near>1 && silence>2)return WindLines.AtDoor;
+            return null;
+        }
         if(resurfaced){
             const string back="又听见树叶的声音了。刚才在水底听见的，我们替它收好。";
             if(New(back)){returning=false;return back;}
@@ -108,7 +125,8 @@ internal sealed class WindStory {
             if(New(ray))return ray;
         }
         if(place>=Sea && place<Haven && near>1.1f && New(detail))return detail;
-        if(New(WindLines.Arrival[place]))return WindLines.Arrival[place];
+        string arrival=homeAfterReply?WindLines.Home:WindLines.Arrival[place];
+        if(New(arrival))return arrival;
         if(silence<2.6f)return null;
         if(near>1.1f && New(detail))return detail;
         if(v.rest){
@@ -121,13 +139,14 @@ internal sealed class WindStory {
             if(New(water))return water;
         }
         if(returning && here<10 && New(WindLines.Return[place]))return WindLines.Return[place];
-        if(silence<5.5f)return null;
+        if(silence<(Letter.LateNight?8:4.5f))return null;
+        string thread=Letter.Echo??Letter.Next;
+        if(thread!=null)return thread;
+        if(place==0 && Letter.Waiting && New(WindLines.Reminder))return WindLines.Reminder;
         if(v.together){
             const string pair="我听见两个人的声音了。这段路，可以并肩慢慢走。";
             if(New(pair))return pair;
         }
-        if(fragment<WindLines.Journey.Length && travelling>=(fragment==0?9:24))
-            return WindLines.Journey[fragment];
         if((walking>7 || here>23) && New(WindLines.Wander[place]))return WindLines.Wander[place];
         return null;
     }

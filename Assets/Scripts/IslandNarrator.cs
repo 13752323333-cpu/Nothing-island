@@ -9,7 +9,10 @@ internal sealed class IslandNarrator : IDisposable {
     enum Cue { Travel, Sight, Listen }
     Cue cue;
     Mode mode=(Mode)Mathf.Clamp(PlayerPrefs.GetInt(Preference,0),0,2);
-    readonly WindStory story=new WindStory();
+    readonly WindStory story;
+    public bool ReadyToAnswer=>mode!=Mode.Off && story.ReadyToAnswer;
+    public bool Delivered=>story.Letter.Delivered;
+    public bool Answer()=>ReadyToAnswer && story.Answer();
     readonly AudioSource voice;
     Task<float[]> synthesis;
     string rendering,requested,waiting;
@@ -21,7 +24,8 @@ internal sealed class IslandNarrator : IDisposable {
     public float Mix=>1-.48f*duck;
     public string Setting=>mode==Mode.Off?"旁白已关":mode==Mode.Captions?"仅字幕":unavailable?"旁白缺少语音":"旁白和字幕";
 
-    public IslandNarrator(GameObject host){
+    public IslandNarrator(GameObject host,bool remember=false){
+        story=new WindStory(remember);
         voice=host.AddComponent<AudioSource>();
         voice.playOnAwake=false;voice.spatialBlend=0;voice.priority=32;
     }

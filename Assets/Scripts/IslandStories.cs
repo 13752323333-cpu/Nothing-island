@@ -1,8 +1,7 @@
 using UnityEngine;
 using static ForestMesh;
 
-// The six places can be found by following the path from the home of each
-// island. No quest flags, teleports or changes to the light-seed inventory.
+// The old door waits for the player's reply, independent of light seeds.
 internal sealed class IslandStories {
     readonly Meadow world;
     readonly Material mat;
@@ -11,6 +10,9 @@ internal sealed class IslandStories {
     readonly Transform bell,clapper,doorLatch;
     readonly Light lamplight;
     readonly AudioSource knock,chime;
+    readonly MaterialPropertyBlock doorLight=new MaterialPropertyBlock();
+    MeshRenderer doorPanel;
+    float warmth;
     readonly Transform[] steam=new Transform[4];
     public readonly Vector3[] spots=new Vector3[6];
     float untilKnock=.83f,untilBell=1.85f,swing=5,knockAge=1;
@@ -60,9 +62,9 @@ internal sealed class IslandStories {
         for(int i=0;i<16;i++)mesh.Crown(P(mesh.Range(-.95f,.95f),2.6f,0),P(.18f,.073f,.16f),C(0x576842),6);
         GroveCarvings.Threshold(mesh);
         var door=mesh.Place("Door in the mist",mat,at);
-        var light=new MaterialPropertyBlock();
-        light.SetFloat("_Door",1);
-        door.GetComponent<MeshRenderer>().SetPropertyBlock(light);
+        doorPanel=door.GetComponent<MeshRenderer>();
+        doorLight.SetFloat("_Door",1);
+        doorPanel.SetPropertyBlock(doorLight);
         var latch=new ForestMesh(2);
         latch.Tube(Vector3.zero,Vector3.back*.137f,.085f,.065f,C(0xa2854b),12,2,false);
         for(int i=0;i<14;i++){
@@ -195,16 +197,21 @@ internal sealed class IslandStories {
         var clip=AudioClip.Create(bronze?"Bronze":"Knock",samples.Length,1,rate,false);
         clip.SetData(samples,0);source.clip=clip;source.volume=bronze?.31f:.55f;return source;
     }
-    public void Step(int isle,Vector3 p,float t,float dt){
+    public void Step(int isle,Vector3 p,float t,float dt,bool delivered=false){
         if(isle>=0 && dt>0 && Input.GetKeyDown(KeyCode.E))shelters.Call(isle,p,t);
         shelters.Step(isle,p,t,dt);
         if(isle!=last){untilKnock=.82f;untilBell=1.74f;hits=0;last=isle;}
         if(isle==0){
             knock.volume=.55f*(1-.79f*Shader.GetGlobalFloat("_GroveCalm"));
             float d=Vector3.Distance(p,spots[0]);
-            if(d>2.2f&&d<20 && (untilKnock-=dt)<=0){
+            if(delivered && warmth<1){
+                warmth=Mathf.MoveTowards(warmth,1,dt*.52f);
+                doorLight.SetFloat("_Door",1+Mathf.SmoothStep(0,1,warmth)*1.48f);
+                doorPanel.SetPropertyBlock(doorLight);
+            }
+            if(!delivered && d<20 && (untilKnock-=dt)<=0){
                 knock.Play();knockAge=0;hits++;
-                untilKnock=hits%3==0?10.65f:hits%3==1?.34f:.63f;
+                untilKnock=hits%2==0?11.28f:.34f;
             }
             knockAge+=dt;
             doorLatch.localRotation=Quaternion.Euler(31*Mathf.Exp(-12*knockAge)*Mathf.Sin(31*knockAge),0,0);

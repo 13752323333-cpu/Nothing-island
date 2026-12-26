@@ -88,7 +88,7 @@ public sealed class IslandGame : MonoBehaviour {
 #endif
     }
     void Sound(){
-        narrator=new IslandNarrator(gameObject);
+        narrator=new IslandNarrator(gameObject,true);
         bell=gameObject.AddComponent<AudioSource>();air=gameObject.AddComponent<AudioSource>();
         var rng=new System.Random(111);
         float[] a=new float[22050*5];float b=0;
@@ -187,6 +187,8 @@ public sealed class IslandGame : MonoBehaviour {
         bool surface=DeepSea.Depth(p)<2.6f || DeepSea.Region(p)!=deep.Isle;
         if(passage.Ascend(surface,dt))Resurface();
     }
+    bool CanAnswerDoor=>narrator.ReadyToAnswer && resident==0 && !deep.Active && !ride.Active &&
+        passage.Cover<.01f && !Input.GetKey(KeyCode.Tab) && (p-meadow.stories.spots[0]).sqrMagnitude<81;
     void Travel(float dt){
         if(Input.GetKeyDown(KeyCode.R))Return(home);
         else if(Input.GetKeyDown(KeyCode.C) && !aloft)EnterSky();
@@ -197,6 +199,7 @@ public sealed class IslandGame : MonoBehaviour {
                 return;
             }
             Ring();unchecked{calls++;}
+            if(CanAnswerDoor && narrator.Answer())return;
             string memory=ride.Active?null:memories.Listen(p,clock);
             if(memory!=null)narrator.Listen(memory);
             if(deep.Active){
@@ -392,7 +395,7 @@ public sealed class IslandGame : MonoBehaviour {
         sea.SetHeight(eye.y,clock);
         winds.Step(clock,p,face,travelSpeed,paired,other,otherFace,paired?room.Friend.speed:0);
         memories.Step(p,clock,!ride.Active && !menu && passage.Cover<.01f,view);
-        meadow.stories.Step(resident,p,clock,menu?0:dt);
+        meadow.stories.Step(resident,p,clock,menu?0:dt,narrator.Delivered);
         mirrors.Step(resident,p,face,travelSpeed,mode,clock,dt);
         int shore=current==HiddenCove.Index && p.y<HiddenCove.Center.y+16?current:resident;
         int cloud=aloft && !ride.Active?CloudHavens.Nearby(p,2):-1;
@@ -612,7 +615,10 @@ public sealed class IslandGame : MonoBehaviour {
                 GUI.DrawTexture(new Rect(pt.x/scale-r,h-pt.y/scale-r,2*r,2*r),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(1,.94f,.61f,1-dt/1.1f),2,r);
             }
             if(Input.GetKey(KeyCode.Tab))IslandMap(w,h);
-            if(Time.timeSinceLevelLoad<32||aloft||rest||swimming||Input.GetKey(KeyCode.Tab)){
+            if(CanAnswerDoor){
+                Box(new Rect(w/2-137,h-73,274,45),.65f);
+                Label(new Rect(w/2-137,h-73,274,45),"E    轻轻回一声",18);
+            }else if(Time.timeSinceLevelLoad<32||aloft||rest||swimming||Input.GetKey(KeyCode.Tab)){
                 Box(new Rect(w/2-400,h-73,800,45),.51f);
                 Label(new Rect(w/2-400,h-73,800,45),rest?"F  起身      ·      E  摇铃      ·      H  隐藏界面":
                 ride.Active?(ride.Seated?"随云鳐遨游     鼠标  环视     G  离开     空格  飞起     Shift  下降     R  回岛":"正在靠近云鳐     G  取消     R  回岛"):

@@ -162,7 +162,7 @@ Shader "Kongling/IslandWood" {
     // Warmth in the cracks and a glancing reflection on the still bell.
     if(_IslandPresence>.01 && _IslandNumber==0 && i.type<.5 && _Door>.5){
         float3 off=i.local-float3(0,.61,0);
-        c+=float3(.52,.235,.052)*(.36+pigment)*exp(-dot(off,off)*.97);
+        c+=float3(.52,.235,.052)*(.36+pigment)*exp(-dot(off,off)*.97)*_Door;
     }
     if(_IslandNumber==2 && abs(i.type-7)<.1)c+=pigment*.54;
     return float4(IslandAir(c,i.p,d),1);

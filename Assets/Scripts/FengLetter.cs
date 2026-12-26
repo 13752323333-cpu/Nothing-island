@@ -1,0 +1,89 @@
+using UnityEngine;
+
+// A personal reading of the islands. A shared light seed, a replay, or an
+// interrupted line must never stand in for hearing a new object's story.
+#if UNITY_6000_7_OR_NEWER
+[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
+internal sealed class FengLetter {
+    const string Key="isle.feng.letter.1";
+    readonly bool remember;
+    readonly char[] read=new string('0',Keepsakes.StoryCount).ToCharArray();
+    int page,links;
+    internal int Count {get;private set;}
+    internal bool Waiting=>page==WindLines.Journey.Length;
+    internal bool Delivered=>page>WindLines.Journey.Length;
+    internal bool InEnding=>Delivered && page<=WindLines.Journey.Length+WindLines.Ending.Length;
+    internal bool LateNight=>page==5 || page==6;
+    // Each pairing works in either direction. All eighteen regions have a
+    // counterpart, but the player never needs a particular combination.
+    internal static readonly (int a,int b,string line)[] Pairs={
+        (5,75,"那两截红绳，我认得。水底的铃，也打着一模一样的结。"),
+        (10,35,"原来，咬笔杆的那个小姑娘，已经能给自己签下一个家了。"),
+        (12,55,"那条缺了一针的小鱼，绕了半个海，还是和另一条碰了头。"),
+        (21,85,"难怪它飞起来总往左偏。左边翅膀里，藏了两个家。"),
+        (28,99,"我一直记着那七次熄灭。多亏你，让我也看见了第八次。"),
+        (40,80,"海底那截蓝，是日记里掉下来的羽毛。墨水倒还没干。"),
+        (44,64,"从前只敢迈出一只脚的那只小鸟，后来飞过了整片落英海。"),
+        (53,91,"长椅早就不在了。可你看，那朵迟到的花，还是有人戴上了。"),
+        (68,102,"写下明早见的人，真的来敲窗了。守约的声音，真好听。")
+    };
+    internal FengLetter(bool remember=false,string snapshot=null){
+        this.remember=remember;
+        string state=snapshot??(remember?PlayerPrefs.GetString(Key,""):"");
+        if(state.Length==0)return;
+        var parts=state.Split('|');
+        if(parts.Length!=3 || !int.TryParse(parts[0],out int stage) || stage<0 ||
+            stage>WindLines.Journey.Length+1+WindLines.Ending.Length ||
+            !int.TryParse(parts[1],out int pairs) || pairs<0 || pairs>=1<<Pairs.Length ||
+            parts[2].Length!=read.Length)return;
+        foreach(char c in parts[2])if(c!='0' && c!='1')return;
+        parts[2].CopyTo(0,read,0,read.Length);
+        foreach(char c in read)if(c=='1')Count++;
+        page=stage;links=pairs;
+    }
+    internal string Snapshot=>page+"|"+links+"|"+new string(read);
+    void Save(){
+        if(!remember)return;
+        PlayerPrefs.SetString(Key,Snapshot);
+        PlayerPrefs.Save();
+    }
+    internal string Next {
+        get{
+            if(InEnding)return WindLines.Ending[page-WindLines.Journey.Length-1];
+            if(Delivered || Waiting || Count<WindLines.Journey[page].stories)return null;
+            return WindLines.Journey[page].line;
+        }
+    }
+    internal string Echo {
+        get{
+            for(int i=0;i<Pairs.Length;i++){
+                var pair=Pairs[i];
+                if((links&(1<<i))==0 && read[pair.a]=='1' && read[pair.b]=='1')return pair.line;
+            }
+            return null;
+        }
+    }
+    internal bool Answer(){
+        if(!Waiting)return false;
+        page++;Save();return true;
+    }
+    internal void Finish(string line){
+        if(line==null)return;
+        if(line==Next)page++;
+        else{
+            int id=Keepsakes.IndexOfStory(line);
+            if(id>=0){
+                if(read[id]=='1')return;
+                read[id]='1';Count++;
+            }else{
+                for(int i=0;i<Pairs.Length;i++){
+                    if(line!=Pairs[i].line)continue;
+                    links|=1<<i;Save();return;
+                }
+                return;
+            }
+        }
+        Save();
+    }
+}
