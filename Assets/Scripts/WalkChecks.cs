@@ -57,6 +57,23 @@ internal static class WalkChecks {
             }
         }
         foreach(float dt in new[]{1/144f,1/60f,1/24f,.06f}){
+            // Approach the threshold from the spring. Reaching the bottom
+            // of the pool alone does not clear the game's swimming flag.
+            var door=world.stories.spots[0];
+            for(int lane=-2;lane<=2;lane++){
+                var q=motor.Reset(door+Vector3.right*(lane*.5f)+Vector3.back*9);
+                bool floor=false,wet=false,walked=false;
+                float rise=0;
+                for(int i=0;i*dt<2.4f;i++){
+                    q=motor.Walk(Vector3.forward*6,dt,false,false,false,ref floor,ref rise);
+                    var water=world.pools.At(q);
+                    bool dipped=water!=null && q.y<water.level+.13f;
+                    wet|=dipped;
+                    if(q.z>door.z-3.27f && q.z<door.z-2.41f && floor && !dipped)walked=true;
+                    if(q.z>door.z-1.32f)break;
+                }
+                Assert(wet && walked && q.z>door.z-1.32f,"sill from water "+lane+" at "+dt);
+            }
             var p=motor.Reset(world.chart.Home(0));
             float baseY=p.y,peak=0,up=0;
             bool grounded=true;
@@ -67,7 +84,7 @@ internal static class WalkChecks {
             }
             Assert(peak>.78f && peak<1.42f && grounded,"jump height, gravity or repeated press");
         }
-        Debug.Log("Walking passed: fourteen routes, four gates, seven dives and surfaces, four jump rates.");
+        Debug.Log("Walking passed: fourteen routes, four gates, seven dives and surfaces, twenty spring approaches and four jump rates.");
     }
 }
 #endif

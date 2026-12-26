@@ -24,7 +24,11 @@ internal static partial class RelicWork {
             float t=(float)i/steps;
             pts[i]=f(t);thickness[i]=Lerp(r,tip,t);
         }
+        // Sweep sets the bark UV to 1 for tree materials. ShoreKin reads
+        // that value as a lantern pivot, so keep unbound wire stationary.
+        int start=m.Mark;
         m.Sweep(pts,thickness,c,sides,k,false,0);
+        m.Weight(start,0);
     }
     static void Cord(ForestMesh m,Vector3 a,Vector3 b,float sag,float r,Color c,int k=Braid){
         Vector3 P(float t)=>Vector3.Lerp(a,b,t)-Y*(4*t*(1-t)*sag);

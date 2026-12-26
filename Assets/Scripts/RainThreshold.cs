@@ -4,7 +4,7 @@ using static ForestMesh;
 
 // Seven stones, one for each sea. This small knocker and the cloud bell
 // share both their casting and the order of the restored lights.
-internal sealed class RainThreshold : System.IDisposable {
+internal sealed partial class RainThreshold : System.IDisposable {
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
     static readonly Color Brass=C(0xeab45f),Patina=C(0x216762),Dark=C(0x36252c),
         Copper=C(0xb66a32),Milk=C(0xffdda0);
@@ -25,6 +25,7 @@ internal sealed class RainThreshold : System.IDisposable {
         var plate=new ForestMesh(2026);
         var ring=new ForestMesh(52);
         Mount(plate);
+        Furnish(at);
         Handle(ring);
         face=plate.Place("雾杉 · 七海门钉",patina,site,false);
         handle=ring.Place("第三声 · 门环",patina,site+Pin,false);
@@ -98,6 +99,7 @@ internal sealed class RainThreshold : System.IDisposable {
         handle.localRotation=Quaternion.Euler(43*Exp(-6*knockAge)*Abs(Sin(24*knockAge)),0,0);
         patina.SetFloat("_RainMask",mask);
         patina.SetFloat("_RainTime",t);
+        HouseLight(t,knockAge,act);
         patina.SetFloat("_Strike",Exp(-5*knockAge));
         bool reading=act!=null && act.AtLetter;
         if(!reading){
@@ -114,6 +116,7 @@ internal sealed class RainThreshold : System.IDisposable {
         paper.SetFloat("_InkAge",act.Inscribed?act.InkAge:-1);
         paper.SetFloat("_PageClock",t);
         paper.SetFloat("_Knock",Exp(-4*knockAge));
+        DrawBrush(t,act);
     }
 
     internal static void Frame(Vector3 door,RainRitual act,float aspect,
@@ -146,10 +149,11 @@ internal sealed class RainThreshold : System.IDisposable {
         focus+=door;
     }
     public void Dispose(){
-        foreach(var item in new[]{handle,face,letter})if(item){
+        if(steps && steps.TryGetComponent<MeshCollider>(out var tread))IslandResources.Free(tread.sharedMesh);
+        foreach(var item in new[]{handle,face,nib,letter,frame,thread,steps})if(item){
             if(item.TryGetComponent<MeshFilter>(out var filter))IslandResources.Free(filter.sharedMesh);
             IslandResources.Free(item.gameObject);
         }
-        IslandResources.Free(paper);IslandResources.Free(patina);
+        IslandResources.Free(paper);IslandResources.Free(patina);IslandResources.Free(carving);
     }
 }

@@ -10,6 +10,7 @@ Shader "Kongling/RainLetter" {
         #include "UnityCG.cginc"
 
         float _InkAge,_PageClock,_Knock;
+        float4 _Pen;
         struct io{
             float4 pos:SV_POSITION;
             float2 page:TEXCOORD0;
@@ -60,8 +61,18 @@ Shader "Kongling/RainLetter" {
                 }
                 c+=float3(.19,.163,.083)*_Knock;
                 c+=float3(.04,.029,.01)*smoothstep(0,1.2,_InkAge);
+                float2 pen=p-_Pen.xy;
+                float along=clamp(dot(pen,float2(.5,.866)),0,.316);
+                float soft=length(pen-float2(.5,.866)*along);
+                float shadowWidth=.005+.19*along;
+                c*=1-.22*_Pen.z*(1-smoothstep(.0,shadowWidth,soft))*(1-along*2.9);
+                float wet=1-smoothstep(.0,.059,length(pen));
+                c+=float3(.32,.122,.02)*wet*_Pen.z*(.82+.18*sin(6.3*_PageClock));
             }else if(i.tag.x<1.5){
                 float front=_InkAge*1.014-i.tag.y;
+                // A light wash shows the empty stroke until the nib passes.
+                if(front<0 && i.tag.y>=.92307 && _Pen.z>.005)
+                    return float4(lerp(float3(1,.89,.702),float3(.761,.549,.314),_Pen.z),1);
                 clip(front);
                 float ink=saturate(front*8);
                 c=lerp(float3(1,.65,.168),float3(.118,.12,.136),ink);

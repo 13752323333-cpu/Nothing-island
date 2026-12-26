@@ -7,6 +7,56 @@ internal static class RainChecks {
     static void Require(bool value,string where){
         if(!value)throw new InvalidOperationException("Rain story: "+where);
     }
+    static void CheckInk(){
+        foreach(float dt in new[]{1f/120,.033f,.06f,.12f}){
+            foreach(bool autoFinish in new[]{true,false}){
+                var archive=new RainStory(false,127|(2<<7),0,4);
+                var a=new RainRitual(archive);
+                Require(a.ReadAgain() && !a.ReadAgain(),"single letter replay");
+                a.Tick(.6f,default,true,false);
+                a.Tick(.89f,default,false,true);
+                Require(a.LetterKnocks && a.Toll,"second knock before pickup");
+                a.Tick(.62f,default,true,true);
+                Require(!a.Inscribed && a.LetterKnocks,"two keys cannot choose the brush");
+                a.Tick(dt,default,false,true);
+                Require(a.Writing && a.InkAge==0 && !a.BrushDone,"empty page");
+                a.Tick(.94f,default,true,false,1);
+                Require(a.Writing && a.Sweep==0,"ink not ready");
+                a.Tick(4,default,false,false);
+                Require(a.Sweep==0 && a.InkAge>.89f && a.InkAge<.911f,"last stroke waits");
+                a.Tick(dt,default,false,false,.279f);
+                float mark=a.InkAge;
+                a.Tick(7,default,false,false,-.4f);
+                Require(a.InkAge==mark && !a.BrushDone,"no ink lost on pause or a reverse stroke");
+                for(int i=0;i<400&&!a.BrushDone;i++)a.Tick(dt,default,autoFinish,false,dt*.85f);
+                Require(a.BrushDone && a.Toll && a.Writing,"finish once");
+                a.Tick(.21f,default,true,false);
+                Require(!a.Toll && a.Writing,"dry before turning page");
+                for(int i=0;i<3;i++)a.Tick(1,default,true,false);
+                Require(!a.Talking && !a.Delivered && !a.Writing &&
+                    archive.Snapshot==383 && FlightRules.Free(archive),"replay preserves the ending");
+                Require(a.ReadAgain(),"can reread");
+                a.Cancel();
+                Require(!a.Talking && !a.ReadingAgain && archive.Memory==4,"put away without a save");
+            }
+        }
+        var first=new RainRitual(new RainStory(false,127));
+        Require(first.Enter(false,true,false),"arrive for first letter");
+        for(int i=0;i<4;i++)first.Tick(.51f,default,true,false);
+        first.Tick(.91f,default,false,false);
+        first.Tick(.56f,default,false,true);
+        first.Tick(2f,default,false,false,1f);
+        Require(first.BrushDone,"finish the first letter by hand");
+        for(int i=0;i<3;i++)first.Tick(1,default,true,false);
+        Require(first.Delivered && !first.Talking,"first address delivered");
+        float x=0;
+        for(int j=0;j<=120;j++){
+            var pen=RainPage.AtStroke(j/120f);
+            Require(pen.x>x && pen.x<.344f && pen.y<-.1f && pen.y>-.154f,"brush follows the mesh");
+            x=pen.x;
+        }
+        Debug.Log("Rain ink passed. First letter, replay, interrupted stroke, keyboard and assisted finish.");
+    }
     static void CheckFlight(){
         var fresh=new RainStory();
         var seven=new RainStory(false,127);
@@ -376,7 +426,7 @@ internal static class RainChecks {
                 Require(legacy.CanDive(i)==complete,"legacy sea");
             }
         }
-        RelicChecks.Gestures();
+        RelicChecks.Gestures();CheckInk();
         ShoreVisit.Check();BreezeChecks.Run();CheckFlight();CheckVoices();CheckKey();CheckShadows();CheckAfterRain();CheckWindows();
         Require(!new RainStory(false,-1).Clear && !new RainStory(false,128).Healed,"invalid snapshot");
         foreach(bool together in new[]{false,true}){

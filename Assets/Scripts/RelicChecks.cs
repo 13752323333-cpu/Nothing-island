@@ -68,6 +68,17 @@ internal static class RelicChecks {
             string path=Path.GetFullPath("Build/Photos/StoryRelics");
             Directory.CreateDirectory(path);
             int count=0;
+            void Shoot(string tag,Vector3 at,Vector3 focus,float fov,Vector3 player,float time,int resident){
+                eye.fieldOfView=fov;
+                eye.transform.SetPositionAndRotation(at,Quaternion.LookRotation(focus-at));
+                world.Step(time,eye.transform,player,0,resident);
+                reefs.Step(time,player,eye.transform,resident);
+                eye.Render();RenderTexture.active=target;
+                image.ReadPixels(new Rect(0,0,w,h),0,0);
+                image.Apply(false);
+                File.WriteAllBytes(Path.Combine(path,tag+".png"),image.EncodeToPNG());
+                count++;
+            }
             void Look(string tag,Vector3 player,int resident,float time,RelicView wide,RelicView close,bool back=false){
                 var lens=new RelicLens();
                 for(int frame=0;frame<(back?3:2);frame++){
@@ -77,15 +88,7 @@ internal static class RelicChecks {
                     lens.Place(wide,close,w/(float)h,1,ref at,ref focus,out float fov);
                     Check(float.IsFinite(fov) && float.IsFinite((at-focus).sqrMagnitude) &&
                         (at-focus).sqrMagnitude>.19f && fov<88,"blocked view "+tag+"."+frame);
-                    eye.fieldOfView=fov;
-                    eye.transform.SetPositionAndRotation(at,Quaternion.LookRotation(focus-at));
-                    world.Step(time,eye.transform,player,0,resident);
-                    reefs.Step(time,player,eye.transform,resident);
-                    eye.Render();RenderTexture.active=target;
-                    image.ReadPixels(new Rect(0,0,w,h),0,0);
-                    image.Apply(false);
-                    File.WriteAllBytes(Path.Combine(path,tag+"_"+frame+".png"),image.EncodeToPNG());
-                    count++;
+                    Shoot(tag+"_"+frame,at,focus,fov,player,time,resident);
                 }
             }
             for(int island=0;island<7;island++){
@@ -122,7 +125,37 @@ internal static class RelicChecks {
                 Look("reply"+island,player,-1,time,tide.Study(false),tide.Study(true),island==1);
                 tide.Close();
             }
-            foreach(string key in new[]{"TideGlass","Undersea","ShoreKin"}){
+            var house=world.stories;
+            var door=house.spots[0];
+            var reader=door+Vector3.back*2.28f;
+            var doorstep=house.threshold;
+            var sealedLetter=new RainStory(false,127);
+            var pen=new RainRitual(sealedLetter);
+            house.Step(0,reader,21,.02f,false,pen,127);
+            Look("door",reader,0,21,doorstep.Study(false,false),doorstep.Study(true,false),true);
+            Check(pen.Enter(false,true,false),"first letter");
+            for(int i=0;i<4;i++)pen.Tick(.5f,reader,true,false);
+            pen.Tick(.98f,reader,false,false);
+            pen.Tick(.6f,reader,false,true);
+            void Pen(float delta,float amount,string suffix){
+                pen.Tick(delta,reader,false,false,amount);
+                float time=24+pen.PageAge;
+                house.Step(0,reader,time,.04f,false,pen,127);
+                Vector3 at=default,focus=default;
+                float fov=62;
+                RainThreshold.Frame(door,pen,w/(float)h,ref at,ref focus,ref fov);
+                Shoot("stroke"+suffix,at,focus,fov,reader,time,0);
+            }
+            Pen(1.43f,0,"0");
+            Pen(.57f,.51f,"1");
+            Pen(.68f,.49f,"2");
+            Pen(.81f,0,"3");
+            Check(pen.BrushDone,"stroke did not reach the seal");
+            var returned=new RainRitual(new RainStory(false,383,0,4));
+            house.Step(0,reader,37,2,true,returned,127);
+            Look("return",reader,0,37,doorstep.Study(false,true),doorstep.Study(true,true));
+            eye.targetTexture=null;
+            foreach(string key in new[]{"TideGlass","Undersea","ShoreKin","RainLetter","RainKeeper"}){
                 var shader=Resources.Load<Shader>(key);
                 Check(shader && shader.isSupported && !ShaderUtil.ShaderHasError(shader),"shader "+key);
             }

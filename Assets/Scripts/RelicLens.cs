@@ -4,15 +4,15 @@ using static UnityEngine.Mathf;
 // Frame the actual prop in its own light. No second collection scene, actor
 // movement, inventory change or progress flag is needed to look at it.
 internal readonly struct RelicView {
-    public readonly Vector3 center,direction;
+    public readonly Vector3 center,direction,rearOffset;
     public readonly float reach,height;
-    internal RelicView(Vector3 center,Vector3 towardEye,float reach,float height){
+    internal RelicView(Vector3 center,Vector3 towardEye,float reach,float height,Vector3 rearOffset=default){
         this.center=center;direction=towardEye.normalized;
-        this.reach=reach;this.height=height;
+        this.reach=reach;this.height=height;this.rearOffset=rearOffset;
     }
     internal static RelicView Interpolate(RelicView a,RelicView b,float v)=>
         new RelicView(Vector3.Lerp(a.center,b.center,v),Vector3.Slerp(a.direction,b.direction,v),
-            Lerp(a.reach,b.reach,v),Lerp(a.height,b.height,v));
+            Lerp(a.reach,b.reach,v),Lerp(a.height,b.height,v),Vector3.Lerp(a.rearOffset,b.rearOffset,v));
 }
 
 public sealed partial class DeepSea {
@@ -112,7 +112,7 @@ internal sealed class RelicLens {
         float arc=Atan2(view.direction.x,view.direction.z)*Rad2Deg+spin;
         float pitch=Clamp(Asin(Clamp(view.direction.y,-1,1))*Rad2Deg+tilt,-65,72);
         var toward=Quaternion.Euler(-pitch,arc,0)*Vector3.forward;
-        focus=view.center;
+        focus=view.center+view.rearOffset*SmoothStep(0,1,InverseLerp(74,142,Abs(spin)));
         float free=IslandContact.Reach(focus,toward,view.reach,.135f);
         // A lamp under a crossbeam or a seat beside a trunk may not have
         // room for a fixed boom. Fit the lens at the unobstructed distance.

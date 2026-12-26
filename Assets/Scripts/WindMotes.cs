@@ -392,7 +392,9 @@ internal sealed class WindMotes : System.IDisposable {
                 }else at=Vector3.Lerp(p+Y*2.62f-camera.right*.78f,hand,RainFinale.Ease(local,18.55f,20.24f));
             }else if(key){
                 bool palm=ritual.WaitingForWind || (ritual.KeyAnswered && story.KeyReply==RainStory.Manner.Listen);
-                if(palm)at=hand;
+                if(player!=null)hand=player.Palm(1)+Y*.113f;
+                at=Vector3.Lerp(p+Y*1.4f-camera.right*.714f-camera.forward*.19f,hand,
+                    !palm?0:ritual.KeyAnswered?1:RainFinale.Ease(ritual.PageAge,0,1.14f));
                 if(ritual.KeyAnswered)Answer(palm?hand:p+Y*1.24f,camera,ritual.PageAge,palm?pale:light);
                 else if(ritual.KeyKnocks){
                     Answer(at,camera,ritual.PageAge,pale);

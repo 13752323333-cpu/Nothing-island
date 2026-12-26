@@ -250,8 +250,9 @@ public sealed partial class IslandGame {
         if(deep.Active && path && !deep.Story.InReach &&
             (p-deep.Encounter).sqrMagnitude>11*11)dest+=Vector3.back*7+Vector3.up*4;
         shadows?.Show(duel,p);
-        motes.Show(!study.Showing);
-        if(study.Showing)return;
+        bool insert=study.Showing || ritual.AtLetter || ritual.AtKnocker || ritual.Bloom;
+        motes.Show(!insert);
+        if(insert)return;
         motes.Draw(meadow,kin,rain,p,view.transform,windClock,dt,fog,path,dest,
             !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise,visitShore,duel,ritual,rest,answerAge,self,footpath);
     }

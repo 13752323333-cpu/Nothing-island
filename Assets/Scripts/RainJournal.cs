@@ -67,7 +67,7 @@ public sealed partial class IslandGame {
     }
     void DrawRitual(float w,float h){
         if(ritual.Performing){DrawSkyfall(w,h);return;}
-        bool isChoice=ritual.AtKeyChoice || ritual.Stage==RainRitual.Act.Choice || ritual.WindowChoice;
+        bool isChoice=ritual.LetterKnocks || ritual.AtKeyChoice || ritual.Stage==RainRitual.Act.Choice || ritual.WindowChoice;
         float boxH=isChoice?206:182;
         var r=new Rect(w*.5f-392,h-boxH-26,784,boxH);
         Card(r,.92f,18,isChoice?UiBorderGold:UiBorderSoft,UiMistDeep);
@@ -88,15 +88,21 @@ public sealed partial class IslandGame {
             DrawStyledText(span,DeepSea.Names[id]+"  ·  "+RainWindows.At(id).title+"     B  离开",textLeft,14,UiMuted,1);
         }
 
+        if(ritual.ReadingAgain)
+            DrawStyledText(new Rect(spRect.xMax+16,spRect.y,r.width-160,28),"重读旧信      B  收起",textLeft,14,UiMuted,1);
         // Prose dialogue body (left-aligned for effortless reading)
         DrawStyledText(new Rect(r.x+28,r.y+52,r.width-56,74),ritual.Words,prose,20,isSelf?UiCeladon:UiIvory,1);
         Hairline(r.x+28,r.yMax-(isChoice?72:52),r.width-56);
 
         if(isChoice){
+            if(ritual.LetterKnocks && ritual.PageAge<ritual.ReadDelay){
+                DrawStyledText(new Rect(r.x+28,r.yMax-59,r.width-56,40),"听一听",text,17,UiCeladon,1);
+                return;
+            }
             // Side-by-side interactive choice cards prevent accidental E mashing.
             float ready=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.12f,.42f,ritual.PageAge));
-            string optE=ritual.AtWindow?(ritual.WindowStart?"听窗里":"收起小窗"):ritual.AtKeyChoice?"轻轻摇一下铃":"把铃交给风";
-            string optF=ritual.AtWindow?(ritual.WindowStart?"听窗外":ritual.Outside?"再听窗里":"再听窗外"):ritual.AtKeyChoice?"摊开手，等风回应":"陪他一起回答";
+            string optE=ritual.LetterKnocks?"回答门里的孩子":ritual.AtWindow?(ritual.WindowStart?"听窗里":"收起小窗"):ritual.AtKeyChoice?"轻轻摇一下铃":"把铃交给风";
+            string optF=ritual.LetterKnocks?"亲手写下最后一横":ritual.AtWindow?(ritual.WindowStart?"听窗外":ritual.Outside?"再听窗里":"再听窗外"):ritual.AtKeyChoice?"摊开手，等风回应":"陪他一起回答";
             float cw=(r.width-72)*.5f;
             float cy=r.yMax-60;
             var leftCard=new Rect(r.x+28,cy,cw,46);
@@ -122,14 +128,17 @@ public sealed partial class IslandGame {
             string act=prompt.Substring(1).Trim();
             float pw=MeasureKeycap("E",act)+28;
             var btn=new Rect(r.xMax-pw-28,r.yMax-44,pw,34);
-            bool ready=ritual.PageAge>=ritual.ReadDelay;
+            bool ready=ritual.PageAge>=ritual.ReadDelay && (!ritual.BrushDone || ritual.Dry>=.46f);
             bool hover=ready && btn.Contains(Event.current.mousePosition);
             float strength=ready?1:.42f;
             Pill(btn,.82f*strength,hover?new Color(.20f,.44f,.46f,.9f):UiMistCard,hover?UiBorderGold:UiBorderSoft);
             float contentW=MeasureKeycap("E",act);
             Keycap(btn.x+(pw-contentW)*.5f,btn.y+4,"E",act,strength,hover,26);
             if(ready && GUI.Button(btn,GUIContent.none,GUIStyle.none)){uiClickE=true;PlayUiTone(.12f,1.18f);}
-            if(ready)DrawStyledText(new Rect(r.x+28,r.yMax-44,r.width-pw-72,34),"按 E 或点击继续",textLeft,13,UiMuted,.75f);
+            if(ritual.Writing && !ritual.BrushDone){
+                string guide=ready?"按住 D 或向右拖动，写完「在」的最后一横":"等笔尖落到纸上";
+                DrawStyledText(new Rect(r.x+28,r.yMax-44,r.width-pw-72,34),guide,textLeft,16,UiGold,1);
+            }else if(ready)DrawStyledText(new Rect(r.x+28,r.yMax-44,r.width-pw-72,34),"按 E 或点击继续",textLeft,13,UiMuted,.75f);
         }else{
             DrawStyledText(new Rect(r.x+28,r.yMax-44,r.width-56,34),prompt,text,16,UiCeladon,.9f);
         }

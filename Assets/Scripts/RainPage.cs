@@ -33,6 +33,23 @@ internal static class RainPage {
     static Vector2 B(float x,float y)=>new Vector2(x,y);
     static Vector3 P(float x,float y,float h=0)=>new Vector3(x,y,-h);
 
+    // Sample the same polyline used for the last mesh strip by arc length.
+    static readonly Vector2[] last={B(.324f,.884f),B(.472f,.854f),B(.622f,.832f),B(.811f,.816f),B(.939f,.84f)};
+    internal static Vector3 AtStroke(float t){
+        float length=0;
+        for(int i=1;i<last.Length;i++)length+=Vector2.Distance(last[i-1],last[i]);
+        float left=Clamp01(t)*length;
+        for(int i=1;i<last.Length;i++){
+            float part=Vector2.Distance(last[i-1],last[i]);
+            if(left<=part || i==last.Length-1){
+                var tip=Vector2.Lerp(last[i-1],last[i],left/part);
+                return P(.015f+.334f*tip.x,.159f-.334f*tip.y,.008f);
+            }
+            left-=part;
+        }
+        return Vector3.zero;
+    }
+
     static void Hand(ForestMesh page){
         const float em=.334f;
         var at=P(-.337f,.163f,.007f);
@@ -53,7 +70,7 @@ internal static class RainPage {
         Mark(.042f,B(.242f,.477f),B(.232f,.671f),B(.224f,.934f));
         Mark(.037f,B(.385f,.561f),B(.544f,.537f),B(.694f,.517f),B(.841f,.509f));
         Mark(.038f,B(.583f,.343f),B(.612f,.416f),B(.599f,.709f),B(.583f,.855f));
-        Mark(.041f,B(.324f,.884f),B(.472f,.854f),B(.622f,.832f),B(.811f,.816f),B(.939f,.84f));
+        Mark(.041f,last);
     }
 
     public static Transform Make(Material paper){

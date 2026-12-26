@@ -198,7 +198,9 @@ public sealed partial class DeepSea {
                 float f=Story.Rise;
                 float h=Mathf.SmoothStep(0,1,f);
                 glow=Vector3.Lerp(glow,new Vector3(anchor.x,-.55f,anchor.z),h)+X*.87f*Sin(f*10);
-                moving.localPosition=glow;moving.localRotation=Quaternion.Euler(0,240*f,27+11*Sin(t));
+                float recoil=TideResponseCamera.Knock((f-.28f)*14);
+                moving.localPosition=glow+X*(.083f*recoil);
+                moving.localRotation=Quaternion.Euler(8*recoil,240*f,27+11*Sin(t)+18*recoil);
                 moving.localScale=Vector3.one*(1-S(.88f,1,f));level=.45f*(1-f);
                 float chase=S(.017f,.16f,f)*(1-S(.953f,1,f));
                 unfolded.gameObject.SetActive(chase>0);

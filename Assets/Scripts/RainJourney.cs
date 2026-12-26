@@ -140,6 +140,7 @@ public sealed partial class IslandGame {
         if(!rain.Observe(deep.Story,press,deep.EchoWindow))return;
         if(deep.Isle==TideMoment.Whale){
             bell.PlayOneShot(meadow.stories.DoorKnock,.37f);
+            tideResponse.Duet(deep.Story);
             secondKnock=.65f;
         }
         lastSea=returningLight=deep.Isle;
@@ -202,13 +203,16 @@ public sealed partial class IslandGame {
         if(ritual.AtWindow && (Input.GetKeyDown(KeyCode.B) || Input.GetKeyDown(KeyCode.R))){
             ritual.Cancel();return !Input.GetKeyDown(KeyCode.R);
         }
+        if(ritual.ReadingAgain && (Input.GetKeyDown(KeyCode.B)||Input.GetKeyDown(KeyCode.R))){
+            ritual.Cancel();return !Input.GetKeyDown(KeyCode.R);
+        }
         bool talking=ritual.Talking;
         bool wasKeyChoice=ritual.AtKeyChoice;
         bool recalling=ritual.WindowAtBell;
         if(ritual.Raising && (Input.GetKeyDown(KeyCode.R) || !aloft))ritual.Cancel();
         if(ritual.Performing)ritual.HoldSkip(Input.GetKey(KeyCode.Space),dt);
         bool lastReply=ritual.Homecoming;
-        ritual.Tick(dt,p,e,f);
+        ritual.Tick(dt,p,e,f,BrushInput(dt));
         if(!recalling && ritual.WindowAtBell)bell.PlayOneShot(chime,.31f);
         if(lastReply && FlightRules.Free(rain)){
             Say("羽翼已舒展    ·    长按空格飞行，C 前往云海");
