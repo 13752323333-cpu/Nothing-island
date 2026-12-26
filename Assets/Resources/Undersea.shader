@@ -10,7 +10,8 @@ Shader "Kongling/Undersea" {
     #include "SongWhale.cginc"
     #include "Kiln.cginc"
     #include "YieldingLeaves.cginc"
-    sampler2D _MarineDepth,_InkSheet;
+    sampler2D _MarineDepth,_InkSheet,_Sediment;
+    float4 _Mooring;
     float4 _Mist,_Lamp,_Petal,_Echo,_SeaSun,_Atlas;
     float4 _Memory,_MemoryColor,_Fires[4],_RuinBeam,_CaveBeam;
     float4 _RainScar;
@@ -213,6 +214,11 @@ Shader "Kongling/Undersea" {
         float2 uv=an.y>max(an.x,an.z)?q.xz:(an.x>an.z?q.zy:q.xy);
         float grain=.49*noise(uv*.69)+.31*noise(uv*3.37)+.2*noise(uv*12.2);
         float nearDetail=1-smoothstep(7,39,d);
+        // Local silt beds follow the real outline of the buried parts.
+        float2 bedUV=(q.xz-_Mooring.xz)*_Mooring.w;
+        float apron=(1-smoothstep(.352,.435,max(abs(bedUV.x),abs(bedUV.y))))*nearDetail;
+        float4 foot=tex2D(_Sediment,bedUV+.5);
+        foot.rgb*=apron;
         float rough=.79;
         float relief=0;
         if(k<2.5){
@@ -223,6 +229,9 @@ Shader "Kongling/Undersea" {
             float current=noise(q.xz*.069);
             float phase=dot(q.xz,ripple)*9.6+10.5*current+2.4*sin(.69*q.z+noise(q.xz*.39)*3.6)+noise(q.xz*.91);
             float crests=smoothstep(.18,.78,current+.27*(noise(q.xz*.47)-.5));
+            float scour=foot.g*(.78+.63*grain);
+            phase+=silt*(scour*2.1+foot.b*1.49);
+            crests*=1-saturate(scour+.6*foot.b);
             float roll=sin(phase+.54*sin(phase));
             float aa=1-smoothstep(.45,2.9,fwidth(phase));
             float beds=q.y*2.92+noise(.19*q.xz)*4.3+q.x*.26+grain*2.1;
@@ -237,6 +246,11 @@ Shader "Kongling/Undersea" {
             n=normalize(n+float3(.928,0,.373)*cos(phase)*.21*aa*silt*crests);
             relief=(grain-.5)*.1*(1-.68*silt)+vein*.016*(1-silt);
             rough=lerp(.68,.91,silt);
+            float deepSilt=saturate(.51*sqrt(foot.r)+.69*scour+.23*foot.b);
+            float ridge=saturate((foot.b-foot.r)*1.31)*(.66+.34*grains);
+            albedo*=lerp(float3(1,1,1),float3(.48,.57,.52),deepSilt*silt);
+            albedo+=silt*ridge*float3(.129,.094,.063);
+            relief+=silt*(.029*ridge-.016*deepSilt);
         }
         if(abs(k-5)<.2){
             float patina=smoothstep(.53,.76,grain);
@@ -266,6 +280,13 @@ Shader "Kongling/Undersea" {
             rough=.65+.21*weather;
         }
         if(abs(k-22)<.2)rough=.17;
+        if((k<.5 || k>1.5) && k<23.5){
+            float above=q.y-_Mooring.y-14*(foot.a-.5);
+            float edge=apron*(1-smoothstep(.028,.21,abs(above)+.088*(grain-.51)));
+            edge*=saturate(foot.r*2.2+foot.g);
+            albedo=lerp(albedo,float3(.49,.478,.359)*(.74+.37*grain),.52*edge);
+            rough=lerp(rough,.88,edge);
+        }
         float3 dx=ddx(q),dy=ddy(q);
         float3 r1=cross(dy,n),r2=cross(n,dx);
         float det=dot(dx,r1);

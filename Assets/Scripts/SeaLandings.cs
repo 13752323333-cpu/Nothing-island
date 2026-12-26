@@ -57,14 +57,34 @@ public sealed partial class DeepSea {
             var b=Here(x,z);
             var across=Rad(yaw)*w*.5f;
             var along=Vector3.Cross(across,Y).normalized*l*.5f;
-            Vector3 Corner(float sx,float sz){
-                var d=across*sx+along*sz;
-                return Here(x+d.x,z+d.z)+Y*height;
+            // Worn leading corners and a narrow split in one shoulder.
+            // Reuse the bevel as the collision surface, including its skirt.
+            var rim=new[]{
+                new Vector2(-1,-.68f),new Vector2(-1,.64f),new Vector2(-.79f,.96f),
+                new Vector2(.46f,1),new Vector2(.52f,.79f),new Vector2(.735f,.99f),
+                new Vector2(.94f,.83f),new Vector2(1,-.57f),new Vector2(.76f,-.95f),
+                new Vector2(-.44f,-1),new Vector2(-.84f,-.93f)
+            };
+            int count=rim.Length;
+            var lip=new Vector3[count];var shoulder=new Vector3[count];
+            float phase=3.18f*x+2.17f*z+isle;
+            for(int j=0;j<count;j++){
+                float v=Sin(phase+j*4.31f);
+                float sign=Sin(phase)<0?1:-1;
+                var d=(across*rim[j].x+along*rim[j].y)*((.99f+.024f*v)*sign);
+                var q=Here(x+d.x,z+d.z);
+                lip[j]=Vector3.Lerp(b,q,.91f+.039f*v)+Y*(height-.014f+.011f*v);
+                shoulder[j]=q+Y*(height-.073f+.019f*Cos(phase+j*2.27f));
             }
-            Vector3 a=Corner(-1,-1),p=Corner(-1,1),q=Corner(1,1),v=Corner(1,-1);
-            m.Quad(a,p,q,v,lime*.83f,2,true);
-            void Edge(Vector3 start,Vector3 end)=>m.Quad(start,start-Y*.41f,end-Y*.41f,end,stone,2);
-            Edge(a,p);Edge(p,q);Edge(q,v);Edge(v,a);
+            var cap=b+Y*height;
+            Color wear=Color.Lerp(lime,patina,.29f);
+            for(int j=0;j<count;j++){
+                int k=(j+1)%count;
+                var a=lip[j];var c=lip[k];var u=shoulder[j];var v=shoulder[k];
+                m.Facet(cap,a,c,lime*(.85f+.034f*Cos(j+phase)),2,true);
+                m.Quad(a,u,v,c,wear*(.84f+.11f*Sin(phase+j)),2,true);
+                m.Quad(u,u-Y*.41f,v-Y*.41f,v,stone*.71f,2,true);
+            }
             bed.FootShade(b,w*.92f);
         }
         void Post(Vector3 a,float h,float r){
@@ -173,6 +193,20 @@ public sealed partial class DeepSea {
             var q=Here(d.x,d.z);
             float r=m.Range(.053f,.237f);
             m.Outcrop(q-Y*r*.391f,r,r*m.Range(.71f,1.26f),j%4==0?lime:stone,isle,false);
+            // Shell grit gathers against the lee of each larger chip.
+            // Keep its pattern independent of the RNG used for the gardens.
+            if(r<.093f)continue;
+            var flow=new Vector3(isle%2==0?1:-1,0,.38f).normalized;
+            var cross=Vector3.Cross(flow,Y);
+            Color shell=Color.Lerp(lime,C(0xf5dfc4),.57f);
+            for(int k=1;k<=8;k++){
+                float curl=Sin(k*38.73f+j*3.12f);
+                float size=r*(.28f+.11f*curl)*(1-k*.055f);
+                var dx=flow*r*(.66f+.37f*k+curl*.43f)+cross*r*Cos(j*7.1f+k*2.12f)*1.19f;
+                var point=Here(d.x+dx.x,d.z+dx.z)-Y*size*.092f;
+                m.Oval(point,new Vector3(size*1.32f,size*.52f,size*.81f),
+                    k%3==0?shell:Color.Lerp(stone,bud,.13f+.075f*curl),0,6,3);
+            }
         }
     }
 }

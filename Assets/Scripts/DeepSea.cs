@@ -86,6 +86,7 @@ public sealed partial class DeepSea : IDisposable {
             var fittings=BuildStory();
             BindMotion();
             BakeLight(rock,ruin,fittings);
+            TraceSand(rock,ruin,fittings);
             SpawnNeighbors();
             mat.SetVector("_Ruin",Ruin);mat.SetVector("_Core",Pearl);
         }
@@ -150,6 +151,7 @@ public sealed partial class DeepSea : IDisposable {
         IslandResources.Free(glass);glass=null;
         IslandResources.Free(letterInk);letterInk=null;
         IslandResources.Free(whaleCall);whaleCall=null;voice=answer=null;
+        IslandResources.Free(sediment);sediment=null;
         IslandResources.Free(lightMap);IslandResources.Free(mat);built=-1;
     }
     public void Dispose(){Clear();isle=-1;}
