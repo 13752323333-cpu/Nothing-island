@@ -4,8 +4,10 @@ using static ForestMesh;
 // Indexed height fields and closed, irregular outcrops. Keep each hard
 // triangle on the same vertices used for rendering and light projection.
 internal sealed partial class ForestMesh {
+    int bedStart,bedStride;
     public void SeaBed(int radius,System.Func<float,float,float> bed,Color sand,Color shale){
         int first=p.Count,side=2*radius+1;
+        bedStart=first;bedStride=side;
         for(int z=-radius;z<=radius;z++)for(int x=-radius;x<=radius;x++){
             float y=bed(x,z);
             Point(new Vector3(x,y,z),Vector3.up,sand,1);
@@ -29,21 +31,26 @@ internal sealed partial class ForestMesh {
     }
 
     public void Outcrop(Vector3 center,float radius,float rise,Color tint,int facies,bool solid){
-        int first=p.Count,rows=solid?6:3,segments=solid?11:6;
+        // Loose gravel needs only an embedded skirt and a worn upper rim.
+        // Extra height and azimuth variation preserve the seeded stream
+        // used for the solid formations that are generated afterwards.
+        int first=p.Count,rows=solid?6:1,segments=solid?11:6;
         float phase=Range(0,6.28f),aspect=Range(.55f,.98f);
         var u=Rad(phase);var v=Vector3.Cross(u,Vector3.up);
         var lean=Rad(phase+.6f)*radius*Range(.08f,.53f);
         for(int ring=0;ring<=rows;ring++){
             float t=ring/(float)rows;
-            float angle=Mathf.Lerp(-1.19f,1.34f,t);
+            float angle=solid?Mathf.Lerp(-1.19f,1.34f,t):Mathf.Lerp(-.73f,.96f,t);
             float height=.5f+.5f*Mathf.Sin(angle);
             float section=Mathf.Pow(Mathf.Cos(angle),facies==1?.34f:.69f)*(1.14f-.36f*height);
             for(int j=0;j<segments;j++){
                 float q=j*(2*Mathf.PI/segments);
+                if(!solid)q+=Range(-.095f,.095f);
                 float spur=1+.16f*Mathf.Cos(3*q+phase)+.1f*Mathf.Sin(5*q+height*3);
                 float r=radius*section*spur*Range(.91f,1.08f);
                 var slope=(u*Mathf.Cos(q)+aspect*v*Mathf.Sin(q))*r;
                 float y=rise*height+.16f*Vector3.Dot(u,slope)+radius*.087f*Mathf.Sin(2*q+ring);
+                if(!solid)y+=rise*Range(-.06f,.06f);
                 var pos=center+lean*height+slope+Vector3.up*y;
                 Point(pos,Vector3.zero,tint*(.66f+.46f*height)*Range(.95f,1.05f),0);
             }
@@ -70,7 +77,8 @@ internal sealed partial class ForestMesh {
         float phase=origin.x*.61f+origin.z*.49f;
         Vector3 side=Vector3.Cross(d,Vector3.up).normalized;
         if(side.sqrMagnitude<.01f)side=Vector3.right;
-        const int sections=6;
+        // A tuft a few centimetres tall needs fewer bend intervals than kelp.
+        int sections=height<.82f?3:height<1.65f?4:6;
         for(int j=0;j<=sections;j++){
             float f=j/(float)sections;
             float sway=.076f*Mathf.Sin(phase+f*6)*f;
@@ -153,6 +161,7 @@ public sealed partial class DeepSea {
                 if(b.y> -5)continue;
                 float width=r*ratio,cut=width*.77f;
                 float height=Mathf.Min(-b.y-1,h*ratio*ratio+.38f*width);
+                m.FootShade(b,width*1.42f);
                 m.Outcrop(b-Y*cut,width,cut+height,stone*m.Range(.79f,1.26f),isle,true);
             }
         }

@@ -51,11 +51,15 @@ public sealed partial class DeepSea {
             Add(m,"潮间林 "+part);
         }
         var dust=new ForestMesh(973+isle);
-        for(int j=0;j<3880;j++){
+        for(int j=0;j<1580;j++){
             var q=new Vector3(dust.Range(-69,69),dust.Range(-78,-7),dust.Range(-68,88));
-            if(j<620)q=Route(j/620f)+X*dust.Range(-5,5)+Y*dust.Range(1,8);
-            float r=dust.Range(.009f,.047f);
-            dust.Oval(q,new Vector3(r,isle==3?r*.49f:r,isle==3?r*2:r),j%4==0?light:bud,7,4,2);
+            if(j<284)q=Route(j/284f)+X*dust.Range(-5,5)+Y*dust.Range(1,8);
+            float r=dust.Range(.008f,.036f);
+            var tint=j%4==0?light:bud;
+            // Two crossed motes replace tiny closed spheres.
+            var a=Rad(j*2.4f)*r;
+            dust.Facet(q-a,q+Y*r,q+a,tint,7);
+            dust.Facet(q+X*r,q-Z*r,q-X*r,tint,7);
         }
         Add(dust,"浮光");
     }

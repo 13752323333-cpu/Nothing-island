@@ -77,12 +77,17 @@ public sealed partial class DeepSea {
             float relief=outer?1.94f*Sin(a*3+isle)+.87f*Cos(a*7+isle)+joint*2.1f:0;
             return Route(t)+new Vector3(Cos(a)*r,Sin(a)*h,relief);
         }
-        for(int k=0;k<runs;k++)for(int j=0;j<arcs;j++){
-            var rock=stone*(.95f+.08f*Cos(j*.41f+k*.15f));
-            m.Quad(V(k,j,false),V(k+1,j,false),V(k+1,j+1,false),V(k,j+1,false),rock,0,true);
-            m.Quad(V(k,j,true),V(k,j+1,true),V(k+1,j+1,true),V(k+1,j,true),rock*1.24f,0,true);
-            if(k==0)m.Quad(V(0,j,false),V(0,j+1,false),V(0,j+1,true),V(0,j,true),rock,0,true);
-            if(k==runs-1)m.Quad(V(runs,j,false),V(runs,j,true),V(runs,j+1,true),V(runs,j+1,false),rock,0,true);
+        m.Vault(runs,arcs,V,stone,false);
+        m.Vault(runs,arcs,V,stone*1.24f,true);
+        for(int j=0;j<arcs;j++){
+            var rock=stone*(.95f+.08f*Cos(j*.41f));
+            m.Quad(V(0,j,false),V(0,j+1,false),V(0,j+1,true),V(0,j,true),rock,0,true);
+            m.Quad(V(runs,j,false),V(runs,j,true),V(runs,j+1,true),V(runs,j+1,false),rock,0,true);
+        }
+        for(int k=2;k<runs-1;k+=3){
+            int row=6+Mathf.RoundToInt(1.6f*Sin(k*2.13f+isle));
+            WallGarden(m,V(k,row,false),1,k+isle);
+            WallGarden(m,V(k+1,arcs-row,false),-1,k*.47f+isle);
         }
         for(int k=0;k<runs;k+=2){
             float t=k/(float)runs;
@@ -90,13 +95,22 @@ public sealed partial class DeepSea {
                 var a=Route(t)+X*side*(CaveRadius-1.38f+Sin(k*.74f)*.62f);
                 float h=m.Range(.5f,3.7f);
                 m.Tube(a-Y,a+Y*h+X*side*.72f,.84f,.12f,stone*1.22f,7,0,true);
-                if(k%2==0)m.Oval(a+Y*h+X*side*.72f,new Vector3(.19f,.38f,.19f),bud,4);
+                // Offset steps in the mineral crust break up the repeated cones.
+                m.FootShade(a,1.46f);
+                var peak=a+Y*h+X*side*.72f;
+                for(int j=0;j<2;j++){
+                    float u=.26f+.34f*j+.078f*Cos(k*3+side);
+                    float r=.83f*(1-u)+.18f;
+                    var ledge=Vector3.Lerp(a-Y,peak,u)+Z*Sin(k+j*2.4f)*r*.53f;
+                    m.SeaCup(ledge,r*1.46f,j+k,stone,Color.Lerp(stone,bud,.32f));
+                }
+                if(k%6==2)m.Oval(peak,new Vector3(.15f,.23f,.15f),bud,4,8,5);
                 var b=V(k,arcs/2+side*(2+k%4),false)+Y;
                 m.Tube(b,b-Y*m.Range(1.3f,3.6f),.63f,.05f,stone,7,0,true);
                 if(k%3==0){
                     var u=Route(t)+X*side*(CaveRadius-3.15f);
                     m.Tube(u-Y,u+Y*1.1f,.35f,.23f,stone,7,2,true);
-                    m.Oval(u+1.31f*Y,Vector3.one*.25f,light,4);
+                    ShellLamp(m,u+1.1f*Y,.46f);
                 }
             }
         }
@@ -120,8 +134,8 @@ public sealed partial class DeepSea {
         // A low inlaid dais leaves the central line open for the player.
         var o=Route(.54f);
         for(int j=0;j<3;j++)m.Tube(o+Y*(j*.29f-.29f),o+Y*(j*.29f+.03f),4-j*.6f,4-j*.6f,stone*1.6f,24,2,true);
-        m.Hoop(o+Y*.68f,X,Z,2.47f,.06f,bud,4,42);
-        m.Hoop(o+Y*4,X,Y,3.48f,.21f,stone*1.7f,2,42);
+        m.SeaRing(o+Y*.68f,X,Z,2.47f,.06f,bud,4,42);
+        m.SeaRing(o+Y*4,X,Y,3.48f,.21f,stone*1.7f,2,42);
         for(int j=0;j<12;j++){
             var a=o+Y*4+3.49f*(X*Cos(Tau*j/12)+Y*Sin(Tau*j/12));
             m.Oval(a,Vector3.one*.217f,j%3==0?light:bud,4);
@@ -132,7 +146,7 @@ public sealed partial class DeepSea {
             var v=X*Cos(a)+Y*Sin(a);
             var b=center+v*3.51f;
             if(isle==0){
-                m.Oval(b+v*.71f,new Vector3(.34f,.34f,.26f),bud,4,8,5);
+                m.Oval(b+v*.71f,new Vector3(.31f,.31f,.25f),bud,4,12,8);
                 m.Tube(b,b+v*1.67f,.24f,.01f,green,6,3,false);
             }else if(isle==1){
                 m.Tube(b-v*.72f,b,.069f,.14f,light,8,4,false);
@@ -149,14 +163,16 @@ public sealed partial class DeepSea {
                     m.Oval(hook-Y*1.6f,new Vector3(.33f,.58f,.33f),light,4);
                 }
             }else{
-                m.Tube(b,b+v*1.73f,.56f,.03f,bud,4,4,false);
+                float length=(k%3==0?1.59f:1.07f);
+                m.Tube(b,b+v*length,.42f,.03f,bud,6,16,false);
+                m.Tube(b-Z*.35f,b+v*length,.088f,.01f,light,4,4,false);
             }
         }
         if(isle==1){
             m.Tube(center,center+X*1.87f+Y*1.44f,.17f,.062f,light,7,4,false);
             m.Tube(center,center-X*1.62f+Y*.34f,.18f,.047f,bud,7,4,false);
         }
-        if(isle==5)m.Hoop(center,X,(Y+Z).normalized,2.55f,.038f,light,4);
-        m.Oval(center,Vector3.one*.59f,light,10,18,12);
+        if(isle==5)m.SeaRing(center,X,(Y+Z).normalized,2.55f,.038f,light,4);
+        m.Oval(center,Vector3.one*.59f,light,10,32,20);
     }
 }

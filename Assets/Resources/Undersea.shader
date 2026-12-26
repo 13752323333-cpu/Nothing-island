@@ -30,7 +30,8 @@ Shader "Kongling/Undersea" {
         if(abs(k-10)<.2)p.y+=.31*wave;
         o.p=p;o.pos=mul(UNITY_MATRIX_VP,float4(p,1));o.n=UnityObjectToWorldNormal(v.normal);
         o.kind=k;o.c=v.color;
-        o.warm=0;
+        // Static rock, metal and coral carry baked light in the second UV component.
+        o.warm=(k<2.5 || abs(k-5)<.2 || abs(k-16)<.2)?v.texcoord.y*1.72:0;
         [unroll]for(int j=0;j<4;j++){
             float3 delta=_Fires[j].xyz-q;
             float r2=dot(delta,delta);
@@ -50,7 +51,7 @@ Shader "Kongling/Undersea" {
     }
     float3 Through(float path){
         // Separate extinction for red, green and blue. Work in linear light.
-        float3 sigma=float3(.071,.016,.008)+float3(.015,.016,.018)*_SeaSun.w;
+        float3 sigma=float3(.047,.014,.007)+float3(.014,.016,.017)*_SeaSun.w;
         return exp(-sigma*max(0,path));
     }
     float2 Projected(float3 q){
@@ -69,6 +70,15 @@ Shader "Kongling/Undersea" {
         float roof=tex2Dlod(_MarineDepth,float4(.5+q.xz*_Atlas.x,0,0)).g;
         return 1-smoothstep(.35,2.1,roof-q.y);
     }
+    // Approximate forward scatter in the short, lit water column around
+    // a pearl. Stop at the first opaque surface, including the near wall.
+    float Halo(float3 eyeToLamp,float3 ray,float path){
+        float t=clamp(dot(eyeToLamp,ray),0,path);
+        float3 lateral=eyeToLamp-t*ray;
+        float d2=dot(lateral,lateral);
+        float beam=saturate(1-d2/43);
+        return beam*beam*exp2(-.043*t)*saturate(t*.42)/(.89+d2*.83);
+    }
     float3 WaterPath(float3 scene,float3 q,float3 dir,float distanceToEye){
         float3 eye=_WorldSpaceCameraPos-_Origin;
         float path=min(123,distanceToEye);
@@ -86,18 +96,26 @@ Shader "Kongling/Undersea" {
             float top=tex2Dlod(_MarineDepth,float4(uv,0,0)).r;
             float lit=1-smoothstep(.19,1.21,top-samplePos.y);
             float vertical=SkyAccess(samplePos);
-            float light=exp(.022*min(0,samplePos.y));
-            access+=light*(.087+.46*vertical+.45*lit);
+            float light=exp(.019*min(0,samplePos.y));
+            access+=light*(.16+.37*vertical+.47*lit);
             float2 s=(uv-.5)/_Atlas.x;
-            float2 a=s+float2(.54,-.47)*_T;
+            float2 a=s+float2(.27,-.22)*_T;
             float fronts=sin(dot(a,float2(.37,.28)))+sin(dot(a,float2(.76,-.22))+1.43);
             float crossSea=sin(dot(a,float2(-.82,1.096))+.52*_T+fronts);
-            shaft+=lit*light*pow(saturate(.39+.28*fronts+.23*crossSea),4);
+            float ribbons=saturate(.39+.29*fronts+.21*crossSea);
+            shaft+=lit*light*ribbons*ribbons*ribbons*ribbons;
         }
-        float3 radiance=_Mist.rgb*_Mist.rgb*(_Atlas.z*(.71+.56*saturate(dir.y+.25)+.62*phase));
+        float3 waterHue=lerp(_Mist.rgb*_Mist.rgb,float3(.008,.115,.292),.39);
+        float3 radiance=waterHue*(_Atlas.z*(.70+.81*saturate(dir.y+.33)+.72*phase));
         radiance*=access/6;
-        radiance+=float3(.36,.61,.67)*(_Atlas.z*shaft/6)*(.21+1.51*phase);
-        return scene*trans+radiance*(1-trans);
+        radiance+=float3(.54,.86,.91)*(_Atlas.z*shaft/6)*(.48+1.44*phase);
+        float3 a=_WorldSpaceCameraPos;
+        float bloom=Halo(_Core-a,dir,path)+.77*Halo(_Ruin+float3(0,4,0)-a,dir,path);
+        // Water carries a weak cool reflection around the recess.
+        float backGlow=saturate(1-length(q-(_Core-_Origin))/17);
+        radiance+=float3(.012,.063,.115)*backGlow;
+        float3 glint=lerp(_Lamp.rgb*_Lamp.rgb,float3(.53,.86,1),.23);
+        return scene*trans+radiance*(1-trans)+glint*bloom*.32;
     }
     float3 Ceiling(float3 q,float3 ray){
         float4 swell=SeaWaves(q.xz,_T);
@@ -152,20 +170,21 @@ Shader "Kongling/Undersea" {
             float crests=smoothstep(.18,.78,current+.27*(noise(q.xz*.47)-.5));
             float roll=sin(phase+.54*sin(phase));
             float aa=1-smoothstep(.45,2.9,fwidth(phase));
-            float bed=sin(3.74*q.y+noise(.21*q.xz)*3.3+q.x*.29+grain*2.1);
+            float beds=q.y*2.92+noise(.19*q.xz)*4.3+q.x*.26+grain*2.1;
+            float bed=sin(beds+1.84*sin(q.x*.48+q.z*.32)+.52*sin(q.z*1.23));
             float vein=smoothstep(.73,1,bed);
             float grains=noise(uv*58.6);
             float chips=1-smoothstep(.09,.41,length(fwidth(uv))*12);
-            float textureValue=.67+.63*grain+(grains-.5)*.47*chips;
-            albedo*=textureValue*lerp(.88+.19*vein,1+.059*roll*aa*crests,silt);
+            float textureValue=.74+.5*grain+(grains-.5)*.29*chips;
+            albedo*=textureValue*lerp(.92+.13*vein,1+.103*roll*aa*crests,silt);
             float algae=smoothstep(.47,.73,grain+.12*noise(uv*.16))*saturate(.63+n.y);
             albedo=lerp(albedo,float3(.224,.319,.174),algae*(1-silt)*.63);
-            n=normalize(n+float3(.928,0,.373)*cos(phase)*.14*aa*silt*crests);
+            n=normalize(n+float3(.928,0,.373)*cos(phase)*.21*aa*silt*crests);
             relief=(grain-.5)*.1*(1-.68*silt)+vein*.016*(1-silt);
             rough=lerp(.68,.91,silt);
         }
         if(abs(k-5)<.2){
-            float patina=smoothstep(.43,.68,grain);
+            float patina=smoothstep(.53,.76,grain);
             albedo=lerp(albedo,float3(.142,.342,.296),patina);
             rough=.27+.31*patina;
         }
@@ -176,19 +195,39 @@ Shader "Kongling/Undersea" {
         n=normalize(n-clamp(slope*sign(det)/max(1e-6,abs(det)),-.42,.42)*nearDetail);
         float shadow=Shadow(q+n*.12);
         float open=SkyAccess(q+n*.16);
-        float3 direct=Through(depth/L.y)*float3(1,.987,.913)*_Atlas.z;
+        // The broad skylight reaches into blue shadow. The narrow transmitted
+        // lobe keeps some green at the shallow end of the descending path.
+        float3 direct=Through(depth/L.y)*float3(1.28,1.04,.89)*_Atlas.z;
         float3 fill=float3(.045,.091,.109)+Through(depth*.65)*float3(.43,.63,.72);
-        fill*=.17+.83*open;
+        fill*=.20+.80*open;
+        float3 coldBounce=float3(.062,.158,.258)*(1-open)*(.77+.23*n.y);
+        fill+=coldBounce;
+        // Project the same wave folds onto sand, masonry and passing fish.
         float2 hit=q.xz+depth*L.xz/L.y;
         float caustic=FocusedLight(hit,depth,_T);
         float nl=saturate(dot(n,L));
         float rim=pow(1-saturate(dot(v,n)),3);
-        float3 key=direct*shadow*(1.73+5.2*caustic);
+        float3 key=direct*shadow*(1.48+9.4*caustic);
+        float stripe=.5+.5*cos(dot(hit,float2(.23,-.35))+.49*_T+sin(hit.y*.34-_T*.26));
+        key*=.76+.63*stripe;
         float3 diffuse=albedo*albedo;
         float3 c=diffuse*(fill*(.59+.31*n.y)*_Atlas.z+key*nl);
         float spec=pow(saturate(dot(normalize(L+v),n)),lerp(139,8,rough));
         c+=key*spec*(.032+.24*(1-rough))*(.61+rim);
-        if(abs(k-3)<.2)c+=key*diffuse*.41*saturate(-dot(n,L))*(.7+grain);
+        if(abs(k-3)<.2){
+            float tissue=.73+.56*grain;
+            c+=key*diffuse*.57*saturate(-dot(n,L))*tissue;
+            c+=diffuse*(.074+.15*rim)*tissue;
+        }
+        if(abs(k-5)<.2){
+            // Deep bronze takes a cool reflection along its turned edges.
+            c+=diffuse*(.21+.28*rim)+float3(.024,.13,.157)*rim;
+        }
+        if(abs(k-16)<.2){
+            float calyx=.7+.38*grain;
+            c+=diffuse*calyx*(.31+.27*rim+.089*n.y);
+            c+=float3(.14,.18,.16)*rim*rim;
+        }
         if(abs(k-6)<.22 || (k>10.5&&k<12.5)){
             // Pigmentation follows the animal, even when it turns.
             float2 skin=i.skin.zy+i.skin.x*float2(.43,-.77);
@@ -220,21 +259,47 @@ Shader "Kongling/Undersea" {
             c+=direct*shadow*sheen*.59+nacre*(.074+.14*rim);
         }
         c+=_MemoryColor.rgb*exp(-distance(i.p,_Memory.xyz)*.55)*_Memory.w*.64;
-        if(abs(k-4)<.2||abs(k-10)<.2){
-            float beacon=step(9.5,k);
-            c+=diffuse*(.51+.78*beacon)*(.91+.09*sin(.81*_T+q.y));
+        if(abs(k-4)<.2)c+=diffuse*.56*(.93+.07*sin(.81*_T+q.y));
+        if(abs(k-17)<.2){
+            float glass=pow(saturate(dot(v,n)),2);
+            float side=pow(1-abs(n.y),2);
+            float3 lamp=lerp(diffuse,float3(1,.49,.18),.51);
+            c=lamp*(.29+glass*.81+side*.26)+float3(1,.79,.48)*glass*.61;
+        }
+        if(abs(k-10)<.2){
+            float shine=pow(saturate(dot(n,normalize(v+float3(-.37,.58,.28)))),22);
+            c=diffuse*(.27+.68*nl)+rim*float3(.28,.64,.86)+shine*1.5;
         }
         if(abs(k-7)<.2)c+=float3(.22,.28,.26)*(.061+.5*shadow*open)*_Atlas.z;
         float shrine=distance(i.p,_Ruin+float3(0,4,0));
         float core=distance(i.p,_Core);
-        float power=(7+14*fmod(_Lit,2))/(2+shrine*shrine)+(17+18*step(2,_Lit))/(2+core*core);
+        float3 toCore=_Core-i.p;
+        float3 toRuin=_Ruin+float3(0,4,0)-i.p;
+        float coreN=saturate(dot(n,toCore)/max(.02,core));
+        float gateN=saturate(dot(n,toRuin)/max(.02,shrine));
+        float power=(18+17*fmod(_Lit,2))*(.28+.89*gateN)/(2+shrine*shrine)
+                   +(28+23*step(2,_Lit))*(.26+.93*coreN)/(2+core*core);
+        // Faint blue water bounce in the grotto, never a second sun.
+        c+=float3(.053,.28,.49)*diffuse*(.6+rim)*saturate(1-core/21);
         float t=max(0,_T-_Echo.w);
         float radius=distance(i.p,_Echo.xyz)-t*17;
-        c+=_Lamp.rgb*_Lamp.rgb*((diffuse+.027)*power+.32*exp(-radius*radius*.34-t*.59));
-        c+=_Lamp.rgb*_Lamp.rgb*(diffuse+.019)*i.warm;
+        float3 lumen=_Lamp.rgb*_Lamp.rgb;
+        float3 spill=lerp(lumen,float3(1,.49,.19),.39*step(.55,_Lamp.r));
+        float beacon=1-step(.21,abs(k-10));
+        c+=spill*(diffuse+.029)*power*(1-.92*beacon);
+        c+=lumen*.32*exp(-radius*radius*.34-t*.59);
+        c+=spill*(diffuse+.042)*i.warm*(1-.92*step(16.5,k));
         float3 torch=_Diver-i.p;
         c+=float3(.39,.512,.56)*diffuse*(k>12.5?.28:1)*(.1+.9*saturate(dot(normalize(torch+.0001),n)))/(1+dot(torch,torch)*.24);
-        return float4(sqrt(max(0,WaterPath(c*1.32,q,-v,d))),1);
+        float3 result=WaterPath(c*1.29,q,-v,d);
+        // Short-range light restores warm pigments on the approach to a
+        // fixture, while distant surfaces still fall away into the water.
+        float fade=exp(-.043*d);
+        result+=float3(.72,.18,.025)*fade*(i.warm*(diffuse+.032)*.96+power*diffuse*.29)
+                *step(.55,_Lamp.r)*(1-beacon);
+        if(abs(k-17)<.2 || abs(k-16)<.2)
+            result+=c*float3(.32,.056,.012)*fade;
+        return float4(sqrt(max(0,result)),1);
     }
     ENDCG
  }

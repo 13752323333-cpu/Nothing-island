@@ -65,11 +65,14 @@ public sealed partial class DeepSea : IDisposable {
             root.position=Origin;
             altar=new Vector3(0,Ground(0,-5),-5);
             var rock=new ForestMesh(1983+isle);
+            guideLights.Clear();
             Basin(rock);Tunnel(rock);
-            Add(rock,"海床与洞窟",true);
             var ruin=new ForestMesh(913+isle);
             Array.Clear(fires,0,fires.Length);
-            Sanctuary(ruin);
+            Sanctuary(ruin,rock);
+            rock.LightPools(guideLights);
+            ruin.LightPools(guideLights);
+            Add(rock,"海床与洞窟",true);
             Add(ruin,Sites[isle],true);
             BakeLight(rock,ruin);
             Grow();Populate();BuildStory();

@@ -2,7 +2,7 @@ using UnityEngine;
 using static ForestMesh;
 
 public sealed partial class DeepSea {
-    void Sanctuary(ForestMesh m){
+    void Sanctuary(ForestMesh m,ForestMesh bed){
         var o=altar;
         var marble=Color.Lerp(stone,C(0xcfd9b7),.46f);
         var brass=C(0xb99156);
@@ -11,7 +11,14 @@ public sealed partial class DeepSea {
             m.Tube(a-Y*2,a+Y*.54f,r*1.56f,r*1.48f,marble,n,2);
             m.Tube(a+Y*.49f,a+Y*h,r,r*.8f,marble,n,2);
             m.Tube(a+Y*.79f,a+Y*1.05f,r*1.17f,r*1.17f,brass,n,5,false);
+            // Fine bronze flutes, raised collars and dripping waterweed.
+            for(int j=0;j<n;j++){
+                var d=Rad((j+.5f)*Tau/n)*Cos(Mathf.PI/n);
+                m.Tube(a+d*r+Y*1.04f,a+d*(r*.81f)+Y*(h-.36f),.057f*r,.038f*r,brass,4,5,false);
+            }
             if(broken)return;
+            m.SeaRing(a+Y*1.12f,X,Z,r*1.15f,.044f*r,brass,5,16,4);
+            m.SeaRing(a+Y*(h-.51f),X,Z,r*1.12f,.08f*r,brass,5,16,4);
             var b=a+Y*h;
             m.Tube(b-Y*.78f,b-Y*.61f,r*1.13f,r*1.13f,light,n,4,false);
             m.Tube(b-Y*.45f,b+Y*.34f,r,r*1.59f,marble,n,2);
@@ -34,10 +41,12 @@ public sealed partial class DeepSea {
             RegisterLamp(p,r);
             m.Tube(p-Y*r,p-Y*r*.77f,r,r*.9f,brass,8,5,false);
             m.Tube(p+Y*r*.74f,p+Y*r*1.34f,r*1.32f,r*.16f,stone,8,2,false);
-            m.Oval(p,new Vector3(.72f,.97f,.72f)*r,light,4,12,9);
+            m.Oval(p,new Vector3(.72f,.97f,.72f)*r,light,17,16,10);
+            m.SeaRing(p+Y*(r*.61f),X,Z,r*.68f,r*.068f,brass,5,16,5);
+            m.SeaRing(p-Y*(r*.61f),X,Z,r*.68f,r*.068f,brass,5,16,5);
             for(int k=0;k<6;k++){
                 var q=p+Rad(k*Tau/6)*r*.81f;
-                m.Tube(q-Y*r*.97f,q+Y*r*.78f,.055f,.055f,brass,5,5,false);
+                m.StemArc(q-Y*r*.92f,q+Rad(k*Tau/6)*r*.27f,q+Y*r*.78f,r*.062f,r*.046f,brass,5,5);
             }
         }
         // A sunken processional road leads from the spring to the ruins.
@@ -60,18 +69,21 @@ public sealed partial class DeepSea {
             for(int s=-1;s<=1;s+=2){
                 var p=q+X*s*3.84f;
                 if(k%4==0 && k<12)Pillar(p,m.Range(2,6),.44f,true);
-                m.Oval(p+Y*1.17f,Vector3.one*.16f,light,4);
+                if(k%3==0){
+                    m.Tube(p-Y*.48f,p+Y*.59f,.29f,.2f,marble,7,2,false);
+                    ShellLamp(m,p+Y*.59f,.35f);
+                }else m.Oval(p+Y*.19f,Vector3.one*.088f,light,4,6,4);
             }
         }
         for(int i=0;i<3;i++){
             float r=9-i*1.07f;
             m.Tube(o+Y*(i*.38f-.5f),o+Y*(i*.38f),r,r,marble,32,2);
-            m.Hoop(o+Y*(i*.38f+.04f),X,Z,r-.25f,.06f,i==2?bud:brass,5,46);
+            m.SeaRing(o+Y*(i*.38f+.04f),X,Z,r-.25f,.06f,i==2?bud:brass,5,46);
         }
         if(isle==0){
             var q=o+Y*8.38f;
-            m.Hoop(q,X,Y,7.77f,.95f,marble,2,54);
-            m.Hoop(q-Z*.71f,X,Y,7.12f,.097f,light,4,64);
+            m.SeaRing(q,X,Y,7.77f,.95f,marble,2,54);
+            m.SeaRing(q-Z*.71f,X,Y,7.12f,.097f,light,4,64);
             for(int k=0;k<24;k++){
                 var v=X*Cos(k*Tau/24)+Y*Sin(k*Tau/24);
                 var b=q+v*7.8f;
@@ -98,7 +110,7 @@ public sealed partial class DeepSea {
                 }
             }
             var clock=o+Y*11.1f-Z*.1f;
-            m.Hoop(clock,X,Y,3.18f,.22f,brass,5,48);
+            m.SeaRing(clock,X,Y,3.18f,.22f,brass,5,48);
             for(int j=0;j<12;j++){
                 var d=X*Cos(j*Tau/12)+Y*Sin(j*Tau/12);
                 m.Tube(clock+d*2.41f,clock+d*3,.097f,.13f,light,6,4,false);
@@ -164,7 +176,7 @@ public sealed partial class DeepSea {
             var q=o+Y*8.8f;
             for(int j=0;j<4;j++){
                 var v=Rad(j*.61f);
-                m.Hoop(q,v,Y,8.52f-j*.97f,j==0?.49f:.18f,j==0?marble:light,j==0?2:4,56);
+                m.SeaRing(q,v,Y,8.52f-j*.97f,j==0?.49f:.18f,j==0?marble:light,j==0?2:4,56);
                 for(int k=-1;k<=1;k+=2){
                     var b=q+v*(8.52f-j*.97f)*k;
                     m.Oval(b,Vector3.one*.74f,bud,4,10,8);
@@ -177,8 +189,9 @@ public sealed partial class DeepSea {
                 m.Tube(b+Y*h,b+Y*(h+2.1f),.69f,.01f,light,5,4);
             }
         }
+        Encrust(m,bed);
         // The glowing relics themselves never obstruct a swimmer.
         m.Oval(o+Y*4,Vector3.one*.51f,light,10,16,10);
-        m.Hoop(o+Y*4,X,Y,1.28f,.058f,bud,4);
+        m.SeaRing(o+Y*4,X,Y,1.28f,.058f,bud,4);
     }
 }
