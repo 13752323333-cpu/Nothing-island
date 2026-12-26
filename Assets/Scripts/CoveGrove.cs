@@ -49,7 +49,7 @@ public sealed partial class HiddenCove {
                 var d=Rad(a+j*2.4f);
                 var tip=fork+s*(d*m.Range(2.3f,5.96f)+Y*m.Range(1.8f,5.9f));
                 var shoulder=Vector3.Lerp(fork,tip,.46f)+d*.88f;
-                m.Sweep(new[]{fork-Y*.82f,shoulder,tip+Y*.71f,tip},new[]{.43f*s,.29f*s,.12f*s,.052f},trunk,7,2);
+                m.Bough(new[]{fork-Y*.82f,shoulder,tip+Y*.71f,tip},new[]{.43f*s,.29f*s,.12f*s,.052f},trunk,7,2);
                 var ink=Color.Lerp(C(0x14564a),C(0x81a74c),m.Range(.04f,.81f));
                 far.Oval(tip,new Vector3(2.86f,1.37f,2.71f)*s,ink,3,7,4);
                 far.Tube(fork,tip,.29f*s,.071f*s,trunk,5,2,false);

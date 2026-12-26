@@ -50,7 +50,8 @@ public sealed partial class HiddenCove : IDisposable {
         color=new Color32(35,154,126,255)
     };
 
-    public HiddenCove(IslandPools pools){
+    public HiddenCove(IslandPools pools):this(pools,null){}
+    internal HiddenCove(IslandPools pools,BranchFlight branches){
         lake=pools.secret;
         paint=new Material(Resources.Load<Shader>("VeiledShore"));
         var body=new ForestMesh(497);
@@ -72,6 +73,7 @@ public sealed partial class HiddenCove : IDisposable {
         Willows(grove,fine,far);
         PlacePart(grove,"垂柳与悬根",true);
         dense=root.Find("垂柳与悬根").GetComponent<MeshRenderer>();
+        branches?.Register(dense.GetComponent<MeshCollider>(),grove.limbs);
         var canopy=far.Place("远岸柳影",paint,Center,false);
         canopy.SetParent(root,true);
         distant=canopy.GetComponent<MeshRenderer>();

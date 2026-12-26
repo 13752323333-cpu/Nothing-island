@@ -191,13 +191,14 @@ public sealed class LumenMotion {
         return renderer;
     }
     static readonly int GroveCalm=Shader.PropertyToID("_GroveCalm");
-    public void Tick(float time,float seated=0,float phaseWing=0,float effort=0){
+    public void Tick(float time,float seated=0,float phaseWing=0,float effort=0,float leafBrush=0){
         // Sample one gust for the whole silhouette. The short cape, petals,
         // locks and the four wing lobes lag by their respective spring lengths.
         float quiet=Mathf.Max(seated,Mathf.Clamp01(Shader.GetGlobalFloat(GroveCalm)));
         float phase=time*1.81f+root.position.x*.23f+root.position.z*.17f;
         float strength=(1-.84f*quiet)*(1.64f+.78f*Mathf.Sin(phase)+.54f*Mathf.Sin(.62f*phase));
         Vector3 air=new Vector3(strength,.44f*strength*Mathf.Sin(phase*1.36f),-.76f*strength);
+        air+=leafBrush*(Vector3.up*.76f-root.forward*2.2f);
         float elapsed=time-lastTime;
         bool jump=elapsed<0 || elapsed>.22f || (root.position-lastRoot).sqrMagnitude>9;
         if(elapsed==0 && !jump)return;

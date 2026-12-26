@@ -3,6 +3,7 @@ Shader "Kongling/VeiledShore" {
     Tags {"Queue"="Geometry" "RenderType"="Opaque"}
     CGINCLUDE
     #include "UnityCG.cginc"
+    #include "BranchWake.cginc"
     float _T;
     // The cove has its original light and ship-free lagoon. Other materials
     // carry a fixed island identity even when viewed from a different shore.
@@ -14,6 +15,10 @@ Shader "Kongling/VeiledShore" {
         if(abs(kind-8)<.2)p.z+=.063*sin(a+p.y*1.6);
         if(kind>8.5)p.y+=.027*sin(a+p.z);
         if(abs(kind-10)<.25)p+=float3(.42*cos(a),.38*sin(a+p.z),.25*sin(a*1.03));
+        if(abs(kind-3)<.15){
+            float3 world=mul(unity_ObjectToWorld,float4(p,1)).xyz;
+            p+=mul((float3x3)unity_WorldToObject,PartLeaves(world)-world);
+        }
         return p;
     }
     ENDCG
@@ -62,6 +67,7 @@ Shader "Kongling/VeiledShore" {
             float3 n=normalize(i.n+.0001);
             if(dot(v,n)<0)n=-n;
             float k=i.kind;
+            if(abs(k-3)<.15)ClearCanopy(i.p,i.pos.xy);
             float3 sun=garden?_ShoreSun:normalize(float3(.61,1,-.44));
             float2 q=p.xz+float2(.43,.82)*p.y;
             float broad=brush(q*.41),fleck=brush(q*2.73),grain=brush(q*11);

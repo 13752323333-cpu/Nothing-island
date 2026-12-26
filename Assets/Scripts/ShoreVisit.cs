@@ -152,8 +152,9 @@ internal sealed class ShoreVisit {
         return Sqrt(delta.x*delta.x+delta.z*delta.z)-r;
     }
     public static bool Allowed(RainStory story,Chart map,Vector3 p){
+        if(FlightRules.Free(story))return true;
+        if(p.y>FlightRules.CoastLimit)return false;
         if(story.Clear)return true;
-        if(p.y>69)return false;
         if(story.Count==0)return Margin(map,p,0)<11;
         for(int i=0;i<7;i++)
             if(!story.Open(i) && Margin(map,p,i)<7)return false;

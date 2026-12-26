@@ -10,13 +10,14 @@ Shader "Kongling/IslandWood" {
  CGINCLUDE
  #include "UnityCG.cginc"
  #include "LeafPaint.cginc"
+ #include "BranchWake.cginc"
  sampler2D _Sprigs;
  float _Breeze,_GroveCalm;
  float3 WoodPoint(appdata_full v){
     float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
     if(v.texcoord.x==1)p.x+=sin(_Breeze*1.4+p.x*1.74+p.z*.83)*.068*(1-.88*_GroveCalm)*smoothstep(.21,4,v.vertex.y);
     if(v.texcoord.x==9)p.z+=.033*sin(_Breeze*1.88+p.y*4+p.x);
-    return p;
+    return v.texcoord.x==1?PartLeaves(p):p;
  }
  ENDCG
  Pass {Tags {"LightMode"="ForwardBase"} Cull Off
@@ -51,6 +52,7 @@ Shader "Kongling/IslandWood" {
     float d=distance(i.p,_WorldSpaceCameraPos);
     // Retract only the very near geometry that can sit inside the lens.
     clip(d-.49);
+    if(abs(i.type-1)<.1)ClearCanopy(i.p,i.pos.xy);
     float3 v=normalize(_WorldSpaceCameraPos-i.p),n=normalize(i.n);
     if(dot(n,v)<0)n=-n;
     float3 sun=_IslandSun;

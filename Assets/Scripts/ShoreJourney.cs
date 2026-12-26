@@ -28,7 +28,7 @@ public sealed partial class IslandGame {
         // Resolve axes separately so skimming the ceiling never pins the player
         // and the traveller can still rise when pressing against a closed coast.
         var next=p;
-        if(next.y>69){next.y=69;up=Min(up,0);}
+        if(next.y>FlightRules.CoastLimit){next.y=FlightRules.CoastLimit;up=Min(up,0);}
         if(!ShoreVisit.Allowed(rain,meadow.chart,next)){
             next.x=prior.x;next.z=prior.z;velocity=Vector3.zero;
         }
@@ -39,9 +39,9 @@ public sealed partial class IslandGame {
         if(aloft || deep.Active)return -1;
         if(pinned>=0 && pinned!=current && rain.Open(pinned))return pinned;
         if(!rain.Clear)return rain.Frontier==current?-1:rain.Frontier;
-        return !narrator.LetterComplete && current!=0?0:-1;
+        return current!=0 && (HomePending || (!rain.Healed && !narrator.LetterComplete))?0:-1;
     }
-    bool CrossInput(float dt){
+    bool CrossInput(float dt,bool forced=false){
         if(transfer>=0){
             float before=crossingAge;
             crossingAge+=dt;
@@ -54,7 +54,8 @@ public sealed partial class IslandGame {
             if(crossingAge>=1.88f){transfer=-1;crossingAge=0;}
             return true;
         }
-        if(!Input.GetKeyDown(KeyCode.C) || ritual.Talking || ritual.Raising || aloft)return false;
+        bool pressC=Input.GetKeyDown(KeyCode.C) || forced;
+        if(!pressC || ritual.Talking || ritual.Raising || aloft)return false;
         if(deep.Active){
             Say("按 B 回到潭口，峰在岸上等你");return true;
         }
@@ -66,7 +67,8 @@ public sealed partial class IslandGame {
             self.Cue(SpiritGestures.Gesture.DriftLeaf);
             Ring();return true;
         }
-        if(rain.Clear)return false;
+        if(FlightRules.Free(rain) || FlightRules.BellVisit(rain,narrator.LetterComplete))return false;
+        if(rain.Clear){Say("先沿光路回到雾杉岛的旧门");return true;}
         ShellOfMist();
         return true;
     }
@@ -234,17 +236,13 @@ public sealed partial class IslandGame {
     bool PauseWay=>deep.Active && !rain.Free(deep.Isle) &&
         ((deep.Isle==TideMoment.Pearl && rain.Promise && !rain.Away) ||
         deep.Isle==TideMoment.Ship && rain.Lit || deep.Story.Released);
-    void DrawShore(){
+    void DrawShore(float w,float h){
         if(deep.Active || aloft || ritual.Talking)return;
         if(visitShore.ClosingEyes && Input.GetKey(KeyCode.F))
-            GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
+            GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
                 new Color(.028f,.061f,.105f,visitShore.Progress*.78f),0,0);
         if(visitShore.Site>=0 && visitShore.Active){
-            float x=Screen.width/Min(Screen.width/1280f,Screen.height/720f)*.5f-100;
-            float y=Screen.height/Min(Screen.width/1280f,Screen.height/720f)-83;
-            Hairline(x,y,200);
-            GUI.DrawTexture(new Rect(x,y-1,200*visitShore.Progress,3),Texture2D.whiteTexture,ScaleMode.StretchToFill,
-                true,0,new Color(1,.82f,.4f),0,0);
+            ProgressBar(new Rect(w*.5f-116,h-84,232,7),visitShore.Progress,UiGold,1);
         }
     }
 }

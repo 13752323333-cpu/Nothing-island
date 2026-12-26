@@ -1,5 +1,6 @@
 using UnityEngine;
 
+// Journal, dialogue ritual cards, keepsake pages and skyfall presentation.
 // All dimensions are in IslandGame's 1280 x 720 reference space.
 public sealed partial class IslandGame {
     void GlowDot(float x,float y,float r,Color color){
@@ -10,10 +11,31 @@ public sealed partial class IslandGame {
             new Color(.62f,.91f,.92f,.24f),0,0);
     }
     void Verse(Rect area,string words,int size,bool inward=false){
-        bool wrap=text.wordWrap;
-        text.wordWrap=true;
-        Label(area,words,size,1,inward);
-        text.wordWrap=wrap;
+        DrawStyledText(area,words,proseCenter,size,inward?UiCeladon:UiIvory,1);
+    }
+    void SelectJournalIsland(int i){
+        if(!rain.Open(i)){Say("墨雨未散   ·   先去"+NameOf(rain.Frontier));PlayUiTone(.10f,.82f);return;}
+        traceReturn=false;
+        pinned=pinned==i?-1:i;
+        compass=true;
+        PlayUiTone(.12f,1.22f);
+    }
+    void StepLetterPage(int delta){
+        int end=rain.Healed?rain.Count+1:rain.Count;
+        int page=reread<0?end:reread;
+        page=Mathf.Clamp(page+delta,0,end);
+        reread=page==end?-1:page;
+        PlayUiTone(.10f,delta>0?1.24f:1.08f);
+    }
+    void StepShoreTarget(int sign){
+        if(deep.Active || aloft || current<0 || current!=rain.Frontier)return;
+        for(int n=1;n<=9;n++){
+            int candidate=(landTarget+sign*n+18)%9;
+            if(rain.Restored(current,candidate))continue;
+            pinned=-1;compass=true;landTarget=candidate;
+            PlayUiTone(.11f,1.18f);
+            break;
+        }
     }
     void DrawSkyfall(float w,float h){
         float t=ritual.PageAge;
@@ -39,111 +61,249 @@ public sealed partial class IslandGame {
             Line(reply,reply+(i==6?1.4f:.88f),RainFinale.Reply(i));
         }
         Line(18.76f,21.61f,"峰，你也把手伸出来。是雨。");
-        if(t<3.38f || ritual.Skip>0)
-            Label(new Rect(w-242,6,224,30),"长按空格跳过",15,ritual.Skip>0?1:.76f);
-        if(ritual.Skip>0)Hairline(w-202,37,142*ritual.Skip);
+        if(t<3.38f || ritual.Skip>0){
+            float skipA=ritual.Skip>0?1:.76f;
+            LabelColored(new Rect(w-212,7,188,24),"长按空格跳过",14,UiMuted,skipA);
+            if(ritual.Skip>0)ProgressBar(new Rect(w-196,34,156,5),ritual.Skip,UiGold,1);
+        }
     }
     void DrawRitual(float w,float h){
         if(ritual.Performing){DrawSkyfall(w,h);return;}
-        var r=new Rect(w*.5f-381,h-211,762,180);
-        Box(r,.91f);
-        Label(new Rect(r.x,r.y+10,r.width,30),ritual.Speaker,18,.97f,true);
-        Verse(new Rect(r.x+30,r.y+37,r.width-60,82),ritual.Words,21,ritual.Speaker=="我");
-        Hairline(r.x+64,r.y+123,r.width-128);
-        Label(new Rect(r.x,r.y+130,r.width,39),ritual.Prompt,17,.9f);
+        bool isChoice=ritual.AtKeyChoice || ritual.Stage==RainRitual.Act.Choice;
+        float boxH=isChoice?206:182;
+        var r=new Rect(w*.5f-392,h-boxH-26,784,boxH);
+        Card(r,.92f,18,isChoice?UiBorderGold:UiBorderSoft,UiMistDeep);
+
+        // Speaker pill at top-left
+        string speaker=ritual.Speaker??"";
+        bool isSelf=speaker=="我";
+        bool isFeng=speaker=="峰";
+        Color spColor=isFeng?UiGold:isSelf?UiCeladon:UiIvory;
+        float spW=Mathf.Max(78,MeasureWidth(speaker,text,15)+28);
+        var spRect=new Rect(r.x+26,r.y+14,spW,28);
+        Pill(spRect,.82f,isFeng?new Color(.24f,.21f,.12f,.82f):new Color(.09f,.27f,.33f,.82f),
+            WithAlpha(spColor,.52f));
+        DrawStyledText(spRect,speaker,text,15,spColor,1);
+
+        // Prose dialogue body (left-aligned for effortless reading)
+        DrawStyledText(new Rect(r.x+28,r.y+52,r.width-56,74),ritual.Words,prose,20,isSelf?UiCeladon:UiIvory,1);
+        Hairline(r.x+28,r.yMax-(isChoice?72:52),r.width-56);
+
+        if(isChoice){
+            // Side-by-side interactive choice cards prevent accidental E mashing.
+            float ready=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.12f,.42f,ritual.PageAge));
+            string optE=ritual.AtKeyChoice?"轻轻摇一下铃":"把铃交给峰";
+            string optF=ritual.AtKeyChoice?"摊开手，等峰回应":"陪他一起回答";
+            float cw=(r.width-72)*.5f;
+            float cy=r.yMax-60;
+            var leftCard=new Rect(r.x+28,cy,cw,46);
+            var rightCard=new Rect(r.x+44+cw,cy,cw,46);
+            bool hoverL=leftCard.Contains(Event.current.mousePosition);
+            bool hoverR=rightCard.Contains(Event.current.mousePosition);
+            Card(leftCard,.86f*ready,12,hoverL?UiBorderGold:new Color(1,.84f,.50f,.46f),
+                hoverL?new Color(.26f,.32f,.24f,.92f):new Color(.11f,.24f,.28f,.84f));
+            Card(rightCard,.86f*ready,12,hoverR?new Color(.64f,.96f,.93f,.92f):new Color(.64f,.95f,.93f,.42f),
+                hoverR?new Color(.14f,.37f,.41f,.92f):new Color(.08f,.23f,.30f,.84f));
+            float lw=MeasureKeycap("E",optE);
+            float rw=MeasureKeycap("F",optF);
+            Keycap(leftCard.x+(cw-lw)*.5f,leftCard.y+10,"E",optE,ready,true,26);
+            Keycap(rightCard.x+(cw-rw)*.5f,rightCard.y+10,"F",optF,ready,false,26);
+            if(ready>=.9f){
+                if(GUI.Button(leftCard,GUIContent.none,GUIStyle.none)){uiClickE=true;PlayUiTone(.14f,1.22f);}
+                if(GUI.Button(rightCard,GUIContent.none,GUIStyle.none)){uiClickF=true;PlayUiTone(.14f,1.08f);}
+            }
+            return;
+        }
+        string prompt=ritual.Prompt??"";
+        if(prompt.StartsWith("E")){
+            string act=prompt.Substring(1).Trim();
+            float pw=MeasureKeycap("E",act)+28;
+            var btn=new Rect(r.xMax-pw-28,r.yMax-44,pw,34);
+            bool hover=btn.Contains(Event.current.mousePosition);
+            Pill(btn,.82f,hover?new Color(.20f,.44f,.46f,.9f):UiMistCard,hover?UiBorderGold:UiBorderSoft);
+            float contentW=MeasureKeycap("E",act);
+            Keycap(btn.x+(pw-contentW)*.5f,btn.y+4,"E",act,1,hover,26);
+            if(GUI.Button(btn,GUIContent.none,GUIStyle.none)){uiClickE=true;PlayUiTone(.12f,1.18f);}
+            DrawStyledText(new Rect(r.x+28,r.yMax-44,r.width-pw-72,34),"按 E 或点击继续",textLeft,13,UiMuted,.75f);
+        }else{
+            DrawStyledText(new Rect(r.x+28,r.yMax-44,r.width-56,34),prompt,text,16,UiCeladon,.9f);
+        }
     }
-    void DrawKeepsakes(float x,float y){
-        Label(new Rect(x,y+10,341,36),"留在手边的光",20,1,true);
+    void DrawKeepsakes(float x,float y,float rw,float rh,float alpha){
         int shown=0;
         for(int i=0;i<5;i++){
             string note=RainLines.Keepsake(rain,i);
             if(note==null)continue;
-            float top=y+52+shown*73;
-            Hairline(x+20,top,301);
-            GlowDot(x+22,top+36,4,ForestMesh.C(RainBell.Pigment(i==0?0:i==1?2:i==2?3:i==3?5:6)));
-            Verse(new Rect(x+36,top+2,285,68),note,15);
+            float top=y+54+shown*76;
+            if(shown>0)Hairline(x+18,top-4,rw-36);
+            Color dot=ForestMesh.C(RainBell.Pigment(i==0?0:i==1?2:i==2?3:i==3?5:6));
+            GlowDot(x+24,top+22,4.5f,WithAlpha(dot,alpha));
+            DrawStyledText(new Rect(x+38,top+4,rw-54,66),note,prose,15,UiIvory,alpha);
             shown++;
         }
-        if(shown==0)Verse(new Rect(x+23,y+145,295,110),"纸上只有一对湿漉漉的爪印。\n风替你把这一页留了下来。",17);
-        Label(new Rect(x,y+416,341,34),"松开 E 回到手记",15,.84f);
+        if(shown==0){
+            DrawStyledText(new Rect(x+28,y+154,rw-56,96),"纸上只有一对湿漉漉的爪印。\n风替你把这一页留了下来。",proseCenter,16,UiMuted,.92f*alpha);
+        }
+        Hairline(x+20,y+rh-46,rw-40);
+        DrawStyledText(new Rect(x+18,y+rh-38,rw-36,28),"按 E 或点击上方标签切换回岛屿手记",text,13,UiMuted,.86f*alpha);
     }
     void DrawJournal(float w,float h){
-        Box(new Rect(0,0,w,h),.37f);
-        IslandMap(w,h);
-        float l=w*.5f-615,r=w*.5f+274,y=(h-462)*.5f-12;
-        Box(new Rect(l,y,341,462),.92f);Box(new Rect(r,y,341,462),.92f);
-        Label(new Rect(l,y+12,341,39),RainLines.Title,21);
-        Label(new Rect(l,y+50,341,26),"听完的话     "+rain.Count+"  /  7",16,.95f,true);
+        if(journalAnim<=.002f)return;
+        float a=Mathf.SmoothStep(0,1,journalAnim);
+        // Backdrop scrim; clicking outside the journal closes it.
+        GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
+            new Color(.014f,.052f,.080f,.56f*a),0,0);
+
+        const float totalW=1220,totalH=528;
+        float fit=Mathf.Min(1,(w-28)/totalW,(h-28)/totalH);
+        float ox=(w-totalW*fit)*.5f;
+        float oy=(h-totalH*fit)*.5f+(1-a)*12;
+
+        // Click outside the scaled 3-column sheet to close.
+        var outerBounds=new Rect(ox,oy,totalW*fit,totalH*fit);
+        if(Event.current.type==EventType.MouseDown && Event.current.button==0 && !outerBounds.Contains(Event.current.mousePosition)){
+            journalOpen=false;PlayUiTone(.10f,.95f);Event.current.Use();return;
+        }
+
+        Matrix4x4 prev=GUI.matrix;
+        GUI.matrix=prev*Matrix4x4.TRS(new Vector3(ox,oy,0),Quaternion.identity,new Vector3(fit,fit,1));
+
+        const float lw=328,mw=500,rw=364,gap=14,ch=468;
+        float lx=0,mx=lw+gap,rx=mx+mw+gap;
+
+        // --- Left Column: 7 Shores List ---
+        Card(new Rect(lx,0,lw,ch),.92f*a,16,UiBorderSoft,UiMistDeep);
+        DrawStyledText(new Rect(lx+20,12,lw-40,30),RainLines.Title,textLeft,21,UiIvory,a);
+        DrawStyledText(new Rect(lx+20,42,lw-40,22),"听完的话  "+rain.Count+" / 7    ·    相遇  "+TotalShoreEncounters()+" / 63",textLeft,13,UiCeladon,.92f*a);
+        ProgressBar(new Rect(lx+20,69,lw-40,5),rain.Count/7f,UiGold,a);
+
         int id=pinned>=0?pinned:rain.Clear || foundTime>0?Mathf.Max(0,lastSea):Selected();
         for(int i=0;i<7;i++){
-            float top=y+85+i*45;
+            float top=86+i*47;
+            var row=new Rect(lx+12,top,lw-24,42);
+            bool selected=i==id;
+            bool isPinned=i==pinned;
+            bool open=rain.Open(i);
+            bool free=rain.Free(i);
+            bool hover=row.Contains(Event.current.mousePosition);
+            if(selected || hover){
+                Card(row,(selected?.92f:.62f)*a,10,
+                    isPinned?UiBorderGold:selected?new Color(.64f,.95f,.93f,.58f):UiBorderSoft,
+                    selected?new Color(.11f,.31f,.38f,.92f):new Color(.08f,.22f,.28f,.72f));
+            }
             Color tint=ForestMesh.C(RainBell.Pigment(i));
-            if(i==id)Box(new Rect(l+9,top+1,323,42),.94f);
-            GlowDot(l+32,top+21,8,tint);
-            if(!rain.Free(i))GlowDot(l+32,top+21,6,new Color(.07f,.15f,.22f));
-            Label(new Rect(l+48,top,25,43),(i+1).ToString(),15,.72f);
-            Label(new Rect(l+77,top,87,43),NameOf(i),17);
-            Label(new Rect(l+165,top,80,43),DeepSea.Themes[i],16,.92f,true);
-            Label(new Rect(l+243,top,76,43),rain.Free(i)?"已归还":rain.Open(i)?rain.Helped(i)+" / 9":"未开放",15,rain.Free(i)?1:.58f);
+            GlowDot(row.x+18,row.y+21,7,WithAlpha(tint,open?a:.35f*a));
+            if(!free)GlowDot(row.x+18,row.y+21,4.5f,new Color(.05f,.13f,.18f,a));
+            DrawStyledText(new Rect(row.x+32,row.y,20,42),(i+1).ToString(),text,13,UiMuted,.78f*a);
+            DrawStyledText(new Rect(row.x+54,row.y,86,42),NameOf(i),textLeft,16,open?UiIvory:UiMuted,(open?1:.62f)*a);
+            DrawStyledText(new Rect(row.x+140,row.y,68,42),DeepSea.Themes[i],textLeft,14,UiCeladon,(open?.9f:.45f)*a);
+            string status=free?"已归还":open?rain.Helped(i)+" / 9":"封岸";
+            var badge=new Rect(row.xMax-72,row.y+9,64,24);
+            Pill(badge,.72f*a,free?new Color(.34f,.27f,.12f,.82f):open?new Color(.09f,.28f,.33f,.76f):new Color(.06f,.13f,.18f,.62f),
+                free?new Color(1,.84f,.50f,.55f):UiBorderSoft);
+            DrawStyledText(badge,status,text,12,free?UiGold:open?UiCeladon:UiMuted,a);
+            if(GUI.Button(row,GUIContent.none,GUIStyle.none))SelectJournalIsland(i);
         }
-        Hairline(l+25,y+409,291);
-        Label(new Rect(l,y+415,341,38),"1 至 7 选已开岛屿    ·    再按取消",15,.78f);
-        if(Input.GetKey(KeyCode.E)){DrawKeepsakes(r,y);return;}
-        Label(new Rect(r,y+15,341,34),DeepSea.Names[id]+"   ·   "+TideMoment.Titles[id],20);
-        Verse(new Rect(r+18,y+54,305,70),"「"+(rain.Free(id)?RainLines.Whole[id]:RainLines.Stuck[id])+"」",17,true);
-        string clue=rain.Free(id)?RainLines.Evidence[id]:"潜入"+NameOf(id)+"的深潭，找到"+TideMoment.Titles[id]+"。";
-        if(!rain.CanDive(id)){
-            if(current==id && landTarget>=0)
-                clue="↑ ↓  选择岸上的相遇    ·    "+ShoreVoice.Name(landTarget)+"\n"+
-                    (landTarget==ShoreVisit.Heart(id)?"这里藏着一段很深的记忆。":"靠近它，听听峰怎么说。");
-            else clue="岸上  "+rain.Helped(id)+" / 9    ·    生灵、草木与旧物";
-        }else if(id==0 && !rain.Free(id) && rain.FirstLight>0)clue=RainLines.First(rain.FirstLight);
-        Verse(new Rect(r+22,y+120,297,66),clue,16);
-        Hairline(r+25,y+199,291);
-        bool last=rain.Healed && reread<0;
-        int page=reread<0?rain.Count:reread;
-        Label(new Rect(r,y+209,341,30),last?"雨后    ←  回看":"←    峰的来信   "+(page+1)+" / "+(rain.Count+1)+"    →",17,.93f,true);
-        Verse(new Rect(r+22,y+241,297,96),last?(rain.Ending==1?RainLines.Alone[2]:RainLines.Together[2]):
-            RainLines.Thread[page],16);
-        Hairline(r+25,y+351,291);
-        Verse(new Rect(r+18,y+364,305,79),Objective(),17,true);
-        Label(new Rect(w*.5f-380,y+483,760,41),
-            (OnHealedShore?"按住 E 看回忆   ·   K 回访   ·   ":"按住 E 看回忆   ·   J 切换指引   ·   ")+(WindPort()>=0?"C 随风去"+NameOf(WindPort()):rain.Clear?"C 上云":"逐岛净化后上云")+"     ·     R 回岛",16);
-    }
-    void DrawRain(float w,float h){
-        if(foundTime>0 && lastSea>=0){
-            Box(new Rect(w/2-263,166,526,127),.85f);
-            Label(new Rect(w/2-257,170,514,33),DeepSea.Themes[lastSea]+"   ·   "+rain.Count+" / 7",17,1,true);
-            Verse(new Rect(w/2-253,199,506,42),RainLines.Whole[lastSea],17);
-            Hairline(w/2-201,243,402);
-            Verse(new Rect(w/2-253,245,506,42),deep.Active?RainLines.Evidence[lastSea]:
-                "峰    "+RainLines.Thread[rain.Count],15,true);
+        Hairline(lx+20,ch-44,lw-40);
+        DrawStyledText(new Rect(lx+16,ch-36,lw-32,26),"点击或按 1–7 选岛   ·   再点取消锁定",text,13,UiMuted,.86f*a);
+
+        // --- Center Column: Interactive Map ---
+        Matrix4x4 mapPrev=GUI.matrix;
+        GUI.matrix=mapPrev*Matrix4x4.Translate(new Vector3(mx,0,0));
+        IslandMap(mw,ch,true,a);
+        GUI.matrix=mapPrev;
+
+        // --- Right Column: Island Detail & Feng's Letters / Keepsakes ---
+        Card(new Rect(rx,0,rw,ch),.92f*a,16,UiBorderSoft,UiMistDeep);
+        float rTabW=(rw-28)*.5f;
+        if(TabButton(new Rect(rx+14,10,rTabW,32),"岛屿与来信",!journalKeepsakes,a))journalKeepsakes=false;
+        if(TabButton(new Rect(rx+14+rTabW,10,rTabW,32),"留在手边的光 (E)",journalKeepsakes,a))journalKeepsakes=true;
+        Hairline(rx+16,44,rw-32);
+
+        if(journalKeepsakes){
+            DrawKeepsakes(rx,0,rw,ch,a);
+        }else{
+            DrawStyledText(new Rect(rx+20,52,rw-40,28),DeepSea.Names[id]+"   ·   "+TideMoment.Titles[id],textLeft,18,UiIvory,a);
+            var quoteBox=new Rect(rx+18,84,rw-36,58);
+            Card(quoteBox,.62f*a,10,UiBorderSoft,UiMistCard);
+            DrawStyledText(new Rect(quoteBox.x+12,quoteBox.y+6,quoteBox.width-24,46),
+                "「"+(rain.Free(id)?RainLines.Whole[id]:RainLines.Stuck[id])+"」",prose,15,UiCeladon,a);
+
+            string clue=rain.Free(id)?RainLines.Evidence[id]:"潜入"+NameOf(id)+"的深潭，找到"+TideMoment.Titles[id]+"。";
+            bool canCycleShore=!rain.CanDive(id) && current==id && landTarget>=0;
+            if(!rain.CanDive(id)){
+                if(canCycleShore)
+                    clue="岸上相遇："+ShoreVoice.Name(landTarget)+"\n"+
+                        (landTarget==ShoreVisit.Heart(id)?"这里藏着一段很深的记忆。":"靠近它，听听峰怎么说。");
+                else clue="岸上相遇  "+rain.Helped(id)+" / 9   ·   生灵、草木与旧物";
+            }else if(id==0 && !rain.Free(id) && rain.FirstLight>0)clue=RainLines.First(rain.FirstLight);
+
+            DrawStyledText(new Rect(rx+20,150,rw-(canCycleShore?92:40),56),clue,prose,14,UiMuted,.96f*a);
+            if(canCycleShore){
+                if(ActionButton(new Rect(rx+rw-68,154,24,24),"↑",false,false,a,13))StepShoreTarget(-1);
+                if(ActionButton(new Rect(rx+rw-40,154,24,24),"↓",false,false,a,13))StepShoreTarget(1);
+            }
+
+            Hairline(rx+20,210,rw-40);
+            bool last=rain.Healed && reread<0;
+            int totalPages=rain.Healed?rain.Count+2:rain.Count+1;
+            int page=reread<0?(rain.Healed?totalPages-1:rain.Count):reread;
+            DrawStyledText(new Rect(rx+20,218,176,26),last?"雨后来信":"峰的来信   "+(page+1)+" / "+totalPages,textLeft,15,UiGold,a);
+            if(ActionButton(new Rect(rx+rw-78,218,26,24),"‹",false,false,a,16))StepLetterPage(-1);
+            if(ActionButton(new Rect(rx+rw-46,218,26,24),"›",false,false,a,16))StepLetterPage(1);
+
+            string letterText=last?(rain.Ending==1?RainLines.Alone[2]:RainLines.Together[2]):RainLines.Thread[Mathf.Clamp(page,0,RainLines.Thread.Length-1)];
+            DrawStyledText(new Rect(rx+20,250,rw-40,94),letterText,prose,15,UiIvory,.96f*a);
+
+            // Subtle page indicator dots
+            float dotSpan=Mathf.Min(rw-60,(totalPages-1)*14);
+            float dotStart=rx+(rw-dotSpan)*.5f;
+            for(int pIdx=0;pIdx<totalPages;pIdx++){
+                float dx=totalPages<=1?rx+rw*.5f:dotStart+pIdx*(dotSpan/Mathf.Max(1,totalPages-1));
+                GlowDot(dx,354,pIdx==page?3.8f:2.4f,WithAlpha(pIdx==page?UiGold:UiMuted,pIdx==page?a:.45f*a));
+            }
+
+            Hairline(rx+20,368,rw-40);
+            var objBox=new Rect(rx+18,378,rw-36,74);
+            Card(objBox,.62f*a,10,new Color(1,.84f,.50f,.32f),UiMistCard);
+            DrawStyledText(new Rect(objBox.x+12,objBox.y+6,objBox.width-24,18),"当前所向",textLeft,12,UiGold,a);
+            DrawStyledText(new Rect(objBox.x+12,objBox.y+26,objBox.width-24,42),Objective()??"",prose,14,UiCeladon,a);
         }
-        if(!rain.Healed && (rainAge>12 || deep.Active)){
-            Box(new Rect(30,131,226,38),.67f);
-            Label(new Rect(30,131,226,38),"Tab  风的手记      "+rain.Count+" / 7",15,.94f);
+
+        // --- Bottom Unified Action Bar (Clickable + Keyboard Synced) ---
+        var bar=new Rect(0,ch+12,totalW,46);
+        Pill(bar,.86f*a,UiMistDeep,UiBorderSoft);
+        float bx=18;
+        if(ActionButton(new Rect(bx,bar.y+7,148,32),compass?"J  光路指引：开":"J  光路指引：关",false,compass,a,14)){
+            compass=!compass;
         }
-        bool guide=compass || ritual.Raising || (rain.Clear && aloft && !rain.Healed);
-        if(!guide && traceTime<=0)return;
-        if((!rain.Healed || HomePending || traceReturn) && !ritual.Raising && !Surfacing){
-            Box(new Rect(30,174,302,61),.79f);
-            Verse(new Rect(42,175,278,58),Objective(),16,true);
+        bx+=158;
+        if(OnHealedShore && !ritual.Talking){
+            if(ActionButton(new Rect(bx,bar.y+7,148,32),traceReturn?"K  取消雨后回访":"K  开启雨后回访",false,traceReturn,a,14)){
+                traceReturn=!traceReturn;if(traceReturn){compass=true;pinned=-1;}
+            }
+            bx+=158;
         }
-        if(!guide || ride.Active || visitShore.Active || Surfacing || !Destination(out var q,out string name))return;
-        var v=q-p;
-        float range=v.magnitude;
-        if(range<(ritual.Raising?1.1f:5.2f))return;
-        if(PauseWay)return;
-        int turn=Mathf.RoundToInt(Mathf.DeltaAngle(yaw,Mathf.Atan2(v.x,v.z)*Mathf.Rad2Deg));
-        string heading=Mathf.Abs(turn)<10?"前方":(turn<0?"左转 ":"右转 ")+Mathf.Abs(turn)+"°";
-        string shift=Mathf.Abs(v.y)<4?"":(v.y>0?"   上升 ":"   下降 ")+Mathf.RoundToInt(Mathf.Abs(v.y))+"m";
-        Box(new Rect(w/2-208,28,416,51),.77f);
-        Label(new Rect(w/2-206,28,412,51),name+"    "+Mathf.RoundToInt(range)+"m    "+heading+shift,16);
-        var point=view.WorldToViewportPoint(q);
-        if(point.z>0 && point.x>.08f && point.x<.92f && point.y>.24f && point.y<.81f){
-            float x=point.x*w,y=(1-point.y)*h;
-            GlowDot(x,y,10+Mathf.Sin(Time.unscaledTime*2),new Color(1,.88f,.42f,.35f));
-            GlowDot(x,y,4,new Color(1,.88f,.46f));
+        int port=WindPort();
+        if(!deep.Active && !aloft && port>=0){
+            if(ActionButton(new Rect(bx,bar.y+7,182,32),"C  随风去"+NameOf(port),true,false,a,14)){
+                journalOpen=false;uiWantCross=true;
+            }
+            bx+=192;
+        }else if(!deep.Active && !aloft && (FlightRules.Free(rain) || FlightRules.BellVisit(rain,narrator.LetterComplete))){
+            string skyLbl=FlightRules.Free(rain)?"C  前往风眠云海":"C  随峰前往雨钟";
+            if(ActionButton(new Rect(bx,bar.y+7,172,32),skyLbl,true,false,a,14)){
+                journalOpen=false;uiWantCross=true;
+            }
+            bx+=182;
         }
+        if(ActionButton(new Rect(bx,bar.y+7,118,32),"R  回岛起点",false,false,a,14)){
+            journalOpen=false;uiWantReturn=true;
+        }
+        if(ActionButton(new Rect(totalW-154,bar.y+7,136,32),"Tab / Esc 收起",false,false,a,14)){
+            journalOpen=false;
+        }
+
+        GUI.matrix=prev;
     }
 }

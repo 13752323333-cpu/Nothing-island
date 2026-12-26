@@ -47,6 +47,7 @@ internal sealed partial class WaterGarden {
         Banks(world,field,lake,main,fine);
         var root=main.Place(Names[id],paint,origin);
         shell=root.GetComponent<MeshRenderer>();
+        if(main.limbs.Count>0)world.canopy.Register(root.GetComponent<MeshCollider>(),main.limbs);
         if(wheel){wheel.SetParent(root,true);guard.SetParent(root,true);}
         detail=fine.Place(Names[id]+" · 岸花与流萤",paint,origin,false);
         detail.SetParent(root,true);

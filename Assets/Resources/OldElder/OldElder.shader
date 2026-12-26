@@ -15,6 +15,7 @@ Shader "Kongling/OldElder" {
    UNITY_DEFINE_INSTANCED_PROP(float4, _Seed)
  UNITY_INSTANCING_BUFFER_END(Elders)
  #include "../GroveSpace.cginc"
+ #include "../BranchWake.cginc"
  sampler2D _Terrain;
  float _Breeze,_GroveCalm;
  float4 _BrushNow;
@@ -81,7 +82,7 @@ Shader "Kongling/OldElder" {
         float response=(1-smoothstep(1,2.95,length(toward)))*smoothstep(.28,.83,length(toward.xz));
         p.xz+=bend*response*toward.xz*rsqrt(.035+dot(toward.xz,toward.xz))*.088;
     }
-    return p;
+    return abs(v.color.a*255-1)<.1?PartLeaves(p):p;
  }
  ENDCG
  Pass {
@@ -145,6 +146,7 @@ Shader "Kongling/OldElder" {
         float3 V=_WorldSpaceCameraPos-i.world;
         float d=length(V); clip(d-1.12);V/=d;
         int type=(int)round(i.color.a*255);
+        if(type==1)ClearCanopy(i.world,i.pos.xy);
         float3 N=normalize(i.n);
         float3 L=_IslandSun;
         float3 p=i.local.xyz;

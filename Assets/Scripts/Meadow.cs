@@ -156,6 +156,7 @@ public sealed class Meadow {
 #endif
     public readonly MeadowWake wake=new MeadowWake();
     public readonly IslandPools pools;
+    internal readonly BranchFlight canopy=new BranchFlight();
     internal readonly IslandWoods trees;
     internal readonly IslandStories stories;
     readonly List<Place> cloudOrigins=new List<Place>();
@@ -264,7 +265,7 @@ public sealed class Meadow {
         forest=new OldElder(chart,soil,pools);
         trees.OpenPaths(chart,forest);
         contact.Build(chart.props,null,a=>trees.Owns(a)?trees.Collision(a):
-            a.n=="Elder"&&a.isle==0?forest.Solid(a):null);
+            a.n=="Elder"&&a.isle==0?forest.Solid(a):null,(a,c)=>trees.Register(a,c,canopy));
         forest.FinishBake();
         ink[10].renderQueue=(int)RenderQueue.Transparent-20;
         ink[10].SetFloat("_WriteDepth",0);
@@ -559,6 +560,7 @@ public sealed class Spirit {
         side.calf.localRotation=Quaternion.Slerp(side.calf.localRotation,shin,weight);
         side.foot.localRotation=Quaternion.Slerp(side.foot.localRotation,Quaternion.Inverse(thigh*shin)*flat,weight);
     }
+    internal float leafBrush;
     public void Put(Vector3 p,float heading,float speed,int mode,float t,float floor,float rainShot=-1,bool joined=false){
         bool air=mode==1,rest=mode==2,greet=mode==3;
         var pool=lakes?.At(p);
@@ -724,7 +726,7 @@ public sealed class Spirit {
             Articulate(a.arm,Quaternion.AngleAxis(s*spread,Vector3.forward)*Flex(shoulder),475);
             Articulate(a.forearm,Quaternion.AngleAxis(-s*21*sit,Vector3.up)*Flex(elbow),530);
             Articulate(a.palm,Flex(palm)*Quaternion.AngleAxis(s*wrist,Vector3.forward),600);
-            float open=Mathf.Lerp(flap+acting.wing+s*(bank*8+1.6f*wind),21+1.7f*breath,sit);
+            float open=Mathf.Lerp(flap-9*leafBrush+acting.wing+s*(bank*8+1.6f*wind),21+1.7f*breath,sit);
             a.wing.localRotation=Flex(Mathf.Lerp(rake,-3,sit))*Quaternion.AngleAxis(-s*open,Vector3.up);
             if(lift<1){
                 Vector3 heel=a.foot.TransformPoint(new Vector3(0,-12,-6)*U);
@@ -737,7 +739,7 @@ public sealed class Spirit {
         float offset=lift>=1?0:.003f+bound-low;
         float hold=(1-depart)*Mathf.Clamp(p.y-launchY,0,1.4f);
         body.localPosition+=Vector3.up*(Mathf.Lerp(offset,.052f+.036f*Mathf.Sin(t*4),lift)-hold);
-        motion?.Tick(t,sit,wingPhase,Mathf.Lerp(.38f,1,lift)*(1-sit));
+        motion?.Tick(t,sit,wingPhase,Mathf.Lerp(.38f,1,lift)*(1-sit),leafBrush);
 
         if(!shadow)return;
         foreach(var a in sides){

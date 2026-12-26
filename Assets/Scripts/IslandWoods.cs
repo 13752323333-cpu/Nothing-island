@@ -10,6 +10,11 @@ internal sealed partial class IslandWoods {
     readonly Dictionary<Place,int> variants=new Dictionary<Place,int>();
     const int Forms=6,Models=3+5*Forms;
     readonly Mesh[] close=new Mesh[Models],middle=new Mesh[Models],far=new Mesh[Models],solid=new Mesh[Models];
+    readonly List<BranchFlight.Limb>[] limbs=new List<BranchFlight.Limb>[Models];
+    internal void Register(Place a,MeshCollider collider,BranchFlight canopy){
+        if(variants.TryGetValue(a,out int id))canopy.Register(collider,limbs[id]);
+        else if(a.n=="Elder")canopy.Register(collider,null);
+    }
     public readonly Material wood;
     public readonly IslandPaths paths;
     public bool Owns(Place a)=>variants.ContainsKey(a);
@@ -115,6 +120,7 @@ internal sealed partial class IslandWoods {
             int shape=j<3?j:(j-3)%Forms;
             var high=Tree(i,shape,false);
             close[j]=high.Bake(Names[i]+" "+j);
+            limbs[j]=high.limbs;
             solid[j]=high.Bake(Names[i]+" trunk",true);
             middle[j]=Tree(i,shape,true,false,true).Bake(Names[i]+" approach");
             far[j]=Tree(i,shape,true).Bake(Names[i]+" silhouette");
@@ -202,6 +208,7 @@ internal sealed partial class IslandWoods {
                     var side=Vector3.Cross(y,d);
                     var tip=basePos+width*(d*m.Range(.78f,1.14f)-y*m.Range(.11f,.37f));
                     m.Tube(basePos,tip,.104f,.023f,bark,5,0,false);
+                    if(!distant)m.limbs.Add(new BranchFlight.Limb(basePos,tip,.046f));
                     if(isle==4 || j%2==1){
                         for(int pair=-1;pair<=1;pair+=2){
                             var limb=Vector3.Lerp(basePos,tip,.62f);
@@ -251,7 +258,7 @@ internal sealed partial class IslandWoods {
                 if(dead||oldCherry)m.Tube(b,b+Rad(j+.83f)*.74f+y*1.16f,.087f,.012f,bark,4,kind,false);
             }else{
                 var elbow=Vector3.Lerp(a,b,.49f)+Rad(j+1.3f)*.17f+y*(dead?-.26f:.09f);
-                m.Sweep(new[]{a,elbow,b,Vector3.Lerp(b,c,.46f)-y*.12f,c},
+                m.Bough(new[]{a,elbow,b,Vector3.Lerp(b,c,.46f)-y*.12f,c},
                     new[]{r*.44f,r*.31f,r*.21f,r*.128f,r*.052f},bark,8,kind,true);
             }
             if(!distant){

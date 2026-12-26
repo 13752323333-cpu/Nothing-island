@@ -1,0 +1,590 @@
+using System;
+using UnityEngine;
+
+// Shared visual language, animated widgets, settings persistence and the Esc menu.
+// All dimensions are authored in IslandGame's 1280 x 720 reference space.
+public sealed partial class IslandGame {
+    // Palette tuned to Kongling's misty teal forests, lantern gold and celadon air.
+    static readonly Color UiMistDeep=new Color(.039f,.118f,.162f,1);
+    static readonly Color UiMistCard=new Color(.058f,.166f,.218f,1);
+    static readonly Color UiBorderSoft=new Color(.64f,.91f,.90f,.26f);
+    static readonly Color UiBorderGold=new Color(1,.84f,.50f,.72f);
+    static readonly Color UiBorderAlert=new Color(1,.46f,.42f,.82f);
+    static readonly Color UiIvory=new Color(1,.988f,.928f,1);
+    static readonly Color UiCeladon=new Color(.79f,.99f,.965f,1);
+    static readonly Color UiMuted=new Color(.72f,.86f,.88f,1);
+    static readonly Color UiGold=new Color(1,.83f,.45f,1);
+    static readonly Color UiCoral=new Color(1,.45f,.42f,1);
+    static readonly Color UiJade=new Color(.42f,.95f,.76f,1);
+
+    // Cached styles (created lazily in Styles()).
+    GUIStyle textLeft,prose,proseCenter,keycapStyle,smallLabel;
+    readonly GUIContent measureContent=new GUIContent();
+
+    // Smooth UI transition state (unscaled time so pauses stay fluid).
+    bool journalOpen,journalKeepsakes;
+    int menuTab; // 0: 旅途, 1: 设置, 2: 双人同行
+    float menuAnim,journalAnim,toastStart=-10,objectiveTimer,foundAnim;
+    string lastObjective="";
+    bool uiClickE,uiClickF,uiWantCross,uiWantReturn;
+    int uiSliderId;
+
+    // Persisted player preferences.
+    float masterVolume=1,ambientVolume=1,mouseSensitivity=1;
+    bool invertY;
+    int aaLevel=4;
+
+    void LoadPreferences(){
+        quiet=PlayerPrefs.GetInt("isle.quiet",0)!=0;
+        masterVolume=Mathf.Clamp01(PlayerPrefs.GetFloat("isle.vol.master",1));
+        ambientVolume=Mathf.Clamp01(PlayerPrefs.GetFloat("isle.vol.ambient",1));
+        mouseSensitivity=Mathf.Clamp(PlayerPrefs.GetFloat("isle.sens",1),.4f,2.2f);
+        invertY=PlayerPrefs.GetInt("isle.inverty",0)!=0;
+        aaLevel=PlayerPrefs.GetInt("isle.aa",4);
+        if(aaLevel!=0 && aaLevel!=2 && aaLevel!=4)aaLevel=4;
+        ApplyAudioSettings();
+        QualitySettings.antiAliasing=aaLevel;
+    }
+    void SavePreferences(){
+        PlayerPrefs.SetInt("isle.quiet",quiet?1:0);
+        PlayerPrefs.SetFloat("isle.vol.master",masterVolume);
+        PlayerPrefs.SetFloat("isle.vol.ambient",ambientVolume);
+        PlayerPrefs.SetFloat("isle.sens",mouseSensitivity);
+        PlayerPrefs.SetInt("isle.inverty",invertY?1:0);
+        PlayerPrefs.SetInt("isle.aa",aaLevel);
+        PlayerPrefs.Save();
+    }
+    void ApplyAudioSettings(){
+        AudioListener.volume=quiet?0:masterVolume;
+    }
+    void PlayUiTone(float volume=.14f,float pitch=1.18f){
+        if(!bell || !chime || quiet)return;
+        float prev=bell.pitch;
+        bell.pitch=pitch;
+        bell.PlayOneShot(chime,volume);
+        bell.pitch=prev;
+    }
+    void StepUI(float udt){
+        menuAnim=Mathf.MoveTowards(menuAnim,menu?1:0,udt*6.5f);
+        journalAnim=Mathf.MoveTowards(journalAnim,journalOpen && !menu?1:0,udt*7.5f);
+        foundAnim=Mathf.MoveTowards(foundAnim,foundTime>0 && lastSea>=0?1:0,udt*4.5f);
+        string obj=rain!=null?Objective()??"":"";
+        if(obj!=lastObjective){
+            lastObjective=obj;
+            if(obj.Length>0)objectiveTimer=7.5f;
+        }
+        if(objectiveTimer>0 && !menu && !journalOpen)objectiveTimer=Mathf.Max(0,objectiveTimer-udt);
+    }
+    void Styles(){
+        Font font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","SimHei","PingFang SC","Noto Sans CJK SC","Arial"},36);
+        text=new GUIStyle(GUI.skin.label){font=font,alignment=TextAnchor.MiddleCenter,richText=false};
+        textLeft=new GUIStyle(text){alignment=TextAnchor.MiddleLeft};
+        prose=new GUIStyle(text){alignment=TextAnchor.UpperLeft,wordWrap=true};
+        proseCenter=new GUIStyle(text){alignment=TextAnchor.MiddleCenter,wordWrap=true};
+        keycapStyle=new GUIStyle(text){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
+        smallLabel=new GUIStyle(text){alignment=TextAnchor.MiddleLeft,fontSize=14};
+        button=new GUIStyle(GUI.skin.button){font=font,fontSize=16,alignment=TextAnchor.MiddleCenter};
+        field=new GUIStyle(GUI.skin.textField){font=font,fontSize=16,alignment=TextAnchor.MiddleCenter};
+        panel=new Texture2D(49,49,TextureFormat.RGBA32,false);
+        for(int x=0;x<49;x++)for(int y=0;y<49;y++)
+            panel.SetPixel(x,y,new Color(1,1,1,Mathf.Clamp01(24.5f-Vector2.Distance(new Vector2(x,y),new Vector2(24,24)))));
+        panel.Apply();
+        var pattern=new GUIStyleState{background=panel,textColor=UiIvory};
+        button.normal=button.hover=button.active=pattern;
+        button.border=new RectOffset(22,22,22,22);button.padding=new RectOffset(6,6,3,3);
+        var fieldBg=new GUIStyleState{background=panel,textColor=UiIvory};
+        field.normal=field.focused=field.hover=fieldBg;
+        field.border=new RectOffset(22,22,22,22);field.padding=new RectOffset(10,10,6,6);
+    }
+    static Color WithAlpha(Color c,float a)=>new Color(c.r,c.g,c.b,c.a*Mathf.Clamp01(a));
+    void Box(Rect r,float opacity=.66f){
+        Card(r,opacity,Mathf.Min(18,r.height*.5f),UiBorderSoft);
+    }
+    void Card(Rect r,float opacity=.78f,float radius=14f,Color? border=null,Color? fill=null){
+        if(opacity<=.002f)return;
+        float rad=Mathf.Min(radius,Mathf.Min(r.width,r.height)*.5f);
+        // Subtle drop halo keeps translucent cards legible over bright clouds and snow.
+        GUI.DrawTexture(new Rect(r.x-1,r.y+2,r.width+2,r.height+2),Texture2D.whiteTexture,
+            ScaleMode.StretchToFill,true,0,new Color(.01f,.04f,.07f,.26f*opacity),0,rad+1);
+        Color bg=fill??UiMistDeep;
+        bg.a*=opacity;
+        GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,bg,0,rad);
+        // Subtle top luminous rim.
+        if(r.height>=28 && r.width>=40){
+            GUI.DrawTexture(new Rect(r.x+rad,r.y+1,Mathf.Max(0,r.width-rad*2),1),Texture2D.whiteTexture,
+                ScaleMode.StretchToFill,true,0,new Color(.88f,.98f,.97f,.11f*opacity),0,0);
+        }
+        Color rim=border??UiBorderSoft;
+        if(rim.a>.001f){
+            rim.a*=Mathf.Clamp01(opacity*1.25f);
+            GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,rim,1.2f,rad);
+        }
+    }
+    void Pill(Rect r,float opacity=.72f,Color? fill=null,Color? border=null){
+        Card(r,opacity,r.height*.5f,border??UiBorderSoft,fill??UiMistCard);
+    }
+    void Label(Rect r,string s,int size=17,float alpha=1,bool inward=false){
+        DrawStyledText(r,s,text,size,inward?UiCeladon:UiIvory,alpha);
+    }
+    void LabelColored(Rect r,string s,int size,Color color,float alpha=1,GUIStyle style=null){
+        DrawStyledText(r,s,style??text,size,color,alpha);
+    }
+    void DrawStyledText(Rect r,string s,GUIStyle style,int size,Color color,float alpha){
+        if(alpha<=.002f || string.IsNullOrEmpty(s))return;
+        style.fontSize=size;
+        style.normal.textColor=new Color(.02f,.07f,.11f,.48f*alpha);
+        GUI.Label(new Rect(r.x,r.y+1.2f,r.width,r.height),s,style);
+        style.normal.textColor=WithAlpha(color,alpha);
+        GUI.Label(r,s,style);
+    }
+    float MeasureWidth(string s,GUIStyle style,int size){
+        if(string.IsNullOrEmpty(s))return 0;
+        style.fontSize=size;
+        measureContent.text=s;
+        return style.CalcSize(measureContent).x;
+    }
+    float Keycap(float x,float y,string key,string label,float alpha=1,bool accent=false,float height=26){
+        if(alpha<=.002f)return 0;
+        float kw=Mathf.Max(26,MeasureWidth(key,keycapStyle,13)+16);
+        var cap=new Rect(x,y,kw,height);
+        Color capBg=accent?new Color(.82f,.57f,.25f,.86f*alpha):new Color(.12f,.31f,.37f,.82f*alpha);
+        Color capRim=accent?WithAlpha(UiGold,.95f*alpha):new Color(.72f,.94f,.93f,.44f*alpha);
+        GUI.DrawTexture(cap,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,capBg,0,7);
+        GUI.DrawTexture(cap,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,capRim,1.1f,7);
+        DrawStyledText(cap,key,keycapStyle,13,accent?new Color(1,.99f,.92f,1):UiCeladon,alpha);
+        float consumed=kw;
+        if(!string.IsNullOrEmpty(label)){
+            float lw=MeasureWidth(label,textLeft,14)+6;
+            DrawStyledText(new Rect(x+kw+7,y-1,lw,height+2),label,textLeft,14,accent?UiIvory:UiMuted,alpha);
+            consumed+=7+lw;
+        }
+        return consumed;
+    }
+    float MeasureKeycap(string key,string label){
+        float kw=Mathf.Max(26,MeasureWidth(key,keycapStyle,13)+16);
+        if(string.IsNullOrEmpty(label))return kw;
+        return kw+7+MeasureWidth(label,textLeft,14)+6;
+    }
+    bool Action(Rect r,string s)=>ActionButton(r,s,false,false,1);
+    bool ActionButton(Rect r,string s,bool primary=false,bool active=false,float alpha=1,int fontSize=16){
+        bool hover=r.Contains(Event.current.mousePosition);
+        Color bg=primary?(hover?new Color(.86f,.59f,.28f,.94f):new Color(.70f,.46f,.22f,.88f)):
+            active?(hover?new Color(.24f,.58f,.60f,.94f):new Color(.17f,.46f,.50f,.90f)):
+            (hover?new Color(.16f,.42f,.47f,.92f):new Color(.09f,.24f,.30f,.84f));
+        Color rim=primary||hover?UiBorderGold:active?new Color(.56f,.95f,.88f,.62f):UiBorderSoft;
+        Card(r,alpha,Mathf.Min(12,r.height*.5f),rim,bg);
+        DrawStyledText(r,s,text,fontSize,primary||hover||active?UiIvory:UiMuted,alpha);
+        bool hit=GUI.Button(r,GUIContent.none,GUIStyle.none);
+        if(hit)PlayUiTone(.13f,primary?1.24f:1.12f);
+        return hit;
+    }
+    bool TabButton(Rect r,string label,bool selected,float alpha=1){
+        bool hover=r.Contains(Event.current.mousePosition);
+        if(selected || hover){
+            Color bg=selected?new Color(.14f,.38f,.44f,.72f*alpha):new Color(.10f,.27f,.33f,.45f*alpha);
+            GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,bg,0,9);
+        }
+        DrawStyledText(r,label,text,16,selected?UiIvory:hover?UiCeladon:UiMuted,alpha);
+        if(selected){
+            GUI.DrawTexture(new Rect(r.x+16,r.yMax-2.5f,r.width-32,2.5f),Texture2D.whiteTexture,
+                ScaleMode.StretchToFill,true,0,WithAlpha(UiGold,alpha),0,1.2f);
+        }
+        bool hit=GUI.Button(r,GUIContent.none,GUIStyle.none);
+        if(hit && !selected)PlayUiTone(.11f,1.22f);
+        return hit;
+    }
+    void ProgressBar(Rect r,float value,Color fill,float alpha=1){
+        value=Mathf.Clamp01(value);
+        float rad=r.height*.5f;
+        GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.04f,.12f,.16f,.72f*alpha),0,rad);
+        GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,WithAlpha(UiBorderSoft,alpha),1,rad);
+        if(value>.002f){
+            float fillW=Mathf.Max(r.height,r.width*value);
+            GUI.DrawTexture(new Rect(r.x,r.y,Mathf.Min(r.width,fillW),r.height),Texture2D.whiteTexture,
+                ScaleMode.StretchToFill,true,0,WithAlpha(fill,alpha),0,rad);
+        }
+    }
+    bool SliderRow(int id,Rect r,string title,float value,float min,float max,string readout,float alpha,out float next){
+        next=value;
+        DrawStyledText(new Rect(r.x,r.y,146,r.height),title,textLeft,16,UiIvory,alpha);
+        DrawStyledText(new Rect(r.xMax-64,r.y,64,r.height),readout,text,15,UiCeladon,alpha);
+        var track=new Rect(r.x+152,r.y+r.height*.5f-3,r.width-224,6);
+        var hitArea=new Rect(track.x-8,r.y+2,track.width+16,r.height-4);
+        float t=Mathf.InverseLerp(min,max,value);
+        ProgressBar(track,t,UiGold,alpha);
+        float knobX=track.x+track.width*t;
+        bool hover=hitArea.Contains(Event.current.mousePosition);
+        GlowDot(knobX,track.y+3,hover||uiSliderId==id?8:6.5f,WithAlpha(UiIvory,alpha));
+        GlowDot(knobX,track.y+3,4,WithAlpha(UiGold,alpha));
+        var ev=Event.current;
+        bool changed=false;
+        if(ev.type==EventType.MouseDown && ev.button==0 && hitArea.Contains(ev.mousePosition)){
+            uiSliderId=id;
+            float u=Mathf.Clamp01((ev.mousePosition.x-track.x)/Mathf.Max(1,track.width));
+            next=Mathf.Lerp(min,max,u);changed=true;ev.Use();
+        }else if(ev.type==EventType.MouseDrag && uiSliderId==id){
+            float u=Mathf.Clamp01((ev.mousePosition.x-track.x)/Mathf.Max(1,track.width));
+            next=Mathf.Lerp(min,max,u);changed=true;ev.Use();
+        }else if(ev.type==EventType.MouseUp && uiSliderId==id){
+            uiSliderId=0;ev.Use();
+        }
+        return changed;
+    }
+    void DiamondDot(float cx,float cy,float r,Color color,bool filled,float alpha=1){
+        if(alpha<=.002f)return;
+        Matrix4x4 prev=GUI.matrix;
+        GUIUtility.RotateAroundPivot(45,new Vector2(cx,cy));
+        var rect=new Rect(cx-r,cy-r,r*2,r*2);
+        if(filled){
+            GUI.DrawTexture(new Rect(cx-r-2,cy-r-2,(r+2)*2,(r+2)*2),Texture2D.whiteTexture,
+                ScaleMode.StretchToFill,true,0,WithAlpha(color,.25f*alpha),0,2);
+            GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,WithAlpha(color,alpha),0,1.5f);
+        }else{
+            GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.04f,.10f,.14f,.55f*alpha),0,1.5f);
+            GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,WithAlpha(color,.58f*alpha),1.4f,1.5f);
+        }
+        GUI.matrix=prev;
+    }
+    int TotalShoreEncounters(){
+        int sum=0;
+        if(rain!=null)for(int i=0;i<7;i++)sum+=rain.Helped(i);
+        return sum;
+    }
+    void DrawHudTopLeft(float w,float h){
+        string region=deep.Active?DeepSea.Names[deep.Isle]:AtBellStage?"落泉岛":aloft?(haven>=0?CloudHavens.Names[haven]:"风眠云海"):current<0?"云海":NameOf(current);
+        string theme=AtBellStage?"雨钟":aloft?(haven>=0?CloudHavens.Themes[haven]:"自由"):deep.Active?DeepSea.Themes[deep.Isle]:current>=0?IslandWoods.Themes[current]:"无垠";
+        string stat=deep.Active?"水深 "+Mathf.RoundToInt(DeepSea.Depth(p))+" m":
+            aloft?"海拔 "+Mathf.RoundToInt(p.y)+" m":
+            !rain.Healed?"雨声 "+rain.Count+"/7  ·  相遇 "+(current>=0?rain.Helped(current)+"/9":TotalShoreEncounters()+"/63"):
+            "光种 "+Count()+" / 18";
+
+        // Single unified Wind Crest card instead of four stacked blocks.
+        float nameW=MeasureWidth(region,textLeft,22);
+        float themeW=MeasureWidth(theme,text,13)+18;
+        float statW=MeasureWidth(stat,smallLabel,14);
+        float cardW=Mathf.Clamp(Mathf.Max(nameW+themeW+46,statW+98),248,332);
+        var card=new Rect(26,22,cardW,66);
+        Card(card,.72f,15,UiBorderSoft);
+        DrawStyledText(new Rect(card.x+16,card.y+7,nameW+8,30),region,textLeft,22,UiIvory,1);
+        var badge=new Rect(card.x+24+nameW,card.y+11,themeW,22);
+        Pill(badge,.78f,new Color(.11f,.33f,.38f,.78f),new Color(.64f,.94f,.92f,.42f));
+        DrawStyledText(badge,theme,text,13,UiCeladon,1);
+        Hairline(card.x+16,card.y+41,card.width-32);
+        DrawStyledText(new Rect(card.x+16,card.y+43,card.width-96,20),stat,smallLabel,14,UiMuted,.95f);
+        // Subtle Tab journal pill clickable directly with mouse too.
+        var tabHint=new Rect(card.xMax-80,card.y+43,68,20);
+        bool tabHover=tabHint.Contains(Event.current.mousePosition);
+        DrawStyledText(tabHint,"Tab 手记",text,13,tabHover?UiGold:UiCeladon,.9f);
+        if(GUI.Button(tabHint,GUIContent.none,GUIStyle.none)){
+            journalOpen=true;PlayUiTone(.12f,1.2f);
+        }
+
+        // Collapsible objective strip: shown when compass is active or right after an update.
+        bool showObj=(compass || ritual.Raising || objectiveTimer>0 || traceTime>0 || (rain.Clear && aloft && !rain.Healed)) &&
+            (!rain.Healed || HomePending || traceReturn) && !ritual.Raising && !Surfacing;
+        if(showObj){
+            string obj=Objective();
+            if(!string.IsNullOrEmpty(obj)){
+                float alpha=(compass || traceTime>0)?1:Mathf.Clamp01(objectiveTimer*1.2f);
+                float objW=Mathf.Clamp(MeasureWidth(obj,prose,15)+38,248,332);
+                var objRect=new Rect(26,95,objW,46);
+                Card(objRect,.70f*alpha,12,new Color(1,.84f,.50f,.38f));
+                GlowDot(objRect.x+14,objRect.y+23,3.5f,WithAlpha(UiGold,alpha));
+                DrawStyledText(new Rect(objRect.x+24,objRect.y+5,objRect.width-34,36),obj,prose,14,UiCeladon,alpha);
+            }
+        }
+    }
+    void DrawHudTopRight(float w){
+        string label=room.Status;
+        float lw=MeasureWidth(label,textLeft,14);
+        float pillW=Mathf.Max(164,lw+94);
+        var pill=new Rect(w-pillW-26,22,pillW,38);
+        bool hover=pill.Contains(Event.current.mousePosition);
+        Pill(pill,.70f,hover?new Color(.11f,.30f,.36f,.85f):UiMistDeep,hover?UiBorderGold:UiBorderSoft);
+        Color dot=room.Paired?UiJade:room.Online?UiGold:new Color(.56f,.82f,.84f,.8f);
+        GlowDot(pill.x+18,pill.y+19,4,dot);
+        DrawStyledText(new Rect(pill.x+30,pill.y,lw+8,38),label,textLeft,14,UiIvory,.94f);
+        Keycap(pill.xMax-56,pill.y+6,"Esc","",.92f,hover,25);
+        if(GUI.Button(pill,GUIContent.none,GUIStyle.none))ToggleMenu();
+    }
+    void DrawTopBanners(float w,float h){
+        float nextY=22;
+        bool guide=compass || ritual.Raising || (rain.Clear && aloft && !rain.Healed);
+        if(guide && !ride.Active && !visitShore.Active && !Surfacing && !PauseWay &&
+            Destination(out var q,out string name)){
+            var v=q-p;
+            float range=v.magnitude;
+            if(range>=(ritual.Raising?1.1f:5.2f)){
+                int turn=Mathf.RoundToInt(Mathf.DeltaAngle(yaw,Mathf.Atan2(v.x,v.z)*Mathf.Rad2Deg));
+                string arrow=Mathf.Abs(turn)<10?"↑ 前方":(turn<0?"← 左转 ":"→ 右转 ")+Mathf.Abs(turn)+"°";
+                string shift=Mathf.Abs(v.y)<4?"":(v.y>0?"  ↑ ":"  ↓ ")+Mathf.RoundToInt(Mathf.Abs(v.y))+"m";
+                string info=name+"   ·   "+Mathf.RoundToInt(range)+"m   ·   "+arrow+shift;
+                float bw=Mathf.Clamp(MeasureWidth(info,text,15)+44,240,480);
+                var bar=new Rect((w-bw)*.5f,nextY,bw,38);
+                Pill(bar,.74f,UiMistDeep,new Color(1,.84f,.50f,.42f));
+                DrawStyledText(bar,info,text,15,UiIvory,.96f);
+                nextY=bar.yMax+10;
+
+                // World-space beacon dot.
+                var point=view.WorldToViewportPoint(q);
+                if(point.z>0 && point.x>.08f && point.x<.92f && point.y>.22f && point.y<.82f){
+                    float bx=point.x*w,by=(1-point.y)*h;
+                    GlowDot(bx,by,10+1.5f*Mathf.Sin(Time.unscaledTime*2.4f),new Color(1,.88f,.42f,.30f));
+                    GlowDot(bx,by,4,new Color(1,.88f,.46f,.95f));
+                }
+            }
+        }
+        // Single top notification slot: Sea-healed banner takes priority over Toast.
+        if(foundAnim>.01f && lastSea>=0){
+            float a=Mathf.SmoothStep(0,1,foundAnim);
+            float bw=548,bh=124;
+            var card=new Rect((w-bw)*.5f,nextY+(1-a)*-8,bw,bh);
+            Card(card,.86f*a,16,UiBorderGold,UiMistDeep);
+            DrawStyledText(new Rect(card.x+20,card.y+8,bw-40,28),
+                DeepSea.Names[lastSea]+"   ·   "+DeepSea.Themes[lastSea]+"   ("+rain.Count+" / 7)",text,16,UiGold,a);
+            DrawStyledText(new Rect(card.x+26,card.y+36,bw-52,36),RainLines.Whole[lastSea],proseCenter,17,UiIvory,a);
+            Hairline(card.x+72,card.y+78,bw-144);
+            DrawStyledText(new Rect(card.x+26,card.y+82,bw-52,36),
+                deep.Active?RainLines.Evidence[lastSea]:"峰："+RainLines.Thread[rain.Count],proseCenter,15,UiCeladon,a);
+            return;
+        }
+        float toastAlpha=ToastAlpha();
+        if(toastAlpha>.01f && !string.IsNullOrEmpty(toast)){
+            float tw=Mathf.Clamp(MeasureWidth(toast,text,16)+56,220,Mathf.Min(680,w-120));
+            float th=tw>=Mathf.Min(680,w-120)?58:40;
+            var pill=new Rect((w-tw)*.5f,nextY+(1-toastAlpha)*-6,tw,th);
+            Pill(pill,.80f*toastAlpha,UiMistCard,new Color(1,.84f,.50f,.45f));
+            GlowDot(pill.x+18,pill.y+th*.5f,3.5f,WithAlpha(UiGold,toastAlpha));
+            DrawStyledText(new Rect(pill.x+28,pill.y,tw-42,th),toast,proseCenter,16,UiIvory,toastAlpha);
+        }
+    }
+    float ToastAlpha(){
+        if(string.IsNullOrEmpty(toast) || Time.time>=toastEnd)return 0;
+        float fadeIn=Mathf.Clamp01((Time.time-toastStart)/.18f);
+        float fadeOut=Mathf.Clamp01((toastEnd-Time.time)/.35f);
+        return Mathf.SmoothStep(0,1,Mathf.Min(fadeIn,fadeOut));
+    }
+    void DrawBottomBar(float w,float h,string prompt){
+        if(!string.IsNullOrEmpty(prompt)){
+            // Split leading keycap if formatted as "<Key>   <Label>".
+            int split=prompt.IndexOf("  ",StringComparison.Ordinal);
+            float pad=22;
+            if(split>0 && split<=6){
+                string k=prompt.Substring(0,split).Trim();
+                string lbl=prompt.Substring(split).Trim();
+                float contentW=MeasureKeycap(k,lbl);
+                float bw=Mathf.Clamp(contentW+pad*2,200,720);
+                var bar=new Rect((w-bw)*.5f,h-66,bw,44);
+                Pill(bar,.82f,UiMistCard,UiBorderGold);
+                Keycap(bar.x+(bw-contentW)*.5f,bar.y+9,k,lbl,1,true,26);
+                return;
+            }
+            float pw=Mathf.Clamp(MeasureWidth(prompt,text,17)+48,220,740);
+            var pbar=new Rect((w-pw)*.5f,h-66,pw,44);
+            Pill(pbar,.82f,UiMistCard,UiBorderGold);
+            DrawStyledText(pbar,prompt,text,17,UiIvory,1);
+            return;
+        }
+        bool showHints=Time.timeSinceLevelLoad<40||aloft||rest||swimming||deep.Active;
+        if(!showHints)return;
+        // Build compact contextual keycap strip instead of an 800px plain string wall.
+        (string k,string l)[] items;
+        if(rest)items=new[]{("F","起身"),("E","摇铃"),("Tab","手记"),("H","隐界面")};
+        else if(ride.Active)items=ride.Seated
+            ?new[]{("鼠标","环视"),("G","离开"),("空格","飞起"),("Shift","下降"),("R","回岛")}
+            :new[]{("G","取消靠近"),("R","回岛")};
+        else if(haven>=0)items=new[]{("WASD","漫游"),("E","共鸣"),("F","坐下"),("空格","飞起"),("G","骑云鳐"),("Tab","海图")};
+        else if(AtBellStage)items=HomePending
+            ?new[]{("R","回雾杉岛寻旧门"),("Tab","手记")}
+            :new[]{("WASD","移动"),("E","靠近红绳"),("空格","提绳"),("R","回岛")};
+        else if(aloft)items=new[]{("WASD","飞行"),("Q","乘风"),("G","骑云鳐"),("空格/Shift","升降"),("Tab","云图"),("R","回岛")};
+        else if(deep.Active)items=deep.Story.InReach
+            ?new[]{("Q","加速"),("Shift/空格","潜浮"),("Tab","海图"),("B","返回潭口")}
+            :new[]{("Q","加速"),("Shift/空格","潜浮"),("E","共鸣"),("Tab","海图"),("B","返回潭口")};
+        else if(swimming){
+            var pool=meadow.pools.At(p);
+            bool deepPool=pool!=null && !pool.shallow;
+            items=deepPool
+                ?(rain.CanDive(pool.isle)
+                    ?new[]{("长按 Shift","潜入深海"),("空格","上浮"),("E","摇铃")}
+                    :new[]{("提示","净化岸上后可下潜"),("空格","上浮"),("E","摇铃")})
+                :new[]{("空格","飞起"),("E","摇铃")};
+        }else if(FlightRules.Free(rain))items=new[]{("WASD","移动"),("空格/Shift","起落"),("E","回应"),("C","云海"),("F","坐下"),("Tab","手记")};
+        else items=new[]{("WASD","移动"),("空格/Shift","低飞/下落"),("E","互动"),("Tab","手记"),("J","光路"),("C","随风")};
+
+        float totalW=0;
+        const float gap=16;
+        for(int i=0;i<items.Length;i++){
+            totalW+=MeasureKeycap(items[i].k,items[i].l);
+            if(i<items.Length-1)totalW+=gap;
+        }
+        float bw2=Mathf.Min(w-40,totalW+36);
+        var strip=new Rect((w-bw2)*.5f,h-60,bw2,38);
+        Pill(strip,.62f,UiMistDeep,UiBorderSoft);
+        float cx=strip.x+(bw2-totalW)*.5f;
+        for(int i=0;i<items.Length;i++){
+            cx+=Keycap(cx,strip.y+6,items[i].k,items[i].l,.92f,false,26)+gap;
+        }
+    }
+    void DrawMenu(float w,float h){
+        if(menuAnim<=.002f)return;
+        float a=Mathf.SmoothStep(0,1,menuAnim);
+        GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
+            new Color(.015f,.055f,.085f,.52f*a),0,0);
+        float mw=656,mh=528;
+        float mx=(w-mw)*.5f,my=(h-mh)*.5f+(1-a)*14;
+        var panelRect=new Rect(mx,my,mw,mh);
+        Card(panelRect,.94f*a,18,UiBorderGold,UiMistDeep);
+
+        // Header
+        DrawStyledText(new Rect(mx,my+18,mw,42),"空  灵  岛",text,30,UiIvory,a);
+        string sub=(deep.Active?DeepSea.Names[deep.Isle]:aloft?"风眠云海":current>=0?NameOf(current):"云海")+
+            "   ·   "+room.Status;
+        DrawStyledText(new Rect(mx,my+58,mw,24),sub,text,14,UiCeladon,.9f*a);
+
+        // 3 Navigation Tabs
+        float tabY=my+92,tabW=(mw-72)/3f;
+        if(TabButton(new Rect(mx+36,tabY,tabW,36),"旅 途",menuTab==0,a))menuTab=0;
+        if(TabButton(new Rect(mx+36+tabW,tabY,tabW,36),"设 置",menuTab==1,a))menuTab=1;
+        if(TabButton(new Rect(mx+36+tabW*2,tabY,tabW,36),"双人同行 · 键位",menuTab==2,a))menuTab=2;
+        Hairline(mx+36,tabY+38,mw-72);
+
+        float bodyY=tabY+50;
+        if(menuTab==0)DrawMenuJourney(mx+36,bodyY,mw-72,a);
+        else if(menuTab==1)DrawMenuSettings(mx+36,bodyY,mw-72,a);
+        else DrawMenuCoop(mx+36,bodyY,mw-72,a);
+
+        // Bottom primary resume bar
+        Hairline(mx+36,my+mh-74,mw-72);
+        if(ActionButton(new Rect(mx+36,my+mh-60,mw-72,44),"继 续 漫 游",true,false,a,17))menu=false;
+    }
+    void DrawMenuJourney(float x,float y,float w,float a){
+        // 3 Progress Stat Cards
+        float cw=(w-24)/3f;
+        void StatCard(int idx,string title,string value,Color tint){
+            var r=new Rect(x+idx*(cw+12),y,cw,74);
+            Card(r,.72f*a,12,UiBorderSoft,UiMistCard);
+            DrawStyledText(new Rect(r.x,r.y+10,r.width,22),title,text,14,UiMuted,a);
+            DrawStyledText(new Rect(r.x,r.y+34,r.width,30),value,text,22,tint,a);
+        }
+        StatCard(0,"听完的话",rain.Count+" / 7",UiGold);
+        StatCard(1,"岸上相遇",TotalShoreEncounters()+" / 63",UiCeladon);
+        StatCard(2,"收集光种",Count()+" / 18",UiIvory);
+
+        // Current objective card
+        var objCard=new Rect(x,y+90,w,92);
+        Card(objCard,.66f*a,12,new Color(1,.84f,.50f,.32f),UiMistCard);
+        DrawStyledText(new Rect(objCard.x+18,objCard.y+10,objCard.width-36,24),"当前所向",textLeft,14,UiGold,a);
+        DrawStyledText(new Rect(objCard.x+18,objCard.y+38,objCard.width-36,46),Objective()??"顺风而行，随处可栖。",prose,16,UiIvory,a);
+
+        // Quick action row
+        float bw=(w-14)*.5f;
+        if(ActionButton(new Rect(x,y+198,bw,44),"打开风的手记 (Tab)",false,true,a)){
+            menu=false;journalOpen=true;
+        }
+        if(ActionButton(new Rect(x+bw+14,y+198,bw,44),"回到雾杉岛",false,false,a)){
+            Return(0);menu=false;
+        }
+        if(ActionButton(new Rect(x,y+252,bw,40),quiet?"已静音 · 点击开启":"声音已开 · 点击静音",false,!quiet,a,15)){
+            quiet=!quiet;ApplyAudioSettings();SavePreferences();
+        }
+        if(ActionButton(new Rect(x+bw+14,y+252,bw,40),narrator.Setting,false,false,a,15)){
+            narrator.Cycle();
+        }
+#if !UNITY_EDITOR
+        if(ActionButton(new Rect(x+w-132,y+298,132,30),"退出空灵岛",false,false,a*.85f,14)){
+            Application.Quit();
+        }
+#endif
+    }
+    void DrawMenuSettings(float x,float y,float w,float a){
+        bool dirty=false;
+        if(SliderRow(101,new Rect(x,y,w,36),"主音量",quiet?0:masterVolume,0,1,quiet?"静音":Mathf.RoundToInt(masterVolume*100)+"%",a,out float nextMaster)){
+            masterVolume=nextMaster;quiet=masterVolume<.005f;ApplyAudioSettings();dirty=true;
+        }
+        if(SliderRow(102,new Rect(x,y+42,w,36),"风声与音乐",ambientVolume,0,1,Mathf.RoundToInt(ambientVolume*100)+"%",a,out float nextAmb)){
+            ambientVolume=nextAmb;dirty=true;
+        }
+        if(SliderRow(103,new Rect(x,y+84,w,36),"镜头灵敏度",mouseSensitivity,.4f,2.2f,mouseSensitivity.ToString("0.0")+"x",a,out float nextSens)){
+            mouseSensitivity=nextSens;dirty=true;
+        }
+        Hairline(x,y+132,w);
+
+        float bw=(w-14)*.5f;
+        if(ActionButton(new Rect(x,y+146,bw,40),"旁白："+narrator.Setting,false,false,a,15)){
+            narrator.Cycle();
+        }
+        if(ActionButton(new Rect(x+bw+14,y+146,bw,40),"垂直视角反转："+(invertY?"开":"关"),false,invertY,a,15)){
+            invertY=!invertY;dirty=true;
+        }
+        bool full=Screen.fullScreen;
+        if(ActionButton(new Rect(x,y+198,bw,40),"显示模式："+(full?"全屏":"窗口"),false,full,a,15)){
+            if(full){
+                Screen.fullScreenMode=FullScreenMode.Windowed;
+                Screen.SetResolution(1440,810,false);
+            }else{
+                var res=Screen.currentResolution;
+                Screen.SetResolution(res.width,res.height,FullScreenMode.FullScreenWindow);
+            }
+        }
+        string aaText=aaLevel==0?"关":aaLevel+"× MSAA";
+        if(ActionButton(new Rect(x+bw+14,y+198,bw,40),"抗锯齿："+aaText,false,aaLevel>0,a,15)){
+            aaLevel=aaLevel==4?2:aaLevel==2?0:4;
+            QualitySettings.antiAliasing=aaLevel;dirty=true;
+        }
+        if(ActionButton(new Rect(x,y+250,bw,38),"光路指引："+(compass?"开启":"关闭"),false,compass,a,15)){
+            compass=!compass;
+        }
+        if(ActionButton(new Rect(x+bw+14,y+250,bw,38),"恢复默认设置",false,false,a,15)){
+            quiet=false;masterVolume=1;ambientVolume=1;mouseSensitivity=1;invertY=false;aaLevel=4;
+            ApplyAudioSettings();QualitySettings.antiAliasing=aaLevel;dirty=true;
+        }
+        if(dirty)SavePreferences();
+    }
+    void DrawMenuCoop(float x,float y,float w,float a){
+        var coopCard=new Rect(x,y,w,128);
+        Card(coopCard,.68f*a,12,UiBorderSoft,UiMistCard);
+        DrawStyledText(new Rect(x+16,y+8,w-32,24),"局域网双人同行   ·   共享光种与旅途",textLeft,15,UiCeladon,a);
+        if(!room.Online){
+            if(ActionButton(new Rect(x+16,y+38,w-32,36),"创建双人房间",false,true,a,15))
+                room.Open(null,Time.realtimeSinceStartupAsDouble);
+            var ipRect=new Rect(x+16,y+82,w-212,34);
+            GUI.backgroundColor=new Color(.08f,.22f,.28f,.95f);
+            address=GUI.TextField(ipRect,address,15,field);
+            GUI.backgroundColor=Color.white;
+            if(ActionButton(new Rect(x+w-188,y+82,172,34),"加入房主 IP",false,false,a,15))
+                room.Open(address,Time.realtimeSinceStartupAsDouble);
+        }else{
+            string info=room.Host?"本机地址："+(string.IsNullOrEmpty(localAddress)?"127.0.0.1":localAddress):"房主地址："+address;
+            DrawStyledText(new Rect(x+16,y+38,w-142,36),info,textLeft,15,UiIvory,a);
+            if(room.Host && ActionButton(new Rect(x+w-118,y+40,102,32),"复制地址",false,true,a,14)){
+                string firstIp=string.IsNullOrEmpty(localAddress)?"127.0.0.1":localAddress.Trim().Split(' ')[0];
+                GUIUtility.systemCopyBuffer=firstIp;
+                Say("已复制本机地址   ·   "+firstIp);
+            }
+            if(ActionButton(new Rect(x+16,y+82,w-32,34),"离开房间，回到单机",false,false,a,15))
+                room.Dispose();
+        }
+
+        // Compact 2-column control sheet
+        float ky=y+142;
+        DrawStyledText(new Rect(x,ky,w,22),"操作速查",textLeft,14,UiGold,a);
+        var leftKeys=new[]{
+            ("WASD","移动 / 贴地飞行"),
+            ("空格 / Shift",AtBellStage?"提绳 / 下降":FlightRules.Free(rain)?"上升 / 下降与下潜":"低飞 / 下降与下潜"),
+            ("E / F","互动摇铃 / 坐下护翼"),
+            ("C / B",FlightRules.Free(rain)?"前往云海 / 离开深海":"随风 / 离开深海")
+        };
+        var rightKeys=new[]{
+            ("鼠标 / 方向键","环视（固定近景）"),
+            ("Tab / J","风的手记 / 光路指引"),
+            ("Q / G",FlightRules.Free(rain)?"高空乘风 / 骑乘云鳐":"深海加速 / 尾声解锁高飞"),
+            ("R / H / F8","回岛 / 隐界面 / 拍照")
+        };
+        for(int i=0;i<leftKeys.Length;i++){
+            float rowY=ky+28+i*32;
+            Keycap(x,rowY,leftKeys[i].Item1,leftKeys[i].Item2,a,false,24);
+            Keycap(x+w*.52f,rowY,rightKeys[i].Item1,rightKeys[i].Item2,a,false,24);
+        }
+    }
+}

@@ -67,3 +67,30 @@ public sealed class CloudFlight {
         return false;
     }
 }
+
+// Seven seas open the last encounter. Only the saved answer at the old
+// door opens free flight, independently of the co-op partner and seeds.
+internal static class FlightRules {
+    internal const float Close=3.4f, LowHeight=8f, CoastLimit=69f;
+    internal static bool Free(RainStory story)=>story.HomeAnswered;
+    internal static bool BellVisit(RainStory story,bool letter)=>
+        story.Clear && letter && !story.Healed;
+    internal static float Ceiling(RainStory story,float ground){
+        if(Free(story))return CloudFlight.Ceiling;
+        // The chart uses -100 for gaps between shores. Never follow a tree,
+        // roof or another elevated collider upwards when holding Space.
+        return Mathf.Min(CoastLimit,(ground> -90?ground:0)+LowHeight);
+    }
+
+    // The bell is a local stage, never a launch point. The loop still needs
+    // to catch the player, and the ten-metre pull remains under player control.
+    internal static Vector3 BellStep(Vector3 p,Vector3 move,float dt,bool fight,bool holding,bool rise,bool sink){
+        var origin=RainRitual.Start(p);
+        var offset=p-origin;
+        var flat=Vector3.ProjectOnPlane(offset,Vector3.up);
+        flat=Vector3.ClampMagnitude(flat+move*((fight?9:6)*dt),10);
+        float target=fight?(rise?2.5f:sink?-2.5f:0):
+            holding?(rise?RainRitual.Knot(p).y-origin.y:sink?0:offset.y):0;
+        return origin+flat+Vector3.up*Mathf.MoveTowards(offset.y,target,dt*6);
+    }
+}

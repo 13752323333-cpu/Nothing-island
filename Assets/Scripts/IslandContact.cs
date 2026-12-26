@@ -51,7 +51,8 @@ public sealed class IslandContact {
         surfaces.Add(name,mesh);
     }
     internal MeshCollider Field(int index)=>root.Find("Field"+index).GetComponent<MeshCollider>();
-    public void Build(Place[] props,Place landmark,System.Func<Place,Mesh> groveShape=null){
+    public void Build(Place[] props,Place landmark,System.Func<Place,Mesh> groveShape=null,
+                      System.Action<Place,MeshCollider> register=null){
         foreach(var a in props){
             Mesh shape=groveShape?.Invoke(a);
             if(!shape && !surfaces.TryGetValue(a==landmark?"Path elder":a.n,out shape))continue;
@@ -59,7 +60,9 @@ public sealed class IslandContact {
             obj.transform.SetParent(root,false);
             obj.transform.SetPositionAndRotation(a.P,Quaternion.Euler(0,a.r,0));
             obj.transform.localScale=new Vector3(a.s,a.h,a.s);
-            obj.AddComponent<MeshCollider>().sharedMesh=shape;
+            var collider=obj.AddComponent<MeshCollider>();
+            collider.sharedMesh=shape;
+            register?.Invoke(a,collider);
         }
         Physics.SyncTransforms();
     }
@@ -89,6 +92,8 @@ public sealed class IslandContact {
 // Feet are the network and rendering origin. The capsule lives on a separate
 // object so animation, wing beats and head tilt never change its physics pose.
 public sealed class SpiritMotor {
+    internal BranchFlight branches;
+    internal Vector3 pilot;
     readonly CharacterController body;
     readonly IslandPools pools;
     public SpiritMotor(Transform owner,IslandPools water){
@@ -100,6 +105,7 @@ public sealed class SpiritMotor {
         body.slopeLimit=51;body.stepOffset=.22f;body.skinWidth=.014f;body.minMoveDistance=0;
     }
     public Vector3 Reset(Vector3 spawn,bool land=true){
+        branches?.Reset();
         float surface=IslandContact.Surface(spawn,1.36f);
         var lake=pools.At(spawn);
         if(land && lake!=null && surface<lake.level){
@@ -114,15 +120,29 @@ public sealed class SpiritMotor {
     }
     // Neutral buoyancy in the submerged cells. The same capsule and scene
     // layer used on land handle the inner vault and submerged architecture.
-    public Vector3 Dive(Vector3 velocity,float dt){
-        int steps=Mathf.Max(1,Mathf.CeilToInt(velocity.magnitude*dt/.16f));
-        for(int i=0;i<steps;i++)body.Move(velocity*(dt/steps));
+    public Vector3 Dive(Vector3 velocity,float dt)=>Displace(velocity*dt);
+    internal Vector3 Displace(Vector3 delta){
+        int steps=Mathf.Max(1,Mathf.CeilToInt(delta.magnitude/.16f));
+        for(int i=0;i<steps;i++)body.Move(delta/steps);
         return body.transform.position;
     }
-    public Vector3 Move(Vector3 velocity,float dt,bool rise,bool sink,ref bool grounded,ref float up){
+    public Vector3 Move(Vector3 velocity,float dt,bool rise,bool sink,ref bool grounded,ref float up,float ceiling=CloudFlight.Ceiling){
         if(dt<=0)return body.transform.position;
         if(rise&&grounded){grounded=false;up=6;}
-        int count=Mathf.Max(1,Mathf.CeilToInt(dt*Mathf.Max(velocity.magnitude,Mathf.Abs(up))/.15f));
+        float deflect=0;
+        if(branches!=null){
+            if(grounded || body.transform.position.y>=FlightRules.CoastLimit || pools.At(body.transform.position)!=null && body.transform.position.y<=pools.At(body.transform.position).level+.12f)
+                branches.Reset();
+            else{
+                float vertical=rise?Mathf.Max(up,4):sink?Mathf.Min(up,-4):up;
+                vertical=Mathf.Min(vertical,Mathf.Max(0,ceiling-body.transform.position.y)*4);
+                var intent=pilot+Vector3.up*(rise?1:sink?-1:0);
+                var stepVelocity=branches.Guide(body.transform.position,velocity+Vector3.up*vertical,intent,dt,ceiling);
+                deflect=stepVelocity.y-vertical;
+                velocity=new Vector3(stepVelocity.x,0,stepVelocity.z);
+            }
+        }
+        int count=Mathf.Max(1,Mathf.CeilToInt(dt*Mathf.Max(velocity.magnitude,Mathf.Abs(up+deflect))/.15f));
         float step=dt/count;
         for(int i=0;i<count;i++){
             var feet=body.transform.position;
@@ -141,9 +161,14 @@ public sealed class SpiritMotor {
                 climb=Mathf.Lerp(climb,27,high);
                 float target=rise?climb:sink?-Mathf.Max(9,climb)*(1+.34f*high):-1.28f*(1-high);
                 up=Mathf.MoveTowards(up,target,step*(13+high*32));
-                if(feet.y>=CloudFlight.Ceiling-.001f && up>0)up=0;
+                // Ease off before the canopy limit. Over a falling slope, glide
+                // down instead of snapping the capsule to the new ground height.
+                float room=ceiling-feet.y;
+                if(ceiling<CloudFlight.Ceiling)
+                    up=Mathf.Min(up,Mathf.Max(-6,room*4));
+                if(room<=.001f && up>0)up=0;
             }
-            float dy=grounded?-.055f-velocity.magnitude*step*.72f:Mathf.Min(up*step,CloudFlight.Ceiling-body.transform.position.y);
+            float dy=grounded?-.055f-velocity.magnitude*step*.72f:Mathf.Min((up+deflect)*step,Mathf.Max(0,ceiling-feet.y));
             var horizontal=velocity*step;
             if(wet && !sink && horizontal.sqrMagnitude>1e-8f){
                 // A rounded underside must not push a surface swimmer down

@@ -33,10 +33,12 @@ internal sealed partial class WaterGarden {
                 var c=V(s*(4.9f+.78f*d.z),6.1f+.53f*d.x,4.32f+d.x);
                 var e=V(s*.46f,7.3f+s*.63f,4.56f+d.z);
                 var end=e-X*(s*3.1f)+Y*.83f;
-                m.Sweep(new[]{a,basePoint+d*1.44f+Y*.37f,b,c,e,end},
+                m.Bough(new[]{a,basePoint+d*1.44f+Y*.37f,b,c,e,end},
                     new[]{.52f,.63f,.55f,.41f,.36f,.05f},Bark*m.Range(.76f,1.18f),9,2,k%2==0);
                 var tip=c+V(s*m.Range(1.1f,4.61f),m.Range(2.65f,6.77f),m.Range(-3.76f,3.89f));
-                m.StemArc(c,c+Y*2.87f,tip,.49f,.094f,Bark,8,2,true);
+                var lift=c+Y*2.87f;
+                m.Bough(new[]{c,c*.25f+lift*.68f+tip*.07f,lift*.44f+tip*.56f,tip},
+                    new[]{.49f,.41476f,.26032f,.094f},Bark,8,2);
                 Tuft(m,fine,tip,m.Range(1.73f,3.13f),false);
                 if(k%2==0){
                     var q=Vector3.Lerp(c,e,.14f*k);
@@ -75,7 +77,7 @@ internal sealed partial class WaterGarden {
             var start=fork+Y*(j%3*.89f);
             var end=start+d*m.Range(3.3f,6.9f)-X*2.9f+Y*m.Range(1.71f,4.69f);
             var elbow=Vector3.Lerp(start,end,.44f)+V(-.83f,.86f,.16f);
-            m.Sweep(new[]{start,elbow,Vector3.Lerp(elbow,end,.74f)-Y*.64f,end},
+            m.Bough(new[]{start,elbow,Vector3.Lerp(elbow,end,.74f)-Y*.64f,end},
                 new[]{.41f,.31f,.18f,.063f},Bark,9,2,true);
             for(int k=0;k<3;k++){
                 var tip=end+Rad(k*2.4f+j)*m.Range(.75f,2.42f)+Y*m.Range(.27f,1.69f);

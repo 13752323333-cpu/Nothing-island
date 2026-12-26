@@ -37,7 +37,7 @@ public sealed partial class IslandGame {
                 "我能在你旁边坐一会儿吗？":"这次换我陪你。什么时候想走了，碰一下铃就好。");
         }else{
             narrator.Listen(RainLines.Invite[current]);
-            Say("Tab + K    ·    "+RainLines.ReturnTitles[current]);
+            Say("按 Tab 打开手记   ·   K 开启"+RainLines.ReturnTitles[current]);
         }
     }
     bool OnHealedShore=>!aloft && !deep.Active && kin!=null && current>=0 &&
@@ -74,7 +74,7 @@ public sealed partial class IslandGame {
         if(rain.Clear){
             if(deep.Active)return "按 B 返回潭口";
             if(!narrator.LetterComplete)return aloft?"按 R 下云，去雾杉岛的旧门":current!=0?"按 C 随峰回到雾杉旧门":"跟着金光，回应旧门里的孩子";
-            return aloft?"飞往落泉岛南面的雨钟":"按 C 上云，去落泉岛南面的雨钟";
+            return aloft?"按 E 靠近红绳":"按 C 随峰前往雨钟";
         }
         if(deep.Active)return rain.Free(deep.Isle)?"按 B 浮出水面，看看岸上":"找到"+TideMoment.Titles[deep.Isle]+"，听听黑雨留住了什么";
         if(aloft)return "按 R 回岛，沿逆雨寻找深潭";
@@ -136,39 +136,44 @@ public sealed partial class IslandGame {
         if(!press)Ring();
         narrator.Listen(RainLines.Thread[rain.Count]);
     }
-    // A held map is a notebook. Reading a page does not teleport the character,
-    // collect a souvenir, ring a bell, or advance the narrative.
+    // The journal is a calm notebook toggled with Tab. Reading a page does not
+    // teleport the character, collect a souvenir, ring a bell, or advance the narrative.
     bool RainInput(float dt){
-        if(Input.GetKey(KeyCode.Tab)){
+        if(journalOpen){
             if(visitShore.Chapter<0)visitShore.Reset();
+            if(Input.GetKeyDown(KeyCode.E)){
+                journalKeepsakes=!journalKeepsakes;
+                PlayUiTone(.11f,1.2f);
+            }
+            if(Input.GetKeyDown(KeyCode.J)){
+                compass=!compass;
+                PlayUiTone(.11f,1.15f);
+            }
             if(Input.GetKeyDown(KeyCode.K) && OnHealedShore && !ritual.Talking){
                 traceReturn=!traceReturn;
                 if(traceReturn){compass=true;pinned=-1;}
+                PlayUiTone(.12f,1.18f);
             }
-            if(Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.RightArrow)){
-                int end=rain.Healed?rain.Count+1:rain.Count;
-                int page=reread<0?end:reread;
-                page=Mathf.Clamp(page+(Input.GetKeyDown(KeyCode.RightArrow)?1:-1),0,end);
-                reread=page==end?-1:page;
+            if(Input.GetKeyDown(KeyCode.LeftArrow))StepLetterPage(-1);
+            if(Input.GetKeyDown(KeyCode.RightArrow))StepLetterPage(1);
+            if(Input.GetKeyDown(KeyCode.UpArrow))StepShoreTarget(-1);
+            if(Input.GetKeyDown(KeyCode.DownArrow))StepShoreTarget(1);
+            for(int i=0;i<7;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i)))
+                SelectJournalIsland(i);
+            if(Input.GetKeyDown(KeyCode.C) && !deep.Active && !aloft &&
+                (WindPort()>=0 || FlightRules.Free(rain) || FlightRules.BellVisit(rain,narrator.LetterComplete))){
+                journalOpen=false;uiWantCross=true;
             }
-            if(!deep.Active && !aloft && current>=0 && current==rain.Frontier &&
-                (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.DownArrow))){
-                int sign=Input.GetKeyDown(KeyCode.UpArrow)?-1:1;
-                for(int n=1;n<=9;n++){
-                    int candidate=(landTarget+sign*n+18)%9;
-                    if(rain.Restored(current,candidate))continue;
-                    pinned=-1;compass=true;landTarget=candidate;break;
-                }
-            }
-            for(int i=0;i<7;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))){
-                if(!rain.Open(i)){Say("墨雨未散    ·    先去"+NameOf(rain.Frontier));continue;}
-                traceReturn=false;pinned=pinned==i?-1:i;compass=true;
+            if(Input.GetKeyDown(KeyCode.R)){
+                journalOpen=false;uiWantReturn=true;
             }
             if(ride.Active)FollowRay(dt);
             return true;
         }
         if(Input.GetKeyDown(KeyCode.J))compass=!compass;
-        bool e=Input.GetKeyDown(KeyCode.E),f=Input.GetKeyDown(KeyCode.F);
+        bool e=Input.GetKeyDown(KeyCode.E) || uiClickE;
+        bool f=Input.GetKeyDown(KeyCode.F) || uiClickF;
+        uiClickE=uiClickF=false;
         // B returns to the surface through the normal passage. A choice
         // already made is retained, an interrupted question will be asked again.
         if(ritual.AtKey && (Input.GetKeyDown(KeyCode.B) || Input.GetKeyDown(KeyCode.R))){
@@ -178,7 +183,11 @@ public sealed partial class IslandGame {
         bool wasKeyChoice=ritual.AtKeyChoice;
         if(ritual.Raising && (Input.GetKeyDown(KeyCode.R) || !aloft))ritual.Cancel();
         if(ritual.Performing)ritual.HoldSkip(Input.GetKey(KeyCode.Space),dt);
+        bool lastReply=ritual.Homecoming;
         ritual.Tick(dt,p,e,f);
+        if(lastReply && FlightRules.Free(rain)){
+            Say("高空飞行已解锁    ·    C 前往云海");
+        }
         if(wasKeyChoice && ritual.WaitingForWind)self.Cue(SpiritGestures.Gesture.CatchLight);
         if(ritual.AtKey && ritual.Toll){
             pulseTime=Time.time;
@@ -255,7 +264,7 @@ public sealed partial class IslandGame {
         pitch=ritual.Stage==RainRitual.Act.Listen?17:-11;
     }
     void RainStep(float dt,int shore){
-        if(menu || Input.GetKey(KeyCode.Tab))dt=0;
+        if(menu || journalOpen)dt=0;
         if(dt>0){
             rainAge+=dt;foundTime-=dt;traceTime-=dt;
             if(!offered && !visitShore.Active && !duel.Active && rainAge>19 && !rain.Healed && !ritual.Talking &&
@@ -278,11 +287,14 @@ public sealed partial class IslandGame {
     string RainPrompt(){
         if(ritual.Raising)return ritual.Holding?"按住空格    提起红绳":"靠近红绳圈    穿进圈心";
         if(ride.Active)return null;
+        if(HomePending && aloft)return "R   回雾杉岛，去旧门前敲两下";
         if(HomePending && AtOldDoor)return "E   试着敲门";
         if(!rest && NearReturn)return "E   "+RainLines.ReturnTitles[current];
         if(visitShore.Site>=0)return visitShore.Prompt;
         if(!deep.Active && !aloft && WindPort()>=0 && (rain.Count>0 || pinned>=0) && !Surfacing)
             return "C    随峰去"+NameOf(WindPort());
+        if(!deep.Active && !aloft && FlightRules.BellVisit(rain,narrator.LetterComplete))
+            return "C   随峰前往雨钟";
         if(rain.Clear && !narrator.LetterComplete && AtOldDoor)return "E   在旧门前展开信";
         if(ByRainBell)return rain.Healed?"E   听雨     F   重看第一场雨":rain.Clear && narrator.LetterComplete?"E   接近红绳":"E   听一听雨钟";
         return null;
