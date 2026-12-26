@@ -16,6 +16,7 @@ public sealed class IslandGame : MonoBehaviour {
     HiddenCove cove;
     TideGardens reefs;
     Keepsakes memories;
+    IslandNarrator narrator;
     readonly DeepSea deep=new DeepSea();
     readonly SpringTransit passage=new SpringTransit();
     float shoreYaw,shorePitch,shoreFace;
@@ -87,6 +88,7 @@ public sealed class IslandGame : MonoBehaviour {
 #endif
     }
     void Sound(){
+        narrator=new IslandNarrator(gameObject);
         bell=gameObject.AddComponent<AudioSource>();air=gameObject.AddComponent<AudioSource>();
         var rng=new System.Random(111);
         float[] a=new float[22050*5];float b=0;
@@ -191,16 +193,24 @@ public sealed class IslandGame : MonoBehaviour {
         if(Input.GetKeyDown(KeyCode.E)){
             if(deep.Active && deep.TouchStory(p)){
                 if(deep.Isle==TideMoment.Shell){Ring();unchecked{calls++;}}
+                if(deep.Story.Reading)narrator.Listen(TideMoment.LetterText);
                 return;
             }
             Ring();unchecked{calls++;}
-            bool heardMemory=!ride.Active && memories.Listen(p,clock);
+            string memory=ride.Active?null:memories.Listen(p,clock);
+            if(memory!=null)narrator.Listen(memory);
             if(deep.Active){
                 var reply=deep.Call(p,clock);
-                if(reply!=null)Say(reply);
-                else if(!heardMemory)Say("顺着石道寻找遗迹，沿着双排灯光进入洞穴");
+                if(reply!=null){
+                    Say(reply);
+                    if(memory==null)narrator.Listen(WindStory.Detail(WindStory.Sea+deep.Isle,p,meadow,deep));
+                }else if(memory==null)Say("顺着石道寻找遗迹，沿着双排灯光进入洞穴");
             }else if(swimming)reefs.Play(p,clock);
-            else if(aloft && winds.havens.Play(p,clock))Say(CloudHavens.Names[CloudHavens.Nearby(p)]+"    ·    回响");
+            else if(aloft && winds.havens.Play(p,clock)){
+                int island=CloudHavens.Nearby(p);
+                Say(CloudHavens.Names[island]+"    ·    回响");
+                if(memory==null)narrator.Listen(WindLines.Shrine[island]);
+            }
             else if(resident==0&&!aloft)forestLife.Listen(p,view.transform.forward);
         }
         if(Input.GetKeyDown(KeyCode.F)&&grounded&&!swimming)rest=!rest;
@@ -378,13 +388,23 @@ public sealed class IslandGame : MonoBehaviour {
         if(!springMist && passage.Cover>0)springMist=view.gameObject.AddComponent<SpringMist>();
         covered=springMist && springMist.Show(passage.Cover,clock);
         deep.Step(clock,p);
+        if(!deep.Active || !deep.Story.Reading)narrator.CloseLetter();
         sea.SetHeight(eye.y,clock);
         winds.Step(clock,p,face,travelSpeed,paired,other,otherFace,paired?room.Friend.speed:0);
         memories.Step(p,clock,!ride.Active && !menu && passage.Cover<.01f);
         meadow.stories.Step(resident,p,clock,menu?0:dt);
         mirrors.Step(resident,p,face,travelSpeed,mode,clock,dt);
-        air.volume=(swimming?.064f:grounded?.116f:.32f)*(1-.84f*forestLife.Calm);
-        if(bg)bg.volume=.38f*(1-.43f*forestLife.Calm);
+        int shore=current==HiddenCove.Index && p.y<HiddenCove.Center.y+16?current:resident;
+        int cloud=aloft && !ride.Active?CloudHavens.Nearby(p,2):-1;
+        int place=WindStory.Place(shore,deep.Isle,aloft,cloud);
+        var visit=new WindStory.Visit {
+            place=place,detail=WindStory.Detail(place,p,meadow,deep),
+            moving=ride.Seated || travelSpeed>.45f || Mathf.Abs(up)>.7f,
+            rest=rest,swimming=swimming,riding=ride.Seated,together=together,seeds=Count()
+        };
+        narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),menu || Input.GetKey(KeyCode.Tab),passage.Cover>.05f,quiet);
+        air.volume=(swimming?.064f:grounded?.116f:.32f)*(1-.84f*forestLife.Calm)*narrator.Mix;
+        if(bg)bg.volume=.38f*(1-.43f*forestLife.Calm)*narrator.Mix;
     }
     bool takingPhoto;
     System.Collections.IEnumerator Photo(){
@@ -545,25 +565,39 @@ public sealed class IslandGame : MonoBehaviour {
                 Box(new Rect(40,85,82,29),.54f);
                 Label(new Rect(40,85,82,29),aloft?(haven>=0?CloudHavens.Themes[haven]:"自 由"):deep.Active?DeepSea.Themes[deep.Isle]:IslandWoods.Themes[current],15);
             }
+            float subtitleBottom=h-88;
             if(deep.Active&&!Input.GetKey(KeyCode.Tab)){
                 var story=deep.Story;
                 string hint=story.Hint;
                 if(hint!=null){
                     bool reading=story.Reading;
                     float height=reading?112:72;
+                    subtitleBottom=h-99-height;
                     Box(new Rect(w/2-200,h-89-height,400,height),.74f);
                     Label(new Rect(w/2-196,h-88-height,392,height-34),reading?TideMoment.LetterText:
                         TideMoment.Titles[deep.Isle]+"    ·    "+TideMoment.Thoughts[deep.Isle],17);
                     Label(new Rect(w/2-196,h-126,392,31),hint,15,.91f);
                 }
             }
-            if(!Input.GetKey(KeyCode.Tab) && memories!=null && memories.Caption!=null){
+            bool showMemory=!Input.GetKey(KeyCode.Tab) && memories.Caption!=null && !(deep.Active && deep.Story.InReach);
+            if(showMemory){
                 bool reading=memories.Reply!=null;
                 float width=reading?536:264;
-                var r=new Rect((w-width)*.5f,h-(reading?164:132),width,reading?78:42);
+                float height=reading?78:42;
+                var r=new Rect((w-width)*.5f,subtitleBottom-height,width,height);
+                subtitleBottom=r.y-10;
                 Box(r,.7f);
                 Label(new Rect(r.x,r.y,r.width,40),memories.Caption,reading?16:17,.91f);
                 if(reading)Label(new Rect(r.x,r.y+32,r.width,36),memories.Reply,18);
+            }
+            string spoken=narrator.Caption;
+            if(spoken!=null && !Input.GetKey(KeyCode.Tab) && !(showMemory && spoken==memories.Reply) &&
+                !(deep.Active && deep.Story.Reading && spoken==TideMoment.LetterText)){
+                float width=Mathf.Clamp(spoken.Length*20+66,280,986);
+                float height=spoken==TideMoment.LetterText?78:50;
+                var r=new Rect((w-width)*.5f,subtitleBottom-height,width,height);
+                Box(r,.68f*narrator.Opacity);
+                Label(r,spoken,19,narrator.Opacity);
             }
             if(Time.time<toastEnd){Box(new Rect(w/2-184,107,368,45));Label(new Rect(w/2-184,107,368,45),toast);}
             if(Time.time-pulseTime<1.1f){
@@ -602,10 +636,11 @@ public sealed class IslandGame : MonoBehaviour {
         Label(new Rect(a,b+286,560,28),"方向键或拖动鼠标环视    ·    滚轮调整距离",16);
         Label(new Rect(a,b+316,560,28),"空格上升    Shift 下降    C 云海    Q 乘风    G 骑云鳐",16);
         Label(new Rect(a,b+346,560,28),"Tab  岛图      H  隐藏界面      F8  拍照      R  回岛",16);
-        if(Action(new Rect(a+55,b+400,216,45),quiet?"开启声音":"关闭声音")){
+        if(Action(new Rect(a+55,b+400,134,45),quiet?"开启声音":"关闭声音")){
             quiet=!quiet;AudioListener.volume=quiet?0:1;PlayerPrefs.SetInt("isle.quiet",quiet?1:0);PlayerPrefs.Save();
         }
-        if(Action(new Rect(a+289,b+400,216,45),"回到雾杉岛")){Return(0);menu=false;}
+        if(Action(new Rect(a+199,b+400,162,45),narrator.Setting))narrator.Cycle();
+        if(Action(new Rect(a+371,b+400,134,45),"回到雾杉岛")){Return(0);menu=false;}
         if(Action(new Rect(a+55,b+461,450,51),"继续漫游"))menu=false;
     }
 #if UNITY_EDITOR
@@ -639,6 +674,7 @@ public sealed class IslandGame : MonoBehaviour {
     }
 #endif
     void OnDestroy(){
+        narrator?.Dispose();
         if(sea){sea.enabled=false;Destroy(sea);}
         memories?.Dispose();cove?.Dispose();deep.Dispose();reefs?.Dispose();winds?.Dispose();mirrors?.Dispose();forestLife?.Dispose();room.Dispose();
     }

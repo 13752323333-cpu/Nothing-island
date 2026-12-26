@@ -46,7 +46,8 @@ internal sealed partial class Keepsakes {
                 Step(player,t,true);
                 if(patch.area==Area.Outlier && world.chart.NeedsRescue(player))
                     throw new System.Exception("Premature rescue at "+at);
-                if(focus!=site || !Listen(player,t))throw new System.Exception("Unreachable keepsake at "+at);
+                if(focus!=site || Listen(player,t)!=Stories[site.index].line)
+                    throw new System.Exception("Unreachable or mismatched keepsake at "+at);
                 Step(player,t+.8f,true);
                 if(Reply!=Stories[site.index].line || Caption!=Stories[site.index].title ||
                     site.view==null || site.view.root.GetComponentInChildren<Collider>())

@@ -128,10 +128,10 @@ internal sealed partial class Keepsakes : System.IDisposable {
         Caption=read?tale.title:tale.hint;
         if(read)Reply=tale.line;
     }
-    public bool Listen(Vector3 p,float t){
-        if(focus?.view==null || (focus.view.root.position-p-Up).sqrMagnitude>22)return false;
+    public string Listen(Vector3 p,float t){
+        if(focus?.view==null || (focus.view.root.position-p-Up).sqrMagnitude>22)return null;
         focus.struck=t;
-        return true;
+        return Stories[focus.index].line;
     }
     static void Release(Object o){
         if(!o)return;
