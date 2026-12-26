@@ -96,7 +96,7 @@ def package(source, target):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('source', type=Path, nargs='?', default=Path('Build/MuguetLily'))
+    parser.add_argument('source', type=Path, nargs='?', default=Path('Build/Muguet12'))
     parser.add_argument('target', type=Path, nargs='?', default=Path('Blender/Player'))
     args = parser.parse_args()
     package(args.source, args.target)
