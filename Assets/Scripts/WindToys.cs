@@ -46,7 +46,7 @@ internal sealed partial class ShoreKin {
         void Swap(int site,Mesh shape){
             if(!models[site])return;
             models[site].GetComponent<MeshFilter>().sharedMesh=shape;
-            models[site].name="逆雨 · "+shape.name;
+            models[site].name=shape.name.StartsWith("逆雨 · ")?shape.name:"逆雨 · "+shape.name;
         }
         int old=BreezeTrial.Site(before);
         if(old>=0 && plain)Swap(old,plain);
@@ -64,7 +64,7 @@ internal sealed partial class ShoreKin {
     }
     // Four support heights rather than one assumed floor plane.
     void SeatToy(int id){
-        if(Island!=4 && Island!=6)return;
+        if(Island==3)return;
         // The wide frames stand across the contour. Prefer a view facing
         // the path, until doing so would bury the left or right support.
         var frame=models[id];
@@ -84,7 +84,7 @@ internal sealed partial class ShoreKin {
         frame.rotation=facing*Quaternion.Euler(0,yaw,0);
         frame.position+=Y*rise;
     }
-    Vector2 Footprint(int island)=>island switch{
+    static Vector2 Footprint(int island)=>island switch{
         0=>new Vector2(.61f,.307f),
         1=>new Vector2(.32f,.212f),
         2=>new Vector2(.665f,.247f),

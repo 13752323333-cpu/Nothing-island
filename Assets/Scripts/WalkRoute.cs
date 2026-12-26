@@ -25,7 +25,7 @@ internal sealed class WalkRoute {
     Meadow world;
     int island=-1,serial,front,processed,cursor;
     Vector3 origin,goal,source;
-    bool mostRecent;
+    bool mostRecent,approach;
     internal bool Ready=>mostRecent && path.Count>0;
     internal bool Searching=>mostRecent && front>0;
     internal Vector3 Aim=>Ready?path[cursor]:goal;
@@ -53,7 +53,7 @@ internal sealed class WalkRoute {
             if(island!=HiddenCove.Index && lake==null && hit.point.y>h+.24f)return false;
             q=hit.point;
         }
-        return !Physics.CheckCapsule(q+Y*.817f,q+Y*1.42f,.59f,Mask,QueryTriggerInteraction.Ignore);
+        return !Physics.CheckCapsule(q+Y*.817f,q+Y*1.42f,.59f,IslandContact.Obstacles,QueryTriggerInteraction.Ignore);
     }
     bool Stand(int i){
         ref var cell=ref map[i];
@@ -70,7 +70,7 @@ internal sealed class WalkRoute {
         var d=b-a;
         if(Abs(d.y)>Flat(d)*.88f+.11f)return false;
         float clearance=.727f+.13f*InverseLerp(.25f,.51f,Abs(d.normalized.y));
-        return !Physics.CapsuleCast(a+Y*clearance,a+Y*1.41f,.575f,d.normalized,d.magnitude,Mask,QueryTriggerInteraction.Ignore);
+        return !Physics.CapsuleCast(a+Y*clearance,a+Y*1.41f,.575f,d.normalized,d.magnitude,IslandContact.Obstacles,QueryTriggerInteraction.Ignore);
     }
     bool Link(int a,int b,int direction){
         ref var c=ref map[a];
@@ -113,7 +113,11 @@ internal sealed class WalkRoute {
     void Start(Vector3 p,Vector3 to){
         path.Clear();goal=to;source=p;cursor=front=processed=0;serial++;
         mostRecent=true;
-        if(Flat(p-to)<3.6f){path.Add(to);return;}
+        // The marker can be inside a seat or a solid instrument. The last
+        // step belongs on the visitor's side, with enough room to turn.
+        approach=Physics.CheckCapsule(to-Y*.94f,to+Y*.83f,1.15f,1<<IslandContact.MovingLayer,QueryTriggerInteraction.Ignore);
+        if(Flat(p-to)<3.6f && !approach){path.Add(to);return;}
+        if(approach && (p+Y-to).sqrMagnitude<2.15f*2.15f){path.Add(p+Y);return;}
         int near=Nearest(p);
         // Start on either side of a grid boundary without trusting a point
         // on the other side of a tree. The player may be mid-jump.
@@ -145,6 +149,17 @@ internal sealed class WalkRoute {
             }
             path.Add(trace[next]+Y);i=next;
         }
+        if(approach){
+            var a=trace[0];
+            var d=Vector3.ProjectOnPlane(goal-a,Y);
+            if(path.Count==0)path.Add(a+Y);
+            for(float left=1.23f;left<d.magnitude-.06f;left+=.14f){
+                var next=a+d.normalized*(d.magnitude-left);
+                if(!Ground(ref next) || !Across(a,next))continue;
+                path.Add(next+Y);break;
+            }
+            return;
+        }
         if(path.Count>0 && Flat(path[path.Count-1]-goal)<.38f)path.RemoveAt(path.Count-1);
         path.Add(goal);
     }
@@ -153,7 +168,7 @@ internal sealed class WalkRoute {
             if(++processed>12288){front=0;return;}
             int a=Pop();
             ref var current=ref map[a];
-            if(Flat(current.foot-goal)<=1.3f){Finish(a);return;}
+            if(approach?(current.foot+Y-goal).sqrMagnitude<=2.18f*2.18f:Flat(current.foot-goal)<=1.3f){Finish(a);return;}
             for(int dir=0;dir<8;dir++){
                 int b=a+Step[dir];
                 ref var other=ref map[b];
@@ -202,6 +217,6 @@ internal sealed class WalkRoute {
             if(length<d)return Vector3.Lerp(from,path[i],length/d);
             length-=d;from=path[i];
         }
-        return goal;
+        return Ready?path[path.Count-1]:goal;
     }
 }

@@ -3,7 +3,8 @@ Shader "Kongling/ShoreKin" {
         Tags { "Queue"="Geometry+10" "RenderType"="Opaque" }
         CGINCLUDE
         #include "UnityCG.cginc"
-        float _WindTime,_Ease,_Sing,_Lift,_Study;
+        #include "YieldingLeaves.cginc"
+        float _WindTime,_Ease,_Sing,_Lift,_Study,_Hinge;
         float4 _Floor;
         // All moving parts use the same pose in the colour and shadow passes.
         float4 _Dancers;
@@ -93,8 +94,8 @@ Shader "Kongling/ShoreKin" {
             if(motion>.5 && motion<2.5){
                 bool bell=motion>1.5;
                 float y=bell?2.035:2.153;
-                float pendulum=sin(_WindTime*(bell?2.715:1.643)+.37);
-                float angle=pendulum*((bell?.053:.029)+.067*_Ease);
+                float angle=_Hinge;
+                // This angle has already passed the two-player sweep.
                 float2 along=p.xy-float2(0,y);
                 float si=sin(angle),co=cos(angle);
                 p.xy=float2(co*along.x-si*along.y,si*along.x+co*along.y+y);
@@ -148,6 +149,17 @@ Shader "Kongling/ShoreKin" {
             if(k<-.5)result=VelvetPose(p,motion,n);
             else if(motion>9.5)result=ToyPose(p,motion,pivot,n);
             else result=ShorePose(p,k,motion,pivot,n);
+            if(abs(motion-3.)<.1 && _WakeActors>.5){
+                float3 world=mul(unity_ObjectToWorld,float4(result,1)).xyz;
+                float2 root=unity_ObjectToWorld._m03_m23;
+                float flex=smoothstep(.037,.82,p.y);
+                float3 wake=PlantContact(world);
+                world.xz+=wake.xy*flex*.29;
+                world.y-=min(p.y*.54,.23)*wake.z*flex;
+                world=LeanAround(world,root,_BrushNow,flex,1.27);
+                if(_WakeActors>1.5)world=LeanAround(world,root,_BrushGuest,flex,1.27);
+                result=mul(unity_WorldToObject,float4(world,1)).xyz;
+            }
             return result;
         }
         ENDCG

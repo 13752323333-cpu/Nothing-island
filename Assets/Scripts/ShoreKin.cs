@@ -111,6 +111,22 @@ internal sealed partial class ShoreKin : System.IDisposable {
                 score+=IslandContact.Reach(q+Y*1.42f,d,6,.61f);
                 score+=.55f*IslandContact.Reach(q+Y*1.58f,(d+Y*.22f).normalized,8,.25f);
             }
+            bool craft=BreezeTrial.Site(island)==i && island!=3;
+            if(craft || i%3==2){
+                // Keep the centre of the trodden path open. Wide frames
+                // also need a patch of real ground under all four corners.
+                float wear=trail.Wear(q);
+                float span=craft?Footprint(island).x:i==8?.751f:.84f;
+                float slope=0;
+                for(int side=0;side<6;side++){
+                    var sample=q+Rad(side*Tau/6)*span;
+                    float y=IslandContact.Surface(sample,1.32f);
+                    slope=Max(slope,Abs(y-q.y));
+                    if(world.pools.At(sample)!=null)slope=3;
+                }
+                if(slope>1.07f)continue;
+                score-=5.46f*Abs(wear-.18f)+12.06f*slope;
+            }
             score-=driftCost*n+8*(1-hit.normal.y);
             if(score>best){choice=q;best=score;}
             // Even a completely open candidate cannot outscore this one.
@@ -121,6 +137,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
     }
     public void Bind(Meadow world,int i,RainStory story){
         if(i==Island)return;
+        Unseat();
         if(Island>=0 && returned[Island])returned[Island].gameObject.SetActive(false);
         Shader.SetGlobalVector(Ground,Vector4.zero);
         Exchange(Island,i);
@@ -144,7 +161,8 @@ internal sealed partial class ShoreKin : System.IDisposable {
             footing[j]=j==6 && Living(j) || !Living(j) && (j%3==2 || Toy(j))?Footing(j):Vector4.zero;
             if(i==6 && Toy(j))cabinet.Position(bloom[j]);
         }
-        if(i<0 || !story.Free(i))return;
+        if(i<0)return;
+        if(!story.Free(i)){Settle();return;}
         if(!returned[i])returned[i]=BuildReturn(i);
         var anchor=models[ShoreVisit.Heart(i)];
         var at=Heart;
@@ -162,11 +180,25 @@ internal sealed partial class ShoreKin : System.IDisposable {
                 var ray=axis+Y*.3f;
                 float free=IslandContact.Reach(hit.point+Y*.912f,ray.normalized,3.81f,.219f);
                 float cost=Abs(hit.point.y-Heart.y)+(1-hit.normal.y)*2.8f+(3.81f-free)*.65f;
+                // A meal, umbrella stand or little chair faces the clearing
+                // beside its witness, off the main line of travel.
+                cost+=world.trees.paths.Route(i).Wear(hit.point)*.61f;
+                if(i!=0){
+                    float grade=0;
+                    float reach=i==2?.92f:i==6?.463f:.669f;
+                    for(int s=0;s<6;s++){
+                        var edge=hit.point+Rad(s*Tau/6)*reach;
+                        grade=Max(grade,Abs(IslandContact.Surface(edge,.913f)-hit.point.y));
+                    }
+                    cost+=Min(3,grade)*4.32f;
+                }
                 if(cost>=best || Physics.CheckSphere(hit.point+Y*.61f,.37f,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))continue;
                 best=cost;at=hit.point;sightline=axis;
             }
             if(best==float.MaxValue){
                 at=Heart+anchor.right*gap;
+                float level=IslandContact.Surface(at,1.66f);
+                if(Abs(level-Heart.y)<2.6f)at.y=level;
                 if(i!=6)sightline=anchor.right;
             }
         }
@@ -180,6 +212,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
         tr.SetPositionAndRotation(at,Quaternion.LookRotation(i==0?sightline:-sightline,Y));
         tr.localScale=Vector3.one*(i==0?.54f:1);
         tr.gameObject.SetActive(true);
+        Settle();
     }
     Vector4 Footing(int site){
         float Foot(float x,float z){
@@ -211,7 +244,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
         }
         return best;
     }
-    public void Animate(float t,float dt,RainStory story,ShoreVisit visit,Vector3 player,Spirit actor=null){
+    public void Animate(float t,float dt,RainStory story,ShoreVisit visit,Vector3 player,Spirit actor=null,Vector3? guest=null){
         if(Island<0)return;
         ink.SetColor("_Tint",C(RainBell.Pigment(Island)));
         ink.SetFloat("_WindTime",t);
@@ -223,6 +256,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
             if(Island==6 && Toy(i))
                 props.SetVector("_Dancers",cabinet.Follow(dt,story.Restored(6,i),closeInstrument));
             props.SetVector("_Floor",footing[i]);
+            props.SetFloat(Hinge,Swing(i,t,dt,player,guest));
             props.SetFloat("_Sing",i==3?Sin(trill*PI):0);
             props.SetFloat("_Lift",i==3?bloom[i]:0);
             props.SetFloat("_Ease",bloom[i]);
@@ -231,10 +265,6 @@ internal sealed partial class ShoreKin : System.IDisposable {
                 Vector3 dir=player-Sites[i];dir.y=0;
                 if(dir.sqrMagnitude<32 && dir.sqrMagnitude>.01f)
                     models[i].rotation=Quaternion.Slerp(models[i].rotation,Quaternion.LookRotation(dir),dt*3);
-                if(i==6 && dir.sqrMagnitude<32){
-                    footing[i]=Footing(i);
-                    props.SetVector("_Floor",footing[i]);
-                }
                 float h=i==6?0:i==3?.68f+.22f*Sin(t*3):.036f*(1+Sin(t*3.1f+i));
                 Vector3 step=Vector3.zero;
                 if(story.Free(Island) && story.Restored(Island,i)){
@@ -250,10 +280,17 @@ internal sealed partial class ShoreKin : System.IDisposable {
                         h+=.56f+.41f*Sin(Tau*u);
                     }
                 }
-                models[i].position=Sites[i]+Y*(bloom[i]*h)+step;
+                models[i].position=GiveRoom(i,Sites[i]+step,bloom[i]*h,t,player,guest);
+                if(i==6 && dir.sqrMagnitude<32){
+                    footing[i]=Footing(i);
+                    props.SetVector("_Floor",footing[i]);
+                }
             }
             skins[i].SetPropertyBlock(props);
         }
+        if(Island==0 && HasVisit(0))
+            returned[0].position=GiveRoom(9,smallHare,0,t,player,guest);
+        Physics.SyncTransforms();
         Contact(player);
     }
     public void Dispose(){
@@ -268,6 +305,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
             Free(tr.gameObject);
         }
         Shader.SetGlobalVector(Ground,Vector4.zero);
+        FreeHulls();
         Exchange(Island,-1);
         foreach(var mesh in toys)Free(mesh);
         Free(screen);

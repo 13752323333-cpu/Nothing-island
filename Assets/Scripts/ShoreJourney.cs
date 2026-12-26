@@ -233,7 +233,8 @@ public sealed partial class IslandGame {
         }
         if(trial==null && !study.Showing)ListenForFeng(dt);
         kin.Inspect(study.Showing && study.Close,study.Site);
-        kin.Animate(windClock,dt,rain,visitShore,p,self);
+        kin.Animate(windClock,dt,rain,visitShore,p,self,
+            room.Paired && friend.root.gameObject.activeInHierarchy?(Vector3?)other:null);
         if(ritual.Visiting)kin.PoseFamily();
         float fog=0;
         if(island>=0){
