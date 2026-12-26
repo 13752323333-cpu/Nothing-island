@@ -79,6 +79,7 @@ public static class ForestSmoke {
             Debug.Log("Open runs on island "+i+" "+clear+"/"+total);
             if(clear*3<total*2)throw new InvalidOperationException("Crowded trails on island "+i);
         }
+        world.CheckGardens();
         // Verify that both meshes meet around every deformed coastline.
         var colliders=UnityEngine.Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None);
         for(int i=0;i<map.islands.Length;i++){
@@ -251,6 +252,11 @@ public static class ForestSmoke {
         Roots("roots-return");
         Bridge("bridge-return");
         world.CheckFlightWeather(cam);
+        for(int i=0;i<world.chart.islands.Length;i++){
+            var q=world.GardenCenter(i);
+            var shoreEye=q+new Vector3(0,i==4?5.1f:2.6f,i==4?-16:-11);
+            Photo("shore"+i,i,shoreEye,shoreEye,q+new Vector3(0,i==4?8.6f:4.31f,4),hero:false);
+        }
         var lagoon=HiddenCove.Center;
         Photo("willows",-1,HiddenCove.Spawn,lagoon+new Vector3(0,4.55f,-19),lagoon+new Vector3(0,5.3f,3),fov:53,hero:false);
         Photo("inlet",-1,HiddenCove.Spawn,lagoon+new Vector3(-31,41,-89),lagoon+Vector3.up,fov:53,hero:false);

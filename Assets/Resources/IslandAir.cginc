@@ -3,7 +3,7 @@
 float _IslandPresence,_IslandNumber,_MistDistance,_LocalRadius;
 float3 _IslandSky,_IslandMist,_IslandLight,_IslandSun,_Traveller,_TeaLamp,_IslandOrigin;
 sampler2D _WoodlandGaps;
-float4 _PorchA,_PorchB;
+float4 _PorchA,_PorchB,_GardenBeacon;
 float PaperLight(float3 p,float4 lamp){
     float3 v=p-lamp.xyz;
     float r2=dot(v,v);
@@ -48,6 +48,12 @@ float3 IslandAir(float3 c,float3 p,float d){
     float3 shade=lerp(float3(.43,.56,.69),float3(.28,.55,.68),grove);
     shade=lerp(shade,float3(.32,.44,.65),night);
     float3 filtered=lerp(shade,shade+_IslandLight*lerp(.34,.16,night),noon);
+    // Cool undergrowth and broad patches of light connected by narrow sun flecks.
+    // Use the same projected canopy for the soil, trunks, leaf tips and pond.
+    float forest=1-step(5.5,_IslandNumber);
+    float opening=smoothstep(.38,.79,gap);
+    float edge=1-smoothstep(21,64,d);
+    filtered+=forest*edge*(float3(.02,.064,.065)+_IslandLight*(.06+.35*opening)*lerp(1,.53,night));
     float3 result=c*filtered;
     result+=float3(.009,.024,.039)*saturate(1-c.g*1.3);
     result=lerp(result,c*.93,highlight*.68);
@@ -63,6 +69,11 @@ float3 IslandAir(float3 c,float3 p,float d){
     float3 paper=lerp(float3(1,.49,.127),float3(.25,.79,1),night);
     if(_IslandNumber==3)paper=float3(1,.43,.38);
     result+=paper*(.29+result)*glow*1.6;
+    // Only the current landmark illuminates the bank. No extra realtime lights.
+    float3 offset=p-_GardenBeacon.xyz;
+    float r2=dot(offset,offset);
+    float pool=saturate(1-r2/122);
+    result+=paper*(.29+result)*_GardenBeacon.w*pool*pool*7.8/(1.6+r2);
     // Keep the near silhouette crisp. Cooler, low fog lies between trunks,
     // with intermittent warm light through the high branches.
     float bank=(1-smoothstep(.25,4.9,local.y))*smoothstep(6,30,d);
@@ -84,6 +95,8 @@ float3 IslandAir(float3 c,float3 p,float d){
     float lit=lerp(.071,.19,angle)+.05*fire;
     result+=_IslandLight*scatter*lerp(lit,.043+silver*.19,night);
     result+=_IslandLight*path*angle*(.105+.064*fire);
+    float glade=path*opening*volume*(.56+.44*angle)*forest;
+    result+=_IslandLight*glade*lerp(.164,.081,night);
     return lerp(c,result,m);
 }
 #endif

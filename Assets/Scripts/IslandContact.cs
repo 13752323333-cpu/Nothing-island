@@ -50,6 +50,7 @@ public sealed class IslandContact {
         mesh.vertices=points;mesh.SetTriangles(faces,0);
         surfaces.Add(name,mesh);
     }
+    internal MeshCollider Field(int index)=>root.Find("Field"+index).GetComponent<MeshCollider>();
     public void Build(Place[] props,Place landmark,System.Func<Place,Mesh> groveShape=null){
         foreach(var a in props){
             Mesh shape=groveShape?.Invoke(a);

@@ -100,6 +100,13 @@ public sealed class Meadow {
     readonly WoodLife life;
     GroveLighting grove;
     readonly IslandDetail detail;
+    readonly WaterGarden[] gardens;
+#if UNITY_EDITOR
+    public void CheckGardens(){
+        foreach(var garden in gardens)garden.Validate();
+    }
+    public Vector3 GardenCenter(int index)=>gardens[index].Center;
+#endif
     public readonly MeadowWake wake=new MeadowWake();
     public readonly IslandPools pools;
     internal readonly IslandWoods trees;
@@ -248,6 +255,9 @@ public sealed class Meadow {
         new SkyIslands();
         Physics.SyncTransforms();
         stories=new IslandStories(this);
+        gardens=new WaterGarden[chart.islands.Length];
+        for(int i=0;i<gardens.Length;i++)
+            gardens[i]=new WaterGarden(this,i,contact.Field(i));
         Physics.SyncTransforms();
         for(int j=0;j<birds.Length;j++)birds[j]=Part("Swift",null,Vector3.zero);
         for(int j=0;j<petals.Length;j++)petals[j]=Part("Petal",null,Vector3.zero);
@@ -321,6 +331,11 @@ public sealed class Meadow {
         Shader.SetGlobalFloat("_SkyClock",t);
         Shader.SetGlobalFloat("_Dusk",.5f-.5f*Mathf.Cos(t*.021f));
         float presence=IslandWeather.Set(chart,p,visible);
+        foreach(var garden in gardens)garden.Step(p,cam.position,t);
+        if(visible>=0){
+            var light=gardens[visible].Light;
+            Shader.SetGlobalVector("_GardenBeacon",new Vector4(light.x,light.y,light.z,1));
+        }else Shader.SetGlobalVector("_GardenBeacon",Vector4.zero);
         // Opening composition only controls nearby animals.
         float approach=Mathf.InverseLerp(11,1,Vector3.Distance(cam.position,new Vector3(0,2.79f,-21.53f)));
         float forward=Mathf.InverseLerp(.55f,.97f,cam.forward.z);
