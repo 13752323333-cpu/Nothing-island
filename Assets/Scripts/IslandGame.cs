@@ -789,6 +789,10 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
 #if UNITY_EDITOR
     public void AuditMap(){
+        if(meadow==null){
+            Debug.Log("请先选择形象并进入空灵岛，再检查岛屿。");
+            return;
+        }
         if(room.Online)throw new InvalidOperationException("Run the check in single player.");
         var islands=meadow.chart.islands;
         int prior=resident;
