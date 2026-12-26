@@ -67,7 +67,7 @@ public sealed partial class IslandGame {
             DrawStyledText(new Rect(x+center-width*.5f,baseRect.y+49,width,35),words,text,15,UiCeladon,1);
         switch(g.Island){
             case 0:
-                HelpText(-98,411,FlightRules.Free(rain)?"WASD  移动    空格 / Shift  起落":"WASD  前进    Q  快跑    空格  跳跃");
+                HelpText(-98,411,FlightRules.Free(rain)?"WASD  移动    空格 / Shift  起落":"WASD  漂浮    Q  加速    空格  跃起");
                 Button(184,148,"E  对准花环",Move.Use,true);break;
             case 1:
                 Button(-186,148,"A  上一面",Move.Left);

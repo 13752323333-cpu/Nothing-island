@@ -135,8 +135,7 @@ public static class ForestSmoke {
         }
     }
 
-    // Walk two independent lanes. Read the actual renderer data, including
-    // the tread mesh and the shared water material, after each transition.
+    // Glide along two independent lanes. Inspect the air wake and water.
     static void CheckContacts(Meadow world,Spirit a,Spirit b,Footprints prints){
         var marks=SceneManager.GetActiveScene().GetRootGameObjects().Single(o=>o.name=="Footprints")
             .GetComponent<MeshFilter>().sharedMesh;
@@ -168,7 +167,7 @@ public static class ForestSmoke {
         for(int i=Footprints.PatchPoints/2;i<uv.Length;i+=Footprints.PatchPoints)if(uv[i].y>0){
             if(v[i].x<head.x+.7f)first++;else second++;
         }
-        if(first<4 || second<4)throw new InvalidOperationException($"Missing steps {first} / {second}");
+        if(first<4 || second<4)throw new InvalidOperationException($"Missing low glide paths {first} / {second}");
         for(int i=0;i<60;i++)Frame(9.2f,0);
         if(!uv.SequenceEqual(marks.uv) || Shader.GetGlobalVector("_GuestEnd").w>0)
             throw new InvalidOperationException("Motion continued at rest");
@@ -187,7 +186,7 @@ public static class ForestSmoke {
            water.GetFloat("_HasRipples")!=0)throw new InvalidOperationException("Guest or ripple survived timeout");
         b.root.gameObject.SetActive(false);
         world.wake.Clear();
-        Debug.Log($"Soil contact passed. Treads {first} / {second}, two wakes, idle, teleport and departure");
+        Debug.Log($"Hover contact passed. Ground wisps {first} / {second}, two wakes, idle, teleport and departure");
     }
 
     static void Render(string path){

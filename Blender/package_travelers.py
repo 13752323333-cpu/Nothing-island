@@ -41,8 +41,10 @@ def distribute(root, target):
         print(result.name, result.stat().st_size, 'bytes')
 
 
-def archive(root):
+def archive(root, motion=False):
     paths = [root / n for n in ('Travelers.png','Viewer.html','Travelers.blend','Turn.mp4','Turn.blend')]
+    if motion:
+        paths.append(root / 'Glide.mp4')
     for name in NAMES:
         paths.extend(root / name / (name+s) for s in (
             '-Full.blend','-Full.fbx','-Full.glb','-Views.png','-Portrait.png'))
@@ -67,10 +69,11 @@ if __name__ == '__main__':
     p.add_argument('root',type=Path,nargs='?',default=Path('Build/Travelers'))
     p.add_argument('--players', type=Path, metavar='DESTINATION')
     p.add_argument('--zip', action='store_true')
+    p.add_argument('--motion', action='store_true', help='Add the Unity hover sequence to the ZIP')
     opts = p.parse_args()
     if not (opts.players or opts.zip):
         p.error('Pass --players, --zip, or both')
     if opts.players:
         distribute(opts.root,opts.players)
     if opts.zip:
-        archive(opts.root)
+        archive(opts.root, opts.motion)

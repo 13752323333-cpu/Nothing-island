@@ -10,6 +10,7 @@ public sealed class BreezeRoom : IDisposable
         public float x,y,z,yaw,speed,time;
         public int seeds;
         public byte mode,call;
+        public bool male,hopping;
     }
     public const int Port=42186;
     const int Protocol=0x33444c4b;
@@ -18,6 +19,7 @@ public sealed class BreezeRoom : IDisposable
     double nextSend,lastSeen;
     int own,other;
     uint seq,received;
+    bool extended;
     public bool Host {get;private set;}
     public bool Online => socket!=null;
     public bool Paired {get;private set;}
@@ -50,17 +52,21 @@ public sealed class BreezeRoom : IDisposable
         try {
             for(int n=0;n<24 && socket.Available>0;n++) {
                 IPEndPoint sender=null; byte[] data=socket.Receive(ref sender);
-                if(data.Length!=42 || !Lan(sender.Address) || partner!=null && !partner.Equals(sender))continue;
+                if((data.Length!=42 && data.Length!=43) || !Lan(sender.Address) || partner!=null && !partner.Equals(sender))continue;
                 using(var r=new BinaryReader(new MemoryStream(data))) {
                     if(r.ReadInt32()!=Protocol)continue;
                     int id=r.ReadInt32();uint s=r.ReadUInt32();
                     if(Paired && (other!=id||s<=received))continue;
                     var p=new Pose{x=r.ReadSingle(),y=r.ReadSingle(),z=r.ReadSingle(),yaw=r.ReadSingle(),
                         speed=r.ReadSingle(),time=r.ReadSingle(),seeds=r.ReadInt32(),mode=r.ReadByte(),call=r.ReadByte()};
+                    int flags=data.Length==43?r.ReadByte():0;
+                    if(flags>3)continue;
+                    p.male=(flags&1)!=0;p.hopping=(flags&2)!=0;
                     if(!(Math.Abs(p.x)<=CloudFlight.HalfSpan+1 && Math.Abs(p.z)<=CloudFlight.HalfSpan+1 &&
                         (p.y>=-13 || DeepSea.Region(new UnityEngine.Vector3(p.x,p.y,p.z))>=0) && p.y<=CloudFlight.Ceiling+1 &&
                         Math.Abs(p.yaw)<10000 && p.speed>=0 && p.speed<80 && p.time>=0 && p.time<10000000
                         && p.mode<RayVoyage.FirstMode+RayVoyage.Count && p.seeds>=0 && p.seeds<262144))continue;
+                    extended|=data.Length==43;
                     other=id;received=s;partner=sender;Friend=p;lastSeen=now;Paired=true;Status="两人同行";
                 }
             }
@@ -70,19 +76,23 @@ public sealed class BreezeRoom : IDisposable
             }
             if(partner==null || now<nextSend)return;
             nextSend=now+.05;
-            using(var m=new MemoryStream(42))
+            using(var m=new MemoryStream(43))
             using(var w=new BinaryWriter(m)) {
                 w.Write(Protocol);w.Write(own);w.Write(++seq);
                 w.Write(me.x);w.Write(me.y);w.Write(me.z);w.Write(me.yaw%360);w.Write(me.speed);w.Write(me.time);
                 w.Write(me.seeds);w.Write(me.mode);w.Write(me.call);
+                w.Write((byte)((me.male?1:0)|(me.hopping?2:0)));
                 byte[] b=m.GetBuffer();socket.Send(b,(int)m.Length,partner);
+                // Old builds listen only for the 42-byte prefix. Both copies
+                // share a sequence number so a new peer applies the pose once.
+                if(!extended)socket.Send(b,42,partner);
             }
         } catch(SocketException e) {
             if(e.SocketErrorCode==SocketError.WouldBlock)return;
             Dispose();Status="网络不可用，已回到单机";
         }
     }
-    void ForgetPeer(){partner=null;Paired=false;Friend=default;}
+    void ForgetPeer(){partner=null;Paired=false;Friend=default;extended=false;}
     public void Dispose() {
         socket?.Close();socket=null;Host=false;ForgetPeer();
         Status="独自漫游";

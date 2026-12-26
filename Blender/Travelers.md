@@ -43,3 +43,15 @@ python Blender/package_travelers.py --players Blender/Player --zip
 - Blender 检查主体流形、动作变形、眼睑和嘴巴、骨骼与纹理，分别回读 FBX、GLB、合影、动画工程与转台视频。
 - Unity 编辑模式的 **Kongling → Player → Verify both hovering travelers** 检查两套骨架、换装、表情、30 / 60 / 120 帧下的离地间隙和移动速度，并覆盖六种待机动作及其打断。
 - **Kongling → Player → Render Three Views** 在独立预览场景中输出双人的正侧背、表情、坐姿和飞行截图，结果在 `Build/Photos` 中。
+
+## 游戏动作录像
+
+`Glide.mp4` 对照展示同一时刻的全身和表情。前 9 秒是铃兰，后 9 秒是花楸。两段均使用运行时姿势，经过待机、加速、转向和收势。预览中的两个机位用于观察动作，实际游戏使用原有跟随镜头。
+
+在 Unity 编辑模式选 **Kongling → Player → Render hover sequence**，将生成 432 张 1920 × 1080 的双视图。执行以下命令，把 `Hover-*` 中最新的一组完整序列编码为 24 帧每秒的无声视频，再打包到本地交付文件。
+
+```powershell
+$frames = Get-ChildItem Build/Photos/Hover-* -Directory | Where-Object { (Get-ChildItem $_.FullName -Filter 'Glide*.png').Count -eq 432 } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+blender -b --factory-startup --python-exit-code 1 -P Blender/traveler_reel.py -- $frames.FullName Build/Travelers/Glide.mp4
+python Blender/package_travelers.py --zip --motion
+```

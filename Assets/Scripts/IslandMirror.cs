@@ -10,6 +10,7 @@ public sealed class IslandMirror : IDisposable {
     const int EchoLayer=27,PlayerLayer=26,GuestLayer=25;
     readonly Camera viewer;
     readonly Meadow world;
+    readonly Spirit player;
     readonly MaterialPropertyBlock block=new MaterialPropertyBlock();
     readonly int originalMask;
     readonly Plane[] frustum=new Plane[6];
@@ -21,6 +22,7 @@ public sealed class IslandMirror : IDisposable {
         public Vector3 p;
         public float time,heading,speed;
         public int mode;
+        public bool hopping;
     }
     readonly Sample[] history=new Sample[128];
     int first,count;
@@ -39,16 +41,16 @@ public sealed class IslandMirror : IDisposable {
         for(int i=0;i<parent.childCount;i++)Assign(parent.GetChild(i),layer);
     }
     public IslandMirror(Meadow m,Camera view,Spirit self,Spirit friend){
-        world=m;viewer=view;originalMask=view.cullingMask;
+        world=m;viewer=view;player=self;originalMask=view.cullingMask;
         viewer.cullingMask=originalMask&~((1<<EchoLayer)|(1<<BlossomLayer));
         Assign(self.root,PlayerLayer);Assign(friend.root,GuestLayer);
     }
-    void Pose(Vector3 p,float heading,float speed,int mode,float clock,float dt){
+    void Pose(Vector3 p,float heading,float speed,int mode,float clock,float dt,bool hopping){
         now+=dt;
         var last=history[(first+count+127)%128];
         if(count>0&&(p-last.p).sqrMagnitude>12)count=0;
         if(count==128){first=(first+1)%128;count--;}
-        var current=new Sample{p=p,heading=heading,speed=speed,mode=mode,time=now};
+        var current=new Sample{p=p,heading=heading,speed=speed,mode=mode,time=now,hopping=hopping};
         history[(first+count++)%128]=current;
         float target=now-.52f;
         while(count>2&&history[(first+1)%128].time<=target){first=(first+1)%128;count--;}
@@ -56,9 +58,15 @@ public sealed class IslandMirror : IDisposable {
         float u=Mathf.InverseLerp(a.time,b.time,target);
         var q=Vector3.Lerp(a.p,b.p,u);
         float motion=Mathf.Lerp(a.speed,b.speed,u);
-        echo.Put(q,Mathf.LerpAngle(a.heading,b.heading,u),motion,a.mode,clock-.52f,IslandContact.Surface(q));
-        // The reflection keeps its own delayed, exaggerated stride.
-        echo.ReflectStep(clock-.52f,motion);
+        if(echo.Male!=player.Male){
+            echo.SetAppearance(player.Male);
+            DisableEchoShadows();
+        }
+        echo.Put(q,Mathf.LerpAngle(a.heading,b.heading,u),motion,a.mode,clock-.52f,IslandContact.Surface(q),hopping:a.hopping);
+    }
+    void DisableEchoShadows(){
+        foreach(var r in echo.root.GetComponentsInChildren<Renderer>(true))
+            r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
     }
     void SelectPool(IslandPools.Pool next){
         if(active==next)return;
@@ -66,7 +74,7 @@ public sealed class IslandMirror : IDisposable {
         if(echo!=null && echo.root)echo.root.gameObject.SetActive(false);
         count=0;active=next;
     }
-    public void Step(int isle,Vector3 p,float heading,float speed,int mode,float clock,float dt){
+    public void Step(int isle,Vector3 p,float heading,float speed,int mode,float clock,float dt,bool hopping=false){
         IslandPools.Pool found=null;
         if(isle==3||isle==5){
             foreach(var lake in world.pools.all){
@@ -78,13 +86,12 @@ public sealed class IslandMirror : IDisposable {
         if(active==null)return;
         if(isle==5){
             if(echo==null){
-                echo=new Spirit(world);echo.root.name="The other spirit";
+                echo=new Spirit(world,false,player.Male);echo.root.name="The other spirit";
                 Assign(echo.root,EchoLayer);
-                foreach(var r in echo.root.GetComponentsInChildren<Renderer>(true))
-                    r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                DisableEchoShadows();
             }
             echo.root.gameObject.SetActive(true);
-            Pose(p,heading,speed,mode,clock,dt);
+            Pose(p,heading,speed,mode,clock,dt,hopping);
         }
         // Keep the delayed pose advancing even while the pond is behind us.
         // Use this frame's camera, including close inserts and rapid turns.

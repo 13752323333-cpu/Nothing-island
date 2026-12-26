@@ -2,6 +2,7 @@ using System;
 using System.Net;
 using UnityEngine;
 
+[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 public sealed partial class IslandGame : MonoBehaviour {
     static string[] Names=>IslandWoods.Names;
     IslandMirror mirrors;
@@ -57,6 +58,22 @@ public sealed partial class IslandGame : MonoBehaviour {
         useGUILayout=false; // All controls use explicit rectangles.
         Application.runInBackground=true;
         Application.targetFrameRate=75;
+#if UNITY_EDITOR
+        if(PlayState.rebuilding){
+            PlayState.rebuilding=false;
+            BeginJourney(PlayerPrefs.GetInt(TravelerRig.Preference,0)==1);
+            return;
+        }
+#endif
+        if(Application.isPlaying){
+            enabled=false;
+            gameObject.AddComponent<TravelerEntrance>().Show(this);
+            return;
+        }
+        BeginJourney(PlayerPrefs.GetInt(TravelerRig.Preference,0)==1);
+    }
+    internal void BeginJourney(bool male){
+        enabled=true;
         view=Camera.main;
         if(view==null){
             view=new GameObject("Breeze").AddComponent<Camera>();
@@ -66,7 +83,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         view.fieldOfView=58;
         sea=view.gameObject.AddComponent<CloudSea>();sea.enabled=false;
         winds=new WindGarden();
-        meadow=new Meadow();self=new Spirit(meadow);friend=new Spirit(meadow,true);
+        meadow=new Meadow();self=new Spirit(meadow,false,male);friend=new Spirit(meadow,true);
         cove=new HiddenCove(meadow.pools,meadow.canopy);
         reefs=new TideGardens(meadow);
         memories=new Keepsakes(meadow,deep);
@@ -370,7 +387,9 @@ public sealed partial class IslandGame : MonoBehaviour {
 #if UNITY_EDITOR
     // Script recompilation keeps scene objects, but discards plain C# objects
     // such as the chart and prop pools. Rebuild the generated runtime only.
-    sealed class PlayState {
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+    sealed partial class PlayState {
+        public static bool rebuilding;
         public Vector3 position;
         public int home;
         public float yaw,pitch,opening,face,clock;
@@ -383,6 +402,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             UnityEngine.SceneManagement.SceneManager.sceneCount!=1)return;
         var snapshot=new PlayState{position=p,home=home,yaw=yaw,pitch=pitch,
             opening=opening,face=face,clock=clock,grounded=grounded};
+        PlayState.rebuilding=true;
         UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(scene.buildIndex).completed+=_=>{
             var game=FindAnyObjectByType<IslandGame>();
             if(game)game.Restore(snapshot);
@@ -412,12 +432,13 @@ public sealed partial class IslandGame : MonoBehaviour {
         bool hopping=!grounded && !swimming && !deep.Active && !FlightRules.Free(rain);
         int mode=ride.Seated?RayVoyage.FirstMode+ride.Index:rest?2:hopping?0:!grounded?1:opening>.35f||Time.time-pulseTime<1?3:0;
         room.Tick(new BreezeRoom.Pose{x=p.x,y=p.y,z=p.z,yaw=face,speed=travelSpeed,
-            time=clock,seeds=mask,mode=(byte)mode,call=calls},Time.realtimeSinceStartupAsDouble);
+            time=clock,seeds=mask,mode=(byte)mode,call=calls,male=self.Male,hopping=hopping},Time.realtimeSinceStartupAsDouble);
         var guest=room.Friend;
         bool together=room.Paired && DeepSea.Region(new Vector3(guest.x,guest.y,guest.z))==deep.Isle;
         friend.root.gameObject.SetActive(together);
         if(room.Paired){
             var v=room.Friend;
+            friend.SetAppearance(v.male);
             if(!room.Host){
                 clock=!paired||Mathf.Abs(clock-v.time)>.4f?v.time:Mathf.Lerp(clock,v.time,1-Mathf.Exp(-dt*5));
                 if(ride.Seated)FollowRay(0);
@@ -433,7 +454,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             other=Vector3.Lerp(other,next,blend);
             otherFace=Mathf.LerpAngle(otherFace,v.yaw,blend);
             if(together && v.mode>=RayVoyage.FirstMode)RayVoyage.Sit(friend,v.mode-RayVoyage.FirstMode,room.Host,clock,other);
-            else if(together)friend.Put(other,otherFace,v.speed,v.mode,clock,IslandContact.Surface(other));
+            else if(together)friend.Put(other,otherFace,v.speed,v.mode,clock,IslandContact.Surface(other),hopping:v.hopping);
             Save(mask|v.seeds);
             if(paired&&heard!=v.call){Ring();Say("旅伴在向你问好");}
             if(!paired)Say("有一位旅伴来到了岛上");
@@ -449,7 +470,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             self.Put(p,face+RainFinale.Turn(shot),0,AtBellStage?0:1,clock,AtBellStage?p.y:IslandContact.Surface(p),shot,rain.Ending==2);
         }else self.Put(p,face,travelSpeed,mode,clock,AtBellStage?p.y:IslandContact.Surface(p),hopping:hopping);
         self.root.localRotation*=Quaternion.Euler(0,0,flight.bank);
-        bool guestLow=together && (guest.mode==0 || guest.mode==3) &&
+        bool guestLow=together && !guest.hopping && (guest.mode==0 || guest.mode==3) &&
             Mathf.Abs(other.y-IslandContact.Surface(other))<.115f;
         prints.Step(dt,self,grounded&&!rest&&!swimming&&!AtBellStage,friend,together,guestLow);
         var lake=meadow.pools.At(p);
@@ -505,7 +526,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         winds.Step(clock,p,face,travelSpeed,paired,other,otherFace,paired?room.Friend.speed:0);
         memories.Step(p,clock,!ride.Active && !menu && !study.Showing && passage.Cover<.01f,view);
         meadow.stories.Step(resident,p,clock,menu || journalOpen || trial!=null?0:dt,narrator.Delivered,ritual,rain.Mask);
-        mirrors.Step(resident,trialStage!=null && trialStage.WaterSet?trialStage.Pond:p,face,travelSpeed,mode,clock,dt);
+        mirrors.Step(resident,trialStage!=null && trialStage.WaterSet?trialStage.Pond:p,face,travelSpeed,mode,clock,dt,hopping);
         int shore=current==HiddenCove.Index && p.y<HiddenCove.Floor(p)+16?current:resident;
         RainStep(dt,shore);
         int cloud=aloft && !ride.Active?CloudHavens.Nearby(p,2):-1;

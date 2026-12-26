@@ -95,7 +95,7 @@
 使用 Unity 6000.7.0f1、内置渲染管线和传统输入接口。仓库已包含可运行的群岛、角色和森林资源。首次打开时只需添加这一个 Unity 工程。
 
 1. 在 Unity Hub 添加仓库根目录，打开工程，等待编译完成。
-2. 选择 **Kongling → Open Meadow** 打开 `Assets/Scenes/Meadow.unity`，按 Play。在运行时创建地形、角色、天空、光种和界面，编辑状态下场景只有入口对象。
+2. 选择 **Kongling → Open Meadow** 打开 `Assets/Scenes/Meadow.unity`，按 Play。先选形象，再进入群岛。编辑状态下场景只有入口对象。
 3. 需要 Windows 程序时，安装 Windows Build Support (Mono)，选择 **Kongling → Build Windows**。程序位于 `Build/Windows/Kongling.exe`。分发时请保留整个 Windows 文件夹。
 
 ## 重新生成资源（可选）
@@ -106,7 +106,7 @@
 blender -b --factory-startup --python-exit-code 1 --python Blender/generate.py
 ```
 
-生成脚本会重建群岛、主角及森林资源，包括 `Blender/Kongling.blend`、`Build/Lumen/Petal.blend`、`Assets/Resources` 中的 Meadow、Isles、LumenSkin、LumenMotion 和 OldElder 的网格与贴图。手工修改前请先另存副本。只在后台空白会话里运行生成脚本。
+生成脚本会重建群岛、旧版 Petal 和森林资源，包括 `Blender/Kongling.blend`、`Build/Lumen/Petal.blend`、`Assets/Resources` 中的 Meadow、Isles、LumenSkin、LumenMotion 和 OldElder 的网格与贴图。手工修改前请先另存副本。只在后台空白会话里运行生成脚本。
 
 地图使用 gzip 无损压缩，Unity 加载器和离线生成工具也能读取早期的未压缩文件。雾杉岛 155 棵古树共用九套树形，每套有三级细节。树冠和枝梢分别读取 `Canopy.png` 和 `Sprigs.png`，RGB 通道依次存储叶色明暗、折面与叶脉、镂空覆盖度。它们必须按线性数据导入。只重做贴图可运行 `node Blender/bark.cjs`。
 
@@ -122,17 +122,19 @@ blender -b --factory-startup --python-exit-code 1 --python Blender/generate.py
 
 地表、碰撞和水岸共用最终高度。近景按坡度、湿度和小路位置混合土壤、碎石、苔藓与落叶。单独重建地表贴图可运行 `node Blender/loam.cjs`。`Loam.png` 使用线性数据，红绿通道记录法线方向，蓝色记录凹凸明暗，透明通道记录露出的矿物颗粒。
 
-在编辑模式打开 `Assets/Scenes/Meadow.unity`，选择 **Kongling → Check Forest**。临时场景会检查地面翻面、岩壁接缝、云上石阶、远近景、光照恢复、双人脚印和水波，并将各处画面存入 `Build/Photos/Forest-*`。
+在编辑模式打开 `Assets/Scenes/Meadow.unity`，选择 **Kongling → Check Forest**。临时场景会检查地面翻面、岩壁接缝、云上石阶、远近景、光照恢复、双人漂浮尾迹和水波，并将各处画面存入 `Build/Photos/Forest-*`。
 
 在编辑器中进入单机 Play 后，选择 **Kongling → Check Islands** 可检查岛屿间隔、面积、18 颗光种、桥面高度与近景回收。该检查不会更改存档。
 
 ## 单独预览精灵
 
-`Blender/Player/Muguet.fbx` 是铃兰精灵半身肖像。生成、表情和动画的使用方法见 [Muguet.md](Blender/Muguet.md)。游戏继续使用带全身绑定的 Petal。
+启动 Unity 版后先选择形象。点选铃兰或花楸，按「进入空灵岛」确认。也可以用左右方向键、A / D 或 Tab 切换，按回车或空格确认。游戏记住上次选择，进入岛后可在 Esc 菜单随时切换。两个形象共用旅程进度。
 
-游戏和展示模型共用 21 个关节，包含眼睛、闭眼时的眼睑和微笑三个独立控制点。Unity 从 `LumenSkin.bytes` 加载一体蒙皮和服饰。LumenIvory、LumenVeil 和 LumenFace 分别处理衣装与身体、透明叶翼和头部。面部用镜头左前上方的中性柔光，正交展示保留中性的轮廓光。游戏镜头中，`LumenAtmosphere.hlsl` 让衣褶、耳朵、发束和叶翼接收岛上的斑驳日光和入水后的折光。Opal 顶点色只保留脸颊和鼻尖的红润、金绿色虹膜和瞳孔渐变。导出到 Unity 的不透明头部用顶点 Alpha 区分面部皮肤（0）和其他部位（255）。在项目根目录运行 `blender -b Blender/Player/Petal.blend -P Blender/neutral_portraits.py -- Build/Portrait 1800` 可用白色面光源和中性灰背景渲染同帧的 0°、45° 和 90° 特写。编辑模式下选择 **Kongling → Player → Render Three Views** 可验证绑定、急停回摆、脚底漂移、起降缓冲、坐姿和动作变形，并在 `Build/Photos` 下生成正面、侧面、背面、面部、伸手、抱膝和滑翔七张正交截图，一张八帧侧面动作表，以及同帧的正面、42° 和 90° 三张头部特写。
+`Blender/Player/Muguet-Full.fbx` 和 `Rowan-Full.fbx` 是两位精灵的赤足全身模型。每人有 48 根骨骼和两对透明叶翼。铃兰穿着与身体一体的分层花瓣，花楸穿短衫和短裤。生成、导出、离线查看器和转台见 [Travelers.md](Blender/Travelers.md)。第十四版铃兰半身肖像及其动画另见 [Muguet.md](Blender/Muguet.md)。
 
-`Blender/Player` 保存本版的 .blend 和 .glb。Unity 根据 `LumenMotion.bytes` 分别驱动 60 组发束、2 片刺绣披肩、50 片裙摆和 4 片叶翼。起坐时在两套同拓扑裙摆之间连续变形，平时只绘制一层。风力与林中安静状态同步。每束使用两个受限的阻尼弹簧，根部固定，末端响应重力、转身、气流和运动惯性。每个玩家独立模拟，传送或长时间暂停后重置。Unity 根据原有输入和动作状态控制侧头、眨眼、微笑、迈步、伸手、飞行、游泳和抱膝时的闭眼休息。角色按包含发顶在内的四头身塑形。步态由实际位移驱动，支撑脚通过两段逆向运动学贴地。起步、伸手、起飞和起坐的过渡分别为 0.18、0.21、0.22 和 0.25 秒。起跳蓄力和落地屈膝只改变渲染姿势，上下翼各自延迟弯曲。GLB 含四秒悬浮循环，Blender 另在第 105 至 112 帧保留四个步态、伸手、起飞、滑翔和抱膝姿势。
+Unity 读取 `Assets/Resources/Travelers` 中的骨骼模型与贴图。静止时角色低悬，随呼吸轻轻起伏，偶尔侧耳、接光或舒展。地面移动时脚尖下垂、腿部保持前后错开。起步和转身会带动眼神、眉毛和嘴角。选择 **Kongling → Player → Verify both hovering travelers** 可验证模型、动作与表情。选择 **Render Three Views** 在 `Build/Photos` 生成正侧背、特写、伸手、坐姿与滑行画面。
+
+### 旧版 Petal 资产
 
 角色的长发、侧辫、花饰、披肩、靴子、袖子和叶脉由 `Blender/bells.py` 生成。袖子与短靴共用手臂和腿的骨骼。展示图用以下命令生成，最后一个参数也可改成 `face`、`body`、`back`、`walk`、`reach`、`fly` 或 `rest`。树枝、萤火虫、指尖姿势和搭在膝上的裙摆只在展示时生成，不写回模型或 Unity 场景。
 
@@ -161,7 +163,7 @@ python Preview/build.py
 
 | 输入 | 动作 |
 | --- | --- |
-| WASD | 相对镜头移动。通关前在陆地按住 Q 快跑，按 G 朝向光路 |
+| WASD | 相对镜头贴地漂浮。通关前按住 Q 加速，按 G 朝向光路 |
 | 鼠标拖动或方向键 | 转动镜头 |
 | Unity 跟随镜头 | 距离固定在最近档，遇到遮挡自动收近 |
 | 按住 T | 在岸上和海底细看。拖动鼠标或用 WASD 转动，滚轮缩放，E 切换细节 |
@@ -174,7 +176,7 @@ python Preview/build.py
 | R | 回到最近落脚的岛 |
 | F8 | Unity 无界面拍照，编辑器保存在 Build/Photos，Windows 版保存在游戏持久化目录的 Photos 文件夹 |
 | H / Tab | 隐藏界面 / 打开或收起地图与手记 |
-| Esc | 菜单、声音、返回起点和 Unity 联机 |
+| Esc | 菜单、切换形象、声音、返回起点和 Unity 联机 |
 
 六座森林岛各有三颗光种，靠近即可拾取并保存。飞行解锁后，飞出边界或落入低云会被送回最近落脚的岛。
 
@@ -182,21 +184,22 @@ python Preview/build.py
 
 双方使用同一版 Unity 游戏。房主按 Esc 创建双人房间，旅伴输入菜单显示的局域网 IPv4 地址并加入。本机双开可用 127.0.0.1。房主使用 UDP 42186，默认单机时不监听端口。
 
-移动、飞行、坐下和铃声会同步。两人的光种进度会取并集，写入双方本地存档。访客掉线后回到单机，房主继续等待。只在可信的本地网络使用，原型没有账号验证、公网匹配或中继服务。
+两人可分别选择形象。形象、贴地漂浮、跃起、飞行、坐下和铃声会同步。两人的光种进度会取并集，写入双方本地存档。访客掉线后回到单机，房主继续等待。只在可信的本地网络使用，原型没有账号验证、公网匹配或中继服务。
 
-两名玩家都能压弯草叶、拨开枝条、惊动小动物和激起水波。靴印随坡面贴合，沾水后会在岸上留下渐淡的湿痕。各端根据收到的位置和动作就地计算这些短时效果，网络延迟可能使两端略有差异。脚印、草叶弯曲和涟漪不写入存档。
+两名玩家都能压弯草叶、拨开枝条、惊动小动物和激起水波。低空掠过地面会留下短暂的气流尾迹，沾水后在岸上渐淡。各端根据收到的位置和动作就地计算这些短时效果，网络延迟可能使两端略有差异。尾迹、草叶弯曲和涟漪不写入存档。
 
 ## 工程结构
 
 - `Blender/create.py` 构造基础网格、建筑和植被，并导出带顶点颜色的网格。
-- `Blender/faerie.py` 提供基础曲面工具与群岛的简化角色。`Blender/petal.py` 创建游戏主角、花瓣裙和透明叶翼，`Blender/petal_rig.py` 处理蒙皮、骨骼和动态分组。
+- `Blender/faerie.py` 提供基础曲面工具与群岛的简化角色。`Blender/petal.py` 创建旧版 Petal、花瓣裙和透明叶翼，`Blender/petal_rig.py` 处理蒙皮、骨骼和动态分组。
 - `Blender/portrait.py` 生成独立角色及 4 秒贴地飞行循环。第 105 至 112 帧另存八个展示姿势。`Blender/interchange.py` 导出带循环动画的 GLB。
 - `Blender/woodland.py` 创建林下小动物、古树和菌丛。
 - `Blender/brook.py` 创建树根桥、藤蔓、水面、睡莲和瀑布。
 - `Assets/Scripts/IslandDetail.cs` 根据落地点回收和复用近景对象。
 - `Assets/Scripts/WoodLife.cs` 驱动小动物、萤火和林间光束。
 - `Blender/world.py` 生成六座岛的地表、植被、云层、建筑位置和光种坐标。
-- `Assets/Scripts/Meadow.cs` 读取资源，创建场景并驱动风车、飞鸟与角色动画。
+- `Assets/Scripts/Meadow.cs` 读取资源，创建场景并驱动风车与飞鸟。
+- `Assets/Scripts/TravelerEntrance.cs` 控制形象选择，`Spirit.cs`、`TravelerRig.cs` 和 `SpiritGestures.cs` 负责两位角色的实时动画。
 - `Assets/Scripts/IslandGame.cs` 管理控制、镜头、收集、存档、环境声与菜单。
 - `Assets/Scripts/BreezeRoom.cs` 实现双人房间和状态同步。
 - `Preview/` 提供 WebGL 2 预览源码与离线打包脚本。

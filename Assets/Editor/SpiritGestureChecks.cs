@@ -7,7 +7,7 @@ public static class SpiritGestureChecks {
     public static void Verify(Spirit actor,Action<string,Spirit> capture=null){
         var bones=actor.root.GetComponentsInChildren<Transform>(true);
         Transform Bone(string name)=>Array.Find(bones,x=>x.name==name)??throw new InvalidDataException(name);
-        var moving=Array.ConvertAll(new[]{"Lumen","BreezeHead","SleeveL","SleeveR","ElbowL","ElbowR","PalmL","PalmR","VeilL","VeilR"},Bone);
+        var moving=Array.ConvertAll(new[]{"Glide","Head","UpperArm.L","UpperArm.R","Forearm.L","Forearm.R","Hand.L","Hand.R","Forewing.L","Forewing.R"},Bone);
         var last=new Quaternion[moving.Length];
         float worst=0;string where="";
         int frames=0;
@@ -67,9 +67,11 @@ public static class SpiritGestureChecks {
 #if UNITY_EDITOR && !ACTING_TEST
     [UnityEditor.MenuItem("Kongling/Verify spirit gestures")]
     public static void Run(){
-        var actor=new Spirit(LumenModel.Load());
-        try{Verify(actor);}
-        finally{UnityEngine.Object.DestroyImmediate(actor.root.gameObject);}
+        foreach(bool male in new[]{false,true}){
+            var actor=new Spirit(male);
+            try{Verify(actor);}
+            finally{UnityEngine.Object.DestroyImmediate(actor.root.gameObject);}
+        }
     }
 #endif
 }

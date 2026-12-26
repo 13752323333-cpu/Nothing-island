@@ -384,7 +384,7 @@ public sealed partial class IslandGame {
         var keys=rest?RestKeys:ride.Active?(ride.Seated?RideKeys:MountKeys):
             haven>=0?HavenKeys:AtBellStage?(HomePending?HomeKeys:BellKeys):aloft?FlightKeys:
             deep.Active?(deep.Story.InReach?ReturnKeys:DiveKeys):swimming?SwimKeys():
-            FlightRules.Free(rain)?FreeKeys:WalkKeys;
+            FlightRules.Free(rain)?FreeKeys:GlideKeys;
         DrawKeyStrip(w,h,keys);
     }
     static readonly (string key,string label)[]
@@ -402,7 +402,7 @@ public sealed partial class IslandGame {
         RiseKeys={("空格","上浮"),("E","摇铃")},
         LiftKeys={("空格","飞起"),("E","摇铃")},
         FreeKeys={("WASD","移动"),("空格/Shift","起落"),("E","回应"),("C","云海"),("F","坐下"),("Tab","手记")},
-        WalkKeys={("WASD","移动"),("空格","跳跃"),("Q","快跑"),("E","互动"),("Tab","手记"),("J","光路"),("C","随风")},
+        GlideKeys={("WASD","贴地漂浮"),("空格","跃起"),("Q","加速"),("E","互动"),("Tab","手记"),("J","光路"),("C","随风")},
         CombatKeys={("按住 E","铃光"),("F","护翼反击"),("WASD/空格","闪避"),("长按 B","安抚"),("R","离开")};
     (string key,string label)[] SwimKeys(){
         var pool=meadow.pools.At(p);
@@ -435,6 +435,10 @@ public sealed partial class IslandGame {
 
         // Header
         DrawStyledText(new Rect(mx,my+18,mw,42),"空  灵  岛",text,30,UiIvory,a);
+        if(ActionButton(new Rect(mx+36,my+24,148,34),self.Male?"换成铃兰":"换成花楸",false,false,a,15)){
+            self.SetAppearance(!self.Male);
+            TravelerEntrance.Remember(self.Male);
+        }
         if(cinema && CanWatchOpening && ActionButton(new Rect(mx+mw-184,my+24,148,34),
             "重看序章   F9",false,false,a,15))cinema.Begin();
         string sub=(deep.Active?DeepSea.Names[deep.Isle]:aloft?"风眠云海":current>=0?NameOf(current):"云海")+
@@ -569,7 +573,7 @@ public sealed partial class IslandGame {
         float ky=y+142;
         DrawStyledText(new Rect(x,ky,w,22),"操作速查",textLeft,14,UiGold,a);
         var leftKeys=new[]{
-            ("WASD",FlightRules.Free(rain)?"移动 / 自由飞行":"步行 / 游泳"),
+            ("WASD",FlightRules.Free(rain)?"漂浮 / 自由飞行":"漂浮 / 游泳"),
             ("空格 / Shift",AtBellStage?"升台 / 降台":FlightRules.Free(rain)?"上升 / 下降与下潜":"跳跃、上浮 / 下潜"),
             ("E / F","互动摇铃 / 坐下护翼"),
             ("C / B",FlightRules.Free(rain)?"前往云海 / 离开深海":"随风 / 离开深海")
@@ -577,7 +581,7 @@ public sealed partial class IslandGame {
         var rightKeys=new[]{
             ("鼠标 / 方向键","环视（固定近景）"),
             ("Tab / J","风的手记 / 光路指引"),
-            ("Q / G",FlightRules.Free(rain)?"高空乘风 / 骑乘云鳐":"快跑、游泳加速 / 面向光路"),
+            ("Q / G",FlightRules.Free(rain)?"高空乘风 / 骑乘云鳐":"漂浮、游泳加速 / 面向光路"),
             ("R / H / F8","回岛 / 隐界面 / 拍照")
         };
         for(int i=0;i<leftKeys.Length;i++){

@@ -9,7 +9,6 @@ using Debug = UnityEngine.Debug;
 public static class IslandBuild {
     const string Scene="Assets/Scenes/Meadow.unity";
     static bool Ready => File.Exists("Assets/Resources/Meadow.bytes") && File.Exists("Assets/Resources/Isles.json") &&
-        File.Exists("Assets/Resources/LumenSkin.bytes") && File.Exists("Assets/Resources/LumenMotion.bytes") &&
         File.Exists("Assets/Resources/OldElder/Grove.bytes") && File.Exists("Assets/Resources/OldElder/Sprigs.png") &&
         File.Exists("Assets/Resources/OldElder/Elder.bytes") && File.Exists("Assets/Resources/OldElder/Canopy.png") &&
         File.Exists("Assets/Resources/Loam.png") &&
@@ -55,6 +54,7 @@ public static class IslandBuild {
 
     [MenuItem("Kongling/Build Windows")]
     public static void Windows(){
+        TravelerChecks.RequireResources();
         if(!Ready)throw new InvalidOperationException("Run Kongling > Generate with Blender first.");
         PlayerSettings.companyName="Kongling";
         PlayerSettings.productName="Kongling";

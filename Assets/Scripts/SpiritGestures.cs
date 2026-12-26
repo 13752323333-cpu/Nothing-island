@@ -12,11 +12,13 @@ public sealed class SpiritGestures {
     }
     public struct Pose {
         public Arm left,right;
-        public float yaw,pitch,lean,close,smile,focus,attention,wing;
+        public float yaw,pitch,lean,close,smile,focus,attention,wing,curiosity;
     }
     float still,weight,velocity,effort,updraft;
     float seatedTime,flightTime,groundTime;
-    bool wasStill,started;
+    bool wasStill,started,first;
+    readonly bool alternate;
+    public SpiritGestures(bool alternate=false){this.alternate=alternate;}
     Gesture action;
     int next;
     bool queued;
@@ -81,12 +83,12 @@ public sealed class SpiritGestures {
         }
     }
 
-    public Pose Step(float dt,bool cut,float speed,float vertical,float bank,float walk,float lift,
+    public Pose Step(float dt,bool cut,float speed,float vertical,float bank,float skimWeight,float lift,
                      float swim,float sit,float greet,float impact,float time){
         Pose p=default;
         if(cut){
             weight=still=velocity=effort=updraft=seatedTime=flightTime=groundTime=0;
-            wasStill=false;velocity=speed;dt=0;next=0;
+            wasStill=false;first=true;velocity=speed;dt=0;next=alternate?4:0;
         }
         float free=(1-swim)*(1-sit)*(1-greet)*(1-impact);
         bool calm=speed<.075f && lift<.03f && free>.985f && Mathf.Abs(bank)<.16f;
@@ -98,7 +100,8 @@ public sealed class SpiritGestures {
         if(calm && weight<=0 && !wasStill){
             action=queued?cue:(Gesture)next;
             started=queued;
-            still=queued?0:-.96f;
+            still=queued?0:first&&alternate?-2.13f:-.96f;
+            first=false;
             queued=false;wasStill=true;
         }
         if(wasStill)weight=Mathf.Min(1,weight+3.5f*dt);
@@ -111,19 +114,24 @@ public sealed class SpiritGestures {
         velocity=Lag(velocity,speed,dt,6.4f);
         effort=Lag(effort,Mathf.Clamp((speed-velocity)/1.7f,-1,1),dt,13);
         updraft=Lag(updraft,Mathf.Clamp(vertical/4.5f,-1,1),dt,7);
-        float drive=free*Mathf.Clamp01(walk+lift+Mathf.Abs(effort));
+        float drive=free*Mathf.Clamp01(skimWeight+lift+Mathf.Abs(effort));
         float push=drive*Mathf.Max(effort,0),brake=drive*Mathf.Max(-effort,0);
         float corner=bank*drive;
         p.pitch+=4*push-6*brake+lift*free*updraft*6;
         p.lean-=3.2f*corner;
         p.wing+=10*brake-4*push;
-        p.smile+=.38f*push;
-        float run=walk*Ease(speed,.48f,2.8f)*free;
+        // A lift of the brows on release, a smile on acceleration and
+        // a short narrowing of the eyes into the wind. No footfall clock.
+        p.smile+=.41f*push+.23f*brake;
+        p.curiosity=.63f*brake+.37f*push+.34f*Mathf.Abs(corner)+.36f*p.attention;
+        p.close=Mathf.Max(p.close,.126f*push+.067f*Mathf.Abs(corner));
+        float skimSpeed=skimWeight*Ease(speed,.48f,2.8f)*free;
         float fly=lift*free;
-        groundTime=run>.1f?Mathf.Repeat(groundTime+dt,6.8f):0;
+        groundTime=skimSpeed>.1f?Mathf.Repeat(groundTime+dt,6.8f):0;
         flightTime=fly>.1f?Mathf.Repeat(flightTime+dt,5.6f):0;
-        float skim=run*Hold(groundTime,.85f,1.77f,2.89f,3.98f);
-        float glance=run*Hold(groundTime,3.98f,4.6f,5.04f,5.9f);
+        float skim=skimSpeed*Hold(groundTime,.85f,1.77f,2.89f,3.98f);
+        float glance=skimSpeed*Hold(groundTime,3.98f,4.6f,5.04f,5.9f);
+        p.curiosity+=.27f*glance;p.smile+=.14f*skim;
         p.left.Add(skim,5,7,35,8,-18);
         p.focus+=glance-.64f*skim;p.yaw+=10*glance-6*skim;p.pitch-=4*skim;
         float coast=fly*Hold(flightTime,.44f,1.52f,3.7f,5.2f);
