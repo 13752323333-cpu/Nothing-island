@@ -63,6 +63,7 @@ internal sealed partial class ShoreKin {
         }
     }
     // Four support heights rather than one assumed floor plane.
+    bool RigidFoot=>Island==1 || Island==2 || Island==5;
     void SeatToy(int id){
         if(Island==3)return;
         // The wide frames stand across the contour. Prefer a view facing
@@ -76,12 +77,24 @@ internal sealed partial class ShoreKin {
             float high=Max(Max(h.x,h.y),Max(h.z,h.w));
             float low=Min(Min(h.x,h.y),Min(h.z,h.w));
             float back=IslandContact.Reach(frame.position+Y*1.47f,-frame.forward+Y*.156f,4,.31f);
-            float score=Max(high,-low)+.37f*(high-low)+.017f*Abs(i)+(4-back)*.31f;
+            float score=Max(high,-low)+.67f*(high-low)+.014f*Abs(i)+(4-back)*.31f;
             if(score>=best)continue;
             best=score;yaw=i*5;
             rise=Clamp(high-.093f,0,.481f);
         }
         frame.rotation=facing*Quaternion.Euler(0,yaw,0);
+        if(RigidFoot){
+            // Let the stonework or sleepers disappear into the ground.
+            // Shearing the four quadrants of a lathed foot opens seams.
+            float high=0;
+            for(int k=0;k<18;k++){
+                var d=ForestMesh.Rad(k*Tau/18);
+                var span=Island==2?new Vector3(1.09f,0,.48f):Vector3.one*(Island==5?.885f:.761f);
+                var edge=frame.TransformPoint(Vector3.Scale(d,span));
+                high=Max(high,IslandContact.Surface(edge,1.34f)-edge.y);
+            }
+            rise=Min(high+(Island==2?.013f:.036f),.56f);
+        }
         frame.position+=Y*rise;
     }
     static Vector2 Footprint(int island)=>island switch{

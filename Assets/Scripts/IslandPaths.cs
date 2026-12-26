@@ -16,10 +16,13 @@ internal sealed class IslandPaths {
             inverseLengthSq=delta.sqrMagnitude>0?1/delta.sqrMagnitude:0;
             halfWidth=radius;
         }
-        public float DistanceSq(Vector2 p){
+        public Vector2 Toward(Vector2 p){
             var d=p-start;
             float t=Mathf.Clamp01(Vector2.Dot(d,delta)*inverseLengthSq);
-            return (d-t*delta).sqrMagnitude;
+            return t*delta-d;
+        }
+        public float DistanceSq(Vector2 p){
+            return Toward(p).sqrMagnitude;
         }
         public bool Contains(Vector2 p,float margin){
             float r=halfWidth+margin;
@@ -78,6 +81,17 @@ internal sealed class IslandPaths {
             foreach(var lane in clearings)if(lane.Contains(p,margin))return true;
             var q=point-origin;
             return FarTrails.Distance(region,extent,q.x,q.z)<3.82f+margin;
+        }
+        // The open side of a bench faces the actual path, even on the far
+        // side of a ridge where the landing itself cannot be seen.
+        public Vector3 PathSide(Vector3 point){
+            var p=new Vector2(point.x,point.z);
+            var d=clearings[0].Toward(p);
+            foreach(var lane in clearings){
+                var next=lane.Toward(p);
+                if(next.sqrMagnitude<d.sqrMagnitude)d=next;
+            }
+            return new Vector3(d.x,0,d.y);
         }
         // The worn strip is much narrower than the camera clearance. Keep it
         // continuous through bends and carry the old winding path across it.

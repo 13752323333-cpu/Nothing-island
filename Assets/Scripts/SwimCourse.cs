@@ -21,6 +21,29 @@ internal struct SwimCourse {
         float dist=d.magnitude;
         return (dist>.001f?d/dist:fallback)*(reach-dist);
     }
+    // A witness keeps its story site. A visitor coming straight down the
+    // path should pass beside the animal, never herd it over a cliff.
+    Vector3 Sidestep(Vector3 at,Vector3 goal,Vector3 feet,Vector3 prev,float dt,float reach,Vector3 side){
+        var y=Vector3.up;
+        var path=Vector3.ProjectOnPlane(feet-prev,y);
+        float speed=path.magnitude/Max(.003f,dt);
+        if(speed<.38f || speed>30)return default;
+        float height=at.y-feet.y;
+        if(height>reach+1.63f || height<.2f-reach)return default;
+        var toward=Vector3.ProjectOnPlane(at-feet,y);
+        var dir=path.normalized;
+        float along=Vector3.Dot(toward,dir);
+        if(along<-.12f || along>reach+speed*.38f)return default;
+        var across=Vector3.Cross(y,dir);
+        float d=Vector3.Dot(toward,across);
+        if(Abs(d)>=reach+.23f)return default;
+        float flank=Vector3.Dot(at-goal,across);
+        if(Abs(d)<.18f)d=Abs(flank)>.16f?flank:Vector3.Dot(side,across);
+        if(Abs(d)<.001f)d=Vector3.Dot(side,dir);
+        float force=1-SmoothStep(0,1,InverseLerp(reach,speed*.38f+reach,along));
+        float delta=reach+.24f-Abs(Vector3.Dot(toward,across));
+        return across*(Sign(d)*force*delta);
+    }
     static bool Clear(Vector3 center,float radius)=>!Physics.CheckSphere(center,radius,
         IslandContact.Obstacles,QueryTriggerInteraction.Ignore);
     static Vector3 Slide(Vector3 from,Vector3 to,float radius,Vector3 side,bool level){
@@ -41,7 +64,7 @@ internal struct SwimCourse {
         return Clear(along,radius)?along:from;
     }
     internal Vector3 Follow(float t,Vector3 goal,Vector3 feet,Vector3? guest,
-        Vector3 side,float radius,float trunk,bool level=false,Vector3? eye=null){
+        Vector3 side,float radius,float trunk,bool level=false,Vector3? eye=null,bool shore=false){
         float dt=t-last;
         bool warp=!ready || dt<0 || dt>.32f;
         float limit=radius+.82f;
@@ -72,6 +95,19 @@ internal struct SwimCourse {
                     push+=escape*(limit+3-Abs(dist));
                 }
             }
+        }
+        if(shore && !warp){
+            var step=Sidestep(now,goal,feet,lastFeet,dt,limit,side);
+            if(guest.HasValue && lastGuest.HasValue){
+                var other=Sidestep(now,goal,guest.Value,lastGuest.Value,dt,limit,side);
+                if(other.sqrMagnitude>step.sqrMagnitude)step=other;
+            }
+            if(step.sqrMagnitude>.001f){
+                // Use a single flank through a narrowing two-person gap.
+                var shift=Vector3.ProjectOnPlane(now-goal,Vector3.up);
+                push=Vector3.Lerp(push,shift+step,InverseLerp(0,.41f,step.magnitude));
+            }
+            push=Vector3.ClampMagnitude(push,limit+.63f);
         }
         if(level)push.y=0;
         veer=warp?push:Vector3.Lerp(veer,push,1-Exp(-dt*(push.sqrMagnitude>.003f?8:3.4f)));

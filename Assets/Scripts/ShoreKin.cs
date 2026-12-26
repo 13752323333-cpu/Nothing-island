@@ -89,6 +89,8 @@ internal sealed partial class ShoreKin : System.IDisposable {
         // where a turn and a short glide work in several directions.
         // A slightly larger clearing beyond a ridge is a poor first view.
         float driftCost=trail.DriftCost(i);
+        bool craft=BreezeTrial.Site(island)==i && island!=3;
+        bool built=craft || i%3==2;
         float best=float.NegativeInfinity;
         Vector3 choice=aim;
         for(int n=0;n<380;n++){
@@ -111,21 +113,39 @@ internal sealed partial class ShoreKin : System.IDisposable {
                 score+=IslandContact.Reach(q+Y*1.42f,d,6,.61f);
                 score+=.55f*IslandContact.Reach(q+Y*1.58f,(d+Y*.22f).normalized,8,.25f);
             }
-            bool craft=BreezeTrial.Site(island)==i && island!=3;
-            if(craft || i%3==2){
+
+            if(built){
                 // Keep the centre of the trodden path open. Wide frames
                 // also need a patch of real ground under all four corners.
                 float wear=trail.Wear(q);
-                float span=craft?Footprint(island).x:i==8?.751f:.84f;
+                var path=trail.PathSide(q);
+                float span=craft?Max(.91f,Footprint(island).x):i==8?.82f:.95f;
+                float edge=path.magnitude;
+                // Set back from the wheel ruts, near enough to be found
+                // on foot. Keep the approach side clear of sharp drops.
+                score-=13.7f*Max(0,1.78f-edge)+1.58f*Max(0,edge-3.24f);
+                var step=q+path.normalized*2.08f;
+                float stepY=IslandContact.Surface(step,1.76f);
+                if(Abs(stepY-q.y)>1.55f || world.pools.At(step)!=null)continue;
+                score-=3.3f*Abs(stepY-q.y);
                 float slope=0;
-                for(int side=0;side<6;side++){
-                    var sample=q+Rad(side*Tau/6)*span;
+                for(int side=0;side<8;side++){
+                    var sample=q+Rad(side*Tau/8)*span;
                     float y=IslandContact.Surface(sample,1.32f);
                     slope=Max(slope,Abs(y-q.y));
                     if(world.pools.At(sample)!=null)slope=3;
                 }
-                if(slope>1.07f)continue;
-                score-=5.46f*Abs(wear-.18f)+12.06f*slope;
+                if(slope>.86f)continue;
+                score-=5.46f*Abs(wear-.038f)+(craft?36.7f:22.8f)*slope;
+            }
+            if(!built && (i==6 || i==0 && island!=0)){
+                float step=0;
+                for(int k=0;k<8;k++){
+                    var edge=q+Rad(k*Tau/8)*2.28f;
+                    step=Max(step,Abs(IslandContact.Surface(edge,1.87f)-q.y));
+                    if(world.pools.At(edge)!=null)step=3;
+                }
+                score-=Min(3,step)*12;
             }
             score-=driftCost*n+8*(1-hit.normal.y);
             if(score>best){choice=q;best=score;}
@@ -153,12 +173,15 @@ internal sealed partial class ShoreKin : System.IDisposable {
             float facing=j==0 && i==0?-95:180-45*j-i*12;
             if(!Living(j)){
                 var start=i==HiddenCove.Index?HiddenCove.Spawn:world.chart.Home(i);
-                var sight=Sites[j]-start;sight.y=0;
+                var sight=-world.trees.paths.Route(i).PathSide(Sites[j]);
+                if(sight.sqrMagnitude<.47f)sight=Sites[j]-start;
+                sight.y=0;
                 if(sight.sqrMagnitude>.001f)facing=Atan2(sight.x,sight.z)*Rad2Deg;
             }
             models[j].SetPositionAndRotation(Sites[j],Quaternion.Euler(0,facing,0));
             if(Toy(j))SeatToy(j);
-            footing[j]=j==6 && Living(j) || !Living(j) && (j%3==2 || Toy(j))?Footing(j):Vector4.zero;
+            bool legs=Living(j)?j==6:Toy(j)?!RigidFoot:j%3==2;
+            footing[j]=legs?Footing(j):Vector4.zero;
             if(i==6 && Toy(j))cabinet.Position(bloom[j]);
         }
         if(i<0)return;

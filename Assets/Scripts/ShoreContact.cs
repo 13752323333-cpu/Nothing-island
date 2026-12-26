@@ -50,6 +50,7 @@ internal sealed partial class ShoreKin {
     readonly Frame[] frame=new Frame[9];
     readonly Dictionary<Mesh,Fitted> hulls=new Dictionary<Mesh,Fitted>();
     readonly SwimCourse[] animals=new SwimCourse[4];
+    readonly float[] footingY=new float[4],lastStep=new float[4];
     CapsuleCollider gauge;
     Vector3 smallHare;
     static readonly int Hinge=Shader.PropertyToID("_Hinge");
@@ -57,6 +58,7 @@ internal sealed partial class ShoreKin {
     void Unseat(){
         foreach(var part in frame)part?.Clear();
         System.Array.Clear(animals,0,animals.Length);
+        System.Array.Clear(lastStep,0,lastStep.Length);
     }
     void FreeHulls(){
         Unseat();
@@ -145,12 +147,23 @@ internal sealed partial class ShoreKin {
         bool bird=i==3,small=i==9;
         float h=bird?.47f:small?.34f:i==0?.75f:1.17f;
         float reach=bird?.88f:small?.39f:i==0?.72f:1.13f;
-        var target=home+Y*(h+lift);
-        var q=animals[i/3].Follow(time,target,feet,guest,ForestMesh.Rad(i+Island),reach,
-            small?.2f:bird?.23f:.37f,true)-Y*h;
-        if((q-target+Y*h).sqrMagnitude<.0001f)return q;
-        float ground=IslandContact.Surface(q-Y*lift,1.16f);
-        if(Abs(ground-home.y)<1.19f)q.y=ground+lift;
+        // Trace from above the last step, including a descent across the
+        // edge of the old probe. Losing the floor used to snap a deer or
+        // hare back to its spawn altitude halfway through the sidestep.
+        int slot=i/3;
+        float dt=time-lastStep[slot];
+        if(lastStep[slot]==0 || dt<0 || dt>.32f)footingY[slot]=home.y;
+        lastStep[slot]=time;
+        var target=new Vector3(home.x,footingY[slot]+h+lift,home.z);
+        var q=animals[slot].Follow(time,target,feet,guest,ForestMesh.Rad(i+Island),reach,
+            small?.2f:bird?.23f:.37f,true,shore:true)-Y*h;
+        float y=home.y;
+        if((q-target+Y*h).sqrMagnitude>.0001f || Abs(footingY[slot]-home.y)>.01f){
+            float ground=IslandContact.Surface(q-Y*lift,1.09f);
+            y=Abs(ground-footingY[slot])<=1.26f?ground:footingY[slot];
+        }
+        footingY[slot]=MoveTowards(footingY[slot],y,Max(0,dt)*8.1f);
+        q.y=footingY[slot]+lift;
         return q;
     }
 }

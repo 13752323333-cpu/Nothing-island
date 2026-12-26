@@ -53,10 +53,8 @@ internal sealed partial class ShoreKin {
         var parent=models[ShoreVisit.Heart(Island)];
         var forward=rabbit?newcomer.forward:-newcomer.forward;
         var next=Vector3.ProjectOnPlane(newcomer.position-Heart,Y).normalized;
+        // Preserve the sidestep already resolved against both visitors.
         parent.rotation=Quaternion.LookRotation(forward+next*(rabbit?.48f:.712f));
-        // Face the little ones. Keep the same height cycle as the idle pose.
-        var at=parent.position;
-        parent.position=new Vector3(Heart.x,rabbit?Heart.y+.037f+.071f*(at.y-Heart.y):at.y,Heart.z);
     }
     internal void FrameVisit(RainRitual visit,float aspect,ref Vector3 eye,ref Vector3 focus,out float lens){
         // Hold each line as long as desired. A new page moves closer instead

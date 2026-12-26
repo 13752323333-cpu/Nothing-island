@@ -22,6 +22,71 @@ internal static partial class RelicWork {
         box.Expand(2.1f);mesh.bounds=box;
         return mesh;
     }
+    // A turned enamel foot stays round. The rough course of stone below
+    // the rim goes into the hill, leaving its engraved top whole.
+    static void SightingStone(ForestMesh m,bool stars){
+        float r=stars?.962f:.794f;
+        var rock=stars?C(0x405467):C(0x817058);
+        var edge=stars?C(0x798c94):C(0xb49c71);
+        var moss=stars?C(0x244554):C(0x505636);
+        int n=stars?32:24;
+        m.Enamel(5,n,(u,v)=>{
+            float a=Tau*v;
+            var d=Rad(a);
+            float flaw=Sin(3*a+.8f)*.047f+Sin(7*a+1)*.034f+.017f*Sin(13*a);
+            if(!stars)d*=1+.067f*Cos(4*a);
+            return RoundToInt(5*u) switch{
+                0=>d*(r*(1.047f+flaw))-Y*1.14f,
+                1=>d*(r*(1.047f+flaw))-Y*(.163f+.034f*Sin(7*a)),
+                2=>d*(r*(1+flaw))-Y*.086f,
+                3=>d*(r*(.909f+flaw*.74f))-Y*.014f,
+                4=>d*(r*(.863f+flaw*.47f)),
+                _=>d*(r*.34f)
+            };
+        },(u,v)=>{
+            float grain=Sin(v*Tau*9)+Sin(v*Tau*5+.8f);
+            var shade=Color.Lerp(moss,rock,SmoothStep(0,1,InverseLerp(.033f,.72f,u+.16f*grain)));
+            return Color.Lerp(shade,edge,u>.53f && u<.77f?.84f:.211f+.094f*grain);
+        },Rock,true);
+        float seat=r*.727f;
+        Band(m,Y*.003f,seat,.008f,Aged,Copper,56);
+        if(stars){
+            for(int j=0;j<32;j++){
+                var d=Rad(j*Tau/32);
+                var q=d*seat+Y*.003f;
+                Rail(m,q,q+d*(j%8==0?.107f:j%2==0?.078f:.041f),.007f,j%8==0?Jade:Brass,Copper,6);
+                if(j%8==0)m.Oval(q+d*.075f,new Vector3(.034f,.017f,.034f),Teal,Glaze,9,6);
+            }
+        }else{
+            // A few birch leaves caught under the rim of the letter stand.
+            for(int i=0;i<9;i++){
+                float a=1.37f+i*2.404f;
+                var q=Rad(a)*(.532f+.031f*Sin(5*a))+Y*.008f;
+                var d=Rad(a-.44f);
+                var cross=Vector3.Cross(Y,d);
+                var tip=q+d*.094f+Y*.015f;
+                Leaf(m,q-d*.046f,q+d*.039f,tip,cross*.051f,Y*.017f,
+                    i%2==0?Maple:Brass,Gold,Petal,false,6);
+                Rail(m,q-d*.06f,tip,.003f,Aged,Timber,5);
+            }
+        }
+    }
+    static void Slips(ForestMesh m){
+        // A pair of worn sleepers and two rope lashings at each end.
+        for(int s=-1;s<=1;s+=2){
+            var strut=X*(s*.611f);
+            m.Box(strut-Y*.202f,new Vector3(.243f,.553f,1.038f),Bark,Timber,false);
+            for(int sign=-1;sign<=1;sign+=2){
+                var stop=strut+Z*(sign*.398f);
+                m.Box(stop+Y*.085f,new Vector3(.208f,.171f,.136f),Wood,Timber,false);
+                for(int i=-1;i<=1;i++){
+                    var knot=stop+Y*.12f+X*(i*.047f);
+                    Line(m,u=>knot+Z*(sign*.081f*Cos(u*PI))+Y*(.078f*Sin(PI*u)),.018f,.018f,
+                        i==0?Aged:Brass,Braid,8,6);
+                }
+            }
+        }
+    }
     static void MayWind(ForestMesh m){
         LilyBells(m);
         // A windmill leaves a tunnel through the flowers. The four small
@@ -59,6 +124,7 @@ internal static partial class RelicWork {
         }
     }
     static void GoldPost(ForestMesh m){
+        SightingStone(m,false);
         CrownFoot(m,.99f,.531f,Teal);
         var hub=Y*1.413f;
         m.SeaRing(hub,X,Y,.915f,.063f,Wood,Timber,76,9);
@@ -110,6 +176,7 @@ internal static partial class RelicWork {
         Seal(m,crown-Z*.094f,X,Y,.158f,Gold);
     }
     static void EveningBoat(ForestMesh m){
+        Slips(m);
         var center=Y*.597f;
         for(int i=0;i<3;i++){
             var p=center-Y*(.413f-.134f*i);
@@ -226,6 +293,7 @@ internal static partial class RelicWork {
         }
     }
     static void SkyBasin(ForestMesh m){
+        SightingStone(m,true);
         CrownFoot(m,1.24f,.817f,Azure);
         var center=Y*1.548f;
         var circle=center+Z*.056f;
