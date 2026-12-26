@@ -25,7 +25,7 @@ public sealed partial class DeepSea {
         return Story.Touch();
     }
     ForestMesh BuildStory(){
-        moving=detail=unfolded=null;foam=null;
+        moving=detail=unfolded=null;foam=null;letterLine=null;
 
         // The path rises towards the spring. Rest each prop on its own bed.
         var m=new ForestMesh(1160+isle).TrackHulls().InCurrent(blades,anchor);
@@ -41,6 +41,10 @@ public sealed partial class DeepSea {
                 var skin=new ForestMesh(1335);
                 RelicWork.Letter(a,b,m,skin,letterInk);
                 mat.SetTexture("_InkSheet",letterInk.material.mainTexture);
+                var fastening=LetterEye;
+                a.SeaRing(fastening,X,Y,.084f,.023f,bronze,RelicWork.Copper,20,6);
+                a.Oval(fastening-X*.074f,new Vector3(.056f,.072f,.052f),teak,RelicWork.Braid,10,6);
+                letterLine=new MooringLine(root,mat,RelicWork.Braid,C(0xb78954),.029f,.158f);
                 moving=Add(a,"潮息");
                 var bottle=AddGlass(skin,false);
                 bottle.SetParent(moving,false);
@@ -125,12 +129,22 @@ public sealed partial class DeepSea {
         var top=baseMast+Y*11-X*3;
         m.Tube(baseMast-Y,top,.38f,.21f,oak,9,2);
         m.Tube(top+new Vector3(-2,-2,0),top+new Vector3(3,-.8f,0),.17f,.12f,teak,8,2);
-        m.StemArc(top,top-Y*5+X*5,X*5+Y*3,.047f,.062f,bronze,5,2);
+        // Anchor the old forestay on the last surviving bow rib. The
+        // catenary hangs behind the roof, out of the opening for the diver.
+        var stem=Hull(15/16f,1,1);
+        var eye=stem+Y*1.38f;
+        m.Tube(Hull(15/16f,.41f,1),stem,.194f,.161f,oak,8,2);
+        m.Tube(stem,eye+Y*.214f,.16f,.116f,teak,8,2);
+        for(int k=-2;k<=2;k++)m.SeaRing(eye+Y*(k*.054f),X,Z,.132f,.028f,
+            k==0?bronze:C(0x917552),RelicWork.Braid,12,5);
+        Cable(m,top,eye,-Y*1.06f+Z*.32f,.045f,C(0xa0885c),RelicWork.Braid,26);
         for(int i=0;i<6;i++){
             var a=top-Y*(2-.17f*i)+X*(i*.66f-1.88f);
             m.Quad(a,a+X*.58f,a+X*.66f-Y*m.Range(1,2.9f)+Z*.64f,a-Y*m.Range(.5f,2.74f)+Z*.61f,C(0xc1b99b),3);
         }
-        m.Tube(Y*5.5f,Y*4.84f,.048f,.051f,bronze,7,RelicWork.Copper,false);
+        m.Tube(Y*5.47f,Y*5.31f,.236f,.163f,teak,10,2,false);
+        m.Tube(Y*5.31f,Y*4.98f,.048f,.051f,bronze,7,RelicWork.Copper,false);
+        m.SeaRing(Y*4.936f,Y,Z,.119f,.035f,bronze,RelicWork.Copper,24,6);
         RelicWork.Lantern(lamp,Vector3.zero,1);
     }
     void Door(ForestMesh m,ForestMesh door,ForestMesh fireflies){
@@ -160,6 +174,7 @@ public sealed partial class DeepSea {
         if(foam!=null)foreach(var f in foam)f.gameObject.SetActive(false);
         PositionStory(0);
         afloat?.Reset();halo?.Reset();
+        if(letterLine!=null)TieLetter(Arrival(isle),-1);
     }
     void AdvanceStory(float t,Vector3 p){
         float dt=previousTime<0?0:Mathf.Clamp(t-previousTime,0,.12f);
@@ -186,7 +201,7 @@ public sealed partial class DeepSea {
                 break;
             case TideMoment.Letter:
                 float open=Mathf.SmoothStep(0,1,unroll);
-                moving.localPosition=glow+Y*.24f*Sin(t)-X*(.69f*open);
+                moving.localPosition=glow+Y*.18f*Sin(t)-X*(.58f*open)-Z*.28f;
                 moving.localRotation=Quaternion.Euler(4,13*Sin(t*.42f),-24+6*Sin(t*.86f)+17*open);
                 detail.localPosition=moving.localPosition+moving.localRotation*(-Y*.24f);
                 detail.localRotation=moving.localRotation;
@@ -206,8 +221,15 @@ public sealed partial class DeepSea {
                 float h=Mathf.SmoothStep(0,1,f);
                 glow=Vector3.Lerp(glow,new Vector3(anchor.x,-.55f,anchor.z),h)+X*.87f*Sin(f*10);
                 float recoil=TideResponseCamera.Knock((f-.28f)*14);
+                // At rest the tip sits in the eye of the lock. Turn in
+                // the socket before lifting free with the escaping water.
+                float free=S(.013f,.084f,f);
+                float twist=S(0,.042f,f);
+                var inserted=Quaternion.Euler(-3,-11+49*twist,3+1.36f*Sin(t));
+                var seat=anchor+Y*.186f+inserted*(Y*1.649f);
+                glow=Vector3.Lerp(seat,glow,free);
                 moving.localPosition=glow+X*(.083f*recoil);
-                moving.localRotation=Quaternion.Euler(8*recoil,240*f,27+11*Sin(t)+18*recoil);
+                moving.localRotation=Quaternion.Slerp(inserted,Quaternion.Euler(8*recoil,240*f,27+11*Sin(t)+18*recoil),free);
                 moving.localScale=Vector3.one*Mathf.Max(.018f,1-S(.88f,1,f));level=.45f*(1-f);
                 float chase=S(.017f,.16f,f)*(1-S(.953f,1,f));
                 unfolded.gameObject.SetActive(chase>0);
@@ -215,11 +237,17 @@ public sealed partial class DeepSea {
                 unfolded.localScale=Vector3.one*chase;
                 for(int j=0;j<foam.Length;j++){
                     var b=foam[j];
-                    bool live=f>j*.007f && f<.99f;
+                    bool trickle=j<4 && f<.057f;
+                    bool live=trickle || (f>j*.007f && f<.99f);
                     if(b.gameObject.activeSelf!=live)b.gameObject.SetActive(live);
                     if(live){
                         float u=Mathf.Repeat(t*.38f+j*.31f,1);
-                        b.localPosition=glow+Rad(j*2.4f+t*.63f)*(.46f+.5f*u)+Y*(u*3.45f-1.37f-f*1.34f);
+                        var stream=glow+Rad(j*2.4f+t*.63f)*(.46f+.5f*u)+Y*(u*3.45f-1.37f-f*1.34f);
+                        float first=trickle?1-S(0,.057f,f):0;
+                        float size=.12f+.24f*(.5f+.5f*Sin(j*7.13f));
+                        b.localScale=Vector3.one*Mathf.Lerp(size,.059f*Sin(Mathf.PI*u),first);
+                        b.localPosition=Vector3.Lerp(stream,anchor+Y*(.33f+u*2.21f)+
+                            Rad(j*2.4f+.36f*t)*(.19f+.48f*u),first);
                     }
                 }
                 break;

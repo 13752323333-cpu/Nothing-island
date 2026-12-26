@@ -31,7 +31,8 @@ public sealed partial class DeepSea {
         new Vector2(-2.22f,-24.62f),new Vector2(1.61f,-27.12f),new Vector2(0,-25),new Vector2(-.81f,-26.12f)
     };
     Quaternion keel;
-    Vector3 shelter;
+    Vector3 shelter,letterPin;
+    MooringLine letterLine;
     void LandingSite(ForestMesh m,ForestMesh bed){
         Vector2 at=Moorings[isle];
         anchor=bed.OnSand(at.x,at.y);
@@ -96,6 +97,12 @@ public sealed partial class DeepSea {
                     m.Tube(left+d,right+d+Y*(.08f*j),.126f,.109f,oak,6,2);
                 }
                 Cable(m,left+Y*1.24f,right+Y*2.03f,-Y*.75f+Z*.11f,.034f,patina,5);
+                // A chipped porcelain eye on the forward side catches the
+                // bottle's old binding. Keep the span clear of the shelves.
+                letterPin=right+Y*1.88f-X*.043f-Z*.237f;
+                m.Tube(right+Y*1.88f,letterPin,.068f,.046f,patina,8,5,false);
+                m.SeaRing(letterPin,X,Y,.107f,.033f,bronze,5,18,6);
+                letterPin-=X*.094f;
                 Slab(-.34f,.01f,.094f,2.48f,1.73f,.145f);
                 Bank(1.78f,.49f,.87f,.55f,7);Bank(-1.85f,1.26f,.67f,.46f,9);
                 Bank(2.79f,.79f,.41f,.26f,5);
@@ -124,7 +131,7 @@ public sealed partial class DeepSea {
                 Slab(.18f,.014f,-.16f,2.14f,1.57f,.171f);
                 m.Tube(anchor-Y*.16f,anchor+Y*.29f,.736f,.65f,patina,20,5);
                 m.SeaRing(anchor+Y*.283f,X,Z,.58f,.061f,bronze,5);
-                m.Oval(anchor+Y*.305f,new Vector3(.195f,.023f,.355f),C(0x283040),5,12,4);
+                m.Oval(anchor+Y*.305f,new Vector3(.167f,.027f,.325f),C(0x283040),5,12,4);
                 Post(Here(-1.51f,1.06f),1.37f,.206f);
                 Post(Here(1.57f,1.18f),.62f,.218f);
                 Bank(-1.82f,.24f,.88f,.54f,9);Bank(2.24f,1.32f,1.17f,.56f,7);

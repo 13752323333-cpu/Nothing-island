@@ -54,6 +54,12 @@ public sealed partial class DeepSea {
         afloat=new WaterBody(moving,swimmerGauge,arm);
     }
 
+    static Vector3 LetterEye=>new Vector3(.643f,-1.306f,.466f);
+    void TieLetter(Vector3 feet,float dt){
+        var knot=moving.TransformPoint(LetterEye+X*.073f);
+        var current=(X*.66f-Z*1.17f)*Mathf.Sin(previousTime*.79f);
+        letterLine.Step(Origin+letterPin,knot,feet,partner,dt,current-Y*3.18f);
+    }
     void MoveFittings(float dt){
         if(afloat==null)return;
         if(isle==TideMoment.Letter || isle==TideMoment.Ship || isle==TideMoment.Bubbles || isle==TideMoment.Pearl){
@@ -68,6 +74,7 @@ public sealed partial class DeepSea {
             if(isle==TideMoment.Letter){
                 detail.localPosition=moving.localPosition+moving.localRotation*(-Y*.24f);
                 detail.localRotation=moving.localRotation;
+                TieLetter(lastVisitor,dt);
             }
         }
         if(halo!=null)halo.Float(lastVisitor,partner,dt,3.8f,0);
