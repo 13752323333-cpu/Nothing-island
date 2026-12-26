@@ -96,9 +96,18 @@ internal sealed class IslandRelief {
                 mask=Min(mask,Ramp(1.22f,1.22f+11/Min(lake.rx,lake.rz),edge));
             }
             float h=Height(x/radius,z/radius,d/radius);
-            lift[j*Pitch+k]=mask*(h+.86f*(PerlinNoise(x*.086f+43,z*.09f+51)-.5f));
+            // Low hummocks run through the clearings too. Keep ledges, the
+            // spring crossing and the exported seam at their exact elevations.
+            float verge=Ramp(.73f,2.1f,Abs(x-1.47f*Sin(.32f*z)));
+            float texture=Ramp(0,2,radius-d)*(.26f+.74f*verge);
+            if(id==0)texture*=Ramp(11,15,Sqrt(x*x+(z+13)*(z+13)));
+            lift[j*Pitch+k]=mask*(h+.86f*(PerlinNoise(x*.086f+43,z*.09f+51)-.5f))
+                +texture*Humus(x,z,id);
         }
     }
+    internal static float Humus(float x,float z,int id)=>
+        .153f*(PerlinNoise(x*.43f+17+id*4,z*.49f+13)-.5f)
+        +.061f*(PerlinNoise(x*.82f+73,z*.84f+81+id*7)-.5f);
     float Height(float u,float v,float r){
         switch(id){
             case 0: // A wall of mist with two saddles overlooking the grove.

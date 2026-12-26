@@ -4,6 +4,31 @@ using static ForestMesh;
 
 // Small reusable surfaces for both the sky meadows and the sunken gardens.
 internal sealed partial class ForestMesh {
+    // A nearly level, worn tread with individually chipped shoulders.
+    internal void Flagstone(Vector3 center,float phase,Color tint){
+        const int count=14;
+        var up=Vector3.up;
+        var along=Rad(.19f*Mathf.Sin(phase));
+        var across=Vector3.Cross(along,up);
+        float w=.92f+.17f*Mathf.Cos(phase*1.7f);
+        int cap=Point(center+up*.049f,up,tint,1);
+        for(int i=0;i<count;i++){
+            float a=i*(2*Mathf.PI/count);
+            float bump=1+.096f*Mathf.Cos(3*a+phase)+.053f*Mathf.Sin(5*a-phase);
+            var r=(along*(w*Mathf.Cos(a))+across*(.43f*Mathf.Sin(a)))*bump;
+            var n=r.normalized;
+            Point(center+r*.85f+up*(.041f+.007f*Mathf.Sin(a*5)),up,tint*.92f,1);
+            Point(center+r+up*.016f,(n+up).normalized,tint*.71f,1);
+            Point(center+r*1.04f-up*.081f,n,tint*.39f,1);
+        }
+        for(int i=0;i<count;i++){
+            int a=cap+1+i*3,b=cap+1+((i+1)%count)*3;
+            Face(cap,b,a,true);
+            for(int j=0;j<2;j++,a++,b++){
+                Face(a,b,a+1,true);Face(a+1,b,b+1,true);
+            }
+        }
+    }
     public void Facet(Vector3 a,Vector3 b,Vector3 c,Color col,int kind,bool solid=false){
         Vector3 n=FacetNormal(b-a,c-a);
         int k=Point(a,n,col,kind);Point(b,n,col,kind);Point(c,n,col,kind);
@@ -71,26 +96,34 @@ public sealed class CloudHavens : IDisposable {
         chime=clock;tuned=id;return true;
     }
     static float Height(Vector3 p,int i){
-        float rim=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.45f,1,p.magnitude/Radius[i]));
-        return rim*(.98f*Mathf.Sin(p.x*.37f+i)+.61f*Mathf.Cos(p.z*.49f)-.61f);
+        float radius=Mathf.Sqrt(p.x*p.x+p.z*p.z);
+        float rim=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.45f,1,radius/Radius[i]));
+        float rise=Mathf.SmoothStep(0,1,Mathf.InverseLerp(11,16,radius));
+        return rim*(.98f*Mathf.Sin(p.x*.37f+i)+.61f*Mathf.Cos(p.z*.49f)-.61f)
+            +rise*IslandRelief.Humus(p.x,p.z,i);
     }
     static float Rim(float a,int i)=>Radius[i]*(1+.056f*Mathf.Sin(5*a+i)+.071f*Mathf.Sin(3*a)+.039f*Mathf.Cos(7*a));
     static void Shape(ForestMesh m,int i){
-        const int steps=64,rows=11;
-        Vector3 Top(int j,int ring){
-            float a=j*Tau/steps;
-            var p=Rad(a)*Rim(a,i)*ring/rows;
+        const int steps=64;
+        Vector3 Top(float a,float radius){
+            var p=Rad(a)*(Rim(a,i)*radius/Radius[i]);
             return p+up*Height(p,i);
         }
+        var rim=new Vector3[steps];
+        for(int j=0;j<steps;j++)rim[j]=Top(j*Tau/steps,Radius[i]);
+        ForestFloor.Grid(rim,Radius[i],.77f,Top,out var top,out var faces);
+        var trail=new Vector2[top.Length];
+        for(int j=0;j<top.Length;j++){
+            var q=top[j];
+            float distance=Mathf.Abs(q.x-1.29f*Mathf.Sin(q.z*.22f));
+            trail[j].y=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.91f,.47f,distance))
+                *Mathf.SmoothStep(0,1,Mathf.InverseLerp(6,1,q.z));
+        }
+        var turf=C(Meadow[i]);
+        m.AddSoil(top,faces,trail,turf*.76f,turf*1.21f);
         for(int j=0;j<steps;j++){
-            for(int k=1;k<=rows;k++){
-                var a=Top(j,k-1);var b=Top(j+1,k-1);var c=Top(j+1,k);var d=Top(j,k);
-                Color tint=C(Meadow[i])*m.Range(.916f,1.065f);
-                if(k>1)m.Facet(a,b,c,tint,0,true);
-                m.Facet(a,c,d,tint,0,true);
-            }
             Vector3 Layer(int seg,int k){
-                var q=Top(seg,rows);float h=seg*Tau/steps;
+                var q=rim[seg%steps];float h=seg*Tau/steps;
                 float wobble=1+.06f*Mathf.Cos(9*h+2*k);
                 if(k==0)return q;
                 if(k==1)return q-up*(1.02f+.48f*Mathf.Sin(13*h));
@@ -110,13 +143,14 @@ public sealed class CloudHavens : IDisposable {
                 m.Tube(a-up*m.Range(4,15),a+up*2,.05f,m.Range(.7f,2.6f),slate,6,1,false);
             }
             for(int v=0;v<3;v++){
-                var q=Top(j,rows)+Rad(j*Tau/steps)*.13f;
+                var q=rim[j]+Rad(j*Tau/steps)*.13f;
                 float len=m.Range(1.3f,8.4f);
                 var end=q-up*len+Rad(j*.35f+v)*.8f;
                 m.Tube(q,end,.066f,.012f,C(0x3c856e),4,2,false);
                 for(int k=0;k<8;k++){
                     var u=Vector3.Lerp(q,end,k/8f);
-                    m.Facet(u,u+Rad(k*2.39f)*.44f-up*.13f,u-up*.82f,C(Meadow[i])*m.Range(.74f,1.18f),2);
+                    var d=Rad(k*2.39f);
+                    m.BankLeaf(u,d*.41f-up*.79f,Vector3.Cross(up,d)*.11f,C(Meadow[i])*m.Range(.74f,1.18f),2);
                 }
             }
         }
@@ -131,16 +165,19 @@ public sealed class CloudHavens : IDisposable {
             for(int k=0;k<8;k++){
                 var d=Rad(k*2.4f+a);
                 var b=q+d*m.Range(.1f,1.11f);
-                var w=Vector3.Cross(d,up)*.116f;
-                m.Facet(b-w,b+w,b+up*h*m.Range(.55f,1.1f)+d*.39f,C(Meadow[i])*m.Range(.75f,1.29f),2);
+                b.y=Height(b,i)-.046f;
+                var w=Vector3.Cross(d,up)*(.021f+.047f*h);
+                m.BankLeaf(b,up*h*m.Range(.55f,1.1f)+d*.39f,w,C(Meadow[i])*m.Range(.75f,1.29f),2,true);
             }
             if(j%3==0){
                 var tip=q+up*h;
+                int start=m.VertexCount;
                 m.Tube(q,tip,.026f,.018f,C(0x457b68),4,2,false);
                 for(int k=0;k<5;k++){
                     var dir=Rad(k*Tau/5);
-                    m.Facet(tip,tip+dir*.23f+up*.094f,tip+Rad(k*Tau/5+.97f)*.21f+up*.083f,C(Bud[i]),3);
+                    m.BankLeaf(tip,dir*.23f+up*.094f,Vector3.Cross(dir,up)*.084f,C(Bud[i]),3);
                 }
+                m.RootFrom(start,q,h);
             }
             if(j%19==0)m.Oval(q,new Vector3(1.24f,.69f,.94f),slate*m.Range(.68f,1.33f),1);
         }
@@ -153,20 +190,26 @@ public sealed class CloudHavens : IDisposable {
                 var b=q+Rad(k*2.41f+j)*m.Range(.28f,1);
                 b.y=Height(b,i)-.046f;
                 var top=b+up*m.Range(.38f,.99f)+x*.14f;
-                m.Tube(b,top,.027f,.014f,C(0x337350),3,2,false);
+                int start=m.VertexCount;
+                m.Tube(b,top,.018f,.009f,C(0x337350),4,2,false);
+                for(int f=0;f<2;f++){
+                    var dir=Rad(j*1.31f+k+f*2.8f);
+                    m.BankLeaf(Vector3.Lerp(b,top,.23f+.21f*f),dir*.18f+up*.114f,Vector3.Cross(dir,up)*.043f,C(Meadow[i]),2);
+                }
                 for(int f=0;f<5;f++){
                     var d=Rad(f*Tau/5+j);
                     var w=Vector3.Cross(d,up)*.084f;
-                    m.Quad(top,top+d*.116f+w,top+d*.224f+up*.12f,top+d*.116f-w,
-                        k==2?C(0xffefd2):C(Bud[i]),3);
+                    m.BankLeaf(top,d*.224f+up*.12f,w,k==2?C(0xffefd2):C(Bud[i]),3);
                 }
+                m.Oval(top+up*.036f,new Vector3(.047f,.032f,.047f),C(0xe7a233),3,6,3);
+                m.RootFrom(start,b,top.y-b.y);
             }
         }
         for(int n=0;n<19;n++){
             float t=2-n*.99f;
             Vector3 q=z*t+x*(1.29f*Mathf.Sin(t*.22f));
             q.y=Height(q,i);
-            m.Oval(q,new Vector3(1.14f,.068f,.49f),stone*m.Range(.86f,1.13f),1,9,4);
+            m.Flagstone(q,n*2.4f+i,stone*m.Range(.86f,1.13f));
         }
     }
     static void Landmark(ForestMesh m,ForestMesh moving,int i){
@@ -217,25 +260,31 @@ public sealed class CloudHavens : IDisposable {
                     foot.x=side*Mathf.Max(4.3f,Mathf.Abs(foot.x));
                     head.x=side*Mathf.Max(4.65f,Mathf.Abs(head.x));
                 }
-                m.StemArc(foot-up,foot+up*4,head,.81f,.33f,C(0x694354),9,1,true);
+                m.StemArc(foot-up,foot+up*4,head,.81f,.33f,C(0x694354),9,5,true);
+                for(int j=0;j<6;j++){
+                    var d=Rad(j*2.4f+a);
+                    var end=foot+d*(1.66f+.53f*Mathf.Sin(a+j));
+                    end.y=Height(end,i)-.15f;
+                    m.StemArc(foot+up*.84f,foot+d*.67f+up*.16f,end,.37f,.047f,C(0x654a49),6,5,false);
+                }
                 for(int j=0;j<8;j++){
                     var b=head+Rad(j*2.4f)*m.Range(1.43f,4.3f)+up*m.Range(-.7f,2.4f);
-                    m.Tube(head-up,b,.32f,.08f,C(0x694354),6,1,false);
-                    m.Crown(b,new Vector3(2.87f,1.98f,2.93f),Color.Lerp(C(0xe56588),C(0xffdec9),m.Range(.13f,.96f)),13);
+                    m.Tube(head-up,b,.32f,.08f,C(0x694354),6,5,false);
+                    m.Crown(b,new Vector3(2.87f,1.98f,2.93f),Color.Lerp(C(0xe56588),C(0xffdec9),m.Range(.13f,.96f)),13,2);
                     for(int f=0;f<46;f++){
                         var basePoint=b+Rad(f*2.4f)*m.Range(1.55f,3.1f)+up*m.Range(-1.42f,1.52f);
                         var tint=Color.Lerp(C(0xd65479),C(0xffedda),m.Range(.11f,.99f));
                         for(int j2=0;j2<5;j2++){
                             var d=Rad(j2*Tau/5+f);
                             var w=Vector3.Cross(d,up)*.27f;
-                            m.Quad(basePoint,basePoint+d*.29f+w,basePoint+d*.6f-up*.27f,basePoint+d*.29f-w,tint,2);
+                            m.BankLeaf(basePoint,d*.6f-up*.27f,w,tint,2);
                         }
                     }
                 }
             }
             for(int k=0;k<164;k++){
                 var v=Rad(k*2.4f)*m.Range(1,11)+up*m.Range(.75f,9.3f);
-                moving.Facet(v,v+x*.26f+up*.11f,v+z*.22f+up*.12f,C(Bud[i]),3);
+                moving.BankLeaf(v,x*.16f+z*.11f+up*.07f,Rad(k*.13f)*.065f,C(Bud[i]),3);
             }
         }else if(i==2){
             Disk(.14f,.82f,3.47f,slate);Disk(.82f,.87f,3.13f,C(0x5fe2ec),4);
@@ -277,9 +326,28 @@ public sealed class CloudHavens : IDisposable {
             }
         }
     }
+    static void LowGrass(ForestMesh m,int i){
+        // Let windflowers rise from short patches with bare gaps, keeping
+        // the approach and the circular stone dais clear.
+        for(int j=0;j<1350;j++){
+            float a=j*2.39996f;
+            var q=Rad(a)*(Mathf.Sqrt(m.Range(.006f,.93f))*Rim(a,i));
+            if((q-z*5).sqrMagnitude<39 || (q.z<4 && Mathf.Abs(q.x-1.29f*Mathf.Sin(q.z*.22f))<1.24f))continue;
+            float vigor=Mathf.PerlinNoise(q.x*.28f+26,q.z*.28f+37);
+            if(vigor<.36f)continue;
+            var green=Color.Lerp(C(0x397350),C(Meadow[i]),vigor*.96f);
+            for(int k=0;k<6;k++){
+                var d=Rad(k*2.4f+a);
+                var b=q+d*m.Range(.02f,.23f);
+                b.y=Height(b,i)-.031f;
+                float h=m.Range(.11f,.38f)*vigor;
+                m.BankLeaf(b,(up+d*m.Range(.43f,1.07f))*h,Vector3.Cross(d,up)*(.006f+h*.043f),green*m.Range(.85f,1.22f),2,true);
+            }
+        }
+    }
     void Build(int i){
         var shape=new ForestMesh(377+i);var motion=new ForestMesh(97+i,Detail.Close);
-        Shape(shape,i);Garden(shape,i);Landmark(shape,motion,i);
+        Shape(shape,i);Garden(shape,i);Landmark(shape,motion,i);LowGrass(shape,i);
         land[i]=shape.Place(Names[i],paint,Places[i]);
         mobile[i]=motion.Place("Breeze",paint,Places[i]+5*z,false);
         mobile[i].SetParent(land[i],true);

@@ -1,10 +1,11 @@
 // First-island materials share the same moss and leaf-light scale as the bark.
 // The root atlas covers the whole island, so the floor needs one texture lookup.
 sampler2D _RootContact,_BarkMask,_BarkColor,_Litter;
-float3 GroveFloor(float3 p,float3 tint,float d,float shadow){
+float3 GroveFloor(float3 p,float3 tint,float d,float shadow,float3 smoothNormal,float2 bed){
     float3 n=cross(ddy(p),ddx(p));
     n*=rsqrt(max(1.e-16,dot(n,n)));
     if(dot(n,_WorldSpaceCameraPos-p)<0)n=-n;
+    if(_Kind==0)n=normalize(-smoothNormal);
     float3 L=_IslandSun;
     float nl=saturate(dot(n,L));
     float sunHole=tex2D(_LeafCookie,mul(_ToCanopy,float4(p,1)).xy+.5).a;
@@ -17,9 +18,7 @@ float3 GroveFloor(float3 p,float3 tint,float d,float shadow){
         float broad=tex2D(_BarkMask,p.xz/22).b;
         float grain=tex2D(_BarkMask,p.xz/4.7).b;
         float damp=saturate(.42+1.02*(broad-.5)+.29*(grain-.5)+.052*p.y);
-        float path=abs(p.x-1.47*sin(p.z*.32));
-        float edge=smoothstep(.59,1.85,path+(.5-grain)*.72);
-        float trail=(1-edge)*(1-smoothstep(62,72,abs(p.z)))*smoothstep(7.3,11.2,abs(p.z+13));
+        float trail=bed.y;
         float3 soil=tex2D(_Litter,p.xz*.228).rgb;
         float3 micro=tex2D(_Litter,p.zx*.673).rgb;
         float grit=lerp(soil.r,micro.r,.28);
@@ -33,6 +32,7 @@ float3 GroveFloor(float3 p,float3 tint,float d,float shadow){
         c*=1-.74*ao;
         c+=float3(.009,.011,.014);
         c=GroundLight(c,p,d,shadow,ao);
+        c=SoilFinish(c,p,n,L,shadow,bed,d,float3(.32,.221,.14));
     }else if(_Kind==15){
         float2 uv=(p.xz+float2(.37,.58)*p.y)*.37;
         float speck=tex2D(_BarkMask,uv).b;
@@ -52,6 +52,8 @@ float3 GroveFloor(float3 p,float3 tint,float d,float shadow){
         pigment=lerp(pigment,tint,leaf*.21);
         c=pigment*(fill+key*.85)*(.77+.49*tex2D(_Litter,p.xz*.47).r);
         c=lerp(c,GroundLight(c,p,d,shadow,.06),smoothstep(.23,.86,n.y));
+        float grain=tex2D(_BarkMask,float2((p.z+13)*1.52,p.x*.26)).r;
+        c*=.73+.34*grain;
     }else if(_Kind==20){
         float bud=step(tint.r,tint.g);
         float relief=tex2D(_Litter,(p.xz+float2(.12,.68)*p.y)*1.66).r;
@@ -68,6 +70,7 @@ float3 GroveFloor(float3 p,float3 tint,float d,float shadow){
         if(_Kind==14)foliage=lerp(foliage,float3(.71,.64,.46),smoothstep(.49,.78,tint.r));
         c=foliage*(fill+key*.69+float3(.19,.145,.047)*saturate(-dot(n,L)));
     }
+    if(_Kind==17 || _Kind==15)c*=ShadeAtFeet(p);
     float3 farColor=FlightAir(c,p,d);
     return lerp(farColor,MistLayer(c,p,d),_GroveMix);
 }

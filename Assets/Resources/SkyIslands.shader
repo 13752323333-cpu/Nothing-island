@@ -3,10 +3,19 @@ Shader "Kongling/SkyIslands" {
  CGINCLUDE
  #include "UnityCG.cginc"
  #include "IslandAir.cginc"
+ #include "Contact.cginc"
+ float _Breeze;
  // Only the distant ridge descends behind the upper cloud deck.
  float4 Terrace(appdata_full v){
     float4 p=v.vertex;
     if(abs(v.texcoord.x-3)<.1)p.y-=387*smoothstep(66,151,_Traveller.y);
+    if(v.texcoord.y>0){
+        float3 world=mul(unity_ObjectToWorld,p).xyz;
+        float3 push=PlantContact(world);
+        float wind=sin(dot(world.xz,float2(.68,.31))-_Breeze*1.53);
+        float3 delta=float3(.093*wind+.49*push.x,-.18*push.z,.041*wind+.49*push.y);
+        p.xyz+=mul((float3x3)unity_WorldToObject,delta)*v.texcoord.y;
+    }
     return p;
  }
  ENDCG
@@ -18,7 +27,7 @@ Shader "Kongling/SkyIslands" {
  #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
  #include "AutoLight.cginc"
  #include "ValleySky.cginc"
- float _Breeze;
+ #include "Loam.cginc"
  sampler2D _TrunkMask,_TrunkNormal,_ForestLitter;
  struct io {
     float4 pos:SV_POSITION;
@@ -124,6 +133,8 @@ Shader "Kongling/SkyIslands" {
     float shine=pow(saturate(dot(n,H)),gloss)*shadow;
     c+=polish*mirror*(shine*1.64+.26*fresnel+smoothstep(-.08,.28,r.y)*.28);
     if(abs(k-9)<.1)c+=pigment*_IslandLight*.37*saturate(-dot(n,L));
+    if(abs(k-6)<.1)c=SoilFinish(c,p,n,L,shadow,0,d,float3(.27,.21,.136));
+    else c*=ShadeAtFeet(p);
     c=IslandAir(FlightAir(c,p,d),p,d);
     return float4(lerp(c,float3(.037,.34,.4),_WaterView*smoothstep(0,18,d)),1);
  }
@@ -133,6 +144,7 @@ Shader "Kongling/SkyIslands" {
  CGPROGRAM
  #pragma vertex depthVert
  #pragma fragment depthFrag
+ #pragma target 3.0
  #pragma multi_compile_shadowcaster
  struct caster {V2F_SHADOW_CASTER;};
  caster depthVert(appdata_full v){

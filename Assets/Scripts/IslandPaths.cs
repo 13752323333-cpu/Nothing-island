@@ -16,11 +16,14 @@ internal sealed class IslandPaths {
             inverseLengthSq=delta.sqrMagnitude>0?1/delta.sqrMagnitude:0;
             halfWidth=radius;
         }
-        public bool Contains(Vector2 p,float margin){
+        public float DistanceSq(Vector2 p){
             var d=p-start;
             float t=Mathf.Clamp01(Vector2.Dot(d,delta)*inverseLengthSq);
+            return (d-t*delta).sqrMagnitude;
+        }
+        public bool Contains(Vector2 p,float margin){
             float r=halfWidth+margin;
-            return r>0 && (d-t*delta).sqrMagnitude<r*r;
+            return r>0 && DistanceSq(p)<r*r;
         }
     }
 
@@ -35,6 +38,7 @@ internal sealed class IslandPaths {
             new Vector3(7.79f,0,4.5f)
         };
         readonly List<Lane> clearings=new List<Lane>(20);
+        readonly Vector3 origin;
         readonly Vector3[] anchors=new Vector3[RainStory.Sites];
         public Vector3 this[int i]=>anchors[i];
         public readonly float Facing;
@@ -43,6 +47,7 @@ internal sealed class IslandPaths {
         public float DriftCost(int i)=>i==0?1.8f:i==ridge?.65f:.11f;
 
         public Trail(int id,Vector3 center,float radius,Vector3 home){
+            origin=center;
             Facing=Mathf.Atan2(arrival[id].x,arrival[id].z)*Mathf.Rad2Deg;
             if(id==TideMoment.Ship)ridge=6;
             clearings.Add(new Lane(home,home,6.5f));
@@ -66,6 +71,18 @@ internal sealed class IslandPaths {
             var p=new Vector2(point.x,point.z);
             foreach(var lane in clearings)if(lane.Contains(p,margin))return true;
             return false;
+        }
+        // The worn strip is much narrower than the camera clearance. Keep it
+        // continuous through bends and carry the old winding path across it.
+        public float Wear(Vector3 point){
+            var p=new Vector2(point.x,point.z);
+            float d=9;
+            foreach(var lane in clearings)d=Mathf.Min(d,lane.DistanceSq(p));
+            var local=point-origin;
+            float winding=Mathf.Abs(local.x-1.47f*Mathf.Sin(local.z*.32f));
+            float noise=Mathf.PerlinNoise(.37f*point.x+21,.37f*point.z+17)-.5f;
+            float width=Mathf.Min(Mathf.Sqrt(d),winding+.19f)+.76f*noise;
+            return Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.68f,.24f,width));
         }
     }
     public static readonly Trail Cove=new Trail(HiddenCove.Index,HiddenCove.Center,HiddenCove.Size,HiddenCove.Spawn);

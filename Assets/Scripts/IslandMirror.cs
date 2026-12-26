@@ -5,7 +5,9 @@ using UnityEngine;
 // flooded grove. Reflection-only layers never appear above the waterline.
 public sealed class IslandMirror : IDisposable {
     public const int WaterLayer=29,BlossomLayer=28;
-    const int EchoLayer=27,PlayerLayer=26;
+    // The moon pool replaces only the viewer with the delayed story echo.
+    // A travelling companion keeps their own live pose in the reflection.
+    const int EchoLayer=27,PlayerLayer=26,GuestLayer=25;
     readonly Camera viewer;
     readonly Meadow world;
     readonly MaterialPropertyBlock block=new MaterialPropertyBlock();
@@ -28,7 +30,7 @@ public sealed class IslandMirror : IDisposable {
     public void Insert(bool close){
         if(close==insert)return;
         insert=close;
-        int player=1<<PlayerLayer;
+        int player=(1<<PlayerLayer)|(1<<GuestLayer);
         viewer.cullingMask=(viewer.cullingMask&~player)|(close?0:originalMask&player);
     }
     static void Assign(Transform parent,int layer){
@@ -38,7 +40,7 @@ public sealed class IslandMirror : IDisposable {
     public IslandMirror(Meadow m,Camera view,Spirit self,Spirit friend){
         world=m;viewer=view;originalMask=view.cullingMask;
         viewer.cullingMask=originalMask&~((1<<EchoLayer)|(1<<BlossomLayer));
-        Assign(self.root,PlayerLayer);Assign(friend.root,PlayerLayer);
+        Assign(self.root,PlayerLayer);Assign(friend.root,GuestLayer);
     }
     void Pose(Vector3 p,float heading,float speed,int mode,float clock,float dt){
         now+=dt;

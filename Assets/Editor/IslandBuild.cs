@@ -12,6 +12,7 @@ public static class IslandBuild {
         File.Exists("Assets/Resources/LumenSkin.bytes") && File.Exists("Assets/Resources/LumenMotion.bytes") &&
         File.Exists("Assets/Resources/OldElder/Grove.bytes") && File.Exists("Assets/Resources/OldElder/Sprigs.png") &&
         File.Exists("Assets/Resources/OldElder/Elder.bytes") && File.Exists("Assets/Resources/OldElder/Canopy.png") &&
+        File.Exists("Assets/Resources/Loam.png") &&
         File.Exists("Assets/Resources/OldElder/Litter.png") &&
         File.Exists("Assets/Resources/OldElder/BarkColor.png") && File.Exists("Assets/Resources/OldElder/BarkNormal.png") &&
         File.Exists("Assets/Resources/OldElder/BarkMask.png");
@@ -71,12 +72,14 @@ public static class IslandBuild {
 // Preserve linear packed channels when regenerating textures.
 internal sealed class GroveMapSettings : AssetPostprocessor {
     void OnPreprocessTexture(){
-        if(!assetPath.StartsWith("Assets/Resources/OldElder/",StringComparison.Ordinal))return;
+        bool soil=assetPath=="Assets/Resources/Loam.png";
+        if(!soil&&!assetPath.StartsWith("Assets/Resources/OldElder/",StringComparison.Ordinal))return;
         string map=Path.GetFileNameWithoutExtension(assetPath);
-        if(map!="BarkColor"&&map!="BarkMask"&&map!="BarkNormal"&&map!="Canopy"&&map!="Sprigs"&&map!="Litter")return;
+        if(!soil&&map!="BarkColor"&&map!="BarkMask"&&map!="BarkNormal"&&map!="Canopy"&&map!="Sprigs"&&map!="Litter")return;
         var t=(TextureImporter)assetImporter;
         t.textureType=TextureImporterType.Default;
         t.sRGBTexture=map=="BarkColor";
+        if(soil){t.alphaIsTransparency=false;t.mipMapBias=-.2f;}
         t.wrapMode=TextureWrapMode.Repeat;t.filterMode=FilterMode.Trilinear;t.anisoLevel=8;
         t.mipmapEnabled=true;t.textureCompression=TextureImporterCompression.Uncompressed;
     }

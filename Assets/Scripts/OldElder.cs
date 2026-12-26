@@ -38,11 +38,13 @@ internal sealed class OldElder {
         var v=new List<Vector3>();
         var tint=new List<Color32>();
         var flex=new List<Vector2>();
+        var leaf=new List<Vector2>();
         var f=new List<int>();
         var rng=new System.Random(112+seed);
         float R()=>(float)rng.NextDouble();
-        int Point(Vector3 p,float t,float value){
+        int Point(Vector3 p,float t,float value,float u=.5f,float vLeaf=0){
             int idx=v.Count;v.Add(p);
+            leaf.Add(new Vector2(u,vLeaf));
             tint.Add(new Color(value*.51f,value,value*.276f));
             flex.Add(new Vector2(Mathf.SmoothStep(0,1,t),.34f));
             return idx;
@@ -76,17 +78,17 @@ internal sealed class OldElder {
                     Vector3 wing=dir*(.019f+.029f*len)*(1.1f-.51f*s);
                     float value=Light(t)*(.8f+.23f*R());
                     int first=Point(root,s,value*.82f);
-                    Point(centre-wing,s+.041f,value*.86f);
-                    Point(centre+Vector3.up*.012f,s+.041f,value*1.24f);
-                    Point(centre+wing,s+.041f,value);
-                    Point(Stem(s+.09f)+side*(sign*len)-Vector3.up*(.22f*len),s+.09f,value*1.28f);
+                    Point(centre-wing,s+.041f,value*.86f,0,.51f);
+                    Point(centre+Vector3.up*.012f,s+.041f,value*1.24f,.5f,.51f);
+                    Point(centre+wing,s+.041f,value,1,.51f);
+                    Point(Stem(s+.09f)+side*(sign*len)-Vector3.up*(.22f*len),s+.09f,value*1.28f,.5f,1);
                     Tri(first,first+1,first+2);Tri(first,first+2,first+3);
                     Tri(first+1,first+4,first+2);Tri(first+2,first+4,first+3);
                 }
             }
         }
         var mesh=new Mesh{name="Lady fern "+seed};
-        mesh.SetVertices(v);mesh.SetColors(tint);mesh.SetUVs(0,flex);mesh.SetTriangles(f,0);
+        mesh.SetVertices(v);mesh.SetColors(tint);mesh.SetUVs(0,flex);mesh.SetUVs(1,leaf);mesh.SetTriangles(f,0);
         var bounds=mesh.bounds;bounds.Expand(1.1f);mesh.bounds=bounds;
         mesh.UploadMeshData(true);
         return mesh;
@@ -274,47 +276,72 @@ internal sealed class OldElder {
         mesh.UploadMeshData(true);
         return mesh;
     }
-    // Retain the grass placement, flower stems and petals. Replace the flat,
-    // parallel triangles with bent blades oriented around their original bases.
-    public static Vector2[] SoftenGrass(ref Vector3[] points,ref Color32[] colors,ref int[] ids){
-        int blades=0;
-        for(int k=0;k<ids.Length;k+=3)
-            if(Blade(points[ids[k]],points[ids[k+1]],points[ids[k+2]]))blades++;
-        var v=new Vector3[points.Length+2*blades];var col=new Color32[v.Length];
-        var indices=new int[ids.Length+6*blades];
-        System.Array.Copy(points,v,points.Length);System.Array.Copy(colors,col,colors.Length);
-        var flex=new Vector2[v.Length];
-        for(int j=0;j<points.Length;j++)flex[j]=new Vector2(1,.29f);
-        int next=points.Length,at=0;
-        for(int k=0;k<ids.Length;k+=3){
-            int i=ids[k],j=ids[k+1],l=ids[k+2];
-            Vector3 a=points[i],b=points[j],c=points[l];
-            if(!Blade(a,b,c)){
-                if(Mathf.Abs(a.y-b.y)<.0001f&&Mathf.Abs(a.z-b.z)<.0001f&&c.y-a.y>.06f)flex[i]=flex[j]=Vector2.zero;
-                indices[at++]=i;indices[at++]=j;indices[at++]=l;continue;
-            }
-            float theta=2.39996f*(k/3);
-            var f=new Vector3(Mathf.Sin(theta),0,Mathf.Cos(theta));
-            float scale=c.y-a.y;
-            var r=new Vector3(f.z,0,-f.x)*(.021f+.075f*scale);
-            var p=(a+b)*.5f;
-            var mid=p+(Vector3.up*.65f+f*.224f)*scale;
-            v[i]=p-r*.48f;v[j]=p+r*.48f;
-            v[next]=mid-r;v[next+1]=mid+r;
-            v[l]=p+(Vector3.up*.93f+f*.77f)*scale;
-            flex[i]=flex[j]=Vector2.zero;
-            flex[next]=flex[next+1]=new Vector2(.44f,scale*.71f);
-            flex[l]=new Vector2(1,scale*.79f);
-            Color hue=colors[i];
-            col[i]=col[j]=hue*.44f;col[next]=col[next+1]=hue*.94f;col[l]=hue*1.29f;
-            indices[at++]=i;indices[at++]=j;indices[at++]=next;
-            indices[at++]=next;indices[at++]=j;indices[at++]=next+1;
-            indices[at++]=next;indices[at++]=next+1;indices[at++]=l;next+=2;
+    // The exported grass batch contains blades, narrow stems and separate
+    // flower fans. Move a whole plant by its foot so the coast warp cannot
+    // stretch a blade or detach its flower on a steep bank.
+    public static Mesh SoftenGrass(Vector3[] points,Color32[] colors,int[] ids,
+        Place land,MeshCollider field,IslandPools pools){
+        var v=new List<Vector3>(points.Length*2);
+        var col=new List<Color32>(points.Length*2);
+        var flex=new List<Vector2>(points.Length*2);
+        var uv=new List<Vector2>(points.Length*2);
+        var faces=new List<int>(ids.Length*3);
+        float length=0;
+        void Point(Vector3 q,Color tint,float t,float u){
+            v.Add(q);col.Add(tint);flex.Add(new Vector2(t*t,length));uv.Add(new Vector2(u,t));
         }
-        points=v;colors=col;ids=indices;return flex;
+        void Tri(int a,int b,int c){faces.Add(a);faces.Add(b);faces.Add(c);}
+        for(int k=0;k<ids.Length;k+=3){
+            int i=ids[k];
+            Vector3 a=points[i],b=points[ids[k+1]],tip=points[ids[k+2]];
+            if(Mathf.Abs(a.y-b.y)>.0001f || Mathf.Abs(a.z-b.z)>.0001f || tip.y<=a.y)continue;
+            bool flower=Mathf.Abs(a.x-b.x)<.05f;
+            var foot=land.relief.Warp((a+b)*.5f);
+            var ray=new Ray(land.P+foot+Vector3.up*8,Vector3.down);
+            if(!field.Raycast(ray,out var hit,26) || hit.normal.y<.53f)continue;
+            var lake=pools.At(hit.point);
+            if(lake!=null && hit.point.y<lake.level-.05f)continue;
+            foot=hit.point-land.P-Vector3.up*.026f;
+            float theta=2.39996f*(k/3);
+            var f=ForestMesh.Rad(theta);
+            var side=Vector3.Cross(Vector3.up,f);
+            length=(tip.y-a.y)*(flower?.93f:.86f);
+            var right=side*(flower?.006f:.006f+.038f*length);
+            Color hue=colors[i];
+            int first=v.Count;
+            for(int j=0;j<=3;j++){
+                float t=j/3f;
+                var q=foot+length*(Vector3.up*(t-(flower?0:.23f*t*t*t))+f*(flower?.08f:.52f)*t*t);
+                float width=flower?1:j==0?.73f:j==1?1:j==2?.67f:0;
+                Point(q-right*width,hue*(.42f+.72f*t),t,width==0?.5f:0);
+                if(j==3 && !flower){
+                    Tri(first+4,first+5,first+6);break;
+                }
+                Point(q+right*width,hue*(.51f+.77f*t),t,1);
+                if(j==0)continue;
+                int m=first+j*2;
+                Tri(m-2,m-1,m);Tri(m,m-1,m+1);
+            }
+            if(!flower || k+3>=ids.Length)continue;
+            var core=foot+length*(Vector3.up+f*.08f);
+            Color bloom=colors[ids[k+3]];
+            for(int j=0;j<5;j++){
+                var axis=ForestMesh.Rad(theta+j*1.256637f);
+                var span=Vector3.Cross(axis,Vector3.up)*.027f;
+                var end=core+axis*.075f+Vector3.up*(.023f+axis.z*.018f);
+                var mid=(core+end)*.5f+Vector3.up*.014f;
+                int m=v.Count;
+                Point(core,new Color(1,.65f,.16f),1,.5f);
+                Point(mid-span,bloom,1,0);Point(mid+span,bloom*.89f,1,1);Point(end,bloom*1.21f,1,.5f);
+                Tri(m,m+1,m+2);Tri(m+1,m+3,m+2);
+            }
+        }
+        var mesh=new Mesh{indexFormat=v.Count>65534?IndexFormat.UInt32:IndexFormat.UInt16};
+        mesh.SetVertices(v);mesh.SetColors(col);mesh.SetUVs(0,flex);mesh.SetUVs(1,uv);mesh.SetTriangles(faces,0);
+        mesh.RecalculateNormals();
+        var bounds=mesh.bounds;bounds.Expand(1.35f);mesh.bounds=bounds;
+        mesh.UploadMeshData(true);return mesh;
     }
-    static bool Blade(Vector3 a,Vector3 b,Vector3 c)=>Mathf.Abs(a.y-b.y)<.00001f&&
-        Mathf.Abs(a.z-b.z)<.00001f&&Mathf.Abs(Mathf.Abs(a.x-b.x)-.086f)<.001f&&c.y>a.y;
     // Same equations as GrovePosition in the vertex shader. Cook once at
     // scene load: no collider replacement on a distance or island change.
     public Mesh Solid(Place a){

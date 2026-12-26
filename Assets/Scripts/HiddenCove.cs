@@ -42,7 +42,8 @@ public sealed partial class HiddenCove : IDisposable {
             +6*Hill((x+28)/10,(z+7)/14)+5*Hill((x-33)/10,(z+4)/12);
         float folds=PerlinNoise(x*.12f+37,z*.12f+18)-.5f;
         h+=Ramp(16,29,r)*(valley+2.1f*folds+.77f*Sin(x*.34f+z*.24f));
-        return h+Ramp(22,40,r)*(2.5f*Sin(.24f*z+.5f)+1.62f*Cos(x*.42f)+2.3f*Sin(Atan2(z,x)));
+        return h+Ramp(12,16,r)*IslandRelief.Humus(x,z,Index)
+            +Ramp(22,40,r)*(2.5f*Sin(.24f*z+.5f)+1.62f*Cos(x*.42f)+2.3f*Sin(Atan2(z,x)));
     }
     static Vector3 Ground(Vector3 v)=>new Vector3(v.x,Height(v.x,v.z),v.z);
     public static IslandPools.Pool NewLake()=>new IslandPools.Pool{
@@ -79,7 +80,7 @@ public sealed partial class HiddenCove : IDisposable {
         distant=canopy.GetComponent<MeshRenderer>();
         distant.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         distant.enabled=false;
-        Understory(fine);
+        Understory(fine,root.GetComponent<MeshCollider>());
         close=fine.Place("灯草、浮叶与细柳",paint,Center,false);
         close.SetParent(root,true);
         close.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -87,28 +88,14 @@ public sealed partial class HiddenCove : IDisposable {
         Physics.SyncTransforms();
     }
     void Basin(ForestMesh m){
-        const int rows=70;
         var rim=new Vector3[Sides];
         var prev=new Vector3[Sides];
         var row=new Vector3[Sides];
-        for(int j=1;j<=rows;j++){
-            for(int i=0;i<Sides;i++){
-                float a=Tau*i/Sides;
-                float r=j<=16?j:Lerp(16,Coast(a),(j-16f)/(rows-16));
-                row[i]=Ground(Rad(a)*r);
-            }
-            for(int i=0;i<Sides;i++){
-                int k=(i+1)%Sides;
-                var b=row[i];var c=row[k];
-                float sun=.5f+.5f*Sin(b.x*.61f+Cos(b.z*.36f)*2);
-                var turf=Color.Lerp(C(0x26685a),Lichen,sun*.76f);
-                var tint=j<=11?C(0x287478):j<=12?C(0xb9a86f):turf;
-                if(j==1)m.Facet(-Y*6,c,b,tint,0,true);
-                else m.Quad(prev[i],prev[k],c,b,tint,0,true);
-            }
-            var swap=prev;prev=row;row=swap;
+        for(int i=0;i<Sides;i++){
+            float a=Tau*i/Sides;
+            prev[i]=rim[i]=Ground(Rad(a)*Coast(a));
         }
-        Array.Copy(prev,rim,Sides);
+        ForestFloor.Cove(rim,m);
         // Undercuts, moss shelves and a split basalt keel below the island.
         float[] inset={.2f,.66f,.59f,1.3f,2.1f,2.45f,4.03f,4.16f,6.58f,7.43f,10.52f,15.6f,22.7f,32f,39f};
         float[] depth={.35f,1.14f,1.49f,2.4f,3.1f,4.5f,4.9f,6.7f,7.7f,9.8f,12,16,20,26,31};

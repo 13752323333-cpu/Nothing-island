@@ -1,13 +1,14 @@
 #ifndef ISLAND_BRANCH_WAKE
 #define ISLAND_BRANCH_WAKE
-// Local player only. Foliage bends in world space so the instanced trees
-// keep their shared materials. Only the visible pass screens out leaves.
+#include "Contact.cginc"
+// Physical displacement is shared by both players and their shadows.
+// Only the local flight camera needs a sightline through the canopy.
 float4 _BranchWake;
 float3 PartLeaves(float3 world){
-    float3 delta=world-_BranchWake.xyz;
-    float d2=dot(delta,delta);
-    float push=saturate(1-d2*.36)*_BranchWake.w;
-    return world+delta*(.38*push*push);
+    float3 push=PlantContact(world);
+    world.xz+=push.xy*.42;
+    world.y-=.076*push.z;
+    return world;
 }
 void ClearCanopy(float3 world,float2 pixel){
     float3 v=world-_WorldSpaceCameraPos;

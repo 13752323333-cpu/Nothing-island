@@ -114,7 +114,9 @@ blender -b --factory-startup --python-exit-code 1 --python Blender/generate.py
 
 在编辑模式选择 **Kongling → Check Model Detail** 检查三档网格的法线、面朝向和碰撞面数。**Kongling → Check Keepsakes** 还会检查互动道具的可见性和七海码头的通行。
 
-在编辑模式打开 `Assets/Scenes/Meadow.unity`，选择 **Kongling → Check Forest**。检查会在临时场景中验证近远景网格、萤火分层、林间光束和离岛后的光照恢复，并把六座岛的画面存入 `Build/Photos/Forest-*`。
+地表、碰撞和水岸共用最终高度。近景按坡度、湿度和小路位置混合土壤、碎石、苔藓与落叶。单独重建地表贴图可运行 `node Blender/loam.cjs`。`Loam.png` 使用线性数据，红绿通道记录法线方向，蓝色记录凹凸明暗，透明通道记录露出的矿物颗粒。
+
+在编辑模式打开 `Assets/Scenes/Meadow.unity`，选择 **Kongling → Check Forest**。临时场景会检查地面翻面、岩壁接缝、云上石阶、远近景、光照恢复、双人脚印和水波，并将各处画面存入 `Build/Photos/Forest-*`。
 
 在编辑器中进入单机 Play 后，选择 **Kongling → Check Islands** 可检查岛屿间隔、面积、18 颗光种、桥面高度与近景回收。该检查不会更改存档。
 
@@ -174,6 +176,8 @@ python Preview/build.py
 双方使用同一版 Unity 游戏。房主按 Esc 创建双人房间，旅伴输入菜单显示的局域网 IPv4 地址并加入。本机双开可用 127.0.0.1。房主使用 UDP 42186，默认单机时不监听端口。
 
 移动、飞行、坐下和铃声会同步。两人的光种进度会取并集，写入双方本地存档。访客掉线后回到单机，房主继续等待。只在可信的本地网络使用，原型没有账号验证、公网匹配或中继服务。
+
+两名玩家都能压弯草叶、拨开枝条、惊动小动物和激起水波。靴印随坡面贴合，沾水后会在岸上留下渐淡的湿痕。各端根据收到的位置和动作就地计算这些短时效果，网络延迟可能使两端略有差异。脚印、草叶弯曲和涟漪不写入存档。
 
 ## 工程结构
 

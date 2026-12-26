@@ -58,7 +58,9 @@ public sealed class IslandDetail {
         var o=stash.Count==0?world.Part(a.n,null,a.P):stash.Pop();
         // A pooled trunk can reappear on another island. Rebind by placement.
         world.BindDetail(o,a);
-        o.SetPositionAndRotation(a.P,Quaternion.Euler(0,a.r,0));
+        var turn=Quaternion.Euler(0,a.r,0);
+        if(a.n=="Sedge" && a.tilt.w>0)turn=a.tilt*turn;
+        o.SetPositionAndRotation(a.P,turn);
         float size=1;
         if(a.n=="Mistcap"||a.n=="Honeycap")size=.26f+.16f*Mathf.PerlinNoise(a.x,a.z);
         if((a.n=="Sedge"||a.n=="Fern") && world.trees.paths.LowCover(a.isle,a.P))size=.52f;

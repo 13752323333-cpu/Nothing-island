@@ -19,13 +19,16 @@ internal sealed class WildGarden {
     }
     int island=-1,cx,cz;
     bool pending;
+    int sowX,sowZ,slice;
     public WildGarden(Meadow m){
         world=m;
+        brush.ReserveVerge();
         material=new Material(Resources.Load<Shader>("Wilding"));
         for(int k=0;k<tiles.Length;k++){
             var g=new GameObject("Woodland verge");
             var mesh=new Mesh{name="Ground flora"};
-            mesh.indexFormat=IndexFormat.UInt32;mesh.MarkDynamic();
+            // Under 51k indices including the last tuft. Shared blade vertices fit UInt16.
+            mesh.MarkDynamic();
             g.AddComponent<MeshFilter>().sharedMesh=mesh;
             var view=g.AddComponent<MeshRenderer>();
             view.sharedMaterial=material;
@@ -43,6 +46,8 @@ internal sealed class WildGarden {
                 throw new System.InvalidOperationException("Stale vegetation after travel");
             if(!t.mesh.HasVertexAttribute(VertexAttribute.TexCoord1)||t.mesh.vertexCount==0)
                 throw new System.InvalidOperationException("Missing vegetation flex data");
+            if(t.mesh.vertexCount>=ushort.MaxValue || t.mesh.indexFormat!=IndexFormat.UInt16)
+                throw new System.InvalidOperationException("Ground patch exceeds 16 bit index budget");
             visible+=(int)t.mesh.GetIndexCount(0)/3;
         }
         if(visible>425000)throw new System.InvalidOperationException("Understory triangle budget exceeded");
@@ -50,7 +55,9 @@ internal sealed class WildGarden {
 #endif
     static int Wrap(int i)=>(i%Span+Span)%Span;
     public void Tick(Vector3 p,int id){
-        if(id<0||p.y-world.chart.islands[id].y>13){
+        if(id<0 && p.y> -10 && p.y<48 && HiddenCove.Above(p))id=HiddenCove.Index;
+        float baseY=id<0?0:id==HiddenCove.Index?HiddenCove.Floor(p):world.chart.islands[id].Floor(p);
+        if(id<0 || Mathf.Abs(p.y-baseY)>15){
             if(island!=-1)foreach(var t in tiles)t.view.enabled=false;
             island=-1;
             return;
@@ -58,31 +65,53 @@ internal sealed class WildGarden {
         int x=Mathf.FloorToInt(p.x/Width),z=Mathf.FloorToInt(p.z/Width);
         bool landing=island!=id||Mathf.Abs(cx-x)>1||Mathf.Abs(cz-z)>1;
         if(!pending && !landing && cx==x && cz==z)return;
-        cx=x;cz=z;island=id;pending=false;
-        int budget=landing?5:2;
+        cx=x;cz=z;island=id;
+        if(landing || Mathf.Abs(sowX-x)>2 || Mathf.Abs(sowZ-z)>2)slice=0;
+        // Retire every stale tile before spending any time on the new row.
+        // Always start at the boots. Even a teleport can interrupt generation
+        // between small batches, without publishing a half-finished mesh.
+        double until=Time.realtimeSinceStartupAsDouble+.0019;
 #if UNITY_EDITOR
-        if(!Application.isPlaying)budget=tiles.Length;
+        if(!Application.isPlaying)until=double.PositiveInfinity;
 #endif
-        // Fill the inner ring first. Only the outermost row changes on a walk.
-        for(int r=0;r<=2;r++)
-        for(int i=x-r;i<=x+r;i++)
-        for(int j=z-r;j<=z+r;j++){
-            if(Mathf.Max(Mathf.Abs(i-x),Mathf.Abs(j-z))!=r)continue;
-            var t=tiles[Wrap(i)*Span+Wrap(j)];
-            if(t.id!=id||t.x!=i||t.z!=j){
-                if(budget<=0){pending=true;t.view.enabled=false;continue;}
-                budget--;
-                t.id=id;t.x=i;t.z=j;
-                brush.Sow(world,id,i*Width,j*Width,t.mesh,onField);
+        do {
+            float best=float.PositiveInfinity;
+            pending=false;
+            for(int i=x-2;i<=x+2;i++)
+            for(int j=z-2;j<=z+2;j++){
+                var t=tiles[Wrap(i)*Span+Wrap(j)];
+                if(t.id==id && t.x==i && t.z==j){
+                    t.view.enabled=t.mesh.vertexCount!=0;
+                    continue;
+                }
+                t.view.enabled=false;pending=true;
+                if(slice!=0)continue;
+                float dx=(i+.5f)*Width-p.x,dz=(j+.5f)*Width-p.z;
+                float distance=dx*dx+dz*dz;
+                if(distance>=best)continue;
+                best=distance;sowX=i;sowZ=j;
             }
-            t.view.enabled=t.mesh.vertexCount!=0;
-        }
+            if(!pending)return;
+            var next=tiles[Wrap(sowX)*Span+Wrap(sowZ)];
+            do {
+                if(brush.Sow(world,id,sowX*Width,sowZ*Width,next.mesh,onField,slice++)){
+                    next.id=id;next.x=sowX;next.z=sowZ;
+                    next.view.enabled=next.mesh.vertexCount!=0;
+                    slice=0;break;
+                }
+            }while(Time.realtimeSinceStartupAsDouble<until);
+        }while(Time.realtimeSinceStartupAsDouble<until);
     }
 }
 
 internal sealed partial class ForestMesh {
-    static readonly int[] Green={0x7da840,0xdbac49,0x5aaa51,0xa29a77,0x94b949,0x7396a4};
-    static readonly int[] Bloom={0xfff5d2,0xffed9c,0xffbd6f,0xffc8db,0xffac6a,0xc0edff};
+    static readonly int[] Green={0x7da840,0xdbac49,0x5aaa51,0xa29a77,0x94b949,0x7396a4,0x75ac54};
+    static readonly int[] Bloom={0xfff5d2,0xffed9c,0xffbd6f,0xffc8db,0xffac6a,0xc0edff,0xffe699};
+    public void ReserveVerge(){
+        // Only the shared builder needs scratch space, not all 25 tiles.
+        p.Capacity=normals.Capacity=colors.Capacity=grain.Capacity=uv.Capacity=24576;
+        ids.Capacity=50112;
+    }
     // Independent patch seeds keep plants in the same place after returning.
     uint state;
     float Rand(){
@@ -90,9 +119,8 @@ internal sealed partial class ForestMesh {
         return (state>>8)*(1f/16777216f);
     }
     void LeafPoint(Vector3 q,Vector3 n,Color c,float x,float y,float height,float flex){
-        int k=Point(q,n,c,0);
-        uv[k]=new Vector2(x,y);
-        grain[k]=new Vector2(height,flex);
+        p.Add(q);normals.Add(n);colors.Add(c);
+        uv.Add(new Vector2(x,y));grain.Add(new Vector2(height,flex));
     }
     // The spine and two folded halves share a pinned root and a tapered tip.
     void Lance(Vector3 root,Vector3 length,Vector3 half,Color color,float curve,float lift=0,float flex=1){
@@ -108,6 +136,24 @@ internal sealed partial class ForestMesh {
         var shade=Color.Lerp(color,C(0x162d24),.29f);
         var tilt=length.normalized*Mathf.Clamp(curve/Mathf.Max(.018f,length.magnitude),-.26f,.26f);
         LeafPoint(root,(n-tilt).normalized,shade,.5f,0,lift,flex);
+        if(flex==-1 || (half.sqrMagnitude>.00014f && length.sqrMagnitude>.032f)){
+            float width=half.magnitude;
+            var axis=half.normalized;
+            for(int j=1;j<=2;j++){
+                float t=j==1?.34f:.71f;
+                var point=root+length*t+up*(curve*(4*t*(1-t)));
+                var span=half*(j==1?1:.69f);
+                var facing=(n+tilt*(2*t-1)).normalized;
+                var spine=point+n*(width*.28f);
+                var c=Color.Lerp(shade,light,t);
+                LeafPoint(point-span,facing-axis*.41f,c*.91f,0,t,lift+point.y-root.y,flex);
+                LeafPoint(spine,facing,c*1.22f,.5f,t,lift+spine.y-root.y,flex);
+                LeafPoint(point+span,facing+axis*.41f,c,1,t,lift+point.y-root.y,flex);
+            }
+            LeafPoint(tip,(n+tilt).normalized,light,.5f,1,lift+length.y,flex);
+            RibFaces(i);
+            return;
+        }
         LeafPoint(centre-half,(n-half.normalized*.52f).normalized,color,0,.44f,lift+centre.y-root.y,flex);
         LeafPoint(rib,n,light,.5f,.44f,lift+rib.y-root.y,flex);
         LeafPoint(centre+half,(n+half.normalized*.52f).normalized,color,1,.44f,lift+centre.y-root.y,flex);
@@ -127,52 +173,71 @@ internal sealed partial class ForestMesh {
             float t=water?f/13f:Rand()*.23f;
             var b=q+stem*up;
             var len=(d*(1-.63f*t)+up*(.32f+1.06f*t))*size*(water?.167f:.078f);
-            Lance(b,len,Vector3.Cross(up,d)*size*(water?.051f:.036f),Color.Lerp(flower,C(0xfffbde),t),-.011f,stem,water?.23f:1);
+            Lance(b,len,Vector3.Cross(up,d)*size*(water?.051f:.036f),Color.Lerp(flower,C(0xfffbde),t),-.011f,stem,water?-3:1);
         }
-        Lance(q+stem*up,up*(.04f*size),Rad(a)*.029f*size,C(0xffb546),0,stem,water?.23f:1);
+        Lance(q+stem*up,up*(.04f*size),Rad(a)*.029f*size,C(0xffb546),0,stem,water?-3:1);
     }
     void Frond(Vector3 q,float size,float angle,Color c){
         var d=Rad(angle);var side=Vector3.Cross(Vector3.up,d);
         Vector3 At(float u)=>q+size*(d*u+Vector3.up*(u*(1.43f-.95f*u)));
-        Lance(q,At(1)-q,side*.016f*size,c,.236f*size);
-        for(int j=0;j<8;j++){
-            float t=.21f+.093f*j;
+        int prev=-1;
+        for(int j=-1;j<=8;j++){
+            float t=j<0?0:j==8?1:.21f+.093f*j;
             var node=At(t);
+            float w=.012f*size*(1-.79f*t);
+            int start=p.Count;
+            var n=(Vector3.up-d*(1.43f-1.9f*t)).normalized;
+            LeafPoint(node-side*w,n,c*.83f,0,t,node.y-q.y,1);
+            LeafPoint(node+side*w,n,c,1,t,node.y-q.y,1);
+            if(prev>=0){Face(prev,prev+1,start,false);Face(start,prev+1,start+1,false);}
+            prev=start;
+            if(j<0 || j==8)continue;
             float f=size*(1-.66f*t*t);
             for(int k=-1;k<=1;k+=2){
-                var b=node+d*(k*.009f);
-                Lance(b,(d*.102f+side*(.17f*k)+Vector3.up*.044f)*f,d*(.038f*f),c*(.71f+.38f*t),.024f*f,b.y-q.y);
+                Lance(node,(d*.102f+side*(.17f*k)+Vector3.up*.044f)*f,d*(.038f*f),c*(.71f+.38f*t),.024f*f,node.y-q.y);
             }
         }
     }
-    public void Sow(Meadow world,int id,int x,int z,Mesh mesh,System.Collections.Generic.Dictionary<MeshCollider,bool> onField){
-        p.Clear();normals.Clear();colors.Clear();grain.Clear();uv.Clear();ids.Clear();
-        state=unchecked((uint)(91627+x*918731+z*39619+id*157));
-        var land=world.chart.islands[id];
+    public bool Sow(Meadow world,int id,int x,int z,Mesh mesh,System.Collections.Generic.Dictionary<MeshCollider,bool> onField,int slice){
+        if(slice==0){
+            p.Clear();normals.Clear();colors.Clear();grain.Clear();uv.Clear();ids.Clear();
+            state=unchecked((uint)(91627+x*918731+z*39619+id*157));
+        }
+        bool cove=id==HiddenCove.Index;
+        var land=cove?null:world.chart.islands[id];
+        var center=cove?HiddenCove.Center:land.P;
+        var paths=world.trees.paths;
+        var trail=paths.Route(id);
+        float Floor(Vector3 at)=>cove?HiddenCove.Floor(at):land.Floor(at);
         Vector3 up=Vector3.up;
-        for(int k=0;k<132;k++){
-            var q=new Vector3(x+(k%12+Rand())*(10f/12),0,z+(k/12+Rand())*(10f/11));
-            var local=q-land.P;
-            if(local.x*local.x+local.z*local.z>(land.s-1)*(land.s-1))continue;
+        bool Trace(Vector3 at,out RaycastHit hit){
+            if(!Physics.Raycast(at+up*1.5f,Vector3.down,out hit,7,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))return false;
+            if(hit.normal.y<.74f || !(hit.collider is MeshCollider mc))return false;
+            if(!onField.TryGetValue(mc,out var canPlant)){
+                canPlant=mc.sharedMesh.name.StartsWith("Field",System.StringComparison.Ordinal) || mc.name==HiddenCove.Name;
+                onField.Add(mc,canPlant);
+            }
+            return canPlant;
+        }
+        // The same permutation and random stream run to completion however
+        // many frames we spread a tile across. Slice boundaries do not reseed.
+        const int clumpSlices=11,clumps=132/clumpSlices,rows=22;
+        for(int k=slice*clumps;k<Mathf.Min(132,(slice+1)*clumps) && ids.Count<23500;k++){
+            int cell=k*53%132;
+            var q=new Vector3(x+(cell%12+Rand())*(10f/12),0,z+(cell/12+Rand())*(10f/11));
+            var local=q-center;
+            if(cove && !HiddenCove.Above(q))continue;
             float drift=Mathf.PerlinNoise(83+q.x*.18f,46+q.z*.18f);
             float cluster=Mathf.PerlinNoise(75+q.x*.52f,35+q.z*.52f);
             if(drift*.69f+cluster*.31f<.385f+.154f*Rand())continue;
-            var paths=world.trees.paths;
-            var trail=paths.Route(id);
-            if(trail.Contains(q,-.55f))continue;
-            bool path=paths.LowCover(id,q) || trail.Contains(q,1);
-            if(path && Rand()>.09f)continue;
+            if(trail.Wear(q)>.57f)continue;
+            bool path=(!cove && paths.LowCover(id,q)) || trail.Contains(q,1);
+            if(path && Rand()>.47f)continue;
             if(id==4 && new Vector2(local.x,local.z+9.78f).sqrMagnitude<12.8f)continue;
             if(id==3 && Mathf.Abs(local.x)<1.34f && local.z< -20 && local.z> -25)continue;
             var lake=world.pools.At(q);
-            q.y=lake!=null?lake.level:land.Floor(q);
-            if(!Physics.Raycast(q+up*1.5f,Vector3.down,out var hit,7,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))continue;
-            if(hit.normal.y<.78f || !(hit.collider is MeshCollider mc))continue;
-            if(!onField.TryGetValue(mc,out var canPlant)){
-                canPlant=mc.sharedMesh.name.StartsWith("Field",System.StringComparison.Ordinal);
-                onField.Add(mc,canPlant);
-            }
-            if(!canPlant)continue;
+            q.y=lake!=null?lake.level:Floor(q);
+            if(q.y< -90 || !Trace(q,out var hit))continue;
             q.y=hit.point.y;
             float a=Rand()*6.283f;
             if(lake!=null && q.y<lake.level-.02f){
@@ -181,20 +246,17 @@ internal sealed partial class ForestMesh {
                 if(id==3 || id==1){
                     for(int j=0;j<5;j++){
                         var d=Rad(a+j*2.4f);
-                        Lance(q+d*Rand()*.5f,d*.12f,Vector3.Cross(up,d)*.04f,C(Bloom[id]),.014f,0,0);
+                        Lance(q+d*Rand()*.5f,d*.12f,Vector3.Cross(up,d)*.04f,C(Bloom[id]),.014f,0,-3);
                     }
                 }else{
-                    for(int j=0;j<4;j++){
-                        var d=Rad(a+j*2.4f);
-                        Lance(q+d*.107f,d*(.21f+Rand()*.18f),Vector3.Cross(up,d)*.13f,C(id==5?0x467d83:0x73a74a),.023f,0,0);
-                    }
+                    LilyPad(q,.19f+.18f*Rand(),C(id==5?0x467d83:0x73a74a),a,true);
                     if(Rand()<.48f)Rosette(q,id,.72f+Rand()*.71f,C(Green[id]),true);
                 }
                 continue;
             }
             var color=Color.Lerp(C(Green[id]),C(id==1?0xf59c24:0x346444),Rand()*.46f)*(.83f+.38f*Rand());
             float size=Mathf.Lerp(.22f,1.26f,Mathf.Clamp01((drift-.23f)*1.87f))*(.59f+.58f*Rand());
-            if(path)size*=.46f;
+            if(path)size*=.57f;
             q.y-=.027f;
             bool fern=(id==2||id==4||id==0)&&Rand()<(id==4?.18f:.085f);
             if(fern){
@@ -212,10 +274,93 @@ internal sealed partial class ForestMesh {
                 if(cluster>.49f && Rand()<.41f && size>.48f)Rosette(q,id,size*1.44f,color,false);
             }
         }
-        mesh.Clear(false);
-        if(p.Count==0)return;
+        // Fine ground cover shares the existing rolling tiles. Use a separate
+        // seed so neither a new pebble nor a failed ray relocates the ferns.
+        int row=slice-clumpSlices;
+        if(row<0)return false;
+        if(row==0)state=unchecked((uint)(75217+x*31249+z*176629+id*3011));
+        for(int k=row*rows;k<(row+1)*rows && ids.Count<49950;k++){
+            // A modular permutation distributes a full tile's budget evenly.
+            int j=(k*167)%484;
+            var q=new Vector3(x+(j%22+Rand())*(10f/22),0,z+(j/22+Rand())*(10f/22));
+            q.y=Floor(q);
+            if(q.y< -90 || (cove && !HiddenCove.Above(q)))continue;
+            float tuft=Mathf.PerlinNoise(28+q.x*.94f,17+q.z*.94f);
+            float wear=trail.Wear(q);
+            float roll=Rand();
+            bool loose=roll<.13f+.26f*wear;
+            if(!loose && tuft+.26f*Rand()<.43f+.41f*wear)continue;
+            if(!Trace(q,out var hit))continue;
+            var lake=world.pools.At(q);
+            if(lake!=null && hit.point.y<lake.level+.014f)continue;
+            if(loose)Debris(hit.point,hit.normal,id,wear);
+            else Tuft(hit.point,hit.normal,id,tuft,wear);
+        }
+        if(row<rows-1 && ids.Count<49950)return false;
+        mesh.Clear();
+        if(p.Count==0)return true;
         mesh.SetVertices(p);mesh.SetNormals(normals);mesh.SetColors(colors);mesh.SetUVs(0,uv);mesh.SetUVs(1,grain);
         mesh.SetTriangles(ids,0);
-        var bounds=mesh.bounds;bounds.Expand(1.1f);mesh.bounds=bounds;
+        var bounds=mesh.bounds;bounds.Expand(2.3f);mesh.bounds=bounds;
+        return true;
+    }
+
+    static readonly int[] Fallen={0xb99c46,0xea9d27,0x9c8031,0xe59c99,0xb65325,0x8f928a,0xc89743};
+    void Debris(Vector3 q,Vector3 n,int id,float wear){
+        var dir=Vector3.ProjectOnPlane(Rad(Rand()*6.283f),n).normalized;
+        var side=Vector3.Cross(n,dir);
+        if(Rand()>.23f+.48f*wear){
+            float size=.062f+.116f*Rand();
+            var ochre=Color.Lerp(C(Fallen[id]),C(0x65462a),Rand()*.53f);
+            // A folded midrib and raised tip catch the light as the leaf lifts.
+            Lance(q+n*.006f,dir*size+n*(size*.076f),side*size*(.13f+.13f*Rand()),ochre,size*.068f,0,-1);
+            return;
+        }
+        float radius=.014f+.048f*Rand()*Rand();
+        var stone=Color.Lerp(C(0x817766),C(0xd3c6a8),Rand());
+        int first=p.Count;
+        LeafPoint(q+n*radius*.59f,n,stone,.5f,1,0,-2);
+        for(int j=0;j<6;j++){
+            float angle=1.047198f*j;
+            var v=dir*(1.21f*Mathf.Cos(angle))+side*(.86f*Mathf.Sin(angle));
+            LeafPoint(q+radius*(v*(.81f+.33f*Rand())-n*.055f),
+                (v+n*.66f).normalized,stone*.51f,0,.2f,0,-2);
+            Face(first,first+j+1,first+(j+1)%6+1,false);
+        }
+    }
+    void Tuft(Vector3 q,Vector3 normal,int id,float patch,float wear){
+        float vigor=Mathf.Clamp01((patch-.28f)*1.83f);
+        float height=(.063f+.19f*vigor)*(.74f+Rand()*.73f)*(1-.75f*wear);
+        var green=Color.Lerp(C(0x4d7839),C(Green[id]),.29f+.67f*Rand())*(.88f+.33f*Rand());
+        float turn=Rand()*6.28f;
+        int blades=5+(int)(5*vigor);
+        var up=Vector3.up;
+        for(int j=0;j<blades;j++){
+            var d=Rad(turn+j*2.4f);
+            var side=Vector3.Cross(up,d);
+            var foot=q+d*(Rand()*.132f);
+            foot.y-=Vector3.Dot(foot-q,normal)/normal.y+.012f;
+            float scale=height*(.57f+.66f*Rand());
+            float lean=.21f+.82f*Rand();
+            var reach=d*scale*lean;
+            var wide=side*(.0028f+scale*(.016f+Rand()*.032f));
+            var color=green*(.77f+.41f*Rand());
+            int i=p.Count;
+            for(int row=0;row<3;row++){
+                float t=row/3f;
+                var centre=foot+up*scale*t*(1.31f-.55f*lean*t*t)+reach*t*t;
+                var n=(up*(.71f+t)-d*(1-t)).normalized;
+                var width=wide*(1-t*t);
+                var tint=color*(.67f+.65f*t);
+                LeafPoint(centre-width,n-side*.37f,tint,0,t,scale*t*t,1);
+                LeafPoint(centre+width,n+side*.37f,tint*1.09f,1,t,scale*t*t,1);
+                if(row==0)continue;
+                int a=i+row*2;
+                Face(a-2,a-1,a,false);Face(a,a-1,a+1,false);
+            }
+            var tip=foot+up*scale*(1.31f-.55f*lean)+reach;
+            LeafPoint(tip,up,Color.Lerp(color,C(0xe3d788),.31f),.5f,1,scale,1);
+            Face(i+4,i+5,i+6,false);
+        }
     }
 }

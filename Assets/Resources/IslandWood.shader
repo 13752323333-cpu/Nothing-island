@@ -17,7 +17,8 @@ Shader "Kongling/IslandWood" {
     float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
     if(v.texcoord.x==1)p.x+=sin(_Breeze*1.4+p.x*1.74+p.z*.83)*.068*(1-.88*_GroveCalm)*smoothstep(.21,4,v.vertex.y);
     if(v.texcoord.x==9)p.z+=.033*sin(_Breeze*1.88+p.y*4+p.x);
-    return v.texcoord.x==1?PartLeaves(p):p;
+    if(v.texcoord.x==1 || v.texcoord.x==5)p=PartLeaves(p);
+    return p;
  }
  ENDCG
  Pass {Tags {"LightMode"="ForwardBase"} Cull Off
@@ -167,7 +168,7 @@ Shader "Kongling/IslandWood" {
         c+=float3(.52,.235,.052)*(.36+pigment)*exp(-dot(off,off)*.97)*_Door;
     }
     if(_IslandNumber==2 && abs(i.type-7)<.1)c+=pigment*.54;
-    return float4(IslandAir(c,i.p,d),1);
+    return float4(IslandAir(c*ShadeAtFeet(i.p),i.p,d),1);
  }
  ENDCG
  }

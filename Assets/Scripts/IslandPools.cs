@@ -114,26 +114,15 @@ public sealed class IslandPools {
         }
         return null;
     }
-    public Vector2[] Shape(string name,Vector3[] v,Color32[] tint,int[] triangles){
-        bool field=name.StartsWith("Field");
-        if(!field&&!name.StartsWith("Grass"))return null;
-        int i=name[name.Length-1]-'0';
+    internal Vector2[] Shape(int i,Vector3[] v,Color32[] tint,int[] triangles){
         var island=chart.islands[i];
-        var wet=field?new Vector2[v.Length]:null;
+        var wet=new Vector2[v.Length];
         foreach(var l in all){
             if(l.isle!=i)continue;
             for(int k=0;k<v.Length;k++){
                 float x=v[k].x+island.x,z=v[k].z+island.z;
                 if(Mathf.Abs(x-l.x)>l.rx*(l.stream?2.6f:1.75f)||Mathf.Abs(z-l.z)>l.rz*2.05f)continue;
                 float r=l.Radius(x,z);
-                if(!field){
-                    if(l.spring||r>=1.53f)continue;
-                    if(l.shallow && r<1.03f){v[k].y=l.level-island.y-l.depth-.85f;continue;}
-                    float baseY=island.Floor(new Vector3(x,0,z));
-                    v[k].y+=l.Bed(x,z,baseY,r)-baseY;
-                    if(r<1.03f)tint[k]=new Color32(39,115,103,255);
-                    continue;
-                }
                 float y=l.Bed(x,z,v[k].y+island.y,r);
                 // Where creek and pool meet, preserve the deepest bed.
                 if(l.stream && birchPool.Radius(x,z)<1.08f)y=Mathf.Min(y,v[k].y+island.y);
@@ -148,7 +137,7 @@ public sealed class IslandPools {
         }
         // Every surface reads the final bed and both halves of the confluence
         // share a waterline. Do not blend overlapping triangles twice.
-        if(field)foreach(var l in all)if(l.isle==i)Surface(l,island,v,triangles);
+        foreach(var l in all)if(l.isle==i)Surface(l,island,v,triangles);
         return wet;
     }
     void Surface(Pool l,Place island,Vector3[] field,int[] tris){

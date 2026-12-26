@@ -80,7 +80,7 @@ public sealed class QuietGrove {
         Leave();
         if(Application.isPlaying && knock)Object.Destroy(knock);
     }
-    public void Step(float dt,Vector3 feet,bool sitting,bool onFoot,bool here){
+    public void Step(float dt,Vector3 feet,bool sitting,bool onFoot,bool here,Vector3 guest=default,bool visitor=false){
         if(!here){
             if(deadwood.gameObject.activeSelf || delay>0)Leave();
             return;
@@ -103,8 +103,9 @@ public sealed class QuietGrove {
         foreach(var t in twigs){
             if(t.progress>=1)continue;
             if(t.progress==0){
-                if(!onFoot || (feet-t.b).sqrMagnitude>2.25f)continue;
-                if(!Touches(feet,t.a,t.b) && !Touches(feet,t.b,t.c) && !Touches(feet,t.b,t.d))continue;
+                bool Contact(Vector3 p)=>(p-t.b).sqrMagnitude<=2.25f &&
+                    (Touches(p,t.a,t.b)||Touches(p,t.b,t.c)||Touches(p,t.b,t.d));
+                if(!(onFoot && Contact(feet)) && !(visitor && Contact(guest)))continue;
                 t.shoot.gameObject.SetActive(true);
             }
             t.progress=Mathf.Min(1,t.progress+dt/1.56f);

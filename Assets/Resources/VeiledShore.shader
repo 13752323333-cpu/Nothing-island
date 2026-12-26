@@ -9,15 +9,20 @@ Shader "Kongling/VeiledShore" {
     // carry a fixed island identity even when viewed from a different shore.
     float4 _ShoreOrigin;
     float3 _ShoreSun,_ShoreLamp,_ShoreHue,_ShoreMist;
-    float3 drift(float3 p,float kind){
+    float3 drift(float3 p,float2 info){
+        float kind=info.x;
+        bool stem=abs(info.y)>.5 && kind<8.5;
+        float flex=stem?saturate(abs(info.y)-1):1;
         float a=p.x*.37+p.z*.243+_T*1.13;
-        if(abs(kind-3)<.15)p.xz+=float2(.092,.038)*(sin(a)+.44*sin(p.y*.81+a*1.79));
-        if(abs(kind-8)<.2)p.z+=.063*sin(a+p.y*1.6);
+        if(stem || abs(kind-3)<.15)p.xz+=flex*float2(.092,.038)*(sin(a)+.44*sin(p.y*.81+a*1.79));
+        else if(abs(kind-8)<.2)p.z+=.063*sin(a+p.y*1.6);
         if(kind>8.5)p.y+=.027*sin(a+p.z);
         if(abs(kind-10)<.25)p+=float3(.42*cos(a),.38*sin(a+p.z),.25*sin(a*1.03));
-        if(abs(kind-3)<.15){
+        if(stem || abs(kind-3)<.15 || abs(kind-8)<.2 || abs(kind-9)<.2){
             float3 world=mul(unity_ObjectToWorld,float4(p,1)).xyz;
-            p+=mul((float3x3)unity_WorldToObject,PartLeaves(world)-world);
+            float3 offset=PartLeaves(world)-world;
+            if(kind>8.5)offset*=float3(.41,-.18,.41);
+            p+=mul((float3x3)unity_WorldToObject,offset)*flex;
         }
         return p;
     }
@@ -31,6 +36,9 @@ Shader "Kongling/VeiledShore" {
         #pragma multi_compile_fwdbase
         #include "AutoLight.cginc"
         #include "WindTrack.cginc"
+        #include "Loam.cginc"
+        #include "LeafPaint.cginc"
+        sampler2D _ForestLitter;
         struct io {
             float4 pos:SV_POSITION;
             float3 p:TEXCOORD0;
@@ -38,11 +46,14 @@ Shader "Kongling/VeiledShore" {
             float kind:TEXCOORD2;
             float4 c:COLOR;
             SHADOW_COORDS(3)
+            float2 bed:TEXCOORD4;
+            float leaf:TEXCOORD5;
         };
         io vert(appdata_full v){
             io o;
-            o.kind=v.texcoord.x;
-            v.vertex.xyz=drift(v.vertex.xyz,o.kind);
+            o.kind=v.texcoord.x;o.bed=v.texcoord1.xy;
+            o.leaf=v.texcoord.y;
+            v.vertex.xyz=drift(v.vertex.xyz,v.texcoord.xy);
             o.p=mul(unity_ObjectToWorld,v.vertex).xyz;
             o.pos=mul(UNITY_MATRIX_VP,float4(o.p,1));
             o.c=v.color;o.n=UnityObjectToWorldNormal(v.normal);
@@ -61,7 +72,7 @@ Shader "Kongling/VeiledShore" {
         }
         float4 frag(io i):SV_Target{
             bool garden=_ShoreOrigin.w>.5;
-            float3 p=i.p-(garden?_ShoreOrigin.xyz:float3(-207,5,-31));
+            float3 p=i.p-(garden?_ShoreOrigin.xyz:unity_ObjectToWorld._m03_m13_m23);
             float3 v=_WorldSpaceCameraPos-i.p;
             float d=length(v);
             v/=max(.01,d);
@@ -103,6 +114,17 @@ Shader "Kongling/VeiledShore" {
             if(abs(k-8)<.2)c+=_ShoreHue*(.11+.24*rim+.084*grain);
             if(garden && abs(k-3)<.2)c+=i.c.rgb*(.12+.24*saturate(dot(-v,sun)))*shadow;
             if(abs(k-3)<.2)c+=i.c.rgb*.27*shaft;
+            if(abs(k-9)<.2 && i.leaf>=0)c=LilyDetail(c,i.bed,n,v,sun,shadow);
+            if(i.leaf<-.5){
+                float u=abs(i.bed.x-.5);
+                float mid=1-smoothstep(.008,.039,u);
+                float veins=pow(saturate(cos((i.bed.y-.29*u)*92)),8);
+                float edge=smoothstep(.37,.5,u);
+                float back=pow(saturate(dot(-v,sun)),3);
+                float detail=1-smoothstep(1.4,8,d);
+                c*=.82+.29*i.bed.y+detail*(.25*mid+.14*edge+.092*veins);
+                c+=i.c.rgb*float3(.86,.72,.22)*(.12+.38*back)*shadow;
+            }
             if(abs(k-4)<.2){
                 c=i.c.rgb*(1.28+.16*sin(_T*2+p.y))+.049;
                 if(garden)c=i.c.rgb*(.89+.19*grain+.18*rim+.07*sin(_T*2+p.y));
@@ -119,7 +141,18 @@ Shader "Kongling/VeiledShore" {
                 }
                 clip(p.y+34+5*fleck);
             }
-            if(!garden && k<.5 && n.y>.52)c=WindTrackLight(c,i.p,mottled);
+            if(!garden && k<.5){
+                float3 litter=tex2D(_ForestLitter,i.p.xz*.224).rgb;
+                float meadow=smoothstep(.39,.65,mottled+(.5-litter.r)*.34);
+                float3 turf=lerp(float3(.30,.244,.148),float3(.29,.49,.23),meadow);
+                turf=lerp(turf,float3(.66,.57,.25),litter.g*.66);
+                turf*=fill+key*light*(.27+.63*shaft)*(.36+.64*shadow);
+                c=lerp(c,turf,smoothstep(.46,.87,n.y)*.77);
+                c*=.47+.99*litter.r;
+                c=SoilFinish(c,i.p,n,sun,shadow,i.bed,d,float3(.39,.285,.17));
+                c=lerp(c,c*float3(.54,.95,1.13),1-smoothstep(-.3,.16,p.y));
+                if(n.y>.52)c=WindTrackLight(c,i.p,mottled);
+            }else if(k<2.5 || abs(k-5)<.2)c*=ShadeAtFeet(i.p);
             float mist=1-exp(-max(0,d-12)*.0064);
             float3 air=lerp(float3(.055,.29,.31),float3(.38,.63,.68),smoothstep(55,235,d));
             if(garden)air=lerp(_ShoreMist,float3(.38,.63,.68),smoothstep(43,200,d));
@@ -139,7 +172,7 @@ Shader "Kongling/VeiledShore" {
         struct io{V2F_SHADOW_CASTER;};
         io vert(appdata_full v){
             io o;
-            v.vertex.xyz=drift(v.vertex.xyz,v.texcoord.x);
+            v.vertex.xyz=drift(v.vertex.xyz,v.texcoord.xy);
             TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
             return o;
         }

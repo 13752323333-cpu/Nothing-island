@@ -195,6 +195,7 @@ public sealed class SkyIslands {
     }
 
     void Ivy(Vector3 p,Vector3 outwards,float length,float seed){
+        int start=points.Count;
         var across=Vector3.Cross(Up,outwards);
         Vector3 At(float t)=>p+outwards*(.17f+.14f*Mathf.Sin(t*5+seed))+
             across*(.22f*Mathf.Sin(t*7+seed))-Up*(t*length);
@@ -205,26 +206,37 @@ public sealed class SkyIslands {
             var tip=a+wing*(.21f+.38f*Variation(k+seed))+outwards*.16f-Up*.44f;
             var mid=(a+tip)*.5f;
             var tint=Color.Lerp(jade,gold,.44f*Variation(k*4+seed));
-            Tri(a,mid+Up*.22f,tip,tint,Leaf);
-            Tri(a,mid-Up*.17f,tip,tint*.73f,Leaf);
+            var rib=mid+outwards*.064f;
+            Band(a,mid+Up*.18f,rib,mid-Up*.13f,tint*.73f,Leaf);
+            Band(tip,mid-Up*.13f,rib,mid+Up*.18f,tint,Leaf);
         }
+        BindFoliage(start,p.y,-length);
     }
 
+    void BindFoliage(int start,float root,float height){
+        for(int i=start;i<points.Count;i++){
+            float t=Mathf.Clamp01((points[i].y-root)/height);
+            uv[i]=new Vector2(uv[i].x,t*t);
+        }
+    }
     void Fern(Vector3 p,float size,float seed){
+        int start=points.Count;
         for(int k=0;k<8;k++){
             var d=Circle(k*2.4f+seed);
             var side=Vector3.Cross(d,Up)*size*.17f;
             var tip=p+size*(d*(.43f+.54f*Variation(k))+Up*(.33f+.58f*Variation(seed+k)));
             var mid=(p+tip)*.5f+Up*size*.21f;
             var tint=Color.Lerp(jade,new Color(.71f,.83f,.31f),.24f+.6f*Variation(k+seed));
-            Tri(p,mid-side,tip,tint*.71f,Leaf);
-            Tri(p,mid+side,tip,tint,Leaf);
+            var spine=mid+Up*(size*.058f);
+            Band(p,mid-side,spine,mid+side,tint*.71f,Leaf);
+            Band(tip,mid+side,spine,mid-side,tint,Leaf);
         }
         if(Variation(seed)>.72f){
             var top=p+Up*size;
             Spire(p,top,.025f,.015f,lapis,3,Leaf);
             Gem(top,.114f,.21f,.28f,5);
         }
+        BindFoliage(start,p.y,size*.9f);
     }
     void Garden(Vector3 center,float r,float seed,bool trim){
         const int n=52;

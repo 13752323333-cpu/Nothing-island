@@ -4,11 +4,7 @@ using static ForestMesh;
 
 public sealed partial class HiddenCove {
     static void Leaf(ForestMesh m,Vector3 p,Vector3 length,Vector3 side,Color tint,int type=3){
-        var top=p+length;
-        var mid=p+length*.43f;
-        var ridge=mid+Y*side.magnitude*.41f;
-        m.Quad(p,mid+side,top,ridge,tint,type);
-        m.Quad(p,ridge,top,mid-side,tint*.79f,type);
+        m.BankLeaf(p,length,side,tint,type);
     }
     static void Tendril(ForestMesh m,Vector3 top,float length,float width){
         var d=Rad(top.x+top.z);
@@ -87,29 +83,39 @@ public sealed partial class HiddenCove {
             }
         }
     }
-    static void Understory(ForestMesh m){
+    static void Understory(ForestMesh m,MeshCollider field){
         for(int i=0;i<1520;i++){
             float a=i*2.39996f;
             float r=m.Range(11.4f,Coast(a)-1);
             var p=Ground(Rad(a)*r);
             if(p.z<0&&Abs(p.x)<2.1f || IslandPaths.Cove.Contains(p+Center))continue;
             if(Abs(r-15.8f)<1.25f && i%7!=0)continue;
+            if(!field.Raycast(new Ray(Center+p+Y*8,-Y),out var hit,17) || hit.normal.y<.51f)continue;
+            p=hit.point-Center;
             float h=m.Range(.34f,1.01f)*(r<13?1.18f:1);
             var tint=Color.Lerp(C(0x197461),C(0xaeb95e),m.Range(0,.92f));
             if(i%13==0){
+                int start=m.VertexCount;
                 for(int j=0;j<4;j++){
                     var d=Rad(a+j*1.57f);var span=Vector3.Cross(d,Y);
-                    for(int k=0;k<8;k++){
-                        float u=.125f*k;
-                        var q=p+h*(d*1.47f*u+Y*(.13f+Sin(u*2.7f)*.78f));
-                        for(int s=-1;s<=1;s+=2)Leaf(m,q,(d*.34f+span*(s*.44f*(1-u)))*h,d*(h*.096f),tint);
+                    var previous=p-Y*.042f;
+                    for(int k=1;k<=9;k++){
+                        float u=k/9f;
+                        var q=p+h*(d*1.27f*u+Y*Sin(u*2.61f)*.76f);
+                        var half=span*(.013f*(1-.73f*u)*h);
+                        m.Quad(previous-half,previous+half,q+half,q-half,tint*.67f,3);
+                        previous=q;
+                        for(int s=-1;s<=1;s+=2)Leaf(m,q,(d*.26f+span*(s*.37f*(1-.84f*u)))*h,d*(h*.056f),tint);
                     }
                 }
+                m.RootFrom(start,p,.84f*h);
             }else for(int j=0;j<7;j++){
                 var d=Rad(a+j*2.4f);
-                Leaf(m,p-Y*.061f,(d*m.Range(.23f,.79f)+Y*m.Range(.48f,1.25f))*h,Vector3.Cross(d,Y)*.154f*h,tint);
+                m.BankLeaf(p-Y*.061f,(d*m.Range(.23f,.79f)+Y*m.Range(.48f,1.25f))*h,
+                    Vector3.Cross(d,Y)*.092f*h,tint,3,true);
             }
             if(i%16==0){
+                int start=m.VertexCount;
                 var q=p+Y*h*1.33f;
                 m.Tube(p,q,.027f,.012f,Jade,4,3,false);
                 m.Oval(q,new Vector3(.085f,.19f,.085f),Gold,4,6,4);
@@ -117,6 +123,7 @@ public sealed partial class HiddenCove {
                     var d=Rad(j*Tau/5);
                     Leaf(m,q,(d+Y)*.17f,Vector3.Cross(d,Y)*.093f,C(0xffebc0),8);
                 }
+                m.RootFrom(start,p,1.33f*h);
             }
             if(i%8==0)m.Oval(p,new Vector3(.71f,.42f,.54f)*h,Slate,1,8,5);
         }
@@ -130,15 +137,14 @@ public sealed partial class HiddenCove {
             if(Sin(a)<-.77f)continue;
             var p=Rad(a)*m.Range(7.4f,10.82f)+Y*.068f;
             float r=m.Range(.17f,.61f);
-            for(int j=0;j<11;j++)
-                m.Facet(p,p+Rad(a+j*Tau/12)*r,p+Rad(a+(j+1)*Tau/12)*r,Jade*m.Range(.86f,1.2f),9);
+            m.LilyPad(p,r,Jade*m.Range(.86f,1.2f),a);
             if(i%6!=0)continue;
             for(int j=0;j<14;j++){
                 var d=Rad(j*2.4f);
                 Leaf(m,p+Y*.032f,d*r*.74f+Y*r*(.37f+.039f*j),Vector3.Cross(d,Y)*.22f*r,
-                     Color.Lerp(C(0xec939c),C(0xfff2c9),j/14f),8);
+                     Color.Lerp(C(0xec939c),C(0xfff2c9),j/14f),9);
             }
-            m.Oval(p+Y*r*.63f,Vector3.one*r*.21f,Gold,4);
+            m.Oval(p+Y*r*.63f,Vector3.one*r*.21f,Gold,9);
         }
     }
 }

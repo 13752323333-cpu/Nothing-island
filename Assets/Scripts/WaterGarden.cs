@@ -101,10 +101,7 @@ internal sealed partial class WaterGarden {
         m.Sweep(path,widths,tint,5,5);
     }
     static void Leaf(ForestMesh m,Vector3 p,Vector3 length,Vector3 side,Color color,int type=3){
-        var mid=p+length*.46f;
-        var ridge=mid+Y*(side.magnitude*.43f);
-        m.Quad(p,mid+side,p+length,ridge,color,type);
-        m.Quad(p,ridge,p+length,mid-side,color*.76f,type);
+        m.BankLeaf(p,length,side,color,type);
     }
     static void Drop(ForestMesh m,Vector3 p,float length,Color color,float width=.14f){
         var bend=Rad(p.x+p.z)*.21f;

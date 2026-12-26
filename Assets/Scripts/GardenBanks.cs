@@ -34,6 +34,7 @@ internal sealed partial class WaterGarden {
                     at=tip;
                 }
                 if(k==0 && j%3==0 && id!=5){
+                    int start=fine.VertexCount;
                     for(int b=0;b<7;b++){
                         var d=Rad(b*2.4f);
                         var tip=at+d*.82f+Y*fine.Range(.94f,1.78f);
@@ -45,6 +46,7 @@ internal sealed partial class WaterGarden {
                             Leaf(fine,a,u*.53f+Y*fine.Range(-.21f,.31f),Vector3.Cross(u,Y)*.17f,tint*fine.Range(.67f,1.21f));
                         }
                     }
+                    fine.RootFrom(start,at,1.46f);
                 }
                 // A folded basal rosette and tall seeds break the rock silhouette.
                 for(int b=0;b<15;b++){
@@ -56,15 +58,19 @@ internal sealed partial class WaterGarden {
                     var tip=a+d*len+Y*len*fine.Range(.36f,1.3f);
                     var w=side*len*(id==1?.068f:.147f);
                     var tint=green*fine.Range(.62f,1.39f);
+                    int start=fine.VertexCount;
                     fine.Quad(a,mid-w,tip,mid+Y*.059f,tint,3);
                     fine.Quad(a,mid+Y*.059f,tip,mid+w,tint*.74f,3);
+                    fine.RootFrom(start,a,len);
                     if(b%7!=0)continue;
                     var spike=mid+Y*fine.Range(.21f,.94f);
+                    start=fine.VertexCount;
                     fine.Tube(a,spike,.014f,.009f,green,4,3,false);
                     for(int t=0;t<6;t++){
                         var dir=Rad(Tau*t/6);
                         Leaf(fine,spike,dir*.109f+Y*.159f,Vector3.Cross(Y,dir)*.062f,flower,3);
                     }
+                    fine.RootFrom(start,a,spike.y-a.y);
                 }
             }
         }
@@ -104,12 +110,13 @@ internal sealed partial class WaterGarden {
                             k==1?flower:leaf,5,k==1?4:6);
                     }else{
                         float width=id==1?.037f:id==2?.15f:.096f;
-                        Leaf(fine,q,(dir*fine.Range(.31f,.86f)+Y*fine.Range(.4f,.91f))*scale,side*scale*width,
-                            grass*fine.Range(.59f,1.09f));
+                        fine.BankLeaf(q,(dir*fine.Range(.31f,.86f)+Y*fine.Range(.4f,.91f))*scale,side*scale*width,
+                            grass*fine.Range(.59f,1.09f),3,true);
                     }
                 }
                 if(j%3!=1)continue;
                 var tip=q+Y*h;
+                int start=fine.VertexCount;
                 fine.Tube(q,tip,.016f,.009f,grass,4,3,false);
                 if(id==1){
                     fine.Tube(tip,tip+Y*(h*.28f),.053f,.019f,C(0xffd483),6,3,false);
@@ -122,6 +129,7 @@ internal sealed partial class WaterGarden {
                         Leaf(fine,tip,(d+Y*.75f)*.13f,Vector3.Cross(Y,d)*.058f,flower);
                     }
                 }
+                fine.RootFrom(start,q,h);
             }
         }
         // Clear the centre of each dive route, with floating leaves along the rim.
@@ -129,10 +137,7 @@ internal sealed partial class WaterGarden {
             float a=Floor(j/8)*1.047f+fine.Range(-.32f,.32f);
             var q=lake.At(a,fine.Range(.54f,.85f))-origin+Y*.058f;
             float r=fine.Range(.11f,.32f);
-            for(int k=0;k<9;k++){
-                var b=Rad(a+.647f*k);var c=Rad(a+.647f*(k+1));
-                fine.Quad(q+b*r*.023f,q+b*r,q+c*r,q+c*r*.023f,id==5?leaf:Color.Lerp(leaf,C(0x3f8157),.64f),9);
-            }
+            fine.LilyPad(q,r,id==5?leaf:Color.Lerp(leaf,C(0x3f8157),.64f),a);
             if(j%4==1)for(int k=0;k<9;k++){
                 var d=Rad(k*Tau/9);
                 Leaf(fine,q,(d*.13f+Y*fine.Range(.11f,.24f)),Vector3.Cross(Y,d)*.062f,flower,9);

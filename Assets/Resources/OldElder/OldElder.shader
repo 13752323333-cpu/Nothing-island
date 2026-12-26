@@ -18,7 +18,6 @@ Shader "Kongling/OldElder" {
  #include "../BranchWake.cginc"
  sampler2D _Terrain;
  float _Breeze,_GroveCalm;
- float4 _BrushNow;
  sampler2D _Canopy, _Sprigs;
  // Sample in the undeformed branch frame. Wind moves the cutouts and
  // their shadows without letting the texture slide across the crown.
@@ -76,13 +75,8 @@ Shader "Kongling/OldElder" {
             p.z+=.058*sin(phase*1.32+q.y*1.6)*reach;
         }
     }
-    else if(abs(v.color.a*255-1)<.1){
-        float3 toward=_BrushNow.xyz-p;
-        float bend=smoothstep(.04,.41,h)*(1-smoothstep(.72,1.26,h));
-        float response=(1-smoothstep(1,2.95,length(toward)))*smoothstep(.28,.83,length(toward.xz));
-        p.xz+=bend*response*toward.xz*rsqrt(.035+dot(toward.xz,toward.xz))*.088;
-    }
-    return abs(v.color.a*255-1)<.1?PartLeaves(p):p;
+    if(abs(v.color.a*255-1)<.1)p=lerp(p,PartLeaves(p),smoothstep(.025,.44,h));
+    return p;
  }
  ENDCG
  Pass {

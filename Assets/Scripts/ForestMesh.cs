@@ -91,6 +91,114 @@ internal sealed partial class ForestMesh {
         int i=Point(a,n,tint,type);Point(b,n,tint,type);Point(c,n,tint,type);Point(d,n,tint,type);
         Face(i,i+1,i+2,solid);Face(i,i+2,i+3,solid);
     }
+    // Bind a stem, its blooms and its leaves to the same bending profile.
+    // A negative tag selects the leaf shader. Zero remains untagged geometry.
+    internal int VertexCount=>p.Count;
+    internal void RootFrom(int start,Vector3 foot,float height){
+        float inverse=1/Mathf.Max(.04f,height);
+        for(int i=start;i<p.Count;i++){
+            float t=Mathf.Clamp01((p[i].y-foot.y)*inverse);
+            uv[i]=new Vector2(uv[i].x,(uv[i].y<0?-1:1)*(1+t*t));
+        }
+    }
+    // Curved leaf with a raised midrib. UV0.y tags the leaf and its mobility.
+    // Hanging leaves follow the vine, rooted ones keep their base fixed.
+    internal void BankLeaf(Vector3 root,Vector3 length,Vector3 side,Color tint,int kind,bool rooted=false){
+        var n=FacetNormal(length,side);
+        if(n.y<0)n=-n;
+        float width=side.magnitude;
+        var curl=(Vector3.up*.52f+n*.24f)*width;
+        int first=p.Count;
+        void Node(Vector3 q,Vector3 normal,float u,float t,float tone){
+            int k=Point(q,normal,tint*tone,kind);
+            grain[k]=new Vector2(u,t);
+            uv[k]=new Vector2(kind,-1-(rooted?t*t:1));
+        }
+        var axis=side.normalized;
+        if(rooted){
+            // A basal blade rises upright and opens out at its tip. Preserve
+            // a narrow foot below the soil instead of a floating diamond.
+            var flat=new Vector3(length.x,0,length.z);
+            float arch=Mathf.Min(flat.magnitude*.41f,length.y*.37f);
+            for(int row=0;row<3;row++){
+                float t=row/3f;
+                var mid=root+length*t+(Vector3.up*arch-flat*.36f)*(4*t*(1-t));
+                var tangent=length+(Vector3.up*arch-flat*.36f)*(4-8*t);
+                var face=FacetNormal(tangent,side);
+                if(Vector3.Dot(face,n)<0)face=-face;
+                var span=side*(row==0?.29f:row==1?.84f:.63f);
+                Node(mid-span,(face-axis*.33f).normalized,0,t,.56f+.53f*t);
+                Node(mid+span,(face+axis*.33f).normalized,1,t,.69f+.57f*t);
+                if(row==0)continue;
+                int k=first+row*2;
+                Face(k-2,k-1,k,false);Face(k,k-1,k+1,false);
+            }
+            Node(root+length,(n+Vector3.up*.46f).normalized,.5f,1,1.23f);
+            Face(first+4,first+5,first+6,false);
+            return;
+        }
+        Node(root,n,.5f,0,.61f);
+        // Small petals and narrow blades only need one folded cross section.
+        if(width<.095f){
+            var mid=root+length*.46f+curl;
+            Node(mid-side,(n-axis*.41f).normalized,0,.46f,.82f);
+            Node(mid+n*(width*.23f),n,.5f,.46f,1.05f);
+            Node(mid+side,(n+axis*.41f).normalized,1,.46f,.92f);
+            Node(root+length,n,.5f,1,1.22f);
+            for(int j=0;j<2;j++){
+                int k=first+1+j;
+                Face(first,k,k+1,false);
+                Face(k,first+4,k+1,false);
+            }
+            return;
+        }
+        for(int j=1;j<3;j++){
+            float t=j/3f;
+            var mid=root+length*t+curl*(4*t*(1-t));
+            var facing=n+length.normalized*((t-.5f)*.64f);
+            var span=side*(j==1?1:.78f);
+            Node(mid-span,(facing-axis*.41f).normalized,0,t,.68f+.31f*t);
+            Node(mid+n*(width*.23f),facing.normalized,.5f,t,.91f+.31f*t);
+            Node(mid+span,(facing+axis*.41f).normalized,1,t,.80f+.27f*t);
+        }
+        Node(root+length,n,.5f,1,1.22f);
+        RibFaces(first);
+    }
+    // Root, two three-point cross sections and one tip.
+    void RibFaces(int first){
+        for(int j=0;j<2;j++){
+            int k=first+1+j;
+            Face(first,k,k+1,false);
+            Face(k,k+3,k+1,false);Face(k+1,k+3,k+4,false);
+            Face(k+3,first+7,k+4,false);
+        }
+    }
+    // A cupped lily with a single open sinus. Store radial coordinates for
+    // the veins independently of the water shader's world-space motion.
+    internal void LilyPad(Vector3 center,float radius,Color tint,float yaw,bool wild=false){
+        const int sectors=16;
+        var up=Vector3.up;
+        int Add(Vector3 q,Vector3 n,float u,float r,float value){
+            int k=Point(q,n,tint*value,9);
+            if(wild){
+                uv[k]=new Vector2(u,r);
+                grain[k]=new Vector2(0,-4);
+            }else grain[k]=new Vector2(u,r);
+            return k;
+        }
+        for(int j=0;j<=sectors;j++){
+            float u=(float)j/sectors;
+            float angle=yaw+u*5.85f;
+            var d=Rad(angle);
+            float size=1+.06f*Mathf.Cos(3*angle)+.026f*Mathf.Sin(7*angle);
+            float curl=.081f+.043f*Mathf.Cos(4*angle)+.023f*Mathf.Sin(6*angle);
+            int k=Add(center,up,u,0,.69f);
+            Add(center+radius*(d*.57f+up*.014f),up,u,.57f,.88f+.044f*Mathf.Sin(angle*3));
+            Add(center+radius*(d*size+up*curl),(up-d*(curl*.87f)).normalized,u,1,1.05f);
+            if(j==0)continue;
+            Face(k,k+1,k-2,false);Face(k-2,k+1,k-1,false);Face(k-1,k+1,k+2,false);
+        }
+    }
     public void Box(Vector3 center,Vector3 size,Color tint,int type=0,bool solid=true){
         float width=Mathf.Min(size.x,Mathf.Min(size.y,size.z));
         if(detail!=Detail.Distant && width>=(detail==Detail.Close?.009f:.073f)){
@@ -137,14 +245,14 @@ internal sealed partial class ForestMesh {
             Facet(Inset(a,0),Inset(a,forward?1:2),Inset(a,forward?2:1),trim,kind);
         }
     }
-    public void Crown(Vector3 at,Vector3 size,Color c,int sides=9){
+    public void Crown(Vector3 at,Vector3 size,Color c,int sides=9,int kind=1){
         int start=p.Count;
         for(int j=0;j<3;j++)for(int k=0;k<sides;k++){
             var v=Rad((k+j*.24f)*Mathf.PI*2/sides);
             var n=((j==1?1:.58f)*v+Vector3.up*(j-1)*.88f).normalized;
             var q=Vector3.Scale(size,n)*Range(.84f,1.17f);
             var normal=new Vector3(n.x/Mathf.Max(.001f,size.x),n.y/Mathf.Max(.001f,size.y),n.z/Mathf.Max(.001f,size.z));
-            Point(at+q,normal.normalized,c*Range(.79f,1.12f),1);
+            Point(at+q,normal.normalized,c*Range(.79f,1.12f),kind);
         }
         for(int k=0;k<sides;k++){
             int i=start+k,l=start+(k+1)%sides;

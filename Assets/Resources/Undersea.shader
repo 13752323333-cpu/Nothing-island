@@ -8,6 +8,7 @@ Shader "Kongling/Undersea" {
     #include "UnityCG.cginc"
     #include "MarineWater.cginc"
     #include "SongWhale.cginc"
+    #include "Contact.cginc"
     sampler2D _MarineDepth;
     float4 _Mist,_Lamp,_Petal,_Echo,_SeaSun,_Atlas;
     float4 _Memory,_MemoryColor,_Fires[4],_RuinBeam,_CaveBeam;
@@ -27,7 +28,11 @@ Shader "Kongling/Undersea" {
         float3 p=mul(unity_ObjectToWorld,float4(a,1)).xyz;
         float3 q=p-_Origin;
         float wave=sin(_T*.91+q.x*.53+q.z*.37+q.y*.72);
-        if(abs(k-3)<.2)p.xz+=float2(.13,.072)*wave*saturate(v.texcoord.y);
+        if(abs(k-3)<.2){
+            float3 brush=PlantContact(p);
+            p.xz+=(float2(.13,.072)*wave+brush.xy*.54)*saturate(v.texcoord.y);
+            p.y-=.17*brush.z*saturate(v.texcoord.y);
+        }
         if(abs(k-7)<.2)p+=float3(.31*wave,.47*sin(_T*.31+q.x+q.y*2),.26*cos(_T*.74+q.y));
         if(abs(k-9)<.2)p.y+=SeaWaves(q.xz,_T).x;
         if(abs(k-10)<.2)p.y+=.31*wave;

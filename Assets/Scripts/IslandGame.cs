@@ -446,7 +446,9 @@ public sealed partial class IslandGame : MonoBehaviour {
             self.Put(p,face+RainFinale.Turn(shot),0,AtBellStage?0:1,clock,AtBellStage?p.y:IslandContact.Surface(p),shot,rain.Ending==2);
         }else self.Put(p,face,travelSpeed,mode,clock,AtBellStage?p.y:IslandContact.Surface(p),hopping:hopping);
         self.root.localRotation*=Quaternion.Euler(0,0,flight.bank);
-        prints.Step(dt,self,grounded&&!rest&&!swimming&&!AtBellStage,friend,paired,paired&&room.Friend.mode==0);
+        bool guestWalking=together && (guest.mode==0 || guest.mode==3) &&
+            Mathf.Abs(other.y-IslandContact.Surface(other))<.115f;
+        prints.Step(dt,self,grounded&&!rest&&!swimming&&!AtBellStage,friend,together,guestWalking);
         var lake=meadow.pools.At(p);
         float depth=lake==null?0:Mathf.Max(0,lake.level-p.y);
         float dive=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.25f,1.85f,depth));
@@ -485,8 +487,8 @@ public sealed partial class IslandGame : MonoBehaviour {
         trialStage?.Show(view);
         view.farClipPlane=deep.Active?325:1160;
         resident=current>=0 && current!=HiddenCove.Index && (grounded || p.y-meadow.chart.Floor(p,out _)<16)?current:-1;
-        meadow.wake.Tick(clock,dt,p,paired,other);
-        forestLife.Step(dt,p,rest&&grounded&&travelSpeed<.12f,grounded&&!swimming,resident==0);
+        meadow.wake.Tick(clock,dt,p,together,other);
+        forestLife.Step(dt,p,rest&&grounded&&travelSpeed<.12f,grounded&&!swimming,resident==0,other,guestWalking);
         meadow.Step(clock,view.transform,p,mask,resident);
         cove.Step(clock);
         reefs.Step(clock,p,view.transform,resident);
@@ -798,6 +800,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
 #endif
     void OnDestroy(){
+        meadow?.wake.Clear();
         StopTrial();
         if(panel)Destroy(panel);
         if(chime)Destroy(chime);

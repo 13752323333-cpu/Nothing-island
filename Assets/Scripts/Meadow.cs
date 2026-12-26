@@ -11,12 +11,24 @@ using System.IO.Compression;
     public float x,y,z,s,r,h;
     public Vector3 P => new Vector3(x,y,z);
     [NonSerialized] internal IslandRelief relief;
+    [NonSerialized] internal Quaternion tilt=Quaternion.identity;
     public float Floor(Vector3 p) {
         float a=p.x-x,b=p.z-z,d=Mathf.Sqrt(a*a+b*b);
         if(relief!=null){
             if(!relief.Source(ref a,ref b,ref d))return -100;
         }else if(d>s)return -100;
-        float h=y+.56f*Mathf.Cos(a*.21f+b*.09f)+.43f*Mathf.Sin(b*.32f-a*.13f)+
+        float h=y+Terrain(a,b,d)+(relief?.Rise(a,b)??0);
+        if(x==0 && z==0){
+            float v=Mathf.Abs(a),w=Mathf.Abs(b+13);
+            if(v<8.35f&&w<9.35f)h=Mathf.Max(-.697f,h);
+            if(v<=6.74f && w<(1.29f+.014f*a*a)*IslandPaths.SpanScale(a))
+                h=Mathf.Max(h,1.16f+.087f*Mathf.Cos(1.1f*a)-.019f*a*a);
+        }
+        return h;
+    }
+    // Local, undeformed soil. Navigation additionally sees the bridge and waterline.
+    internal float Terrain(float a,float b,float d){
+        float h=.56f*Mathf.Cos(a*.21f+b*.09f)+.43f*Mathf.Sin(b*.32f-a*.13f)+
             .8f*Mathf.Sin(.15f*a)*Mathf.Sin(.19f*b)-1.24f*Mathf.Pow(d/(relief?.SourceRadius??s),7);
         h+=.98f*Mathf.Sin(a*.076f)*Mathf.Cos(b*.127f)+.76f*Mathf.Sin(.081f*b-.056f*a);
         if(x==0 && z==0){
@@ -25,11 +37,8 @@ using System.IO.Compression;
             h=Mathf.Lerp(h,-1.34f+.142f*Mathf.Cos(a*.51f)+.1f*Mathf.Sin(b),(1.28f-l)/.56f);
             float rim=Mathf.Clamp01((v-4)/1.91f)*Mathf.Clamp01((3.55f-w)/1.95f)*Mathf.Clamp01((10.9f-v)/3);
             h=Mathf.Lerp(h,.44f+.096f*Mathf.Sin(a),rim);
-            if(v<8.35f&&w<9.35f)h=Mathf.Max(-.697f,h);
-            if(v<=6.74f && w<(1.29f+.014f*a*a)*IslandPaths.SpanScale(a))
-                h=Mathf.Max(h,1.16f+.087f*Mathf.Cos(1.1f*a)-.019f*a*a);
         }
-        return h+(relief?.Rise(a,b)??0);
+        return h;
     }
 }
 [Serializable] public class Chart {
@@ -228,6 +237,7 @@ public sealed class Meadow {
         }
         trees=new IslandWoods(chart);
         var contact=new IslandContact();
+        var grass=new List<(string name,Vector3[] points,Color32[] color,int[] faces)>();
         var bytes=Resources.Load<TextAsset>("Meadow").bytes;
         Stream source=new MemoryStream(bytes);
         if(bytes.Length>=2 && bytes[0]==0x1f && bytes[1]==0x8b)
@@ -241,14 +251,19 @@ public sealed class Meadow {
                 var p=new Vector3[nv];var c=new Color32[nv];var t=new int[ni];
                 ReadVertices(r,block,p,c);
                 Buffer.BlockCopy(r.ReadBytes(ni*4),0,t,0,ni*4);
-                Vector2[] bladeFlex=name.StartsWith("Grass",StringComparison.Ordinal)?OldElder.SoftenGrass(ref p,ref c,ref t):null;
-                var mesh=new Mesh {name=name,indexFormat=p.Length>65534?IndexFormat.UInt32:IndexFormat.UInt16};
+                if(name.StartsWith("Grass",StringComparison.Ordinal)){
+                    grass.Add((name,p,c,t));continue;
+                }
                 // Peripheral islets reuse the original second-island terrain.
                 if(name=="Field1" || name=="Rock1"){
                     string alias=name=="Field1"?"FieldFar":"RockFar";
-                    var far=new Mesh{name=alias,indexFormat=mesh.indexFormat,vertices=p,colors32=c,triangles=t};
+                    var v=p;var color=c;var faces=t;
+                    if(name=="Field1")ForestFloor.Build(chart.islands[1],ref v,ref color,ref faces,true);
+                    var far=new Mesh{name=alias,indexFormat=v.Length>65534?IndexFormat.UInt32:IndexFormat.UInt16,
+                        vertices=v,colors32=color,triangles=faces};
+                    if(name=="Field1")far.RecalculateNormals();
                     far.UploadMeshData(true);shapes.Add(alias,far);
-                    contact.Read(alias,p,t,c);
+                    contact.Read(alias,v,faces,color);
                     foreach(var a in chart.props)if(a.isle<0&&a.n==name){
                         a.n=alias;
                         if(name=="Field1")chart.outliers.Add(a);
@@ -262,18 +277,20 @@ public sealed class Meadow {
                 // Deform once, before the renderer and physics take their copies.
                 if(name=="RootSpan")
                     for(int k=0;k<p.Length;k++)p[k].z*=IslandPaths.SpanScale(p[k].x);
-                if(name.StartsWith("Field") || name.StartsWith("Grass")){
-                    var shape=chart.islands[name[name.Length-1]-'0'].relief;
-                    for(int k=0;k<p.Length;k++)p[k]=shape.Warp(p[k]);
+                Vector2[] depth=null;
+                if(name.StartsWith("Field",StringComparison.Ordinal)){
+                    int id=name[5]-'0';
+                    var land=chart.islands[id];
+                    ForestFloor.Build(land,ref p,ref c,ref t);
+                    depth=pools.Shape(id,p,c,t);
+                    var trail=trees.paths.Route(id);
+                    for(int k=0;k<p.Length;k++)depth[k].y=trail.Wear(p[k]+land.P);
                 }
-                var depth=pools.Shape(name,p,c,t);
                 contact.Read(name,p,t,c);
+                var mesh=new Mesh {name=name,indexFormat=p.Length>65534?IndexFormat.UInt32:IndexFormat.UInt16};
                 mesh.vertices=p;mesh.colors32=c;mesh.triangles=t;
-                if(depth!=null)mesh.uv2=depth;
-                if(bladeFlex!=null){
-                    mesh.uv=bladeFlex;
-                    var box=mesh.bounds;box.Expand(1.1f);mesh.bounds=box;
-                }else MeadowWake.Prepare(name,mesh,p,t);
+                if(depth!=null){mesh.uv2=depth;mesh.RecalculateNormals();}
+                else MeadowWake.Prepare(name,mesh,p);
                 mesh.UploadMeshData(true);
                 shapes.Add(name,mesh);
             }
@@ -292,6 +309,7 @@ public sealed class Meadow {
         fern=new Material(ink[1]);fern.SetFloat("_Kind",19);
         soil=Finish(1);stone=Finish(2);timber=Finish(3);
         Shader.SetGlobalTexture("_ForestLitter",Resources.Load<Texture2D>("OldElder/Litter"));
+        Shader.SetGlobalTexture("_Loam",Resources.Load<Texture2D>("Loam"));
         Shader.SetGlobalTexture("_OrchardCanopy",Resources.Load<Texture2D>("OldElder/Canopy"));
         Shader.SetGlobalTexture("_TrunkColor",Resources.Load<Texture2D>("OldElder/BarkColor"));
         Shader.SetGlobalTexture("_TrunkNormal",Resources.Load<Texture2D>("OldElder/BarkNormal"));
@@ -301,6 +319,13 @@ public sealed class Meadow {
         contact.Build(chart.props,null,a=>trees.Owns(a)?trees.Collision(a):
             a.n=="Elder"&&a.isle==0?forest.Solid(a):null,(a,c)=>trees.Register(a,c,canopy));
         forest.FinishBake();
+        ForestFloor.RootPlants(chart,contact);
+        foreach(var batch in grass){
+            int id=batch.name[5]-'0';
+            var mesh=OldElder.SoftenGrass(batch.points,batch.color,batch.faces,chart.islands[id],contact.Field(id),pools);
+            mesh.name=batch.name;
+            shapes.Add(batch.name,mesh);
+        }
         ink[10].renderQueue=(int)RenderQueue.Transparent-20;
         ink[10].SetFloat("_WriteDepth",0);
         pools.Show(ink[10]);
@@ -476,7 +501,7 @@ public sealed class Spirit {
     const float U=.006f;
     static readonly Vector3 Hip=new Vector3(0,119,-2)*U;
     public readonly Transform root;
-    readonly Transform body,head,gaze,lids,smile,shadow,petals,folded;
+    readonly Transform body,head,gaze,lids,smile,petals,folded;
     readonly Vector3 eyeHome;
     readonly SkinnedMeshRenderer openSkirt,tuckedSkirt;
     readonly SpiritGestures gestures=new SpiritGestures();
@@ -542,8 +567,6 @@ public sealed class Spirit {
             }
         }
         if(guest)world.Part("Seed",body,new Vector3(0,2.1f,0)).localScale=Vector3.one*.46f;
-        if(world==null)return;
-        shadow=world.Panel(true);shadow.SetParent(root,false);
     }
     public void ReflectStep(float t,float speed){
         float stride=Mathf.Sin(t*8.2f)*Mathf.SmoothStep(0,1,speed/3.6f);
@@ -556,6 +579,7 @@ public sealed class Spirit {
     }
     internal Vector3 Palm(int i)=>sides[i].palm.TransformPoint(new Vector3(0,-7,1)*U);
     public Vector3 Sole(int i)=>sides[i].foot.TransformPoint(new Vector3(0,-11,9)*U);
+    internal bool Planted(int i)=>sides[i].pinned && !airborne;
     static Quaternion Flex(float a)=>Quaternion.AngleAxis(-a,Vector3.right);
     static float Ease(float start,float end,float x)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,end,x));
     // A stride is measured in metres. Hold the ankle in world space while
@@ -788,7 +812,7 @@ public sealed class Spirit {
         body.localPosition+=Vector3.up*(Mathf.Lerp(offset,.052f+.036f*Mathf.Sin(t*4),lift)-hold);
         motion?.Tick(t,sit,wingPhase,Mathf.Lerp(.38f,1,lift)*(1-sit),leafBrush);
 
-        if(!shadow)return;
+        if(chart==null)return;
         foreach(var a in sides){
             // Each wing folds independently. Keep its hinge and the opposite
             // wing free, then let the span recover after passing a branch.
@@ -797,9 +821,5 @@ public sealed class Spirit {
             a.extension=Mathf.Min(span,Mathf.MoveTowards(a.extension,1,Time.deltaTime*3.8f));
             a.wing.localScale=new Vector3(1,Mathf.Lerp(.68f,1,a.extension),a.extension);
         }
-        shadow.gameObject.SetActive(floor>-90);
-        // Keep the character's contact shadow below the planted sole.
-        shadow.position=new Vector3(p.x,floor+.012f,p.z);
-        shadow.eulerAngles=new Vector3(90,0,0);shadow.localScale=Vector3.one*2.02f;
     }
 }

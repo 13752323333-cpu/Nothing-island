@@ -14,9 +14,9 @@ public sealed class WoodLife {
     readonly Chart chart;
     readonly MeadowWake wake;
     readonly IslandPools pools;
-    readonly Vector4[] flecks=new Vector4[24];
-    Vector3 previous;
-    float carried;
+    readonly Vector4[] flecks=new Vector4[48];
+    struct Track { public Vector3 previous;public float carried;public bool valid; }
+    Track self,friend;
     int nextFleck;
     readonly Mesh mesh=new Mesh { name="Forest light" };
     readonly List<Vector3> points=new List<Vector3>(4096),uv=new List<Vector3>(4096);
@@ -94,25 +94,31 @@ public sealed class WoodLife {
     }
     // Ground motes leave the path sideways, then rise briefly in the wake.
     // Store their release point so they never slide around with the camera.
-    void Scatter(float t,Vector3 p){
-        Vector3 travel=p-previous;
-        previous=p;
+    void Scatter(float t,Vector3 p,ref Track trail){
+        Vector3 travel=p-trail.previous;
+        trail.previous=p;
+        if(!trail.valid || travel.sqrMagnitude>5.76f){
+            trail.carried=0;trail.valid=true;return;
+        }
         travel.y=0;
         float distance=travel.magnitude;
         var lake=pools.At(p);
-        if(distance>2.4f){
-            System.Array.Clear(flecks,0,flecks.Length);carried=0;
-        }else if(distance>.001f && p.y-IslandContact.Surface(p)<.35f &&
+        if(distance>.001f && p.y-IslandContact.Surface(p)<.19f &&
             (lake==null || p.y>lake.level+.1f)){
-            carried+=distance;
-            while(carried>.34f){
-                carried-=.34f;
+            trail.carried+=distance;
+            while(trail.carried>.34f){
+                trail.carried-=.34f;
                 Vector3 side=Vector3.Cross(travel.normalized,Vector3.up)*(nextFleck%2==0?.27f:-.27f);
-                Vector3 q=p+side-travel.normalized*carried;
+                Vector3 q=p+side-travel.normalized*trail.carried;
                 flecks[nextFleck]=new Vector4(q.x,q.y+.08f,q.z,t+1);
                 nextFleck=(nextFleck+1)%flecks.Length;
             }
         }
+    }
+    void Pollen(float t,Vector3 p){
+        Scatter(t,p,ref self);
+        if(wake.Guest(out var guest) && (guest-p).sqrMagnitude<1225)Scatter(t,guest,ref friend);
+        else friend.valid=false;
         for(int i=0;i<flecks.Length;i++){
             var a=flecks[i];
             float age=(t+1-a.w)/.87f;
@@ -138,14 +144,13 @@ public sealed class WoodLife {
             var lake=pools.At(q);
             if(lake!=null && !lake.spring)floor=lake.level;
             q.y=floor;
-            Vector3 delta=q-wake.Nearest(q,p);
+            Vector3 delta=q-wake.Nearest(q,p,out var path);
             float alert=Mathf.InverseLerp(snail?1.65f:2.72f,.52f,delta.magnitude);
             delta.y=0;
             float leap=frog?4*step*(1-step):0;
             if(alert>0 && a.escape.sqrMagnitude<.004f){
                 // Choose one side as the spirit approaches. Do not reverse
                 // halfway through a hop when it overtakes the animal.
-                Vector3 path=wake.Heading;
                 Vector3 side=Vector3.Cross(path,Vector3.up);
                 if(Vector3.Dot(delta,side)<0)side=-side;
                 a.escape=(delta.normalized+side*1.65f).normalized*.065f;
@@ -251,7 +256,8 @@ public sealed class WoodLife {
         Roam(t,p,index,vista);
         points.Clear();indices.Clear();colors.Clear();uv.Clear();
         right=cam.right;up=cam.up;
-        if(index>=0)Scatter(t,p);
+        bool underTrees=index>=0 || (p.y<45 && p.y> -12 && HiddenCove.Above(p));
+        if(underTrees)Pollen(t,p);else friend.valid=self.valid=false;
         var lake=pools.At(p);
         if(lake!=null && p.y<lake.level-.31f){
             for(int i=0;i<19;i++){
@@ -266,7 +272,7 @@ public sealed class WoodLife {
             Fireflies(t,p,index,presence);
             Shafts(t,cam,p,index,presence);
         }
-        float aura=index<0?Mathf.Lerp(1,.085f,CloudFlight.Sky(p.y)):.13f;
+        float aura=!underTrees?Mathf.Lerp(1,.085f,CloudFlight.Sky(p.y)):.13f;
         if(aura>0){
             Glow(p+Vector3.up*1.15f,1.86f,new Color(.56f,1,1),.23f*aura,1);
             Glow(p+Vector3.up*.25f,.84f,aqua,.32f*aura,1);

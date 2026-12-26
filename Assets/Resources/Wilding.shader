@@ -10,19 +10,16 @@ Shader "Kongling/Wilding" {
  #include "AutoLight.cginc"
  #include "IslandAir.cginc"
  float _Breeze,_GroveCalm;
- float4 _BrushNow,_BrushNear,_BrushGuest;
+ #include "Contact.cginc"
+ #include "LeafPaint.cginc"
  struct io {
     float4 pos:SV_POSITION;
     float3 world:TEXCOORD0;
     float3 n:TEXCOORD1;
-    float3 blade:TEXCOORD2;
+    float4 blade:TEXCOORD2;
     float3 tint:COLOR;
     SHADOW_COORDS(3)
  };
- float2 yieldTo(float3 p,float4 stepAt){
-    float3 v=p-stepAt.xyz;
-    return v.xz*(1-smoothstep(.04,1.17,dot(v,v)))*saturate(.31+stepAt.w);
- }
  io vert(appdata_full v){
     io o;
     float3 p=v.vertex.xyz;
@@ -30,11 +27,24 @@ Shader "Kongling/Wilding" {
     float d=distance(p,_Traveller);
     float fade=smoothstep(13,19,d);
     float wave=sin(dot(p.xz,float2(.75,.36))-_Breeze*1.46+.82*sin(.63*_Breeze+p.z*.84));
-    float2 touch=yieldTo(p,_BrushNow)+yieldTo(p,_BrushNear)*.59+yieldTo(p,_BrushGuest);
-    p.xz+=flex*h*(float2(.129,.056)*wave*(1-.87*_GroveCalm)+touch*1.48);
-    p.y-=h*flex*min(.57,dot(touch,touch)*1.74);
+    float3 touch=PlantContact(p);
+    if(flex<-.5){
+        // Loose leaves lift in the bow wave, pads drift, gravel stays put.
+        if(flex<-2.5){
+            p.xz+=touch.xy*.16;
+            p.y+=.013*wave+.023*touch.z;
+        }else if(flex>-1.5){
+            float gust=LeafGust(p);
+            float kick=saturate(touch.z*(1.3+.31*wave))*gust;
+            p.xz+=touch.xy*(.21*gust);
+            p.y+=kick*(.036+.093*v.texcoord.y);
+        }
+    }else{
+        p.xz+=flex*h*(float2(.129,.056)*wave*(1-.87*_GroveCalm)+touch.xy*.89);
+        p.y-=h*flex*.71*touch.z*touch.z;
+    }
     p.y-=fade*(h+.13);
-    o.world=p;o.n=v.normal;o.tint=v.color.rgb;o.blade=float3(v.texcoord.xy,fade);
+    o.world=p;o.n=v.normal;o.tint=v.color.rgb;o.blade=float4(v.texcoord.xy,fade,flex);
     o.pos=mul(UNITY_MATRIX_VP,float4(p,1));
     TRANSFER_SHADOW(o);return o;
  }
@@ -45,19 +55,28 @@ Shader "Kongling/Wilding" {
     float3 n=normalize(i.n);
     float3 L=normalize(_IslandSun);
     float shadow=SHADOW_ATTENUATION(i);
+    if(i.blade.w<-3.5){
+        float3 pad=i.tint*(float3(.46,.64,.72)+_IslandLight*.57*saturate(dot(n,L))*shadow);
+        pad=LilyDetail(pad,i.blade.xy,n,eye,L,shadow);
+        return float4(IslandAir(pad*ShadeAtFeet(i.world),i.world,d),1);
+    }
+    if(abs(i.blade.w+2)<.1){
+        float3 stone=i.tint*(float3(.81,.79,.66)+_IslandLight*.57*saturate(dot(n,L))*shadow);
+        return float4(IslandAir(stone*ShadeAtFeet(i.world),i.world,d),1);
+    }
     float mid=abs(i.blade.x-.5);
     float edge=smoothstep(.34,.48,mid);
     float ribs=cos((i.blade.y-mid*.27)*93);
     float vein=(1-smoothstep(.014,.062,mid)+.14*ribs)*(1-smoothstep(1.1,5,d));
-    float green=1-smoothstep(.7,.99,i.tint.r);
-    float base=lerp(.43,.97,1-green)+green*.74*smoothstep(.02,.95,i.blade.y);
+    float green=(1-smoothstep(.7,.99,i.tint.r))*step(-.5,i.blade.w);
+    float base=lerp(.67,.97,1-green)+green*.46*smoothstep(.02,.95,i.blade.y);
     float back=pow(saturate(dot(-eye,L)),4);
     float lit=.46+.54*abs(dot(n,L));
     float3 c=i.tint*base*(float3(.51,.69,.76)+_IslandLight*(lit+.66*back)*shadow);
     c+=i.tint*(.14*vein+.12*edge)*base;
-    c+=_IslandLight*pow(saturate(dot(n,normalize(L+eye))),24)*shadow*.135;
-    c=lerp(c,c*(.65+shadow*.48),green);
-    return float4(IslandAir(c,i.world,d),1);
+    c+=_IslandLight*pow(saturate(dot(n,normalize(L+eye))),24)*shadow*.054;
+    c=lerp(c,c*float3(1.13,.98,.82)*(.88+shadow*.18),green);
+    return float4(IslandAir(c*ShadeAtFeet(i.world),i.world,d),1);
  }
  ENDCG
  }

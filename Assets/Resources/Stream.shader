@@ -13,17 +13,22 @@ Shader "Kongling/Stream" {
  sampler2D _Mirror;
  float _Silver;
  float _Breeze,_Kind,_WaterView,_HighView,_HasRipples,_GroveCalm;
- float4 _Ripples[8]; // fixed world x,z, birth time and impulse
- float Wake(float2 q){
-    float waves=0;
+ float4 _Ripples[16]; // room for both swimmers over the full ripple lifetime
+ // Height and both horizontal components of the radial wave slope.
+ float3 Wake(float2 q){
+    float3 waves=0;
     UNITY_BRANCH if(_HasRipples>.5){
-    [unroll] for(int j=0;j<8;j++){
+    [unroll] for(int j=0;j<16;j++){
         float4 drop=_Ripples[j];
         float age=_Breeze-drop.z;
-        float radius=distance(q,drop.xy);
+        float2 delta=q-drop.xy;
+        float radius=length(delta);
         float rim=radius-.065-1.48*age;
         float strength=drop.w*smoothstep(0,.09,age)*(1-smoothstep(.14,1.12,age));
-        waves+=strength*cos(25*rim)*exp2(-42*rim*rim);
+        float envelope=strength*exp2(-42*rim*rim);
+        float s,c;
+        sincos(25*rim,s,c);
+        waves+=envelope*float3(c,delta*((s+2.33*rim*c)/max(.01,radius)));
     }
     }
     return clamp(waves,-1,1);
@@ -63,7 +68,8 @@ Shader "Kongling/Stream" {
     float a=grain(drift*float2(2.8,20)+float2(.4*t,1.4*t+sw));
     float b=grain(drift*float2(8,43)-float2(t,.75*t+sw));
     float fine=1-smoothstep(10,46,d);
-    float rim=Wake(q);
+    float3 ripple=Wake(q);
+    float rim=ripple.x;
     float wind=1-.71*_GroveCalm;
     a=lerp(.5,a,wind);b=lerp(.5,b,wind);sw*=wind;
     float blur=saturate(fwidth(drift.y)*22);
@@ -72,7 +78,8 @@ Shader "Kongling/Stream" {
     float2 capillary=Capillary(p.xz*2.83,t*.71);
     float2 slope=(gravity.yz*.28+capillary*.63*fine)*wind;
     slope+=float2((a-.5)*.092,(b-.5)*.092)*small;
-    float3 N=normalize(float3(-slope.x,1,-slope.y+rim*.13));
+    slope-=.16*ripple.yz;
+    float3 N=normalize(float3(-slope.x,1,-slope.y));
     float mu=saturate(abs(dot(N,V)));
     float fresnel=WaterFresnel(mu);
     float3 sky=lerp(float3(.28,.62,.68),float3(.76,.91,1),_HighView);
@@ -120,7 +127,7 @@ Shader "Kongling/Stream" {
     c=IslandAir(c,i.q,d);
     if(_Silver>.01){
         float2 uv=i.screen.xy/i.screen.w;
-        uv+=float2(a-.5,b-.5)*.0026+float2(sw,rim)*.0016;
+        uv+=float2(a-.5,b-.5)*.0026+float2(sw,rim)*.0016+ripple.yz*.009;
         float3 mirrored=tex2D(_Mirror,saturate(uv)).rgb;
         float glow=saturate(.22+fresnel*.28+rim*.2);
         c=lerp(c,mirrored,(_Silver*.79+.13)*smoothstep(.001,.059,depth));
@@ -137,6 +144,10 @@ Shader "Kongling/Stream" {
     float glint=(spangle*.94+edgeLight)*(.18+.82*fine)*(1-.84*blur);
     c+=_IslandLight*_IslandPresence*glint*(1-_WaterView);
     c+=float3(.047,.121,.131)*moon*_IslandPresence*fresnel;
+    // Disturb the reflection too, even when the moon pool is mirror smooth.
+    float crest=saturate(rim)*(.47+.53*abs(dot(ripple.yz,source.xz)));
+    c+=float3(.27,.56,.62)*crest*(.46+.54*_Silver);
+    c*=1+.21*min(0,rim);
     return float4(c,alpha);
  }
  ENDCG
