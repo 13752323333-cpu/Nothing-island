@@ -14,6 +14,7 @@ public sealed class IslandDetail {
     readonly List<Prop>[] groups;
     readonly Dictionary<string,Stack<Transform>> pool=new Dictionary<string,Stack<Transform>>();
     readonly List<Prop> visible=new List<Prop>();
+    readonly List<HangingBell> chimes=new List<HangingBell>();
     sealed class Crown {
         public Place place;
         public Transform tree;
@@ -34,7 +35,7 @@ public sealed class IslandDetail {
         if(a.isle<0)return false;
         bool herb=a.n=="Sedge" || a.n=="Fern" || a.n=="Mistcap" || a.n=="Honeycap";
         if(herb && (a.isle==5 || TrailShelters.Beneath(world.chart,a)))return true;
-        if(a.n=="Chimes"){GroveCarvings.Gate(a,world.trees.wood);return true;}
+        if(a.n=="Chimes"){GroveCarvings.Gate(a,world.trees.wood,chimes);return true;}
         bool tree=a.n=="Fir"||a.n=="Elder"||a.n=="Cherry"||a.n=="Laurel"||a.n=="Maple";
         if(tree){
             var far=world.Part("Thicket",null,a.P);
@@ -120,6 +121,9 @@ public sealed class IslandDetail {
     public void Tick(Vector3 p,int index)=>Tick(p,index,p);
     public void Tick(Vector3 p,int index,Vector3 eye){
         Canopy(p,eye);
+        Vector3? guest=world.wake.Guest(out var q)?q:null;
+        foreach(var bell in chimes)
+            if(bell.Step(world.wake.Delta,p,guest))world.Sound?.Play(IslandSound.Fx.Chimes,bell.Point,.178f,22,1.25f);
         if(index!=Active)world.stories.shelters.Focus(index);
         verge.Tick(p,index);
         if(index!=Active){

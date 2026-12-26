@@ -35,7 +35,10 @@ internal sealed partial class RainThreshold {
         var m=new ForestMesh(953);
         RelicWork.Porch(m);
         m.Weight(0,0);
-        frame=m.Place("檐下 · 七个夏天",carving,at,false);
+        m.SolidSkin(0,ForestMesh.Skin.Structure,.026f);
+        frame=m.Place("檐下 · 七个夏天",carving,at);
+        frame.gameObject.layer=IslandContact.MovingLayer;
+        WaterBody.Box(frame,Pin+Z*.066f,new Vector3(.296f,.297f,.116f));
         var stone=new ForestMesh(229);
         RelicWork.Doorsteps(stone);
         steps=stone.Place("旧门前的六级踏石",carving,at,true);

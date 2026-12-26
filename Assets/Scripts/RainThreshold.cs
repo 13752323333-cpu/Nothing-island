@@ -13,6 +13,7 @@ internal sealed partial class RainThreshold : System.IDisposable {
     internal readonly Transform handle;
     readonly Transform face,door;
     readonly Material patina;
+    readonly WaterBody knocker;
     Material paper;
     Transform letter;
     readonly Vector3 site;
@@ -30,6 +31,8 @@ internal sealed partial class RainThreshold : System.IDisposable {
         Handle(ring);
         face=plate.Place("雾杉 · 七海门钉",patina,site,false);
         handle=ring.Place("第三声 · 门环",patina,site+Pin,false);
+        WaterBody.Box(handle,-Y*.129f-Z*.022f,new Vector3(.288f,.315f,.067f));
+        knocker=new WaterBody(handle,WaterBody.Gauge(frame),.32f,IslandContact.MovingLayer);
     }
 
     static void Mount(ForestMesh m){
@@ -96,8 +99,9 @@ internal sealed partial class RainThreshold : System.IDisposable {
         m.Oval(foot-Z*.026f,Vector3.one*.018f,C(0xce452c),3,14,9);
     }
 
-    public void Step(float t,float knockAge,int mask,RainRitual act){
-        handle.localRotation=Quaternion.Euler(43*Exp(-6*knockAge)*Abs(Sin(24*knockAge)),0,0);
+    public void Step(float t,float knockAge,int mask,RainRitual act,Vector3 feet,Vector3? guest){
+        var swing=Quaternion.Euler(43*Exp(-6*knockAge)*Abs(Sin(24*knockAge)),0,0);
+        if(knocker.TurnTo(swing,feet,guest))handle.rotation=swing;
         patina.SetFloat("_RainMask",mask);
         patina.SetFloat("_RainTime",t);
         HouseLight(t,knockAge,act);
@@ -150,8 +154,9 @@ internal sealed partial class RainThreshold : System.IDisposable {
         focus+=door;
     }
     public void Dispose(){
-        if(steps && steps.TryGetComponent<MeshCollider>(out var tread))IslandResources.Free(tread.sharedMesh);
+
         foreach(var item in new[]{handle,face,nib,letter,frame,thread,steps})if(item){
+            if(item.TryGetComponent<MeshCollider>(out var surface))IslandResources.Free(surface.sharedMesh);
             if(item.TryGetComponent<MeshFilter>(out var filter))IslandResources.Free(filter.sharedMesh);
             IslandResources.Free(item.gameObject);
         }

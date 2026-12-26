@@ -21,7 +21,7 @@ public sealed class IslandContact {
         bool elder=name=="Elder",tree=name=="Maple"||name=="Laurel"||name=="Cherry";
         bool study=name=="Path elder",bridge=name=="RootSpan";
         if(!elder&&!tree&&!study&&!bridge&&!name.StartsWith("Field")&&!name.StartsWith("Rock")&&
-            name!="Stone"&&name!="Basalt"&&name!="Banks"&&name!="Mill"&&name!="Chimes"&&name!="Halo")return;
+            name!="Stone"&&name!="Basalt"&&name!="Banks"&&name!="Mill"&&name!="Halo")return;
         var faces=new List<int>(indices.Length);
         for(int i=0;i<indices.Length;i+=3){
             int a=indices[i],b=indices[i+1],c=indices[i+2];

@@ -1,8 +1,8 @@
 using UnityEngine;
 using static ForestMesh;
 
-// Local coordinates match the posts, clappers and crossbeam of the baked
-// Chimes collider. Ivy, silk, rope and trim have no independent hit boxes.
+// Keep the stone feet, eaves and frame stationary. Each chime has its
+// own pivot at the crossbeam and carries its swept shell with it.
 internal static class GroveCarvings {
     static readonly Vector3 U=Vector3.up,X=Vector3.right,Z=Vector3.forward;
     static readonly Color Brass=C(0xd3994e),Rope=C(0xb29a71);
@@ -12,7 +12,7 @@ internal static class GroveCarvings {
         for(int i=0;i<16;i++)
             m.Tube(o+Rad(i*Mathf.PI/8)*r,o+Rad((i+1)*Mathf.PI/8)*r,w,w,color,5,kind,false);
     }
-    public static void Gate(Place a,Material wood){
+    public static void Gate(Place a,Material wood,System.Collections.Generic.List<HangingBell> chimes){
         int id=a.isle;
         var m=new ForestMesh(528+id);
         Color frame=C(id==1?0x914b27:id==3?0x864444:0x495968);
@@ -49,7 +49,7 @@ internal static class GroveCarvings {
             m.Tube(l,r,.254f,.254f,frame,10);
             for(int sign=-1;sign<=1;sign+=2){
                 var edge=Z*sign*.57f+U*.035f;
-                m.Quad(l+edge,r+edge,r+U*.48f,l+U*.48f,roof*m.Range(.78f,1.12f),6);
+                m.Quad(l+edge,r+edge,r+U*.48f,l+U*.48f,roof*m.Range(.78f,1.12f),6,true);
                 m.Tube(l+U*.49f,l+edge,.053f,.048f,roof*1.17f,7,7,false);
                 m.Tube(l+edge,r+edge,.043f,.043f,trim,6,7,false);
             }
@@ -59,29 +59,40 @@ internal static class GroveCarvings {
                 m.Spray(q,Rad(k)*.19f-U*m.Range(.27f,.84f),X*.26f,C(id==3?0xdb9a98:0x9aa348),k%4);
             }
         }
+        var stand=new GameObject("回风架").transform;
+        stand.position=a.P;
+        var gauge=WaterBody.Gauge(stand);
+        var post=m.Place("Three bells in weathered timber",wood,a.P);
+        post.SetParent(stand,true);
+        post.localScale=P(a.s,a.h,a.s);post.rotation=Quaternion.Euler(0,a.r,0);
         // Rim, bowed shoulder, dark open mouth and engraved lines on spun bronze.
         for(int j=-1;j<=1;j++){
-            var o=P(.96f*j,2.75f,0);
-            m.Tube(o+U*.67f,o+U*1.05f,.027f,.036f,Rope,6,0,false);
+            var hang=P(.96f*j,3.8f,0);
+            var bronze=new ForestMesh(214+j);
+            var o=-U*1.05f;
+            bronze.Tube(o+U*.67f,o+U*1.05f,.027f,.036f,Rope,6,0,false);
             var profile=new[]{.386f,.392f,.314f,.257f,.245f,.187f,.055f};
             var ys=new[]{0,.057f,.148f,.35f,.54f,.64f,.697f};
             for(int k=0;k<6;k++){
                 var ink=k==0?trim:k%2==0?Brass:Brass*.8f;
-                m.Tube(o+U*ys[k],o+U*ys[k+1],profile[k],profile[k+1],ink,20,7,false);
+                bronze.Tube(o+U*ys[k],o+U*ys[k+1],profile[k],profile[k+1],ink,20,7,false);
             }
-            m.Tube(o-U*.011f,o-U*.002f,.352f,.35f,C(0x251e1d),18,7,false);
-            m.Tube(o-U*.17f,o,.093f,.063f,trim,12,7,false);
-            Ring(m,o+U*.17f,.314f,.014f,trim,7);
-            Ring(m,o+U*.516f,.25f,.016f,trim,7);
+            bronze.Tube(o-U*.011f,o-U*.002f,.352f,.35f,C(0x251e1d),18,7,false);
+            bronze.Tube(o-U*.17f,o,.093f,.063f,trim,12,7,false);
+            Ring(bronze,o+U*.17f,.314f,.014f,trim,7);
+            Ring(bronze,o+U*.516f,.25f,.016f,trim,7);
+            bronze.SolidSkin(0,ForestMesh.Skin.Structure,.025f);
             for(int k=0;k<10;k++){
                 Vector3 Silk(int i)=>o+P(.083f*Mathf.Sin(i*.56f+j),-.13f-i*.077f,-.169f*Mathf.Sin(i*.33f));
                 var l=Silk(k);var r=Silk(k+1);var d=X*.077f;
-                m.Quad(l-d,l+d,r+d,r-d,linen,k==8?7:9);
-                m.Tube(l+d,r+d,.009f,.009f,trim,4,7,false);
+                bronze.Quad(l-d,l+d,r+d,r-d,linen,k==8?7:9);
+                bronze.Tube(l+d,r+d,.009f,.009f,trim,4,7,false);
             }
+            // Rotate in world space so a tall gate cannot shear a bell.
+            var tr=bronze.Place("檐下铜铃",wood,post.TransformPoint(hang));
+            tr.SetParent(stand,true);tr.rotation=post.rotation;tr.localScale=post.localScale;
+            chimes.Add(new HangingBell(tr,gauge,a.h*1.95f,a.s*.392f));
         }
-        var post=m.Place("Three bells in weathered timber",wood,a.P,false);
-        post.localScale=P(a.s,a.h,a.s);post.rotation=Quaternion.Euler(0,a.r,0);
     }
     public static void Threshold(ForestMesh m){
         // Warm seams between the door boards. Real geometry blocks this light

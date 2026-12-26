@@ -57,7 +57,8 @@ internal sealed partial class TrailShelters {
     }
     int active=-1;
     sealed class Mobile {
-        public Transform root,striker;
+        public Transform root;
+        public HangingBell joint;
         public AudioSource sound;
         public int id;
         public float phase,next,age=20,reply=-1;
@@ -145,7 +146,8 @@ internal sealed partial class TrailShelters {
             cup.Vane(d*(.85f*size)-Y*.39f,d*(.16f*size)-Y*.154f,
                 Vector3.Cross(d,Y)*size*.213f,d*.011f,C(Roof[id]),Brass,7);
         }
-        var t=cup.Place("A porcelain bell",mat,Vector3.zero,false);
+        cup.SolidSkin(0,ForestMesh.Skin.Structure,.014f);
+        var t=cup.Place("A porcelain bell",mat,Vector3.zero);
         t.SetParent(sites[id],false);t.localPosition=at;
         var tail=new ForestMesh(104,ForestMesh.Detail.Close);
         tail.Tube(Vector3.zero,-Y*.18f,.017f,.017f,Brass,6,7,false);
@@ -157,11 +159,13 @@ internal sealed partial class TrailShelters {
         }
         var striker=tail.Place("Silk wish",mat,Vector3.zero,false);
         striker.SetParent(t,false);striker.localPosition=-Y*.585f;
+        WaterBody.Pill(striker,-Y*.102f,.058f,.205f);
+        var joint=new HangingBell(t,WaterBody.Gauge(sites[id]),1.235f,size*1.09f,striker);
         var sound=t.gameObject.AddComponent<AudioSource>();
         sound.playOnAwake=false;sound.spatialBlend=1;sound.minDistance=2;sound.maxDistance=17;
         sound.rolloffMode=AudioRolloffMode.Linear;sound.dopplerLevel=0;
         sound.clip=porcelain[(id+ordinal)%porcelain.Length];
-        mobiles.Add(new Mobile{root=t,striker=striker,sound=sound,id=id,phase=id*1.27f+ordinal*2.36f,welcomes=ordinal==(id==2?2:0)});
+        mobiles.Add(new Mobile{root=t,joint=joint,sound=sound,id=id,phase=id*1.27f+ordinal*2.36f,welcomes=ordinal==(id==2?2:0)});
     }
     public void Call(int id,Vector3 player,float t){
         Mobile closest=null;
@@ -173,7 +177,7 @@ internal sealed partial class TrailShelters {
         }
         if(closest!=null && closest.reply<0)closest.reply=t+.52f+.053f*distance;
     }
-    public void Step(int id,Vector3 player,float t,float dt,float volume=1){
+    public void Step(int id,Vector3 player,float t,float dt,float volume=1,Vector3? guest=null){
         bool arrived=active!=id;
         active=id;
         float calm=Shader.GetGlobalFloat("_GroveCalm");
@@ -184,7 +188,7 @@ internal sealed partial class TrailShelters {
             }
             float d=(m.root.position-player).sqrMagnitude;
             if(arrived){m.next=t+3.7f+Mathf.Abs(Mathf.Sin(m.phase))*6;m.age=30;}
-            if(d>900){m.near=false;m.reply=-1;continue;}
+            if(d>900 && (!guest.HasValue || (m.root.position-guest.Value).sqrMagnitude>900)){m.near=false;m.reply=-1;continue;}
             m.sound.volume=(id==2?.092f:.23f)*(1-.81f*calm)*volume;
             float phase=t*1.43f+m.phase;
             float wind=(.5f+.5f*Mathf.Sin(phase*.47f))*(1-.84f*calm);
@@ -202,8 +206,11 @@ internal sealed partial class TrailShelters {
             }
             float kick=Mathf.Exp(-m.age*1.67f)*Mathf.Sin(m.age*8.6f);
             float sway=wind*6*Mathf.Sin(phase*1.32f);
-            m.root.localRotation=Quaternion.Euler(wind*3*Mathf.Sin(phase),0,sway+kick*14);
-            m.striker.localRotation=Quaternion.Euler(6*wind*Mathf.Cos(phase),0,1.6f*sway-19*kick);
+            if(m.joint.Step(dt,player,guest,sway+kick*14,1.6f*sway-19*kick,
+                wind*3*Mathf.Sin(phase),6*wind*Mathf.Cos(phase)) && m.age>.43f){
+                m.sound.Play();m.age=0;m.next=t+8;
+            }
+
         }
     }
 }

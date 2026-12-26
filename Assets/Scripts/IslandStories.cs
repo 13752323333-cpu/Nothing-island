@@ -7,7 +7,7 @@ internal sealed class IslandStories {
     readonly Material mat;
     public readonly TrailShelters shelters;
     internal Vector3 TeaTable {get;private set;}
-    readonly Transform bell,clapper;
+    readonly HangingBell banyanBell;
     internal readonly RainThreshold threshold;
     readonly Light lamplight;
     readonly AudioSource knock,chime;
@@ -45,7 +45,7 @@ internal sealed class IslandStories {
         birch.Place("A closing eye",mat,spots[1]);
         var banyan=IslandWoods.Tree(2,0,false);
         banyan.Place("The old banyan",mat,spots[2]);
-        bell=Bell(spots[2],out clapper);
+        var bell=Bell(spots[2],out banyanBell);
         chime=Sound(bell,true);
         Cherry(spots[3]);
         lamplight=Hollow(spots[4]);
@@ -107,32 +107,36 @@ internal sealed class IslandStories {
         }
         return m.Place("Bells at the threshold",mat,LilyRoot,false);
     }
-    Transform Bell(Vector3 at,out Transform tongue){
+    Transform Bell(Vector3 at,out HangingBell joint){
         Vector3 link=at+P(1.34f,2.65f,-1.65f);
         var roots=new ForestMesh(6);
         var branch=at+P(0,4.53f,0);
         roots.Tube(branch,link+Vector3.up*1.84f,.29f,.164f,C(0x544634));
-        roots.Tube(link+Vector3.up*1.84f,link,.045f,.028f,C(0x655137),7,0,false);
+        roots.Tube(link+Vector3.up*1.84f,link,.045f,.028f,C(0x655137),7,0);
         for(int i=-1;i<=1;i+=2){
             var q=link+P(i*.74f,1.84f,.21f);
             roots.Tube(q-P(i*.74f,0,.21f),q,.18f,.1f,C(0x685239));
             for(int k=0;k<4;k++){
                 var v=q+P(.083f*k,0,k*.056f);
-                roots.Tube(v,v+P(-i*.073f,-5.36f,.25f),.033f,.063f,C(0x725f46),6,0,k==0);
+                roots.Tube(v,v+P(-i*.073f,-5.36f,.25f),.033f,.063f,C(0x725f46),6,0,k%3==0);
             }
         }
-        roots.Place("Aerial roots",mat,Vector3.zero);
+        var anchor=roots.Place("Aerial roots",mat,Vector3.zero);
         var bronze=C(0xb88b4e);var b=new ForestMesh(71);
         b.Tube(Vector3.zero,Vector3.down*.14f,.057f,.123f,bronze,14,7,false);
         b.Tube(Vector3.down*.14f,Vector3.down*.49f,.14f,.28f,C(0xb77a40),18,7,false);
         b.Tube(Vector3.down*.49f,Vector3.down*.55f,.32f,.33f,C(0xffcb70),18,7,false);
-        var hanger=b.Place("The windless bell",mat,link,false);
+        b.SolidSkin(0,ForestMesh.Skin.Structure,.017f);
+        var hanger=b.Place("The windless bell",mat,link);
         var bead=new ForestMesh(71);
         bead.Tube(Vector3.zero,Vector3.down*.32f,.026f,.04f,bronze,8,2,false);
         bead.Tube(Vector3.down*.26f,Vector3.down*.37f,.077f,.074f,bronze,10,2,false);
         bead.Quad(P(-.04f,-.36f,0),P(.04f,-.36f,0),P(.07f,-.97f,.11f),P(-.03f,-.96f,.07f),C(0xe78543),9);
-        tongue=bead.Place("Clapper",mat,link-Vector3.up*.33f,false);
-        tongue.SetParent(hanger,true);return hanger;
+        var tongue=bead.Place("Clapper",mat,link-Vector3.up*.33f,false);
+        tongue.SetParent(hanger,true);
+        WaterBody.Pill(tongue,Vector3.down*.199f,.072f,.404f);
+        joint=new HangingBell(hanger,WaterBody.Gauge(anchor),1.31f,.322f,tongue);
+        return hanger;
     }
     void Cherry(Vector3 at){
         GroveCarvings.WeepingBoughs(at,mat);
@@ -210,8 +214,9 @@ internal sealed class IslandStories {
     }
     public void Step(int isle,Vector3 p,float t,float dt,bool delivered=false,RainRitual act=null,int mask=0,float volume=1){
         bool scripted=act!=null && act.Talking;
+        Vector3? guest=world.wake.Guest(out var other)?other:null;
         if(!scripted && isle>=0 && dt>0 && Input.GetKeyDown(KeyCode.E))shelters.Call(isle,p,t);
-        shelters.Step(isle,p,t,dt,volume);
+        shelters.Step(isle,p,t,dt,volume,guest);
         chime.volume=.31f*volume;
         knock.volume=.55f*volume*(1-.79f*Shader.GetGlobalFloat("_GroveCalm"));
         if(isle!=last){untilKnock=.82f;untilBell=1.74f;hits=0;last=isle;}
@@ -231,7 +236,7 @@ internal sealed class IslandStories {
                 untilKnock=hits%2==0?11.28f:.34f;
             }
             if(d<24 || scripted){
-                threshold.Step(t,knockAge,mask,act);
+                threshold.Step(t,knockAge,mask,act,p,guest);
                 doorLight.SetFloat("_Door",1+Mathf.SmoothStep(0,1,warmth)*1.48f+
                     1.47f*Mathf.Exp(-3.7f*knockAge));
                 doorPanel.SetPropertyBlock(doorLight);
@@ -242,8 +247,11 @@ internal sealed class IslandStories {
                 chime.Play();swing=0;untilBell=11.75f;
             }
             swing+=dt;
-            bell.localRotation=Quaternion.Euler(0,0,14*Mathf.Sin(swing*5.7f)*Mathf.Exp(-1.16f*swing));
-            clapper.localRotation=Quaternion.Euler(0,0,23*Mathf.Sin(swing*9.1f)*Mathf.Exp(-1.47f*swing));
+            float bell=14*Mathf.Sin(swing*5.7f)*Mathf.Exp(-1.16f*swing);
+            float tongue=23*Mathf.Sin(swing*9.1f)*Mathf.Exp(-1.47f*swing);
+            if(banyanBell.Step(dt,p,guest,bell,tongue) && swing>.56f){
+                chime.Play();swing=0;untilBell=11.75f;
+            }
         }
         bool warm=isle==4&&(p-spots[4]).sqrMagnitude<196;
         lamplight.enabled=warm;
