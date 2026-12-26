@@ -375,7 +375,7 @@ for s in [-1,1]:
         lash.keys['Blink']={j:vec((v.x/unit,socket(x,277)-4.2+(j//7)*.21,
                          277-1.5*(abs(x)-32)/16+.52*(473-v.z/unit-z))) for j,v in enumerate(lash.v)}
     stroke(0,'Soft brow',[(s*x,surface(x,z)-.85,z,r,.62*r) for x,z,r in [(14,247.9,.11),(22,244.4,.91),(32,243.2,1.06),(42,244.7,.75),(49,249,.07)]],'886d62',6,12)
-    wire(0,'Nostril',[(s*x,surface(x,z)-.39,z) for x,z in [(2.7,298.24),(4.1,298.16),(5.5,297.85)]],.28,'d28775',4,4)
+    wire(0,'Nostril',[(s*x,surface(x,z)+.02,z) for x,z in [(2.7,298.24),(4.1,298.16),(5.5,297.85)]],.28,'d28775',4,4)
     # Rolled helix, warm concha, antihelix
     ear=Part(0,'Bell ear');rings=[]
     def ear_depth(x,z):
@@ -406,7 +406,7 @@ for i,v in enumerate(lip_line.v):
     x=v.x/unit
     t=x/10
     lip_line.keys.setdefault('Lip contact',{})[i]=vec((
-        x,553.26+.043*x*x+(v.y/unit+67),315.7-2.04*t*t+(473-v.z/unit-315)*(1-t*t)))
+        x,555.18+.025*x*x+(v.y/unit+67),315.7-2.04*t*t+(473-v.z/unit-315)*(1-t*t)))
 # The jaw, inner lip loops and both expression targets share a single lift.
 # Compress progressively below the nose without shrinking the skull.
 def raise_chin(v):
