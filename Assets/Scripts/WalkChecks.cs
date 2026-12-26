@@ -8,7 +8,7 @@ internal static class WalkChecks {
         if(!ok)throw new System.InvalidOperationException("Low flight: "+message);
     }
     internal static void Check(Meadow world,SpiritMotor motor){
-        FarTrailChecks.Check(world.chart,motor);
+        FarTrailChecks.Check(world,motor);
         var route=new WalkRoute();
         var sites=new Vector3[9];
         for(int i=0;i<=HiddenCove.Index;i++){

@@ -52,10 +52,11 @@ public sealed class Footprints {
         bool soft=type.StartsWith("Field",System.StringComparison.Ordinal)||type==HiddenCove.Name;
         if(!soft && h.point.y>130){
             int haven=CloudHavens.Nearby(h.point);
-            soft=haven>=0 && type==CloudHavens.Names[haven];
+            soft=haven>=0 && type==CloudHavens.Names[haven] ||
+                type.StartsWith("Upper garden ",System.StringComparison.Ordinal) && SkyIslands.Nearby(h.point)>=0;
         }
         if(type=="The sky gate and hanging gardens"){
-            for(int i=0;i<SkyIslands.Ledges.Length;i++){
+            for(int i=0;i<SkyIslands.HighGardens;i++){
                 var d=h.point-SkyIslands.Ledges[i];
                 if(Mathf.Abs(d.y)<.06f && d.sqrMagnitude<SkyIslands.Radii[i]*SkyIslands.Radii[i]*1.5f){
                     soft=true;break;

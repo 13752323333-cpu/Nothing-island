@@ -359,7 +359,7 @@ public sealed class Meadow {
             halos[k]=Panel(false);halos[k].localScale=Vector3.one*(k<3?1.9f:3.8f);
         }
         life=new WoodLife(this);
-        new SkyIslands();
+        sky=new SkyIslands();
         beacons=new TrailBeacons(chart);
         Physics.SyncTransforms();
         stories=new IslandStories(this);
@@ -437,7 +437,9 @@ public sealed class Meadow {
     }
 #endif
     public Transform Panel(bool dark) => Make("Mist",quad,dark?shadow:glow);
+    internal readonly SkyIslands sky;
     public void Step(float t,Transform cam,Vector3 p,int mask,int onIsland) {
+        sky.Follow(p);
         int visible=IslandWeather.Nearby(chart,p,onIsland);
         detail.Tick(p,visible,cam.position);
         beacons.Step(t,p,wake);

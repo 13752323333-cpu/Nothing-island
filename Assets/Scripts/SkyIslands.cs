@@ -10,6 +10,8 @@ public sealed class SkyIslands {
     readonly List<Vector2> uv=new List<Vector2>();
     readonly List<int> indices=new List<int>();
     readonly Material mat=new Material(Resources.Load<Shader>("SkyIslands"));
+    readonly Material water=new Material(Resources.Load<Shader>("SkyRivers"));
+    readonly List<Transform> roots=new List<Transform>();
     readonly Color slate=new Color(.26f,.38f,.46f),jade=new Color(.28f,.64f,.46f),
         stone=new Color(.66f,.72f,.65f),gold=new Color(.94f,.72f,.35f),ice=new Color(.48f,.93f,.89f);
     static Vector3 Up=>Vector3.up;
@@ -238,6 +240,76 @@ public sealed class SkyIslands {
         }
         BindFoliage(start,p.y,size*.9f);
     }
+    // Three folds per petal keep a lit edge in the side view. Bind each
+    // blossom to one stem, leaving the stone ring and landing pad clear.
+    void Blossom(Vector3 root,Color hue,float seed,int petals){
+        float height=.32f+.53f*Variation(seed);
+        float size=.096f+.126f*Variation(seed+17);
+        Vector3 lean=Circle(seed)*height*.27f;
+        var mid=root+Up*(height*.55f)+lean*.21f;
+        var heart=root+Up*height+lean;
+        int start=points.Count;
+        Spire(root,mid,.022f,.015f,jade*.65f,4,Leaf);
+        Spire(mid,heart,.015f,.01f,jade,4,Leaf);
+        for(int k=0;k<3;k++){
+            var n=Circle(seed+k*2.4f);
+            var c=Vector3.Lerp(root,mid,.21f+k*.33f);
+            var tip=c+(n+Up*(.35f+.27f*k))*(height*.53f);
+            var flank=Vector3.Cross(n,Up)*height*.113f;
+            var rib=(tip+c)*.5f+Up*.067f;
+            Tri(c,rib+flank,tip,jade*.85f,Leaf);
+            Tri(c,tip,rib-flank,Color.Lerp(jade,gold,.23f),Leaf);
+        }
+        var axis=(Up+Circle(seed+.81f)*.72f).normalized;
+        var x=Vector3.Cross(axis,Up).normalized;
+        var y=Vector3.Cross(axis,x);
+        for(int k=0;k<petals;k++){
+            float a=k*Tau/petals;
+            var dir=(x*Mathf.Cos(a)+y*Mathf.Sin(a))*size;
+            var side=Vector3.Cross(axis,dir)*(2.02f/petals);
+            var tip=heart+dir*(.91f+.15f*Variation(seed+k))+axis*size*.33f;
+            var fold=heart+dir*.55f+axis*size*.13f;
+            var rim=Color.Lerp(hue,Color.white,.31f+.25f*Variation(seed-k));
+            Band(heart,fold-side,tip-side*.44f,tip,hue,10);
+            Band(heart,tip,tip+side*.44f,fold+side,rim,10);
+        }
+        Spire(heart-axis*.018f,heart+axis*(size*.27f),size*.32f,size*.19f,gold,6,10);
+        BindFoliage(start,root.y,height*.79f);
+    }
+    static Vector3 Base(int i,float seed)=>Circle(i*2.4f+seed)*(.27f+.066f*i);
+    static float Height(int i)=>i==0?1.54f:.31f+.047f*i;
+    void FlowerBeds(int index,float r,float seed){
+        var hue=Accent(index);
+        int petals=4+(index-HighGardens)%4;
+        for(int j=0;j<6;j++){
+            var foot=Base(j,seed)*r;
+            // Inset enamel lozenges follow the tapered decagon's apothem.
+            for(int k=0;k<10;k++){
+                var dir=Circle(k*Tau/10);
+                var side=Vector3.Cross(dir,Up)*r*.015f;
+                Vector3 Face(float h){
+                    float t=Mathf.InverseLerp(.082f,Height(j)-.045f,h);
+                    float a=r*Mathf.Lerp(.103f,.071f,t)*Mathf.Cos(Mathf.PI/10);
+                    return foot+dir*(a+.012f)+Up*r*h;
+                }
+                var p=Face(.121f);
+                var tip=Face(.2f+.039f*Variation(seed+k));
+                var shoulder=Face(.161f);
+                Band(p,shoulder+side,tip,shoulder-side,hue,10);
+            }
+            for(int k=0;k<4;k++){
+                float phase=seed+1.58f*k+.43f*j;
+                Vector3 bed=foot+Circle(phase)*r*.222f;
+                if(bed.magnitude>r*.66f || bed.z<-.51f*r && Mathf.Abs(bed.x)<.42f*r)continue;
+                Fern(bed,.56f+.36f*Variation(phase),phase);
+                for(int n=0;n<6;n++){
+                    var root=bed+Circle(2.4f*n+phase)*(.33f+.073f*n);
+                    if(root.sqrMagnitude<2.25f)continue;
+                    Blossom(root,Color.Lerp(hue,Color.white,.28f*Variation(phase+n)),phase+n*3.1f,petals);
+                }
+            }
+        }
+    }
     void Garden(Vector3 center,float r,float seed,bool trim){
         const int n=52;
         Vector3 At(int j,float size,float h){
@@ -269,8 +341,8 @@ public sealed class SkyIslands {
             }
         }
         for(int i=0;i<6;i++){
-            var foot=center+Circle(i*2.4f+seed)*(r*(.27f+.066f*i));
-            float h=r*(i==0?1.54f:.31f+.047f*i);
+            var foot=center+Base(i,seed)*r;
+            float h=r*Height(i);
             Beacon(foot,r,h,trim);
         }
         if(!trim)return;
@@ -284,7 +356,7 @@ public sealed class SkyIslands {
         }
     }
 
-    void Rivers(Vector3 p,float r,float seed){
+    void Rivers(Vector3 p,float r,float seed,float altitude){
         // Joined spring, lip and spreading curtains. UVs follow the water
         // rather than the world axes, preserving flow around the bend.
         const int steps=64,lanes=20;
@@ -294,7 +366,7 @@ public sealed class SkyIslands {
             float path=.56f+.84f*(1-Mathf.Exp(-5*t));
             float width=.33f+.06f*Mathf.Sin(seed+t*12)+.14f*fall;
             float warp=.033f*Mathf.Sin(x*15+seed)+.019f*Mathf.Sin(x*29+t*7)+.19f*Mathf.Sin(6*t+seed)*fall;
-            float depth=Mathf.Min(p.y+58,122)*fall*fall;
+            float depth=Mathf.Min(altitude+58,122)*fall*fall;
             return p+new Vector3(r*(width*u+.068f*Mathf.Sin(t*8+seed)*fall),.092f-depth,
                 -r*(path+warp*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.06f,.3f,t))-.055f*u*u));
         }
@@ -359,15 +431,17 @@ public sealed class SkyIslands {
             Band(grid[i,j],grid[next,j],grid[next,j+1],grid[i,j+1],tint,Peak);
         }
     }
-    void Flush(string name,bool solid,Material surface=null){
+    Transform Flush(string name,bool solid,Material surface=null,Transform parent=null){
         var mesh=new Mesh{name=name,indexFormat=points.Count>=65535?IndexFormat.UInt32:IndexFormat.UInt16};
         mesh.SetVertices(points);mesh.SetColors(colors);mesh.SetUVs(0,uv);mesh.SetTriangles(indices,0);
         mesh.RecalculateNormals();
-        if(!solid && !surface){
-            // Include the maximum wind and contact displacement of the ivy.
-            var bounds=mesh.bounds;bounds.Expand(1.2f);mesh.bounds=bounds;
+        if(!solid){
+            // Include the wind, contact displacement and spray at the lip.
+            var bounds=mesh.bounds;bounds.Expand(1.4f);mesh.bounds=bounds;
         }
         var obj=new GameObject(name);
+        if(parent)obj.transform.SetParent(parent,false);
+        else roots.Add(obj.transform);
         obj.AddComponent<MeshFilter>().sharedMesh=mesh;
         var renderer=obj.AddComponent<MeshRenderer>();
         renderer.sharedMaterial=surface?surface:mat;
@@ -377,6 +451,7 @@ public sealed class SkyIslands {
             obj.AddComponent<MeshCollider>().sharedMesh=mesh;
         }
         points.Clear();colors.Clear();uv.Clear();indices.Clear();
+        return obj.transform;
     }
     internal const int HighGardens=7;
     internal static readonly float[] Radii={16,21,13,17,25,14,19,22,18,25,20,23,21,26};
@@ -396,22 +471,91 @@ public sealed class SkyIslands {
         }
         return ledges;
     }
+    // Only the upper circuit repeats. The gate, aqueduct and low ledges
+    // are fixed landmarks in the valley, even when seen from the clouds.
+    readonly Transform[] upper=new Transform[Ledges.Length-HighGardens];
+    static readonly string[] names={"晨露庭","金穗庭","碧波庭","晚霞庭","星砂庭","紫藤庭","月白庭"};
+    static readonly int[] colorsOfDay={0x83efe1,0xffc453,0x65bff9,0xff8967,0xffdf91,0xc88bea,0xc8edff};
+    internal static string Name(int i)=>names[i-HighGardens];
+    internal static Color Accent(int i)=>ForestMesh.C(colorsOfDay[i-HighGardens]);
+    internal bool Ring(Vector3 p,float clock){
+        int i=Nearby(p);
+        if(i<0)return false;
+        var q=p-Center(i,p);
+        mat.SetVector("_GardenChime",new Vector4(q.x,i,q.z,clock));
+        return true;
+    }
+    internal static Vector3 Center(int i,Vector3 p)=>i<HighGardens?Ledges[i]:CloudFlight.Nearest(Ledges[i],p);
+    internal static int Nearby(Vector3 p,float extra=0){
+        if(p.y<260)return -1;
+        for(int i=HighGardens;i<Ledges.Length;i++){
+            var d=p-Center(i,p);
+            float radius=Radii[i]*1.18f+extra;
+            if(d.y>=-1 && d.y<=4+extra && d.x*d.x+d.z*d.z<=radius*radius)return i;
+        }
+        return -1;
+    }
+    internal void Follow(Vector3 p){
+        bool moved=false;
+        for(int i=HighGardens;i<Ledges.Length;i++){
+            var root=upper[i-HighGardens];
+            var center=Center(i,p);
+            // No distant high-detail flowers or water beneath the deck.
+            // Include the longest veil of spray in the conservative bound.
+            var gap=p-center;
+            gap.y=Mathf.Max(0,Mathf.Abs(gap.y)-123);
+            bool visible=gap.sqrMagnitude<391*391;
+            if(visible && root.position!=center){root.position=center;moved=true;}
+            if(root.gameObject.activeSelf!=visible){root.gameObject.SetActive(visible);moved=true;}
+        }
+        if(moved)Physics.SyncTransforms();
+    }
     public SkyIslands(){
         var ledges=Ledges;
         var radii=Radii;
         Gate(false);Aqueduct();
-        for(int i=0;i<ledges.Length;i++)Garden(ledges[i],radii[i],i*2.14f,false);
+        for(int i=0;i<HighGardens;i++)Garden(ledges[i],radii[i],i*2.14f,false);
         Flush("The sky gate and hanging gardens",true);
         Gate(true);
         // Let the camera cull each ledge independently. The solid hull is unchanged.
         Flush("Gate tracery",false);
-        for(int i=0;i<ledges.Length;i++){
+        for(int i=0;i<HighGardens;i++){
             Garden(ledges[i],radii[i],i*2.14f,true);
             Flush("Garden tracery and ivy "+i,false);
         }
-        for(int i=0;i<ledges.Length;i++)Rivers(ledges[i],radii[i],i*2.14f);
-        Flush("Sky rivers",false,new Material(Resources.Load<Shader>("SkyRivers")));
+        for(int i=0;i<HighGardens;i++)Rivers(ledges[i],radii[i],i*2.14f,ledges[i].y);
+        Flush("Sky rivers",false,water);
+        var block=new MaterialPropertyBlock();
+        var pillars=new Vector4[6];
+        for(int i=HighGardens;i<ledges.Length;i++){
+            float r=radii[i],seed=i*2.14f;
+            Garden(Vector3.zero,r,seed,false);
+            var root=Flush("Upper garden "+i,true);
+            upper[i-HighGardens]=root;
+            root.position=ledges[i];
+            Garden(Vector3.zero,r,seed,true);
+            FlowerBeds(i,r,seed);
+            var leaves=Flush("Garden tracery and ivy "+i,false,null,root);
+            for(int j=0;j<pillars.Length;j++){
+                var foot=Base(j,seed)*r;
+                pillars[j]=new Vector4(foot.x,foot.z,Height(j)*r,.155f*r);
+            }
+            block.SetVectorArray("_Pillars",pillars);
+            block.SetColor("_BloomTint",Accent(i));
+            block.SetFloat("_GardenID",i);
+            root.GetComponent<Renderer>().SetPropertyBlock(block);
+            leaves.GetComponent<Renderer>().SetPropertyBlock(block);
+            Rivers(Vector3.zero,r,seed,ledges[i].y);
+            Flush("Sky river "+i,false,water,root);
+        }
         Ridge(0);Ridge(1);
         Flush("Outer peaks",false);
+        // No further mesh generation at runtime.
+        points.TrimExcess();colors.TrimExcess();uv.TrimExcess();indices.TrimExcess();
+    }
+    internal void Dispose(){
+        foreach(var root in roots)IslandResources.FreeMeshes(root,true);
+        roots.Clear();
+        IslandResources.Free(mat);IslandResources.Free(water);
     }
 }

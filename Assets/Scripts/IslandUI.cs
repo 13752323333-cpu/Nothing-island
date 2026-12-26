@@ -247,6 +247,8 @@ public sealed partial class IslandGame {
     void DrawHudTopLeft(float w,float h){
         string region=deep.Active?DeepSea.Names[deep.Isle]:AtBellStage?"落泉岛":aloft?(haven>=0?CloudHavens.Names[haven]:"风眠云海"):current<0?"云海":NameOf(current);
         string theme=AtBellStage?"雨钟":aloft?(haven>=0?CloudHavens.Themes[haven]:"自由"):deep.Active?DeepSea.Themes[deep.Isle]:current>=0?IslandWoods.Themes[current]:"无垠";
+        int garden=aloft && !ride.Active?SkyIslands.Nearby(p):-1;
+        if(garden>=0){region=SkyIslands.Name(garden);theme="花庭";}
         // Use the existing badge while the player is choosing an altitude.
         // No recurring warning or extra overlay over a witness's face.
         bool flying=ShoreHover && motor.Wings && !rest;
@@ -399,7 +401,8 @@ public sealed partial class IslandGame {
         }
         if(clock>=40 && !aloft && !rest && !swimming && !deep.Active)return;
         var keys=rest?RestKeys:ride.Active?(ride.Seated?RideKeys:MountKeys):
-            haven>=0?HavenKeys:AtBellStage?(HomePending?HomeKeys:BellKeys):aloft?FlightKeys:
+            haven>=0 || aloft && grounded && SkyIslands.Nearby(p)>=0?HavenKeys:
+            AtBellStage?(HomePending?HomeKeys:BellKeys):aloft?FlightKeys:
             deep.Active?(deep.Story.InReach?ReturnKeys:DiveKeys):swimming?SwimKeys():
             FlightRules.Free(rain)?FreeKeys:GlideKeys;
         DrawKeyStrip(w,h,keys);

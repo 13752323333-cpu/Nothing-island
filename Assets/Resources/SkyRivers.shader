@@ -18,7 +18,8 @@ Shader "Kongling/SkyRivers" {
     p.z+=fall*(.28*sin(p.x*1.16+t+p.y*.21)+.09*cos(t*2-p.x*2.3+p.y*.46));
     p.x+=fall*fall*.55*sin(t*.6+p.z*.7-p.y*.28);
     o.pos=UnityObjectToClipPos(float4(p,1));
-    o.p=p;o.n=v.normal;return o;
+    o.p=mul(unity_ObjectToWorld,float4(p,1)).xyz;
+    o.n=UnityObjectToWorldNormal(v.normal);return o;
  }
  float seed(float2 p){
     float3 t=frac(p.xyx*float3(.143,.391,.193));
@@ -57,6 +58,11 @@ Shader "Kongling/SkyRivers" {
     float opacity=smoothstep(.095,.57,current-.24*disperse);
     float gaps=smoothstep(.045,.16,abs(x-.32+.04*rolls))*smoothstep(.01,.1,abs(x-.76-.052*rolls));
     float alpha=edge*smoothstep(0,.061,y)*mist*lerp(.86,(.11+.67*opacity)*(.49+.51*gaps),fall);
+    // The cloud pass runs before transparent water. Retire distant
+    // curtains and the valley falls hidden below the cloud deck.
+    float high=smoothstep(76,139,_WorldSpaceCameraPos.y);
+    float clear=1-high*(1-smoothstep(65,154,i.p.y));
+    alpha*=clear*(1-smoothstep(166,329,d));
     return float4(c,alpha*(1-_WaterView));
  }
  ENDCG

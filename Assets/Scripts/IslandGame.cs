@@ -105,6 +105,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             // A hot reload may restore an old airborne pose. Never restore a
             // suspended player above this chapter's shore or bell platform.
             if(!FlightRules.Free(rain) && saved.y>GroundForFlight(saved)+LowFlight.Height+.12f){Return(home);return;}
+            meadow.sky.Follow(saved);
             p=motor.Reset(saved,state.grounded);
             aloft=FlightRules.Free(rain) && p.y>=137;
             grounded=state.grounded;face=state.face;clock=state.clock;
@@ -288,7 +289,9 @@ public sealed partial class IslandGame : MonoBehaviour {
                     if(memory==null)narrator.Listen(WindStory.Detail(WindStory.Sea+deep.Isle,p,meadow,deep));
                 }else if(memory==null)Say("顺着石道寻找遗迹，沿着双排灯光进入洞穴");
             }else if(swimming)reefs.Play(p,clock);
-            else if(aloft && winds.havens.Play(p,clock)){
+            else if(aloft && !ride.Active && meadow.sky.Ring(p,clock)){
+                Say(SkyIslands.Name(SkyIslands.Nearby(p))+"    ·    风过花庭");
+            }else if(aloft && winds.havens.Play(p,clock)){
                 int island=CloudHavens.Nearby(p);
                 Say(CloudHavens.Names[island]+"    ·    回响");
                 if(memory==null)narrator.Listen(WindLines.Shrine[island]);
@@ -339,7 +342,8 @@ public sealed partial class IslandGame : MonoBehaviour {
             speed=Mathf.Lerp(speed,31,Mathf.InverseLerp(25,90,p.y));
             speed=CloudFlight.TargetSpeed(speed,p.y,fast,flight.boost);
         }
-        if(aloft && CloudHavens.Nearby(p,13)>=0 && (sink||grounded||!Input.GetKey(KeyCode.Q))){
+        if(aloft && (CloudHavens.Nearby(p,13)>=0 || SkyIslands.Nearby(p,13)>=0)
+            && (sink||grounded||!fast)){
             speed=Mathf.Min(speed,grounded?6.1f:12);
             velocity=Vector3.MoveTowards(velocity,move*speed,dt*86);
         }
@@ -661,16 +665,20 @@ public sealed partial class IslandGame : MonoBehaviour {
                 var q=Pin(CloudFlight.Nearest(CloudFlight.Harps[i],p));
                 if(q.x>7 && q.x<493 && q.y>48 && q.y<422){
                     Disc(q,5,new Color(.8f,.98f,1));Disc(q,3,new Color(.21f,.5f,.66f));
-                    Label(new Rect(q.x-19,q.y+3,38,19),Mathf.RoundToInt(CloudFlight.Harps[i].y).ToString(),12,.91f*alpha);
+                    bool above=high && SkyIslands.Ledges[SkyIslands.HighGardens+i-CloudFlight.UpperStart].z<=CloudFlight.Harps[i].z;
+                    Label(new Rect(q.x-19,Mathf.Clamp(q.y+(above?-23:4),45,406),38,19),Mathf.RoundToInt(CloudFlight.Harps[i].y).ToString(),12,.91f*alpha);
                 }
             }
             if(high){
                 for(int i=SkyIslands.HighGardens;i<SkyIslands.Ledges.Length;i++){
-                    var q=Pin(SkyIslands.Ledges[i]);
+                    var q=Pin(SkyIslands.Center(i,p));
                     if(q.x<21 || q.x>479 || q.y<66 || q.y>399)continue;
                     Disc(q,8,new Color(.19f,.48f,.46f));
-                    Disc(q,4,UiCeladon);
-                    Label(new Rect(q.x-39,q.y+5,78,23),SkyIslands.Ledges[i].y+" m",12,alpha);
+                    Disc(q,4,SkyIslands.Accent(i));
+                    // Put the altitude on the side away from the paired gate.
+                    int gate=CloudFlight.UpperStart+i-SkyIslands.HighGardens;
+                    float sign=SkyIslands.Ledges[i].z>CloudFlight.Harps[gate].z?-1:1;
+                    Label(new Rect(q.x-25,q.y+sign*16-10,50,20),SkyIslands.Ledges[i].y+" m",12,alpha);
                 }
             }
             for(int i=0;!high && i<CloudHavens.Names.Length;i++){
@@ -847,6 +855,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     void OnDestroy(){
         DisposeDew();
         meadow?.wake.Clear();
+        meadow?.sky.Dispose();
         meadow?.beacons.Dispose();
         meadow?.friends.Dispose();
         StopTrial();
