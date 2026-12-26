@@ -9,9 +9,10 @@ internal sealed class RainStory {
     public int Mask {get;private set;}
     public int Count {get;private set;}
     public int Ending {get;private set;}
+    public RainWindows Windows {get;}
     public bool Clear=>Mask==All;
-    // Keep the old sea / ending snapshot intact. A finished sea in a legacy
-    // non-linear save also restores its shore, even beyond today's frontier.
+    // Keep the old sea / ending snapshot intact. Only the two pivotal
+    // encounters open the spring. Seven independent stories remain optional.
     public const int Sites=9,FullShore=(1<<Sites)-1;
     // Keep the first light and the optional return separate from the original
     // seven-bit save. A player upgrading mid-story never inherits a choice.
@@ -48,16 +49,23 @@ internal sealed class RainStory {
     readonly int[] shore=new int[7];
     public int Frontier=>Next(0);
     public bool Open(int i)=>Free(i) || (i>=0 && i==Frontier);
-    public int Shore(int i)=>Free(i)?FullShore:shore[i];
+    public int Shore(int i)=>i>=0 && i<7?shore[i]:0;
     public bool Restored(int i,int id)=>(Shore(i)&(1<<id))!=0;
-    public bool CanDive(int i)=>Open(i) && Shore(i)==FullShore;
+    public int MainSteps(int i)=>!Open(i)?0:(Restored(i,ShoreVisit.Heart(i))?1:0)+(Restored(i,BreezeTrial.Site(i))?1:0);
+    public bool CanDive(int i)=>MainSteps(i)==2;
+    public int NextMain(int i){
+        if(!Open(i))return -1;
+        int heart=ShoreVisit.Heart(i),play=BreezeTrial.Site(i);
+        if(!Restored(i,heart) && (heart<play || Restored(i,play)))return heart;
+        return Restored(i,play)?-1:play;
+    }
     public int Helped(int i){
         int count=0;
         for(int bits=Shore(i);bits>0;bits&=bits-1)count++;
         return count;
     }
     public bool Help(int i,int id,int light=0,Manner manner=Manner.Unknown){
-        if(i<0 || i!=Frontier || id<0 || id>=Sites || Restored(i,id))return false;
+        if(!Open(i) || id<0 || id>=Sites || Restored(i,id))return false;
         if(i==0 && id==0 && (light==1 || light==2))FirstLight=light;
         if(id==ShoreVisit.Heart(i)){
             if(i==TideMoment.Ship)Lamp=manner;
@@ -80,13 +88,22 @@ internal sealed class RainStory {
     bool sawInside,closing;
     TideMoment visit;
 
-    public RainStory(bool remember=false,int snapshot=0,int partialShore=0,int memory=0){
+    public RainStory(bool remember=false,int snapshot=0,int partialShore=0,int memory=0,int windows=0,int[] pastShores=null){
         this.remember=remember;
         int data=remember?PlayerPrefs.GetInt(Key,0):snapshot;
-        if(data<0 || data>383)return;
+        if(data<0 || data>383){Windows=new RainWindows(this,false,0);return;}
         Mask=data&All;
+        Windows=new RainWindows(this,remember,windows);
         Ending=Clear?data>>7:0;
-        for(int i=0;i<7;i++)if(Free(i))Count++;
+        for(int i=0;i<7;i++)if(Free(i)){
+            Count++;
+            // Old free-order saves have no record of the individual sites.
+            // A new save keeps the seven optional visits open after diving.
+            int savedShore=remember?PlayerPrefs.GetInt(ShoreKey+i,FullShore):
+                pastShores!=null && i<pastShores.Length?pastShores[i]:FullShore;
+            shore[i]=savedShore;
+            if(savedShore<0 || savedShore>FullShore || MainSteps(i)<2)shore[i]=FullShore;
+        }
         int first=Frontier;
         if(first>=0){
             int bits=remember?PlayerPrefs.GetInt(ShoreKey+first,0):partialShore;

@@ -22,6 +22,15 @@ public sealed class IslandMirror : IDisposable {
     readonly Sample[] history=new Sample[128];
     int first,count;
     float now;
+    bool insert;
+    // A close insert can be inside either avatar. Keep both still visible
+    // to the partner and to the simulation, only change this camera.
+    public void Insert(bool close){
+        if(close==insert)return;
+        insert=close;
+        int player=1<<PlayerLayer;
+        viewer.cullingMask=(viewer.cullingMask&~player)|(close?0:originalMask&player);
+    }
     static void Assign(Transform parent,int layer){
         parent.gameObject.layer=layer;
         for(int i=0;i<parent.childCount;i++)Assign(parent.GetChild(i),layer);

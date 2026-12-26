@@ -255,7 +255,7 @@ public sealed partial class IslandGame {
         string theme=AtBellStage?"雨钟":aloft?(haven>=0?CloudHavens.Themes[haven]:"自由"):deep.Active?DeepSea.Themes[deep.Isle]:current>=0?IslandWoods.Themes[current]:"无垠";
         string stat=deep.Active?"水深 "+Mathf.RoundToInt(DeepSea.Depth(p))+" m":
             aloft?"海拔 "+Mathf.RoundToInt(p.y)+" m":
-            !rain.Healed?"雨声 "+rain.Count+"/7  ·  相遇 "+(current>=0?rain.Helped(current)+"/9":TotalShoreEncounters()+"/63"):
+            !rain.Healed?"雨声 "+rain.Count+"/7"+(current>=0?"  ·  主线 "+rain.MainSteps(current)+"/2":""):
             "光种 "+Count()+" / 18";
 
         // Single unified Wind Crest card instead of four stacked blocks.

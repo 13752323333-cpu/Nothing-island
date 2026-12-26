@@ -117,6 +117,55 @@ internal static class RainChecks {
         for(int j=1;j<5;j++)Require(RainLines.Keepsake(old,j)==null,"no invented history");
         Debug.Log("Rain key passed: two replies, interruption, 16 paths and legacy journal.");
     }
+    static void CheckWindows(){
+        var rows=new System.Collections.Generic.HashSet<string>();
+        var p=RainRitual.Start(CloudFlight.Arrival);
+        foreach(bool outside in new[]{false,true}){
+            var story=new RainStory(false,127,0,2);
+            for(int id=0;id<7;id++){
+                var r=new RainRitual(story);
+                int before=story.Windows.Snapshot;
+                Require(!r.OpenWindow(-1) && !r.OpenWindow(7) && r.OpenWindow(id),"window access");
+                Require(!r.Visit(id) && !r.Enter(true,false,true) && !r.OpenWindow(id),"one dialogue only");
+                r.Tick(.1f,p,true,false);r.Tick(11,p,true,true);
+                Require(r.WindowStart && r.Speaker=="风" && !r.Toll,"unhurried choice");
+                r.Tick(.6f,p,!outside,outside);
+                Require(r.Outside==outside && r.Toll && !r.WindowChoice && rows.Add(r.Words),"distinct witness");
+                r.Tick(.34f,p,true,false);r.Cancel();
+                Require(!r.Talking && before==story.Windows.Snapshot,"leave before the reply");
+                Require(r.OpenWindow(id),"resume");
+                r.Tick(.55f,p,!outside,outside);r.Tick(.86f,p,true,false);
+                Require(r.WindowChoice && r.Speaker=="风" && rows.Add(r.Words),"distinct reply");
+                Require(story.Windows.Heard(id,outside) && !story.Windows.Heard(id,!outside),"only heard side saved");
+                r.Tick(.51f,p,false,true);
+                Require(r.Outside!=outside && r.TurnFromOutside==outside && r.Toll,"turn the paper");
+                r.Tick(.85f,p,true,false);r.Tick(.61f,p,true,false);
+                Require(!r.Talking && story.Snapshot==127 && story.Memory==2,"free to leave");
+                story=new RainStory(false,story.Snapshot,0,story.Memory,story.Windows.Snapshot);
+                Require(story.Windows.Last==id+(outside?0:7) && story.Windows.Heard(id,true) &&
+                    story.Windows.Heard(id,false),"both sides and last witness");
+            }
+            var bell=new RainRitual(story);
+            Require(bell.Enter(true,false,true),"window to bell");
+            for(int i=0;i<2;i++)bell.Tick(.5f,p,true,false);
+            Require(bell.WindowAtBell && bell.Words==story.Windows.AtBell(),"remember at the bell");
+            bell.Tick(.5f,p,true,false);bell.Tick(.5f,p,true,false);
+            Require(bell.Raising,"resume lift");
+            var home=new RainStory(false,127|((outside?1:2)<<7),0,2,story.Windows.Snapshot);
+            var coda=new RainRitual(home);
+            Require(coda.Enter(true,true,false),"coda with paper");
+            coda.Tick(.5f,p,true,false);coda.Tick(.5f,p,true,false);coda.Tick(2,p,false,false);
+            for(int i=0;i<3;i++)coda.Tick(.5f,p,true,false);
+            Require(coda.Words==RainWindows.At(6).home && !home.HomeAnswered,"window payoff");
+            coda.Tick(.5f,p,true,false);coda.Tick(.5f,p,true,false);
+            Require(home.HomeAnswered && !coda.Talking,"no extra gate after coda");
+        }
+        var fresh=new RainStory(false,0,0,0,32767);
+        Require(!new RainRitual(fresh).OpenWindow(0) && fresh.Windows.Snapshot==0,"locked spring");
+        Require(new RainStory(false,127,0,0,-1).Windows.Last<0,"invalid window save");
+        Require(new RainStory(false,127).Windows.Last<0,"legacy window save");
+        Debug.Log("Rain windows passed: seven two-sided stories, reversal, interruption, reload and two codas.");
+    }
     static void CheckAfterRain(){
         var one=new RainRitual(new RainStory(false,1));
         Require(!one.Replay() && !one.Visit(1) && one.Visit(0),"no previews on locked shores");
@@ -276,7 +325,8 @@ internal static class RainChecks {
             for(int j=8;j>=0;j--){
                 Require(path.Help(i,j) && !path.Help(i,j),"one cure per site");
                 path=new RainStory(false,path.Snapshot,path.Shore(i));
-                Require(path.Helped(i)==9-j && path.CanDive(i)==(j==0),"shore reload");
+                Require(path.Helped(i)==9-j && path.CanDive(i)==
+                    (j<=Mathf.Min(ShoreVisit.Heart(i),BreezeTrial.Site(i))),"shore reload");
             }
             path=TryOne(path,i);
         }
@@ -289,14 +339,28 @@ internal static class RainChecks {
                 Require(legacy.CanDive(i)==complete,"legacy sea");
             }
         }
-        ShoreVisit.Check();CheckFlight();CheckVoices();CheckKey();CheckShadows();CheckAfterRain();
+        ShoreVisit.Check();BreezeChecks.Run();CheckFlight();CheckVoices();CheckKey();CheckShadows();CheckAfterRain();CheckWindows();
         Require(!new RainStory(false,-1).Clear && !new RainStory(false,128).Healed,"invalid snapshot");
         foreach(bool together in new[]{false,true}){
             var story=new RainStory(false,127);
             var act=new RainRitual(story);
             var letter=new FengLetter();
             Require(!act.Enter(false,false,true) && act.Enter(false,true,false),"door before bell");
-            for(int i=0;i<RainLines.Letter.Length;i++)act.Tick(.6f,Vector3.zero,true,false);
+            for(int i=0;i<4;i++)act.Tick(.6f,Vector3.zero,true,false);
+            Require(act.LetterKnocks && act.Toll && !act.Inscribed,"two missing letters");
+            act.Tick(.41f,Vector3.zero,true,false);
+            Require(!act.Toll && act.LetterKnocks,"hold for the second sound");
+            act.Tick(.5f,Vector3.zero,true,false);
+            Require(act.Toll && act.LetterKnocks && !act.Inscribed,"knock before the answer");
+            act.Tick(.53f,Vector3.zero,true,false);
+            Require(act.Inscribed && act.Toll && act.InkAge==0,"ink starts on the answer");
+            act.Tick(.7f,Vector3.zero,true,false);
+            Require(act.InkAge<1 && act.Inscribed && !act.Toll,"time to read");
+            act.Tick(.6f,Vector3.zero,true,false);
+            Require(act.InkAge>2 && act.AtLetter,"handwriting stays until the player turns the page");
+            act.Tick(.6f,Vector3.zero,true,false);
+            Require(act.Bloom && !act.AtLetter && act.Threshold,"white bells");
+            act.Tick(.6f,Vector3.zero,true,false);
             Require(act.Delivered && !act.Talking,"letter");
             letter.FinishAtThreshold();
             Require(letter.CanName && !letter.Named && letter.Count==0,"name remains a choice");

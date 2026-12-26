@@ -319,7 +319,7 @@ internal sealed class ShoreKin : System.IDisposable {
     }
     public int Nearest(RainStory story,Vector3 feet,float radius){
         int best=-1;
-        if(Island<0 || Island!=story.Frontier)return best;
+        if(!story.Open(Island))return best;
         float limit=radius*radius;
         for(int i=0;i<9;i++){
             float d=(Sites[i]-feet).sqrMagnitude;
@@ -333,7 +333,7 @@ internal sealed class ShoreKin : System.IDisposable {
         ink.SetColor("_Tint",C(RainBell.Pigment(Island)));
         ink.SetFloat("_WindTime",t);
         for(int i=0;i<9;i++){
-            float f=story.Restored(Island,i)?1:i==visit.Site?visit.Progress*.66f:0;
+            float f=story.Restored(Island,i)?1:story.Free(Island)?.72f:i==visit.Site?visit.Progress*.66f:0;
             bloom[i]=MoveTowards(bloom[i],f,dt*1.37f);
             props.SetFloat("_Ease",bloom[i]);
             skins[i].SetPropertyBlock(props);
@@ -343,7 +343,7 @@ internal sealed class ShoreKin : System.IDisposable {
                     models[i].rotation=Quaternion.Slerp(models[i].rotation,Quaternion.LookRotation(dir),dt*3);
                 float h=i==3?.68f+.22f*Sin(t*3):.036f*(1+Sin(t*3.1f+i));
                 Vector3 step=Vector3.zero;
-                if(story.Free(Island)){
+                if(story.Free(Island) && story.Restored(Island,i)){
                     float u=Repeat(t*.18f+Island*.12f+i*.14f,1);
                     if(i==0){
                         float hop=Clamp01((u-.23f)*6);
@@ -364,14 +364,14 @@ internal sealed class ShoreKin : System.IDisposable {
         }
     }
     public void Dispose(){
-        foreach(var o in models){
-            Object.Destroy(o.GetComponent<MeshFilter>().sharedMesh);
-            Object.Destroy(o.gameObject);
-        }
-        foreach(var tr in returned)if(tr){
-            Object.Destroy(tr.GetComponent<MeshFilter>().sharedMesh);
+        // Inactive shore objects may already be gone during scene teardown.
+        void Release(Transform tr){
+            if(!tr)return;
+            if(tr.TryGetComponent<MeshFilter>(out var mesh))Object.Destroy(mesh.sharedMesh);
             Object.Destroy(tr.gameObject);
         }
+        foreach(var tr in models)Release(tr);
+        foreach(var tr in returned)Release(tr);
         Object.Destroy(ink);
     }
 }

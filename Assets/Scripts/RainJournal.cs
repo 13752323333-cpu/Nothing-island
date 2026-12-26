@@ -15,7 +15,7 @@ public sealed partial class IslandGame {
     }
     void SelectJournalIsland(int i){
         if(!rain.Open(i)){Say("墨雨未散   ·   先去"+NameOf(rain.Frontier));PlayUiTone(.10f,.82f);return;}
-        traceReturn=false;
+        traceReturn=false;optional=-1;
         pinned=pinned==i?-1:i;
         compass=true;
         PlayUiTone(.12f,1.22f);
@@ -32,7 +32,8 @@ public sealed partial class IslandGame {
         for(int n=1;n<=9;n++){
             int candidate=(landTarget+sign*n+18)%9;
             if(rain.Restored(current,candidate))continue;
-            pinned=-1;compass=true;landTarget=candidate;
+            if(candidate!=ShoreVisit.Heart(current) && candidate!=BreezeTrial.Site(current))continue;
+            pinned=optional=-1;compass=true;landTarget=candidate;
             PlayUiTone(.11f,1.18f);
             break;
         }
@@ -69,7 +70,7 @@ public sealed partial class IslandGame {
     }
     void DrawRitual(float w,float h){
         if(ritual.Performing){DrawSkyfall(w,h);return;}
-        bool isChoice=ritual.AtKeyChoice || ritual.Stage==RainRitual.Act.Choice;
+        bool isChoice=ritual.AtKeyChoice || ritual.Stage==RainRitual.Act.Choice || ritual.WindowChoice;
         float boxH=isChoice?206:182;
         var r=new Rect(w*.5f-392,h-boxH-26,784,boxH);
         Card(r,.92f,18,isChoice?UiBorderGold:UiBorderSoft,UiMistDeep);
@@ -84,6 +85,11 @@ public sealed partial class IslandGame {
         Pill(spRect,.82f,isFeng?new Color(.24f,.21f,.12f,.82f):new Color(.09f,.27f,.33f,.82f),
             WithAlpha(spColor,.52f));
         DrawStyledText(spRect,speaker,text,15,spColor,1);
+        if(ritual.AtWindow){
+            var span=new Rect(spRect.xMax+14,spRect.y,r.width-spW-68,28);
+            int id=ritual.VisitIsland;
+            DrawStyledText(span,DeepSea.Names[id]+"  ·  "+RainWindows.At(id).title+"     B  离开",textLeft,14,UiMuted,1);
+        }
 
         // Prose dialogue body (left-aligned for effortless reading)
         DrawStyledText(new Rect(r.x+28,r.y+52,r.width-56,74),ritual.Words,prose,20,isSelf?UiCeladon:UiIvory,1);
@@ -92,8 +98,8 @@ public sealed partial class IslandGame {
         if(isChoice){
             // Side-by-side interactive choice cards prevent accidental E mashing.
             float ready=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.12f,.42f,ritual.PageAge));
-            string optE=ritual.AtKeyChoice?"轻轻摇一下铃":"把铃交给风";
-            string optF=ritual.AtKeyChoice?"摊开手，等风回应":"陪他一起回答";
+            string optE=ritual.AtWindow?(ritual.WindowStart?"听窗里":"收起小窗"):ritual.AtKeyChoice?"轻轻摇一下铃":"把铃交给风";
+            string optF=ritual.AtWindow?(ritual.WindowStart?"听窗外":ritual.Outside?"再听窗里":"再听窗外"):ritual.AtKeyChoice?"摊开手，等风回应":"陪他一起回答";
             float cw=(r.width-72)*.5f;
             float cy=r.yMax-60;
             var leftCard=new Rect(r.x+28,cy,cw,46);
@@ -108,7 +114,7 @@ public sealed partial class IslandGame {
             float rw=MeasureKeycap("F",optF);
             Keycap(leftCard.x+(cw-lw)*.5f,leftCard.y+10,"E",optE,ready,true,26);
             Keycap(rightCard.x+(cw-rw)*.5f,rightCard.y+10,"F",optF,ready,false,26);
-            if(ready>=.9f){
+            if(ritual.PageAge>=ritual.ReadDelay){
                 if(GUI.Button(leftCard,GUIContent.none,GUIStyle.none)){uiClickE=true;PlayUiTone(.14f,1.22f);}
                 if(GUI.Button(rightCard,GUIContent.none,GUIStyle.none)){uiClickF=true;PlayUiTone(.14f,1.08f);}
             }
@@ -119,12 +125,14 @@ public sealed partial class IslandGame {
             string act=prompt.Substring(1).Trim();
             float pw=MeasureKeycap("E",act)+28;
             var btn=new Rect(r.xMax-pw-28,r.yMax-44,pw,34);
-            bool hover=btn.Contains(Event.current.mousePosition);
-            Pill(btn,.82f,hover?new Color(.20f,.44f,.46f,.9f):UiMistCard,hover?UiBorderGold:UiBorderSoft);
+            bool ready=ritual.PageAge>=ritual.ReadDelay;
+            bool hover=ready && btn.Contains(Event.current.mousePosition);
+            float strength=ready?1:.42f;
+            Pill(btn,.82f*strength,hover?new Color(.20f,.44f,.46f,.9f):UiMistCard,hover?UiBorderGold:UiBorderSoft);
             float contentW=MeasureKeycap("E",act);
-            Keycap(btn.x+(pw-contentW)*.5f,btn.y+4,"E",act,1,hover,26);
-            if(GUI.Button(btn,GUIContent.none,GUIStyle.none)){uiClickE=true;PlayUiTone(.12f,1.18f);}
-            DrawStyledText(new Rect(r.x+28,r.yMax-44,r.width-pw-72,34),"按 E 或点击继续",textLeft,13,UiMuted,.75f);
+            Keycap(btn.x+(pw-contentW)*.5f,btn.y+4,"E",act,strength,hover,26);
+            if(ready && GUI.Button(btn,GUIContent.none,GUIStyle.none)){uiClickE=true;PlayUiTone(.12f,1.18f);}
+            if(ready)DrawStyledText(new Rect(r.x+28,r.yMax-44,r.width-pw-72,34),"按 E 或点击继续",textLeft,13,UiMuted,.75f);
         }else{
             DrawStyledText(new Rect(r.x+28,r.yMax-44,r.width-56,34),prompt,text,16,UiCeladon,.9f);
         }
@@ -197,7 +205,7 @@ public sealed partial class IslandGame {
             DrawStyledText(new Rect(row.x+32,row.y,20,42),(i+1).ToString(),text,13,UiMuted,.78f*a);
             DrawStyledText(new Rect(row.x+54,row.y,86,42),NameOf(i),textLeft,16,open?UiIvory:UiMuted,(open?1:.62f)*a);
             DrawStyledText(new Rect(row.x+140,row.y,68,42),DeepSea.Themes[i],textLeft,14,UiCeladon,(open?.9f:.45f)*a);
-            string status=free?"已归还":open?rain.Helped(i)+" / 9":"封岸";
+            string status=free?"已归还":open?"主线 "+rain.MainSteps(i)+" / 2":"封岸";
             var badge=new Rect(row.xMax-72,row.y+9,64,24);
             Pill(badge,.72f*a,free?new Color(.34f,.27f,.12f,.82f):open?new Color(.09f,.28f,.33f,.76f):new Color(.06f,.13f,.18f,.62f),
                 free?new Color(1,.84f,.50f,.55f):UiBorderSoft);
@@ -233,10 +241,12 @@ public sealed partial class IslandGame {
             bool canCycleShore=!rain.CanDive(id) && current==id && landTarget>=0;
             if(!rain.CanDive(id)){
                 if(canCycleShore)
-                    clue="岸上相遇："+ShoreVoice.Name(landTarget)+"\n"+
-                        (landTarget==ShoreVisit.Heart(id)?"这里藏着一段很深的记忆。":"靠近它，听听风怎么说。");
-                else clue="岸上相遇  "+rain.Helped(id)+" / 9   ·   生灵、草木与旧物";
+                    clue="主线  "+rain.MainSteps(id)+" / 2 · "+ShoreVoice.Name(landTarget)+"\n"+
+                        (landTarget==ShoreVisit.Heart(id)?"这里藏着一段很深的记忆。":"按 E 开始「"+BreezeTrial.Name(id)+"」");
+                else clue="主线  "+rain.MainSteps(id)+" / 2    ·    "+BreezeTrial.Name(id)+"\n"+
+                    "听完关键故事，完成玩法即可下潜。";
             }else if(id==0 && !rain.Free(id) && rain.FirstLight>0)clue=RainLines.First(rain.FirstLight);
+            else if(rain.Free(id))clue+="\n"+RainWindows.At(id).title+" · "+rain.Windows.Label(id);
 
             DrawStyledText(new Rect(rx+20,150,rw-(canCycleShore?92:40),56),clue,prose,14,UiMuted,.96f*a);
             if(canCycleShore){
@@ -280,7 +290,7 @@ public sealed partial class IslandGame {
         bx+=158;
         if(OnHealedShore && !ritual.Talking){
             if(ActionButton(new Rect(bx,bar.y+7,148,32),traceReturn?"K  取消雨后回访":"K  开启雨后回访",false,traceReturn,a,14)){
-                traceReturn=!traceReturn;if(traceReturn){compass=true;pinned=-1;}
+                traceReturn=!traceReturn;if(traceReturn){compass=true;pinned=optional=-1;}
             }
             bx+=158;
         }
@@ -296,6 +306,15 @@ public sealed partial class IslandGame {
                 journalOpen=false;uiWantCross=true;
             }
             bx+=182;
+        }
+        if(CanReplayTrial){
+            if(ActionButton(new Rect(bx,bar.y+7,152,32),"X  重玩"+BreezeTrial.Name(current),false,false,a,14))StartTrial(current,true);
+            bx+=162;
+        }
+        if(CanGuideSide){
+            string label=GuidedSide?"L  换一处支线":"L  支线 "+(rain.Helped(current)-rain.MainSteps(current))+" / 7";
+            if(ActionButton(new Rect(bx,bar.y+7,128,32),label,false,GuidedSide,a,14))GuideSide();
+            bx+=138;
         }
         if(ActionButton(new Rect(bx,bar.y+7,118,32),"R  回岛起点",false,false,a,14)){
             journalOpen=false;uiWantReturn=true;

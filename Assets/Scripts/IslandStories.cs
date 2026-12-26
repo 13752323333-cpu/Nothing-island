@@ -7,7 +7,8 @@ internal sealed class IslandStories {
     readonly Material mat;
     public readonly TrailShelters shelters;
     internal Vector3 TeaTable {get;private set;}
-    readonly Transform bell,clapper,doorLatch;
+    readonly Transform bell,clapper;
+    internal readonly RainThreshold threshold;
     readonly Light lamplight;
     readonly AudioSource knock,chime;
     internal AudioClip DoorKnock=>knock.clip;
@@ -37,8 +38,9 @@ internal sealed class IslandStories {
         spots[3]=Ground(3,.47f,-10.42f);
         spots[4]=Ground(4,0,-9.78f);
         spots[5]=m.pools.all.Find(l=>l.isle==5&&l.mirror).At(0,0);
-        doorLatch=OldDoor(spots[0]);
-        knock=Sound(doorLatch,false);
+        OldDoor(spots[0]);
+        threshold=new RainThreshold(spots[0]);
+        knock=Sound(threshold.handle,false);
         var birch=IslandWoods.Tree(1,1,false);
         birch.Place("A closing eye",mat,spots[1]);
         var banyan=IslandWoods.Tree(2,0,false);
@@ -51,7 +53,7 @@ internal sealed class IslandStories {
         world.trees.BakeContact(world.chart,spots);
         shelters=new TrailShelters(m);
     }
-    Transform OldDoor(Vector3 at){
+    void OldDoor(Vector3 at){
         var mesh=new ForestMesh(48);var timber=C(0x725642);var iron=C(0x443f38);
         for(int i=0;i<9;i++){
             var off=P((i-4)*.157f,1.18f,0);
@@ -69,13 +71,6 @@ internal sealed class IslandStories {
         doorPanel=door.GetComponent<MeshRenderer>();
         doorLight.SetFloat("_Door",1);
         doorPanel.SetPropertyBlock(doorLight);
-        var latch=new ForestMesh(2);
-        latch.Tube(Vector3.zero,Vector3.back*.137f,.085f,.065f,C(0xa2854b),12,2,false);
-        for(int i=0;i<14;i++){
-            Vector3 Circle(int k)=>P(Mathf.Sin(k*Mathf.PI/7)*.104f,Mathf.Cos(k*Mathf.PI/7)*.104f-.1f,-.127f);
-            latch.Tube(Circle(i),Circle(i+1),.018f,.018f,C(0xb9995b),6,2,false);
-        }
-        return latch.Place("Knocker",mat,at+P(.49f,1.11f,-.05f),false);
     }
     // One non-colliding sprig at the threshold. The bells hang from the
     // arch in decreasing sizes, with six curved tips around each opening.
@@ -237,27 +232,33 @@ internal sealed class IslandStories {
         var clip=AudioClip.Create(bronze?"Bronze":"Knock",samples.Length,1,rate,false);
         clip.SetData(samples,0);source.clip=clip;source.volume=bronze?.31f:.55f;return source;
     }
-    public void Step(int isle,Vector3 p,float t,float dt,bool delivered=false){
-        if(isle>=0 && dt>0 && Input.GetKeyDown(KeyCode.E))shelters.Call(isle,p,t);
+    public void Step(int isle,Vector3 p,float t,float dt,bool delivered=false,RainRitual act=null,int mask=0){
+        bool scripted=act!=null && act.Talking;
+        if(!scripted && isle>=0 && dt>0 && Input.GetKeyDown(KeyCode.E))shelters.Call(isle,p,t);
         shelters.Step(isle,p,t,dt);
         if(isle!=last){untilKnock=.82f;untilBell=1.74f;hits=0;last=isle;}
         if(isle==0){
             knock.volume=.55f*(1-.79f*Shader.GetGlobalFloat("_GroveCalm"));
             float d=Vector3.Distance(p,spots[0]);
-            if(delivered && warmth<1){
+            if((delivered || act!=null && act.Bloom) && warmth<1){
                 if(!lilies)lilies=LilyOfTheValley();
-                warmth=Mathf.MoveTowards(warmth,1,dt*.52f);
+                warmth=Mathf.MoveTowards(warmth,1,dt*(delivered?.52f:1.24f));
                 lilies.localScale=Vector3.one*Mathf.SmoothStep(.01f,1,warmth);
-                doorLight.SetFloat("_Door",1+Mathf.SmoothStep(0,1,warmth)*1.48f);
-                doorPanel.SetPropertyBlock(doorLight);
             }
             if(lilies)lilies.localRotation=Quaternion.Euler(0,0,2.6f*Mathf.Sin(t*1.7f));
-            if(!delivered && d<20 && (untilKnock-=dt)<=0){
+            knockAge+=dt;
+            if(scripted){
+                if(dt>0 && act.Toll && (act.LetterKnocks || act.Homecoming || act.Inscribed))knockAge=0;
+            }else if(!delivered && d<20 && (untilKnock-=dt)<=0){
                 knock.Play();knockAge=0;hits++;
                 untilKnock=hits%2==0?11.28f:.34f;
             }
-            knockAge+=dt;
-            doorLatch.localRotation=Quaternion.Euler(31*Mathf.Exp(-12*knockAge)*Mathf.Sin(31*knockAge),0,0);
+            if(d<24 || scripted){
+                threshold.Step(t,knockAge,mask,act);
+                doorLight.SetFloat("_Door",1+Mathf.SmoothStep(0,1,warmth)*1.48f+
+                    1.47f*Mathf.Exp(-3.7f*knockAge));
+                doorPanel.SetPropertyBlock(doorLight);
+            }
         }
         if(isle==2){
             if((p-spots[2]).sqrMagnitude<324 && (untilBell-=dt)<=0){

@@ -31,6 +31,8 @@ internal static class RainFinale {
     // The same attenuation covers both cuts. No white flash.
     public static float Blink(float t)=>Max(1-Ease(Abs(t-Wide),0,.49f),1-Ease(Abs(t-Return),0,.58f));
     public static Vector4 Weather(RainRitual act){
+        if(act.Stage==RainRitual.Act.Confess)
+            return new Vector4(.43f*Ease(act.SceneAge,0,2.1f),0,0,0);
         if(!act.Performing)return new Vector4(.52f*Hush(act),0,0,0);
         float t=act.PageAge;
         return new Vector4((.52f+.48f*Ease(t,0,1.38f))*(1-Ease(t,7,14.6f)),
@@ -58,6 +60,47 @@ internal static class RainFinale {
         return pose;
     }
     public static float Turn(float t)=>115*(Ease(t,12.27f,14.94f)-Ease(t,19.03f,22.42f));
+    // Keep the lower third clear for subtitles. The camera alone leaves the
+    // close boom, never the character, and only while input is in dialogue.
+    public static void Compose(RainRitual act,Vector3 p,float aspect,ref Vector3 eye,ref Vector3 focus,ref float lens){
+        var tower=RainRitual.Bell(p);
+        var up=Vector3.up;
+        if(act.Stage==RainRitual.Act.Confess){
+            float a=Ease(act.SceneAge,0,1.94f);
+            float close=Ease(act.CloseAge,0,2.48f);
+            float orbit=Ease(act.SceneAge,0,10);
+            var wide=tower+new Vector3(-17-orbit*4,.3f+orbit*4,-26+orbit*2);
+            var target=tower+new Vector3(-1.95f,2.66f,-3.8f);
+            var knot=RainRitual.Start(p);
+            var shoulder=Vector3.Lerp(p,knot,.42f)+new Vector3(-5.3f,1.07f,-4.8f);
+            var hand=Vector3.Lerp(p,knot,.5f)+up*.48f;
+            float portrait=Max(1,1.4f/Max(aspect,.65f));
+            var look=Vector3.Lerp(target,hand,close);
+            var from=Vector3.Lerp(wide,shoulder,close);
+            eye=Vector3.Lerp(eye,look+(from-look)*portrait,a);
+            focus=Vector3.Lerp(focus,look,a);
+            lens=Lerp(lens,Lerp(56,43,close),a);
+            return;
+        }
+        bool live=act.Performing && !act.Encore && act.PageAge<1.29f;
+        if(act.Stage==RainRitual.Act.Listen || act.Stage==RainRitual.Act.Choice || live){
+            // Sweep past the side of the loop between the knocks, then
+            // let the second one land on the traveller's expression.
+            float k=live?1:.83f*Ease(act.SceneAge,0,1.02f)+.17f*Ease(act.SceneAge,.78f,2.03f);
+            var forward=Vector3.ProjectOnPlane(tower-p,up).normalized;
+            var right=Vector3.Cross(up,forward);
+            // Orbit instead of interpolating straight through the actor.
+            float theta=k*2.68f;
+            var offset=Sin(theta)*right-Cos(theta)*forward;
+            var to=p+up*.96f+right*.13f;
+            var start=focus;
+            focus=Vector3.Lerp(start,to,k);
+            eye=focus+offset*Lerp(FlightRules.Close*Cos(17*Deg2Rad),3.25f,k)
+                +up*Lerp(FlightRules.Close*Sin(17*Deg2Rad),.56f,k);
+            lens=Lerp(62,40,k);
+        }
+        if(act.Performing)Frame(act.PageAge,p,aspect,ref eye,ref focus,ref lens);
+    }
     public static void Frame(float t,Vector3 p,float aspect,ref Vector3 eye,ref Vector3 focus,ref float fov){
         float blend=Ease(t,0,1.29f)-Ease(t,19.85f,Duration);
         var tower=RainRitual.Bell(p);
@@ -65,9 +108,9 @@ internal static class RainFinale {
         float lens;
         if(t<Wide){
             float k=Ease(t,1.25f,5.85f);
-            target=Vector3.Lerp(p+Vector3.up*1.2f,tower+Vector3.up*5.3f,k);
-            position=tower+new Vector3(-5-10*k,12-8*k,-15-21*k);
-            lens=48+8*k;
+            target=Vector3.Lerp((p+tower)*.5f+Vector3.up*3.25f,tower+Vector3.up*5.55f,k);
+            position=tower+new Vector3(12+6*k,9-6*k,-16-12*k);
+            lens=53-6*k;
         }else if(t<Return){
             float k=InverseLerp(Wide,Return,t);
             position=Vector3.Lerp(new Vector3(-77,650,-260),new Vector3(-128,598,-296),k);

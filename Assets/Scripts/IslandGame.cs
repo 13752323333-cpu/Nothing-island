@@ -115,8 +115,9 @@ public sealed partial class IslandGame : MonoBehaviour {
     void Ring(){bell.PlayOneShot(chime,.46f);pulseTime=Time.time;}
     void Say(string s){toast=s;toastStart=Time.time;toastEnd=Time.time+3.2f;}
     void Return(int i){
+        StopTrial();
         if(!rain.Open(i))i=rain.Frontier;
-        transfer=-1;visitShore.Reset();pinned=-1;traceReturn=false;ritual.Cancel();duel.Stop();
+        transfer=-1;visitShore.Reset();pinned=optional=-1;traceReturn=false;ritual.Cancel();duel.Stop();
         deep.Close();passage.Clear();
         ride.End();haven=-1;flight.Reset();aloft=false;
         home=current=i;
@@ -232,7 +233,9 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
     void Travel(float dt){
         if(transfer>=0){CrossInput(dt);return;}
-        if(duel.Active){
+        if(trial!=null){
+            if(PlayTrial(dt))return;
+        }else if(duel.Active){
             if(PlayClash(dt))return;
         }else{
             if(uiWantReturn){uiWantReturn=false;Return(aloft && HomePending?0:home);return;}
@@ -242,7 +245,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             if(Input.GetKeyDown(KeyCode.R)){Return(aloft && HomePending?0:home);return;}
             if((Input.GetKeyDown(KeyCode.C) || wantC) && !aloft){EnterSky();return;}
         }
-        if(!duel.Active && Input.GetKeyDown(KeyCode.E)){
+        if(trial==null && !duel.Active && Input.GetKeyDown(KeyCode.E)){
             if(deep.Active && deep.TouchStory(p)){
                 if(deep.Isle==TideMoment.Shell || deep.Isle==TideMoment.Ship ||
                    deep.Isle==TideMoment.Pearl || deep.Isle==TideMoment.Whale){Ring();unchecked{calls++;}}
@@ -270,7 +273,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             }
             else if(resident==0&&!aloft)forestLife.Listen(p,view.transform.forward);
         }
-        if(!duel.Active && Input.GetKeyDown(KeyCode.F)&&grounded&&!swimming)rest=!rest;
+        if(trial==null && !duel.Active && Input.GetKeyDown(KeyCode.F)&&grounded&&!swimming)rest=!rest;
         if(Input.GetMouseButton(1)||Input.GetMouseButton(0)){
             yaw+=Input.GetAxisRaw("Mouse X")*3.1f*mouseSensitivity;
             pitch-=Input.GetAxisRaw("Mouse Y")*2.2f*mouseSensitivity*(invertY?-1:1);
@@ -283,7 +286,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(deep.Active){Explore(x,z,rise,sink,dt);return;}
         Vector3 move=Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(new Vector3(x,0,z),1);
         if(AtBellStage){MoveAtBell(move,dt,rise,sink);return;}
-        bool mount=FlightRules.Free(rain) && !duel.Active && Input.GetKeyDown(KeyCode.G);
+        bool mount=trial==null && FlightRules.Free(rain) && !duel.Active && Input.GetKeyDown(KeyCode.G);
         if(ride.Active && (mount||Input.GetKeyDown(KeyCode.Space)||Input.GetKeyDown(KeyCode.LeftShift)||Input.GetKeyDown(KeyCode.RightShift))){
             ReleaseRay();Say("已离开云鳐    ·    自由飞行");
         }else if(aloft && mount){
@@ -309,7 +312,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(move.sqrMagnitude>.01f)face=Mathf.LerpAngle(face,Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*12))%360;
         var prior=p;
         motor.pilot=move;
-        p=motor.Move(velocity,dt,rise,sink,ref grounded,ref up,FlightRules.Ceiling(rain,floor));
+        p=motor.Move(velocity,dt,rise,sink,ref grounded,ref up,trial!=null?floor+9:FlightRules.Ceiling(rain,floor));
         RespectCoast(prior);
         if(FlightRules.Free(rain) && flight.Cross(prior,p,dt)){Ring();Say("风弦共鸣    ·    顺风加速");}
         var folded=CloudFlight.Fold(p);
@@ -325,9 +328,9 @@ public sealed partial class IslandGame : MonoBehaviour {
         bool dipped=pool!=null && p.y<pool.level+.13f;
         bool sealedPool=pool!=null && !pool.shallow && !rain.CanDive(pool.isle);
         if(dipped && !swimming && !pool.shallow)
-            Say(sealedPool?"潭口还缠着墨丝，跟着金光净化岸上的九处逆雨":reefs.Caption(p)+"    ·    按住 Shift 下潜");
+            Say(sealedPool?"沿金光完成两段岸上主线就能下潜":reefs.Caption(p)+"    ·    按住 Shift 下潜");
         swimming=dipped;
-        if(passage.Descend(pool,p,!duel.Active&&!sealedPool&&sink&&!rise,dt)){DiveThrough(pool);return;}
+        if(passage.Descend(pool,p,trial==null&&!duel.Active&&!sealedPool&&sink&&!rise,dt)){DiveThrough(pool);return;}
         if(swimming)rest=false;
         meadow.chart.Floor(p,out current);
         if(HiddenCove.Above(p))current=HiddenCove.Index;
@@ -381,11 +384,11 @@ public sealed partial class IslandGame : MonoBehaviour {
             else ToggleMenu();
         }
         if(!menu){
-            if(transfer<0 && !ritual.Performing && Input.GetKeyDown(KeyCode.Tab)){
+            if(trial==null && transfer<0 && !ritual.Performing && Input.GetKeyDown(KeyCode.Tab)){
                 journalOpen=!journalOpen;
                 PlayUiTone(.12f,journalOpen?1.2f:.96f);
             }
-            if(Input.GetKeyDown(KeyCode.H) && !journalOpen)hidden=!hidden;
+            if(trial==null && Input.GetKeyDown(KeyCode.H) && !journalOpen)hidden=!hidden;
             if(!takingPhoto&&Input.GetKeyDown(KeyCode.F8))StartCoroutine(Photo());
             Travel(dt);
         }else if(ride.Active)FollowRay(dt);
@@ -445,12 +448,22 @@ public sealed partial class IslandGame : MonoBehaviour {
         Vector3 eye=IslandContact.CameraPosition(focus,back,distance,dt,ref boom);
         if(lake!=null && !lake.shallow)
             eye=SpringTransit.SubmergedEye(focus,eye,lake.level-(deep.Active?.42f:0),depth);
-        if(ritual.Performing){
+        mirrors.Insert(ritual.AtWindow || ritual.Threshold || trial!=null && !trial.Flight);
+        if(ritual.Threshold){
             float lens=view.fieldOfView;
-            RainFinale.Frame(ritual.PageAge,p,view.aspect,ref eye,ref focus,ref lens);
+            RainThreshold.Frame(meadow.stories.spots[0],ritual,view.aspect,ref eye,ref focus,ref lens);
+            view.fieldOfView=lens;
+        }else if(ritual.AtWindow){
+            float lens=view.fieldOfView;
+            RainWindow.Frame(Spring(ritual.VisitIsland),p,ritual,view.aspect,ref eye,ref focus,ref lens);
+            view.fieldOfView=lens;
+        }else if(aloft && ritual.Talking){
+            float lens=view.fieldOfView;
+            RainFinale.Compose(ritual,p,view.aspect,ref eye,ref focus,ref lens);
             view.fieldOfView=lens;
         }
         view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(focus-eye));
+        trialStage?.Show(view);
         view.farClipPlane=deep.Active?325:1160;
         resident=current>=0 && current!=HiddenCove.Index && (grounded || p.y-meadow.chart.Floor(p,out _)<16)?current:-1;
         meadow.wake.Tick(clock,dt,p,paired,other);
@@ -466,7 +479,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         sea.SetRainSky(RainFinale.Weather(ritual));
         winds.Step(clock,p,face,travelSpeed,paired,other,otherFace,paired?room.Friend.speed:0);
         memories.Step(p,clock,!ride.Active && !menu && passage.Cover<.01f,view);
-        meadow.stories.Step(resident,p,clock,menu?0:dt,narrator.Delivered);
+        meadow.stories.Step(resident,p,clock,menu || journalOpen || trial!=null?0:dt,narrator.Delivered,ritual,rain.Mask);
         mirrors.Step(resident,p,face,travelSpeed,mode,clock,dt);
         int shore=current==HiddenCove.Index && p.y<HiddenCove.Floor(p)+16?current:resident;
         RainStep(dt,shore);
@@ -477,7 +490,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             moving=ride.Seated || travelSpeed>.45f || Mathf.Abs(up)>.7f,
             rest=rest,swimming=swimming,riding=ride.Seated,together=together,seeds=Count()
         };
-        narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),menu || journalOpen,passage.Cover>.05f,quiet,RainVoice);
+        narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),menu || journalOpen || trial!=null,passage.Cover>.05f,quiet,RainVoice);
         float hush=RainFinale.Hush(ritual);
         air.pitch=1+.32f*self.leafBrush;
         air.volume=((swimming?.064f:grounded?.116f:.32f)+.16f*self.leafBrush)*(1-.84f*forestLife.Calm)*narrator.Mix*(1-.99f*hush)*ambientVolume;
@@ -652,6 +665,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(passage.Cover>.001f && !covered)
             GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.035f,.19f,.245f,passage.Cover),0,0);
         if(!menu && transfer>=0){DrawCross(w,h);return;}
+        if(!menu && trial!=null){DrawTrial(w,h);return;}
         if(!menu && ritual.Talking){
             if(journalAnim>.01f)DrawJournal(w,h);else DrawRitual(w,h);
             return;
@@ -765,11 +779,13 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
 #endif
     void OnDestroy(){
+        StopTrial();
         if(panel)Destroy(panel);
         if(chime)Destroy(chime);
         meadow?.canopy.Dispose();
         if(air && air.clip)Destroy(air.clip);
         rainSound?.Dispose();shadows?.Dispose();kin?.Dispose();motes?.Dispose();rainBell?.Dispose();
+        meadow?.stories.threshold.Dispose();
         narrator?.Dispose();
         if(sea){sea.enabled=false;Destroy(sea);}
         shores.Release();memories?.Dispose();cove?.Dispose();deep.Dispose();reefs?.Dispose();winds?.Dispose();mirrors?.Dispose();forestLife?.Dispose();room.Dispose();

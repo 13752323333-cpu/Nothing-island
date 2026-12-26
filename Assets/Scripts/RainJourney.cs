@@ -44,6 +44,9 @@ public sealed partial class IslandGame {
         current==kin.Island && rain.Free(current) && transfer<0;
     bool NearReturn=>OnHealedShore && !Surfacing && !(AtOldDoor && (HomePending || !narrator.LetterComplete)) &&
         !CanAnswerDoor && !CanTakeName() && (kin.Heart-p).sqrMagnitude<20.25f;
+    bool NearWindow=>OnHealedShore && !rest && !AtOldDoor && !NearReturn && !CanCallWind &&
+        !CanAnswerDoor && !CanTakeName() && !ride.Active && !duel.Active && passage.Cover<.01f &&
+        (!Surfacing || flareAge>=2.4f) && (Spring(current)-p).sqrMagnitude<64;
     bool HomePending=>rain.Healed && !rain.HomeAnswered;
     bool AtOldDoor=>OnFirstShore && (p-meadow.stories.spots[0]).sqrMagnitude<64;
     bool ByRainBell=>aloft && !ride.Active && RainRitual.AtBell(p);
@@ -61,6 +64,7 @@ public sealed partial class IslandGame {
         return spot;
     }
     string Objective(){
+        if(GuidedSide)return "支线    ·    寻找"+ShoreVoice.Name(optional)+"    ·    Tab + L 换一处";
         if(traceReturn && OnHealedShore)return "雨后回访    ·    "+RainLines.ReturnTitles[current]+"    ·    Tab + K 取消";
         if(ritual.AtKey)return "落英海    ·    "+ritual.Prompt;
         if(ritual.Raising && !duel.Active)return "飞进红绳，按住空格向上提起绳结";
@@ -83,6 +87,7 @@ public sealed partial class IslandGame {
     bool Destination(out Vector3 q,out string name){
         q=default;name=null;
         if(ritual.AtKey || duel.Active || ritual.Performing)return false;
+        if(GuidedSide){q=kin.Sites[optional]+Vector3.up*1.16f;name=ShoreVoice.Name(optional);return true;}
         if(traceReturn && OnHealedShore){
             q=kin.Heart+Vector3.up;name=RainLines.ReturnTitles[current];return true;
         }
@@ -140,6 +145,8 @@ public sealed partial class IslandGame {
     // teleport the character, collect a souvenir, ring a bell, or advance the narrative.
     bool RainInput(float dt){
         if(journalOpen){
+            if(Input.GetKeyDown(KeyCode.X) && CanReplayTrial){StartTrial(current,true);return true;}
+            if(Input.GetKeyDown(KeyCode.L) && CanGuideSide){GuideSide();return true;}
             if(visitShore.Chapter<0)visitShore.Reset();
             if(Input.GetKeyDown(KeyCode.E)){
                 journalKeepsakes=!journalKeepsakes;
@@ -151,7 +158,7 @@ public sealed partial class IslandGame {
             }
             if(Input.GetKeyDown(KeyCode.K) && OnHealedShore && !ritual.Talking){
                 traceReturn=!traceReturn;
-                if(traceReturn){compass=true;pinned=-1;}
+                if(traceReturn){compass=true;pinned=optional=-1;}
                 PlayUiTone(.12f,1.18f);
             }
             if(Input.GetKeyDown(KeyCode.LeftArrow))StepLetterPage(-1);
@@ -179,17 +186,26 @@ public sealed partial class IslandGame {
         if(ritual.AtKey && (Input.GetKeyDown(KeyCode.B) || Input.GetKeyDown(KeyCode.R))){
             ritual.Cancel();return false;
         }
+        if(ritual.AtWindow && (Input.GetKeyDown(KeyCode.B) || Input.GetKeyDown(KeyCode.R))){
+            ritual.Cancel();return !Input.GetKeyDown(KeyCode.R);
+        }
         bool talking=ritual.Talking;
         bool wasKeyChoice=ritual.AtKeyChoice;
+        bool recalling=ritual.WindowAtBell;
         if(ritual.Raising && (Input.GetKeyDown(KeyCode.R) || !aloft))ritual.Cancel();
         if(ritual.Performing)ritual.HoldSkip(Input.GetKey(KeyCode.Space),dt);
         bool lastReply=ritual.Homecoming;
         ritual.Tick(dt,p,e,f);
+        if(!recalling && ritual.WindowAtBell)bell.PlayOneShot(chime,.31f);
         if(lastReply && FlightRules.Free(rain)){
             Say("高空飞行已解锁    ·    C 前往云海");
         }
         if(wasKeyChoice && ritual.WaitingForWind)self.Cue(SpiritGestures.Gesture.CatchLight);
-        if(ritual.AtKey && ritual.Toll){
+        if(ritual.LetterKnocks && ritual.Toll){
+            bell.PlayOneShot(meadow.stories.DoorKnock,.72f);
+        }else if(ritual.AtWindow && ritual.Toll){
+            bell.PlayOneShot(ritual.Outside?meadow.stories.BronzeVoice:meadow.stories.DoorKnock,.43f);
+        }else if(ritual.AtKey && ritual.Toll){
             pulseTime=Time.time;
             if(!ritual.KeyAnswered)bell.PlayOneShot(meadow.stories.DoorKnock,.54f);
             else{
@@ -247,6 +263,13 @@ public sealed partial class IslandGame {
             self.Cue(SpiritGestures.Gesture.Listen);
             return true;
         }
+        if(NearWindow && ritual.OpenWindow(current)){
+            invitation=answerIn=-1;
+            up=travelSpeed=0;velocity=Vector3.zero;
+            bell.PlayOneShot(chime,.33f);
+            self.Cue(SpiritGestures.Gesture.Listen);
+            return true;
+        }
         if(OnHealedShore && !AtOldDoor && !CanCallWind && !CanTakeName() && answerIn<=0)
             answerIn=rest?1.82f:1.24f;
         if(ByRainBell){
@@ -281,7 +304,8 @@ public sealed partial class IslandGame {
         }
         rainSound?.Step(ritual,dt==0,meadow.stories.DoorKnock,meadow.stories.BronzeVoice,chime,rain.Ending);
         ShoreStep(dt,shore);
-        rainBell.Step(p,deep,shore,shore>=0?Spring(shore):default,rain,ritual,dt);
+        int bank=ritual.AtWindow?ritual.VisitIsland:shore;
+        rainBell.Step(p,deep,bank,bank>=0?Spring(bank):default,rain,ritual,dt,meadow.stories.spots[0]);
     }
     string RainVoice=>!ritual.Talking?null:ritual.Speaker=="风"?ritual.Words:"";
     string RainPrompt(){
@@ -290,7 +314,15 @@ public sealed partial class IslandGame {
         if(HomePending && aloft)return "R   回雾杉岛，去旧门前敲两下";
         if(HomePending && AtOldDoor)return "E   试着敲门";
         if(!rest && NearReturn)return "E   "+RainLines.ReturnTitles[current];
-        if(visitShore.Site>=0)return visitShore.Prompt;
+        if(visitShore.Site>=0){
+            if(visitShore.Site==BreezeTrial.Site(current))return "E   "+BreezeTrial.Name(current);
+            return visitShore.Site==ShoreVisit.Heart(current)?visitShore.Prompt:"支线  ·  "+visitShore.Prompt;
+        }
+        if(NearWindow){
+            int port=WindPort();
+            return "E   听小窗 · "+RainWindows.At(current).title+
+                (port>=0?"     C   去"+NameOf(port):FlightRules.BellVisit(rain,narrator.LetterComplete)?"     C   前往雨钟":"");
+        }
         if(!deep.Active && !aloft && WindPort()>=0 && (rain.Count>0 || pinned>=0) && !Surfacing)
             return "C    随风去"+NameOf(WindPort());
         if(!deep.Active && !aloft && FlightRules.BellVisit(rain,narrator.LetterComplete))

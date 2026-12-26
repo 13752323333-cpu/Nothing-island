@@ -1,0 +1,117 @@
+using UnityEngine;
+using static ForestMesh;
+using static UnityEngine.Mathf;
+
+// Small physical sets, made once on opening. Positive relief comes towards
+// the viewer. Nothing on the travelling stage participates in collisions.
+internal sealed partial class BreezeStage {
+    static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
+    static readonly Color Gold=C(0xefaf54),Milk=C(0xffe9ae),Bark=C(0x6c3829),
+        Dark=C(0x15182a),Jade=C(0x297165),Blue=C(0x124a58),Red=C(0xcd4232),
+        Ice=C(0x7af0e0),Pink=C(0xffab9b),Sky=C(0x6edbff);
+    const float Tau=2*PI;
+    static Vector3 P(float x,float y,float relief=0)=>new Vector3(x,y,-relief);
+    static Vector3 Ray(float a)=>X*Cos(a)+Y*Sin(a);
+    static void Rod(ForestMesh m,Vector3 a,Vector3 b,float r,Color c,int kind=1)=>
+        m.Tube(a,b,r,r,c,8,kind,false);
+    static void Bar(ForestMesh m,float x,float y,float z,float w,float h,Color c,int type=2)=>
+        m.Box(P(x,y,z),new Vector3(w,h,.052f),c,type,false);
+    static void Dot(ForestMesh m,Vector3 q,float r,Color c,int kind=3)=>
+        m.Oval(q,new Vector3(r,r,r*.41f),c,kind,14,8);
+    static void Band(ForestMesh m,Vector3 pos,float radius,float tube,Color c,int k=1,int n=42)=>
+        m.SeaRing(pos,X,Y,radius,tube,c,k,n,8);
+
+    static void Casing(ForestMesh m,int island){
+        int[] palette={0x123344,0x184358,0x16483f,0x482a48,0x4d302e,0x182751,0x12394b};
+        m.Quad(P(-4,-1.91f),P(4,-1.91f),P(4,1.91f),P(-4,1.91f),C(palette[island]),5);
+        for(int s=-1;s<=1;s+=2){
+            Bar(m,0,s*1.951f,.013f,8.26f,.137f,Bark,0);
+            Bar(m,4.052f*s,0,.013f,.132f,3.93f,Bark,0);
+            for(int r=0;r<2;r++){
+                float h=1.88f+r*.125f,w=3.98f+r*.133f;
+                Rod(m,P(-w,s*h,.035f),P(w,s*h,.035f),.018f,Gold);
+                Rod(m,P(s*w,-h,.035f),P(s*w,h,.035f),.018f,Gold);
+            }
+            for(int i=0;i<20;i++){
+                var at=P(s*4.054f,(i-9.5f)*.178f,.055f);
+                m.Vane(at-Y*.061f,Y*.124f,X*.049f,Z*.018f,Gold,Bark,1);
+            }
+            for(int j=-1;j<=1;j+=2){
+                var at=P(s*3.969f,j*1.88f,.048f);
+                for(int i=0;i<3;i++){
+                    var a=at-X*(s*i*.073f);
+                    var b=at-Y*(j*i*.073f);
+                    m.StemArc(a-Y*(.42f*j),at-P(s*.14f,j*.14f),b-X*(.42f*s),.012f,.012f,Gold,6,1);
+                }
+                Dot(m,at,.115f,Jade,4);Band(m,at,.117f,.017f,Gold);
+                Dot(m,at-Z*.045f,.058f,C(RainBell.Pigment(island)));
+            }
+            for(int i=-3;i<=3;i++){
+                var at=P(i*.23f,s*1.956f,.071f);
+                Band(m,at,.061f,.012f,Gold,1,17);
+                Dot(m,at,.054f,i+3==island?Milk:Jade,i+3==island?3:4);
+            }
+        }
+    }
+    static void Wreath(ForestMesh m){
+        Band(m,Vector3.zero,2.11f,.079f,Jade,1,86);
+        Band(m,-Z*.034f,2.035f,.028f,Milk,3,86);
+        Band(m,Z*.021f,2.213f,.024f,Gold,3,86);
+        for(int i=0;i<42;i++){
+            var dir=Ray(i*Tau/42);
+            var side=Vector3.Cross(dir,Z);
+            var bud=dir*2.12f;
+            if(i%6==0){
+                Band(m,bud,.163f,.027f,Gold,1,22);
+                Dot(m,bud,.118f,Milk);
+                for(int k=-2;k<=2;k++)
+                    m.Vane(bud,dir*(.57f-.11f*Abs(k))+side*(k*.156f),side*.124f,Z*.062f,
+                        k==0?Milk:Gold,Ice,k==0?3:4);
+            }else{
+                Dot(m,bud,.061f,Milk);
+                m.Vane(bud,dir*.27f+side*.23f,side*.078f,Z*.048f,Gold,Ice,4);
+            }
+            var bit=dir*(1.89f+.081f*Sin(i*5));
+            Dot(m,bit+Z*.252f*Sin(i),.025f,Ice);
+        }
+    }
+    static void Halo(ForestMesh m){
+        Band(m,Vector3.zero,.46f,.025f,Milk,3);
+        for(int s=0;s<4;s++){
+            var d=Ray(PI*.5f*s);
+            m.Vane(d*.49f,d*.105f,Vector3.Cross(d,Z)*.072f,Z*.011f,Milk,Gold,3);
+        }
+    }
+    static void Disc(ForestMesh m){
+        Dot(m,Z*.011f,.357f,Dark,2);
+        Band(m,-Z*.028f,.37f,.037f,Gold,1);
+        Band(m,-Z*.038f,.298f,.013f,Jade,4);
+        for(int i=0;i<12;i++)Dot(m,.325f*Ray(i*Tau/12)-Z*.054f,.018f,Gold,1);
+        Bar(m,0,0,.164f,.783f,.095f,Gold,1);
+        Bar(m,0,0,.196f,.671f,.062f,Ice,3);
+        for(int s=-1;s<=1;s+=2)Dot(m,P(.369f*s,0,.176f),.05f,Milk);
+    }
+    static void Envelope(ForestMesh m){
+        Bar(m,0,0,0,.88f,.566f,Milk);
+        for(int s=-1;s<=1;s+=2){
+            Rod(m,P(.432f*s,.26f,.037f),P(0,-.065f,.037f),.016f,Bark,0);
+            Rod(m,P(.431f*s,-.273f,.032f),P(.11f*s,0,.032f),.014f,Gold);
+        }
+        Dot(m,P(0,-.065f,.044f),.096f,Red,2);
+        Band(m,P(0,-.065f,.084f),.06f,.008f,Gold,1,18);
+    }
+    static void StarCarving(ForestMesh m,Color c){
+        Band(m,Vector3.zero,.177f,.019f,Gold,1,22);Dot(m,-Z*.021f,.124f,c);
+        for(int j=0;j<4;j++){
+            var dir=Ray(j*PI*.5f);
+            m.Vane(dir*.081f-Z*.053f,.168f*dir,Vector3.Cross(dir,Z)*.056f,Z*.026f,c,Milk,3);
+        }
+    }
+    static void Glow(ForestMesh m,Color c){
+        Dot(m,Vector3.zero,.123f,c);
+        Dot(m,-Z*.043f,.076f,Milk);
+    }
+    static void Beam(ForestMesh m,Color c,int kind){
+        m.Quad(P(0,-1),P(1,-1),P(1,1),P(0,1),c,kind);
+    }
+}
