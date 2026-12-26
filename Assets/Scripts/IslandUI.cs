@@ -345,7 +345,7 @@ public sealed partial class IslandGame {
             DrawStyledText(new Rect(card.x+26,card.y+36,bw-52,36),RainLines.Whole[lastSea],proseCenter,17,UiIvory,a);
             Hairline(card.x+72,card.y+78,bw-144);
             DrawStyledText(new Rect(card.x+26,card.y+82,bw-52,36),
-                deep.Active?RainLines.Evidence[lastSea]:"峰："+RainLines.Thread[rain.Count],proseCenter,15,UiCeladon,a);
+                deep.Active?RainLines.Evidence[lastSea]:"风："+RainLines.Thread[rain.Count],proseCenter,15,UiCeladon,a);
             return;
         }
         float toastAlpha=ToastAlpha();

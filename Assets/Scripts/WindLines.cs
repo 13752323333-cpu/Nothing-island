@@ -22,7 +22,7 @@ internal static class WindLines {
     // In the same order as the seven shores, their seas, the four cloud
     // havens, the open sky and the crossings below the clouds.
     internal static readonly string[] Arrival={
-        "喂……听得见吗？我叫峰，是住在门缝里的风。你呢？",
+        "喂……听得见吗？我叫风，住在那扇旧门的门缝里。你呢？",
         "白桦树认得我。小时候，我总把信藏在它的白衣裳里。",
         "榕树垂下这么多根，像有好多手，舍不得松开。",
         "那年送她走，樱花落得太急。我连她的背影都没看清。",
@@ -134,7 +134,7 @@ internal static class WindLines {
         (0,"有人没把话说完，潮水就把他手边的东西送来。慢慢地，堆成了空灵岛。"),
         (1,Memory),
         (2,"我也带着一封信。信封上没写地址，只画了一扇歪歪的小门。"),
-        (3,"门里住过一个小姑娘。她说我从山顶来，就给我取名叫峰。"),
+        (3,"门里住过一个小姑娘。她一喊「风」，我就从门缝里钻进来。后来，这就成了我的名字。"),
         (4,"她怕雷。敲两下，问我在吗。我就推一下门环，答她一声。"),
         (5,"搬家前那晚，她敲了两下。第一下，我听成了雨。后来……谁也没再敲。"),
         (6,"好多年后，我在别人的窗台上，认出了她画的门。还是歪的。"),

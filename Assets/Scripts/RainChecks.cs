@@ -121,7 +121,7 @@ internal static class RainChecks {
         var one=new RainRitual(new RainStory(false,1));
         Require(!one.Replay() && !one.Visit(1) && one.Visit(0),"no previews on locked shores");
         one.Tick(.5f,Vector3.zero,true,false);
-        Require(one.Speaker=="峰" && !string.IsNullOrEmpty(one.Words),"return voice");
+        Require(one.Speaker=="风" && !string.IsNullOrEmpty(one.Words),"return voice");
         one.Tick(.5f,Vector3.zero,true,false);
         Require(!one.Talking,"early visit ends without rain");
         for(int ending=1;ending<=2;ending++){

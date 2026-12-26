@@ -28,7 +28,7 @@ public sealed partial class IslandGame {
         duel.Stop();
         if(state==InkDuel.End.Retreat){
             if(skyFight)ritual.Cancel();
-            Say("峰    没关系，想好了再回来。");
+            Say("风    没关系，想好了再回来。");
         }else if(skyFight){
             rain.SootheBell(state==InkDuel.End.Soothed?RainStory.Manner.Listen:RainStory.Manner.Bell);Ring();
             narrator.Listen(state==InkDuel.End.Soothed?"你看它手上的印子。跟我的一样。我们一起松手吧。":
@@ -55,7 +55,7 @@ public sealed partial class IslandGame {
         }
         Hairline(r.x+24,r.y+44,r.width-48);
 
-        string help=duel.Retry>0?"峰在替你挡风，等一等我们再来":
+        string help=duel.Retry>0?"风在护着你，等一等我们再来":
             duel.Peace>0?"收起铃声，静静听它把话说完    "+Mathf.RoundToInt(100*duel.Peace)+"%":
             duel.Protected?"先松开两侧的墨翼":
             duel.Guard>0?"护翼正在反响":

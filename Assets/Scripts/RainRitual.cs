@@ -67,15 +67,15 @@ internal sealed class RainRitual {
     public string Speaker{
         get{
             switch(Stage){
-                case Act.Key:return line==0?"落英海":line==3?"我":"峰";
-                case Act.Visit:return line==1?"峰":"我";
+                case Act.Key:return line==0?"落英海":line==3?"我":"风";
+                case Act.Visit:return line==1?"风":"我";
                 case Act.Home:return "我";
                 case Act.Wait:return "门的那一边";
-                case Act.Reply:return line==0?"屋里的人":line==1?"我":line==2?"峰":"雨后";
-                case Act.Letter:return line==3?"信纸":line>=4&&line<=6?"我":"峰";
-                case Act.Confess:return "峰";
-                case Act.Rain:return line==0?"我":line==1?"峰":"雨后";
-                case Act.Choice:return "峰";
+                case Act.Reply:return line==0?"屋里的人":line==1?"我":line==2?"风":"雨后";
+                case Act.Letter:return line==3?"信纸":line>=4&&line<=6?"我":"风";
+                case Act.Confess:return "风";
+                case Act.Rain:return line==0?"我":line==1?"风":"雨后";
+                case Act.Choice:return "风";
                 default:return "门的那一边";
             }
         }
@@ -85,12 +85,12 @@ internal sealed class RainRitual {
             switch(Stage){
                 case Act.Key:
                     if(line==0)return elapsed<.92f?"叩。":story.Lamp==RainStory.Manner.Listen?
-                        "叩。　　　叩。\n像灯下那两串脚步，忽然都停了。峰也不动了。":
-                        story.Lamp==RainStory.Manner.Bell?"叩。　　　叩。\n一道光从钥匙上闪过。峰缩起了翅膀，像灯下那两团影子。":
-                        "叩。　　　叩。\n钥匙碰了两下。峰的翅膀停住了。";
+                        "叩。　　　叩。\n像灯下那两串脚步，忽然都停了。风也不动了。":
+                        story.Lamp==RainStory.Manner.Bell?"叩。　　　叩。\n一道光从钥匙上闪过。风缩起了翅膀，像灯下那两团影子。":
+                        "叩。　　　叩。\n钥匙碰了两下。风的翅膀停住了。";
                     if(line==1)return "雾杉岛上住过一个怕雷的孩子。她敲两下门，我就碰一下门环。搬家前那晚，第一下我听成了雨。第二下……我听见了。";
                     if(line==2)return "我想，万一又是雨呢？等她再敲一下，我就回答。\n可她也在等第三声。";
-                    if(line==3)return "我摊开手。峰落在我掌心，轻轻抬起一只翅膀。";
+                    if(line==3)return "我摊开手。风落在我掌心，轻轻抬起一只翅膀。";
                     return RainLines.KeyReplyLine(story.KeyReply);
                 case Act.Letter:
                     if(line==1 && story.KeyReply!=RainStory.Manner.Unknown)
@@ -122,11 +122,11 @@ internal sealed class RainRitual {
         }
     }
     public string Prompt=>AtKey?
-        (line==0 && elapsed<1.65f?"听一听":line==2?"E   轻轻摇一下铃        F   摊开手，等峰回应":
-        line==3?"等一等":line==4?"E   陪他游一会儿":"E   听峰说下去"):
-        Visiting?(line==0?"E   听听峰":line==1 && story.Healed?"E   听雨":"E   回到风里"):
+        (line==0 && elapsed<1.65f?"听一听":line==2?"E   轻轻摇一下铃        F   摊开手，等风回应":
+        line==3?"等一等":line==4?"E   陪他游一会儿":"E   听风说下去"):
+        Visiting?(line==0?"E   听听风":line==1 && story.Healed?"E   听雨":"E   回到风里"):
         Stage==Act.Home?(line==0?"E   敲一下门":"E   再敲一下"):
-        Stage==Act.Wait?"听一听":Stage==Act.Reply && line==3?"E   回到风里":Stage==Act.Choice?"E   把铃交给峰         F   陪他一起回答":
+        Stage==Act.Wait?"听一听":Stage==Act.Reply && line==3?"E   回到风里":Stage==Act.Choice?"E   把铃交给风         F   陪他一起回答":
         Stage==Act.Listen?"听一听":Stage==Act.Letter && line==4?"E   回答门里的孩子":
         Stage==Act.Confess && line==2?"E   握住红绳":Stage==Act.Rain && line==3?"E   回到风里":"E   继续";
 

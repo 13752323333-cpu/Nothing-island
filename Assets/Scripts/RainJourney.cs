@@ -68,13 +68,13 @@ public sealed partial class IslandGame {
         if(deep.Active && rain.Free(deep.Isle))return "按 B 浮出水面，看看岸上";
         if(aloft && HomePending)return "尾声   ·   按 R 回雾杉岛，再敲一次门";
         if(!deep.Active && !aloft && pinned>=0 && pinned!=current && rain.Open(pinned))
-            return "按 C 随峰去"+NameOf(pinned)+"，取消选岛可恢复主线指引";
+            return "按 C 随风去"+NameOf(pinned)+"，取消选岛可恢复主线指引";
         if(HomePending)return current==0?"尾声   ·   沿光路走近雾杉旧门":"尾声   ·   回雾杉旧门，试着敲两下";
         if(rain.Healed)return RainLines.After;
         if(rain.Clear){
             if(deep.Active)return "按 B 返回潭口";
-            if(!narrator.LetterComplete)return aloft?"按 R 下云，去雾杉岛的旧门":current!=0?"按 C 随峰回到雾杉旧门":"跟着金光，回应旧门里的孩子";
-            return aloft?"按 E 靠近红绳":"按 C 随峰前往雨钟";
+            if(!narrator.LetterComplete)return aloft?"按 R 下云，去雾杉岛的旧门":current!=0?"按 C 随风回到雾杉旧门":"跟着金光，回应旧门里的孩子";
+            return aloft?"按 E 靠近红绳":"按 C 随风前往雨钟";
         }
         if(deep.Active)return rain.Free(deep.Isle)?"按 B 浮出水面，看看岸上":"找到"+TideMoment.Titles[deep.Isle]+"，听听黑雨留住了什么";
         if(aloft)return "按 R 回岛，沿逆雨寻找深潭";
@@ -283,7 +283,7 @@ public sealed partial class IslandGame {
         ShoreStep(dt,shore);
         rainBell.Step(p,deep,shore,shore>=0?Spring(shore):default,rain,ritual,dt);
     }
-    string RainVoice=>!ritual.Talking?null:ritual.Speaker=="峰"?ritual.Words:"";
+    string RainVoice=>!ritual.Talking?null:ritual.Speaker=="风"?ritual.Words:"";
     string RainPrompt(){
         if(ritual.Raising)return ritual.Holding?"按住空格    提起红绳":"靠近红绳圈    穿进圈心";
         if(ride.Active)return null;
@@ -292,9 +292,9 @@ public sealed partial class IslandGame {
         if(!rest && NearReturn)return "E   "+RainLines.ReturnTitles[current];
         if(visitShore.Site>=0)return visitShore.Prompt;
         if(!deep.Active && !aloft && WindPort()>=0 && (rain.Count>0 || pinned>=0) && !Surfacing)
-            return "C    随峰去"+NameOf(WindPort());
+            return "C    随风去"+NameOf(WindPort());
         if(!deep.Active && !aloft && FlightRules.BellVisit(rain,narrator.LetterComplete))
-            return "C   随峰前往雨钟";
+            return "C   随风前往雨钟";
         if(rain.Clear && !narrator.LetterComplete && AtOldDoor)return "E   在旧门前展开信";
         if(ByRainBell)return rain.Healed?"E   听雨     F   重看第一场雨":rain.Clear && narrator.LetterComplete?"E   接近红绳":"E   听一听雨钟";
         return null;

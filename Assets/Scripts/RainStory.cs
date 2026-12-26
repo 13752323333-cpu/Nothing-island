@@ -240,12 +240,12 @@ internal static class RainLines {
         "我把红绳系在这里，想把她留在昨天。可她今天过得怎么样，我还想听她讲。陪我把结提起来，好吗？"
     };
     public static readonly string[] Alone={
-        "我把铃递给峰，松开了手。",
+        "我把铃递给风，松开了手。",
         "我在。那晚，第二下我听见了。对不起，让你等了那么久。",
         "第一滴雨落在门环上。隔了一会儿，屋里有人把椅子拖回了饭桌。"
     };
     public static readonly string[] Together={
-        "峰的手有点抖。我扶住门环的另一边。我们只敲了一下。",
+        "风的手有点抖。我扶住门环的另一边。我们只敲了一下。",
         "我在。我们都在。你可以把椅子搬回去啦。",
         "两滴雨一前一后落进同一片水洼。涟漪碰到一起，又各自走远了。"
     };
@@ -267,12 +267,12 @@ internal static class RainLines {
                 "我们听完两串脚步。一串往海边去，一串回了家。":
                 "铃光拨开灯下的影子。里面藏着两双湿鞋，一大一小。";
             case 2:return s.KeyReply==RainStory.Manner.Unknown?null:s.KeyReply==RainStory.Manner.Listen?
-                "我摊开手，峰停了好久，自己敲响了第三声。":"我把铃递到峰耳边。那晚，门的两边都在等第三声。";
+                "我摊开手，风停了好久，自己敲响了第三声。":"我把铃递到风耳边。那晚，门的两边都在等第三声。";
             case 3:return s.Flock==RainStory.Manner.Unknown?null:s.Flock==RainStory.Manner.Listen?
                 "鸦群一只接一只地静下来。最后一只，把小雀的第三声唱完了。":
                 "铃光穿过鸦群，空出一小片天。小雀终于听见自己的回声。";
             case 4:return s.Keeper==RainStory.Manner.Unknown?null:s.Keeper==RainStory.Manner.Listen?
-                "最后松开绳子的，是一双和峰一模一样的手。":
+                "最后松开绳子的，是一双和风一模一样的手。":
                 "墨翼散开。我看清了，缚钟者手心也有那道勒痕。";
             default:return null;
         }
@@ -324,7 +324,7 @@ internal static class RainLines {
         "雷响了。两对耳朵一起抖了一下。谁也没跑。",
         "纸边湿了一块。新叶子接住了下一滴雨。",
         "一滴雨落进汤里。等船的人正在低头吃饭。",
-        "我把一片大叶子撑在窝上。峰在旁边，替我扶着叶柄。",
+        "我把一片大叶子撑在窝上。风在旁边，替我扶着叶柄。",
         "我从伞缝里伸出手。这一回，我们都赴约了。",
         "雨点落上树枝。小雀等它敲了两下，才唱出第一声。",
         "雨打在帘子上。我们隔着一层绿，坐到雨停。"

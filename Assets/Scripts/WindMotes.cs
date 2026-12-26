@@ -31,7 +31,7 @@ internal sealed class WindMotes : System.IDisposable {
             ids[f]=ids[f+3]=k;ids[f+1]=k+1;ids[f+2]=ids[f+4]=k+2;ids[f+5]=k+3;
         }
         mat=new Material(Resources.Load<Shader>("WindMotes"));
-        root=new GameObject("峰 · 引路的光");
+        root=new GameObject("风 · 引路的光");
         mesh=new Mesh{name="潮雾、风痕与归来的光"};mesh.MarkDynamic();
         mesh.vertices=xyz;mesh.uv=corners;
         root.AddComponent<MeshFilter>().sharedMesh=mesh;

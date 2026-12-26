@@ -60,7 +60,7 @@ public sealed partial class IslandGame {
             float reply=RainFinale.Beat(i)+1.07f;
             Line(reply,reply+(i==6?1.4f:.88f),RainFinale.Reply(i));
         }
-        Line(18.76f,21.61f,"峰，你也把手伸出来。是雨。");
+        Line(18.76f,21.61f,"风，你也把手伸出来。是雨。");
         if(t<3.38f || ritual.Skip>0){
             float skipA=ritual.Skip>0?1:.76f;
             LabelColored(new Rect(w-212,7,188,24),"长按空格跳过",14,UiMuted,skipA);
@@ -77,7 +77,7 @@ public sealed partial class IslandGame {
         // Speaker pill at top-left
         string speaker=ritual.Speaker??"";
         bool isSelf=speaker=="我";
-        bool isFeng=speaker=="峰";
+        bool isFeng=speaker=="风";
         Color spColor=isFeng?UiGold:isSelf?UiCeladon:UiIvory;
         float spW=Mathf.Max(78,MeasureWidth(speaker,text,15)+28);
         var spRect=new Rect(r.x+26,r.y+14,spW,28);
@@ -92,8 +92,8 @@ public sealed partial class IslandGame {
         if(isChoice){
             // Side-by-side interactive choice cards prevent accidental E mashing.
             float ready=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.12f,.42f,ritual.PageAge));
-            string optE=ritual.AtKeyChoice?"轻轻摇一下铃":"把铃交给峰";
-            string optF=ritual.AtKeyChoice?"摊开手，等峰回应":"陪他一起回答";
+            string optE=ritual.AtKeyChoice?"轻轻摇一下铃":"把铃交给风";
+            string optF=ritual.AtKeyChoice?"摊开手，等风回应":"陪他一起回答";
             float cw=(r.width-72)*.5f;
             float cy=r.yMax-60;
             var leftCard=new Rect(r.x+28,cy,cw,46);
@@ -234,7 +234,7 @@ public sealed partial class IslandGame {
             if(!rain.CanDive(id)){
                 if(canCycleShore)
                     clue="岸上相遇："+ShoreVoice.Name(landTarget)+"\n"+
-                        (landTarget==ShoreVisit.Heart(id)?"这里藏着一段很深的记忆。":"靠近它，听听峰怎么说。");
+                        (landTarget==ShoreVisit.Heart(id)?"这里藏着一段很深的记忆。":"靠近它，听听风怎么说。");
                 else clue="岸上相遇  "+rain.Helped(id)+" / 9   ·   生灵、草木与旧物";
             }else if(id==0 && !rain.Free(id) && rain.FirstLight>0)clue=RainLines.First(rain.FirstLight);
 
@@ -248,7 +248,7 @@ public sealed partial class IslandGame {
             bool last=rain.Healed && reread<0;
             int totalPages=rain.Healed?rain.Count+2:rain.Count+1;
             int page=reread<0?(rain.Healed?totalPages-1:rain.Count):reread;
-            DrawStyledText(new Rect(rx+20,218,176,26),last?"雨后来信":"峰的来信   "+(page+1)+" / "+totalPages,textLeft,15,UiGold,a);
+            DrawStyledText(new Rect(rx+20,218,176,26),last?"雨后来信":"风的来信   "+(page+1)+" / "+totalPages,textLeft,15,UiGold,a);
             if(ActionButton(new Rect(rx+rw-78,218,26,24),"‹",false,false,a,16))StepLetterPage(-1);
             if(ActionButton(new Rect(rx+rw-46,218,26,24),"›",false,false,a,16))StepLetterPage(1);
 
@@ -291,7 +291,7 @@ public sealed partial class IslandGame {
             }
             bx+=192;
         }else if(!deep.Active && !aloft && (FlightRules.Free(rain) || FlightRules.BellVisit(rain,narrator.LetterComplete))){
-            string skyLbl=FlightRules.Free(rain)?"C  前往风眠云海":"C  随峰前往雨钟";
+            string skyLbl=FlightRules.Free(rain)?"C  前往风眠云海":"C  随风前往雨钟";
             if(ActionButton(new Rect(bx,bar.y+7,172,32),skyLbl,true,false,a,14)){
                 journalOpen=false;uiWantCross=true;
             }

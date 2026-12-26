@@ -153,7 +153,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         velocity=Vector3.zero;
         pitch=5;aloft=true;
         rest=grounded=swimming=false;
-        if(!free){FaceBell();Say("峰把你送到了雨钟前    ·    E 靠近红绳");}
+        if(!free){FaceBell();Say("风把你送到了雨钟前    ·    E 靠近红绳");}
         else Say("风眠云海    ·    按住 Q 乘风");
     }
     void MoveAtBell(Vector3 move,float dt,bool rise,bool sink){
@@ -727,7 +727,7 @@ public sealed partial class IslandGame : MonoBehaviour {
                 DrawClash(w,h);
             }else{
                 DrawShore(w,h);
-                string prompt=RainPrompt()??(CanAnswerDoor?"E   回应门里的孩子":CanTakeName()?"E   叫自己「铃兰」":CanCallWind?"E   试着回答峰":null);
+                string prompt=RainPrompt()??(CanAnswerDoor?"E   回应门里的孩子":CanTakeName()?"E   叫自己「铃兰」":CanCallWind?"E   试着回答风":null);
                 DrawBottomBar(w,h,prompt);
             }
         }

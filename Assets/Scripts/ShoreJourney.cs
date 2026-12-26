@@ -21,7 +21,7 @@ public sealed partial class IslandGame {
         borderDelay=3;
         string message=rain.Count==0?"先留在雾杉岛吧。还有声音没被听见。":
             "风还过不去。先把"+NameOf(rain.Frontier)+"的雨送回去。";
-        Say("峰    "+message);narrator.Listen(message);
+        Say("风    "+message);narrator.Listen(message);
     }
     void RespectCoast(Vector3 prior){
         if(ShoreVisit.Allowed(rain,meadow.chart,p))return;
@@ -57,7 +57,7 @@ public sealed partial class IslandGame {
         bool pressC=Input.GetKeyDown(KeyCode.C) || forced;
         if(!pressC || ritual.Talking || ritual.Raising || aloft)return false;
         if(deep.Active){
-            Say("按 B 回到潭口，峰在岸上等你");return true;
+            Say("按 B 回到潭口，风在岸上等你");return true;
         }
         int target=WindPort();
         if(target>=0 && rain.Open(target)){
@@ -160,9 +160,9 @@ public sealed partial class IslandGame {
     string ShoreObjective(){
         int i=rain.Frontier;
         if(i<0)return null;
-        if(current!=i)return rain.Count>0?"按 C 随峰去"+NameOf(i):"沿着金光，回到雾杉岛";
+        if(current!=i)return rain.Count>0?"按 C 随风去"+NameOf(i):"沿着金光，回到雾杉岛";
         if(rain.CanDive(i))return NameOf(i)+"  ·  到潭心长按 Shift 下潜";
-        if(visitShore.Chapter>=0)return "峰   ·   "+visitShore.Title;
+        if(visitShore.Chapter>=0)return "风   ·   "+visitShore.Title;
         return "岸上  "+rain.Helped(i)+" / 9    ·    寻找"+(landTarget>=0?ShoreVoice.Name(landTarget):"墨雾里的微光");
     }
     void LiftWeather(float fog){
