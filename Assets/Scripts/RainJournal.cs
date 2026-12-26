@@ -88,6 +88,8 @@ public sealed partial class IslandGame {
             DrawStyledText(span,DeepSea.Names[id]+"  ·  "+RainWindows.At(id).title+"     B  离开",textLeft,14,UiMuted,1);
         }
 
+        if(ritual.Visiting)
+            DrawStyledText(new Rect(spRect.xMax+16,spRect.y,r.width-160,28),RainLines.ReturnTitles[ritual.VisitIsland]+"     B  离开",textLeft,14,UiMuted,1);
         if(ritual.ReadingAgain)
             DrawStyledText(new Rect(spRect.xMax+16,spRect.y,r.width-160,28),"重读旧信      B  收起",textLeft,14,UiMuted,1);
         // Prose dialogue body (left-aligned for effortless reading)
@@ -247,7 +249,7 @@ public sealed partial class IslandGame {
             bool canCycleShore=!rain.CanDive(id) && current==id && landTarget>=0;
             if(!rain.CanDive(id)){
                 if(canCycleShore)
-                    clue="主线  "+rain.MainSteps(id)+" / 2 · "+ShoreVoice.Name(landTarget)+"\n"+
+                    clue="主线  "+rain.MainSteps(id)+" / 2 · "+BreezeTrial.Subject(id,landTarget)+"\n"+
                         (landTarget==ShoreVisit.Heart(id)?"这里藏着一段很深的记忆。":"按 E 开始「"+BreezeTrial.Name(id)+"」");
                 else clue="主线  "+rain.MainSteps(id)+" / 2    ·    "+BreezeTrial.Name(id)+"\n"+
                     "听完关键故事，完成玩法即可下潜。";

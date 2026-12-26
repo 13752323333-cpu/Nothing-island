@@ -203,7 +203,7 @@ public sealed partial class IslandGame {
         if(ritual.AtWindow && (Input.GetKeyDown(KeyCode.B) || Input.GetKeyDown(KeyCode.R))){
             ritual.Cancel();return !Input.GetKeyDown(KeyCode.R);
         }
-        if(ritual.ReadingAgain && (Input.GetKeyDown(KeyCode.B)||Input.GetKeyDown(KeyCode.R))){
+        if((ritual.ReadingAgain || ritual.Visiting) && (Input.GetKeyDown(KeyCode.B)||Input.GetKeyDown(KeyCode.R))){
             ritual.Cancel();return !Input.GetKeyDown(KeyCode.R);
         }
         bool talking=ritual.Talking;

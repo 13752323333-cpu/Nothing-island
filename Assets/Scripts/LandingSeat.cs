@@ -17,7 +17,7 @@ internal static partial class RelicWork {
             m.InkMark(ch,(s,t)=>center+right*((s-.5f)*dx)+up*((t-.5f)*dy),surface);
         }
     }
-    internal static void LandingSeat(ForestMesh m,Font brush){
+    internal static void LandingSeat(ForestMesh m,Font brush,bool scarf=false){
         var elm=C(0x7c3523);
         var straw=C(0xd69a51);
         var rush=C(0x8d5528);
@@ -92,6 +92,7 @@ internal static partial class RelicWork {
             var p=back+X*(.328f+.023f*k+(k>2?.024f:0))-Y*.031f-Z*.098f;
             m.Oval(p,new Vector3(.007f,.009f,.005f),Gold,Gilt,6,4);
         }
+        if(!scarf)return;
         // Soft, unfinished scarf folded over the right rail. The last few
         // warp ends have been gathered in a knot like the one on the bottle.
         Vector3 Fabric(float u,float v){

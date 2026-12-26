@@ -20,6 +20,10 @@ internal sealed partial class BreezeTrial {
     };
     public static int Site(int island)=>island>=0 && island<sites.Length?sites[island]:-1;
     public static string Name(int island)=>names[island];
+    static readonly string[] instruments={"垂铃风车","四镜信架","掌中渡船","小兔的花篓","三音架","鲸星仪","双扇棋匣"};
+    internal static string Instrument(int island)=>instruments[island];
+    internal static string Subject(int island,int site)=>
+        island>=0 && site>=0 && site==Site(island)?Instrument(island):ShoreVoice.Name(site);
     public static string Target(int island,int site)=>site==Site(island)?names[island]:ShoreVoice.Name(site);
     public readonly int Island;
     public readonly bool Replay;
@@ -118,7 +122,9 @@ internal sealed partial class BreezeTrial {
     public static Vector2 StartLight=>new Vector2(-3.43f,-.84f);
     public static Vector2 Letter=>new Vector2(3.28f,-.84f);
     public Vector2 EndLight {get;private set;}
-    int slashes=12;
+    const int Morning=12;
+    int slashes=Morning;
+    internal static bool InitialSlash(int i)=>(Morning&(1<<i))!=0;
     public bool Slash(int i)=>(slashes&(1<<i))!=0;
     void Trace(){
         Score=0;

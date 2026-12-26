@@ -28,6 +28,21 @@ internal static class RelicChecks {
             item.Advance(.1f,2,0,false);
             Check(item.Touch() && item.Answered,"wake prop "+id);
         }
+        var instruments=new System.Collections.Generic.HashSet<string>();
+        for(int i=0;i<7;i++){
+            int site=BreezeTrial.Site(i),heart=ShoreVisit.Heart(i);
+            Check(instruments.Add(BreezeTrial.Subject(i,site)),"distinct toy "+i);
+            Check(BreezeTrial.Subject(i,heart)==ShoreVoice.Name(heart),"witness name "+i);
+            var state=new RainStory(false,(1<<i)-1);
+            Check(!FlightRules.Free(state) && !state.CanDive(i),"no skip "+i);
+            Check(state.Help(i,site) && !state.Help(i,site) && !state.CanDive(i) && !FlightRules.Free(state),"replay "+i);
+        }
+        var cabinet=new ShoreKin.CabinetWalk();
+        Check(cabinet.Count>2 && cabinet.Count<65,"cabinet length");
+        Check(cabinet.Follow(30,false,false)==Vector4.zero,"no solution before play");
+        Check(cabinet.Follow(30,true,false)==Vector4.one,"both found a way home");
+        Check(cabinet.Follow(0,true,true)==Vector4.zero,"turn back the cabinet");
+        Check(cabinet.Follow(30,true,true)==Vector4.one,"retrace the path on inspection");
         var flower=new ShoreVisit();
         Check(!flower.Step(7,true,true,true,.08f,3),"wait for petal");
         bool held=false;
@@ -100,7 +115,35 @@ internal static class RelicChecks {
                 var visit=new ShoreVisit();
                 for(int k=0;k<30;k++)kin.Animate(time,.033f,story,visit,player);
                 Look("shore"+island,player,island==HiddenCove.Index?-1:island,time,kin.Study(id,false),kin.Study(id,true));
+                int index=BreezeTrial.Site(island);
+                player=kin.Sites[index]+kin.Front(index)*2.27f;
+                int region=island==HiddenCove.Index?-1:island;
+                for(int step=0;step<2;step++){
+                    if(step==1)Check(story.Help(island,index),"play "+island);
+                    for(int k=0;k<104;k++)kin.Animate(time+=.043f,.043f,story,visit,player);
+                    Look((step==0?"toy":"kept")+island,player,region,time,kin.Study(index,false),kin.Study(index,true));
+                }
                 kin.Bind(world,-1,story);
+                var healed=new RainStory(false,383,0,4);
+                kin.Bind(world,island,healed);
+                Check(kin.HasVisit(island),"aftermath "+island);
+                player=kin.Sites[id]+kin.Front(id)*2.186f;
+                var visitAct=new RainRitual(healed);
+                Check(visitAct.Visit(island),"enter aftermath");
+                for(int j=0;j<2;j++){
+                    visitAct.Tick(j==0?.719f:1.623f,player,false,false);
+                    kin.Inspect(false);
+                    for(int n=0;n<12;n++)kin.Animate(time+=.053f,.053f,healed,visit,player);
+                    Vector3 from=default,toward=default;
+                    kin.PoseFamily();
+                    kin.FrameVisit(visitAct,w/(float)h,ref from,ref toward,out float field);
+                    Check(float.IsFinite(field) && field<=78 && (from-toward).sqrMagnitude>.306f,"return view");
+                    Shoot("hearth"+island+"_"+j,from,toward,field,player,time,region);
+                    visitAct.Tick(.51f,player,true,false);
+                }
+                visitAct.Tick(.531f,player,true,false);
+                Check(!visitAct.Visiting && FlightRules.Free(healed),"leave aftermath");
+                kin.Bind(world,-1,healed);
                 tide.Open(island);
                 tide.Step(time,DeepSea.Arrival(island));
                 void FloatNear(int frames){

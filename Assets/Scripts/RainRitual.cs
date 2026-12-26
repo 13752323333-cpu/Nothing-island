@@ -49,7 +49,7 @@ internal sealed partial class RainRitual {
     int LastConfession=>RainLines.Confession.Length-1+(HasWindow?1:0);
     public bool Visit(int island){
         if(Stage!=Act.Wander || !story.Free(island))return false;
-        VisitIsland=island;Begin(Act.Visit);return true;
+        VisitIsland=island;VisitTime=0;Begin(Act.Visit);return true;
     }
     public bool Homecoming=>Stage==Act.Home || Stage==Act.Wait || Stage==Act.Reply;
     public bool LetterKnocks=>Stage==Act.Letter && line==4;
@@ -196,6 +196,7 @@ internal sealed partial class RainRitual {
         float previous=elapsed;
         elapsed+=dt;
         if(Talking)SceneAge+=dt;
+        if(Visiting && line>0)VisitTime+=dt;
         if(Writing)brush.Clock(dt);
         if(Stage==Act.Confess && line>0)CloseAge+=dt;
         if(story.Healed)RainTime+=dt;

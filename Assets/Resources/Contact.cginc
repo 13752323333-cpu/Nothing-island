@@ -72,10 +72,26 @@ float ContactAO(float3 p,float4 base,float4 left,float4 right){
     }
     return occlusion;
 }
+// Inset contact for the nearest witness, shared by soil and the plants
+// rooted in it. This also catches the two thin feet of a stand on a slope.
+float4 _WitnessGround,_WitnessFrame,_WitnessFeet;
+float WitnessShade(float3 p){
+    float3 d=p-_WitnessGround.xyz;
+    UNITY_BRANCH if(_WitnessGround.w>0. && dot(d,d)<6.25){
+        float2 q=float2(dot(d.xz,_WitnessFrame.yx*float2(1,-1)),dot(d.xz,_WitnessFrame.xy));
+        float2 v=q*_WitnessFrame.zw;
+        float2 offset=abs(q)-_WitnessFeet.xy;
+        float close=exp2(-39*dot(offset,offset));
+        float broad=exp2(-1.82*dot(v,v));
+        float falloff=saturate(abs(d.y)-.64*length(q));
+        return _WitnessGround.w*(.31*broad+lerp(.31,.43,_WitnessFeet.z)*close)*(1.-smoothstep(.04,.56,falloff));
+    }
+    return 0.;
+}
 float ShadeAtFeet(float3 p){
     float a=0;
     if(_WakeActors>.5)a=ContactAO(p,_BrushNow,_SoleL,_SoleR);
     if(_WakeActors>1.5)a=max(a,ContactAO(p,_BrushGuest,_GuestL,_GuestR));
-    return 1-a;
+    return 1-max(a,WitnessShade(p));
 }
 #endif

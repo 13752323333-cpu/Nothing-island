@@ -232,8 +232,9 @@ public sealed partial class IslandGame {
             }
         }
         if(trial==null && !study.Showing)ListenForFeng(dt);
-        kin.Inspect(study.Showing && study.Close);
+        kin.Inspect(study.Showing && study.Close,study.Site);
         kin.Animate(windClock,dt,rain,visitShore,p,self);
+        if(ritual.Visiting)kin.PoseFamily();
         float fog=0;
         if(island>=0){
             if(!rain.Free(island))fog=1-.235f*rain.MainSteps(island)-.012f*(rain.Helped(island)-rain.MainSteps(island));
@@ -250,7 +251,7 @@ public sealed partial class IslandGame {
         if(deep.Active && path && !deep.Story.InReach &&
             (p-deep.Encounter).sqrMagnitude>11*11)dest+=Vector3.back*7+Vector3.up*4;
         shadows?.Show(duel,p);
-        bool insert=study.Showing || ritual.AtLetter || ritual.AtKnocker || ritual.Bloom;
+        bool insert=study.Showing || ritual.Visiting || ritual.AtLetter || ritual.AtKnocker || ritual.Bloom;
         motes.Show(!insert);
         if(insert)return;
         motes.Draw(meadow,kin,rain,p,view.transform,windClock,dt,fog,path,dest,

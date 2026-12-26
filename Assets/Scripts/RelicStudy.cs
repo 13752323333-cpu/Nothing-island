@@ -32,6 +32,11 @@ public sealed partial class IslandGame {
         if(id==Porch && CanReadAgain && Input.GetKeyDown(KeyCode.F) && ritual.ReadAgain()){
             study.Leave();return true;
         }
+        if(id==study.Site && ReadingToy && Input.GetKeyDown(KeyCode.F)){
+            study.Leave();
+            StartTrial(current,rain.Restored(current,id));
+            return true;
+        }
         if(!study.Showing)witnessLens.Clear();
         bool drag=Input.GetMouseButton(0)||Input.GetMouseButton(1);
         float x=Axis(KeyCode.D,KeyCode.A)*dt*72;
@@ -49,9 +54,15 @@ public sealed partial class IslandGame {
         if(study.Showing && StudyNearby()!=study.Site)study.Leave();
         // The reader can stand right against the sill. Keep their hair
         // and wings out of the fixed view of the paper and the knocker.
-        bool visible=!study.Showing && !ritual.Threshold;
+        bool looking=ritual.Visiting && kin.HasVisit(ritual.VisitIsland);
+        bool visible=!study.Showing && !ritual.Threshold && !looking;
         if(self.root.gameObject.activeSelf!=visible)self.root.gameObject.SetActive(visible);
         if(menu || journalOpen)touchingInk=false;
+        if(looking){
+            kin.FrameVisit(ritual,view.aspect,ref eye,ref focus,out float lens);
+            view.fieldOfView=lens;
+            return;
+        }
         SeaCamera(dt,ref eye,ref focus);
         if(!study.Showing)return;
         RelicView Frame(bool close)=>deep.Active?deep.Study(close):
@@ -95,6 +106,7 @@ public sealed partial class IslandGame {
                 rain.Free(TideMoment.Bubbles)?"长，短，长。落英海那把钥匙，原来开的是家门。":"钥匙孔下面的木头有点发白。是谁摸黑找过它？";
             return "门槛上两道磨痕，隔得和那张椅子的两条腿一般远。";
         }
+        if(ReadingToy)return ToyNote(detail);
         switch(study.Site){
             case 0:return detail?"左耳往你这儿偏了一点。它在听你的脚步。":"它替另一只小兔把身边的草也踩软了。";
             case 1:return detail?"第一朵垂下来，花心里就住进了一点灯火。":"风每次经过这里，都会踮起脚。";
@@ -119,20 +131,21 @@ public sealed partial class IslandGame {
     }
     void StudyCard(float w,float h){
         if(hidden)return;
-        string subject=deep.Active?TideMoment.Titles[deep.Isle]:study.Site==Porch?"雾杉旧门":ShoreVoice.Name(study.Site);
+        string subject=deep.Active?TideMoment.Titles[deep.Isle]:study.Site==Porch?"雾杉旧门":BreezeTrial.Subject(current,study.Site);
         string place=deep.Active?DeepSea.Names[deep.Isle]:NameOf(current);
         string line=StudyWords();
         var title=place+"    /    "+subject;
         var top=new Rect(28,26,Max(182,MeasureWidth(title,text,17)+54),43);
         Pill(top,.76f,UiMistDeep,UiBorderGold);
         DrawStyledText(top,title,text,17,UiGold,1);
-        float width=Min(w-36,Max(CanReadAgain?692:572,MeasureWidth(line,proseCenter,17)+67));
+        float width=Min(w-36,Max(CanReadAgain || ReadingToy?713:572,MeasureWidth(line,proseCenter,17)+67));
         var card=new Rect((w-width)*.5f,h-111,width,87);
         Card(card,.78f,13,UiBorderSoft,UiMistDeep);
         DrawStyledText(new Rect(card.x+14,card.y+6,width-28,36),line,proseCenter,17,UiIvory,1);
         Hairline(card.x+32,card.y+44,width-64);
         string action=study.Close?"E 看全貌":"E 看细节";
         if(CanReadAgain)action+="     F 重读来信";
+        if(ReadingToy)action+=rain.Restored(current,study.Site)?"     F 再玩一次":"     F 开始玩";
         DrawStyledText(new Rect(card.x+14,card.y+46,width-28,36),
             "拖动 / WASD 调角度     滚轮 缩放     "+action+"     F8 留影     松开 T 返回",text,14,UiCeladon,.93f);
     }

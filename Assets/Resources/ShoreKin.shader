@@ -6,7 +6,65 @@ Shader "Kongling/ShoreKin" {
         float _WindTime,_Ease,_Sing,_Lift,_Study;
         float4 _Floor;
         // All moving parts use the same pose in the colour and shadow passes.
-        float3 Pose(float3 p,float k,float motion){
+        float4 _Dancers;
+        // One vertex path for wild objects, the brass toys and their
+        // casters. UV1 is either a local pivot or a pair of cell offsets.
+        float3 ToyPose(float3 p, float tag, float2 pivot, inout float3 n){
+            float t=_WindTime;
+            float wake=smoothstep(.0,1.,_Ease);
+            float angle=0.;
+            if(tag<13.5){
+                angle=(tag<11.5?1.:-1.)*1.5707963*wake;
+            }else if(tag<14.5){
+                angle=.043*sin(1.47*t+.2);
+                p.y+=.032*sin(t*2.317)+wake*.114;
+                p.x+=wake*.107*sin(t*1.19);
+            }else if(tag<17.5){
+                float i=tag-15.;
+                float beat=frac(.22*t-i*.17);
+                angle=sin(beat*23.)*(.024+.26*wake*exp(-5.6*beat));
+            }else if(tag<18.5){
+                float bud=sin(t*2.72+pivot.x*11.);
+                p.y+=.057*wake*(1.+bud)-.183*(1.-wake);
+                angle=.39*wake*bud;
+            }else if(tag<19.5){
+                p.xy+=_Dancers.xy*pivot;
+            }else if(tag<20.5){
+                float tail=smoothstep(.72,3.3,-pivot.x);
+                p.y+=tail*sin(t*2.84+pivot.x*.71)*(.024+.109*wake);
+            }else if(tag<21.5){
+                angle=.17*t+wake*(1.257+.21*sin(t*1.36));
+            }else if(tag<22.5){
+                p.xy=pivot+(p.xy-pivot)*(.94+.11*sin(t*3.4-pivot.x*4.)+.08*wake);
+            }else{
+                if(tag<23.5)p.xy+=_Dancers.zw*pivot;
+                else if(tag<24.5){
+                    float rise=saturate((p.y-pivot.y)*1.95);
+                    p.x+=rise*(.068*sin(8.*p.y-t*2.36)+.04*sin(pivot.x*8.+t));
+                    p.y+=rise*.06*cos(t*2.03+pivot.x*3.);
+                }else if(tag<25.5){
+                    float pulse=sin(t*2.62+pivot.x*7.);
+                    float stretch=smoothstep(.0,.55,p.y-pivot.y);
+                    p.y+=.016*stretch*pulse;
+                    p.x+=.022*stretch*sin(t*1.37-pivot.x*9.);
+                }else if(tag<26.5){
+                    p.y+=.081*(p.x-pivot.x)*sin(t*1.89);
+                }else if(tag<27.5){
+                    float drop=frac(.469*t+pivot.x*3.16);
+                    p.y-=1.54*pow(drop,6.);
+                }else{
+                    p.x+=.093*(pivot.y-p.y)*sin(2.21*t+p.z*2.+p.y);
+                }
+            }
+            float si,co;
+            sincos(angle,si,co);
+            float2x2 turn=float2x2(co,-si,si,co);
+            p.xy=pivot+mul(turn,p.xy-pivot);
+            n.xy=mul(turn,n.xy);
+            return p;
+        }
+        float3 Pose(float3 p,float k,float motion,float2 pivot,inout float3 n){
+            if(motion>9.5)return ToyPose(p,motion,pivot,n);
             float sway=sin(_WindTime*(1.1+_Ease)+p.y*2+p.z);
             if(k==2){
                 p.x+=.059*sway*p.y;
@@ -112,7 +170,7 @@ Shader "Kongling/ShoreKin" {
             v2f vert(appdata_full v){
                 v2f o;
                 float k=v.texcoord.x;
-                float3 p=Pose(v.vertex.xyz,k,v.texcoord.y);
+                float3 p=Pose(v.vertex.xyz,k,v.texcoord.y,v.texcoord1.xy,v.normal);
                 o.local=k<25.5?p:v.vertex.xyz;
                 o.ink=v.texcoord1.xy;
                 o.pos=UnityObjectToClipPos(p);
@@ -151,6 +209,16 @@ Shader "Kongling/ShoreKin" {
                     float shadow=(1.-lift)*.46;
                     c=lerp(c,c*float3(.55,.6,.91)+float3(.043,.017,.079),shadow);
                     c+=_Tint*rim*.13;
+                    if(i.k>40.5){
+                        float steam=saturate(1.-1.977*(i.local.y-i.ink.y));
+                        clip(steam*(.32+.218*sin(i.local.y*13.-2.2*_WindTime))-
+                             frac(dot(floor(i.pos.xy),float2(.7549,.5698))));
+                        c=lerp(float3(.44,.41,.36),float3(1.,.84,.636),steam);
+                    }else if(i.k>39.5){
+                        clip(_Ease-.72);
+                        float flow=i.local.y*5.+i.local.x*6.-_WindTime*4.;
+                        c=float3(.71,.96,.93)*(1.29+.29*sin(flow));
+                    }
                 }else if(i.k>6.5)c=float3(1.,.983,.886);
                 else if(i.k>3.5 && i.k<4.5){
                     float turn=i.c.x;
@@ -185,8 +253,8 @@ Shader "Kongling/ShoreKin" {
             struct Shade { V2F_SHADOW_CASTER; float tendril:TEXCOORD2; };
             Shade cast(appdata_full v){
                 Shade o;
-                v.vertex.xyz=Pose(v.vertex.xyz,v.texcoord.x,v.texcoord.y);
-                o.tendril=v.texcoord.x==4?v.vertex.y+.16-_Ease*3.7:1;
+                v.vertex.xyz=Pose(v.vertex.xyz,v.texcoord.x,v.texcoord.y,v.texcoord1.xy,v.normal);
+                o.tendril=v.texcoord.x>39.5?-1:v.texcoord.x==4?v.vertex.y+.16-_Ease*3.7:1;
                 TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
                 return o;
             }

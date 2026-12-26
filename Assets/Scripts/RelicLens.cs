@@ -59,11 +59,13 @@ public sealed partial class DeepSea {
 
 internal sealed partial class ShoreKin {
     internal RelicView Study(int id,bool close){
+        if(Toy(id))return ToyView(id,close);
         var center=Subject(id);
         var origin=models[id];
         var front=Front(id);
         var across=Vector3.Cross(Y,front);
         if(!close){
+            if(id==8 && Island==6)return new RelicView(center+Y*.294f,front+across*.236f+Y*.171f,4.96f,3.83f);
             bool post=id==2 || id==5;
             return new RelicView(center+across*(post?.225f:0),front+across*(id==3?.763f:-.172f)+Y*.173f,
                 post?4.799f:4.036f,post?3.676f:id==0?3.23f:id==7?3.196f:3.087f);

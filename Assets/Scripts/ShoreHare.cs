@@ -9,8 +9,9 @@ internal static class ShoreHare {
     static readonly Color Pale=C(0xfff3d8),Cream=C(0xf4ddb7),Honey=C(0xce8b46),
         Rust=C(0xb54b38),Ink=C(0x301d2b),Pink=C(0xe89d91);
     static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
-    public static void Build(ForestMesh m,bool carrying){
-        int fur=carrying?2:5,eye=carrying?2:6,glint=carrying?3:7;
+    public static void Build(ForestMesh m,bool carrying,bool onStage=true){
+        bool lit=carrying && onStage;
+        int fur=lit?2:5,eye=lit?2:6,glint=lit?3:7;
         var face=V(0,1.038f,.193f);
         void Tuft(Vector3 start,Vector3 d,Vector3 w,Vector3 bow,Color col){
             m.Vane(start,d,w,bow,col,Pale,fur);
