@@ -1,8 +1,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Directory,
-    [ValidateRange(1,99)][int]$Edition = 7,
-    [int]$Triangles = 39972,
+    [ValidateRange(1,99)][int]$Edition = 8,
+    [int]$Triangles = 79738,
     [int]$Materials = 4,
     [string]$Blender = '5.3'
 )
@@ -30,7 +30,7 @@ try {
     $g.TextRenderingHint = 'AntiAliasGridFit'
     Add-MuguetType "M U G U E T    /    $number" 36 24 36 '#f3f1e1' 'Bold'
     Add-MuguetType "LILY OF THE VALLEY     $dot     PORTRAIT STUDY" 475 35 22 '#aabcae' 'Regular'
-    Add-MuguetType "$count TRIANGLES      /      $Materials MATERIALS      /      BLENDER $Blender" 1810 36 23 '#aabcae' 'Regular'
+    Add-MuguetType "$count TRIS      /      $Materials FBX MATERIALS      /      BLENDER $Blender" 1810 36 23 '#aabcae' 'Regular'
 
     $panels = [ordered]@{
         Front        = '01    FRONT'

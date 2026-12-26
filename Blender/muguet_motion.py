@@ -1,5 +1,5 @@
 """Generate the animated copy of the portrait. Never write into the static asset.
-blender -b --factory-startup --python-exit-code 1 -P Blender/muguet_motion.py -- Build/MuguetAurea --optix --review --movie
+blender -b --factory-startup --python-exit-code 1 -P Blender/muguet_motion.py -- Build/MuguetIris --optix --review --movie
 """
 import bpy, sys, math
 from math import sin, cos, radians, tau
@@ -9,10 +9,11 @@ args=sys.argv[sys.argv.index('--')+1:]
 out=Path(args[0]).resolve()
 bpy.ops.wm.open_mainfile(filepath=str(out/'Muguet.blend'))
 scene=bpy.context.scene
+stem=f"Muguet-{scene.get('Edition',7):02d}-Motion"
 bpy.context.preferences.filepaths.save_version=0
 group=next(c for c in scene.collection.children if c.name.startswith('01 '))
 face,eyes,hair,dress=sorted(group.objects,key=lambda o:o.name)
-assert scene['Low triangles']==39972
+assert scene['Low triangles']==sum(2*len(o.data.polygons) for o in group.objects)
 unit=.0015
 studio=next(c for c in scene.collection.children if c.name.startswith('02 '))
 rig=bpy.data.objects.new('Muguet | Motion',bpy.data.armatures.new('Breath and turn'))
@@ -33,6 +34,20 @@ hinge('Nape',339,chest)
 bpy.ops.object.mode_set(mode='OBJECT')
 rig.hide_render=True
 rig.data.display_type='STICK'
+# Root the short accents at the neck hinge in its rest pose. The longer
+# portrait-only curves follow neither the shoulder blend nor Wind, so leave
+# those out of motion renders. The animated mesh includes its own wisps.
+bpy.context.view_layer.update()
+for strand in scene.objects:
+    if strand.type!='CURVES' or not strand.name.startswith('Flyaways • '):continue
+    if strand.name.endswith('Back'):
+        strand.hide_render=strand.hide_viewport=True
+        continue
+    strand.parent=rig
+    strand.parent_type='BONE'
+    strand.parent_bone='Nape'
+    bpy.context.view_layer.update()
+    strand.matrix_parent_inverse=strand.matrix_world.inverted()
 def smooth(x):
     x=min(1.,max(0.,x))
     return x*x*(3-2*x)
@@ -109,7 +124,7 @@ scene['Profile matching']='To compare silhouettes use frame 1, then disable anim
 rig.hide_set(True)
 bpy.context.view_layer.objects.active=face
 face.select_set(True)
-dst=out/'Muguet-07-Motion.blend'
+dst=out/(stem+'.blend')
 bpy.ops.wm.save_as_mainfile(filepath=str(dst),compress=True)
 bpy.ops.wm.open_mainfile(filepath=str(dst))
 scene=bpy.context.scene
@@ -132,5 +147,5 @@ if '--review' in args or '--movie' in args:
         r.image_settings.media_type='VIDEO';r.image_settings.file_format='FFMPEG'
         r.ffmpeg.format='MPEG4';r.ffmpeg.codec='H264';r.ffmpeg.constant_rate_factor='HIGH'
         r.ffmpeg.audio_codec='NONE'
-        r.filepath=str(out/'Muguet-07-Motion.mp4')
+        r.filepath=str(out/(stem+'.mp4'))
         bpy.ops.render.render(animation=True)

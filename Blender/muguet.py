@@ -1,5 +1,5 @@
 """Muguet | long-lens portrait bust. Coordinates in plate pixels (X, depth, row).
-blender -b --factory-startup -t 10 -P muguet.py -- Build/Muguet [--final] [--edition 7] [--compact-fbx] [--camera-guides front.png oblique.png right.png]
+blender -b --factory-startup -t 10 -P muguet.py -- Build/Muguet [--final] [--edition 8] [--compact-fbx] [--camera-guides front.png oblique.png right.png]
 """
 import shutil, subprocess
 import bpy, bmesh, numpy as np, math, sys, os, json, time
@@ -9,7 +9,7 @@ from mathutils import Vector as V, Matrix
 args=sys.argv[sys.argv.index('--')+1:]
 out=Path(args[0]).resolve();out.mkdir(exist_ok=True,parents=True)
 final='--final' in args
-edition=int(args[args.index('--edition')+1]) if '--edition' in args else 7
+edition=int(args[args.index('--edition')+1]) if '--edition' in args else 8
 if not 1<=edition<=99:raise ValueError('--edition must be between 1 and 99')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
@@ -232,12 +232,13 @@ for s,window in zip([-1,1],holes[:2]):
     head.strip(rings)
     for j,k in enumerate(rings[-1]):head.seams.append((k,rings[-1][j-1]))
 
+smile_width=1.065
 rings=[loop(holes[-1])]
 for h,t in enumerate([.18,.39,.62,.82,.94,1,1.04,1.12,1.21,1.35]):
     ring=[]
     for j,idx in enumerate(rings[0]):
         q=tau*(j-4)/30-pi/2;u=cos(q);v=sin(q)
-        x=13.48*u
+        x=13.48*smile_width*u
         z=312.33-.89*u*u
         z+=1.42*v+.55*G(u,.225) if v<0 else 12.56*v**1.43
         x0=head.v[idx].x/unit;z0=473-head.v[idx].z/unit
@@ -246,16 +247,17 @@ for h,t in enumerate([.18,.39,.62,.82,.94,1,1.04,1.12,1.21,1.35]):
         c=mix(skin(xx,zz),lin('c9635e'),.63*G(t-.95,.23))
         if h>=6:
             xx=x*[.99,1.04,1.08,.89][h-6];yy=[556.15,560.23,566,569][h-6]+u*u*1.9
-            zz=z+(h-6)*.42*v;c=['e59183','ad5c53','924c48','74353b'][h-6]
-        jx=head.pt((xx,yy,zz),c,(.46 if t>.55 else .54,0,.465 if h>=6 else .095))
+            zz=z+(h-6)*.42*v
+            c=mix(lin(['e69487','bd6964','a45857','90484c'][h-6]),lin('ee9188'),.33*max(0,v))
+        jx=head.pt((xx,yy,zz),c,(.46 if t>.55 else .54,0,.405+.19*v if h>=6 else .095))
         head.keys.setdefault('Soft smile',{})[jx]=vec((xx,mix(yy,554.63+.023*xx*xx+1.34*(abs(v)-.68)**2+max(0,h-5)*2.37,t**.86),mix(zz,315.7-2.53*u*u+v*.94,t**1.35)))
         ring.append(jx)
     rings.append(ring)
 head.strip(rings)
 for j,k in enumerate(rings[6]):head.seams.append((k,rings[6][j-1]))
 for j in range(14):head.fs.append(tuple(rings[-1][a] for a in [j,j+1,-j-2,-j-1]))
-orb(0,'Tongue',(0,565.45,324.3),(11.65,3.1,5.34),'f48f86',16,6,(.44,0,.39))
-orb(0,'Upper incisors',(0,561,310.12),(12.1,2.8,2.12),'ffe2cd',16,6,(.47,0,.12))
+orb(0,'Tongue',(0,565.45,323.86),(11.65*smile_width,3.1,5.34),'f49590',16,6,(.44,0,.39))
+orb(0,'Upper incisors',(0,561,310.12),(12.1*smile_width,2.8,2.12),'ffe2cd',16,6,(.47,0,.12))
 def flowing(controls,t):
     # A uniform cubic spline rounds sharp turns while clamping the root and tip.
     f=max(0,min(1,t))*(len(controls)-1)
@@ -350,11 +352,11 @@ for s in [-1,1]:
             if h==2:z-=5.15*sin(pi*t);y=surface(x,z)-.93
             r=(.32+1.72*sin(pi*t*.86)**1.12 if not h else .055+.245*t if h==1 else .3*sin(pi*t))
             controls.append((x,y-1.72,z,r,r*.79))
-        p=stroke(0,['Chestnut lashes','Waterline','Eyelid crease'][h],controls,['543b37','e2a58e','c99385'][h],6,16)
+        p=stroke(0,['Chestnut lashes','Waterline','Eyelid crease'][h],controls,['695352','e2a58e','c99385'][h],6,16)
         p.keys['Blink']={j:vec((v.x/unit,socket(v.x/unit,277)-2.9,277-1.5*(abs(v.x/unit)-32)/16+1.6*(1-((abs(v.x/unit)-32)/16)**2)+.64*sin(j%6*pi/3))) for j,v in enumerate(p.v)}
     for i in [0,1,2]:
         x,y,z=lid(s,pi*(1.72+.077*i))
-        lash=stroke(0,'Silk lash',[(x,y-1.24,z, .68,.57),(x+2.35*s,y-.53,z+.28,.51,.43),(x+s*(4.91+i*.28),y+.64,z-1.13+i*.31,.02,.02)],'543b37',5,4)
+        lash=stroke(0,'Silk lash',[(x,y-1.24,z, .68,.57),(x+2.35*s,y-.53,z+.28,.51,.43),(x+s*(4.91+i*.28),y+.64,z-1.13+i*.31,.02,.02)],'695352',5,4)
         lash.keys['Blink']={j:v+V((0,-unit,(z-277)*unit)) for j,v in enumerate(lash.v)}
     stroke(0,'Soft brow',[(s*x,surface(x,z)-.85,z,r,.62*r) for x,z,r in [(14,247.9,.11),(22,244.4,.91),(32,243.2,1.06),(42,244.7,.75),(49,249,.07)]],'97817a',6,12)
     wire(0,'Nostril',[(s*x,surface(x,z)-.39,z) for x,z in [(2.7,298.24),(4.1,298.16),(5.5,297.85)]],.28,'d28775',4,4)
@@ -367,9 +369,8 @@ for s in [-1,1]:
               (109,270),(98,278),(86,286),(74,296),(60,300),(54,286)]
     for h,(r,offset,col) in enumerate([(0.01,6,'f2b399'),(.57,4,'f5bea4'),(.94,2,'f8b699'),(1,0,'ffcfb2'),(.97,-3,'ffddc6'),(.84,-5,'ffe0ca'),(.72,-4,'f8b092'),(.71,-.75,'b66553'),(.42,1.5,'da786b'),(.008,2.5,'aa594e')]):
         ring=[]
-        for j in range(20):
-            t=j*len(contours)/20;i=int(t)
-            x,z=np.asarray(contours[i])*(1-t+i)+np.asarray(contours[(i+1)%len(contours)])*(t-i)
+        for j in range(40):
+            x,z=interp([contours[-1],*contours,*contours[:2]],(1+j*len(contours)/40)/(len(contours)+2))
             x=79+r*(x-79);z=279+r*(z-279)
             z-=4.47*G(z-263,12)
             z+=5.08*G(z-296,25)*G(x-71,21)+2.68+3.7*G(z-261,20)*G(x-68,23)
@@ -420,6 +421,10 @@ def satin(t,a,p):
     return c*(1-.23*G(t,.15)+.06*G(t-.46,.19))
 def lock(points,s=1,n=10,l=19,label="Moon silk",axis=(0,-1,0)):
     braid=label=='Three strand plait'
+    # Sample the section and the longitudinal spline separately. Preserve
+    # the hollow underside even where a strand turns toward the camera.
+    n=max(8,n+3)
+    l=round(l*(1.85 if label in ('Ear wisp','Temple','Ahoge','Cheek','Side locks') else 1.5))
     if label in ('Parted fringe','Soft fringe','Moon silk') and points[-1][2]<270:
         points=[(x,y-.65,z,r*.87,d*.53) for x,y,z,r,d in points]
     return stroke(2,label,[(x*s,y,z,r,d) for x,y,z,r,d in points],satin,n,l,editable=True,axis=axis,hair=not braid)
@@ -439,22 +444,24 @@ def dome(phi,t):
 def skin_normal(phi,t):
     h=min(pi/2,t)
     return V((sin(phi)*sin(h),-cos(phi)*sin(h),-cos(h))).normalized()
-cap=Part(2,'Crown • lining');cap.steps=24
+cap=Part(2,'Crown • lining');cap.steps=48
 capgrid=[]
-for i in range(12):
+for i in range(21):
     ring=[]
-    for j in range(24):
-        a=tau*j/24+pi
-        stop=1.41+1.30*(1-cos(a))*.5
-        t=.005+stop*i/11
+    for j in range(cap.steps):
+        a=tau*j/cap.steps+pi
+        stop=1.28+.58*(1-cos(a))+.31*max(0,-cos(a))
+        t=.005+stop*i/20
         p=dome(a,t)-(1.7-5.25*G(t,.32))*skin_normal(a,t)
-        p.y-=6.7*max(0,cos(a))**5*G(t-.84,.35)
-        ring.append(cap.pt(p,lin('c2bab4')*(.88+.066*cos(13*a))))
+        # Recess the lining just beneath the seam, especially at the temples.
+        p.y-=4.6*max(0,cos(a))**4*G(t-.88,.36)
+        p.x*=1-.065*G(t-1.68,.47)
+        ring.append(cap.pt(p,lin('ada8a7')*(.88+.066*cos(13*a))))
     capgrid.append(ring)
 cap.strip(capgrid,True,True)
 def sweep(s,j,start,end,extent,width,rise,slip):
-    part=Part(2,'Combed mantle');part.steps=8;grid=[];ctrl=[]
-    steps=18
+    part=Part(2,'Combed mantle');part.steps=12;grid=[];ctrl=[]
+    steps=30
     if j>=3:extent+=.16*sin(s*1.2+2.84*j)
     for i in range(steps+1):
         t=i/steps
@@ -477,8 +484,8 @@ def sweep(s,j,start,end,extent,width,rise,slip):
                 if j==3:p.y+=13*G(p.z-271,40)
             return p
         row=[]
-        for b in range(8):
-            angle=tau*b/8-pi/2
+        for b in range(part.steps):
+            angle=tau*b/part.steps-pi/2
             u,v=crescent(angle)
             az=phi+spread*u
             width_here=spread*max(.1,sin(min(h,pi/2)))*80
@@ -537,7 +544,9 @@ for s in [-1,1]:
             breadth=r*(1+.10*sin(3*j+5*t)+.09*wave)*(1.05,1.02,1.12,.97,1.03)[j]
             knots.append((*p,breadth,max(.025,breadth*.78)))
         lock(knots,1,7 if j<3 else 8,14,'Long wave',(s*sin(a),cos(a),.05))
-    lock([(52,609,237,4,4),(61,605,273,6,5),(60,613,306,4,3),(63,598,337,4,4),(67,577,369,2,2),(59,571,398,.02,.02)],s,6,16,'Ear wisp')
+    lock([(52,609,237,4,4),(61,605,273,6,5),(60,611,304,4,3),
+          (61,597,324,3.6,3),(63,601,341,3.1,2.5),(65,598,355,2.6,2),
+          (64,582,373,1.9,1.6),(59,578,396,.02,.02)],s,6,16,'Ear wisp')
     lock([(28,562,173,12,11),(50,565,209,15,12),(66,587,252,12,10),(63,591,290,12,8),(54,593,318,10,7),(43,588,340,.06,.07)],s,8,18,'Temple',(.85*s,-1,0))
     lock([(55,565,213,4,4),(59,568,253,7,6),(58,573,285,5,4),(43,568,301,.1,.1)],s,6,12,'Cheek')
     # The fine strands follow the shoulder instead of branching out at the ears.
@@ -545,15 +554,16 @@ for s in [-1,1]:
           (101,692,328,2.42,1.75),(117,714,356,2.66,1.84),
           (116,730,387,1.83,1.42),(103,739,417,.09,.08)],s,5,15,'Loose silk')
     lock([(5,590,155,4,5),(27,565,175,15,11),(39,553,192,14,11),(52,549,217,14,8),(67,563,239,8,5),(78,588,247,.06,.08)],s,8,17,'Parted fringe',(.73*s,-1,0))
-    lock([(2,585,155,3,4),(18,545,178,13,10),(33,542,209,12,8),(43,548,234,6,5),(57,562,253,.04,.04)],s,8,16,'Soft fringe')
-lock([(-3,583,155,5,4),(-15,543,182,13,8),(-20,543,213,13,7),(-26,546,232,7,4),(-36,553,248,.04,.04)])
+    lock([(2,585,155,3,4),(18,552,177,14,10),(33,544,209,13,8),(43,548,234,6,5),(57,562,253,.04,.04)],s,8,16,'Soft fringe')
+lock([(-3,583,155,5,4),(-15,550,181,13,8),(-20,544,213,13,7),(-26,546,232,7,4),(-36,553,248,.04,.04)])
 lock([(-2,591,155,5,4),(-6,555,166,11,8),(-9,543,186,15,10),(-9,540,217,17,8),(-4,541,243,11,6),(12,548,263,.08,.04)],l=19)
 lock([(0,589,155,4,4),(7,554,170,9,8),(13,543,187,11,9),(16,536,211,12,8),(18,541,232,7,5),(29,551,247,.09,.09)])
-lock([(-1,585,155,1,1),(-8,542,184,1,1),(-11,536,198,1,.8),(-6,537,232,.85,.6),(10,546,260,.1,.06)],n=5,l=16)
+lock([(-1,585,155,1,1),(-8,549,184,1,1),(-11,539,198,1,.8),(-6,537,232,.85,.6),(10,546,260,.1,.06)],n=5,l=16)
 lock([(-1,608,158,4,3),(-8,584,143,3.4,3.1),(-2,593,132,3.17,3.15),(10,605,130,2,2.1),(20,613,136,.07,.1)],n=6,l=23,label='Ahoge')
 lock([(-21,599,167,1,1),(-51,583,182,2.4,2),(-81,600,188,1.58,1.3),(-91,617,178,.09,.09)],n=6)
-lock([(-58,627,282,4,4),(-64,607,330,7,5),(-57,591,366,6,5),(-48,582,394,5,4),(-51,581,407,3,2),(-68,585,419,.04,.02)],l=22,n=8)
-lock([(-49,626,295,3,3),(-68,608,348,3.3,3),(-53,584,389,3.1,2.6),(-68,582,402,.05,.06)],n=6)
+lock([(-58,627,282,4,4),(-64,607,324,7,5),(-62,610,342,6.7,5),
+      (-57,593,366,6,5),(-48,582,394,5,4),(-51,581,407,3,2),(-68,585,419,.04,.02)],l=22,n=8)
+lock([(-49,626,295,3,3),(-68,610,347,3.3,3),(-60,595,368,3,2.8),(-53,586,389,3.1,2.6),(-68,582,402,.05,.06)],n=6)
 for j in range(3):
     controls=[]
     for i in range(31):
@@ -568,7 +578,7 @@ lock([(60,565,415,4,3),(60,561,427,10,7),(58,560,445,9,7),(63,563,458,4,3),(69,5
 lock([(60,566,417,4,3),(53,561,435,5,3),(54,561,449,4,3),(59,564,459,.01,.01)],n=6,l=13)
 
 for s in (1,-1):
-    lock([(3,598,156,5,5),(36,570,175,17,14),(60,568,209,17,13),(74,580,233,12,10),(81,623,258,.2,.1)],s,9,16,'Over ear',(s,-.72,0))
+    lock([(3,598,156,5,5),(36,558,175,19,14),(60,560,209,19,13),(74,580,236,13,10),(81,623,258,.2,.1)],s,9,16,'Over ear',(s,-.72,0))
     lock([(3,607,156,4,3),(48,589,175,10,8),(68,588,212,9,6),(75,604,239,7,6),(79,632,260,5,3),(70,671,263,.01,.02)],s,7,16,'Feathering',(s,-.4,0))
     # Silver underlocks frame the neck without pulling the overlying curls flat.
     for inner in (0,1):
@@ -596,6 +606,21 @@ for s in (1,-1):
 
 for s in [-1,1]:
     lock([(48,586,213,6,3),(69,601,250,11,7),(69,609,273,14,8),(67,607,302,11,6),(55,590,336,.04,.04)],s,7,17,'Side locks',(s,-.04,0))
+    # Bridge the crown into the brow, with two fine overlapping sweeps at
+    # the hairline. Neither lock hangs freely in front of the eye.
+    lock([(3,592,154,2,1),(26,558,167,8,5),(45,547,191,10,6),
+          (57,551,219,8,4),(71,571,242,4,3),(78,612,254,.04,.03)],
+         s,9,21,'Crown sweep',(.8*s,-1,0))
+    lock([(8,592,154,1,1),(33,565,171,3,2),(47,548,196,2.8,1.5),
+          (51,545,214,1.7,1.1),(59,550,231,.05,.03)],
+         s,6,18,'Crown accent',(.8*s,-1,0))
+    lock([(54,571,206,5,3),(68,582,235,10,5),(74,606,249,10,6),
+          (78,631,253,6,4),(72,654,252,.04,.04)],s,8,18,'Temple fold',(s,-.25,0))
+    lock([(17,578,161,3,2),(39,563,169,8,4),(55,562,187,10,6),
+          (65,569,217,9,5),(71,581,233,5,3),(77,601,247,.05,.05)],
+         s,9,21,'Crown sweep',(s,-.65,0))
+    lock([(60,605,234,3,2),(71,591,260,5,3),(65,586,289,3.4,2),
+          (56,579,307,2,1.1),(44,573,313,.04,.05)],s,7,17,'Cheek sweep',(.76*s,-1,0))
 
 # Eighteen tapered cards on the outside of the solid fringe.
 # Card-local U follows the width, V follows the length. Bake a comb in atlas UV.
@@ -645,6 +670,9 @@ def crown(p):
         depth=p.y/unit
         p.y+=unit*(4.25*G(depth+75,16)*G(z-183,19)-4*G(depth+66,23)*G(z-218,28))
         p.z+=unit*4*G(depth+1,41)*G(z-159,20)
+    if z<225:
+        # Set the front edge into the crown. Fade the pressure toward the brow.
+        p.y+=unit*1.25*G(z-177,19)*G(p.y/unit+80,14)*G(p.x/unit,28)
     if z<234:
         w=min(1,(234-z)/79)
         p.z+=unit*.70*w*w*(3-2*w)
@@ -727,34 +755,47 @@ def piping(points,r,c='d8bb74',l=18,n=4):
 def leaf(k,name,p0,p1,width,col,axis,fold=1.5):
     v=V(p1)-V(p0);N=V(axis).normalized();u=N.cross(v).normalized()
     part=Part(k,name);grid=[]
-    for j in range(7):
-        f=j/6;w=(.022+.97*sin(pi*f)**.8)*width
+    lily=name=='Lily lance'
+    steps=18 if lily else 6
+    for j in range(steps+1):
+        f=j/steps;w=(.022+.97*sin(pi*f)**.8)*width
         strip=[]
-        for i in [-1,0,1]:
+        for i in ([-1,-.55,-.08,0,.08,.55,1] if lily else [-1,0,1]):
             p=V(p0)+v*f+u*i*w+N*(sin(pi*f)*fold*(1.8-abs(i)))
-            strip.append(part.pt(p,lin(col)*(.84+.27*f+.19*(i==0))))
+            c=lin(col)*(.84+.27*f+.19*(i==0))
+            if lily:
+                p+=N*(1.8*sin(2*pi*f)*i+.27*(i==0)*sin(pi*f))
+                c=mix(c,lin('cfda79'),.46*(i==0)*sin(pi*f))
+            strip.append(part.pt(p,c))
         grid.append(strip)
     part.strip(grid,False,True)
     part.shell=.39
     return part
 def bell(p,r,tilt=0):
     part=Part(3,'Convallaria');rows=[]
-    for i,(h,rad) in enumerate([(-1,.1),(-.85,.54),(-.43,.95),(.12,1),(.57,.77),(.85,1)]):
+    for h,rad in [(-1,.08),(-.95,.34),(-.82,.63),(-.61,.87),(-.35,.98),
+                  (-.12,1),(.13,.965),(.37,.86),(.61,.775),(.72,.82),(.79,.94),(.82,1)]:
         ring=[]
-        for j in range(12):
-            a=tau*j/12
-            z=(h-.2*(j%2)*(i==5))*r
-            ring.append(part.pt(V(p)+V((rad*cos(a)*r+z*tilt,rad*sin(a)*r,z)),mix(lin('cbc9a4'),lin('fffcef'),i/4)))
+        for j in range(36):
+            a=tau*j/36
+            roll=max(0,h/.82)**3
+            scallop=.5+.5*cos(6*a)
+            z=(h+(.30*scallop-.12)*roll)*r
+            width=rad*r*(1+(.20*scallop-.12)*roll+.019*cos(6*a))
+            tint=mix(lin('b3b891'),lin('fffdf1'),min(1,(h+1)*1.31))
+            ring.append(part.pt(V(p)+V((width*cos(a)+z*tilt,width*sin(a),z)),tint,(.46,0,.095)))
         rows.append(ring)
     part.strip(rows,True,True);part.shell=.32
-    orb(3,'Pollen',V(p)+V((r*tilt,0,r*.65)),(r*.36,)*3,'fbda89',6,4)
+    orb(3,'Pollen',V(p)+V((r*tilt,0,r*.65)),(r*.36,)*3,'fbda89',12,6)
 for p,r,t in [((84,566,229),9.4,.12),((98,573,225),5.8,-.18),((95,574,250),8.3,.31),((112,597,216),3.6,.12)]:
-    wire(3,'Bent stem',[(76,601,258),(79,581,218),(p[0]-5,p[1],p[2]-r-5),(p[0],p[1],p[2]-r*.8)],.89,'73863e',5,9)
+    wire(3,'Bent stem',[(76,601,258),(79,581,218),(p[0]-5,p[1],p[2]-r-5),(p[0],p[1],p[2]-r*.8)],.89,'73863e',8,24)
     bell(p,r,t)
 for p0,p1,w,c in [((74,595,246),(99,587,189),10,'758f37'),((72,592,247),(86,577,205),6,'5c772d'),((76,587,252),(121,602,238),8,'729447'),((78,584,243),(107,607,209),5,'445d2d')]:
     leaf(3,'Lily lance',p0,p1,w,c,(.76,-.73,0),3.7)
-# Pin the lily above the ear, with bells arcing away from the temple.
+# Scale the entire pin around its stem so leaves and pollen stay attached.
+lily_pivot=vec((78,658,257))
 for element in B[3]:
+    if getattr(element,'shell',0):element.shell*=.9
     for pt in element.v:
         x=pt.x/unit;z=473-pt.z/unit
         pt.y+=unit*(56+.71*(x-85)+5.6*G(z-203,26))
@@ -762,6 +803,7 @@ for element in B[3]:
         pt.y+=unit*(8.1+.27*(x-90))
         pt.x+=unit*6.9*G(x-83,12)*G(z-229,14)
         if element.name=='Lily lance':pt.x+=unit*(6.8*G(z-207,22)-6.2*G(z-237,14))
+        pt[:]=lily_pivot+(pt-lily_pivot)*.90+V((0,7.2*unit,1.5*unit))
 # Neck to shoulders
 def torso(k,name,rows,col,n=28):
     part=Part(k,name);grid=[]
@@ -1268,7 +1310,71 @@ def camera_backgrounds():
         guide.display_depth='FRONT';guide.alpha=.4;guide.frame_method='FIT'
         if '--pack-guides' in args:guide.image.pack()
         print('FITTING',cam.name,cam.data.lens,guide.alpha,guide.image.size[:],flush=True)
+def portrait_fibres():
+    """Editable, tapered Hair Curves for Cycles, separate from the FBX cage."""
+    layer=group("06  |  Portrait flyaways")
+    mat=bpy.data.materials.new('Filaments • pearl silver')
+    mat.use_nodes=True
+    tr=mat.node_tree
+    bs=tr.nodes.get("Principled BSDF")
+    bs.inputs['Base Color'].default_value=(*lin('cdc9c6'),1)
+    bs.inputs['Anisotropic'].default_value=.77
+    bs.inputs['Roughness'].default_value=.37
+    bs.inputs['Emission Color'].default_value=(*lin('d8d6d3'),1)
+    bs.inputs['Emission Strength'].default_value=.15
+    rng=np.random.default_rng(8108)
+    # Pick the outer edge on each section and ease away from it. Both the
+    # silhouette and the hair roots follow the actual deformed game locks.
+    def trace(part,normal,start,stop,lift,drift):
+        n=part.steps
+        rings=np.array(part.v).reshape(-1,n,3)
+        normal=np.asarray(normal,float);normal/=np.linalg.norm(normal)
+        centre=rings.mean(axis=1)
+        edge=np.take_along_axis(rings,np.argmax(rings@normal,axis=1)[:,None,None],axis=1)[:,0]
+        local=edge*.86+centre*.14
+        lateral=np.cross(normal,(0,0,1))
+        phase=rng.uniform(-1.1,1.1)
+        points=[]
+        for t in np.linspace(0,1,30):
+            p=flowing(local,start+(stop-start)*t)
+            arc=sin(pi*t*.88)
+            p+=unit*(normal*(lift*arc-.7*(1-t))+lateral*drift*(sin(1.6*pi*t+phase)*arc+.6*t))
+            points.append(p)
+        return points
+    for name,locks in [('Fringe',('Soft fringe','Parted fringe','Over ear','Crown sweep','Crown accent')),
+                       ('Temples',('Temple','Side locks','Cheek','Ear wisp','Cheek sweep','Temple fold')),
+                       ('Back',('Nape curl','Loose silk','Long wave'))]:
+        strands=[];radii=[]
+        for part in B[2]:
+            if part.name not in locks:continue
+            side=1 if part.v[len(part.v)//2].x>0 else -1
+            for j in range(4 if name!='Back' else 2):
+                if name=='Back':
+                    direction=(side*.92,.64 if part.name=='Long wave' else -.45,0)
+                    height=rng.uniform(3,8)
+                else:
+                    direction=((.22+.26*j)*side,-1+.21*j,.16 if name=='Fringe' else 0)
+                    height=rng.uniform(1.3,3.7) if name=='Fringe' else rng.uniform(1.5,4.7)
+                path=trace(part,direction,rng.uniform(.10,.42),rng.uniform(.84,1),height,rng.uniform(-4.8,4.8))
+                strands.append(path)
+                radius=rng.uniform(.105,.204)*unit
+                radii.extend(radius*(1-.97*t**1.4) for t in np.linspace(0,1,len(path)))
+        data=bpy.data.hair_curves.new(name+' • wisps')
+        data.add_curves([len(points) for points in strands])
+        data.attributes.new('radius','FLOAT','POINT')
+        data.attributes['position'].data.foreach_set('vector',np.vstack(strands).astype('f').ravel())
+        data.attributes['radius'].data.foreach_set('value',np.array(radii,'f'))
+        data.materials.append(mat)
+        strand=obj('Flyaways • '+name,data,layer)
+        strand.visible_shadow=False
+    scene['Portrait strands']=sum(len(o.data.curves) for o in layer.objects)
+    print('PORTRAIT FIBRES',scene['Portrait strands'],flush=True)
+
 def setup():
+    portrait_fibres()
+    for o in low[:2]:
+        soft=o.modifiers.new('Portrait smoothing','SUBSURF')
+        soft.levels=1;soft.render_levels=1;soft.uv_smooth='NONE'
     camera_backgrounds()
     # Row measurements remain available in front and profile. Rectified crops
     # (240 x 356 starting at row 117) remain private in the working scene.
@@ -1303,10 +1409,11 @@ def setup():
         tr=ma.node_tree;tr.nodes.active=next(n for n in tr.nodes if n.label=='Albedo')
     scene.camera=cameras[0];scene.render.resolution_x=1310;scene.render.resolution_y=1800;scene.cycles.samples=48
     scene.render.filepath='//Front.png'
-    scene['Asset']=f'Muguet | Aurea • portrait {edition:02d}'
+    scene['Asset']=f'Muguet | Iris • portrait {edition:02d}'
+    scene['Edition']=edition
     scene['Low triangles']=sum(len(f.vertices)-2 for o in low for f in o.data.polygons)
     scene['Sculpt triangles']=sum(len(f.vertices)-2 for o in high for f in o.data.polygons)
-    assert scene['Low triangles']==39972 and all(len(f.vertices)==4 for o in low for f in o.data.polygons)
+    assert len(low)==4 and all(len(f.vertices)==4 for o in low for f in o.data.polygons)
     print('AUDIT',scene['Low triangles'],scene['Sculpt triangles'],len(mats),flush=True)
     for o in low+high:
         assert all(math.isfinite(c) for v in o.data.vertices for c in v.co)
@@ -1378,8 +1485,11 @@ def limestone():
 def portrait_sheet(sculpt):
     for i,nm in enumerate(['Front','ThreeQuarter','Profile']):
         render(i,nm,1800 if final else 800,32 if final else 8)
+    for o in scene.objects:
+        if o.type=='CURVES':o.hide_render=True
     ink=bpy.data.materials.new('Graphite');ink.diffuse_color=(.016,.02,.024,1)
     for o in low:
+        if 'Portrait smoothing' in o.modifiers:o.modifiers['Portrait smoothing'].show_render=False
         o.hide_render=False;o.data.materials[0]=sculpt;o.data.materials.append(ink)
         wm=o.modifiers.new('Quad cage','WIREFRAME');wm.use_replace=False;wm.use_even_offset=False
         wm.material_offset=1;wm.thickness=.00052;wm.offset=1;wm.use_boundary=True
@@ -1418,6 +1528,8 @@ def additional_views(sculpt):
             for kb in list(o.data.shape_keys.key_blocks)[1:]:kb.value=0
     for o,h in zip(low,high):
         h.data.materials[0]=sculpt;o.hide_render=True
+    for o in scene.objects:
+        if o.type=='CURVES':o.hide_render=True
     clay.hide_render=False
     render(1,'Sculpt',1400 if final else 640,20)
     clay.hide_render=True
