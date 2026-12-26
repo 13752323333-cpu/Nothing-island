@@ -257,7 +257,11 @@ public sealed partial class IslandGame {
                 if(!footpath.Ready)path=false;
             }
         }else footpath.Hide();
-        if(deep.Active && path && !deep.Story.InReach &&
+        if(deep.Charting && (path || journalOpen)){
+            deep.GuideGarden(p);
+            path&=deep.Course.Ready;
+        }
+        if(deep.Active && !deep.Charting && path && !deep.Story.InReach &&
             (p-deep.Encounter).sqrMagnitude>11*11)dest+=Vector3.back*7+Vector3.up*4;
         shadows?.Show(duel,p);
         bool insert=study.Showing || ritual.Visiting || ritual.AtLetter || ritual.AtKnocker || ritual.Bloom;

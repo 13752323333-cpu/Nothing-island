@@ -604,7 +604,12 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(ReadingField){DrawField(alpha,page);return;}
         fieldIsland=-1;
         Card(page.Box(0,0,500,468),.88f*alpha,16,UiBorderSoft,UiMistDeep);
-        Label(page.Box(18,10,464,30),AtBellStage?"落 泉 岛   ·   雨 钟   ·   北 ↑":aloft?"云 海   ·   自 由   ·   北 ↑":deep.Active?DeepSea.Names[deep.Isle]+"   ·   "+DeepSea.Themes[deep.Isle]+"   ·   北 ↑":"空 灵 岛   ·   北 ↑",17,.92f*alpha);
+        if(deep.Active){
+            string layer=deep.GardenChart?"海庭":DeepSea.Themes[deep.Isle];
+            Label(page.Box(15,7,342,32),DeepSea.Names[deep.Isle]+"   ·   "+layer+"   ·   北 ↑",17,.92f*alpha);
+            if(ActionButton(page.Box(358,7,127,30),deep.GardenChart?"G   返回海图":"G   六处海庭",false,deep.GardenChart,alpha,14))
+                deep.GardenChart=!deep.GardenChart;
+        }else Label(page.Box(18,10,464,30),AtBellStage?"落 泉 岛   ·   雨 钟   ·   北 ↑":aloft?"云 海   ·   自 由   ·   北 ↑":"空 灵 岛   ·   北 ↑",17,.92f*alpha);
         Hairline(page.x+24,page.y+42,452);
         Vector2 Pin(Vector3 q)=>aloft?new Vector2(250+(q.x-p.x)*.56f,236-(q.z-p.z)*.56f):
             ShoreMap.Pin(q);
@@ -613,6 +618,7 @@ public sealed partial class IslandGame : MonoBehaviour {
                 ScaleMode.StretchToFill,true,0,WithAlpha(color,alpha),0,r);
         }
         if(deep.Active){
+            if(deep.GardenChart){DrawSeaGardens(alpha,page);return;}
             Vector2 Mark(Vector3 point){
                 var q=point-deep.Origin;
                 return new Vector2(250+q.x*1.69f,234-q.z*1.69f);

@@ -5,10 +5,44 @@ using UnityEngine;
 // Run as part of DeepCheck, with the real controller and the same drag
 // field as the player. Moving both ways also catches one-sided end caps.
 public sealed partial class DeepSea {
+    void FollowGarden(SpiritMotor motor,Vector3 from,bool fast){
+        var goal=GardenPin(ChartTarget);
+        var pos=motor.Reset(from,false);
+        var drift=Vector3.zero;
+        float dt=fast?1/30f:1/60f;
+        for(int j=0;j*dt<42;j++){
+            GuideGarden(pos);
+            if(!course.Ready || !(course.Distance>=0 && course.Distance<float.MaxValue) ||
+                course.Distance+.01f<Vector3.Distance(goal,pos) ||
+                (course.Sample(pos,course.Distance+.01f)-goal).sqrMagnitude>.001f)
+                throw new Exception("Invalid garden guidance "+Names[isle]+" / "+GardenName(ChartTarget));
+            if((pos-goal).sqrMagnitude<2.15f*2.15f)return;
+            pos=Swim(motor,(course.Aim-pos).normalized,false,false,fast,dt,ref drift,this);
+        }
+        throw new Exception("Stalled following garden route "+Names[isle]+" / "+GardenName(ChartTarget)+" at "+(pos-Origin));
+    }
     public void CheckGardens(SpiritMotor motor){
         if(windowCount!=windows.Length)throw new Exception("Missing sea passage "+Names[isle]);
         const float dt=1/60f;
         int before=Progress;
+        if(Charting || GardenChart)throw new Exception("Chart retained a previous sea");
+        for(int site=0;site<GardenCount;site++){
+            var goal=GardenPin(site);
+            var name=GardenName(site);
+            if(Depth(goal)<=1 || Nearby(goal)!=null || DockAt(goal)!=-1 ||
+               Physics.CheckCapsule(goal+Y*.51f,goal+Y*1.43f,.51f,IslandContact.Obstacles,QueryTriggerInteraction.Ignore))
+                throw new Exception("Unsafe chart target "+name);
+            PinGarden(site);
+            if(!Charting || ChartTarget!=site)throw new Exception("Unable to chart "+name);
+            FollowGarden(motor,Arrival(isle),false);
+            PinGarden(site);
+            if(Charting || course.Ready)throw new Exception("Unable to cancel "+name);
+            PinGarden(site);
+            if(site==1)FollowGarden(motor,Dock(0)+Y*2,true);
+            if(site==5)FollowGarden(motor,Pearl,true);
+            if(Call(goal,0)?.StartsWith(name)!=true || Charting || Progress!=before)
+                throw new Exception("Chart arrival changed progress "+name);
+        }
         for(int j=0;j<windowCount;j++){
             var (site,mid)=windows[j];
             string where=Names[isle]+" / "+site+" / "+j;
@@ -46,7 +80,7 @@ public sealed partial class DeepSea {
             if(Physics.CheckSphere(Origin+q,radius,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))
                 throw new Exception("School crosses sea masonry "+Names[isle]+" / "+fish+" at "+q);
         }
-        Debug.Log("Garden swims "+Names[isle]+" "+2*windowCount+", clear oculus, quest progress preserved, 16 school circuits");
+        Debug.Log("Garden swims "+Names[isle]+" "+2*windowCount+", eight guided approaches, clear oculus, quest progress preserved, 16 school circuits");
     }
 }
 #endif

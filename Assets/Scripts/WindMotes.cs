@@ -72,11 +72,12 @@ internal sealed partial class WindMotes : System.IDisposable {
             Dot(q,3.7f+f*3,C(0x362044),fog*.27f*Sin(PI*f),Ink.Fog);
         }
     }
-    void Thread(Vector3 from,Vector3 to,float t,Meadow world,bool surface,WalkRoute route){
+    void Thread(Vector3 from,Vector3 to,float t,Meadow world,bool surface,WalkRoute route,DeepSea.GardenCourse swim){
         if(route!=null && route.Searching)return;
         bool guided=route!=null && route.For(to);
-        var delta=(guided?route.Aim:to)-from;
-        float distance=guided?route.Distance:delta.magnitude;
+        bool diving=swim!=null && swim.Ready;
+        var delta=(diving?swim.Aim+Y*1.08f:guided?route.Aim:to)-from;
+        float distance=diving?swim.Distance:guided?route.Distance:delta.magnitude;
         if(distance<(guided?1.83f:4.1f))return;
         float length=Min(distance,34);
         var axis=delta.normalized;
@@ -92,7 +93,9 @@ internal sealed partial class WindMotes : System.IDisposable {
         for(int j=0;j<line.Length;j++){
             float u=j/(line.Length-1f),z=u*length,f=z/distance;
             float weight=SmoothStep(0,1,Min(z,distance-z)*.38f);
-            var q=(guided?route.Sample(from,z):from+axis*z)+weight*(side*(Sin(z*.49f+t*.53f)*.51f+Sin(z*.91f)*.18f)+
+            var waypoint=diving?swim.Sample(from-Y*1.08f,z)+Y*1.08f:guided?route.Sample(from,z):from+axis*z;
+            if(diving)weight*=.25f;
+            var q=waypoint+weight*(side*(Sin(z*.49f+t*.53f)*.51f+Sin(z*.91f)*.18f)+
                 Y*(.21f+.36f*Sin(z*.77f-t*.93f)));
             if(sample){
                 rise[j]=-500;
@@ -217,7 +220,7 @@ internal sealed partial class WindMotes : System.IDisposable {
         else if(home)DoorLight(flare,p,ritual.LightAge,story.FirstLight);
         else if(age>=0 && isle>=0)Burst(flare,isle,age,wide);
         Shader.SetGlobalVector(Track,Vector4.zero);
-        if(guide && !reading)Thread(p+Y*1.08f,destination,t,world,surface,route);
+        if(guide && !reading)Thread(p+Y*1.08f,destination,t,world,surface,route,water?.Course);
         if(!above && !reading && (!story.Healed || speaking || age>=0 || home || finale || resting || kin.Island>=0)){
             var at=p+Y*1.57f+camera.right*1.38f+camera.forward*.32f;
             var hand=p+Y*1.14f+camera.right*.42f+camera.forward*.32f;

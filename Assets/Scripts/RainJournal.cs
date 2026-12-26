@@ -191,7 +191,8 @@ public sealed partial class IslandGame {
         DrawStyledText(new Rect(lx+20,oy+42,lw-40,22),"听完的话  "+rain.Count+" / 7    ·    相遇  "+TotalShoreEncounters()+" / 63",textLeft,13,UiCeladon,.92f*a);
         ProgressBar(new Rect(lx+20,oy+69,lw-40,5),rain.Count/7f,UiGold,a);
 
-        int id=ReadingField?current:pinned>=0?pinned:rain.Clear || foundTime>0?Mathf.Max(0,lastSea):Selected();
+        int id=ReadingField?current:pinned>=0?pinned:deep.Active?deep.Isle:
+            rain.Clear || foundTime>0?Mathf.Max(0,lastSea):Selected();
         for(int i=0;i<7;i++){
             float top=oy+86+i*47;
             var row=new Rect(lx+12,top,lw-24,42);
@@ -219,7 +220,8 @@ public sealed partial class IslandGame {
             if(GUI.Button(row,GUIContent.none,GUIStyle.none))SelectJournalIsland(i);
         }
         Hairline(lx+20,oy+ch-44,lw-40);
-        DrawStyledText(new Rect(lx+16,oy+ch-36,lw-32,26),"点击或按 1–7 选岛   ·   再点取消锁定",text,13,UiMuted,.86f*a);
+        DrawStyledText(new Rect(lx+16,oy+ch-36,lw-32,26),
+            deep.Active && deep.GardenChart?"点击左栏选岛    ·    1–6 选择海庭":"点击或按 1–7 选岛   ·   再点取消锁定",text,13,UiMuted,.86f*a);
 
         // --- Center Column: Interactive Map ---
         IslandMap(a,new ChartRect(mx,oy));
@@ -248,6 +250,9 @@ public sealed partial class IslandGame {
                         (landTarget==ShoreVisit.Heart(id)?"这里藏着一段很深的记忆。":"按 E 开始「"+BreezeTrial.Name(id)+"」");
                 else clue="主线  "+rain.MainSteps(id)+" / 2    ·    "+BreezeTrial.Name(id)+"\n"+
                     "听完关键故事，完成玩法即可下潜。";
+            }else if(deep.Active && id==deep.Isle && !rain.Free(id)){
+                clue=deep.Story.InReach || PauseWay?rain.Hint(deep.Story,deep.EchoWindow):
+                    "游近"+TideMoment.Titles[id]+"    ·    水深 "+Mathf.RoundToInt(DeepSea.Depth(deep.Encounter))+" m";
             }else if(id==0 && !rain.Free(id) && rain.FirstLight>0)clue=RainLines.First(rain.FirstLight);
             else if(rain.Free(id))clue+="\n"+RainWindows.At(id).title+" · "+rain.Windows.Label(id);
 

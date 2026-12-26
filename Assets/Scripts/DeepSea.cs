@@ -53,6 +53,7 @@ public sealed partial class DeepSea : IDisposable {
         return Arrival(isle);
     }
     public void Open(int index){
+        ClearChart();
         if(index!=built){
             Clear();
             built=isle=index;
@@ -99,6 +100,7 @@ public sealed partial class DeepSea : IDisposable {
         Physics.SyncTransforms();
     }
     public void Close(){
+        ClearChart();
         if(root)root.gameObject.SetActive(false);
         isle=-1;
     }

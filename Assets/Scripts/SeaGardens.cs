@@ -17,7 +17,7 @@ public sealed partial class DeepSea {
         {(21,-47,0),(-22,-47,15),(-14,-66,0),(-56,5,0),(54,3,-15),(-40,57,-35)},
         {(-15,-34,0),(25,-38,15),(12,-59,0),(-50,15,0),(56,20,30),(32,57,0)}
     };
-    const int GardenCount=6;
+    internal const int GardenCount=6;
     static readonly string[] Pavilions={"弦月亭","藏卷亭","合环亭","浮莲亭","暖芯亭","星轨亭","卷叶亭"};
     static readonly string[] CourtNames={"","三汐拱廊","回潮断桥","西礁残廊","东礁残廊","天井环廊"};
     // One through passage in each pavilion and broken arcade, three in
@@ -45,7 +45,8 @@ public sealed partial class DeepSea {
         for(int j=0;j<windowCount;j++){
             var (site,center)=windows[j];
             if((player+Y-Origin-center).sqrMagnitude>36)continue;
-            string name=(site==0?Pavilions[isle]:CourtNames[site])+"    ·    ";
+            if(site==ChartTarget)PinGarden(-1);
+            string name=GardenName(site)+"    ·    ";
             string DistanceTo(string goal,Vector3 point)=>name+goal+"  "+RoundToInt(Vector3.Distance(player,point))+" m";
             if(!Story.Revealed)return DistanceTo(TideMoment.Titles[isle],Encounter);
             if((Progress&1)==0)return DistanceTo(Sites[isle],Ruin+Y*4);
@@ -146,6 +147,19 @@ public sealed partial class DeepSea {
             m.SeaRing(cap-Y*r*(.94f+.44f*j),X,Z,.94f*r,.073f*r,SeaBronze,5,16,4);
         m.FlushInlay(collar);
     }
+    // Cantilever the cord past both the capital and the lip of the bell.
+    // The oculus bells face outwards and keep the ascent shaft clear.
+    void PierChime(ForestMesh m,Vector3 cap,Vector3 outward,float pier,float drop,float r){
+        int detail=m.VertexCount;
+        var hook=cap+outward*(pier*1.42f+r*1.16f+.09f)-Y*(pier*.15f);
+        var knee=cap+outward*(pier*.96f)-Y*(pier*1.17f);
+        var elbow=hook-outward*r*.44f;
+        m.Tube(cap-Y*pier*.15f,hook,.105f,.071f,SeaBronze,7,5);
+        m.Tube(knee-outward*pier*.36f,elbow,.068f,.047f,SeaBronze,6,5);
+        m.Oval(hook,new Vector3(.105f,.125f,.105f),Limestone,2,8,4);
+        m.FlushInlay(detail);
+        Chime(m,hook,drop,r);
+    }
     // A porcellaneous bell with an inlaid waist, clapper and glowing pearl.
     void Chime(ForestMesh m,Vector3 hook,float drop,float r){
         int detail=m.VertexCount;
@@ -165,7 +179,7 @@ public sealed partial class DeepSea {
         int n=far?6:isle==1||isle==4?8:6;
         float s=far?.76f:1;
         var o=Plinth(m,bed,q,s*5.05f,n*2);
-        windows[windowCount++]=(far?5:0,o+Y*(far?1.92f:2.32f));
+        Opening(far?5:0,o+Y*(far?1.92f:2.32f));
         Vector3 across=Vector3.Cross(Y,front);
         Vector3 Ray(float u)=>front*Cos(u*Tau/n)+across*Sin(u*Tau/n);
         var crown=o+Y*(6.5f*s);
@@ -195,7 +209,7 @@ public sealed partial class DeepSea {
             if(far){
                 var p=crown+(a-o);
                 if(j%2==0)ShellLamp(m,p+Y*.42f,.81f);
-                else Chime(m,p+front*.18f,.95f,.39f);
+                else PierChime(m,p,d,.38f*s,.95f,.39f);
                 var next=crown+Ray(j+1.5f)*(3.98f*s);
                 Cable(m,p,next,-Y*.66f,.047f,SeaBronze,5,9);
                 continue;
@@ -294,7 +308,7 @@ public sealed partial class DeepSea {
             var top=j==broken?a+Y*1.52f:Cap(j);
             FlutedPier(m,a,top,.52f);
             if(j==broken)ShellLamp(m,top,.84f);
-            else if(site==1 || j==1)Chime(m,top+front*.67f,.77f,.37f);
+            else if(site==1 || j==1)PierChime(m,top,front,.52f,.77f,.37f);
         }
         for(int j=0;j<spans;j++){
             var middle=(Cap(j)+Cap(j+1))*.5f;
@@ -329,7 +343,7 @@ public sealed partial class DeepSea {
                     var p=center+front*step;
                     center.y=Max(center.y,bed.OnSand(p.x,p.z).y+1.53f);
                 }
-                windows[windowCount++]=(site,center);
+                Opening(site,center,site!=1 || j==1);
                 var apex=Arc(.5f);
                 if(site!=1 || j==1)ShellLamp(m,apex+Y*.53f,.89f);
                 Chime(m,apex-Y*.55f,.47f,.5f);

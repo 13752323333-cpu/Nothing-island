@@ -293,7 +293,7 @@ public sealed partial class IslandGame {
 
         // Collapsible objective strip: shown when compass is active or right after an update.
         bool showObj=(compass || objectiveTimer>0 || traceTime>0 || (rain.Clear && aloft && !rain.Healed)) &&
-            (!rain.Healed || HomePending || traceReturn || WildWalk) && !ritual.Raising && !Surfacing;
+            (!rain.Healed || HomePending || traceReturn || WildWalk || deep.Charting) && !ritual.Raising && !Surfacing;
         if(showObj){
             string obj=Objective();
             if(!string.IsNullOrEmpty(obj)){
@@ -325,8 +325,10 @@ public sealed partial class IslandGame {
         if(guide && !ride.Active && LocalTrail && !Surfacing && !PauseWay &&
             Destination(out var q,out string name)){
             bool routed=footpath.For(q);
-            var v=(routed?footpath.Aim:q)-p;
-            float range=routed?footpath.Distance:v.magnitude;
+            var swim=deep.Course;
+            bool diving=swim!=null && swim.Ready;
+            var v=(diving?swim.Aim:routed?footpath.Aim:q)-p;
+            float range=diving?swim.Distance:routed?footpath.Distance:swim!=null?0:v.magnitude;
             if(range>=(ritual.Raising?1.1f:ApproachDoor?1.7f:5.2f)){
                 int turn=Mathf.RoundToInt(Mathf.DeltaAngle(yaw,Mathf.Atan2(v.x,v.z)*Mathf.Rad2Deg));
                 string arrow=Mathf.Abs(turn)<10?"↑ 前方":(turn<0?"← 左转 ":"→ 右转 ")+Mathf.Abs(turn)+"°";
@@ -339,7 +341,8 @@ public sealed partial class IslandGame {
                 nextY=bar.yMax+10;
 
                 // World-space beacon dot.
-                var point=view.WorldToViewportPoint(routed?footpath.Sample(p+Vector3.up,Mathf.Min(range,7.6f)):q);
+                var point=view.WorldToViewportPoint(diving?swim.Sample(p,Mathf.Min(range,7.6f))+Vector3.up:
+                    routed?footpath.Sample(p+Vector3.up,Mathf.Min(range,7.6f)):q);
                 if(point.z>0 && point.x>.08f && point.x<.92f && point.y>.22f && point.y<.82f){
                     float bx=point.x*w,by=(1-point.y)*h;
                     GlowDot(bx,by,10+1.5f*Mathf.Sin(Time.unscaledTime*2.4f),new Color(1,.88f,.42f,.30f));
