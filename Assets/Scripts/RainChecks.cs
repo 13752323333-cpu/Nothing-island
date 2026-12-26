@@ -56,14 +56,31 @@ internal static class RainChecks {
             Require(solved && story.Free(i) && !story.Observe(m,true) && story.Count==original+1,"resolution "+i);
             return new RainStory(false,story.Snapshot);
         }
-        int orderings=0;
-        void Routes(RainStory progress){
-            if(progress.Clear){orderings++;return;}
-            Require(!progress.Answer(true) && !progress.Healed,"premature ending");
-            for(int i=0;i<7;i++)if(!progress.Free(i))Routes(TryOne(new RainStory(false,progress.Snapshot),i));
+        var path=new RainStory();
+        for(int i=0;i<7;i++){
+            Require(path.Frontier==i && !path.CanDive(i) && !path.Answer(true),"shore before sea");
+            for(int j=0;j<7;j++)Require(path.Open(j)==(j<=i),"locked island");
+            Require(!path.Help((i+1)%7,0),"foreign cure");
+            var sample=new TideMoment(i);
+            sample.Advance(7,2,0,false);sample.Touch();sample.Advance(21,2,0,false);
+            Require(!path.Observe(sample,true,true),"premature dive");
+            for(int j=8;j>=0;j--){
+                Require(path.Help(i,j) && !path.Help(i,j),"one cure per site");
+                path=new RainStory(false,path.Snapshot,path.Shore(i));
+                Require(path.Helped(i)==9-j && path.CanDive(i)==(j==0),"shore reload");
+            }
+            path=TryOne(path,i);
         }
-        Routes(new RainStory());
-        Require(orderings==5040,"permutations");
+        Require(path.Clear && path.Frontier==-1,"open sky");
+        for(int mask=0;mask<128;mask++){
+            var legacy=new RainStory(false,mask);
+            for(int i=0;i<7;i++){
+                bool complete=(mask&(1<<i))!=0;
+                Require(legacy.Open(i)==(complete || i==legacy.Frontier),"legacy access");
+                Require(legacy.CanDive(i)==complete,"legacy sea");
+            }
+        }
+        ShoreVisit.Check();
         Require(!new RainStory(false,-1).Clear && !new RainStory(false,128).Healed,"invalid snapshot");
         foreach(bool together in new[]{false,true}){
             var story=new RainStory(false,127);
@@ -102,7 +119,7 @@ internal static class RainChecks {
             var reload=new RainStory(false,story.Snapshot);
             Require(reload.Ending==(together?2:1) && !act.Talking,"ending");
         }
-        Debug.Log("Rain passed: 5040 sea orders with reloads, deliberate choices, threshold, two knocks, both endings.");
+        Debug.Log("Rain passed: seven ordered shores, 128 legacy masks, reloads, deliberate choices, threshold, two knocks, both endings.");
     }
 }
 #endif

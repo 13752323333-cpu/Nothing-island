@@ -10,6 +10,30 @@ internal sealed class RainStory {
     public int Count {get;private set;}
     public int Ending {get;private set;}
     public bool Clear=>Mask==All;
+    // Keep the old sea / ending snapshot intact. A finished sea in a legacy
+    // non-linear save also restores its shore, even beyond today's frontier.
+    public const int Sites=9,FullShore=(1<<Sites)-1;
+    const string ShoreKey="isle.embers.1.";
+    readonly int[] shore=new int[7];
+    public int Frontier=>Next(0);
+    public bool Open(int i)=>Free(i) || (i>=0 && i==Frontier);
+    public int Shore(int i)=>Free(i)?FullShore:shore[i];
+    public bool Restored(int i,int id)=>(Shore(i)&(1<<id))!=0;
+    public bool CanDive(int i)=>Open(i) && Shore(i)==FullShore;
+    public int Helped(int i){
+        int count=0;
+        for(int bits=Shore(i);bits>0;bits&=bits-1)count++;
+        return count;
+    }
+    public bool Help(int i,int id){
+        if(i<0 || i!=Frontier || id<0 || id>=Sites || Restored(i,id))return false;
+        shore[i]|=1<<id;
+        if(remember){
+            PlayerPrefs.SetInt(ShoreKey+i,shore[i]);
+            PlayerPrefs.Save();
+        }
+        return true;
+    }
     public bool Healed=>Ending!=0;
     public bool Free(int i)=>i>=0 && i<7 && (Mask&(1<<i))!=0;
     public int Snapshot=>Mask|(Ending<<7);
@@ -19,13 +43,18 @@ internal sealed class RainStory {
     bool sawInside,closing;
     TideMoment visit;
 
-    public RainStory(bool remember=false,int snapshot=0){
+    public RainStory(bool remember=false,int snapshot=0,int partialShore=0){
         this.remember=remember;
         int data=remember?PlayerPrefs.GetInt(Key,0):snapshot;
         if(data<0 || data>383)return;
         Mask=data&All;
         Ending=Clear?data>>7:0;
         for(int i=0;i<7;i++)if(Free(i))Count++;
+        int first=Frontier;
+        if(first>=0){
+            int bits=remember?PlayerPrefs.GetInt(ShoreKey+first,0):partialShore;
+            if(bits>=0 && bits<=FullShore)shore[first]=bits;
+        }
     }
     void Save(){
         if(!remember)return;
@@ -53,7 +82,7 @@ internal sealed class RainStory {
             visit=m;
             Lit=Promise=Away=sawInside=closing=false;
         }
-        if(m==null || Free(m.Id))return false;
+        if(m==null || Free(m.Id) || !CanDive(m.Id))return false;
         bool here=m.InReach;
         bool done=false;
         switch(m.Id){
@@ -135,7 +164,7 @@ internal static class RainLines {
         "门后没有人。门闩上缠着七根线，其中一根刚刚松了。"
     };
     public static readonly string[] Thread={
-        "你看，桥下的雨往天上落。去水里听听，那句话好像断在了半截。",
+        "桥下的雨在往天上落。别急着下水，先跟着我的光。岸上还有人在等。",
         "你也听见那个「别」了吗？刚才它响了好多遍。现在，我听见后半句了。",
         "黑雨碰到的东西，都会一遍遍说最害怕的那句话。连想念也会。",
         "落泉岛有口雨钟。以前七片海把话送上去，钟一响，它们就随雨落回各自的窗前。",

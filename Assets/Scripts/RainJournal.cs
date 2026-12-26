@@ -40,13 +40,14 @@ public sealed partial class IslandGame {
             Label(new Rect(l+48,top,25,43),(i+1).ToString(),15,.72f);
             Label(new Rect(l+77,top,87,43),NameOf(i),17);
             Label(new Rect(l+165,top,80,43),DeepSea.Themes[i],16,.92f,true);
-            Label(new Rect(l+243,top,76,43),rain.Free(i)?"已归还":"逆雨",15,rain.Free(i)?1:.58f);
+            Label(new Rect(l+243,top,76,43),rain.Free(i)?"已归还":rain.Open(i)?rain.Helped(i)+" / 9":"未开放",15,rain.Free(i)?1:.58f);
         }
         Hairline(l+25,y+409,291);
-        Label(new Rect(l,y+415,341,38),"按 1 至 7 翻看或追踪      J 收起指引",15,.78f);
+        Label(new Rect(l,y+415,341,38),"1 至 7 选已开岛屿    ·    再按取消",15,.78f);
         Label(new Rect(r,y+15,341,34),DeepSea.Names[id]+"   ·   "+TideMoment.Titles[id],20);
         Verse(new Rect(r+18,y+54,305,70),"「"+(rain.Free(id)?RainLines.Whole[id]:RainLines.Stuck[id])+"」",17,true);
         string clue=rain.Free(id)?RainLines.Evidence[id]:"潜入"+NameOf(id)+"的深潭，找到"+TideMoment.Titles[id]+"。";
+        if(!rain.CanDive(id))clue="岸上  "+rain.Helped(id)+" / 9    ·    生灵、草木与旧物\n靠近它们，留意峰的指引。";
         Verse(new Rect(r+22,y+120,297,66),clue,16);
         Hairline(r+25,y+199,291);
         bool last=rain.Healed && reread<0;
@@ -57,7 +58,7 @@ public sealed partial class IslandGame {
         Hairline(r+25,y+351,291);
         Verse(new Rect(r+18,y+364,305,79),Objective(),17,true);
         Label(new Rect(w*.5f-380,y+483,760,41),
-            "松开 Tab 返回     ·     J 切换方向指引     ·     C 上云     ·     R 回岛",16);
+            "松开 Tab 返回     ·     J 切换指引     ·     "+(WindPort()>=0?"C 随风去"+NameOf(WindPort()):rain.Clear?"C 上云":"逐岛净化后上云")+"     ·     R 回岛",16);
     }
     void DrawRain(float w,float h){
         if(foundTime>0 && lastSea>=0){
@@ -81,9 +82,7 @@ public sealed partial class IslandGame {
         var v=q-p;
         float range=v.magnitude;
         if(range<(ritual.Raising?1.1f:5.2f))return;
-        if(deep.Active && !rain.Free(deep.Isle) &&
-            ((deep.Isle==TideMoment.Pearl && rain.Promise && !rain.Away) ||
-              deep.Isle==TideMoment.Ship && rain.Lit))return;
+        if(PauseWay)return;
         int turn=Mathf.RoundToInt(Mathf.DeltaAngle(yaw,Mathf.Atan2(v.x,v.z)*Mathf.Rad2Deg));
         string heading=Mathf.Abs(turn)<10?"前方":(turn<0?"左转 ":"右转 ")+Mathf.Abs(turn)+"°";
         string shift=Mathf.Abs(v.y)<4?"":(v.y>0?"   上升 ":"   下降 ")+Mathf.RoundToInt(Mathf.Abs(v.y))+"m";

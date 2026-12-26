@@ -1,0 +1,223 @@
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+public sealed partial class IslandGame {
+    readonly ShoreVisit visitShore=new ShoreVisit();
+    ShoreKin kin;
+    WindMotes motes;
+    int landTarget=-1,arrival=-1,returningLight=-1,flareIsle=-1,transfer=-1;
+    float firstWords,reminder,borderDelay,flareAge=-1,crossingAge,windClock;
+    Vector3 flareAt;
+    bool sunrise;
+    bool Surfacing=>sunrise && flareAge>=0 && flareAge<5.9f;
+    float Breath=>Surfacing?Sin(PI*flareAge/5.9f):0;
+
+    void StartShores(){
+        kin=new ShoreKin();motes=new WindMotes();
+        compass=!rain.Healed;
+    }
+    void ShellOfMist(){
+        if(borderDelay>0)return;
+        borderDelay=3;
+        string message=rain.Count==0?"先留在雾杉岛吧。还有声音没被听见。":
+            "风还过不去。先把"+NameOf(rain.Frontier)+"的雨送回去。";
+        Say("峰    "+message);narrator.Listen(message);
+    }
+    void RespectCoast(Vector3 prior){
+        if(ShoreVisit.Allowed(rain,meadow.chart,p))return;
+        // Resolve axes separately so skimming the ceiling never pins the player
+        // and the traveller can still rise when pressing against a closed coast.
+        var next=p;
+        if(next.y>69){next.y=69;up=Min(up,0);}
+        if(!ShoreVisit.Allowed(rain,meadow.chart,next)){
+            next.x=prior.x;next.z=prior.z;velocity=Vector3.zero;
+        }
+        p=motor.Reset(next,false);
+        ShellOfMist();
+    }
+    int WindPort(){
+        if(aloft || deep.Active)return -1;
+        if(pinned>=0 && pinned!=current && rain.Open(pinned))return pinned;
+        if(!rain.Clear)return rain.Frontier==current?-1:rain.Frontier;
+        return !narrator.LetterComplete && current!=0?0:-1;
+    }
+    bool CrossInput(float dt){
+        if(transfer>=0){
+            float before=crossingAge;
+            crossingAge+=dt;
+            if(before<.89f && crossingAge>=.89f){
+                int to=transfer;
+                Return(to);transfer=to;
+                pinned=-1;foundTime=0;compass=true;opening=0;
+                Ring();
+            }
+            if(crossingAge>=1.88f){transfer=-1;crossingAge=0;}
+            return true;
+        }
+        if(!Input.GetKeyDown(KeyCode.C) || ritual.Talking || ritual.Raising || aloft)return false;
+        if(deep.Active){
+            Say("按 B 回到潭口，峰在岸上等你");return true;
+        }
+        int target=WindPort();
+        if(target>=0 && rain.Open(target)){
+            if(Surfacing && flareAge<2.4f){Say("听，整座岛都醒了");return true;}
+            transfer=target;crossingAge=0;visitShore.Reset();
+            velocity=Vector3.zero;up=travelSpeed=0;
+            self.Cue(SpiritGestures.Gesture.DriftLeaf);
+            Ring();return true;
+        }
+        if(rain.Clear)return false;
+        ShellOfMist();
+        return true;
+    }
+    void DrawCross(float w,float h){
+        float a=SmoothStep(0,1,Min(crossingAge/.78f,(1.88f-crossingAge)/.84f));
+        GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
+            new Color(.052f,.176f,.228f,a),0,0);
+        if(a<.2f)return;
+        for(int i=0;i<94;i++){
+            float f=Repeat(crossingAge*.73f+i*.618f,1);
+            float y=h*.5f+Sin(f*8-crossingAge)*h*.098f+Cos(i*5)*h*.031f;
+            GlowDot(f*w,y,1.2f+1.1f*Sin(i*4),new Color(.97f,.89f,.58f,a*Sin(f*PI)));
+        }
+        Label(new Rect(w*.5f-284,h*.5f-132,568,49),NameOf(transfer)+"    ·    "+DeepSea.Themes[transfer],24,a);
+    }
+    bool ShoreInput(float dt,bool pressed){
+        if(kin.Island<0 || kin.Island!=current || deep.Active || aloft || ride.Active ||
+            hidden || passage.Cover>.01f || ritual.Talking){visitShore.Reset();return false;}
+        int id=kin.Nearest(rain,p,4.25f);
+        bool replying=visitShore.Reply;
+        bool still=travelSpeed<.51f && Abs(up)<2;
+        bool done=visitShore.Step(id,pressed,Input.GetKey(KeyCode.E),still,dt);
+        if(id<0)return false;
+        if(!replying && visitShore.Reply){
+            bell.PlayOneShot(meadow.stories.DoorKnock,.64f);pulseTime=Time.time;
+        }
+        if(pressed && !done && visitShore.Active){
+            self.Cue(id%3==0?SpiritGestures.Gesture.Listen:id%3==1?SpiritGestures.Gesture.CatchLight:SpiritGestures.Gesture.Bow);
+            if(id%3==2 && !replying)Ring();
+        }
+        if(done && rain.Help(current,id)){
+            flareAt=kin.Sites[id];flareAge=0;flareIsle=current;sunrise=false;
+            Ring();unchecked{calls++;}
+            self.Cue(SpiritGestures.Gesture.Wonder);
+            int count=rain.Helped(current);
+            Say(ShoreVoice.Name(id)+"    ·    "+count+" / 9");
+            string line=ShoreVoice.Heard(current,id);
+            narrator.Listen(line);
+            firstWords=-1;reminder=rain.CanDive(current)?6.7f:24;
+            visitShore.Reset();landTarget=-1;
+        }
+        // Only consume a deliberate contact. The player can walk away at any time.
+        return pressed;
+    }
+    void PickLight(int i){
+        landTarget=-1;
+        if(i!=rain.Frontier || i<0)return;
+        // The first witness is near the arrival. Afterwards keep a stable
+        // destination until it is helped, even around a distance tie.
+        landTarget=!rain.Restored(i,0)?0:kin.Nearest(rain,p,500);
+    }
+    bool LandAim(out Vector3 point,out string name){
+        point=default;name=null;
+        if(landTarget<0 || kin.Island!=rain.Frontier || kin.Island<0)return false;
+        point=kin.Sites[landTarget]+Vector3.up*1.18f;
+        name=ShoreVoice.Name(landTarget);
+        return true;
+    }
+    string ShoreObjective(){
+        int i=rain.Frontier;
+        if(i<0)return null;
+        if(current!=i)return rain.Count>0?"按 C 随峰去"+NameOf(i):"沿着金光，回到雾杉岛";
+        if(rain.CanDive(i))return NameOf(i)+"  ·  到潭心长按 Shift 下潜";
+        return "岸上  "+rain.Helped(i)+" / 9    ·    寻找"+(landTarget>=0?ShoreVoice.Name(landTarget):"墨雾里的微光");
+    }
+    void LiftWeather(float fog){
+        // Meadow resets the local palette every frame, before this override.
+        float presence=Shader.GetGlobalFloat("_IslandPresence");
+        if(presence<=0)return;
+        float dark=presence*fog,warm=presence*Breath;
+        void Mix(string key,int bruise,int clear){
+            var normal=Shader.GetGlobalColor(key);
+            var dim=Color.Lerp(normal,ForestMesh.C(bruise),dark);
+            Shader.SetGlobalColor(key,Color.Lerp(dim,ForestMesh.C(clear)*1.34f,warm*.55f));
+        }
+        Mix("_IslandMist",0x30253f,0xaadfd4);
+        Mix("_IslandSky",0x191629,0x64baca);
+        Mix("_IslandLight",0x847898,0xffe6a2);
+        float normal=Shader.GetGlobalFloat("_MistDistance");
+        Shader.SetGlobalFloat("_MistDistance",Lerp(normal,16,dark)+warm*24);
+    }
+    void Dawn(int island){
+        returningLight=-1;flareAge=0;sunrise=true;flareIsle=island;
+        flareAt=p;foundTime=0;traceTime=0;
+        narrator.Listen(ShoreVoice.Rise[island]);
+        self.Cue(SpiritGestures.Gesture.Stretch);
+        bell.PlayOneShot(meadow.stories.BronzeVoice,.63f);
+        Say(NameOf(island)+"    ·    雨停了");
+    }
+    void ShoreStep(float dt,int shore){
+        windClock+=dt;borderDelay-=dt;
+        if(flareAge>=0){
+            float old=flareAge;flareAge+=dt;
+            if(sunrise && old<2.35f && flareAge>=2.35f){
+                Ring();
+                if(!rain.Clear)Say("风已通往"+NameOf(rain.Frontier)+"    ·    C 随风去");
+            }
+            if(flareAge>=(sunrise?6:2.6f)){flareAge=-1;sunrise=false;}
+        }
+        int island=deep.Active || aloft?-1:current;
+        if(kin.Island!=island){
+            kin.Bind(meadow,island,rain);visitShore.Reset();PickLight(island);
+        }
+        if(island>=0 && returningLight==island && passage.Cover<.17f && dt>0)Dawn(island);
+        if(island>=0 && !rain.Free(island)){
+            if(landTarget<0 && !rain.CanDive(island))PickLight(island);
+            if(island!=arrival){
+                arrival=island;firstWords=island==0?6.3f:2.3f;
+                reminder=26;
+            }
+            if(dt>0 && transfer<0 && shore==island && !ritual.Talking){
+                reminder-=dt;
+                if(firstWords>0 && (firstWords-=dt)<=0)
+                    narrator.Listen(rain.CanDive(island)?ShoreVoice.Below[island]:ShoreVoice.Arrival[island]);
+                if(reminder<=0 && narrator.Caption==null && !visitShore.Active){
+                    reminder=48;
+                    if(rain.CanDive(island))narrator.Listen(ShoreVoice.Below[island]);
+                    else if(landTarget>=0)narrator.Listen("看，"+ShoreVoice.Name(landTarget)+"那边还有一点光。我在你身边。");
+                }
+            }
+        }
+        kin.Animate(windClock,dt,rain,visitShore,p);
+        float fog=0;
+        if(island>=0){
+            if(!rain.Free(island))fog=1-.061f*rain.Helped(island);
+            else if(returningLight==island)fog=.45f;
+            else if(Surfacing && flareIsle==island)fog=.45f*(1-SmoothStep(0,1,flareAge/2.58f));
+            LiftWeather(fog);
+        }
+        Vector3 dest=default;
+        bool path=compass && !ritual.Talking && !ride.Active && !Surfacing && !hidden &&
+            !PauseWay && Destination(out dest,out _);
+        if(deep.Active && path && !deep.Story.InReach &&
+            (p-deep.Encounter).sqrMagnitude>11*11)dest+=Vector3.back*7+Vector3.up*4;
+        if(ritual.GivingVoice && ritual.Stage==RainRitual.Act.Rain && dt>0){
+            flareAge=0;flareAt=RainRitual.Bell(p);flareIsle=6;sunrise=true;
+        }
+        motes.Draw(meadow,kin,rain,p,view.transform,windClock,dt,fog,path,dest,
+            !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise);
+    }
+    bool PauseWay=>deep.Active && !rain.Free(deep.Isle) &&
+        ((deep.Isle==TideMoment.Pearl && rain.Promise && !rain.Away) ||
+        deep.Isle==TideMoment.Ship && rain.Lit || deep.Story.Released);
+    void DrawShore(){
+        if(deep.Active || aloft || ritual.Talking)return;
+        if(visitShore.Site>=0 && visitShore.Active){
+            float x=Screen.width/Min(Screen.width/1280f,Screen.height/720f)*.5f-100;
+            float y=Screen.height/Min(Screen.width/1280f,Screen.height/720f)-83;
+            Hairline(x,y,200);
+            GUI.DrawTexture(new Rect(x,y-1,200*visitShore.Progress,3),Texture2D.whiteTexture,ScaleMode.StretchToFill,
+                true,0,new Color(1,.82f,.4f),0,0);
+        }
+    }
+}

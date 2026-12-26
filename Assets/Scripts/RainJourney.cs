@@ -17,12 +17,7 @@ public sealed partial class IslandGame {
     }
     bool AtOldDoor=>OnFirstShore && (p-meadow.stories.spots[0]).sqrMagnitude<64;
     bool ByRainBell=>aloft && !ride.Active && RainRitual.AtBell(p);
-    int Selected(){
-        if(pinned>=0 && !rain.Free(pinned))return pinned;
-        if(deep.Active && !rain.Free(deep.Isle))return deep.Isle;
-        if(current>=0 && !rain.Free(current))return current;
-        return rain.Next(0);
-    }
+    int Selected()=>rain.Frontier;
     Vector3 Spring(int index){
         if(index==HiddenCove.Index)return HiddenCove.Center;
         float best=float.MaxValue;
@@ -40,13 +35,12 @@ public sealed partial class IslandGame {
         if(rain.Healed)return RainLines.After;
         if(rain.Clear){
             if(deep.Active)return "按 B 返回潭口";
-            if(!narrator.LetterComplete)return aloft?"按 R 下云，去雾杉岛的旧门":"回到雾杉岛，回应旧门里的孩子";
+            if(!narrator.LetterComplete)return aloft?"按 R 下云，去雾杉岛的旧门":current!=0?"按 C 随峰回到雾杉旧门":"跟着金光，回应旧门里的孩子";
             return aloft?"飞往落泉岛南面的雨钟":"按 C 上云，去落泉岛南面的雨钟";
         }
-        if(deep.Active)return rain.Free(deep.Isle)?"按 B 返回，去另一片海":"找到"+TideMoment.Titles[deep.Isle]+"，听听黑雨留住了什么";
+        if(deep.Active)return rain.Free(deep.Isle)?"按 B 浮出水面，看看岸上":"找到"+TideMoment.Titles[deep.Isle]+"，听听黑雨留住了什么";
         if(aloft)return "按 R 回岛，沿逆雨寻找深潭";
-        int i=Selected();
-        return NameOf(i)+"  ·  到潭心长按 Shift 下潜";
+        return ShoreObjective();
     }
     bool Destination(out Vector3 q,out string name){
         q=default;name=null;
@@ -69,11 +63,16 @@ public sealed partial class IslandGame {
             q=meadow.stories.spots[0]+Vector3.up;name="雾杉旧门";return true;
         }
         int id=Selected();
+        if(LandAim(out q,out name))return true;
+        if(!rain.CanDive(id)){
+            q=id==HiddenCove.Index?HiddenCove.Spawn:meadow.chart.Home(id);
+            name=NameOf(id);return true;
+        }
         q=Spring(id);name=NameOf(id)+" · 深潭";return true;
     }
     void TideChanged(bool press){
         if(!deep.Active || !rain.Observe(deep.Story,press,deep.EchoWindow))return;
-        lastSea=deep.Isle;
+        lastSea=returningLight=deep.Isle;
         PlayerPrefs.SetInt("isle.rain.last",lastSea);
         PlayerPrefs.Save();
         if(pinned==lastSea)pinned=-1;
@@ -85,6 +84,7 @@ public sealed partial class IslandGame {
     // collect a souvenir, ring a bell, or advance the narrative.
     bool RainInput(float dt){
         if(Input.GetKey(KeyCode.Tab)){
+            visitShore.Reset();
             if(Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.RightArrow)){
                 int end=rain.Healed?rain.Count+1:rain.Count;
                 int page=reread<0?end:reread;
@@ -92,7 +92,8 @@ public sealed partial class IslandGame {
                 reread=page==end?-1:page;
             }
             for(int i=0;i<7;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))){
-                pinned=i;compass=!rain.Free(i);
+                if(!rain.Open(i)){Say("墨雨未散    ·    先去"+NameOf(rain.Frontier));continue;}
+                pinned=pinned==i?-1:i;compass=true;
             }
             if(ride.Active)FollowRay(dt);
             return true;
@@ -125,6 +126,7 @@ public sealed partial class IslandGame {
             return true;
         }
         if(ritual.Raising)return Input.GetKeyDown(KeyCode.G);
+        if(ShoreInput(dt,e))return true;
         if(!e || ride.Active || hidden || passage.Cover>.01f)return false;
         if(ritual.Enter(narrator.LetterComplete,AtOldDoor,ByRainBell)){
             rest=false;velocity=Vector3.zero;up=travelSpeed=0;
@@ -152,16 +154,20 @@ public sealed partial class IslandGame {
             if(!offered && rainAge>19 && !rain.Healed && !ritual.Talking &&
                     narrator.Caption==null && !narrator.CanCall && !deep.Active && !aloft){
                 offered=true;traceTime=9;
-                if(rain.Count==0 && shore==0)narrator.Listen(RainLines.Thread[0]);
+                if(rain.Count==0 && shore==0 && rain.Helped(0)==0)narrator.Listen(RainLines.Thread[0]);
             }
             if(deep.Active && passage.Cover<.05f)TideChanged(false);
         }
+        ShoreStep(dt,shore);
         rainBell.Step(p,deep,shore,shore>=0?Spring(shore):default,rain,ritual,dt);
     }
     string RainVoice=>!ritual.Talking?null:ritual.Speaker=="峰"?ritual.Words:"";
     string RainPrompt(){
         if(ritual.Raising)return ritual.Holding?"按住空格    提起红绳":"靠近红绳圈    穿进圈心";
         if(ride.Active)return null;
+        if(visitShore.Site>=0)return visitShore.Prompt;
+        if(!deep.Active && !aloft && WindPort()>=0 && (rain.Count>0 || pinned>=0) && !Surfacing)
+            return "C    随峰去"+NameOf(WindPort());
         if(rain.Clear && !narrator.LetterComplete && AtOldDoor)return "E   在旧门前展开信";
         if(ByRainBell)return rain.Healed?"E   听雨":rain.Clear && narrator.LetterComplete?"E   接近红绳":"E   听一听雨钟";
         return null;
