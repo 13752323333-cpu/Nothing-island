@@ -4,7 +4,7 @@ using static ForestMesh;
 
 internal sealed partial class IslandWoods {
     public static readonly string[] Names={"雾杉岛","白桦岛","榕树岛","樱雨岛","红杉岛","枯海岛"};
-    public static readonly string[] Themes={"等待","回忆","思念","告别","陪伴","自我","秘密"};
+    public static string[] Themes=>DeepSea.Themes;
     static readonly int[] Bark={0x584f40,0xe4ddd0,0x625640,0x554346,0x87462d,0x586270};
     static readonly int[] Leaf={0x315c4b,0xe3b454,0x416b38,0xc69193,0x396048,0x46434b};
     readonly Dictionary<Place,int> variants=new Dictionary<Place,int>();
@@ -69,7 +69,8 @@ internal sealed partial class IslandWoods {
     public void OpenPaths(Chart chart,OldElder grove){
         chart.props=System.Array.FindAll(chart.props,a=>{
             if(a.isle<0)return true;
-            if(a.n=="Stone")return !paths.Contains(a.isle,a.P,1.36f*a.s);
+            if(a.n=="Stone")return !paths.Blocked(a.isle,a.P,1.36f*a.s);
+            if(a.n=="Sedge" || a.n=="Fern" || a.n=="Mistcap" || a.n=="Honeycap")return paths.KeepPlant(a);
             if(Owns(a)){
                 if(!paths.BlocksTree(a))return true;
                 variants.Remove(a);
@@ -79,7 +80,9 @@ internal sealed partial class IslandWoods {
             // Preserve the door frame, but leave both ends of the bridge
             // open for the landing and the following camera.
             bool abutment=Mathf.Abs(a.x)<10.6f && Mathf.Abs(a.z+13)<3.6f;
-            if(!abutment && (a.x*a.x+(a.z+6)*(a.z+6)<144 || !paths.Contains(0,a.P,1.9f*a.s)))return true;
+            bool doorway=a.x*a.x+(a.z+6)*(a.z+6)<144;
+            if(!abutment && !paths.Route(0).Contains(a.P,1.9f*a.s) &&
+                (doorway || !paths.Contains(0,a.P,1.9f*a.s)))return true;
             grove.ClearRoots(a);
             return false;
         });

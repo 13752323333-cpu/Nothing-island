@@ -3,6 +3,9 @@ using UnityEngine;
 
 // Horizontal space reserved for walking, turning and low flight. A single layout
 // drives forest placement, collision baking and the rolling ground cover.
+#if UNITY_6000_7_OR_NEWER
+[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
 internal sealed class IslandPaths {
     readonly struct Lane {
         readonly Vector2 start,delta;
@@ -21,6 +24,54 @@ internal sealed class IslandPaths {
         }
     }
 
+    // Plan the circuit before baking colliders. Locate uses these same anchors
+    // to settle each encounter onto dry, level ground after the bake.
+    internal sealed class Trail {
+        // Start on the open side of each landing. In particular the first
+        // rabbit belongs on the lip of the bridge, above the hidden bank.
+        static readonly Vector3[] arrival={
+            new Vector3(10.94f,0,-1.15f),new Vector3(8.56f,0,2.78f),new Vector3(9.7f,0,2.42f),
+            new Vector3(8.34f,0,3.37f),new Vector3(10.39f,0,6),new Vector3(4.77f,0,7.63f),
+            new Vector3(7.79f,0,4.5f)
+        };
+        readonly List<Lane> clearings=new List<Lane>(20);
+        readonly Vector3[] anchors=new Vector3[RainStory.Sites];
+        public Vector3 this[int i]=>anchors[i];
+        public readonly float Facing;
+        public float ArrivalYaw=>Facing-10; // Frame the witness beside the spirit's wings.
+        readonly int ridge=-1;
+        public float DriftCost(int i)=>i==0?1.8f:i==ridge?.65f:.11f;
+
+        public Trail(int id,Vector3 center,float radius,Vector3 home){
+            Facing=Mathf.Atan2(arrival[id].x,arrival[id].z)*Mathf.Rad2Deg;
+            if(id==TideMoment.Ship)ridge=6;
+            clearings.Add(new Lane(home,home,6.5f));
+            for(int i=0;i<anchors.Length;i++){
+                float angle=-Mathf.PI*.5f+(i-1)*Mathf.PI*.25f+.16f*id;
+                var q=i==0?home+arrival[id]:
+                    center+ForestMesh.Rad(angle)*(radius*(i%2==1?.69f:.442f));
+                // Stay on the shoulder of the banyan ridge and below the
+                // cove's waterfall. Straight up either face requires lift.
+                if(i==ridge)q=center+new Vector3(-42.28f,0,18.84f);
+                if(id==HiddenCove.Index && i==5)q=center+new Vector3(-13.16f,0,13.92f);
+                anchors[i]=q;
+                // Allow for a player who turns as soon as E is in range.
+                clearings.Add(new Lane(i==0?home:anchors[i-1],q,4.12f));
+                clearings.Add(new Lane(q,q,6.35f));
+            }
+            clearings.Add(new Lane(anchors[anchors.Length-1],center,3.25f));
+        }
+
+        public bool Contains(Vector3 point,float margin=0){
+            var p=new Vector2(point.x,point.z);
+            foreach(var lane in clearings)if(lane.Contains(p,margin))return true;
+            return false;
+        }
+    }
+    public static readonly Trail Cove=new Trail(HiddenCove.Index,HiddenCove.Center,HiddenCove.Size,HiddenCove.Spawn);
+    readonly Trail[] trails;
+    public Trail Route(int id)=>id==HiddenCove.Index?Cove:trails[id];
+
     readonly List<Lane>[] lanes;
     readonly Place[] islands;
     // Allow for buttress roots, especially under banyans and redwoods.
@@ -32,10 +83,12 @@ internal sealed class IslandPaths {
     public IslandPaths(Chart map){
         islands=map.islands;
         lanes=new List<Lane>[islands.Length];
+        trails=new Trail[islands.Length];
         for(int i=0;i<islands.Length;i++){
             var land=islands[i];
             var center=land.P;
             var home=map.Home(i);
+            trails[i]=new Trail(i,center,land.s,home);
             var hut=TrailShelters.Site(map,i);
             var routes=lanes[i]=new List<Lane>(16);
             void Clearing(Vector3 at,float radius)=>routes.Add(new Lane(at,at,radius));
@@ -68,5 +121,14 @@ internal sealed class IslandPaths {
     }
 
     public bool LowCover(int id,Vector3 p)=>Contains(id,p,-1.65f);
-    public bool BlocksTree(Place tree)=>Contains(tree.isle,tree.P,TrunkRadius[tree.isle]*tree.s);
+    public bool Blocked(int id,Vector3 p,float radius)=>Contains(id,p,radius) || trails[id].Contains(p,radius);
+    public bool BlocksTree(Place tree)=>Blocked(tree.isle,tree.P,TrunkRadius[tree.isle]*tree.s);
+
+    // Keep patches of small plants in the woods. Along the old trails leave
+    // a few low mushrooms, and reserve the new sightlines for the witnesses.
+    public bool KeepPlant(Place a){
+        if(trails[a.isle].Contains(a.P,-.5f))return false;
+        float clump=Mathf.PerlinNoise(71+a.x*.26f,119+a.z*.26f);
+        return clump>(LowCover(a.isle,a.P)?.68f:.36f);
+    }
 }

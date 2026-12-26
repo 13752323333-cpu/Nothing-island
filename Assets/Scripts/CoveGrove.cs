@@ -32,6 +32,7 @@ public sealed partial class HiddenCove {
             var foot=Ground(Rad(a)*r);
             if((foot.z<0&&Abs(foot.x)<12) || (foot.z>8&&Abs(foot.x)<14))continue;
             if(foot.x>8&&foot.z<0&&Abs(foot.z+.76f*foot.x)<5.5f)continue;
+            if(IslandPaths.Cove.Contains(foot+Center,1.55f))continue;
             float s=m.Range(.58f,1.13f)*(i==1||i==3?1.37f:1);
             var bend=Rad(a+2.4f)*s;
             var fork=foot+Y*6.1f*s+bend*1.6f;
@@ -68,6 +69,8 @@ public sealed partial class HiddenCove {
                         var outer=Rad(a+n*2.4f+j+(b-1)*.91f);
                         var start=q+outer*1.39f*s;
                         float length=s*m.Range(2.87f,7.03f);
+                        if(IslandPaths.Cove.Contains(start+Center,1.3f))
+                            length=Min(length,Max(.3f,start.y-Height(start.x,start.z)-3.7f));
                         Tendril(b==1?m:fine,start,length,s*m.Range(.26f,.49f));
                         for(int k=0;k<4;k++){
                             var v=Rad(2.4f*k);
@@ -85,11 +88,11 @@ public sealed partial class HiddenCove {
         }
     }
     static void Understory(ForestMesh m){
-        for(int i=0;i<2100;i++){
+        for(int i=0;i<1520;i++){
             float a=i*2.39996f;
             float r=m.Range(11.4f,Coast(a)-1);
             var p=Ground(Rad(a)*r);
-            if(p.z<0&&Abs(p.x)<2.1f)continue;
+            if(p.z<0&&Abs(p.x)<2.1f || IslandPaths.Cove.Contains(p+Center))continue;
             if(Abs(r-15.8f)<1.25f && i%7!=0)continue;
             float h=m.Range(.34f,1.01f)*(r<13?1.18f:1);
             var tint=Color.Lerp(C(0x197461),C(0xaeb95e),m.Range(0,.92f));
@@ -118,7 +121,7 @@ public sealed partial class HiddenCove {
             if(i%8==0)m.Oval(p,new Vector3(.71f,.42f,.54f)*h,Slate,1,8,5);
         }
         // Warm pollen hovers just above the willow roots.
-        for(int i=0;i<226;i++){
+        for(int i=0;i<92;i++){
             var q=Ground(Rad(i*2.4f)*m.Range(11,32))+Y*m.Range(.39f,5.7f);
             m.Oval(q,Vector3.one*m.Range(.014f,.047f),Gold,10,5,3);
         }

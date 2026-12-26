@@ -156,9 +156,12 @@ internal sealed partial class ForestMesh {
             if(local.x*local.x+local.z*local.z>(land.s-1)*(land.s-1))continue;
             float drift=Mathf.PerlinNoise(83+q.x*.18f,46+q.z*.18f);
             float cluster=Mathf.PerlinNoise(75+q.x*.52f,35+q.z*.52f);
-            if(drift*.69f+cluster*.31f<.335f+.154f*Rand())continue;
-            bool path=world.trees.paths.LowCover(id,q);
-            if(path && Rand()>.34f)continue;
+            if(drift*.69f+cluster*.31f<.385f+.154f*Rand())continue;
+            var paths=world.trees.paths;
+            var trail=paths.Route(id);
+            if(trail.Contains(q,-.55f))continue;
+            bool path=paths.LowCover(id,q) || trail.Contains(q,1);
+            if(path && Rand()>.09f)continue;
             if(id==4 && new Vector2(local.x,local.z+9.78f).sqrMagnitude<12.8f)continue;
             if(id==3 && Mathf.Abs(local.x)<1.34f && local.z< -20 && local.z> -25)continue;
             var lake=world.pools.At(q);

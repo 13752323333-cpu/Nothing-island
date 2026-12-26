@@ -30,6 +30,7 @@ Shader "Kongling/VeiledShore" {
         #pragma fragment frag
         #pragma multi_compile_fwdbase
         #include "AutoLight.cginc"
+        #include "WindTrack.cginc"
         struct io {
             float4 pos:SV_POSITION;
             float3 p:TEXCOORD0;
@@ -118,6 +119,7 @@ Shader "Kongling/VeiledShore" {
                 }
                 clip(p.y+34+5*fleck);
             }
+            if(!garden && k<.5 && n.y>.52)c=WindTrackLight(c,i.p,mottled);
             float mist=1-exp(-max(0,d-12)*.0064);
             float3 air=lerp(float3(.055,.29,.31),float3(.38,.63,.68),smoothstep(55,235,d));
             if(garden)air=lerp(_ShoreMist,float3(.38,.63,.68),smoothstep(43,200,d));

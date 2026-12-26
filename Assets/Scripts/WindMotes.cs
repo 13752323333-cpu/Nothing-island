@@ -6,6 +6,8 @@ using static ForestMesh;
 // breaking wave. Centres are world-space. The shader makes camera-facing quads.
 internal sealed class WindMotes : System.IDisposable {
     const int MaxCount=1080;
+    static readonly int Track=Shader.PropertyToID("_WindTrack");
+    static readonly int TrackAxis=Shader.PropertyToID("_WindTrackAxis");
     const float Tau=PI*2;
     readonly Mesh mesh;
     readonly Material mat;
@@ -46,22 +48,28 @@ internal sealed class WindMotes : System.IDisposable {
             xyz[i]=p;data[i]=dataPoint;colors[i]=color;
         }
     }
-    void Smoke(ShoreKin kin,RainStory story,Vector3 player,float t,float fog){
+    void Smoke(ShoreKin kin,RainStory story,Vector3 player,float t,float fog,bool guide,Vector3 goal){
         for(int i=0;i<9;i++){
             if(story.Restored(kin.Island,i))continue;
             var at=kin.Sites[i];
-            if((at-player).sqrMagnitude>85*85)continue;
-            for(int k=0;k<17;k++){
+            float range=(at-player).sqrMagnitude;
+            if(range>58*58)continue;
+            // Leave the silhouette legible through the ink. Distant sites
+            // recede until the player turns toward them or comes close.
+            bool focus=range<8*8 || (guide && (at-goal).sqrMagnitude<4);
+            float weight=(focus?.9f:.49f)*(1-InverseLerp(30*30,58*58,range));
+            int wisps=focus?10:5;
+            for(int k=0;k<wisps;k++){
                 float f=Repeat(k*.472f+t*.194f,1);
                 var p=at+Rad(k*2.4f+f*2.74f)*(.95f+f*.24f)+Y*f*3.18f;
-                Dot(p,.83f+f*.83f,ash,.66f*Sin(f*PI),1);
-                Dot(p,.054f+f*.048f,C(0xda6d92),Sin(PI*f));
+                Dot(p,.61f+f*.61f,ash,.57f*weight*Sin(f*PI),1);
+                Dot(p,.054f+f*.048f,C(0xda6d92),weight*Sin(PI*f));
             }
         }
-        for(int j=0;j<68;j++){
+        for(int j=0;j<32;j++){
             float f=Repeat(t*.052f+j*.3182f,1);
-            Vector3 q=player+Rad(j*2.4f)*(4+j*.5f)+Y*(1+Sin(j*5.2f)*2+f*3);
-            Dot(q,4.7f+f*4,C(0x362044),fog*.37f*Sin(PI*f),1);
+            Vector3 q=player+Rad(j*2.4f)*(10+j*.82f)+Y*(1+Sin(j*5.2f)*2+f*3);
+            Dot(q,3.7f+f*3,C(0x362044),fog*.27f*Sin(PI*f),1);
         }
     }
     void Thread(Vector3 from,Vector3 to,float t,Meadow world,bool surface){
@@ -72,13 +80,17 @@ internal sealed class WindMotes : System.IDisposable {
         var axis=delta.normalized;
         var side=Vector3.Cross(Y,axis).normalized;
         if(side.sqrMagnitude<.1f)side=Vector3.right;
+        if(surface && axis.x*axis.x+axis.z*axis.z>.25f){
+            Shader.SetGlobalVector(Track,new Vector4(from.x,from.z,t*.53f,length));
+            Shader.SetGlobalVector(TrackAxis,new Vector4(axis.x,axis.z,side.x,side.z));
+        }
         // Refresh ground clearance at walking intervals, never raycast each mote.
         bool sample=refresh<=t || (goal-to).sqrMagnitude>4 || (last-from).sqrMagnitude>1.56f;
         if(sample){refresh=t+.22f;last=from;goal=to;}
         for(int j=0;j<line.Length;j++){
             float u=j/22f,z=u*length,f=z/distance;
             float weight=SmoothStep(0,1,Min(z,distance-z)*.38f);
-            var q=from+axis*z+weight*(side*(Sin(z*.49f+t*.53f)*.92f+Sin(z*.91f)*.27f)+
+            var q=from+axis*z+weight*(side*(Sin(z*.49f+t*.53f)*.51f+Sin(z*.91f)*.18f)+
                 Y*(.21f+.36f*Sin(z*.77f-t*.93f)));
             if(sample){
                 rise[j]=-500;
@@ -93,12 +105,13 @@ internal sealed class WindMotes : System.IDisposable {
             }
             q.y=Max(q.y,rise[j]);line[j]=q;
         }
-        int total=CeilToInt(length*5);
+        int total=CeilToInt(length*3);
         for(int k=0;k<total;k++){
             float u=Repeat((k+t*9.2f)/total,1);
             float v=u*22;int i=Min(21,(int)v);
             float w=k*2.41f+t;
             float fade=Min(1,(1-u)*6)*SmoothStep(0,1,(distance-u*length-.85f)*.63f);
+            fade*=SmoothStep(0,1,(u*length-.61f)*.83f);
             var q=Vector3.Lerp(line[i],line[i+1],v-i);
             Dot(q,.132f+.094f*Sin(w*.34f+.7f),light,fade);
             Dot(q+(Y*Sin(w)+side*Cos(w))*(.1f+.14f*Sin(w*.4f)),.092f,pale,fade*.91f);
@@ -354,7 +367,7 @@ internal sealed class WindMotes : System.IDisposable {
         count=0;
         if(fight!=null && fight.Active)Clash(fight,p+Y);
         else if(scene!=null && scene.Active && scene.Chapter>=0 && kin.Island>=0)TraceScene(kin,scene,p,t);
-        if(kin.Island>=0 && fog>.001f)Smoke(kin,story,p,t,fog);
+        if(kin.Island>=0 && fog>.001f)Smoke(kin,story,p,t,fog,guide,destination);
         bool home=ritual!=null && ritual.Stage==RainRitual.Act.Reply;
         bool key=ritual!=null && ritual.AtKey;
         bool finale=ritual!=null && ritual.Performing;
@@ -362,6 +375,7 @@ internal sealed class WindMotes : System.IDisposable {
         if(finale)Skyfall(world,p,camera,ritual.PageAge,story.Ending,player);
         else if(home)DoorLight(flare,p,ritual.LightAge,story.FirstLight);
         else if(age>=0 && isle>=0)Burst(flare,isle,age,wide);
+        Shader.SetGlobalVector(Track,Vector4.zero);
         if(guide)Thread(p+Y*1.08f,destination,t,world,surface);
         if(!above && (!story.Healed || speaking || age>=0 || home || finale || resting || kin.Island>=0)){
             var at=p+Y*1.57f+camera.right*1.38f+camera.forward*.32f;
@@ -413,5 +427,8 @@ internal sealed class WindMotes : System.IDisposable {
         mesh.SetIndices(ids,0,count*6,MeshTopology.Triangles,0,false);
         mesh.bounds=above?new Bounds(Y*151,Vector3.one*1400):new Bounds(p,Vector3.one*190);
     }
-    public void Dispose(){Object.Destroy(root);Object.Destroy(mesh);Object.Destroy(mat);}
+    public void Dispose(){
+        Shader.SetGlobalVector(Track,Vector4.zero);
+        Object.Destroy(root);Object.Destroy(mesh);Object.Destroy(mat);
+    }
 }

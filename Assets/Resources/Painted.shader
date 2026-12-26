@@ -68,6 +68,7 @@ Shader "Kongling/Painted" {
  #include "AutoLight.cginc"
  #include "GroveLight.cginc"
  #include "IslandAir.cginc"
+ #include "WindTrack.cginc"
  float _Dusk, _Woods, _HasPaint, _WaterView, _HighView;
  sampler2D _TrunkColor, _TrunkNormal, _TrunkMask;
  sampler2D _BarkPaint,_ForestLitter,_ForestOcclusion;
@@ -102,7 +103,7 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
     float sun=open*lerp(.36,1,shadow)*(1-.88*ao);
     float3 bounce=c*float3(.29,.235,.175)+float3(.019,.018,.014)*(1-ao);
     float3 direct=(_IslandLight+float3(.29,.147,.025))*(.149+1.27*c);
-    return c+amount*(bounce+sun*direct);
+    return WindTrackLight(c+amount*(bounce+sun*direct),p,canopy);
 }
  float noise2(float2 p){
     float2 a=floor(p),b=frac(p);b=b*b*(3-2*b);

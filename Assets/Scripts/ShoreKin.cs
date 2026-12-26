@@ -164,14 +164,12 @@ internal sealed class ShoreKin : System.IDisposable {
     // have loaded. Avoid the lake beds and leave room for the player's capsule.
     public static Vector3 Locate(Meadow world,int island,int i,Vector3[] used){
         bool cove=island==HiddenCove.Index;
-        var center=cove?HiddenCove.Center:world.chart.islands[island].P;
-        float radius=cove?HiddenCove.Size:world.chart.islands[island].s;
-        var spawn=cove?HiddenCove.Spawn:world.chart.Home(island);
-        float a=-PI*.5f+(i-1)*Tau/8+.16f*island;
-        var aim=i==0?spawn+(island==0?X*8.9f+Z*.45f:Z*3.4f+X*5.8f):
-            center+Rad(a)*(radius*(i%2==1?.69f:.442f));
+        var trail=world.trees.paths.Route(island);
+        var aim=trail[i];
         // A capsule fitting on the spot is not enough. Prefer a clearing
         // where a turn and a short glide work in several directions.
+        // A slightly larger clearing beyond a ridge is a poor first view.
+        float driftCost=trail.DriftCost(i);
         float best=float.NegativeInfinity;
         Vector3 choice=aim;
         for(int n=0;n<380;n++){
@@ -194,10 +192,10 @@ internal sealed class ShoreKin : System.IDisposable {
                 score+=IslandContact.Reach(q+Y*1.42f,d,6,.61f);
                 score+=.55f*IslandContact.Reach(q+Y*1.58f,(d+Y*.22f).normalized,8,.25f);
             }
-            score-=.11f*n+8*(1-hit.normal.y);
+            score-=driftCost*n+8*(1-hit.normal.y);
             if(score>best){choice=q;best=score;}
             // Even a completely open candidate cannot outscore this one.
-            if(best>=8*(6+.55f*8)-.11f*(n+1))break;
+            if(best>=8*(6+.55f*8)-driftCost*(n+1))break;
         }
         if(float.IsNegativeInfinity(best))choice.y=IslandContact.Surface(aim,8);
         return choice;

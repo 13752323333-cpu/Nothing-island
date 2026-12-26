@@ -139,8 +139,17 @@ public sealed partial class IslandGame {
     void PickLight(int i){
         landTarget=-1;
         if(i!=rain.Frontier || i<0)return;
-        landTarget=rain.Helped(i)==0?0:kin.Nearest(rain,p,500);
+        // Follow the cleared circuit. Free exploration still takes precedence
+        // when the player reaches a different witness first.
+        for(int j=0;j<RainStory.Sites;j++){
+            if(rain.Restored(i,j))continue;
+            landTarget=j;break;
+        }
     }
+    // C takes the player across open water. Never draw a walkable-looking
+    // trail out into the sea, or past a witness waiting for a response.
+    bool LocalTrail=>transfer<0 && visitShore.Site<0 &&
+        (aloft || deep.Active || (traceReturn && OnHealedShore) || WindPort()<0);
     bool LandAim(out Vector3 point,out string name){
         point=default;name=null;
         if(landTarget<0 || kin.Island!=rain.Frontier || kin.Island<0)return false;
@@ -226,7 +235,7 @@ public sealed partial class IslandGame {
         }
         Vector3 dest=default;
         bool path=compass && !ritual.Talking && !ride.Active && !Surfacing && !hidden &&
-            !PauseWay && !duel.Active && !visitShore.Active && Destination(out dest,out _);
+            !PauseWay && !duel.Active && LocalTrail && Destination(out dest,out _);
         if(deep.Active && path && !deep.Story.InReach &&
             (p-deep.Encounter).sqrMagnitude>11*11)dest+=Vector3.back*7+Vector3.up*4;
         shadows?.Show(duel,p);

@@ -310,7 +310,7 @@ public sealed partial class IslandGame {
     void DrawTopBanners(float w,float h){
         float nextY=22;
         bool guide=compass || ritual.Raising || (rain.Clear && aloft && !rain.Healed);
-        if(guide && !ride.Active && !visitShore.Active && !Surfacing && !PauseWay &&
+        if(guide && !ride.Active && LocalTrail && !Surfacing && !PauseWay &&
             Destination(out var q,out string name)){
             var v=q-p;
             float range=v.magnitude;

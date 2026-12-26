@@ -34,7 +34,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     bool AtBellStage=>aloft && !FlightRules.Free(rain);
     readonly BreezeRoom room=new BreezeRoom();
     Vector3 p,velocity,other;
-    const float HomePitch=10;
+    internal const float HomePitch=10;
     float up,yaw,pitch=HomePitch,face,otherFace,clock,toastEnd,pulseTime=-9,opening;
     int mask,home,current,resident=-1;
     bool grounded,rest,menu,quiet,hidden,paired;
@@ -125,6 +125,10 @@ public sealed partial class IslandGame : MonoBehaviour {
         p=motor.Reset(p);boom=travelSpeed=0;swimming=false;
         meadow.wake.Clear();
         yaw=0;face=i==0?87:0;pitch=HomePitch;opening=i==0?1:0;velocity=Vector3.zero;up=0;rest=false;grounded=true;
+        if(rain.Helped(i)==0){
+            var trail=meadow.trees.paths.Route(i);
+            face=trail.Facing;yaw=trail.ArrivalYaw;
+        }
     }
     void Save(int next){
         if(mask==next)return;

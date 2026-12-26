@@ -27,11 +27,11 @@ internal sealed partial class TrailShelters {
     // Two waylights guide a traveller without placing a marker over the view.
     static readonly Vector3[] Guides={
         P(-7.35f,0,-16.62f),P(-10.52f,0,-19.45f),
-        P(7.5f,0,-25.5f),P(12,0,-17),
-        P(2.8f,0,-29.9f),P(3.1f,0,-19.5f),
+        P(12.7f,0,-26.5f),P(12,0,-17),
+        P(2.8f,0,-33.4f),P(3.1f,0,-19.5f),
         P(-2.6f,0,-22.35f),P(-6.3f,0,-16),
         P(2.7f,0,-18),P(-5,0,-15.5f),
-        P(3.7f,0,-22),P(7.33f,0,-24.16f)
+        P(3.7f,0,-25.5f),P(7.33f,0,-27.9f)
     };
     void Waylights(Meadow world,int id){
         var m=new ForestMesh(622+id);

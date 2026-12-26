@@ -102,6 +102,37 @@ public sealed class Meadow {
     readonly IslandDetail detail;
     readonly WaterGarden[] gardens;
 #if UNITY_EDITOR
+    void CheckTrail(SpiritMotor motor,int island,Vector3[] sites){
+        var trail=trees.paths.Route(island);
+        var spawn=island==HiddenCove.Index?HiddenCove.Spawn:chart.Home(island);
+        var focus=motor.Reset(spawn)+Vector3.up*1.54f;
+        var back=Quaternion.Euler(IslandGame.HomePitch,trail.ArrivalYaw,0)*Vector3.back;
+        float boom=0;
+        var eye=IslandContact.CameraPosition(focus,back,FlightRules.Close,.05f,ref boom);
+        var look=sites[0]+Vector3.up*.78f-eye;
+        if(Vector3.Angle(look,focus-eye)>24 ||
+            Physics.Raycast(eye,look.normalized,look.magnitude-.32f,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))
+            throw new InvalidOperationException("First witness is obscured on shore "+island);
+
+        // Do not teleport to the centre of a cleared site before testing
+        // the next one. The turn at the edge of interaction range matters.
+        foreach(float range in new[]{2f,4.16f}){
+            var pos=motor.Reset(spawn);
+            bool grounded=true;
+            float up=0;
+            for(int j=0;j<sites.Length;j++){
+                float budget=Vector3.Distance(pos,sites[j])/5+1;
+                while(Vector3.Distance(pos,sites[j])>range){
+                    if(budget<=0)throw new InvalidOperationException("Blocked trail "+island+"/"+j+" near "+pos);
+                    var direction=sites[j]-pos;direction.y=0;
+                    motor.pilot=direction.normalized;
+                    pos=motor.Move(motor.pilot*6,.05f,false,false,ref grounded,ref up);
+                    budget-=.05f;
+                }
+            }
+            motor.pilot=Vector3.zero;
+        }
+    }
     public void CheckApproaches(SpiritMotor motor){
         BranchFlight.CheckRoutes(pools);
         // Keep the minimap clear of its title and legend, and verify the
@@ -146,6 +177,7 @@ public sealed class Meadow {
                     if(IslandContact.Reach(q+Vector3.up*1.6f,ray,11,.21f)>=6)views++;
                 }
             }
+            CheckTrail(motor,i,used);
             Debug.Log("Shore "+i+" open exits "+exits+"/144, camera "+views+"/144");
             if(exits<115 || views<115)throw new InvalidOperationException("Crowded shore "+i);
         }
