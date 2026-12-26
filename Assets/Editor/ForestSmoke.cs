@@ -48,12 +48,59 @@ public static class ForestSmoke {
         }
     }
 
+    // Probe actual capsule motion, including sliding, steps and buoyancy.
+    // A two-second run at 6 m/s should retain 95% of its forward distance.
+    static void CheckPaths(Meadow world,SpiritMotor motor){
+        var map=world.chart;
+        Physics.SyncTransforms();
+        for(int i=0;i<map.islands.Length;i++){
+            int clear=0,total=0;
+            void Sample(Vector3 start){
+                for(int k=0;k<16;k++){
+                    var dir=Quaternion.Euler(0,k*22.5f,0)*Vector3.forward;
+                    var p=motor.Reset(start);
+                    var origin=p;
+                    bool grounded=true;
+                    float up=0;
+                    for(int j=0;j<40;j++)p=motor.Move(dir*6,.05f,false,false,ref grounded,ref up);
+                    if(Vector3.Dot(p-origin,dir)>11.4f)clear++;
+                    total++;
+                }
+            }
+            Sample(map.Home(i));
+            foreach(var seed in map.seeds){
+                float h=map.Floor(seed.P,out int owner);
+                if(owner!=i)continue;
+                var start=new Vector3(seed.x,h,seed.z);
+                if((motor.Reset(start)+Vector3.up-seed.P).sqrMagnitude>=2.65f)
+                    throw new InvalidOperationException("Blocked seed "+seed.P);
+                Sample(start);
+            }
+            Debug.Log("Open runs on island "+i+" "+clear+"/"+total);
+            if(clear*3<total*2)throw new InvalidOperationException("Crowded trails on island "+i);
+        }
+        for(int side=-1;side<=1;side++){
+            var p=motor.Reset(new Vector3(-4.5f,1,-13+side*1.55f));
+            bool grounded=true;
+            float up=0;
+            for(int j=0;j<90;j++){
+                p=motor.Move(Vector3.right*6,1f/60,false,false,ref grounded,ref up);
+                if(Mathf.Abs(p.y-map.islands[0].Floor(p))>.14f)
+                    throw new InvalidOperationException("Lost bridge contact at "+p);
+            }
+            if(p.x<4.3f)throw new InvalidOperationException("Blocked crossing at "+p);
+        }
+    }
+
     static void Render(string path){
         var cam=new GameObject("Forest check").AddComponent<Camera>();
         cam.enabled=false;
         cam.clearFlags=CameraClearFlags.Skybox;
         cam.nearClipPlane=.066f;cam.farClipPlane=770;
         var world=new Meadow();
+        var probe=new GameObject("Trail check");
+        try{CheckPaths(world,new SpiritMotor(probe.transform,world.pools));}
+        finally{UnityEngine.Object.DestroyImmediate(probe);}
         var spirit=new Spirit(world);
         var guest=new Spirit(world,true);guest.root.gameObject.SetActive(false);
         using var mirror=new IslandMirror(world,cam,spirit,guest);

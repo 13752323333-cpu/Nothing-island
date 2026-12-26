@@ -23,7 +23,7 @@ using System.IO.Compression;
             float rim=Mathf.Clamp01((v-4)/1.91f)*Mathf.Clamp01((3.55f-w)/1.95f)*Mathf.Clamp01((10.9f-v)/3);
             h=Mathf.Lerp(h,.44f+.096f*Mathf.Sin(a),rim);
             if(v<8.35f&&w<9.35f)h=Mathf.Max(-.697f,h);
-            if(v<=6.74f && w<1.29f+.014f*a*a)
+            if(v<=6.74f && w<(1.29f+.014f*a*a)*IslandPaths.SpanScale(a))
                 h=Mathf.Max(h,1.16f+.087f*Mathf.Cos(1.1f*a)-.019f*a*a);
         }
         return h;
@@ -32,6 +32,12 @@ using System.IO.Compression;
 [Serializable] public class Chart {
     public Place[] islands,props,seeds;
     [NonSerialized] public IslandPools pools;
+    public Vector3 Home(int id){
+        var island=islands[id];
+        var q=island.P+(id==0?new Vector3(-2.43f,0,-13):Vector3.back*(island.s*.43f));
+        q.y=island.Floor(q);
+        return q;
+    }
     public float Floor(Vector3 p,out int index) {
         index=-1;
         for(int i=0;i<islands.Length;i++) {
@@ -143,6 +149,9 @@ public sealed class Meadow {
                     if(id>=0 && id<chart.islands.Length)
                         IslandCliffs.Shape(id,chart.islands[id].s,ref p,ref c,ref t);
                 }
+                // Deform once, before the renderer and physics take their copies.
+                if(name=="RootSpan")
+                    for(int k=0;k<p.Length;k++)p[k].z*=IslandPaths.SpanScale(p[k].x);
                 var depth=pools.Shape(name,p,c,t);
                 contact.Read(name,p,t,c);
                 mesh.vertices=p;mesh.colors32=c;mesh.triangles=t;
@@ -174,6 +183,7 @@ public sealed class Meadow {
         Shader.SetGlobalTexture("_TrunkNormal",Resources.Load<Texture2D>("OldElder/BarkNormal"));
         Shader.SetGlobalTexture("_TrunkMask",Resources.Load<Texture2D>("OldElder/BarkMask"));
         forest=new OldElder(chart,soil,pools);
+        trees.OpenPaths(chart,forest);
         contact.Build(chart.props,null,a=>trees.Owns(a)?trees.Collision(a):
             a.n=="Elder"&&a.isle==0?forest.Solid(a):null);
         forest.FinishBake();

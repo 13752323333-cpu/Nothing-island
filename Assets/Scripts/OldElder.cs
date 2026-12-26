@@ -174,7 +174,7 @@ internal sealed class OldElder {
     static Texture2D Grid(BinaryReader r,int size,TextureFormat format,int bytes){
         var tex=new Texture2D(size,size,format,bytes==1,true){name=bytes==1?"Grove | root contact":"Grove | ground elevation",
             wrapMode=TextureWrapMode.Clamp,filterMode=bytes==1?FilterMode.Trilinear:FilterMode.Bilinear};
-        tex.SetPixelData(r.ReadBytes(size*size*bytes),0);tex.Apply(bytes==1,false);
+        tex.SetPixelData(r.ReadBytes(size*size*bytes),0);
         return tex;
     }
     // Distant crowns are seen in silhouette during flight. Pick actual outer
@@ -327,7 +327,23 @@ internal sealed class OldElder {
         }
         return new Mesh{name="Grove solid",vertices=pts,triangles=faces[data.family]};
     }
+    // Grove.bytes stores a combined shadow mask. Feather out the old root
+    // print before the first upload, keeping neighbouring contacts intact.
+    public void ClearRoots(Place tree){
+        profiles.Remove(tree);
+        int n=rootContact.width;
+        var pixels=rootContact.GetPixelData<byte>(0);
+        float cx=(.5f+tree.x/160)*n-.5f,cz=(.5f+tree.z/160)*n-.5f;
+        float radius=Mathf.Min(5.1f,4.1f*tree.s)*n/160;
+        int span=Mathf.CeilToInt(radius);
+        for(int z=Mathf.Max(0,(int)cz-span);z<=Mathf.Min(n-1,(int)cz+span);z++)
+        for(int x=Mathf.Max(0,(int)cx-span);x<=Mathf.Min(n-1,(int)cx+span);x++){
+            float d=((x-cx)*(x-cx)+(z-cz)*(z-cz))/(radius*radius);
+            if(d<1)pixels[z*n+x]=(byte)(pixels[z*n+x]*Mathf.SmoothStep(0,1,(d-.58f)/.42f));
+        }
+    }
     public void FinishBake(){
+        rootContact.Apply(true,false);
         terrain.Apply(false,true);
         System.Array.Clear(hulls,0,hulls.Length);System.Array.Clear(faces,0,faces.Length);
     }

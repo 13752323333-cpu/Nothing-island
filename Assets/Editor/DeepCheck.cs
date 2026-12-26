@@ -127,7 +127,11 @@ public static class DeepCheck {
             if(sea.Call(p,11)==null)throw new Exception("Silent ruin");
             SwimTo(sea.Passage(0));
             for(int j=1;j<=50;j++){
-                SwimTo(sea.Passage(j/50f));
+                var channel=sea.Passage(j/50f);
+                SwimTo(channel);
+                if(IslandContact.Reach(channel,Vector3.left,6,.51f)<6 ||
+                   IslandContact.Reach(channel,Vector3.right,6,.51f)<6)
+                    throw new Exception("Narrow passage "+sea.Isle+" at "+j);
                 if(j==27 && sea.Call(p,16)==null)throw new Exception("Silent pearl");
             }
             if(sea.Count!=2)throw new Exception("Echo count");

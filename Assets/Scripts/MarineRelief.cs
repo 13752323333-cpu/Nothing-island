@@ -142,7 +142,7 @@ public sealed partial class DeepSea {
         m.SeaBed(110,Ground,sand,stone);
         for(int i=0;i<134;i++){
             var q=Rad(i*2.39996f)*m.Range(19,95);
-            if(Mathf.Abs(q.x-Channel((q.z-18)/54))<19 && q.z> -78)continue;
+            if(Mathf.Abs(q.x-Channel((q.z-18)/54))<CaveRadius+12 && q.z> -78)continue;
             float r=m.Range(2,6.3f);
             float h=m.Range(4,15)*(isle==1||isle==5?1.38f:1);
             // Eroded limestone, jointed fault blocks and talus at the foot.

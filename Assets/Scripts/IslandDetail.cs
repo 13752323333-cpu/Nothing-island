@@ -61,6 +61,7 @@ public sealed class IslandDetail {
         o.SetPositionAndRotation(a.P,Quaternion.Euler(0,a.r,0));
         float size=1;
         if(a.n=="Mistcap"||a.n=="Honeycap")size=.26f+.16f*Mathf.PerlinNoise(a.x,a.z);
+        if((a.n=="Sedge"||a.n=="Fern") && world.trees.paths.LowCover(a.isle,a.P))size=.52f;
         o.localScale=new Vector3(a.s,a.h,a.s)*size;o.gameObject.SetActive(true);
         live.Add(a,o);visible.Add(a);
     }

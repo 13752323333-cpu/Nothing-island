@@ -11,6 +11,7 @@ internal sealed partial class IslandWoods {
     const int Forms=6,Models=3+5*Forms;
     readonly Mesh[] close=new Mesh[Models],middle=new Mesh[Models],far=new Mesh[Models],solid=new Mesh[Models];
     public readonly Material wood;
+    public readonly IslandPaths paths;
     public bool Owns(Place a)=>variants.ContainsKey(a);
     public Mesh Collision(Place a)=>variants.TryGetValue(a,out int i)?solid[i]:null;
     public void Bind(Transform obj,Place a,bool distant){
@@ -58,7 +59,26 @@ internal sealed partial class IslandWoods {
         atlas.LoadRawTextureData(mask);atlas.Apply(false,true);
         Shader.SetGlobalTexture("_ForestOcclusion",atlas);
     }
+    // Thin after drawing all variants so trees outside the paths keep
+    // their original forms. No removed prop reaches rendering or physics.
+    public void OpenPaths(Chart chart,OldElder grove){
+        chart.props=System.Array.FindAll(chart.props,a=>{
+            if(a.isle<0)return true;
+            if(a.n=="Stone")return !paths.Contains(a.isle,a.P,1.36f*a.s);
+            if(Owns(a)){
+                if(!paths.BlocksTree(a))return true;
+                variants.Remove(a);
+                return false;
+            }
+            if(a.isle!=0 || a.n!="Elder" || !grove.Owns(a) || a==grove.reference)return true;
+            // Retain the old trees framing the crossing and the door.
+            if(a.x*a.x+(a.z+6)*(a.z+6)<144 || !paths.Contains(0,a.P,1.9f*a.s))return true;
+            grove.ClearRoots(a);
+            return false;
+        });
+    }
     public IslandWoods(Chart chart){
+        paths=new IslandPaths(chart);
         wood=new Material(Resources.Load<Shader>("IslandWood")){enableInstancing=true};
         wood.SetTexture("_Sprigs",Resources.Load<Texture2D>("OldElder/Sprigs"));
         wood.SetTexture("_Fiber",Resources.Load<Texture2D>("OldElder/BarkColor"));

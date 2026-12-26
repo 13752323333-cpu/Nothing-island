@@ -12,7 +12,7 @@ public sealed partial class DeepSea {
                 var q=d*m.Range(10,89);
                 if(Mathf.Abs(q.z+26)<15 && Mathf.Abs(q.x)<StoryMargin)continue;
                 if(Mathf.Abs(q.x)<6.75f && q.z> -49 && q.z<19)continue;
-                if(q.z>=17 && q.z<73 && Mathf.Abs(q.x-Channel((q.z-18)/54))<15)continue;
+                if(q.z>=17 && q.z<73 && Mathf.Abs(q.x-Channel((q.z-18)/54))<CaveRadius+8)continue;
                 float h=m.Range(1.12f,5.58f);
                 var hold=Bottom(q.x,q.z);
                 if(hold.y> -2.2f)continue;
@@ -22,7 +22,7 @@ public sealed partial class DeepSea {
             }
             for(int j=0;j<8;j++){
                 float t=(part+j/8f)/8f;
-                Patch(m,Route(t)+X*(j%2==0?-1:1)*m.Range(4.1f,5.7f)-Y*.32f,m.Range(1.1f,2.43f));
+                Patch(m,Route(t)+X*(j%2==0?-1:1)*m.Range(CaveRadius-2.9f,CaveRadius-1.3f)-Y*.32f,m.Range(1.1f,2.43f));
             }
             for(int j=0;j<17;j++){
                 float x=(j%2==0?1:-1)*m.Range(5.1f,14.7f);

@@ -17,6 +17,8 @@ public sealed partial class DeepSea {
         float z=18+t*54;
         return new Vector3(Channel(t),Bed(z),z);
     }
+    // One half-width for the vault, portal rims, side columns and kelp.
+    const float CaveRadius=9.75f;
     float Ground(float x,float z){
         float r=Mathf.Sqrt(x*x+z*z);
         float n=Mathf.PerlinNoise(.031f*x+18+isle,22+z*.032f)-.5f;
@@ -47,7 +49,7 @@ public sealed partial class DeepSea {
         float drift=Sin(.079f*z+isle)+.34f*Cos(x*.18f);
         float ripple=(.118f+.15f*micro)*Sin(x*1.07f+.52f*z+drift*2.6f+3*n)+.06f*Sin(z*.47f+x*.62f);
         h=Mathf.Clamp(h+micro*3+ripple,-85,-17);
-        float lane=1-S(10,23,Mathf.Abs(x-Channel((z-18)/54)));
+        float lane=1-S(CaveRadius+3,CaveRadius+16,Mathf.Abs(x-Channel((z-18)/54)));
         float ramp=Bed(z)+12*(1-S(-56,-5,z));
         h=Mathf.Lerp(h,ramp+(1-S(-15,-9,z))*(micro*2+ripple),lane*S(-76,-47,z)*(1-S(75,94,z)));
         // Leave a shelf between the descent and the ruin. A camera behind a
@@ -69,7 +71,7 @@ public sealed partial class DeepSea {
             float a=(j/(float)arcs*1.26f-.13f)*Mathf.PI;
             float room=S(.21f,.46f,t)*(1-S(.58f,.8f,t));
             float joint=Mathf.PerlinNoise(Cos(a)*3+8+isle,15*t+Sin(a)*2)-.5f;
-            float r=7+room*4+.5f*Sin(19*t+isle)+.47f*Cos(a*7+k*.42f)+joint*1.44f;
+            float r=CaveRadius+room*4+.5f*Sin(19*t+isle)+.47f*Cos(a*7+k*.42f)+joint*1.44f;
             float h=10+room*6+.76f*Sin(24*t+a*6)+.52f*Sin(a*5-isle)+joint*2;
             if(outer){r+=7.6f+1.8f*Cos(k*.47f+j*.31f);h+=10+3*Sin(j*.69f+t*14)+joint*3;}
             float relief=outer?1.94f*Sin(a*3+isle)+.87f*Cos(a*7+isle)+joint*2.1f:0;
@@ -85,14 +87,14 @@ public sealed partial class DeepSea {
         for(int k=0;k<runs;k+=2){
             float t=k/(float)runs;
             for(int side=-1;side<=1;side+=2){
-                var a=Route(t)+X*side*(5.62f+Sin(k*.74f)*.62f);
+                var a=Route(t)+X*side*(CaveRadius-1.38f+Sin(k*.74f)*.62f);
                 float h=m.Range(.5f,3.7f);
                 m.Tube(a-Y,a+Y*h+X*side*.72f,.84f,.12f,stone*1.22f,7,0,true);
                 if(k%2==0)m.Oval(a+Y*h+X*side*.72f,new Vector3(.19f,.38f,.19f),bud,4);
                 var b=V(k,arcs/2+side*(2+k%4),false)+Y;
                 m.Tube(b,b-Y*m.Range(1.3f,3.6f),.63f,.05f,stone,7,0,true);
                 if(k%3==0){
-                    var u=Route(t)+X*side*3.85f;
+                    var u=Route(t)+X*side*(CaveRadius-3.15f);
                     m.Tube(u-Y,u+Y*1.1f,.35f,.23f,stone,7,2,true);
                     m.Oval(u+1.31f*Y,Vector3.one*.25f,light,4);
                 }
@@ -102,7 +104,7 @@ public sealed partial class DeepSea {
         // without narrowing the usable interior.
         for(int end=0;end<2;end++){
             float t=end;var gate=Route(t)+Z*(2*end-1)*.26f;
-            Vector3 PointAt(float a)=>gate+X*(8.3f*Cos(a))+Y*(11.4f*Sin(a));
+            Vector3 PointAt(float a)=>gate+X*((CaveRadius+1.3f)*Cos(a))+Y*(11.4f*Sin(a));
             for(int k=0;k<22;k++){
                 var a=PointAt(k*Mathf.PI/22);
                 var b=PointAt((k+1)*Mathf.PI/22);
@@ -112,7 +114,7 @@ public sealed partial class DeepSea {
             }
             for(int j=0;j<10;j++){
                 var k=gate+Z*(end*2-1)*j*1.24f+Y;
-                for(int s=-1;s<=1;s+=2)m.Oval(k+X*s*2.24f,Vector3.one*.12f,bud,4);
+                for(int s=-1;s<=1;s+=2)m.Oval(k+X*s*(CaveRadius*.32f),Vector3.one*.12f,bud,4);
             }
         }
         // A low inlaid dais leaves the central line open for the player.

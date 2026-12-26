@@ -153,8 +153,8 @@ internal sealed partial class ForestMesh {
             float drift=Mathf.PerlinNoise(83+q.x*.18f,46+q.z*.18f);
             float cluster=Mathf.PerlinNoise(75+q.x*.52f,35+q.z*.52f);
             if(drift*.69f+cluster*.31f<.335f+.154f*Rand())continue;
-            float path=Mathf.Abs(local.x-.85f*Mathf.Sin(local.z*.32f));
-            if(path<1.48f && Rand()>.11f)continue;
+            bool path=world.trees.paths.LowCover(id,q);
+            if(path && Rand()>.34f)continue;
             if(id==4 && new Vector2(local.x,local.z+9.78f).sqrMagnitude<12.8f)continue;
             if(id==3 && Mathf.Abs(local.x)<1.34f && local.z< -20 && local.z> -25)continue;
             var lake=world.pools.At(q);
@@ -187,7 +187,7 @@ internal sealed partial class ForestMesh {
             }
             var color=Color.Lerp(C(Green[id]),C(id==1?0xf59c24:0x346444),Rand()*.46f)*(.83f+.38f*Rand());
             float size=Mathf.Lerp(.22f,1.26f,Mathf.Clamp01((drift-.23f)*1.87f))*(.59f+.58f*Rand());
-            if(path<1.52f)size*=.46f;
+            if(path)size*=.46f;
             q.y-=.027f;
             bool fern=(id==2||id==4||id==0)&&Rand()<(id==4?.18f:.085f);
             if(fern){

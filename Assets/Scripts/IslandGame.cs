@@ -30,7 +30,8 @@ public sealed class IslandGame : MonoBehaviour {
     bool wide,swimming;
     readonly BreezeRoom room=new BreezeRoom();
     Vector3 p,velocity,other;
-    float up,yaw,pitch=6,face,otherFace,clock,toastEnd,pulseTime=-9,zoom=8.53f,opening;
+    const float HomePitch=10,HomeZoom=10.25f;
+    float up,yaw,pitch=HomePitch,face,otherFace,clock,toastEnd,pulseTime=-9,zoom=HomeZoom,opening;
     int mask,home,current,resident=-1;
     bool grounded,rest,menu,quiet,hidden,paired;
     byte calls,heard;
@@ -110,15 +111,10 @@ public sealed class IslandGame : MonoBehaviour {
         ride.End();haven=-1;flight.Reset();aloft=false;
         home=current=i;
         if(i==HiddenCove.Index)p=HiddenCove.Spawn;
-        else{
-            var a=meadow.chart.islands[i];
-            p=a.P+Vector3.back*(i==0?13:a.s*.43f);
-            if(i==0)p.x=-2.43f;
-            p.y=a.Floor(p);
-        }
+        else p=meadow.chart.Home(i);
         p=motor.Reset(p);boom=travelSpeed=panorama=0;wide=swimming=false;
         meadow.wake.Clear();
-        yaw=0;face=i==0?87:0;pitch=i==0?0:6;opening=i==0?1:0;zoom=i==0?8.53f:7.4f;velocity=Vector3.zero;up=0;rest=false;grounded=true;
+        yaw=0;face=i==0?87:0;pitch=HomePitch;opening=i==0?1:0;zoom=HomeZoom;velocity=Vector3.zero;up=0;rest=false;grounded=true;
     }
     void Save(int next){
         if(mask==next)return;
@@ -212,7 +208,7 @@ public sealed class IslandGame : MonoBehaviour {
         }
         yaw=(yaw+Axis(KeyCode.RightArrow,KeyCode.LeftArrow)*dt*91)%360;
         pitch=Mathf.Clamp(pitch+Axis(KeyCode.DownArrow,KeyCode.UpArrow)*dt*60,deep.Active?-62:-23,deep.Active?75:61);
-        zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.64f,3.4f,13);
+        zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.64f,3.4f,17);
         float x=Axis(KeyCode.D,KeyCode.A),z=Axis(KeyCode.W,KeyCode.S);
         bool rise=Input.GetKey(KeyCode.Space);
         bool sink=passage.CanSink(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
@@ -229,7 +225,7 @@ public sealed class IslandGame : MonoBehaviour {
         Vector3 move=Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(new Vector3(x,0,z),1);
         if(move.sqrMagnitude>.01f || rise)rest=false;
         if(move.sqrMagnitude>.01f||rise||rest||Input.GetMouseButton(0)||Input.GetMouseButton(1)||
-            Input.mouseScrollDelta.y!=0||yaw!=0||pitch!=0||opening<1)
+            Input.mouseScrollDelta.y!=0||yaw!=0||pitch!=HomePitch||opening<1)
             opening=Mathf.MoveTowards(opening,0,dt*1.08f);
         float speed=grounded?6.1f:Mathf.Lerp(11.4f,22,Mathf.InverseLerp(4,14,p.y-meadow.chart.Floor(p,out _)));
         if(swimming)speed=5.25f;
@@ -355,10 +351,12 @@ public sealed class IslandGame : MonoBehaviour {
         float angle=Mathf.Lerp(Mathf.Clamp(pitch+high*11*(1-sky)+vista*16,-23,73),Mathf.Clamp(pitch*.48f,-17,17),dive);
         if(ride.Seated)angle=RayVoyage.ViewPitch(angle,yaw-face);
         if(deep.Active)angle=pitch;
+        float intro=Mathf.SmoothStep(0,1,opening);
+        angle=Mathf.Lerp(angle,0,intro);
         var rot=Quaternion.Euler(angle,yaw,0);
         var focus=p+Vector3.up*Mathf.Lerp(ride.Seated?.91f:rest?.98f:1.54f,1.04f,dive);
-        focus=Vector3.Lerp(focus,new Vector3(0,2.79f,-13),Mathf.SmoothStep(0,1,opening));
-        float distance=Mathf.Lerp(zoom+(grounded?0:1.47f)+high*6.5f*(1-sky)+vista*(17+high*42),3.82f,dive);
+        focus=Vector3.Lerp(focus,new Vector3(0,2.79f,-13),intro);
+        float distance=Mathf.Lerp(zoom+(grounded?0:1.47f)+high*6.5f*(1-sky)+vista*(17+high*42),Mathf.Min(zoom,5.2f),dive);
         if(ride.Seated)distance+=wide?4:1;
         if(deep.Active)distance=zoom*.81f+vista*9;
         view.fieldOfView=58+high*6+vista*10+dive*5+sky*Mathf.InverseLerp(31,72,travelSpeed)*12;
