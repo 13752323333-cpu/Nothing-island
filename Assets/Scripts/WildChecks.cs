@@ -25,7 +25,7 @@ public static class WildChecks {
         Visits(world,motor);
     }
     static void Coverage(WildPlaces land){
-        int sites=0,tufts=0;
+        int sites=0,tufts=0,rigid=0;
         var all=new List<float>();
         var before=new List<float>();
         var types=new int[(int)WildAtlas.Feature.Count];
@@ -47,6 +47,9 @@ public static class WildChecks {
             while(unique!=0){unique&=unique-1;kinds++;}
             Need(kinds>=3,"insufficient variety "+region.id);
             sites+=area.Length;tufts+=region.count;
+            foreach(var cell in region.cells)foreach(var plant in cell.plants)
+                if(plant.kind==WildAtlas.Cover.Deadwood || plant.kind==WildAtlas.Cover.Sapling ||
+                   plant.kind==WildAtlas.Cover.Stones)rigid++;
             int extent=CeilToInt(region.radius*1.42f/3);
             for(int j=-extent;j<=extent;j++)for(int k=-extent;k<=extent;k++){
                 var q=region.origin+new Vector3(j*3,0,k*3);
@@ -56,6 +59,7 @@ public static class WildChecks {
             }
         }
         foreach(int n in types)Need(n>0,"absent habitat");
+        Need(rigid>0 && rigid==land.field.Obstacles,"missing rocks or trunks");
         before.Sort();all.Sort();
         int n95=FloorToInt(all.Count*.95f),end=all.Count-1;
         Debug.Log($"Wilderness: {sites} sites, {tufts} understory clumps, {land.residents} neighbours, "+

@@ -31,7 +31,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     SpiritMotor motor;
     Footprints prints;
     float boom,travelSpeed;
-    Vector3 cameraArm;
+    Vector3 cameraArm,lastFocus;
     bool swimming;
     bool AtBellStage=>aloft && !FlightRules.Free(rain);
     readonly BreezeRoom room=new BreezeRoom();
@@ -486,7 +486,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         paired=room.Paired;
         deep.Step(clock,p,together?(Vector3?)other:null);
         meadow.canopy.Draw(p,travelSpeed,clock,dt,meadow.trees.wood,
-            !grounded && !gliding && !aloft && !swimming && !deep.Active && !ride.Active && !menu && transfer<0);
+            !grounded && !aloft && !swimming && !deep.Active && !ride.Active && !menu && transfer<0);
         self.leafBrush=meadow.canopy.Brush;
         if(ride.Seated)RayVoyage.Sit(self,ride.Index,Rear,clock,p);
         else if(ritual.Performing){
@@ -518,7 +518,8 @@ public sealed partial class IslandGame : MonoBehaviour {
         view.fieldOfView=62;
         var back=rot*Vector3.back;
         var look=ObserveNearby(focus,ref back,distance,dt);
-        Vector3 eye=IslandContact.FollowPosition(focus,back,distance,dt,ref boom,ref cameraArm);
+        Vector3 eye=IslandContact.FollowPosition(focus,back,distance,dt,ref boom,ref cameraArm,focus-lastFocus);
+        lastFocus=focus;
         if(lake!=null && !lake.shallow)
             eye=SpringTransit.SubmergedEye(focus,eye,lake.level-(deep.Active?.42f:0),depth);
         var followEye=eye;

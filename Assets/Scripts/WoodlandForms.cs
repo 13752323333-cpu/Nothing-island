@@ -96,19 +96,26 @@ internal sealed partial class ForestMesh {
     public void Spray(Vector3 start,Vector3 length,Vector3 halfWidth,Color tint,int tile){
         Vector3 up=Vector3.Cross(length,halfWidth).normalized;
         int first=p.Count;
-        for(int j=0;j<=1;j++){
-            for(int i=0;i<3;i++){
-                var side=i-1;
+        // Long fans used to be just two broad quads. A point contact in
+        // the middle then had no vertex to carry it to either side.
+        bool close=detail!=Detail.Distant;
+        int rows=close?Mathf.Clamp(Mathf.CeilToInt(length.magnitude/1.18f),1,3):1;
+        int columns=close && halfWidth.sqrMagnitude>1.03f?4:2;
+        int stride=columns+1;
+        for(int j=0;j<=rows;j++){
+            float t=j/(float)rows;
+            for(int i=0;i<=columns;i++){
+                float u=i/(float)columns,side=u*2-1;
                 var n=(up+.31f*side*halfWidth.normalized).normalized;
-                var pos=start+j*length+side*halfWidth+(i==1?up*(.17f*halfWidth.magnitude):Vector3.zero);
-                int k=Point(pos,n,tint*(.76f+.34f*j),1);
+                var pos=start+t*length+side*halfWidth+up*(.17f*halfWidth.magnitude*(1-side*side));
+                int k=Point(pos,n,tint*(.76f+.34f*t),1);
                 uv[k]=new Vector2(1,2);
-                grain[k]=new Vector2((tile%2+i*.5f)*.5f,(tile/2+1-j)*.5f);
+                grain[k]=new Vector2((tile%2+u)*.5f,(tile/2+1-t)*.5f);
+                if(i==0 || j==0)continue;
+                Face(k-stride-1,k-1,k-stride,false);Face(k-stride,k-1,k,false);
             }
         }
-        for(int k=first;k<first+2;k++){
-            Face(k,k+3,k+1,false);Face(k+1,k+3,k+4,false);
-        }
+        if(close)AttachLeaf(first,start);
     }
     // Folded individual leaves, used where a repeating canopy would be too coarse.
     public void Blade(Vector3 basePoint,Vector3 direction,Vector3 width,Color c){

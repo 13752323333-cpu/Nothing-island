@@ -6,21 +6,21 @@ internal sealed partial class ForestMesh {
     internal readonly List<BranchFlight.Limb> limbs=new List<BranchFlight.Limb>();
 
     // Keep the whole painted sweep. Only the thick continuous base goes into
-    // the static collider. Reuse four vertices from each ring, cap both ends.
+    // the static collider. Follow the actual rings and cap both ends.
     public void Bough(Vector3[] nodes,float[] radii,Color bark,int sides,int kind,bool solid=true){
         int first=p.Count,stride=sides+1,last=0;
         Sweep(nodes,radii,bark,sides,kind);
         for(int j=1;j<nodes.Length;j++){
-            if(solid && j==last+1 && radii[j]>=.20f)last=j;
+            if(solid && j==last+1 && (radii[j]>=.114f || radii[j-1]>=.181f))last=j;
             else limbs.Add(new BranchFlight.Limb(nodes[j-1],nodes[j],radii[j-1]));
         }
         if(last==0)return;
-        int At(int row,int i)=>first+row*stride+((i%4)*sides+2)/4;
-        for(int j=0;j<last;j++)for(int i=0;i<4;i++){
+        int At(int row,int i)=>first+row*stride+i%sides;
+        for(int j=0;j<last;j++)for(int i=0;i<sides;i++){
             int a=At(j,i),b=At(j,i+1),c=At(j+1,i+1),d=At(j+1,i);
             Hull(a,b,c);Hull(a,c,d);
         }
-        for(int i=1;i<3;i++){
+        for(int i=1;i<sides-1;i++){
             Hull(At(0,0),At(0,i+1),At(0,i));
             Hull(At(last,0),At(last,i),At(last,i+1));
         }
@@ -84,6 +84,22 @@ internal sealed class BranchFlight {
     float stuck,hold;
     Vector3 carry;
     internal float Brush {get;private set;}
+    // Low flight gives way to the tips without adding a vertical impulse.
+    // The height controller continues to own every rise and descent.
+    internal Vector3 ThroughLeaves(Vector3 feet,Vector3 velocity,float dt){
+        var center=feet+Vector3.up*1.02f;
+        float contact=0;
+        if(cells.TryGetValue(Cell(feet),out var list)){
+            for(int i=0;i<list.Count;i++){
+                var limb=limbs[list[i]];
+                if(center.y<Min(limb.a.y,limb.b.y)-2 || center.y>Max(limb.a.y,limb.b.y)+2)continue;
+                contact=Max(contact,Clamp01(1-limb.From(center).sqrMagnitude/2.25f));
+            }
+        }
+        Brush=MoveTowards(Brush,contact,dt*(contact>Brush?9:3.6f));
+        float drag=1-.18f*Brush;
+        return new Vector3(velocity.x*drag,velocity.y,velocity.z*drag);
+    }
     internal bool NearestBough(Vector3 target,out Vector3 point){
         point=default;
         if(!cells.TryGetValue(Cell(target),out var indices))return false;
@@ -95,6 +111,46 @@ internal sealed class BranchFlight {
             point=target-delta;
         }
         return best<8*8;
+    }
+    readonly Collider[] overlaps=new Collider[16];
+
+    // Old midair saves (and a return from a ride) can be inside wood that
+    // previously had no hull. Find room under the same branch before the
+    // controller is enabled. Ordinary movement must never use this search.
+    internal Vector3 OpenStart(Vector3 feet){
+        var y=Vector3.up;
+        int count=Physics.OverlapCapsuleNonAlloc(feet+y*.52f,feet+y*1.42f,.94f,
+            overlaps,Mask,QueryTriggerInteraction.Ignore);
+        bool inside=false;
+        for(int i=0;i<count;i++)inside|=trees.Contains(overlaps[i]);
+        if(!inside)return feet;
+        if(!Physics.CheckCapsule(feet+y*.51f,feet+y*1.43f,.52f,Mask,QueryTriggerInteraction.Ignore)){
+            // A narrow air pocket is not a valid arrival point unless a
+            // capsule can leave it. Keep valid poses beside an open branch.
+            int exits=0;
+            for(int k=0;k<8;k++)if(Room(feet,ForestMesh.Rad(k*PI/4))>1.32f)exits++;
+            if(exits>=7)return feet;
+        }
+        bool Open(Vector3 p)=>!Physics.CheckCapsule(p+y*.50f,p+y*1.44f,.94f,
+            IslandContact.Obstacles,QueryTriggerInteraction.Ignore);
+        // Walk down in small increments before considering a sideways
+        // exit. At ground level leave enough headroom without crossing it.
+        float limit=3.62f;
+        if(Physics.Raycast(feet+y*.09f,-y,out var floor,limit+.18f,Mask,QueryTriggerInteraction.Ignore))
+            limit=Min(limit,Max(0,feet.y-floor.point.y-.14f));
+        for(float drop=.21f;drop<=limit;drop+=.21f)
+            if(Open(feet-y*drop))return feet-y*drop;
+        for(int step=1;step<=11;step++){
+            float span=step*.38f;
+            for(int k=0;k<12;k++){
+                var d=ForestMesh.Rad(k*PI/6);
+                var p=feet+d*span;
+                var lower=p-y*Min(limit,span);
+                if(Open(lower))return lower;
+                if(Open(p))return p;
+            }
+        }
+        return feet;
     }
     readonly Collider[] support=new Collider[6];
     internal bool OnLimb(Vector3 feet){

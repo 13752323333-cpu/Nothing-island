@@ -15,7 +15,7 @@ Shader "Kongling/Briar" {
             float k=v.texcoord.x;
             float height=max(0.,v.vertex.y);
             float amount=smoothstep(.01,.92,height);
-            float stiff=abs(k-7.)<.3?0.07:abs(k-4.)<.3?0.:k>=8.5 && k<=10.5?.24:1.;
+            float stiff=abs(k-7.)<.3 || abs(k-4.)<.3?0.:k>=8.5 && k<=10.5?.24:1.;
             float2 root=float2(unity_ObjectToWorld._m03,unity_ObjectToWorld._m23);
             float phase=dot(root,float2(.54,.26))+_Breeze*1.693;
             float2 wind=float2(sin(phase),.53*cos(1.51*phase+.26*p.y));
@@ -25,6 +25,7 @@ Shader "Kongling/Briar" {
                 float3 push=PlantContact(p)*amount*stiff;
                 p.xz+=.67*push.xy;
                 p.y-=.301*push.z;
+                p=OpenLeaves(p,root,stiff*amount,height);
             }
             return p;
         }
@@ -80,7 +81,7 @@ Shader "Kongling/Briar" {
                 float3 axis=_WorldSpaceCameraPos-i.p;
                 float d=length(axis);
                 clip(d-.284);
-                ClearCanopy(i.p,i.pos.xy);
+                if(abs(i.uv.z-4.)>.3 && abs(i.uv.z-7.)>.3)ClearCanopy(i.p,i.pos.xy);
                 float3 view=axis/max(.01,d);
                 float3 n=normalize(i.n+float3(0,.0001,0));
                 float k=i.uv.z;

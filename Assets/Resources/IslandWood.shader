@@ -17,7 +17,7 @@ Shader "Kongling/IslandWood" {
     float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
     if(v.texcoord.x==1)p.x+=sin(_Breeze*1.4+p.x*1.74+p.z*.83)*.068*(1-.88*_GroveCalm)*smoothstep(.21,4,v.vertex.y);
     if(v.texcoord.x==9)p.z+=.033*sin(_Breeze*1.88+p.y*4+p.x);
-    if(v.texcoord.x==1 || v.texcoord.x==5)p=PartLeaves(p);
+    if(v.texcoord.x==1 || v.texcoord.x==5)p=PartLeaves(p,BranchRoot(v.texcoord2.xyz));
     return p;
  }
  ENDCG

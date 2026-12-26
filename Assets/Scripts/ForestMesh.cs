@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// Local-space meshes. Only wood and masonry enter the collision mesh.
+// Local-space meshes. Flexible tips extend past their structural cores.
 // All instances of one species and silhouette share their render meshes.
 internal sealed partial class ForestMesh {
     readonly List<Vector3> p=new List<Vector3>(),normals=new List<Vector3>();
@@ -10,6 +10,17 @@ internal sealed partial class ForestMesh {
     readonly List<Vector2> grain=new List<Vector2>();
     readonly List<Vector2> uv=new List<Vector2>();
     readonly List<int> ids=new List<int>(),hard=new List<int>();
+    Dictionary<int,Vector3> crownCore;
+    List<Vector3> leafBases;
+
+    // UV2 keeps an entire broad leaf turning about one attachment. Reserve
+    // this stream only for meshes that need it. UV1 remains the leaf atlas.
+    void AttachLeaf(int first,Vector3 at){
+        leafBases??=new List<Vector3>();
+        while(leafBases.Count<first)leafBases.Add(default);
+        var root=new Vector3(at.x,at.z,1);
+        while(leafBases.Count<p.Count)leafBases.Add(root);
+    }
     readonly System.Random rng;
     public enum Detail { World, Close, Distant }
     readonly Detail detail;
@@ -121,6 +132,7 @@ internal sealed partial class ForestMesh {
             int k=Point(q,normal,tint*tone,kind);
             grain[k]=new Vector2(u,t);
             uv[k]=new Vector2(kind,-1-(rooted?t*t:1));
+            if(kind==3 && width>.13f)AttachLeaf(first,root);
         }
         var axis=side.normalized;
         if(rooted){
@@ -255,22 +267,35 @@ internal sealed partial class ForestMesh {
         }
     }
     public void Crown(Vector3 at,Vector3 size,Color c,int sides=9,int kind=1){
+        bool dense=detail!=Detail.Distant && size.y>=.38f && Mathf.Min(size.x,size.z)>=.55f;
+        // Leaves bend at the edge. The woody centre shares the exact ring
+        // topology and asymmetry of the painted crown. It is baked once,
+        // independently of which level of detail the camera can see.
+        if(dense){
+            crownCore??=new Dictionary<int,Vector3>();
+            var span=Vector3.right*(size.x*.64f);
+            limbs.Add(new BranchFlight.Limb(at-span,at+span,.057f));
+        }
         int start=p.Count;
         for(int j=0;j<3;j++)for(int k=0;k<sides;k++){
             var v=Rad((k+j*.24f)*Mathf.PI*2/sides);
             var n=((j==1?1:.58f)*v+Vector3.up*(j-1)*.88f).normalized;
             var q=Vector3.Scale(size,n)*Range(.84f,1.17f);
             var normal=new Vector3(n.x/Mathf.Max(.001f,size.x),n.y/Mathf.Max(.001f,size.y),n.z/Mathf.Max(.001f,size.z));
-            Point(at+q,normal.normalized,c*Range(.79f,1.12f),kind);
+            int index=Point(at+q,normal.normalized,c*Range(.79f,1.12f),kind);
+            if(dense){
+                crownCore.Add(index,at+q*.867f);
+                if(index==start+3*sides-1)AttachLeaf(start,at);
+            }
         }
         for(int k=0;k<sides;k++){
             int i=start+k,l=start+(k+1)%sides;
             for(int j=0;j<2;j++,i+=sides,l+=sides){
-                Face(i,i+sides,l,false);Face(l,i+sides,l+sides,false);
+                Face(i,i+sides,l,dense);Face(l,i+sides,l+sides,dense);
             }
             if(k>0&&k<sides-1){
-                Face(start,start+k,start+k+1,false);
-                Face(start+2*sides,l,i,false);
+                Face(start,start+k,start+k+1,dense);
+                Face(start+2*sides,l,i,dense);
             }
         }
     }
@@ -279,13 +304,21 @@ internal sealed partial class ForestMesh {
         if(collision){
             var remap=new Dictionary<int,int>();var verts=new List<Vector3>();var tris=new List<int>(hard.Count);
             foreach(int i in hard){
-                if(!remap.TryGetValue(i,out int n)){n=verts.Count;verts.Add(p[i]);remap.Add(i,n);}
+                if(!remap.TryGetValue(i,out int n)){
+                    n=verts.Count;
+                    verts.Add(crownCore!=null && crownCore.TryGetValue(i,out var inner)?inner:p[i]);
+                    remap.Add(i,n);
+                }
                 tris.Add(n);
             }
             m.SetVertices(verts);m.SetTriangles(tris,0);
         }else{
             m.SetVertices(p);m.SetNormals(normals);m.SetColors(colors);m.SetUVs(0,uv);m.SetUVs(1,grain);m.SetTriangles(ids,0);
-            var b=m.bounds;b.Expand(.3f);m.bounds=b;
+            if(leafBases!=null){
+                while(leafBases.Count<p.Count)leafBases.Add(default);
+                m.SetUVs(2,leafBases);
+            }
+            var b=m.bounds;b.Expand(leafBases==null?.3f:2.4f);m.bounds=b;
         }
         return m;
     }

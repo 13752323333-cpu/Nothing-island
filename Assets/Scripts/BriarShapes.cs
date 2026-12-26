@@ -21,7 +21,7 @@ internal sealed class BriarShapes {
     bool Far=>tier==2;
     // 0 stem, 1 atlas, 2 lamina, 3 blossom, 4 cliff, 5 fruit, 6 dry blade,
     // 7 deadwood, 8 pollen, 9 mushroom cap, 10 undercap, 11 pinna.
-    internal BriarShapes(Kind kind,int level,out Mesh mesh){
+    internal BriarShapes(Kind kind,int level,out Mesh mesh,out Mesh shell){
         int seed=7031+37*(int)kind;
         m=new ForestMesh(seed,ForestMesh.Detail.Distant);
         random=new System.Random(seed);tier=level;
@@ -37,12 +37,16 @@ internal sealed class BriarShapes {
             case Kind.Deadwood:Snag();break;
             case Kind.Mushroom:Caps();break;
         }
+        // Only the near model supplies the solid. A distant billboard
+        // must never replace a trunk when the view crosses an LOD ring.
+        shell=Close && (kind==Kind.Stones || kind==Kind.Sapling || kind==Kind.Deadwood)
+            ?m.Bake("林间 · "+kind,true):null;
         mesh=m.Bake("Understory · "+kind+" "+level);
         var b=mesh.bounds;b.Expand(new Vector3(1.4f,1,1.4f));mesh.bounds=b;
         mesh.UploadMeshData(true);
     }
     void Stem(Vector3 a,Vector3 b,float r,float end,int surface,float brightness=.8f){
-        if(Close)m.Tube(a,b,r,end,Tone(brightness),5,surface,false);
+        if(Close)m.Tube(a,b,r,end,Tone(brightness),5,surface,surface==7 && r>=.064f);
         else{
             var w=Vector3.Cross(b-a,Z).normalized;
             m.Quad(a-r*w,a+r*w,b+end*w,b-end*w,Tone(brightness),surface);
@@ -208,7 +212,9 @@ internal sealed class BriarShapes {
             float r=Roll(.38f,.86f)/(1+i*.264f);
             float h=r*Roll(.65f,1.82f);
             var center=dir*(.364f+.086f*i)+Y*(h*.017f);
+            int start=m.SkinStart;
             m.Shale(center,V(r,h,r*.78f),4,Close?10:6,Close?7:3,i*.73f);
+            if(Close)m.SolidSkin(start,ForestMesh.Skin.Structure,.047f);
             if(!Close)continue;
             for(int j=0;j<4;j++){
                 var a=dir*(.567f+.172f*i)+Rad(j*.963f)*.51f;
@@ -225,8 +231,8 @@ internal sealed class BriarShapes {
             Stem(start,end,.28f,.134f,7);Stem(mid,V(-1.06f,1.36f,.07f),.123f,.023f,7);
             return;
         }
-        m.Tube(start,mid,.336f,.212f,Tone(.72f),8,7,false);
-        m.Tube(mid,end,.22f,.17f,Tone(.9f),8,7,false);
+        m.Tube(start,mid,.336f,.212f,Tone(.72f),8,7);
+        m.Tube(mid,end,.22f,.17f,Tone(.9f),8,7);
         for(int k=0;k<6;k++){
             var d=Rad(k*2.4f);
             var basePoint=k%2==0?mid:end;

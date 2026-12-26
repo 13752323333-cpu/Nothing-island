@@ -24,6 +24,7 @@ Shader "Kongling/Painted" {
         bool pad=(_Kind==16||_Kind==12) && pos.y<-.4;
         p.xz+=reach*(push.xy+float2(.13,.047)*wind);
         p.y+=pad?.019*wind:-(reach*push.z*push.z*((_Kind==7||_Kind==18)?.18:.64));
+        if(!pad)p=OpenLeaves(p,unity_ObjectToWorld._m03_m23,saturate(reach),reach);
     }
     if(_Kind==2)p.x+=.115*smoothstep(4,11,pos.y)*sin(_Breeze*1.3+p.z*.58);
     if(leaf>0)p=lerp(p,PartLeaves(p),leaf);

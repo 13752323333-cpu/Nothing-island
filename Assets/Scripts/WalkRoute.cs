@@ -53,7 +53,9 @@ internal sealed class WalkRoute {
             if(island!=HiddenCove.Index && lake==null && hit.point.y>h+.24f)return false;
             q=hit.point;
         }
-        return !Physics.CheckCapsule(q+Y*.817f,q+Y*1.42f,.59f,IslandContact.Obstacles,QueryTriggerInteraction.Ignore);
+        // The resting glide rides above the ground. Reserve headroom for
+        // it when going under a crown, including the lag on a downslope.
+        return !Physics.CheckCapsule(q+Y*.817f,q+Y*2.41f,.59f,IslandContact.Obstacles,QueryTriggerInteraction.Ignore);
     }
     bool Stand(int i){
         ref var cell=ref map[i];
@@ -70,7 +72,7 @@ internal sealed class WalkRoute {
         var d=b-a;
         if(Abs(d.y)>Flat(d)*.88f+.11f)return false;
         float clearance=.727f+.13f*InverseLerp(.25f,.51f,Abs(d.normalized.y));
-        return !Physics.CapsuleCast(a+Y*clearance,a+Y*1.41f,.575f,d.normalized,d.magnitude,IslandContact.Obstacles,QueryTriggerInteraction.Ignore);
+        return !Physics.CapsuleCast(a+Y*clearance,a+Y*2.41f,.575f,d.normalized,d.magnitude,IslandContact.Obstacles,QueryTriggerInteraction.Ignore);
     }
     bool Link(int a,int b,int direction){
         ref var c=ref map[a];

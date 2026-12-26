@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 using static ForestMesh;
 using Kind=WildAtlas.Cover;
 
-// No individual transforms, updates, or permanent renderers per plant. The
+// No per-plant updates or permanent renderers. The
 // camera streams only the patches inside its current frustum. Instances are
 // batched per species, distance and island, including in the shadow map.
 internal sealed class BriarField : System.IDisposable {
@@ -21,7 +21,9 @@ internal sealed class BriarField : System.IDisposable {
     };
     readonly Matrix4x4[][] batches=new Matrix4x4[Types*3][];
     readonly int[] used=new int[Types*3];
-    readonly Mesh[] shapes=new Mesh[Types*3];
+    readonly Mesh[] shapes=new Mesh[Types*3],shells=new Mesh[Types];
+    readonly Transform solids=new GameObject("七岛 · 山石与树桩").transform;
+    internal int Obstacles=>solids.childCount;
     readonly int[] triangles=new int[Types*3];
     readonly Material[] pigments=new Material[HiddenCove.Index+1];
     readonly Plane[] planes=new Plane[6];
@@ -40,8 +42,21 @@ internal sealed class BriarField : System.IDisposable {
         }
         for(int i=0;i<shapes.Length;i++){
             batches[i]=new Matrix4x4[Limit];
-            new BriarShapes((Kind)(i%Types),i/Types,out shapes[i]);
+            new BriarShapes((Kind)(i%Types),i/Types,out shapes[i],out var shell);
+            if(i<Types)shells[i]=shell;
             triangles[i]=(int)shapes[i].GetIndexCount(0)/3;
+        }
+        // All seven islands share just three cooked meshes. Use exactly
+        // the matrix used for instancing, including the cross-slope tilt.
+        foreach(var region in atlas.regions)foreach(var patch in region.cells)foreach(var point in patch.plants){
+            var shell=shells[(int)point.kind];
+            if(!shell)continue;
+            var obj=new GameObject(shell.name){layer=IslandContact.Layer};
+            var tr=obj.transform;
+            tr.SetParent(solids,false);
+            tr.SetPositionAndRotation(point.foot,point.pose.rotation);
+            tr.localScale=point.pose.lossyScale;
+            obj.AddComponent<MeshCollider>().sharedMesh=shell;
         }
     }
     void Submit(int group,Material material,Camera eye){
@@ -93,6 +108,8 @@ internal sealed class BriarField : System.IDisposable {
         }
     }
     public void Dispose(){
+        if(solids){solids.gameObject.SetActive(false);IslandResources.Free(solids.gameObject);}
+        foreach(var mesh in shells)IslandResources.Free(mesh);
         foreach(var mesh in shapes)IslandResources.Free(mesh);
         foreach(var paint in pigments)IslandResources.Free(paint);
     }

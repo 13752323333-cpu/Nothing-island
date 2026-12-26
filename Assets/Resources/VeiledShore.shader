@@ -9,7 +9,7 @@ Shader "Kongling/VeiledShore" {
     // carry a fixed island identity even when viewed from a different shore.
     float4 _ShoreOrigin;
     float3 _ShoreSun,_ShoreLamp,_ShoreHue,_ShoreMist;
-    float3 drift(float3 p,float2 info){
+    float3 drift(float3 p,float2 info,float3 basePoint){
         float kind=info.x;
         bool stem=abs(info.y)>.5 && kind<8.5;
         float flex=stem?saturate(abs(info.y)-1):1;
@@ -20,7 +20,7 @@ Shader "Kongling/VeiledShore" {
         if(abs(kind-10)<.25)p+=float3(.42*cos(a),.38*sin(a+p.z),.25*sin(a*1.03));
         if(stem || abs(kind-3)<.15 || abs(kind-8)<.2 || abs(kind-9)<.2){
             float3 world=mul(unity_ObjectToWorld,float4(p,1)).xyz;
-            float3 offset=PartLeaves(world)-world;
+            float3 offset=PartLeaves(world,BranchRoot(basePoint))-world;
             if(kind>8.5)offset*=float3(.41,-.18,.41);
             p+=mul((float3x3)unity_WorldToObject,offset)*flex;
         }
@@ -53,7 +53,7 @@ Shader "Kongling/VeiledShore" {
             io o;
             o.kind=v.texcoord.x;o.bed=v.texcoord1.xy;
             o.leaf=v.texcoord.y;
-            v.vertex.xyz=drift(v.vertex.xyz,v.texcoord.xy);
+            v.vertex.xyz=drift(v.vertex.xyz,v.texcoord.xy,v.texcoord2.xyz);
             o.p=mul(unity_ObjectToWorld,v.vertex).xyz;
             o.pos=mul(UNITY_MATRIX_VP,float4(o.p,1));
             o.c=v.color;o.n=UnityObjectToWorldNormal(v.normal);
@@ -190,7 +190,7 @@ Shader "Kongling/VeiledShore" {
         struct io{V2F_SHADOW_CASTER;};
         io vert(appdata_full v){
             io o;
-            v.vertex.xyz=drift(v.vertex.xyz,v.texcoord.xy);
+            v.vertex.xyz=drift(v.vertex.xyz,v.texcoord.xy,v.texcoord2.xyz);
             TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
             return o;
         }

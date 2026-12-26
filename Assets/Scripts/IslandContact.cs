@@ -97,8 +97,19 @@ public sealed class IslandContact {
         }
         return low;
     }
-    public static Vector3 CameraPosition(Vector3 focus,Vector3 back,float zoom,float dt,ref float boom){
+    public static Vector3 CameraPosition(Vector3 focus,Vector3 back,float zoom,float dt,ref float boom,Vector3 drift=default){
         float safe=CameraReach(focus,back,zoom);
+        // Retract progressively before a moving shoulder goes under a low
+        // bough. The actual ray always wins, even on an abrupt reversal.
+        if(drift.sqrMagnitude>.36f && safe>1.59f){
+            for(int j=1;j<=5;j++){
+                float time=.053f*j;
+                float spare=time*5.73f;
+                if(spare+1.51f>=safe)break;
+                float future=Reach(focus+drift*time,back,safe-spare,EyeRadius);
+                safe=Mathf.Min(safe,Mathf.Max(1.51f,future)+spare);
+            }
+        }
         // Pull in immediately. Retain a positive spring length on contact so
         // next frame cannot mistake a retracted camera for a fresh teleport.
         float length=boom<=0?safe:Mathf.Min(safe,Mathf.Lerp(boom,safe,1-Mathf.Exp(-dt*6)));
@@ -149,15 +160,17 @@ public sealed class IslandContact {
     }
     // Work in the requested view's coordinates: manual yaw and pitch stay
     // immediate. Only the offset due to an obstruction follows a damped arc.
-    public static Vector3 FollowPosition(Vector3 focus,Vector3 back,float zoom,float dt,ref float boom,ref Vector3 previous){
+    public static Vector3 FollowPosition(Vector3 focus,Vector3 back,float zoom,float dt,ref float boom,ref Vector3 previous,Vector3 travel=default){
         bool cut=boom<=0 || previous.sqrMagnitude<.0001f;
-        Vector3 wanted=CameraPosition(focus,back,zoom,dt,ref boom)-focus;
+        var drift=cut || dt<=0 || travel.sqrMagnitude>2.25f?Vector3.zero:Vector3.ClampMagnitude(travel/dt,12f);
+        Vector3 wanted=CameraPosition(focus,back,zoom,dt,ref boom,drift)-focus;
         var frame=Quaternion.LookRotation(back);
         var local=Quaternion.Inverse(frame)*wanted;
         if(cut){
             previous=local;
             return focus+wanted;
         }
+        var before=frame*previous;
         float length=local.magnitude;
         var axis=local.normalized;
         float elapsed=Mathf.Max(0,dt);
@@ -192,7 +205,28 @@ public sealed class IslandContact {
             }
             previous=turn*span;
         }else previous=local;
-        return focus+frame*previous;
+        var armNow=frame*previous;
+        // A grazing branch can halve the boom in one step. Keep its height
+        // while the horizontal length retracts, provided the new ray is
+        // clear in both directions. Manual pitch is already in the frame.
+        float step=1.41f*elapsed;
+        if((armNow.y-before.y)*travel.y>0)
+            step=Mathf.Clamp(5.87f*elapsed-Mathf.Abs(travel.y),.11f*elapsed,step);
+        float v=Mathf.MoveTowards(before.y,armNow.y,step);
+        float radius=armNow.magnitude;
+        if(Mathf.Abs(v-armNow.y)>.0001f && radius>1.18f && Mathf.Abs(v)<.79f*radius){
+            var across=Vector3.ProjectOnPlane(armNow,Vector3.up).normalized;
+            float reach=Mathf.Sqrt(radius*radius-v*v);
+            for(int i=0;i<4;i++){
+                var proposed=across*(reach-i*.075f)+Vector3.up*v;
+                float d=proposed.magnitude;
+                if(d<1.18f || Vector3.Dot(proposed,back)<.51f*d)break;
+                if(CameraReach(focus,proposed/d,d)<d-.001f)continue;
+                previous=Quaternion.Inverse(frame)*proposed;
+                return focus+proposed;
+            }
+        }
+        return focus+armNow;
     }
 }
 
@@ -216,6 +250,7 @@ public sealed class SpiritMotor {
     }
     public Vector3 Reset(Vector3 spawn,bool land=true){
         branches?.Reset();
+        if(!land && branches!=null)spawn=branches.OpenStart(spawn);
         float surface=IslandContact.Surface(spawn,1.36f);
         var lake=pools.At(spawn);
         if(land && lake!=null && surface<lake.level){
@@ -280,6 +315,8 @@ public sealed class SpiritMotor {
             Gliding=true;body.stepOffset=0;branches?.Reset();
             low.Reset(body.transform.position);
         }
+        if(branches!=null && !grounded && !sit)
+            velocity=branches.ThroughLeaves(body.transform.position,velocity,dt);
         return low.Step(velocity,dt,rise,sink,ref grounded,ref up,sit);
     }
     public Vector3 Move(Vector3 velocity,float dt,bool rise,bool sink,ref bool grounded,ref float up,float ceiling=CloudFlight.Ceiling){
