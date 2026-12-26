@@ -91,7 +91,9 @@ public sealed class Meadow {
     }
     readonly List<Transform> mills=new List<Transform>();
     readonly List<Transform> clouds=new List<Transform>();
-    readonly Transform[] petals=new Transform[90],birds=new Transform[14];
+    readonly Transform[] petals=new Transform[90];
+    internal readonly ForestFriends friends=new ForestFriends();
+    readonly ForestFriends.Body[] birds=new ForestFriends.Body[14];
     readonly Transform[] seeds,halos;
     public readonly Chart chart;
     readonly Mesh quad;
@@ -245,6 +247,7 @@ public sealed class Meadow {
                 var p=new Vector3[nv];var c=new Color32[nv];var t=new int[ni];
                 ReadVertices(r,block,p,c);
                 Buffer.BlockCopy(r.ReadBytes(ni*4),0,t,0,ni*4);
+                if(ForestFriends.Species(name)>=0)continue;
                 if(name.StartsWith("Grass",StringComparison.Ordinal)){
                     grass.Add((name,p,c,t));continue;
                 }
@@ -364,14 +367,18 @@ public sealed class Meadow {
         for(int i=0;i<gardens.Length;i++)
             gardens[i]=new WaterGarden(this,i,contact.Field(i));
         Physics.SyncTransforms();
-        for(int j=0;j<birds.Length;j++)birds[j]=Part("Swift",null,Vector3.zero);
+        for(int j=0;j<birds.Length;j++)birds[j]=friends.Spawn(3,Vector3.zero);
         for(int j=0;j<petals.Length;j++)petals[j]=Part("Petal",null,Vector3.zero);
     }
     public Transform Part(string n,Transform parent,Vector3 pos){
+        int species=ForestFriends.Species(n);
+        if(species>=0){
+            var tr=friends.Spawn(species,pos).root;tr.SetParent(parent,false);return tr;
+        }
         int kind=n.StartsWith("Grass")?1:n=="Elder"?2:n=="Cloud"?3:n=="Seed"?4:
             n=="Lumen"||n=="BreezeHead"||n=="Petals"||n=="Folded"||n.StartsWith("Sleeve")||
             n.StartsWith("Elbow")||n.StartsWith("Palm")||n.StartsWith("Step")||n.StartsWith("Calf")||n.StartsWith("Bare")?5:n.StartsWith("Veil")?6:
-            n=="Honeycap"||n=="Mistcap"?7:n=="Bramble"||n=="MossFrog"||n=="DewSnail"?8:
+            n=="Honeycap"||n=="Mistcap"?7:
             n=="RootSpan"?9:n=="Pool"?10:n=="Cascade"?11:n=="Banks"||n=="Pads"?12:0;
         var material=n.StartsWith("Field")?soil:n.StartsWith("Rock")||n=="Basalt"||n=="Stone"?stone:
             n=="Cherry"||n=="Maple"||n=="Laurel"?timber:ink[kind];
@@ -383,7 +390,7 @@ public sealed class Meadow {
         var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=mat;
         bool cast=n=="Elder" || n=="RootSpan" || n=="Stone" || mat.shader==ink[5].shader ||
             n=="Banks" || n=="Fern" ||
-            n=="MossFrog" || n=="Bramble" || n=="DewSnail" || n=="Honeycap" || n=="Mistcap";
+            n=="Honeycap" || n=="Mistcap";
         r.shadowCastingMode=cast?ShadowCastingMode.TwoSided:ShadowCastingMode.Off;
         r.receiveShadows=mat.shader==ink[0].shader;
         return g.transform;
@@ -479,7 +486,9 @@ public sealed class Meadow {
             float angle=t*.14f+i*.093f+i/5*2.3f;
             float radius=30+(i%5)*2.3f;
             var q=new Vector3(radius*Mathf.Sin(angle),13+i%5+1.7f*Mathf.Sin(2*angle),18+radius*Mathf.Cos(angle));
-            birds[i].SetPositionAndRotation(q,Quaternion.Euler(0,90+angle*Mathf.Rad2Deg,15*Mathf.Sin(t+i)));
+            var velocity=new Vector3(radius*Mathf.Cos(angle),3.4f*Mathf.Cos(2*angle),-radius*Mathf.Sin(angle));
+            birds[i].root.SetPositionAndRotation(q,Quaternion.LookRotation(velocity)*Quaternion.Euler(0,0,9+8*Mathf.Sin(t+i)));
+            birds[i].Pose(t+i*.419f,0,0,(q-cam.position).sqrMagnitude);
         }
         bool falling=onIsland==1||onIsland==3;
         if(falling!=petalsVisible){

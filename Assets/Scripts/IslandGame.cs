@@ -848,6 +848,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         DisposeDew();
         meadow?.wake.Clear();
         meadow?.beacons.Dispose();
+        meadow?.friends.Dispose();
         StopTrial();
         if(panel)Destroy(panel);
         if(chime)Destroy(chime);

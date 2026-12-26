@@ -176,10 +176,17 @@ public sealed partial class IslandGame {
         Say(name+(grant>0?" 更信任你了    ·    雨露 +"+grant:grant==0?" 轻轻碰了碰你的手。":
             dew.Level(dew.active)==3?" 把头贴在你的掌心。":" 想一起去寻访下一处风景。"));
     }
+    MaterialPropertyBlock friendPose;
+    static readonly int PetStrideVector=Shader.PropertyToID("_DewStep");
+    Renderer friendSkin;
+    float stride,pace;
     void StepPet(float dt,bool scene){
         if(petId!=dew.active){
             DewCraft.Release(buddy);friendStar=null;petId=dew.active;patAge=0;
             buddy=petId<0?null:craft.Pet(petId);
+            friendSkin=buddy?buddy.GetComponent<Renderer>():null;
+            friendPose??=new MaterialPropertyBlock();
+            pace=stride=0;
             if(buddy)buddy.position=p+Vector3.up;
         }
         if(!buddy)return;
@@ -217,12 +224,24 @@ public sealed partial class IslandGame {
         var eye=view.transform;
         var local=eye.InverseTransformPoint(buddy.position);
         bool cut=gap.sqrMagnitude>81 || local.z<1.8f || !pat && Abs(local.x)<.79f && local.z<eye.InverseTransformPoint(p).z;
+        var previous=buddy.position;
         buddy.position=cut?target:Vector3.Lerp(buddy.position,target,1-Exp(-dt*(pat?9:6)));
+        var travel=buddy.position-previous;
+        travel.y=0;
+        float walked=cut?0:travel.magnitude;
+        bool step=earth && (petId==1 || petId==2);
+        pace=MoveTowards(pace,step?Clamp01(walked/Max(.0001f,dt*1.241f)):0,dt*12);
+        stride=Repeat(stride+Min(walked*(petId==1?7.4f:9.2f),dt*21),2*PI);
+        friendPose.SetVector(PetStrideVector,new Vector4(stride,pace,pat?Clamp01(patAge*4):0,earth?0:1));
+        friendSkin.SetPropertyBlock(friendPose);
         var delta=pat?p-buddy.position:gap.sqrMagnitude>.4f?gap:p-buddy.position;
         delta.y=0;
         if(delta.sqrMagnitude>.001f)buddy.rotation=Quaternion.Slerp(buddy.rotation,Quaternion.LookRotation(delta),1-Exp(-dt*8));
         var basePoint=buddy.position;
-        basePoint.y=target.y+(earth?(gap.sqrMagnitude>.16f?.17f*Abs(Sin(clock*8)):0):.14f*Sin(clock*3.4f));
+        if(step){
+            float ground=IslandContact.Surface(basePoint,.71f);
+            basePoint.y=(Abs(ground-p.y)<.86f?ground:target.y)+.021f*pace*Abs(Sin(stride));
+        }else basePoint.y=target.y+(earth?(gap.sqrMagnitude>.16f?.17f*Abs(Sin(clock*8)):0):.14f*Sin(clock*3.4f));
         if(pat)basePoint.y+=Abs(Sin(patAge*5))*.21f;
         buddy.position=basePoint;
         if(level==3){

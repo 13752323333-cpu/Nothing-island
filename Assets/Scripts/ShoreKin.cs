@@ -36,9 +36,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
         for(int i=0;i<9;i++){
             var m=new ForestMesh(345+i,ForestMesh.Detail.Close);
             int kind=i/3;
-            if(i==0)ShoreHare.Build(m,false);
-            else if(i==3)RelicWork.AzureFinch(m);
-            else if(i==6)Animal(m,kind);
+            if(i%3==0)Animal(m,kind);
             else if(i%3==1)RelicWork.Plant(m,kind);
             else if(kind==2)RelicWork.LandingSeat(m,script);
             else RelicWork.FerryPost(m,kind==1,script);
@@ -76,47 +74,9 @@ internal sealed partial class ShoreKin : System.IDisposable {
         petal.localScale=Vector3.one*(.86f-.35f*f)*SmoothStep(0,1,catchTime*4.3f);
     }
     static void Animal(ForestMesh m,int n){
-        bool bird=n==1,deer=n==2;
-        Color fur=bird?C(0x59b9e4):deer?C(0xd88554):Milk;
-        float y=deer?.89f:bird?.56f:.52f;
-        Vector3 head=Y*(y+(deer?.63f:bird?.4f:.45f))+Z*(deer?.57f:.37f);
-        m.Oval(Y*y,new Vector3(.39f,.41f,deer?.69f:.54f),fur,1,16,10);
-        m.Oval(Y*(y+.01f)+Z*.254f,new Vector3(.33f,.36f,.36f),Milk,1,12,9);
-        if(deer)m.Tube(Y*y+Z*.33f,head,.26f,.2f,fur,13,1,false);
-        m.Oval(head,new Vector3(.37f,.342f,.345f),fur,1,18,12);
-        m.Oval(head+Z*.242f-Y*.106f,new Vector3(.217f,.161f,.206f),Milk,1,14,8);
-        if(bird)m.Tube(head+Z*.33f,head+Z*.63f-Y*.055f,.117f,.001f,Honey,8,1,false);
-        else m.Oval(head+Z*.442f-Y*.066f,new Vector3(.065f,.052f,.048f),Mahogany,1);
-        for(int side=-1;side<=1;side+=2){
-            var x=X*side;
-            var eye=head+x*.178f+Z*.29f+Y*.024f;
-            m.Iris(eye,new Vector3(.056f,.077f,.046f),Night,bird?Jade:Honey,Milk,1,3);
-            if(!bird){
-                Vector3 ear=head+x*.151f+Y*.15f;
-                var tip=ear+x*(deer?.42f:.235f)+Y*(deer?.26f:.84f+side*.065f)-Z*.095f;
-                m.Tube(ear,Vector3.Lerp(ear,tip,.55f),.11f,.126f,fur,10,1,false);
-                m.Tube(Vector3.Lerp(ear,tip,.55f),tip,.126f,.018f,fur,10,1,false);
-                m.Tube(ear+Z*.124f,tip+Z*.034f,.074f,.012f,C(0xe78b8a),9,1,false);
-                if(deer){
-                    var antler=head+x*.16f+Y*.53f;
-                    m.Tube(head+x*.12f,antler,.051f,.027f,Honey,7,1,false);
-                    m.Tube(antler,antler+x*.14f+Y*.23f,.026f,.004f,Honey,7,1,false);
-                    m.Tube(antler,antler-x*.045f+Y*.165f,.026f,.006f,Honey,7,1,false);
-                    for(int i=0;i<4;i++)m.Oval(Y*(y+.195f)+x*.32f+Z*(.15f-.133f*i),Vector3.one*.04f,Milk,1);
-                }
-            }else{
-                m.Oval(x*.321f+Y*y-Z*.065f,new Vector3(.152f,.25f,.452f),C(0x35649f),2);
-                for(int k=0;k<3;k++)
-                    m.Tube(x*(.1f+.038f*k)+Y*.5f-Z*.25f,x*(.13f+.1f*k)+Y*(.68f+k*.082f)-Z*(1.15f-.1f*k),.12f,.018f,fur,8,2,false);
-            }
-            for(int k=0;k<(bird?1:2);k++){
-                Vector3 foot=x*.216f+Z*(bird?.06f:k==0?.265f:-.26f);
-                m.Tube(foot-Y*.06f,foot+Y*y,bird?.026f:.082f,deer?.143f:.112f,bird?Honey:fur,9,1,false);
-                m.Oval(foot+Y*.046f+Z*.05f,new Vector3(.11f,.095f,.17f),deer?Mahogany:bird?Honey:Milk,1);
-            }
-        }
-        if(!bird)m.Oval(Y*y-Z*(deer?.652f:.52f),Vector3.one*.14f,Milk,2);
-        m.Oval(Y*y+Z*.604f,Vector3.one*.076f,Flame,3);
+        if(n==0)ShoreHare.Build(m,false);
+        else if(n==1)RelicWork.AzureFinch(m);
+        else new VelvetDeer(m).Build();
     }
 
     // Sample the actual baked collision surface after all roots and structures
@@ -181,7 +141,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
             }
             models[j].SetPositionAndRotation(Sites[j],Quaternion.Euler(0,facing,0));
             if(Toy(j))SeatToy(j);
-            footing[j]=!Living(j) && (j%3==2 || Toy(j))?Footing(j):Vector4.zero;
+            footing[j]=j==6 && Living(j) || !Living(j) && (j%3==2 || Toy(j))?Footing(j):Vector4.zero;
             if(i==6 && Toy(j))cabinet.Position(bloom[j]);
         }
         if(i<0 || !story.Free(i))return;
@@ -231,6 +191,8 @@ internal sealed partial class ShoreKin : System.IDisposable {
             var span=Footprint(Island);
             return new Vector4(Foot(-span.x,-span.y),Foot(span.x,-span.y),Foot(-span.x,span.y),Foot(span.x,span.y));
         }
+        if(site==6 && Living(site))
+            return new Vector4(Foot(-.181f,-.343f),Foot(.181f,-.343f),Foot(-.171f,.372f),Foot(.171f,.372f));
         if(site==2 || site==5)return Vector4.one*Foot(site==2?-.742f:-.823f,.063f);
         return new Vector4(Foot(-.544f,-.497f),Foot(.544f,-.497f),Foot(-.544f,.497f),Foot(.544f,.497f));
     }
@@ -265,12 +227,15 @@ internal sealed partial class ShoreKin : System.IDisposable {
             props.SetFloat("_Lift",i==3?bloom[i]:0);
             props.SetFloat("_Ease",bloom[i]);
             props.SetFloat("_Words",Island==1 && i==8 || i==5?1:0);
-            skins[i].SetPropertyBlock(props);
             if(Living(i)){
                 Vector3 dir=player-Sites[i];dir.y=0;
                 if(dir.sqrMagnitude<32 && dir.sqrMagnitude>.01f)
                     models[i].rotation=Quaternion.Slerp(models[i].rotation,Quaternion.LookRotation(dir),dt*3);
-                float h=i==3?.68f+.22f*Sin(t*3):.036f*(1+Sin(t*3.1f+i));
+                if(i==6 && dir.sqrMagnitude<32){
+                    footing[i]=Footing(i);
+                    props.SetVector("_Floor",footing[i]);
+                }
+                float h=i==6?0:i==3?.68f+.22f*Sin(t*3):.036f*(1+Sin(t*3.1f+i));
                 Vector3 step=Vector3.zero;
                 if(story.Free(Island) && story.Restored(Island,i)){
                     float u=Repeat(t*.18f+Island*.12f+i*.14f,1);
@@ -283,13 +248,11 @@ internal sealed partial class ShoreKin : System.IDisposable {
                     }else if(i==3){
                         step=Rad(t*.94f)*.76f;
                         h+=.56f+.41f*Sin(Tau*u);
-                    }else if(dir.sqrMagnitude<25 && dir.sqrMagnitude>.01f){
-                        var bow=Quaternion.LookRotation(dir.normalized)*Quaternion.Euler(13*Sin(u*PI),0,0);
-                        models[i].rotation=Quaternion.Slerp(models[i].rotation,bow,dt*3);
                     }
                 }
                 models[i].position=Sites[i]+Y*(bloom[i]*h)+step;
             }
+            skins[i].SetPropertyBlock(props);
         }
         Contact(player);
     }

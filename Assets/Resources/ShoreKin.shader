@@ -7,6 +7,8 @@ Shader "Kongling/ShoreKin" {
         float4 _Floor;
         // All moving parts use the same pose in the colour and shadow passes.
         float4 _Dancers;
+        #include "CreatureEye.cginc"
+        #include "Velvet.cginc"
         // One vertex path for wild objects, the brass toys and their
         // casters. UV1 is either a local pivot or a pair of cell offsets.
         float3 ToyPose(float3 p, float tag, float2 pivot, inout float3 n){
@@ -143,7 +145,8 @@ Shader "Kongling/ShoreKin" {
         }
         float3 Pose(float3 p,float k,float motion,float2 pivot,inout float3 n){
             float3 result=p;
-            if(motion>9.5)result=ToyPose(p,motion,pivot,n);
+            if(k<-.5)result=VelvetPose(p,motion,n);
+            else if(motion>9.5)result=ToyPose(p,motion,pivot,n);
             else result=ShorePose(p,k,motion,pivot,n);
             return result;
         }
@@ -238,6 +241,7 @@ Shader "Kongling/ShoreKin" {
                     if(i.c.z<.52)c+=float3(.212,.097,.307)*(1.+thread*.16);
                     c+=_Ease*.49*_Tint+float3(.96,.476,.287)*(1.-smoothstep(.0,.107,unbind));
                 }
+                if(i.k<-.5)c=VelvetCoat(c,i.c,i.local,n,normalize(eye),i.k,i.ink,lift,rim,light);
                 float ao=smoothstep(-.025,.25,i.local.y);
                 float glow=abs(i.k-34.)<1.4||abs(i.k-3.)<.2?1.:0.;
                 c*=lerp((.81+.19*ao)*(.77+.23*SHADOW_ATTENUATION(i)),1.,glow);

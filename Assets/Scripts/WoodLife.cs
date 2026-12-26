@@ -4,10 +4,13 @@ using UnityEngine;
 // Animate the forest in world space. All the light sprites share one dynamic mesh.
 public sealed class WoodLife {
     sealed class Animal {
-        public Transform model,shadow;
-        public Vector3 home,escape;
+        public ForestFriends.Body body;
+        public Transform shadow;
+        public Vector3 home,foot,start,goal,normal;
+        public float wait,hop,alert,yaw;
+        public bool visible;
         public int kind,isle;
-        public float phase,scale;
+        public float phase;
     }
     readonly List<Animal> animals=new List<Animal>();
     readonly List<Place> colonies=new List<Place>();
@@ -36,12 +39,17 @@ public sealed class WoodLife {
         renderer.receiveShadows=false;
         foreach(var a in chart.props)
             if(a.isle!=0 && (a.n=="Mistcap"||a.n=="Honeycap"))colonies.Add(a);
-        string[] names={"MossFrog","Bramble","DewSnail"};
         void Spawn(int i,int kind,float x,float z,float size){
-            var home=chart.islands[i].P+new Vector3(x,0,z);
-            var a=new Animal{home=home,kind=kind,isle=i,phase=animals.Count*2.17f,scale=size};
-            a.model=world.Part(names[kind],null,home);
+            bool west=i==HiddenCove.Index;
+            var home=(west?HiddenCove.Center:chart.islands[i].P)+new Vector3(x,0,z);
+            home.y=west?HiddenCove.Floor(home):chart.islands[i].Floor(home);
+            if(home.y< -75 || west && !HiddenCove.Above(home))return;
+            var a=new Animal{home=home,kind=kind,isle=i,phase=animals.Count*2.17f};
+            a.body=world.friends.Spawn(kind,home);
+            a.body.root.localScale=Vector3.one*size;
+            a.body.root.gameObject.SetActive(false);
             a.shadow=world.Panel(true);
+            a.shadow.gameObject.SetActive(false);
             a.shadow.eulerAngles=new Vector3(90,0,0);
             a.shadow.localScale=Vector3.one*size*1.54f;
             animals.Add(a);
@@ -128,54 +136,94 @@ public sealed class WoodLife {
             Glow(q,.109f+.032f*(i%3),i%3==1?aqua:honey,.84f*(1-age*age));
         }
     }
-    void Roam(float t,Vector3 p,int index,float vista){
+    bool Support(Vector3 point,int isle,out Vector3 ground,out Vector3 normal){
+        bool west=isle==HiddenCove.Index;
+        float h=west?HiddenCove.Floor(point):chart.islands[isle].Floor(point);
+        ground=point;ground.y=h;normal=Vector3.up;
+        if(h< -75 || west && !HiddenCove.Above(point))return false;
+        var lake=pools.At(ground);
+        if(lake!=null && !lake.spring && h<lake.level+.18f){ground.y=lake.level;return true;}
+        if(!Physics.Raycast(ground+Vector3.up*.52f,Vector3.down,out var hit,2.37f,1<<IslandContact.Layer,
+                QueryTriggerInteraction.Ignore) || hit.normal.y<.68f)return false;
+        ground=hit.point;normal=hit.normal;
+        return true;
+    }
+    void Roam(float t,Vector3 p,int index,float vista,Vector3 eye){
+        if(index<0 && HiddenCove.Above(p) && Mathf.Abs(p.y-HiddenCove.Floor(p))<15)index=HiddenCove.Index;
+        float dt=Mathf.Clamp(wake.Delta,0,.08f);
         foreach(var a in animals){
-            bool show=a.isle==index&&(a.home-p).sqrMagnitude<1024&&(vista<.36f||a.home.z< -7);
-            if(a.model.gameObject.activeSelf!=show){
-                a.model.gameObject.SetActive(show);a.shadow.gameObject.SetActive(show);
+            bool show=a.isle==index && (a.home-p).sqrMagnitude<1024 && (vista<.36f||a.home.z< -7);
+            if(!show){
+                if(a.visible){
+                    a.body.root.gameObject.SetActive(false);a.shadow.gameObject.SetActive(false);a.visible=false;
+                }
+                continue;
             }
-            if(!show)continue;
-            bool frog=a.kind==0,snail=a.kind==2;
-            float u=t*(frog?.33f:snail?.18f:.59f)+a.phase;
-            float cycle=Mathf.Repeat(u,1),step=Mathf.Clamp01((cycle-.77f)/.23f);
-            float f=frog?Mathf.Floor(u)+step:u;
-            Vector3 q=a.home+new Vector3((snail?.48f:.93f)*Mathf.Sin(f),0,.63f*Mathf.Cos(f));
-            float floor=chart.Floor(q,out _);
-            var lake=pools.At(q);
-            if(lake!=null && !lake.spring)floor=lake.level;
-            q.y=floor;
-            Vector3 delta=q-wake.Nearest(q,p,out var path);
-            float alert=Mathf.InverseLerp(snail?1.65f:2.72f,.52f,delta.magnitude);
-            delta.y=0;
-            float leap=frog?4*step*(1-step):0;
-            if(alert>0 && a.escape.sqrMagnitude<.004f){
-                // Choose one side as the spirit approaches. Do not reverse
-                // halfway through a hop when it overtakes the animal.
-                Vector3 side=Vector3.Cross(path,Vector3.up);
-                if(Vector3.Dot(delta,side)<0)side=-side;
-                a.escape=(delta.normalized+side*1.65f).normalized*.065f;
+            if(!a.visible){
+                if(!Support(a.home,index,out a.foot,out a.normal))continue;
+                a.visible=true;a.body.root.gameObject.SetActive(true);a.shadow.gameObject.SetActive(true);
+                a.start=a.goal=a.foot;a.wait=Mathf.Repeat(a.phase,2.64f)+.39f;
+                a.hop=1;a.yaw=125+a.phase*24;a.alert=0;
             }
-            if(a.escape.sqrMagnitude>0){
-                var dir=a.escape.normalized;
-                float range=snail?.84f:frog?1.55f:1.21f;
-                float target=alert*range;
-                float amount=Mathf.MoveTowards(a.escape.magnitude,target,wake.Delta*(target>a.escape.magnitude?(snail?1.2f:6.8f):1.55f));
-                a.escape=dir*amount;
-                var offset=dir*IslandContact.Reach(q+Vector3.up*.32f,dir,amount,.14f);
-                var next=q+offset;
-                float support=IslandContact.Surface(next,.39f);
-                if(Mathf.Abs(support-floor)<.52f){q=next;floor=support;}
-                delta=dir;
-                if(frog)leap=Mathf.Max(leap,Mathf.Sin(amount/range*Mathf.PI));
+            var nearest=wake.Nearest(a.foot,p,out var path);
+            var delta=a.foot-nearest;
+            float alert=Mathf.InverseLerp(a.kind==2?1.91f:2.8f,.62f,delta.magnitude);
+            bool spring=a.alert<.25f && alert>=.25f;
+            a.alert=Mathf.MoveTowards(a.alert,alert,dt*(alert>a.alert?5:1.68f));
+            delta.y=0;path.y=0;
+            float phase=t+a.phase;
+            var away=(delta.normalized+Vector3.Cross(path,Vector3.up)*Mathf.Sign(Mathf.Sin(a.phase+1))*.67f).normalized;
+            float leap=0;
+            var last=a.foot;
+            Vector3 direction;
+            if(a.kind==0){
+                a.wait-=dt;
+                if(a.hop>=1 && (spring || a.wait<=0)){
+                    // Sample the landing once. Pausing beside a frog cannot
+                    // suspend it halfway up a jump or flip the arc mid-air.
+                    a.wait=2.13f+Mathf.Repeat(phase,1.87f);
+                    var target=a.home+ForestMesh.Rad(phase*1.36f)*.73f;
+                    if(alert>.12f && (a.foot-a.home).sqrMagnitude<2.25f)target=a.foot+away*1.52f;
+                    var to=target-a.foot;to.y=0;
+                    float reach=IslandContact.Reach(a.foot+Vector3.up*.32f,to.normalized,to.magnitude,.175f);
+                    target=a.foot+to.normalized*reach;
+                    if(reach>.21f && Support(target,index,out var dest,out _) && Mathf.Abs(dest.y-a.foot.y)<.65f){
+                        a.start=a.foot;a.goal=dest;a.hop=0;
+                    }
+                }
+                direction=a.goal-a.start;
+                a.hop=Mathf.Min(1,a.hop+dt*2.11f);
+                a.foot=Vector3.Lerp(a.start,a.goal,a.hop);
+                leap=4*a.hop*(1-a.hop);
+            }else{
+                bool snail=a.kind==2;
+                float f=t*(snail?.119f:.67f)+a.phase;
+                var target=a.home+new Vector3(Mathf.Sin(f),0,.84f*Mathf.Cos(f))*(snail?.56f:1.12f);
+                float speed=snail?.074f*(1-a.alert):.58f+1.21f*a.alert;
+                if(!snail)target+=away*(1.34f*a.alert);
+                direction=target-a.foot;direction.y=0;
+                var step=Vector3.ClampMagnitude(direction,speed*dt);
+                if(step.sqrMagnitude>1e-8f && IslandContact.Reach(a.foot+Vector3.up*.31f,direction.normalized,step.magnitude,.17f)>=step.magnitude*.95f)
+                    a.foot+=step;
             }
-            a.shadow.position=new Vector3(q.x,floor+.056f,q.z);
-            q.y=floor+leap*.64f;
-            float yaw=90+f*Mathf.Rad2Deg;
-            if(frog)yaw=148+Mathf.Sin(f)*38;
-            if(alert>0)yaw=Mathf.LerpAngle(yaw,Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg,alert);
-            float sway=a.kind==1?4*Mathf.Sin(t*9+a.phase):0;
-            a.model.SetPositionAndRotation(q,Quaternion.Euler(0,yaw,sway));
-            a.model.localScale=new Vector3(1,1+.045f*Mathf.Sin(4*t+a.phase)+leap*.14f,1)*a.scale;
+            bool supported=Support(a.foot,index,out var floor,out var normal);
+            if(a.kind!=0 && (!supported || Mathf.Abs(floor.y-last.y)>.17f)){
+                // A dry bank, a cliff, or the edge of a root can cease to
+                // support a paw. Keep the last valid contact and turn back.
+                a.foot=last;
+                direction=a.home-last;
+                direction.y=0;
+            }else if(supported){
+                a.normal=Vector3.Slerp(a.normal,normal,Mathf.Clamp01(dt*13));
+                if(leap==0)a.foot=floor;
+                a.shadow.SetPositionAndRotation(floor+normal*.032f,Quaternion.FromToRotation(Vector3.back,normal));
+            }
+            if(direction.sqrMagnitude>.0001f)
+                a.yaw=Mathf.MoveTowardsAngle(a.yaw,Mathf.Atan2(direction.x,direction.z)*Mathf.Rad2Deg,dt*(a.kind==2?38:389));
+            var tilt=Quaternion.FromToRotation(Vector3.up,Vector3.Lerp(a.normal,Vector3.up,leap).normalized);
+            var turn=Quaternion.Euler(0,a.yaw,0);
+            a.body.root.SetPositionAndRotation(a.foot+Vector3.up*(leap*.59f+.009f),tilt*turn);
+            a.body.Pose(phase,leap,a.alert,(a.foot-eye).sqrMagnitude);
         }
     }
     // Deterministic cells belong to the island. Only the visible neighbourhood
@@ -275,7 +323,7 @@ public sealed class WoodLife {
         }
     }
     public void Tick(float t,Transform cam,Vector3 p,float presence,int index,float vista){
-        Roam(t,p,index,vista);
+        Roam(t,p,index,vista,cam.position);
         points.Clear();indices.Clear();colors.Clear();uv.Clear();
         right=cam.right;up=cam.up;
         bool underTrees=index>=0 || (p.y<45 && p.y> -12 && HiddenCove.Above(p));
