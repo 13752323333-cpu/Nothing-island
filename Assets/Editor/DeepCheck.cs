@@ -60,6 +60,7 @@ public static class DeepCheck {
                 Shot("Window"+i,sea.Origin+new Vector3(0,-12,-34),sea.Origin+new Vector3(8,0,-24),t,4);
                 Shot("Gate"+i,b+new Vector3(-2.8f,7.4f,-19),b+new Vector3(.3f,7,0),t,7);
                 Shot("Vista"+i,b+new Vector3(6,20,-30),b+Vector3.up*3,t+2,9);
+                Shot("Flank"+i,sea.Origin+new Vector3(24,-19,-38),sea.Origin+new Vector3(48,-34,-9),t,6);
                 Shot("Cave"+i,sea.Passage(.365f),sea.Pearl,t+3,5);
                 Shot("Entry"+i,sea.Passage(0)+new Vector3(-1,1,-9),sea.Passage(.035f),t+1,5);
             }
@@ -101,6 +102,18 @@ public static class DeepCheck {
             }
             if(deepest<50 || deepest>90)throw new Exception("Unexpected depth "+deepest);
             Debug.Log("Measured seabed "+pool.isle+" depth "+deepest);
+            // Leave room for the swimmer and chase camera to turn off the
+            // descent at 19 m and follow either bank past the keepsakes.
+            void OpenWater(Vector3 start,Vector3 end){
+                Vector3 delta=end-start;
+                if(IslandContact.Reach(sea.Origin+start,delta.normalized,delta.magnitude,2.5f)<delta.magnitude)
+                    throw new Exception("Blocked sea flank "+sea.Isle+" from "+start+" to "+end);
+            }
+            for(int side=-1;side<=1;side+=2){
+                var turn=new Vector3(38*side,-19,-39);
+                OpenWater(new Vector3(0,-19,-45),turn);
+                OpenWater(turn,new Vector3(43*side,-27,54));
+            }
             var drift=Vector3.zero;
             void SwimTo(Vector3 point){
                 for(int i=0;i<900;i++){

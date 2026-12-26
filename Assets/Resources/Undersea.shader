@@ -117,6 +117,11 @@ Shader "Kongling/Undersea" {
         // sky nor direct sun. Fade the shortcut before the mouth.
         float covered=saturate((16-length(toPearl))*.34)*saturate((22-path)*.22);
         [branch] if(covered<1){
+            // A long view across the basin crosses many sunlit bands per
+            // sample. Blend unresolved bands into haze instead of stretching
+            // four isolated highlights into bright walls behind the reefs.
+            float2 span=(dir.xz-dir.y*L.xz/L.y)*(path/samples);
+            float resolved=rsqrt(1+.058*dot(span,span));
             [unroll]for(int j=0;j<samples;j++){
                 float t=(j+.5)/samples;
                 float3 samplePos=eye+dir*(path*t*(.62+.38*t));
@@ -125,13 +130,17 @@ Shader "Kongling/Undersea" {
                 float lit=1-smoothstep(.19,1.21,top-samplePos.y);
                 float vertical=SkyAccess(samplePos);
                 float light=exp(.019*min(0,samplePos.y));
-                access+=light*(.16+.37*vertical+.47*lit);
+                // Use the diffuse sky term across unresolved shadow edges.
+                // Direct lighting on the seabed still uses the full depth map.
+                float sun=lerp(vertical,lit,resolved);
+                access+=light*(.16+.37*vertical+.47*sun);
                 float2 s=(uv-.5)/_Atlas.x;
                 float2 a=s+float2(.27,-.22)*_T;
                 float fronts=sin(dot(a,float2(.37,.28)))+sin(dot(a,float2(.76,-.22))+1.43);
                 float crossSea=sin(dot(a,float2(-.82,1.096))+.52*_T+fronts);
                 float ribbons=saturate(.39+.29*fronts+.21*crossSea);
-                shaft+=lit*light*ribbons*ribbons*ribbons*ribbons;
+                float bands=ribbons*ribbons;
+                shaft+=sun*light*lerp(.075,bands*bands,resolved);
             }
         }
         access=lerp(access,.16*samples*exp(.019*(eye.y+dir.y*path*.47)),covered);

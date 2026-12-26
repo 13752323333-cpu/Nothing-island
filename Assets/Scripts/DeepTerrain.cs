@@ -21,45 +21,49 @@ public sealed partial class DeepSea {
     const float CaveRadius=9.75f;
     float Ground(float x,float z){
         float r=Mathf.Sqrt(x*x+z*z);
-        float n=Mathf.PerlinNoise(.031f*x+18+isle,22+z*.032f)-.5f;
+        float n=Mathf.PerlinNoise(.019f*x+18+isle,22+z*.021f)-.5f;
         float micro=Mathf.PerlinNoise(.14f*x+39,.14f*z+21)-.5f;
-        float ridge=Sin(x*.121f+Cos(z*.132f))+Cos(z*.174f+x*.065f);
+        // Keep one large-scale landform per sea. Short wavelengths only
+        // move the sand by centimetres, so side trips can cross the basin.
         float h;
         switch(isle){
-            case 0: // quiet concentric dune terraces
-                h=-49+13*Cos(.145f*r)+n*16+ridge*2;break;
-            case 1: // weathered fault staircases
-                float terrace=3.4f+2*Sin(.089f*z+x*.036f)+n*5;
-                float shelf=Mathf.Floor(terrace);
-                h=-72+(shelf+S(.65f,1,terrace-shelf))*6+ridge*1.75f;break;
-            case 2: // two deep trenches, divided by a narrow spine
-                float g=(Mathf.Abs(x-10*Sin(z*.071f))-31)/12;
-                h=-37-42*Mathf.Exp(-g*g)+ridge*5+n*19;break;
-            case 3: // long, petal-shaped tidal furrows
-                h=-51+15*Cos(x*.148f+z*.042f+3*Sin(.071f*z))+11*Sin(.078f*r)+n*16;break;
-            case 4: // sheltered mounds with a deep channel between them
-                h=-59+35*Mathf.Pow(Mathf.Clamp01(.36f+n+.22f*ridge),2)+8*Cos(r*.12f);break;
-            case 6: // winding, reed-filled gullies
-                h=-51+16*Sin(.142f*x+1.8f*Sin(.12f*z))+17*n+ridge*2;break;
-            default: // nested impact bowls and a sinuous central ridge
-                float bowl=Mathf.Sqrt((Mathf.Abs(x)-46)*(Mathf.Abs(x)-46)+z*z);
-                h=-39-41*Mathf.Exp(-bowl*bowl*.0018f)+7*Cos(bowl*.25f)+n*14;break;
+            case 0: // shallow arcs of sand around the moon gate
+                h=-46+3.2f*Cos(.099f*r+1.3f*n);break;
+            case 1: // two broad steps descend towards the library
+                float fault=z+.33f*x+11*n;
+                h=-40-7*S(-34,-19,fault)-9*S(8,25,fault);break;
+            case 2: // paired trenches leave a wide shoulder beside the bridge
+                float g=(Mathf.Abs(x-6*Sin(z*.049f))-46)/19;
+                h=-42-34*Mathf.Exp(-g*g);break;
+            case 3: // tide sweeping around the shrine
+                h=-49+6*Cos(x*.086f+1.35f*Sin(.044f*z))-.1f*z;break;
+            case 4: // long shoals on the flanks of the beacon
+                float bank=(Mathf.Abs(x)-61+6*Sin(z*.055f))/21;
+                h=-55+16*Mathf.Exp(-bank*bank);break;
+            case 6: // a single winding valley through the reeds
+                float bend=(x-29*Sin(.043f*z))/23;
+                h=-42-20*Mathf.Exp(-bend*bend);break;
+            default: // twin mirror pools without concentric walls
+                float dx=Mathf.Abs(x)-47;
+                h=-43-35*Mathf.Exp(-(dx*dx+z*z)*.0014f);break;
         }
         // Meandering sand waves perpendicular to the local current.
         float drift=Sin(.079f*z+isle)+.34f*Cos(x*.18f);
         float ripple=(.118f+.15f*micro)*Sin(x*1.07f+.52f*z+drift*2.6f+3*n)+.06f*Sin(z*.47f+x*.62f);
-        h=Mathf.Clamp(h+micro*3+ripple,-85,-17);
-        float lane=1-S(CaveRadius+3,CaveRadius+16,Mathf.Abs(x-Channel((z-18)/54)));
+        h+=6*n+micro*.85f+ripple;
+        // Feather the sides of the approach into the six keepsake sites.
+        // Keep the foundations of the gate and the cave on the authored bed.
+        float lane=1-S(CaveRadius+3,41,Mathf.Abs(x-Channel((z-18)/54)));
         float ramp=Bed(z)+12*(1-S(-56,-5,z));
-        h=Mathf.Lerp(h,ramp+(1-S(-15,-9,z))*(micro*2+ripple),lane*S(-76,-47,z)*(1-S(75,94,z)));
+        h=Mathf.Lerp(h,ramp+(1-S(-15,-9,z))*(micro*.85f+ripple),lane*S(-85,-47,z)*(1-S(75,94,z)));
         // Leave a shelf between the descent and the ruin. A camera behind a
         // small swimmer must not land under the uphill side of the path.
         float landing=Bed(-26)+12*(1-S(-56,-5,-26));
         float brush=Mathf.Max(Mathf.Abs(x),Mathf.Abs(z+26)*.81f);
         h=Mathf.Lerp(landing+.23f*micro+.11f*n+.32f*ripple,h,S(9,16,brush));
         // A continuous rising bank bounds swimming, even above the tunnel.
-        float lip=r+1.6f*Sin(x*.21f)+2*Sin(.19f*z);
-        return Mathf.Lerp(h,6+ridge,S(86,Radius,lip));
+        float lip=r+1.6f*Sin(x*.075f)+2*Sin(.071f*z);
+        return Mathf.Lerp(h,6+3*n,S(86,Radius,lip));
     }
     Vector3 Bottom(float x,float z)=>new Vector3(x,Ground(x,z),z);
     // A winding, through-swimmable shell. Inner vault, outer cap and both

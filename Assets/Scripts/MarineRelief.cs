@@ -32,8 +32,6 @@ internal sealed partial class ForestMesh {
 
     public void Outcrop(Vector3 center,float radius,float rise,Color tint,int facies,bool solid){
         // Loose gravel needs only an embedded skirt and a worn upper rim.
-        // Extra height and azimuth variation preserve the seeded stream
-        // used for the solid formations that are generated afterwards.
         int first=p.Count,rows=solid?6:1,segments=solid?11:6;
         float phase=Range(0,6.28f),aspect=Range(.55f,.98f);
         var u=Rad(phase);var v=Vector3.Cross(u,Vector3.up);
@@ -148,26 +146,26 @@ public sealed partial class DeepSea {
     void Basin(ForestMesh m){
         var sand=C(Sand[isle]);
         m.SeaBed(110,Ground,sand,stone);
-        for(int i=0;i<134;i++){
-            var q=Rad(i*2.39996f)*m.Range(19,95);
-            if(Mathf.Abs(q.x-Channel((q.z-18)/54))<CaveRadius+12 && q.z> -78)continue;
-            float r=m.Range(2,6.3f);
-            float h=m.Range(4,15)*(isle==1||isle==5?1.38f:1);
-            // Eroded limestone, jointed fault blocks and talus at the foot.
-            for(int j=0;j<4;j++){
-                float ratio=j==0?1:m.Range(.19f,.67f);
-                var offset=j==0?Vector3.zero:Rad(i*.42f+j*2.25f)*r*m.Range(.71f,1.18f);
-                var b=Bottom(q.x+offset.x,q.z+offset.z);
-                if(b.y> -5)continue;
-                float width=r*ratio,cut=width*.77f;
-                float height=Mathf.Min(-b.y-1,h*ratio*ratio+.38f*width);
+        // Low banks mark the two outer shoulders. Leave both ends of the
+        // tunnel open and the entire belt of keepsakes free of rock piles.
+        for(int side=-1;side<=1;side+=2)for(int i=0;i<5;i++){
+            float angle=(i-2)*.46f+m.Range(-.14f,.14f);
+            var outward=new Vector3(side*Cos(angle),0,Sin(angle));
+            var tangent=Vector3.Cross(outward,Y);
+            var q=outward*m.Range(71,81);
+            float r=m.Range(3.7f,6.2f);
+            for(int j=-1;j<=1;j++){
+                var foot=q+tangent*(j*r*m.Range(.82f,1.34f));
+                var b=Bottom(foot.x,foot.z);
+                float width=r*(j==0?1:m.Range(.32f,.68f)),cut=width*.74f;
+                float height=width*m.Range(.42f,.95f);
                 m.FootShade(b,width*1.42f);
                 m.Outcrop(b-Y*cut,width,cut+height,stone*m.Range(.79f,1.26f),isle,true);
             }
         }
         // Pebble fans follow the downslope side of ripples. Individual
         // gravel stays below foot clearance and never blocks a swimmer.
-        for(int j=0;j<203;j++){
+        for(int j=0;j<66;j++){
             var q=Rad(j*2.4f)*m.Range(6,83);
             for(int k=0;k<6;k++){
                 var a=q+Rad(j+.42f*k)*m.Range(.2f,3);
