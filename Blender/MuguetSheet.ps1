@@ -1,8 +1,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Directory,
-    [ValidateRange(1,99)][int]$Edition = 10,
-    [int]$Triangles = 81354,
+    [ValidateRange(1,99)][int]$Edition = 11,
+    [int]$Triangles = 93248,
     [int]$Materials = 4,
     [string]$Blender = '5.3'
 )

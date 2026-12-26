@@ -1,5 +1,5 @@
 """Generate the animated copy of the portrait. Never write into the static asset.
-blender -b --factory-startup --python-exit-code 1 -P Blender/muguet_motion.py -- Build/MuguetPearl --optix --review --movie
+blender -b --factory-startup --python-exit-code 1 -P Blender/muguet_motion.py -- Build/MuguetLily --optix --review --movie
 """
 import bpy, sys, math
 from math import sin, cos, radians, tau
