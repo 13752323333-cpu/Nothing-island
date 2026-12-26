@@ -38,9 +38,68 @@ internal static class DewChecks {
         d=DewLedger.Decode("{\"orders\":1,\"makeup\":4,\"follow\":27,\"herbs\":[-4,428],\"shoots\":[-1,140]}");
         Require(d.makeup==0 && d.follow==0 && d.herbs[0]==0 && d.herbs[1]==99 && d.shoots[1]==0 && d.shoots.Length==84,"herb migration");
     }
+    static void CheckButterflies(){
+        // The old active recipe and purchase bit must resolve without
+        // taking another plant, even in a save with an empty herb bag.
+        var b=DewLedger.Decode("{\"pigments\":2,\"makeup\":2}");
+        Require(b.Made(1) && b.makeup==2 && b.herbs[1]==0 && b.herbs[2]==0,"retained gold butterfly");
+        Require(b.ApplyMakeup(1) && b.makeup==0 && b.ApplyMakeup(1) && b.makeup==2,"free reuse");
+        var sites=new Vector3[DewLedger.Patches];
+        for(int i=0;i<sites.Length;i++)sites[i]=Vector3.forward*31;
+        sites[0]=Vector3.right*4;sites[1]=Vector3.right*7;
+        sites[8]=Vector3.forward*16;sites[11]=Vector3.forward*24;
+        int Seek(int trail=-1,int last=-1)=>HerbGarden.Guide(b,Vector3.zero,trail,last,0,sites);
+        Require(Seek()==0 && Seek(DewLedger.PickTrail+1)==1 && Seek(DewLedger.RimTrail)==8,"specific sprig and outer path");
+        Require(Seek(0)<0 && Seek(DewLedger.HerbTrail+1)<0,"do not override other destinations");
+        Require(Seek(DewLedger.HerbTrail)==0 && b.Pick(0) && Seek(-1,0)==1,"guide leaves a harvested flower");
+        Require(Seek(DewLedger.HerbTrail)<0,"missing ingredient too far");
+        b.herbs[1]=99;
+        Require(Seek()==8 && Seek(DewLedger.PickTrail+1)<0,"skip full bag");
+        b.shoots[8]=1;
+        Require(Seek()<0 && Seek(DewLedger.RimTrail)<0,"wait for mature plant");
+        b.Grow(120);
+        b.orders=127;b=RoundTrip(b);
+        Require(b.ApplyMakeup(3) && b.makeup==4 && Seek()==8 && Seek(DewLedger.HerbTrail)==11,"twins and order");
+        Require(b.Pick(8) && Seek()==11 && b.Pick(11) && Seek()==0,"unvisited outer priority");
+        Require(Seek(DewLedger.HerbTrail)<0,"ready to deliver");
+        b=RoundTrip(b);
+        Require(b.makeup==4 && b.Made(3) && b.Made(1),"festival gift reload");
+    }
+    static void CheckOrnaments(){
+        Require(Resources.Load<Shader>("DewJewel"),"missing jewel shader");
+        // Test the same recipes used by both levels of detail. Include
+        // the second shoulder fit and the two pins arranged for display.
+        int Build(int id,bool detailed,bool male=false,bool pair=false){
+            var pattern=new ForestMesh(714);
+            DewCraft.CarveOrnament(pattern,id,detailed,male,pair);
+            var shape=pattern.Bake("Jewellery check "+id);
+            try{
+                var p=shape.vertices;var n=shape.normals;var uv=shape.uv;var ids=shape.triangles;
+                Require(p.Length>0 && n.Length==p.Length && uv.Length==p.Length && shape.subMeshCount==1,"jewel data");
+                for(int j=0;j<p.Length;j++){
+                    Require(p[j].sqrMagnitude<1 && n[j].sqrMagnitude>.95f && uv[j].x>=1 && uv[j].x<=5,"invalid setting");
+                }
+                for(int i=0;i<ids.Length;i+=3){
+                    var point=p[ids[i]];
+                    var cross=Vector3.Cross(p[ids[i+1]]-point,p[ids[i+2]]-point);
+                    if(!(cross.sqrMagnitude>1e-24f))throw new InvalidOperationException("Degenerate facet "+id+"/"+i);
+                }
+                return ids.Length/3;
+            }finally{IslandResources.Free(shape);}
+        }
+        foreach(int id in new[]{0,1,2,3,4,5,6,7,8,9,11,12}){
+            int live=Build(id,false);
+            Require(live>0 && live<Build(id,true),"lighter world mesh");
+            if(id>=6 && id<9)Build(id,false,true);
+        }
+        Build(5,true,false,true);
+        Debug.Log("Jewellery passed: 28 meshes, both fits, settings, ornament mirror and world detail.");
+    }
     [MenuItem("Kongling/Check After Rain")]
     internal static void Run(){
         CheckFlowers();
+        CheckButterflies();
+        CheckOrnaments();
         foreach(int ending in new[]{0,1,2}){
             for(int seas=0;seas<128;seas++)foreach(int answer in new[]{0,4}){
                 var record=new RainStory(false,seas|(ending<<7),memory:answer);
@@ -104,7 +163,7 @@ internal static class DewChecks {
         }
         var old=DewLedger.Decode("{\"dew\":-22,\"weather\":-1,\"story\":[100],\"active\":73,\"garden\":[89],\"worn\":[0,1,2,3]}");
         Require(old.dew==0 && old.active==-1 && old.weather==0 && old.worn[0]==-1 && old.garden[0]==0,"safe migration");
-        Debug.Log("After rain passed: 768 unlocks, 18 sites, 7 chapters, 7 events, 7 companions, 12 looks, 8 plots, 84 sprigs, 7 commissions, 4 pigments, reload and duplicate guards.");
+        Debug.Log("After rain passed: 768 unlocks, 18 sites, 7 chapters, 7 events, 7 companions, 12 looks, 8 plots, 84 sprigs, 7 commissions, 4 recipes, butterfly guidance, reload and duplicate guards.");
     }
 }
 #endif

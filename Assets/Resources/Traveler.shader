@@ -2,7 +2,7 @@ Shader "Kongling/Traveler" {
  Properties {
     _MainTex("Pigment", 2D) = "white" {}
     [HideInInspector] _Surface("Surface", Float) = 0
-    [HideInInspector] _Flower("Flower pigments", Vector) = (0,0,0,0)
+    [HideInInspector] _Rose("Rose water", Float) = 0
     [HideInInspector] _WingDye("Wing dye", Color) = (1,1,1,0)
     [HideInInspector] _Depth("Write depth", Float) = 1
     [HideInInspector] _Source("Source", Float) = 1
@@ -20,42 +20,8 @@ Shader "Kongling/Traveler" {
         #include "LumenAtmosphere.hlsl"
         sampler2D _MainTex;
         float _Surface;
-        float4 _WingDye,_Flower;
-        // Both portraits have the same rotated facial UV island, with
-        // slightly different eye spacing. Work in the plane of that map.
-        float jewel(float2 p,float r){
-            float edge=max(.0008,fwidth(p.x)+fwidth(p.y));
-            return 1.-smoothstep(r-edge*.55,r+edge*.55,length(p));
-        }
-        float3 petals(float3 col,float2 uv){
-            float2 p=float2(abs(uv.y-_Flower.y),uv.x-_Flower.z);
-            float2 cheek=p-float2(.168,0);
-            float2 d=cheek/float2(.103,.044);
-            float bloom=exp(-dot(d,d));
-            float k=_Flower.x;
-            float3 color=lerp(col,float3(1.,.353,.485),bloom*(k==1.?.58:k==3.?.11:.23));
-            if(k==1. || k==4.){
-                float2 a=cheek-float2(.018,.008);
-                float da=atan2(a.y,a.x);
-                float flower=1.-smoothstep(.011,.016,length(a)-.004*cos(da*5.));
-                color=lerp(color,float3(1.,.888,.764),flower*.97);
-                color=lerp(color,float3(.896,.269,.268),jewel(a,.004));
-            }
-            if(k==2. || k==4.){
-                float dust=jewel(cheek+float2(.051,.001),.0065)+jewel(cheek+float2(.028,-.014),.008)
-                   +jewel(cheek+float2(.01,.006),.005)+jewel(cheek-float2(.042,.027),.0065)
-                   +jewel(cheek-float2(.057,.004),.004);
-                color=lerp(color,float3(.86,.435,.111),saturate(dust)*.9);
-                color=lerp(color,float3(1.,.97,.65),jewel(cheek+float2(.028,-.014),.004));
-            }
-            if(k==3. || k==4.){
-                float2 c=p-float2(0,.163);
-                float crescent=saturate(jewel(c,.035)-jewel(c-float2(0,.013),.031));
-                color=lerp(color,float3(.096,.634,.677),crescent);
-                color=lerp(color,float3(1.,.79,.209),jewel(c,.009)+jewel(c+float2(0,.052),.006));
-            }
-            return color;
-        }
+        float4 _WingDye;
+        float _Rose;
         struct io {
             float4 pos:SV_POSITION;
             float2 uv:TEXCOORD0;
@@ -114,7 +80,12 @@ Shader "Kongling/Traveler" {
                     paint*=lerp(float3(.83,.73,.74),float3(1,1,1),smoothstep(.15,.56,luma));
                 }
             }
-            if(_Surface==0. && _Flower.x>.5)paint=petals(paint,i.uv);
+            // Rose water warms the existing skin colours without drawing
+            // marks or relying on the shape of either traveler's UV map.
+            if(_Surface==0. && _Rose>.5){
+                float skin=smoothstep(.15,.64,paint.r)*saturate((paint.r-paint.g)*5.);
+                paint=lerp(paint,float3(1.,.56,.62),skin*.16);
+            }
             // Keep catchlights and expression lines legible in forest shadow.
             float weight=_Surface==0.?.23:_Surface==1.?.13:_Surface==2.?.51:_Surface==4.?.60:.69;
             paint=LumenLight(paint,LinearToGammaSpace(base),n,view,i.world,weight);

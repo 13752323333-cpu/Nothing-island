@@ -70,11 +70,15 @@ public sealed partial class IslandGame {
             MoveSkiff(dt);return true;
         }
         if(Input.GetKeyDown(KeyCode.U) && !Input.GetKeyDown(KeyCode.Tab)){OpenDew(5);return true;}
-        if(!FreeToVisit && (tracking<DewLedger.HerbTrail || !Input.GetKeyDown(KeyCode.Y)))return false;
-        if(tracking>=0 && Input.GetKeyDown(KeyCode.Y)){
-            TurnToDew();
-            return true;
+        if(Input.GetKeyDown(KeyCode.Y)){
+            if(tracking>=0 && (FreeToVisit || tracking>=DewLedger.HerbTrail)){
+                TurnToDew();return true;
+            }
+            if(tracking<0 && flowerGuide>=0 && grove.Island==current){
+                FaceDewPoint(grove.At(flowerGuide));return true;
+            }
         }
+        if(!FreeToVisit)return false;
         if(Input.GetKeyDown(KeyCode.M) && !Input.GetKeyDown(KeyCode.Tab)){
             OpenDew();return true;
         }
@@ -109,10 +113,12 @@ public sealed partial class IslandGame {
             if(Input.GetKeyDown(KeyCode.N) && buddy && dew.active>=0 && !sailing)PetFriend();
         }
         craft.TimeOfDay(clock);
+        GuideButterfly(dt,!dewOpen && !sailing && !OnDeck && (CanForage || takingPhoto));
         if(dewOpen && (dewTab==4 || dewTab==2 || dewTab==5)){
             fitting??=new DewPortrait(self.Male);
             if(dewTab==2)fitting.Companion(craft,petChoice,clock);
             else if(dewTab==5)fitting.Makeup(craft,dew,previewFlower?rouge+1:dew.makeup,fitYaw,clock);
+            else if(jewelOnly && styleChoice<6)fitting.Inspect(craft,styleChoice,fitYaw);
             else fitting.Show(craft,dew,styleChoice,fitYaw,clock,fullLook,showEquipped);
         }else fitting?.Hide();
         DewGuide(play || loose && tracking>=DewLedger.HerbTrail);

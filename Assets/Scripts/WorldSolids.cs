@@ -12,6 +12,8 @@ internal sealed partial class ForestMesh {
     void Covered(int start)=>covered?.Add(new Vector2Int(start,p.Count));
 
     internal enum Skin { Structure, Seabed, Prop, Pool }
+    // SolidSkin reads triangle indices. Capture its cursor before adding a prop.
+    internal int SkinStart=>ids.Count;
     internal void SolidSkin(int first=0,Skin kind=Skin.Structure,float pitch=.076f){
         if(first>=ids.Count)return;
         // Keep existing simplified hulls on timbers, terrain and vaults.

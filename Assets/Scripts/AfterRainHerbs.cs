@@ -39,7 +39,7 @@ public sealed partial class IslandGame {
         }
         if(!dew.ApplyMakeup(rouge))return;
         previewFlower=false;confirmBuy=-1;dew.Save();
-        Notice(dew.makeup==0?"已卸下花妆，配方会保留。":"已换上"+DewLedger.Rouge[rouge]+"，以后可随时使用。");
+        Notice(dew.makeup==0?"已停用花露，配方会保留。":"已启用"+DewLedger.Rouge[rouge]+"，以后可随时使用。");
     }
     void TrackHerb(int id){
         if(!CanForage || sailing)return;
@@ -109,12 +109,12 @@ public sealed partial class IslandGame {
         var frame=new Rect(x,y,307,343);
         Card(frame,.93f,12,UiBorderSoft);
         if(fitting!=null)GUI.DrawTexture(new Rect(x+4,y+4,299,335),fitting.image,ScaleMode.ScaleToFit,false);
-        string portrait=previewFlower?"试妆  ·  "+DewLedger.Rouge[rouge]:
-            dew.makeup>0?"已用  ·  "+DewLedger.Rouge[dew.makeup-1]:"素颜";
+        string portrait=previewFlower?"预览  ·  "+DewLedger.Rouge[rouge]:
+            dew.makeup>0?"已用  ·  "+DewLedger.Rouge[dew.makeup-1]:"未用花露";
         var caption=new Rect(x+63,y+291,181,38);
         Pill(caption,.87f);Label(caption,portrait,16);
         if(ActionButton(new Rect(x,y+358,78,45),"转左",fontSize:15))fitYaw+=22;
-        if(ActionButton(new Rect(x+84,y+358,139,45),previewFlower?"看当前妆容":"试妆",fontSize:15))previewFlower=!previewFlower;
+        if(ActionButton(new Rect(x+84,y+358,139,45),previewFlower?"看当前效果":"预览花露",fontSize:15))previewFlower=!previewFlower;
         if(ActionButton(new Rect(x+229,y+358,78,45),"转右",fontSize:15))fitYaw-=22;
         x+=336;
         DewText(x,y-7,475,"Z 采摘   ·   两分钟长好   ·   外环初采 +3 雨露    "+DewLedger.Count(dew.outer)+" / 28",16,herbRow==0?UiGold:UiCeladon);
@@ -131,7 +131,8 @@ public sealed partial class IslandGame {
             GlowDot(left+21,tile.y+19,2,UiIvory);
         }
         Hairline(x,y+88,662);
-        DewText(x,y+94,655,"花露调妆    ·    只在首次调制时消耗药草",17,herbRow==1?UiGold:UiCeladon);
+        string source=rouge==3?"七岛委托赠礼":"只在首次调制时消耗药草";
+        DewText(x,y+94,655,"花露    ·    "+DewLedger.Scent[rouge]+"    ·    "+source,16,herbRow==1?UiGold:UiCeladon);
         for(int i=0;i<4;i++){
             string mark=dew.makeup==i+1?"  已用":dew.Made(i)?"  已有":"";
             if(ActionButton(new Rect(x+i*167,y+132,160,39),DewLedger.Rouge[i]+mark,false,rouge==i,1,15)){
@@ -141,7 +142,7 @@ public sealed partial class IslandGame {
         bool own=dew.Made(rouge);
         int lack=rouge==3?-1:dew.Missing(rouge);
         string contents=rouge==3?"完成七岛委托    "+DewLedger.Count(dew.orders)+" / 7":dew.Ingredients(rouge);
-        string action=own?dew.makeup==rouge+1?"卸下花妆":"换上花妆":rouge==3?"七岛的礼物":
+        string action=own?dew.makeup==rouge+1?"停用花露":"启用花露":rouge==3?"七岛的礼物":
             lack>=0?"寻找"+DewLedger.Herbs[lack]:confirmBuy==rouge?"确认调制":"调制并使用";
         DewText(x,y+187,380,contents,16);
         if(ActionButton(new Rect(x+432,y+181,229,43),action,true,available:own || rouge!=3)){

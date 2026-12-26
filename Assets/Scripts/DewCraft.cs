@@ -14,6 +14,8 @@ internal sealed partial class DewCraft : System.IDisposable {
     readonly Material paint=new Material(Resources.Load<Shader>("ShoreKin"));
     readonly Material wood=new Material(Resources.Load<Shader>("DewWood"));
     readonly Material aurora=new Material(Resources.Load<Shader>("DewLight"));
+    readonly Material jewels=new Material(Resources.Load<Shader>("DewJewel"));
+    readonly Material[] silkWings=new Material[3];
     public readonly Transform root=new GameObject("雨后的世界").transform;
     public DewCraft(){
         paint.SetFloat("_Ease",1);paint.SetFloat("_Lift",.84f);
@@ -21,21 +23,25 @@ internal sealed partial class DewCraft : System.IDisposable {
     }
     public void TimeOfDay(float time){
         paint.SetFloat("_WindTime",time);aurora.SetFloat("_WeatherTime",time);
+        for(int i=0;i<silkWings.Length;i++)if(silkWings[i])silkWings[i].SetFloat("_DewTime",time);
     }
     public void Photos(DewAlbum pictures){
         wood.SetTexture("_Memories",pictures.page);
         wood.SetFloat("_Album",pictures.Visible);
     }
-    public Transform Make(string key,Transform parent,System.Action<ForestMesh> build,Vector3 at=default,bool timber=false){
+    public Transform Make(string key,Transform parent,System.Action<ForestMesh> build,Vector3 at=default,bool timber=false,Material finish=null){
         if(!shapes.TryGetValue(key,out var shape)){
             var m=new ForestMesh(714);
             build(m);shape=m.Bake(key);shapes.Add(key,shape);
+            // Rigid jewellery is framed to its exact size. Remove the
+            // wind margin once, before sharing it with the mirror.
+            if(finish==jewels)shape.RecalculateBounds();
         }
         var obj=new GameObject(key);
         var t=obj.transform;
         t.SetParent(parent?parent:root,false);t.localPosition=at;
         obj.AddComponent<MeshFilter>().sharedMesh=shape;
-        var r=obj.AddComponent<MeshRenderer>();r.sharedMaterial=timber?wood:paint;
+        var r=obj.AddComponent<MeshRenderer>();r.sharedMaterial=finish?finish:timber?wood:paint;
         r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         return t;
     }
@@ -48,6 +54,8 @@ internal sealed partial class DewCraft : System.IDisposable {
         Release(root);
         foreach(var shape in shapes.Values)IslandResources.Free(shape);
         IslandResources.Free(paint);IslandResources.Free(wood);IslandResources.Free(aurora);
+        IslandResources.Free(jewels);
+        foreach(var wing in silkWings)if(wing)IslandResources.Free(wing);
     }
     static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
     static void Blossom(ForestMesh m,Vector3 o,float r,Color c,bool vertical=false){

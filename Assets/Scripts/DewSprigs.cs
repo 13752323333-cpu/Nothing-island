@@ -150,6 +150,38 @@ internal sealed class HerbGarden {
             if(Abs(sprigs[j].localScale.x-size)>.0001f)sprigs[j].localScale=Vector3.one*size;
         }
     }
+    public int Guide(DewLedger book,Vector3 p,int trail,int last){
+        return Guide(book,p,trail,last,Island,points);
+    }
+    internal static int Guide(DewLedger book,Vector3 p,int trail,int last,int shore,Vector3[] sites){
+        if(shore<0 || trail>=0 && trail<DewLedger.HerbTrail)return -1;
+        int type=-1;
+        if(trail>=DewLedger.PickTrail)type=DewLedger.Species(trail-DewLedger.PickTrail);
+        else if(trail>=DewLedger.HerbTrail){
+            if(trail-DewLedger.HerbTrail!=shore)return -1;
+            type=book.Missing(shore+3);
+            if(type<0)return -1;
+        }
+        int found=-1;
+        float best=float.PositiveInfinity;
+        bool pair=book.makeup==4;
+        for(int i=0;i<sites.Length;i++){
+            int patch=shore*DewLedger.Patches+i,kind=DewLedger.Species(i);
+            if(type>=0 && kind!=type || book.shoots[patch]>0 || book.herbs[kind]>=99)continue;
+            if(trail>=DewLedger.RimTrail && i<DewLedger.NearbyPatches)continue;
+            float d=(sites[i]-p).sqrMagnitude;
+            if(d>(pair?26*26:18*18))continue;
+            // A chosen trail takes priority. Otherwise keep the current
+            // bloom across small steps near the midpoint of two patches.
+            float rank=d;
+            if(type<0 && d>2.68f*2.68f){
+                if(pair && !book.FirstSprig(patch))rank+=26*26;
+                if(i==last)rank=Max(rank-2,2.68f*2.68f+.01f);
+            }
+            if(rank<best){best=rank;found=i;}
+        }
+        return found;
+    }
     public int Nearest(DewLedger book,Vector3 p,int type=-1){
         if(Island<0)return -1;
         int found=-1;

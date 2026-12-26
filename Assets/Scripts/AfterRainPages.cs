@@ -61,15 +61,20 @@ public sealed partial class IslandGame {
         string mark=(dew.circuit&(1<<id))!=0?"  ·  本轮":dew.Marked(id)?"  ·  已访":"  +"+DewLedger.First(id);
         if(ActionButton(new Rect(x,y,w,36),DewSiteName(id)+mark,false,landmark==id,1,15))landmark=id;
     }
+    void SelectStyle(int id){
+        styleChoice=id;fitYaw=0;confirmBuy=-1;showEquipped=false;
+        if(id>=6)jewelOnly=false;
+    }
     void DrawStyles(float x,float y){
         var frame=new Rect(x,y,361,410);
         Card(frame,.93f,12,UiBorderSoft);
         if(fitting!=null)GUI.DrawTexture(new Rect(x+4,y+4,353,402),fitting.image,ScaleMode.ScaleToFit,false);
         if(ActionButton(new Rect(x+14,y+357,101,39),"转左"))fitYaw+=39;
-        if(ActionButton(new Rect(x+125,y+357,111,39),fullLook?"看细节":"看全身"))fullLook=!fullLook;
+        if(ActionButton(new Rect(x+125,y+357,111,39),fullLook?"看细节":"看全身"))ChangeDistance();
         if(ActionButton(new Rect(x+246,y+357,101,39),"转右"))fitYaw-=39;
         x+=389;
-        DewText(x,y,580,(showEquipped?"已取下    /    ":"试穿    /    ")+DewLedger.Clothes[styleChoice],21,UiGold);
+        DewText(x,y,410,(jewelOnly?"单看    /    ":showEquipped?"已取下    /    ":"试穿    /    ")+DewLedger.Clothes[styleChoice],21,UiGold);
+        if(styleChoice<6 && ActionButton(new Rect(x+429,y-3,177,35),jewelOnly?"F   返回试穿":"F   单看首饰",fontSize:16))TurnJewel();
         for(int i=0;i<4;i++){
             DewText(x,y+60+i*67,74,DewLedger.Slots[i],16,UiCeladon);
             for(int j=0;j<3;j++){
@@ -86,11 +91,11 @@ public sealed partial class IslandGame {
                 DewText(a+41,b+26,129,dew.worn[i]==id?"已穿戴":dew.Has(id)?"已收藏":DewLedger.Cost(id)+" 雨露",14,
                     dew.Has(id)?UiJade:UiGold);
                 if(GUI.Button(rect,GUIContent.none,GUIStyle.none)){
-                    styleChoice=id;fitYaw=0;confirmBuy=-1;showEquipped=false;PlayUiTone();
+                    SelectStyle(id);PlayUiTone();
                 }
             }
         }
-        DewText(x,y+317,604,"每个部位可独立搭配。试穿免费，兑换后立即穿戴。",15,UiMuted);
+        DewText(x,y+317,604,"A / D 转动    ·    R 全身或细节    ·    试穿免费，兑换后立即穿戴",15,UiMuted);
         bool worn=dew.worn[styleChoice/3]==styleChoice,have=dew.Has(styleChoice);
         if(!have && dew.dew<DewLedger.Cost(styleChoice)){
             if(ActionButton(new Rect(x,y+360,606,46),"还差 "+(DewLedger.Cost(styleChoice)-dew.dew)+" 雨露    ·    去寻迹巡游",true))SwitchDew(3);

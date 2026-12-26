@@ -9,7 +9,11 @@ internal sealed partial class DewLedger {
     public const int HerbTrail=8+Sites, PickTrail=HerbTrail+7, RimTrail=PickTrail+Varieties, EndTrail=RimTrail+Varieties;
     public static readonly string[] Herbs={"绯露花","月白草","星灯穗","碧波叶"};
     public static readonly int[] Petal={0xff7897,0xfff6da,0xffc054,0x54eacc};
-    public static readonly string[] Rouge={"绯云胭脂","星灯雀斑","月芽花钿","七岛花信"};
+    public static readonly string[] Rouge={"绯云胭脂","星灯引蝶","月芽耳坠","七岛花信"};
+    public static readonly string[] Scent={
+        "暖调胭脂，耳畔开出一对小花","金蝶寻找 18 米内的药草，按 Y 转向",
+        "弯月下悬着一滴碧色露珠","花耳坠与双蝶，优先找 26 米内未采过的外环药草"
+    };
     public static readonly string[] Requests={
         "给雪耳兔做一个闻得到花香的软枕。","小鹿想把月白草夹进回信里。",
         "给守灯人编一根会发光的灯芯。","雏鸟要为第一次远行准备花冠。",
@@ -22,7 +26,8 @@ internal sealed partial class DewLedger {
         "两个人把伞举高了些，好让你也走进来。","花环顺水漂下去，远处有一声回应。",
         "老门吱呀一声，像是在说谢谢。"
     };
-    // Rows 0..2 are face pigments. Rows 3..9 are one-time commissions.
+    // Preserve the original pigment bits and active slot in older saves.
+    // Rows 0..2 are floral recipes. Rows 3..9 are one-time commissions.
     static readonly int[,] Need={
         {1,1,0,0},{0,1,1,0},{0,0,1,1},
         {1,0,0,1},{0,2,1,0},{0,0,2,1},{2,1,0,0},{1,0,1,0},{0,0,1,2},{1,1,1,1}

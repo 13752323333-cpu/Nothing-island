@@ -23,6 +23,7 @@ internal sealed class TravelerRig {
     internal sealed class Joint {
         public readonly Transform bone;
         readonly Quaternion basis,inverse,rest;
+        internal Quaternion Frame=>bone.rotation*Quaternion.Inverse(basis*rest);
         public Joint(Transform root,Transform t){
             bone=t;rest=t.localRotation;
             basis=Quaternion.Inverse(root.rotation)*t.parent.rotation;

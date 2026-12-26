@@ -123,6 +123,9 @@ public sealed partial class IslandGame {
             else FollowDew(tracking);
             return;
         }
+        FaceDewPoint(point);
+    }
+    void FaceDewPoint(Vector3 point){
         var delta=point-p;
         float horizontal=new Vector2(delta.x,delta.z).magnitude;
         if(horizontal>.45f)yaw=face=Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg;

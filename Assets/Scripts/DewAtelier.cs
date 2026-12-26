@@ -2,87 +2,42 @@ using UnityEngine;
 using static ForestMesh;
 using static UnityEngine.Mathf;
 
-internal sealed partial class DewCraft {
-    public Transform Ornament(int id,Spirit spirit){
-        Color gem=C(DewLedger.Hues[id]);
-        var t=Make(DewLedger.Clothes[id],spirit.root,m=>{
-            if(id<3){
-                // The jewel faces outwards on the left wrist.
-                m.Hoop(Vector3.zero,X,Z,.053f,.007f,Gold,1);
-                for(int j=0;j<12;j++){
-                    var q=Rad(j*PI/6)*.054f;
-                    if(id==1 && j%3==0)Blossom(m,q,.023f,gem,true);
-                    else m.Oval(q,Vector3.one*(j%2==0?.015f:.011f),j%2==0?gem:Pale,1);
-                }
-                if(id==2)m.Hoop(Y*.034f,X,Z,.054f,.006f,gem,1);
-                m.Oval(X*.066f,V(.019f,.027f,.024f),gem,1);
-            }else if(id<6){
-                float r=.226f;
-                m.Hoop(Vector3.zero,X,Z,r,.012f,Gold,1);
-                for(int k=0;k<16;k++){
-                    var d=Rad(k*PI/8);
-                    var q=d*r;
-                    if(id==3)Blossom(m,q,.048f,k%2==0?gem:Rose,true);
-                    if(id==4){
-                        var top=q+d*.038f+Y*(k%2==0?.127f:.073f);
-                        m.Tube(q,top,.013f,.004f,Gold);
-                        m.Oval(top,V(.016f,.031f,.016f),Mint,1);
-                    }
-                    if(id==5 && Abs(d.x)>.68f){
-                        m.Tube(q,q+Y*.124f,.009f,.006f,Bark);
-                        Blossom(m,q+Y*(k%2==0?.115f:.051f),.057f,gem,true);
-                        m.Oval(q-Y*.065f,V(.014f,.048f,.015f),Gold,3);
-                    }
-                }
-            }else{
-                // Layered scalloped collar, with a gold edge and clasp.
-                Vector3 Fold(int k,float f){
-                    var d=Rad(k*PI/20);
-                    return d*(.115f+.124f*f)+Y*(.018f-f*(.117f+.036f*Cos(k*PI/2)+.17f*Max(0,-d.z)));
-                }
-                for(int k=0;k<40;k++){
-                    var a=Fold(k,1);var b=Fold(k+1,1);
-                    m.Quad(Fold(k,0),Fold(k+1,0),b,a,Color.Lerp(gem,Pale,.084f*(k%4)),1);
-                    m.Tube(a,b,.009f,.009f,Gold,6);
-                    if(k%4==0)m.Oval(a-Y*.021f,Vector3.one*.015f,Pale,3);
-                }
-                Blossom(m,V(0,-.083f,.201f),.057f,Pale,true);
-            }
-        });
-        t.gameObject.layer=spirit.root.gameObject.layer;
-        return t;
-    }
-}
-
-// Resolve positions from animated bones after the flight bank. Keeping
-// these meshes under the avatar also respects the close-up camera mask.
+// Resolve settings from animated joints after banking and posing. The
+// portrait, local player and water reflection each own their transforms.
 internal sealed class DewDress {
+    readonly bool portrait;
+    public DewDress(bool portrait=false){this.portrait=portrait;}
     readonly Transform[] pieces=new Transform[3];
     readonly int[] showing={-1,-1,-1,-1};
     SkinnedMeshRenderer wings,face;
-    int faceLook=-1;
+    int effect=-1;
+    Transform earrings;
     TravelerRig model;
     public Vector3 Wrist {get;private set;}
+    public Quaternion WristFrame {get;private set;}
     public Vector3 Crown {get;private set;}
     public void Pose(Spirit body,DewCraft art,DewLedger data,int preview=-1,int sample=-1){
         var worn=data.worn;
         var rig=body.CostumeRig;
         if(rig!=model){
-            model=rig;wings=face=null;showing[3]=faceLook=-1;
+            model=rig;wings=face=null;effect=-1;
+            for(int i=0;i<showing.Length;i++)showing[i]=-2;
             foreach(var skin in rig.model.GetComponentsInChildren<SkinnedMeshRenderer>(true)){
                 if(skin.name=="Wings")wings=skin;
                 if(skin.name=="Face")face=skin;
             }
         }
         int makeup=sample<0?data.makeup:sample;
-        if(makeup!=faceLook && face){
-            faceLook=makeup;
+        if(makeup!=effect){
+            effect=makeup;
             MaterialPropertyBlock pigment=null;
-            if(makeup>0){
+            if(effect==1){
                 pigment=new MaterialPropertyBlock();
-                pigment.SetVector("_Flower",new Vector4(makeup,body.Male?.529f:.494f,body.Male?.182f:.176f,0));
+                pigment.SetFloat("_Rose",1);
             }
-            face.SetPropertyBlock(pigment,0);
+            if(face)face.SetPropertyBlock(pigment,0);
+            DewCraft.Release(earrings);
+            earrings=effect==1 || effect==3 || effect==4?art.Ornament(8+effect,body):null;
         }
         for(int i=0;i<4;i++){
             int id=preview>=0 && preview/3==i?preview:worn[i];
@@ -102,18 +57,23 @@ internal sealed class DewDress {
                 DewCraft.Release(pieces[i]);pieces[i]=id<0?null:art.Ornament(id,body);
             }
         }
-        var arm=rig.sides[0];
-        var hand=arm.palm.bone.position;
-        var elbow=arm.forearm.bone.position;
-        Wrist=Vector3.Lerp(hand,elbow,.16f);
-        var root=body.root;
-        if(pieces[0])pieces[0].SetPositionAndRotation(Wrist,
-            Quaternion.FromToRotation(root.up,(elbow-hand).normalized)*root.rotation);
-        var neck=rig.neck.bone.position;
-        var axis=Quaternion.FromToRotation(root.up,(rig.head.bone.position-neck).normalized)*root.rotation;
-        Crown=rig.head.bone.position+axis*new Vector3(0,.299f,.013f);
-        if(pieces[1])pieces[1].SetPositionAndRotation(Crown,axis);
-        if(pieces[2])pieces[2].SetPositionAndRotation(neck,axis);
+        if(portrait || pieces[0]){
+            var arm=rig.sides[0];
+            var hand=arm.palm.bone.position;
+            var elbow=arm.forearm.bone.position;
+            Wrist=Vector3.Lerp(hand,elbow,.16f);
+            var up=(elbow-hand).normalized;
+            WristFrame=Quaternion.LookRotation(Vector3.ProjectOnPlane(arm.forearm.Frame*Vector3.forward,up),up);
+            if(pieces[0])pieces[0].SetPositionAndRotation(Wrist,WristFrame);
+        }
+        if(portrait || pieces[1] || earrings){
+            var head=rig.head.bone.position;
+            var axis=rig.head.Frame;
+            if(portrait)Crown=head+axis*(new Vector3(0,.299f,.013f)*DewCraft.HeadScale(body));
+            if(pieces[1])pieces[1].SetPositionAndRotation(head,axis);
+            if(earrings)earrings.SetPositionAndRotation(head,axis);
+        }
+        if(pieces[2])pieces[2].SetPositionAndRotation(rig.neck.bone.position,rig.chest.Frame);
     }
 }
 
@@ -122,10 +82,13 @@ internal sealed class DewDress {
 internal sealed class DewPortrait : System.IDisposable {
     readonly Spirit model;
     readonly Camera lens;
-    readonly DewDress dress=new DewDress();
+    readonly DewDress dress=new DewDress(true);
+    readonly DewSwarm swarm=new DewSwarm();
     public readonly RenderTexture image;
-    Transform friend;
-    int pet=-1;
+    Transform friend,display,cloth;
+    Bounds displayBounds;
+    int pet=-1,displayId=-1;
+    float displayAngle=float.NaN;
     public DewPortrait(bool male){
         model=new Spirit(male);
         foreach(var t in model.root.GetComponentsInChildren<Transform>(true))t.gameObject.layer=24;
@@ -133,38 +96,98 @@ internal sealed class DewPortrait : System.IDisposable {
         lens.cullingMask=1<<24;lens.clearFlags=CameraClearFlags.SolidColor;
         lens.backgroundColor=new Color(.065f,.21f,.25f);
         lens.nearClipPlane=.019f;lens.farClipPlane=8;lens.fieldOfView=32;
-        image=new RenderTexture(480,544,24){name="试穿",antiAliasing=2};
+        image=new RenderTexture(720,816,24){name="试穿",antiAliasing=2};
         lens.targetTexture=image;lens.enabled=false;
     }
+    void CloseCase(){
+        displayAngle=float.NaN;
+        if(display && display.gameObject.activeSelf)display.gameObject.SetActive(false);
+        if(cloth && cloth.gameObject.activeSelf)cloth.gameObject.SetActive(false);
+    }
+    public void Inspect(DewCraft art,int item,float angle){
+        // The standalone piece is still until the player turns or changes
+        // it. Reuse the last image, unless the render target was lost.
+        if(displayId==item && angle==displayAngle && image.IsCreated()){
+            lens.enabled=false;return;
+        }
+        displayAngle=angle;
+        lens.enabled=true;model.root.gameObject.SetActive(false);
+        if(friend)friend.gameObject.SetActive(false);
+        swarm.Hide();
+        if(!cloth)cloth=art.Velvet(lens.transform);
+        cloth.gameObject.SetActive(true);
+        if(displayId!=item){
+            DewCraft.Release(display);
+            displayId=item;display=art.Ornament(item,model,true);
+            display.SetParent(art.root,false);display.localScale=Vector3.one;
+            displayBounds=display.GetComponent<MeshFilter>().sharedMesh.bounds;
+        }
+        display.gameObject.SetActive(true);
+        var e=displayBounds.extents;
+        float radius=Max(Max(e.x,e.z),e.y);
+        float distance=radius*(item==4?5.52f:item==3?4.65f:4.94f);
+        var focus=Vector3.down*40;
+        var tilt=Quaternion.Euler(item<3?26:item==3?32:13,0,item==4?-14:0);
+        var turn=Quaternion.Euler(0,angle+(item<3?63:item==4?-64:-9),0);
+        var rotation=tilt*turn;
+        display.SetPositionAndRotation(focus-rotation*displayBounds.center,rotation);
+        lens.transform.SetPositionAndRotation(focus+new Vector3(0,-distance*.029f,distance),Quaternion.Euler(0,180,0));
+    }
     public void Show(DewCraft art,DewLedger data,int item,float angle,float t,bool full,bool equipped){
+        CloseCase();
         lens.enabled=true;
         model.root.gameObject.SetActive(true);
         if(friend)friend.gameObject.SetActive(false);
-        var at=Vector3.up*1900;
-        model.Put(at,angle,0,0,t,at.y);
-        dress.Pose(model,art,data,equipped?-1:item);
+        var at=Vector3.down*40;
         int slot=item/3;
+        bool closeWrist=!full && slot==0;
+        model.Put(at,closeWrist?0:angle,0,0,closeWrist?1.1f:t,at.y);
+        if(closeWrist){
+            // Lift the forearm away from the dress so a full turn of the
+            // macro camera cannot take it through the torso or sleeve.
+            var arm=model.CostumeRig.sides[0];
+            arm.arm.Rotate(Quaternion.Euler(-36,0,-39));
+            arm.forearm.Rotate(Quaternion.Euler(-27,0,0));
+            arm.palm.Rotate(Quaternion.identity);
+        }
+        dress.Pose(model,art,data,equipped?-1:item);
+        swarm.Hide();
         Vector3 center=at+Vector3.up*1.03f,offset=new Vector3(0,.07f,3.99f);
+        var up=Vector3.up;
         if(!full)switch(slot){
-            case 0:center=dress.Wrist;offset=new Vector3(-.54f,.077f,.183f);break;
-            case 1:center=dress.Crown-Vector3.up*.1f;offset=new Vector3(.1f,.32f,1.78f);break;
-            case 2:center=Vector3.Lerp(dress.Crown,at,.246f);offset=new Vector3(.25f,.25f,2.14f);break;
+            case 0:
+                center=dress.Wrist;
+                up=dress.WristFrame*Vector3.up;
+                offset=dress.WristFrame*Quaternion.Euler(0,-angle,0)*new Vector3(-.189f,.042f,.048f);
+                break;
+            case 1:
+                center=dress.Crown-Vector3.up*(.081f*DewCraft.HeadScale(model));
+                offset=new Vector3(item==4?.65f:.08f,.28f,1.28f)*DewCraft.HeadScale(model);
+                break;
+            case 2:
+                center=model.CostumeRig.neck.bone.position+Vector3.up*.023f;
+                offset=new Vector3(.166f,.265f,1.45f);
+                break;
             case 3:offset=new Vector3(.44f,.24f,-4.48f);break;
         }
-        lens.transform.SetPositionAndRotation(center+offset,Quaternion.LookRotation(-offset));
+        lens.transform.SetPositionAndRotation(center+offset,Quaternion.LookRotation(-offset,up));
     }
     public void Makeup(DewCraft art,DewLedger data,int sample,float angle,float t){
+        CloseCase();
         lens.enabled=true;
         model.root.gameObject.SetActive(true);
         if(friend)friend.gameObject.SetActive(false);
-        var at=Vector3.up*1900;
+        var at=Vector3.down*40;
         model.Put(at,angle,0,0,t,at.y);
         dress.Pose(model,art,data,-1,sample);
-        Vector3 center=dress.Crown-Vector3.up*.247f,offset=new Vector3(0,.025f,1.23f);
+        var center=dress.Crown-Vector3.up*(.175f*DewCraft.HeadScale(model));
+        var offset=new Vector3(0,.023f,1.46f)*DewCraft.HeadScale(model);
         lens.transform.SetPositionAndRotation(center+offset,Quaternion.LookRotation(-offset));
+        swarm.Preview(art,sample,center,t,DewCraft.HeadScale(model));
     }
     public void Companion(DewCraft art,int id,float t){
-        lens.enabled=true;model.root.gameObject.SetActive(false);
+        CloseCase();
+        lens.enabled=true;model.root.gameObject.SetActive(false);swarm.Hide();
         if(pet!=id){
             DewCraft.Release(friend);friend=art.Pet(id);pet=id;
             friend.gameObject.layer=24;
@@ -178,10 +201,10 @@ internal sealed class DewPortrait : System.IDisposable {
         var offset=new Vector3(0,.16f,1)*Max(size.x*2.53f,size.y*2.33f,size.z*2.27f);
         lens.transform.SetPositionAndRotation(at+offset,Quaternion.LookRotation(-offset));
     }
-    public void Hide(){if(lens)lens.enabled=false;}
+    public void Hide(){if(lens)lens.enabled=false;swarm.Hide();CloseCase();}
     public void Dispose(){
         Hide();if(lens){lens.targetTexture=null;IslandResources.Free(lens.gameObject);}
         if(image){image.Release();IslandResources.Free(image);}
-        DewCraft.Release(model.root);DewCraft.Release(friend);
+        DewCraft.Release(model.root);DewCraft.Release(friend);DewCraft.Release(display);swarm.Dispose();
     }
 }
