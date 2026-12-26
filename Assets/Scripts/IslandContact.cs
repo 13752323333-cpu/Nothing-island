@@ -160,6 +160,11 @@ public sealed class SpiritMotor {
                 velocity=new Vector3(stepVelocity.x,0,stepVelocity.z);
             }
         }
+        if(!sink){
+            var feet=body.transform.position;
+            var basin=pools.At(feet);
+            if(basin!=null)velocity=basin.SurfaceDrift(feet,velocity,rise);
+        }
         int count=Mathf.Max(1,Mathf.CeilToInt(dt*Mathf.Max(velocity.magnitude,Mathf.Abs(up+deflect))/.15f));
         float step=dt/count;
         for(int i=0;i<count;i++){

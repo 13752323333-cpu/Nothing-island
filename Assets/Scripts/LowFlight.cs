@@ -43,6 +43,7 @@ internal sealed class LowFlight {
         bool moving=velocity.sqrMagnitude>.01f;
         var lake=pools.At(p);
         bool wet=lake!=null && p.y<=lake.level+.13f;
+        if(wet && !sink)velocity=lake.SurfaceDrift(p,velocity,rise);
         if(grounded && !rise && !moving && !wet){up=0;return p;}
         var soil=pools.FlightFloor(p);
         bool overWater=lake!=null && (soil<=lake.level || p.y<soil-.5f);

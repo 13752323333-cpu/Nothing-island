@@ -78,7 +78,9 @@ public sealed partial class DeepSea {
             m.Tube(a,b,.026f+.57f*Sin(3.14f*t),.026f+.57f*Sin(3.14f*u),C(0xd9f9ff),8,4,false);
         }
         RegisterLamp(mid-X,2.52f);
-        Cable(m,Arc(0),o+Y*5.44f,-X*.22f,.035f,SeaBronze,5);
+        var end=o+Y*6.89f-Z*.22f;
+        Cable(m,Arc(0),end,-X*.11f,.035f,SeaBronze,5);
+        m.Oval(end,new Vector3(.094f,.158f,.094f),light,4,8,6);
     }
     // Regret. Two torn stacks, an empty shelf and a running hourglass.
     void Archive(ForestMesh m,Vector3 o,Color marble){
@@ -294,7 +296,7 @@ public sealed partial class DeepSea {
                 for(int k=0;k<6;k++){
                     var hook=Vector3.Lerp(b,tip,k*.16f);
                     var tail=hook-Y*(.55f+2.15f*S(-1,1,Sin(k*7+s+j)));
-                    if(Mathf.Abs(hook.x)<2.6f)tail.y=Mathf.Max(tail.y,o.y+6.41f);
+                    if(Mathf.Abs(hook.x)<2.6f)tail.y=Mathf.Max(tail.y,o.y+8.32f);
                     m.Tube(hook,tail,.049f,.024f,green,4,3,false);
                     if(k==2)WishLamp(m,tail,.4f);
                     else m.Oval(tail,new Vector3(.076f,.36f,.076f),bud,4,5,4);

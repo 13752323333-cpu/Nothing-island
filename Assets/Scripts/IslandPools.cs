@@ -10,6 +10,24 @@ public sealed class IslandPools {
         public bool spring,shallow,stream,mirror;
         public MeshRenderer renderer;
         public Color color;
+        // The root bridge crosses the first spring. Swim out from beneath
+        // its planks before rising, with direct steering always taking over.
+        internal Vector3 SurfaceDrift(Vector3 feet,Vector3 input,bool rising){
+            if(!spring || feet.y>=level-.13f || input.sqrMagnitude>.04f)return input;
+            float dz=feet.z-z;
+            float rim=(1.29f+.014f*feet.x*feet.x)*IslandPaths.SpanScale(feet.x)+2.37f;
+            if(Mathf.Abs(feet.x)>6.96f || Mathf.Abs(dz)>=rim)return input;
+            var surface=new Vector3(feet.x,level,feet.z);
+            // The curved underside and rope handrails extend past the last
+            // walkable plank. Check the actual swept space of the head.
+            if(!Physics.CheckCapsule(surface+Vector3.up*.61f,surface+Vector3.up*1.74f,.58f,
+                1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))return input;
+            float gap=rim-Mathf.Abs(dz);
+            float speed=rising?5.14f:2.67f;
+            // Prefer the near side in the middle of the span. The water
+            // garden and the arch stand on the far bank.
+            return Vector3.forward*((dz>1.51f?1:-1)*speed*Mathf.SmoothStep(0,1,gap*1.7f));
+        }
         public float Radius(float px,float pz){
             float a=(px-x)/rx,b=(pz-z)/rz;
             if(stream)a-=.53f*Mathf.Sin(b*4.8f)+.21f*Mathf.Sin(b*8.4f);

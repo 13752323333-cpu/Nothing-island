@@ -4,8 +4,8 @@ using static ForestMesh;
 using Pool=IslandPools.Pool;
 using Object=UnityEngine.Object;
 
-// One garden per real basin. All scenery is permeable, so the authored
-// bottom, tree roots and the capsule stay authoritative for swimming.
+// One garden per real basin. The central dive lane stays clear as the
+// capsule and camera follow the same stonework on both sides of the water.
 public sealed class TideGardens : IDisposable {
     public static readonly string[] Titles={"候潮花","昨日时钟","相思枝","送花亭","守夜灯","星镜","苇间潭"};
     static readonly int[] Deep={0x0e5264,0x235775,0x174e47,0x2a5261,0x134253,0x183052,0x0b493c,0x1c524a};
@@ -85,11 +85,14 @@ public sealed class TideGardens : IDisposable {
             mat.SetColor("_Deep",dark);mat.SetColor("_GlowTint",bud);mat.SetFloat("_Level",l.level);
             mat.SetVector("_Echo",new Vector4(0,0,0,bell));
             var m=new ForestMesh(6205+317*seed);
-            focus=Floor(At(1.57f,l.shallow?0:.19f));
+            focus=Floor(l.spring?At(.97f,.457f):At(1.57f,l.shallow?0:Mathf.Min(.4f,2.46f/l.rz)));
             Plant(m);
             var moving=new ForestMesh(125+seed);
-            if(!l.shallow)Monument(m,moving,seed);
-            root=m.Place("水庭 · "+IslandWoods.Themes[id],mat,Vector3.zero,false);
+            if(!l.shallow){
+                Monument(m,moving,seed);
+                m.SolidSkin(0,ForestMesh.Skin.Pool,.083f);
+            }
+            root=m.Place("水庭 · "+IslandWoods.Themes[id],mat,Vector3.zero,!l.shallow);
             if(!l.shallow){
                 relic=moving.Place(Titles[id],mat,focus,false);
                 relic.SetParent(root,true);
@@ -371,7 +374,7 @@ public sealed class TideGardens : IDisposable {
             lastTime=t;last=p;
         }
         public void Dispose(){
-            IslandResources.FreeMeshes(root);
+            IslandResources.FreeMeshes(root,true);
             IslandResources.Free(mat);
         }
     }

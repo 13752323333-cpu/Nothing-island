@@ -47,7 +47,8 @@ public sealed partial class DeepSea : IDisposable {
     Vector3 altar;
     float echo=-100;
     public Vector3 Enter(Pool lake,Vector3 feet){
-        Exit=new Vector3(feet.x,lake.level-.61f,feet.z);
+        bool beneath=lake.spring && Place.Deck(feet.x,feet.z)>lake.level;
+        Exit=new Vector3(feet.x,lake.level-(beneath?.96f:.61f),feet.z);
         Open(lake.isle);
         return Arrival(isle);
     }
@@ -63,22 +64,18 @@ public sealed partial class DeepSea : IDisposable {
             root=new GameObject(Names[isle]).transform;
             root.position=Origin;
             altar=new Vector3(0,Ground(0,-5),-5);
-            var rock=new ForestMesh(1983+isle);
+            var rock=new ForestMesh(1983+isle).TrackHulls();
             guideLights.Clear();
             Array.Clear(fires,0,fires.Length);
             Basin(rock);Tunnel(rock);
-            var ruin=new ForestMesh(913+isle);
+            var ruin=new ForestMesh(913+isle).TrackHulls();
             Sanctuary(ruin,rock);
             Harbors(ruin,rock);
-            if(isle==TideMoment.Shell || isle==TideMoment.Pearl)rock.FootShade(Bottom(0,-26),3.57f);
-            if(isle==TideMoment.Ship)rock.FootShade(Bottom(-1,-26),6.81f);
-            if(isle==TideMoment.Door){
-                rock.FootShade(Bottom(-1.91f,-26),1.73f);
-                rock.FootShade(Bottom(1.91f,-26),1.73f);
-                rock.FootShade(Bottom(.19f,-21.75f),2.3f);
-            }
+            LandingSite(ruin,rock);
             rock.LightPools(guideLights);
             ruin.LightPools(guideLights);
+            rock.SolidSkin(0,ForestMesh.Skin.Seabed);
+            ruin.SolidSkin(0,ForestMesh.Skin.Seabed);
             Add(rock,"海床与洞窟",true);
             Add(ruin,Sites[isle],true);
             Grow();Populate();

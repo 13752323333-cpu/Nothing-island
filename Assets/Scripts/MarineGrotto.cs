@@ -55,6 +55,12 @@ public sealed partial class DeepSea {
             }
         }
     }
+    // Work from the bend at each object's own station. The sides of the
+    // cavern open into galleries, while the middle stays a through route.
+    Vector3 Gallery(float z,int side,float distance){
+        float t=(z-18)/54;
+        return new Vector3(Channel(t)+side*distance,Bed(t),z);
+    }
     void Grotto(ForestMesh m,Vector3 o){
         Landing(m,o,true);
         switch(isle){
@@ -78,7 +84,9 @@ public sealed partial class DeepSea {
                 float z=1.35f+3.6f*f*(1-f)+f*(.37f*ridge+1.72f*Sin(angle));
                 // Centre the split on the bend, including the reverse approach.
                 float offset=Channel(.54f+z/54)-o.x;
-                return o+X*(offset+s*(1.04f+r*Cos(angle)))+Y*(.68f+r*Sin(angle))+Z*z;
+                float height=.68f+r*Sin(angle);
+                float gap=9.22f-7.99f*S(5.35f,9.18f,height);
+                return o+X*(offset+s*(gap+.46f*r*Cos(angle)))+Y*height+Z*z;
             }
             for(int j=0;j<72;j++){
                 float a=j/72f,b=(j+1)/72f;
@@ -96,7 +104,9 @@ public sealed partial class DeepSea {
                 Fold(m,p,new Vector3(s*(j+.91f),.86f+.53f*Sin(j*.51f),-3.1f+j*.69f),
                      -Y*.49f,.67f,C(0x726b96),C(0xbbeaff));
             }
-            RegisterLamp(o+X*s*2.74f+Y*3,1.08f);
+            var shellFoot=Gallery(o.z+1.61f,s,9.25f);
+            m.Outcrop(shellFoot-Y*.56f,2.28f,1.77f,stone,isle,true);
+            RegisterLamp(shellFoot+Y*3,1.08f);
         }
     }
     // The floor becomes an open, gilded book. Detached pages retrace the
@@ -104,7 +114,7 @@ public sealed partial class DeepSea {
     void LostPages(ForestMesh m,Vector3 o){
         for(int s=-1;s<=1;s+=2){
             Vector3 Page(float t,float z,float layer)=>o+X*s*(.11f+t*(6.32f-.31f*layer))+
-                Y*(.79f+1.24f*t+.62f*Sin(t*4.19f)+layer*(.31f+1.07f*t*t)+z*.15f*t)+Z*z;
+                Y*(.676f+.94f*t+.49f*Sin(t*4.19f)+layer*(.22f+.87f*t*t)+z*.1f*t)+Z*z;
             for(int k=0;k<=6;k++){
                 float f=k/6f;
                 for(int j=0;j<16;j++){
@@ -119,14 +129,16 @@ public sealed partial class DeepSea {
                 m.Tube(Page(t,-1.31f,1)+Y*.039f,Page(t,1.31f-.31f*Cos(j*7),1)+Y*.039f,.042f,.041f,SeaBronze,4,5,false);
             }
             for(int j=0;j<10;j++){
-                var a=o+X*s*(7.86f+1.45f*Cos(j*.54f))+Z*(j*1.47f-5)+Y*(1.3f+j*.83f);
+                var a=Gallery(o.z+j*1.47f-5,s,11.83f+.87f*Cos(j*.54f))+Y*(1.3f+j*.83f);
+                // Each stair is corbelled out of the cliff.
+                m.Box(a+X*s*2.34f-Y*.31f,new Vector3(5.78f,.87f,1.21f),stone*.82f,2);
                 m.Box(a,new Vector3(3.18f,.62f,1.41f),stone*1.46f,2,false);
                 m.Box(a+Y*.34f-Z*.62f,new Vector3(3.21f,.08f,.17f),bud,4,false);
             }
         }
         for(int j=0;j<17;j++){
             float t=j*.43f;
-            var pos=o+X*(5.76f*Sin(t-1.33f))+Y*(4.05f+j*.47f)+Z*(1.1f+2.6f*Cos(t));
+            var pos=o+X*(5.76f*Sin(t-1.33f))+Y*(7.47f+j*.31f)+Z*(1.1f+2.6f*Cos(t));
             Scroll(m,pos,.62f+.33f*Cos(7*j),-.83f*Cos(t));
             if(j%5==0)RegisterLamp(pos,1.54f);
         }
@@ -134,7 +146,8 @@ public sealed partial class DeepSea {
     void Threads(ForestMesh m,Vector3 o){
         var silk=C(0xff6455);
         for(int s=-1;s<=1;s+=2){
-            var hold=o+X*s*7.74f+Z*1.3f;
+            var hold=Gallery(o.z+1.3f,s,10.95f);
+            m.Outcrop(hold-Y,1.91f,1.8f,stone,isle,true);
             var wrist=hold-X*s*2.44f+Y*6.91f;
             var nodes=new Vector3[15];var widths=new float[15];
             for(int k=0;k<15;k++){
@@ -166,7 +179,7 @@ public sealed partial class DeepSea {
         for(int j=0;j<6;j++){
             Vector3 Tip(int side,int k){
                 float t=k/7f;
-                return o+X*side*(.93f+5*t)+Y*(9.27f+2.02f*Sin(t*3.2f)+side*.63f)+Z*(1.3f+Sin(k*2));
+                return Gallery(o.z+1.3f+Sin(k*2),side,4.14f+5*t)+Y*(9.27f+2.02f*Sin(t*3.2f)+side*.63f);
             }
             var a=Tip(-1,7-j);
             var b=Tip(1,j+2);
@@ -201,9 +214,9 @@ public sealed partial class DeepSea {
             float r=j<10?6.49f:4.12f;
             // The low petals open along the tangent of the swim lane.
             float gap=S(.36f,.61f,Mathf.Abs(d.x+.20f*d.z));
-            float h=1.66f+gap*S(-.75f,.74f,d.z)*(j<10?3.4f:5.89f);
+            float h=1.1f+gap*S(-.75f,.74f,d.z)*(j<10?.71f:1.03f);
             var p=o+d*.46f+Y*.85f;
-            Fold(m,p,d*r+Y*h,d*1.5f-Y*(1.04f+.22f*h),j<10?1.93f:1.61f,C(0xad5982),C(0xffc2c9));
+            Fold(m,p,d*r+Y*h,d*1.15f-Y*(.38f+.076f*h),j<10?1.76f:1.41f,C(0xad5982),C(0xffc2c9));
         }
         for(int j=0;j<13;j++){
             float a=Tau*j/13;
@@ -212,9 +225,10 @@ public sealed partial class DeepSea {
             m.Tube(o+Y*.91f,b,.043f,.027f,SeaBronze,4,5,false);
             m.Oval(b,new Vector3(.11f,.223f,.11f),light,4,6,4);
         }
+        float MinDrop(int i)=>Mathf.Min(7.34f,4.58f+.68f*Mathf.Abs(i)+1.67f*Sin(i*8));
         for(int k=-6;k<=6;k++){
             var hook=o+X*(k*1.53f+.41f*Sin(k*3))+Y*15+Z*(1.81f*Cos(k*8));
-            var tip=hook-Y*(4.58f+.68f*Mathf.Abs(k)+1.67f*Sin(k*8));
+            var tip=hook-Y*MinDrop(k);
             Cable(m,hook,tip,X*.74f,.063f,green,3,8);
             for(int j=0;j<4;j++)Blossoms(m,tip+Y*j*.79f+X*(.25f*Sin(k*4+j))+.23f*Rad(j*1.81f),.57f-.061f*j);
             if(k%3==0)RegisterLamp(tip,1.63f);
@@ -241,37 +255,41 @@ public sealed partial class DeepSea {
         for(int j=0;j<10;j++){
             float t=j*.89f;
             var q=o+X*(6.74f*Sin(t-1.41f))+Y*(2.14f+j*.91f)+Z*(Cos(t)*3.62f);
-            if(j<=3 && Mathf.Abs(q.x-o.x)<3)q+=X*3.81f;
-            if(j==4 || j==7)q+=Z*3.4f;
+            if(j<=4){
+                int side=j%2==0?1:-1;
+                q=Gallery(q.z,side,11.43f+.57f*Cos(t))+Y*(1.47f+j*1.06f);
+                Cable(m,q-Y*.23f,Gallery(q.z+.76f,side,11.61f),X*.18f,.039f,SeaBronze,5);
+            }
+            if(j==7)q+=Z*3.4f;
             Skiff(m,q,j%3==0?1.14f:.76f);
         }
         for(int s=-1;s<=1;s+=2){
             for(int j=0;j<8;j++){
-                var q=o+X*s*(5.22f+1.5f*Cos(j*7.4f))+Z*(j*2.4f-6);
+                var q=Gallery(o.z+j*2.4f-6,s,6.43f+1.56f*Cos(j*7.4f));
                 var top=q+Y*(1.4f+.67f*Sin(4*j));
                 m.Tube(q-Y,top,.37f,.26f,stone,7,2,false);
                 WishLamp(m,top+Y*.5f,.38f);
             }
         }
-        Skiff(m,o+Y*1.31f,1.04f);
+        Skiff(m,o+Y*1.3f+X*2.38f-Z*.62f,1.04f);
     }
     void PrismChoir(ForestMesh m,Vector3 o){
         for(int s=-1;s<=1;s+=2){
             for(int j=0;j<14;j++){
                 float a=j*4.77f+s;
-                var b=o+X*s*(6.75f+2.12f*Cos(a))+Z*(j*1.22f-7);
+                var b=Gallery(o.z+j*1.22f-7,s,12.41f+1.56f*Cos(a));
                 float h=5.86f+4.41f*Sin(j*3.81f+s)+j*.22f;
                 var tint=Color.Lerp(C(0x4777ae),C(0xbf9ee7),.49f+.47f*Sin(a));
-                Spire(m,b-Y,Y*h+X*s*Cos(a)*2,1.06f+.47f*Sin(a),tint,true,false);
+                Spire(m,b-Y,Y*h+X*s*Cos(a)*.66f,1.06f+.47f*Sin(a),tint,true,false);
                 if(j%2==0)Spire(m,b+Y*16,-Y*(4.76f+2.32f*Cos(j+s))-X*s*2.68f,.89f,tint,true,false);
             }
         }
         for(int k=0;k<7;k++){
-            var p=o+Y*(7.4f+.64f*k)+X*(2.91f*Sin(k*1.43f))+Z*Cos(k*1.74f);
+            var p=o+Y*(9.27f+.64f*k)+X*(2.91f*Sin(k*1.43f))+Z*Cos(k*1.74f);
             Spire(m,p,-Y*(1.6f+.68f*Cos(k))+X*.44f,.44f,bud,true,false);
         }
         for(int k=-7;k<=7;k++){
-            var b=o+Y+X*(k*.45f);
+            var b=o+Y*.87f+X*(k*.45f)-Z*.92f;
             float h=1.76f-.14f*Mathf.Abs(k)+.44f*Sin(4*k);
             m.Tube(b-Y*.71f,b+Y*h,.058f,.041f,light,5,4,false);
         }
@@ -296,7 +314,7 @@ public sealed partial class DeepSea {
     }
     void LeafDoor(ForestMesh m,Vector3 o){
         for(int s=-1;s<=1;s+=2){
-            var hinge=o+X*s*6.18f+Z*1.24f;
+            var hinge=Gallery(o.z+1.24f,s,13.96f);
             var across=(-X*s+Z*(s==1?-.94f:.21f)).normalized;
             var front=new Vector3(-across.z*s,0,across.x*s);
             for(int j=0;j<12;j++){
@@ -322,8 +340,8 @@ public sealed partial class DeepSea {
             }
             RegisterLamp(lockAt,1.68f);
             for(int j=0;j<11;j++){
-                var stem=o+X*s*(8.38f+.88f*Cos(j*4))+Z*(j-4)-Y*.27f;
-                var tip=X*s*(.64f+2.64f*Sin(2.47f*j))+Y*(7.2f+4.56f*Sin(j*4+s));
+                var stem=Gallery(o.z+j-4,s,12.69f+.88f*Cos(j*4))-Y*.27f;
+                var tip=X*s*(.64f+1.9f*Sin(2.47f*j))+Y*(7.2f+4.56f*Sin(j*4+s));
                 Fold(m,stem,tip,-Z*1.22f-X*s*.33f,1.09f,green*.57f,bud*.86f,true);
             }
             for(int k=0;k<6;k++){

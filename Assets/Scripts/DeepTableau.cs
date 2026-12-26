@@ -18,7 +18,7 @@ public sealed partial class DeepSea {
     public TideMoment Story {get;private set;}
     public Vector3 Encounter=>isle==TideMoment.Whale?animals[0].position:
         isle==TideMoment.Bubbles?moving.position:
-        Origin+anchor+Y*(isle==2?3.48f:isle==6?2.1f:isle==0?1.27f:2.41f);
+        Origin+anchor+(isle==TideMoment.Ship?keel*(Y*3.48f):Y*(isle==6?2.1f:isle==0?1.27f:2.41f));
     public bool TouchStory(Vector3 player){
         if(!Active || !Story.InReach || Vector3.Distance(Encounter,player+Y)>14)return false;
         if(EchoWindow)WelcomeAnswer();
@@ -26,9 +26,9 @@ public sealed partial class DeepSea {
     }
     ForestMesh BuildStory(){
         moving=detail=unfolded=null;foam=null;
-        anchor=Bottom(isle==2?-1:0,-26);
+
         // The path rises towards the spring. Rest each prop on its own bed.
-        var m=new ForestMesh(1160+isle);
+        var m=new ForestMesh(1160+isle).TrackHulls();
         var a=new ForestMesh(1334+isle);
         var b=new ForestMesh(1780+isle);
         switch(isle){
@@ -46,7 +46,7 @@ public sealed partial class DeepSea {
                 bottle.SetParent(moving,false);
                 unfolded=Add(m,"蜡印里 · 那半行字");
                 break;
-            case TideMoment.Ship:Wreck(m,a);break;
+            case TideMoment.Ship:Wreck(m,a);m.SetKeel(keel);break;
             case TideMoment.Bubbles:
                 RelicWork.CrescentKey(a,b);
                 RelicWork.LastDrop(m);
@@ -57,7 +57,8 @@ public sealed partial class DeepSea {
             case TideMoment.Door:Door(m,a,b);break;
         }
         if(isle!=TideMoment.Letter && isle!=TideMoment.Bubbles){
-            var solid=Add(m,TideMoment.Titles[isle],isle==TideMoment.Ship || isle==TideMoment.Door);
+            m.SolidSkin(0,isle==TideMoment.Door?ForestMesh.Skin.Prop:ForestMesh.Skin.Structure);
+            var solid=Add(m,TideMoment.Titles[isle],true);
             solid.localPosition=anchor;
         }
         if(!moving)moving=Add(a,"潮息");
@@ -132,11 +133,11 @@ public sealed partial class DeepSea {
     }
     void Door(ForestMesh m,ForestMesh door,ForestMesh fireflies){
         RelicWork.ReedGate(m,door);
-        RelicWork.RainShelter(m,Bottom(.19f,-21.75f)-anchor);
+        RelicWork.RainShelter(m,shelter-anchor);
         for(int i=0;i<94;i++){
             float x=(i%2==0?1:-1)*m.Range(2.85f,8.64f);
             float z=m.Range(-3.42f,4);
-            var q=Bottom(x,z-26)-anchor;
+            var q=Bottom(anchor.x+x,anchor.z+z)-anchor;
             float fringe=Mathf.InverseLerp(2.85f,6.52f,Mathf.Abs(x));
             float h=m.Range(.86f,2.16f)+fringe*m.Range(1.87f,4.16f);
             Frond(m,q-Y*.156f,Rad(i*2.4f),h,m.Range(.119f,.269f),Color.Lerp(green,light,.13f*i%1),.38f);
@@ -190,9 +191,9 @@ public sealed partial class DeepSea {
                 level=.28f+.31f*open;
                 break;
             case TideMoment.Ship:
-                glow=anchor+Y*3.48f;
+                glow=anchor+keel*(Y*3.48f);
                 moving.localRotation=Quaternion.Euler(0,0,2.8f*Sin(.97f*t)+8*Sin(8*reply)*(1-reply));
-                moving.localPosition=glow+Y*1.379f-moving.localRotation*(Y*1.379f);
+                moving.localPosition=glow+keel*(Y*1.379f)-moving.localRotation*(Y*1.379f);
                 level=.14f+.83f*reply+.064f*Sin(t*3.29f);break;
             case TideMoment.Bubbles:
                 float f=Story.Rise;

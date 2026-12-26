@@ -58,6 +58,7 @@ internal sealed partial class ForestMesh {
         if(r!=0)Cap(start,2,sides,-axis,tint,type,true,split);
         if(s!=0)Cap(start+1,2,sides,axis,tint,type,false,split);
         if(!solid)return;
+        Covered(start);
         int stride=2*(sides/original);
         for(int i=0;i<original;i++){
             int k=start+i*stride,l=start+(i+1)%original*stride;
@@ -250,6 +251,7 @@ internal sealed partial class ForestMesh {
         for(int a=0;a<8;a++){
             bool forward=((a^(a>>1)^(a>>2))&1)!=0;
             Facet(Inset(a,0),Inset(a,forward?1:2),Inset(a,forward?2:1),trim,kind);
+            if(a==7 && solid)Covered(start);
         }
     }
     public void Crown(Vector3 at,Vector3 size,Color c,int sides=9,int kind=1){
