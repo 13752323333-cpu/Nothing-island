@@ -1,5 +1,5 @@
 """Muguet | measured orthographic bust. Coordinates in plate pixels (X, depth, row).
-blender -b --factory-startup -t 10 -P muguet.py -- Build/Muguet [--final] [--edition 3] [--references front.png right.png]
+blender -b --factory-startup -t 10 -P muguet.py -- Build/Muguet [--final] [--edition 5] [--compact-fbx] [--references front.png right.png]
 """
 import shutil, subprocess
 import bpy, bmesh, numpy as np, math, sys, os, json, time
@@ -9,7 +9,7 @@ from mathutils import Vector as V, Matrix
 args=sys.argv[sys.argv.index('--')+1:]
 out=Path(args[0]).resolve();out.mkdir(exist_ok=True,parents=True)
 final='--final' in args
-edition=int(args[args.index('--edition')+1]) if '--edition' in args else 3
+edition=int(args[args.index('--edition')+1]) if '--edition' in args else 5
 if not 1<=edition<=99:raise ValueError('--edition must be between 1 and 99')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
@@ -40,17 +40,17 @@ for i,name in enumerate(['Peony  •  skin','Peridot  •  eyes','Moonmilk  • 
     tr.links.new(t.outputs[0],split.inputs[0])
     for j,prop in enumerate(['Roughness','Metallic','Emission Strength']):tr.links.new(split.outputs[j],bs.inputs[prop])
     tr.links.new(a.outputs[0],bs.inputs["Emission Color"])
-    bs.inputs['Specular IOR Level'].default_value=[.275,.25,.405,.29][i]
+    bs.inputs['Specular IOR Level'].default_value=[.275,.25,.375,.245][i]
     if i==0:
-        bs.inputs['Subsurface Weight'].default_value=.246
-        bs.inputs['Subsurface Radius'].default_value=(1.0,.46,.30)
-        bs.inputs['Subsurface Scale'].default_value=.0065
+        bs.inputs['Subsurface Weight'].default_value=.292
+        bs.inputs['Subsurface Radius'].default_value=(1.0,.45,.27)
+        bs.inputs['Subsurface Scale'].default_value=.0081
     if i==2:
         bs.inputs['Anisotropic'].default_value=.77
         axis=node(tr,'Attribute',-470,-540);axis.attribute_name='Strand direction'
         tr.links.new(axis.outputs['Vector'],bs.inputs['Tangent'])
     if i==3:
-        bs.inputs['Sheen Weight'].default_value=.13
+        bs.inputs['Sheen Weight'].default_value=.19
     mats.append(ma)
 B=[[] for _ in mats]
 class Part:
@@ -125,15 +125,15 @@ profile=[(160,5,621,637,644),(170,34,593,638,675),(190,56,572,639,693),
 def surface(x,z):
     w,d,mid,back=row(z,profile);ab=abs(x)
     y=d+(mid-d)*(1-sqrt(max(0,1-min(.9999,ab/w)**2)))**1.13
-    y+=4*G(ab-33,16)*G(z-272,14)-3.62*G(ab-33,21)*G(z-297.3,13.5)
+    y+=4*G(ab-33,16)*G(z-272,14)-3.58*G(ab-32,22.4)*G(z-297.1,14.2)
     y-=1.8*G(ab-29,19)*G(z-249,8)
     y+=1.25*G(x,10)*G(z-275,7.6)
-    y-=G(x,6.95)*(4.62*G(z-293.74,5.15)+3.04*G(z-288.6,8.55))
-    y-=1.62*G(ab-4.55,3.65)*G(z-296.7,3.12)
-    y+=.85*G(x,6)*G(z-302,2.2)-1.8*G(x,11)*G(z-315,4)
+    y-=G(x,6.95)*(4.32*G(z-293.64,5.34)+2.84*G(z-288.5,8.9))
+    y-=1.59*G(ab-4.55,3.8)*G(z-296.7,3.25)
+    y+=.52*G(x,6)*G(z-302,2.9)-1.48*G(x,11)*G(z-314,5.3)-.91*G(x,9)*G(z-307,4.4)
     return y
 def skin(x,z):
-    c=mix(lin('ffe0cd'),lin('ff9088'),G(abs(x)-37,23.5)*G(z-298.6,13.1)*.835)
+    c=mix(lin('ffe0cd'),lin('ff8e81'),G(abs(x)-37.8,22.2)*G(z-297.2,13.6)*.86)
     c=mix(c,lin('ff9986'),G(x,8.5)*G(z-295.3,5.4)*.64)
     c=mix(c,lin('c67768'),G(abs(x)-34,20)*G(z-264,10)*.75)
     c=mix(c,lin('f28c86'),G(x,15)*G(z-318,6)*.62)
@@ -212,8 +212,8 @@ for h,t in enumerate([.18,.39,.62,.82,.94,1,1.04,1.12,1.21,1.35]):
     ring=[]
     for j,idx in enumerate(rings[0]):
         q=tau*(j-4)/30-pi/2;u=cos(q);v=sin(q)
-        x=15.1*u
-        z=313.8-1.66*u*u
+        x=14.82*u
+        z=313.8-1.59*u*u
         z+=1.36*v+.88*G(u,.225) if v<0 else 10.7*v**1.68
         x0=head.v[idx].x/unit;z0=473-head.v[idx].z/unit
         xx=mix(x0,x,t);zz=mix(z0,z,t)
@@ -221,16 +221,16 @@ for h,t in enumerate([.18,.39,.62,.82,.94,1,1.04,1.12,1.21,1.35]):
         c=mix(skin(xx,zz),lin('c45655'),.62*G(t-.95,.23))
         if h>=6:
             xx=x*[.99,1.04,1.08,.89][h-6];yy=[556.9,560.7,566,569][h-6]+u*u*1.9
-            zz=z+(h-6)*.42*v;c=['9e413e','70232a','541222','420c19'][h-6]
-        jx=head.pt((xx,yy,zz),c,(.46 if t>.55 else .54,0,.095))
+            zz=z+(h-6)*.42*v;c=['e59183','c77569','b25958','9c4950'][h-6]
+        jx=head.pt((xx,yy,zz),c,(.46 if t>.55 else .54,0,.465 if h>=6 else .095))
         head.keys.setdefault('Soft smile',{})[jx]=vec((xx,yy,mix(zz,315.2-2.5*u*u+v*.65,t**1.35)))
         ring.append(jx)
     rings.append(ring)
 head.strip(rings)
 for j,k in enumerate(rings[6]):head.seams.append((k,rings[6][j-1]))
 for j in range(14):head.fs.append(tuple(rings[-1][a] for a in [j,j+1,-j-2,-j-1]))
-orb(0,'Tongue',(0,565.45,324.1),(11.4,3.1,4.9),'e8676d',16,6,(.43,0,.25))
-orb(0,'Upper incisors',(0,561,311.98),(13.67,2.85,2.7),'fff3e6',16,6,(.39,0,.24))
+orb(0,'Tongue',(0,565.45,324.1),(11.4,3.1,4.9),'f48f86',16,6,(.44,0,.38))
+orb(0,'Upper incisors',(0,561,311.6),(12.78,2.8,2.33),'ffe2cd',16,6,(.47,0,.12))
 def flowing(controls,t):
     # A uniform cubic spline rounds sharp turns while clamping the root and tip.
     f=max(0,min(1,t))*(len(controls)-1)
@@ -298,23 +298,23 @@ for s in [-1,1]:
             # Keep the pupil slightly taller than wide.
             v*=1+.058*G(r-.385,.145)
             x=iris_x*s+iris_rx*u;z=iris_z+iris_rz*v
-            c=mix(lin('061714'),lin('3b6042'),(v+.34)*2.0)
+            c=mix(lin('04140f'),lin('3b6042'),(v+.34)*2.0)
             c=mix(c,lin('92b451'),(v-.08)*1.9)
             c=mix(c,lin('f1db80'),(v-.48)*2.9)
             if .45<r<.92:
                 c*=1+.265*sin(11*a+.6*r)+.135*sin(23*a+2*r)
                 c+=lin('f2d67b')*(.24*G(r-.7,.12)*G(v-.57,.25))
             if r>.91:c=mix(c,lin('222f1a'),.74 if r<.95 else .96)
-            if r<.45:c=mix(lin('070a0f'),lin('231921'),max(0,v)**1.61)
+            if r<.45:c=mix(lin('05090c'),lin('241f1a'),max(0,v)**1.61)
             ring.append(q.pt((x,cornea(x,z),z),c,(.183,0,.13+.16*max(0,v))))
         rings.append(ring)
     q.strip(rings)
     # Two rounded glints share the old 96-quad budget per eye.
-    for dx,dz,r,steps,rows in [(-4.93,-4.58,3.03,12,6),(5.74,4.36,.74,6,4)]:
+    for dx,dz,r,steps,rows in [(-4.93,-4.51,2.65,12,6),(5.84,4.7,.93,6,4)]:
         x=s*iris_x+dx;z=iris_z+dz
         def glint(nx,ny,nz):
-            return mix(lin('d3e3d5'),lin('fffef7'),min(1,-2.2*ny))
-        light=orb(1,'Corneal light',(x,0,z),(r,.61,r*1.04),glint,steps,rows,(.19,0,.93))
+            return mix(lin('9fb5a7'),lin('fffdf3'),min(1,-1.6*ny))
+        light=orb(1,'Corneal light',(x,0,z),(r,.61,r*1.04),glint,steps,rows,(.19,0,.72))
         for point in light.v:
             point.y+=unit*cornea(point.x/unit,473-point.z/unit)
     for h in [0,1,2]:
@@ -335,18 +335,21 @@ for s in [-1,1]:
     wire(0,'Nostril',[(s*x,surface(x,z)-.39,z) for x,z in [(2.7,298.24),(4.1,298.16),(5.5,297.85)]],.28,'d28775',4,4)
     # Rolled helix, warm concha, antihelix
     ear=Part(0,'Bell ear');rings=[]
-    contours=[(61,269),(69,266),(77,264),(91,263),(105,263),(116,263),(111,269),(99,279),(87,289),(73,297),(62,302),(58,291)]
-    for h,(r,offset,col) in enumerate([(0.01,6,'f2b399'),(.57,4,'f5bea4'),(.94,2,'f8b699'),(1,0,'ffcfb2'),(.97,-3,'ffddc6'),(.86,-5,'ffe0ca'),(.75,-4,'f8b092'),(.68,-1,'c87766'),(.42,.6,'dd8976'),(.008,1,'9d544a')]):
+    def ear_depth(x,z):
+        return 616+1.39*(x-60)+4.5*G(x-81,16)-1.7*G(z-288,7)
+    contours=[(59,270),(67,267),(76,265),(89,263),(104,260),(115,259),
+              (110,265),(99,276),(86,286),(75,295),(63,301),(58,290)]
+    for h,(r,offset,col) in enumerate([(0.01,6,'f2b399'),(.57,4,'f5bea4'),(.94,2,'f8b699'),(1,0,'ffcfb2'),(.97,-3,'ffddc6'),(.86,-5,'ffe0ca'),(.75,-4,'f8b092'),(.68,-.75,'cb7664'),(.42,1.5,'e89483'),(.008,2.5,'aa594e')]):
         ring=[]
         for j in range(20):
             t=j*len(contours)/20;i=int(t)
             x,z=np.asarray(contours[i])*(1-t+i)+np.asarray(contours[(i+1)%len(contours)])*(t-i)
             x=79+r*(x-79);z=278+r*(z-278)
-            ring.append(ear.pt((s*x,621+1.18*(x-61)+offset,z),mix(lin(col),lin('ffaba2'),max(0,x-95)/30)))
+            ring.append(ear.pt((s*x,ear_depth(x,z)+offset,z),mix(lin(col),lin('ff9c88'),.8*max(0,x-86)/28),(.533,0,.066+.15*G(x-108,16))))
         rings.append(ring)
     ear.strip(rings,rev=s>0)
     for i,v in enumerate(rings[3]):ear.seams.append((v,rings[3][i-1]))
-    stroke(0,'Antihelix',[(s*x,621+1.18*(x-61)-1.9,z,r,r) for x,z,r in [(63,293,.8),(72,287,2.5),(78,278,1.86),(94,270,.2)]],'ffb9a0',6,8)
+    stroke(0,'Antihelix',[(s*x,ear_depth(x,z)-1.84,z,r,r) for x,z,r in [(62,293,.78),(72,286,2.18),(79,276,1.83),(96,267,.15)]],'ffb9a0',6,8)
 
 # The jaw, inner lip loops and both expression targets share a single lift.
 # Compress progressively below the nose without shrinking the skull.
@@ -382,8 +385,9 @@ def guide(controls,name):
         p.co=vec((x,y,z));p.radius=r;p.handle_left_type=p.handle_right_type='AUTO'
     o=bpy.data.objects.new('Guide • '+name,d);paths.objects.link(o)
 def satin(t,a,p):
-    c=mix(lin('786f7f'),lin('fcf9f2'),.57+.157*sin(a)+.101*cos(5*a+.43*t)+.056*cos(8*a+t))
-    c=mix(c,lin('a7d9bd'),.5*max(0,(p.z-397)/78))
+    c=mix(lin('625d6b'),lin('e4e2e6'),.49+.143*sin(a)+.105*cos(5*a+.43*t)+.065*cos(8*a+t))
+    c=mix(c,lin('727589'),.17*G(p.z-160,47)+.3*G(p.z-340,54))
+    c=mix(c,lin('89ae9e'),.65*max(0,(p.z-397)/95))
     return c*(1-.23*G(t,.15)+.06*G(t-.46,.19))
 def lock(points,s=1,n=10,l=19,label="Moon silk",axis=(0,-1,0)):
     braid=label=='Three strand plait'
@@ -413,12 +417,14 @@ for i in range(14):
         stop=1.53+1.18*(1-cos(a))*.5
         t=.005+stop*i/13
         p=dome(a,t)-(1.7-5.25*G(t,.32))*skin_normal(a,t)
-        ring.append(cap.pt(p,lin('c5bdbb')*(.88+.066*cos(13*a))))
+        p.y-=6.7*max(0,cos(a))**5*G(t-.84,.35)
+        ring.append(cap.pt(p,lin('afb2ba')*(.88+.066*cos(13*a))))
     capgrid.append(ring)
 cap.strip(capgrid,True,True)
 def sweep(s,j,start,end,extent,width,rise,slip):
     part=Part(2,'Combed mantle');part.steps=8;grid=[];ctrl=[]
     steps=18
+    if j>=3:extent+=.16*sin(s*1.2+2.84*j)
     for i in range(steps+1):
         t=i/steps
         h=(.041+.013*j)*(1-t)+t*extent
@@ -428,43 +434,79 @@ def sweep(s,j,start,end,extent,width,rise,slip):
         fall=1-t**(3.5+j%3)
         spread=radians(width)*(.87+.22*sin(pi*t))*fall**.93+.0012
         lift=rise*(.47+.58*sin(pi*t))*(1-.54*t**5)+1.45*sin(4*t+j*.72)
+        # Carry the crown over the nape. Interleave its taper with the longer waves.
+        def mantle(az,depth):
+            p=dome(az,h)+skin_normal(az,h)*depth
+            k=max(0,min(1,(p.z-229)/73))
+            if k and j>=3:
+                angle=s*pi-az+.139*sin(p.z*.041+1.98*j)*k
+                angle-=s*.21*G(p.z-278,41)*max(0,5-j)*.5
+                target=cascade(angle,p.z,depth+7.8+3*sin(4*j+s)+3.2*cos(p.z*.054)+(4.9 if j>=4 else 0))
+                p=p.lerp(target,k*k*(3-2*k))
+                if j==3:p.y+=13*G(p.z-271,40)
+            return p
         row=[]
         for b in range(8):
             angle=tau*b/8-pi/2
             u,v=crescent(angle)
             az=phi+spread*u
-            radial=skin_normal(az,h)
             width_here=spread*max(.1,sin(min(h,pi/2)))*80
-            p=dome(az,h)+radial*(lift+max(.03,width_here*.59)*v)
+            p=mantle(az,lift+max(.03,width_here*.59)*v)
             if i==steps:p+=V((s*u*.06,0,.02*u))
             row.append(part.pt(p,satin(t,angle,p)*(.97+.057*sin(j)),(.32+.033*cos(4*angle+j),0,.04)))
         if i%3==0:
-            p=dome(phi,h)+skin_normal(phi,h)*lift
+            p=mantle(phi,lift)
             ctrl.append((*p,max(.03,width_here),.22*width_here))
         grid.append(row)
     part.strip(grid,True,True);guide(ctrl,'Combed mantle')
+# The entire back follows one swept surface. Sections through the shoulder
+# change depth and curvature together so the visible ends form a soft wave.
+def cascade(a,z,loft=0):
+    w=66+37*G(z-400,61)+19*G(z-490,36)
+    base=646+37*G(z-400,52)+27*G(z-481,29)
+    back=707+33*G(z-394,46)+13*G(z-478,30)
+    bend=sin(a*2.7+z*.038)*4.8
+    return V(((w+loft)*sin(a)+bend,base+(back-base+loft)*cos(a),z))
 for s in [-1,1]:
     for j,params in enumerate([
         (29,79,1.86,17,3,-6),(43,96,1.94,21,6.4,-8),
-        (64,105,2.44,16,1.82,-6),(86,131,2.68,24,5.61,-9),
-        (115,145,2.87,20,2.25,-19),(140,156,2.96,23,6.2,-8),
-        (166,182+4*s,2.92+.17*s,22,5.3+2.5*s,-4)]):sweep(s,j,*params)
+        (64,105,2.44,16,1.82,-6),(86,131,3.06,24,5.61,-9),
+        (115,145,3.68,20,2.25,-19),(140,156,3.27,23,6.2,-8),
+        (166,182+4*s,3.58,22,5.3+2.5*s,-4)]):sweep(s,j,*params)
+lining=Part(2,'Under hair');lining.steps=15
+rows=[]
+for i in range(13):
+    t=i/12;line=[]
+    for j in range(15):
+        a=(j-7)*.218
+        z=258+t*(181+11*cos(5*a+.6)-21*abs(a)**2)
+        p=cascade(a,z,-8.5)
+        line.append(lining.pt(p,mix(lin('8b91a3'),lin('c4c8cf'),.51+.20*cos(9*a+t))))
+    rows.append(line)
+lining.strip(rows,False,True)
+for s in [-1,1]:
     for j in range(5):
-        t=j/4;wave=sin(j*4.7+s*1.41)
-        # Keep the layers continuous across the nape, then fan out over the cape.
-        x=8+48*t+2*s
-        def rear(x,z,width,depth):
-            y=723+8*wave-44*t+9*t*t+(.105+.062*t)*(z-339)-.00057*(z-430)**2
-            return (x,y,z,width,depth)
-        lock([(x*.84,698-36*t,227+20*t,7,4),
-              (x,701-37*t,273,16+3*wave,10),
-              (x+4,706-40*t,315+5*wave,18-3*wave,13),
-              rear(8+73*t+6*wave,361+13*wave,19+5*wave,16),
-              rear(14+88*t+8*wave,410+13*wave,19-5*wave,14),
-              rear(6+91*t+9*wave,447+10*wave,13+3*wave,9),
-              rear(4+75*t-9*wave,480+15*wave,6,5),
-              rear(12+55*t-12*wave,497+14*wave,.06,.05)],s,8,14,'Long wave',(.74*s*t,1,0))
-    lock([(52,609,237,4,4),(62,599,274,6,5),(62,600,309,5,4),(66,592,344,4,4),(68,579,375,2,2),(58,573,402,.02,.02)],s,6,16,'Ear wisp')
+        a=.091+.322*j
+        wave=sin(j*4.7+s*1.41)
+        knots=[]
+        # Different lengths, widths and offsets let an inner layer show through.
+        lead=(7,-2,11,-6,8)[j];curl=(.7,-1.1,1.2,-.86,.93)[j]
+        for i,(z,r) in enumerate([(210,5),(250,15),(300,18),(345,21),(381,23),
+                                   (417,23),(452,18),(476,10),(497,.03)]):
+            t=i/8
+            z+=(wave*14+(6,-38,4,-23,-12)[j])*t*t+5*sin(2*j+4*t)
+            angle=s*(a+.11*sin(6*t+.58*j+s*.3)+.117*sin(10*t+j*.63)*t)
+            loft=lead+4.7*sin(6*t+j*.67)-4*G(z-269,36)
+            p=cascade(angle,z,loft)
+            p.y-=17*G(z-225,45)
+            p.y+=curl*(10*G(z-365,33)-6*G(z-434,39))
+            p.x+=s*curl*(7*G(z-363,33)-9*G(z-443,28))
+            p.y-=7*t**8
+            p.x-=s*(9+5*curl)*t**9
+            breadth=r*(1+.10*sin(3*j+5*t)+.09*wave)*(.96,.96,1.07,.88,.95)[j]
+            knots.append((*p,breadth,max(.025,breadth*.78)))
+        lock(knots,1,8,14,'Long wave',(s*sin(a),cos(a),.05))
+    lock([(52,609,237,4,4),(61,605,273,6,5),(60,613,306,4,3),(63,598,337,4,4),(67,577,369,2,2),(59,571,398,.02,.02)],s,6,16,'Ear wisp')
     lock([(28,562,173,12,11),(50,565,209,15,12),(65,584,252,10,9),(62,583,293,8,7),(54,585,318,6,4),(40,585,338,.06,.07)],s,8,18,'Temple',(.49*s,-1,0))
     lock([(55,565,213,4,4),(59,568,253,7,6),(58,573,285,5,4),(48,574,302,.1,.1)],s,6,12,'Cheek')
     # The fine strands follow the shoulder instead of branching out at the ears.
@@ -485,9 +527,9 @@ for j in range(3):
     controls=[]
     for i in range(31):
         t=i/30;a=t*tau*2.52+j*tau/3
-        x=58-4*(1-t)+5*sin(pi*t)+7.7*cos(a)*(1.35-.55*t)
-        y=644-101*t+4.5*sin(2*a)*(1.3-.45*t)
-        controls.append((x,y,292+127*t,8.2-3*t,7-2*t))
+        x=58-4*(1-t)+5*sin(pi*t)+8.12*cos(a)*(1.35-.55*t)
+        y=644-101*t-3.8*sin(pi*t)**2+4.9*sin(2*a)*(1.3-.45*t)
+        controls.append((x,y,292+127*t,8.83-3.23*t,7.5-2.4*t))
     lock(controls,n=7,l=39,label='Three strand plait')
 lock([(58,543,416,4,3),(61,533,429,9,7),(58,532,448,10,7),(67,535,464,5,4),(77,543,470,.01,.1)])
 lock([(59,545,419,4,3),(53,535,437,5,3),(56,531,454,4,3),(64,539,467,.01,.01)],n=6,l=13)
@@ -495,24 +537,26 @@ lock([(59,545,419,4,3),(53,535,437,5,3),(56,531,454,4,3),(64,539,467,.01,.01)],n
 for s in (1,-1):
     lock([(3,598,156,5,5),(36,570,175,17,14),(60,568,209,17,13),(74,580,233,12,10),(81,623,258,.2,.1)],s,9,16,'Over ear',(s,-.72,0))
     lock([(3,607,156,4,3),(48,589,175,10,8),(68,588,212,9,6),(75,604,239,7,6),(79,632,260,5,3),(70,671,263,.01,.02)],s,7,16,'Feathering',(s,-.4,0))
-    lock([(55,669,254,5,4),(62,659,301,14,12),(71,658,338,12,10),(99,665,373,15,12),(116,684,412,8,6),(114,692,437,.08,.1)],s,8,17,'Nape curl',(.94*s,.55,0))
-    lock([(55,665,269,3,3),(62,658,320,8,7),(78,668,352,8,7),(93,669,380,6,5),(97,684,403,.06,.06)],s,7,13,'Nape curl',(s,.3,0))
+    lock([(54,664,250,6,5),(70,653,301,15,12),(78,643,324,13,10),
+          (85,655,349,18,15),(104,675,374,16,13),(113,682,405,13,9),
+          (104,709,428,8,5),(89,716,455,4,3),(76,719,466,.08,.1)],s,8,17,'Nape curl',(s,.16,0))
+    lock([(55,651,269,4,3),(69,645,303,10,7),(75,632,327,10,7),
+          (79,647,345,8,7),(98,677,358,5,5),(108,685,389,.06,.06)],s,7,13,'Nape curl',(s,.37,0))
     for j in range(2):
         lock([(s*(j+2),600,157,1,1),(s*(24+8*j),552+8*j,180,1,1),(s*(38+9*j),547+11*j,215,1.25,1),(s*(44+10*j),557+9*j,247,.05,.08)],1,5,11,'Filament')
 
 for s in [-1,1]:
     lock([(48,586,213,6,3),(69,601,250,11,7),(68,602,273,9,6),(66,602,300,8,5),(54,596,322,.04,.04)],s,7,17,'Side locks',(s,-.04,0))
-    lock([(11,694,260,9,7),(12,693,315,21,15),(14,709,364,28,18),(15,716,406,28,18),(12,728,460,23,16),(20,725,501,.1,.2)],s,6,14,'Under hair',(.4*s,1,0))
 
 # Ease each rear ribbon away from the raised embroidery and hem. Keep the
 # underside on the outside of the cape even where the wide section curls in.
 for part in B[2]:
-    if part.name not in ('Long wave','Under hair','Nape curl'):continue
+    if part.name not in ('Long wave','Under hair','Nape curl','Combed mantle'):continue
     for point in part.v:
         x=abs(point.x)/unit;z=473-point.z/unit
         u=min(1,max(0,(z-360)/104))
         radius=87+57*u
-        y=637+(64+31*u)*sqrt(max(.08,1-(x/radius)**2))
+        y=637+(64+31*u)*sqrt(max(.08,1-(x/radius)**2))-14*max(0,min(1,(z-476)/18))
         d=(y-632)*unit-point.y
         blend=min(1,max(0,(z-330)/46))
         # Soft minimum distance retains the folds on the inside of each crescent.
@@ -585,7 +629,7 @@ for s in (1,-1):
         r=[]
         for j in range(41):
             p=drape(j/40,(i/9)**1.31);p.x*=s
-            r.append(q.pt(p,lin('74884e')*(.93+.088*sin(j/40*32+i*.15)+.033*cos(i)),(.48+.058*sin(.91*j+.42*i),.018,.033)))
+            r.append(q.pt(p,lin('74884e')*(.93+.088*sin(j/40*32+i*.15)+.033*cos(i)),(.822+.056*sin(.91*j+.42*i),0,.023)))
         grid.append(r)
     q.strip(grid,False,rev=s>0)
     def hand(t,u,r=1.4):
@@ -624,11 +668,11 @@ def track(o,p):
 def light(name,p,r,energy,color):
     data=bpy.data.lights.new(name,'AREA');data.shape='DISK';data.size=r*unit;data.energy=energy;data.color=color
     o=obj(name,data);o.location=vec(p);track(o,(0,626,274))
-light("Pearl key",(-273,275,-90),340,6.2,(1,.88,.79))
-light("Skylight",(326,330,261),380,3.5,(.76,.86,1))
-light("Frost edge",(145,888,34),216,12,(.84,.92,1))
-light("Under chin",(-132,308,505),380,1.4,(1,.78,.65))
-light("Silk strip",(-80,395,18),415,1.5,(1,.975,.921))
+light("Pearl key",(-355,323,-124),298,8.8,(1,.865,.744))
+light("Skylight",(326,330,261),412,2.46,(.76,.86,1))
+light("Frost edge",(152,891,28),164,13.75,(.78,.89,1))
+light("Under chin",(-132,308,505),380,.98,(1,.78,.65))
+light("Silk strip",(-80,395,18),415,1.03,(1,.975,.921))
 strip=bpy.data.lights["Silk strip"]
 strip.shape='RECTANGLE';strip.size_y=38*unit
 scene.world=bpy.data.worlds.new("Grey atelier")
@@ -746,7 +790,7 @@ def high_mesh(o,k):
             fibre=np.empty_like(xyz)
             me.attributes['Fibre'].data.foreach_get("vector",fibre.ravel())
             f=np.arctan2(fibre[:,1],fibre[:,0])
-            bump=.057*np.sin(f*8+fibre[:,2]*7)+.033*np.cos(f*17)
+            bump=.066*np.sin(f*8+fibre[:,2]*7)+.043*np.cos(f*17)+.021*np.sin(f*13+fibre[:,2]*5.8)
         elif k==3:bump=.041*np.sin(X*4.1+Y*.8)*np.cos(Z*4.2+Y*.6)
         else:bump=.008*np.sin(X*7+Y)*np.cos(Z*6)
         xyz+=nor*(unit*bump[:,None])
@@ -797,6 +841,40 @@ bpy.ops.wm.save_as_mainfile(filepath=str(out/'Atelier.blend'),compress=True)
 # Bake directly in Blender, with the high surfaces and their matching UVs.
 def inp(tree,name,rgb,x,y):
     n=node(tree,'TexImage',x,y);n.label=name;n.image=rgb;return n
+def detail_normal(tr,k,base=None):
+    # Feed the same fine relief to the high-poly normal bake and the close-up shader.
+    if k==2:
+        flow=node(tr,'Attribute',-1500,-1700);flow.attribute_name='Fibre'
+        grain=node(tr,'TexNoise',-1210,-1700)
+        grain.inputs['Scale'].default_value=19.5
+        grain.inputs['Detail'].default_value=2.4
+        grain.inputs['Roughness'].default_value=.58
+        tr.links.new(flow.outputs['Vector'],grain.inputs[0])
+        amount=grain.outputs['Fac']
+    else:
+        coords=node(tr,'TexCoord',-1140,-1150)
+        weave=node(tr,'Math',-520,-1100);weave.operation='MULTIPLY'
+        for i,axis in enumerate(['X','Z']):
+            yarn=node(tr,'TexWave',-830,-1070-360*i)
+            yarn.bands_direction=axis;yarn.inputs['Scale'].default_value=238+29*i
+            yarn.inputs['Distortion'].default_value=.85
+            tr.links.new(coords.outputs['Object'],yarn.inputs[0]);tr.links.new(yarn.outputs[0],weave.inputs[i])
+        # The polished clasp and leaf trims share the cloth material.
+        finish=node(tr,'Attribute',-840,-1810);finish.attribute_name='Finish'
+        channels=node(tr,'SeparateColor',-675,-1890)
+        tr.links.new(finish.outputs['Color'],channels.inputs[0])
+        mask=node(tr,'Math',-465,-1770);mask.operation='GREATER_THAN';mask.inputs[1].default_value=.7
+        tr.links.new(channels.outputs[0],mask.inputs[0])
+        weight=node(tr,'Math',-344,-1420);weight.operation='MULTIPLY'
+        tr.links.new(weave.outputs[0],weight.inputs[0]);tr.links.new(mask.outputs[0],weight.inputs[1])
+        amount=weight.outputs[0]
+    relief=node(tr,'Bump',-100,-1330)
+    relief.label='Combed filaments' if k==2 else 'Woven linen'
+    relief.inputs['Strength'].default_value=(.24 if k==2 else .215) if base else .42
+    relief.inputs['Distance'].default_value=.00039 if k==2 else .00024
+    tr.links.new(amount,relief.inputs['Height'])
+    if base:tr.links.new(base,relief.inputs['Normal'])
+    return relief.outputs[0]
 def bake():
     clay.hide_viewport=False;clay.hide_render=False
     maps=out/'Maps';maps.mkdir(exist_ok=True)
@@ -843,11 +921,11 @@ def bake():
         tr.links.new(co.outputs['Object'],noise.inputs[0])
         if k==2:
             fibre=node(tr,'Attribute');fibre.attribute_name='Fibre'
-            tr.links.new(fibre.outputs['Vector'],noise.inputs[0]);noise.inputs['Scale'].default_value=13
+            tr.links.new(fibre.outputs['Vector'],noise.inputs[0]);noise.inputs['Scale'].default_value=15
             contrast=node(tr,'MapRange');contrast.inputs['From Min'].default_value=.25;contrast.inputs['From Max'].default_value=.75
             tr.links.new(noise.outputs[0],contrast.inputs[0])
         woven=node(tr,'MixRGB');woven.blend_type='OVERLAY'
-        woven.inputs[0].default_value=[.026,.04,.423,.24][k]
+        woven.inputs[0].default_value=[.026,.04,.49,.295][k]
         tr.links.new(tint.outputs[0],woven.inputs[1]);tr.links.new(contrast.outputs[0] if k==2 else noise.outputs[0],woven.inputs[2])
         color=paint('Color',woven.outputs[0])
         if k==2:
@@ -861,6 +939,10 @@ def bake():
         curve=paint('Curvature',edge.outputs[0])
         ao=node(tr,'AmbientOcclusion');ao.samples=24 if final else 3;ao.inputs['Distance'].default_value=.026
         occ=paint('AO',ao.outputs['AO'])
+        if k in (2,3):
+            bs_high=tr.nodes.get('Principled BSDF')
+            tr.links.new(detail_normal(tr,k),bs_high.inputs['Normal'])
+            tr.links.new(bs_high.outputs[0],tr.nodes.get('Material Output').inputs[0])
         normal=paint('Normal',normal=True)
         h.data.materials[0]=orig;bpy.data.materials.remove(ma)
         tr=orig.node_tree;bs=tr.nodes.get('Principled BSDF')
@@ -871,7 +953,7 @@ def bake():
         aoin=inp(tr,'Occlusion',occ,-1050,230);inp(tr,'Curvature',curve,-1050,-810)
         controls=inp(tr,'Roughness / metal / glow',controls,-1050,-115)
         nor=inp(tr,'Tangent normals',normal,-1050,-460)
-        bump=node(tr,'NormalMap',-300,-535);bump.inputs['Strength'].default_value=[.125,.05,.134,.15][k]
+        bump=node(tr,'NormalMap',-300,-535);bump.inputs['Strength'].default_value=[.125,.05,.178,.21][k]
         tr.links.new(nor.outputs[0],bump.inputs[1]);tr.links.new(bump.outputs[0],bs.inputs['Normal'])
         split=node(tr,'SeparateColor',-640,-80);tr.links.new(controls.outputs[0],split.inputs[0])
         for channel,prop in enumerate(['Roughness','Metallic','Emission Strength']):tr.links.new(split.outputs[channel],bs.inputs[prop])
@@ -884,7 +966,7 @@ def bake():
             axis=node(tr,'Attribute',-1210,-1010);axis.attribute_name='Strand direction'
             axis.label='Comb direction'
             tr.links.new(axis.outputs['Vector'],bs.inputs['Tangent'])
-            bs.inputs['Anisotropic'].default_value=.785
+            bs.inputs['Anisotropic'].default_value=.86
             bs.inputs['Anisotropic Rotation'].default_value=.25
             # Soft studio reflection along the fibre tangent. Falls off as the head turns.
             view=node(tr,'NewGeometry',-1810,-870)
@@ -902,27 +984,17 @@ def bake():
             angle=node(tr,'Math',-795,-850);angle.operation='ABSOLUTE'
             tr.links.new(dot.outputs['Value'],angle.inputs[0])
             band=node(tr,'MapRange',-586,-915);band.interpolation_type='SMOOTHERSTEP'
-            band.inputs['From Max'].default_value=.208
-            band.inputs['To Min'].default_value=.72;band.inputs['To Max'].default_value=.035
+            band.inputs['From Max'].default_value=.185
+            band.inputs['To Min'].default_value=.57;band.inputs['To Max'].default_value=.035
             tr.links.new(angle.outputs[0],band.inputs[0])
             sheen=node(tr,'MixRGB',-272,474);sheen.blend_type='ADD';sheen.label='Silk reflection'
             tr.links.new(band.outputs[0],sheen.inputs[0])
             tr.links.new(mult.outputs[0],sheen.inputs[1])
             tr.links.new(mult.outputs[0],sheen.inputs[2])
             tr.links.new(sheen.outputs[0],bs.inputs['Base Color'])
+        if k in (2,3):
+            tr.links.new(detail_normal(tr,k,bump.outputs[0]),bs.inputs['Normal'])
         if k==3:
-            coords=node(tr,'TexCoord',-1140,-1150)
-            weave=node(tr,'Math',-520,-1100);weave.operation='MULTIPLY'
-            for i,axis in enumerate(['X','Z']):
-                yarn=node(tr,'TexWave',-830,-1070-360*i)
-                yarn.bands_direction=axis;yarn.inputs['Scale'].default_value=330
-                yarn.inputs['Distortion'].default_value=1.1
-                tr.links.new(coords.outputs['Object'],yarn.inputs[0]);tr.links.new(yarn.outputs[0],weave.inputs[i])
-            grain=node(tr,'Bump',-165,-975);grain.label='Linen cross weave'
-            grain.inputs['Strength'].default_value=.23;grain.inputs['Distance'].default_value=.00021
-            tr.links.new(weave.outputs[0],grain.inputs['Height'])
-            tr.links.new(bump.outputs[0],grain.inputs['Normal'])
-            tr.links.new(grain.outputs[0],bs.inputs['Normal'])
             isgem=node(tr,'Math',-400,-322);isgem.operation='GREATER_THAN';isgem.inputs[1].default_value=.28
             tr.links.new(split.outputs[2],isgem.inputs[0])
             amount=node(tr,'Math',-170,-345);amount.operation='MULTIPLY';amount.inputs[1].default_value=.46
@@ -968,7 +1040,7 @@ def setup():
         tr=ma.node_tree;tr.nodes.active=next(n for n in tr.nodes if n.label=='Albedo')
     scene.camera=cameras[0];scene.render.resolution_x=1310;scene.render.resolution_y=1800;scene.cycles.samples=48
     scene.render.filepath='//Front.png'
-    scene['Asset']=f'Muguet | Peridot • portrait {edition:02d}'
+    scene['Asset']=f'Muguet | Willow • portrait {edition:02d}'
     scene['Low triangles']=sum(len(f.vertices)-2 for o in low for f in o.data.polygons)
     scene['Sculpt triangles']=sum(len(f.vertices)-2 for o in high for f in o.data.polygons)
     assert scene['Low triangles']==38420 and all(len(f.vertices)==4 for o in low for f in o.data.polygons)
@@ -980,7 +1052,38 @@ def setup():
         if im.packed_file:im.filepath='//Maps/'+im.name+'.png'
     select(*low)
     bpy.ops.wm.save_as_mainfile(filepath=str(out/'Muguet.blend'),compress=True)
+def compress_embedded_png(im):
+    """Recompress the PNG stream for the FBX without decoding or resampling pixels."""
+    import zlib
+    raw=im.packed_file.data
+    if not raw.startswith(b'\x89PNG\r\n\x1a\n'):return
+    chunks=[];pos=8
+    while pos<len(raw):
+        size=int.from_bytes(raw[pos:pos+4],'big')
+        end=pos+12+size
+        if raw[pos+4:pos+8]==b'IDAT':
+            if not chunks:first=pos
+            chunks.append(raw[pos+8:end-4])
+            last=end
+        pos=end
+    if not chunks:return
+    pixels=zlib.decompress(b''.join(chunks))
+    encoded=zlib.compress(pixels,7)
+    block=b'IDAT'+encoded
+    data=raw[:first]+len(encoded).to_bytes(4,'big')+block+zlib.crc32(block).to_bytes(4,'big')+raw[last:]
+    if len(data)<len(raw):
+        assert zlib.decompress(encoded)==pixels
+        im.pack(data=data,data_len=len(data))
+
 def export():
+    if '--compact-fbx' in args:
+        # Use a lighter embedded normal pair for the repository asset. This is
+        # the disposable scene reloaded for export. The saved maps stay full size.
+        for name in ('Silk_Normal','Mantle_Normal'):
+            im=bpy.data.images[name]
+            if im.size[0]>1536:
+                im.scale(1536,1536)
+                im.pack()
     # The legacy FBX bridge follows direct sockets. Expose albedo and normal
     # directly and supply separate high-precision PBR channels next to the FBX.
     for ma in mats:
@@ -990,6 +1093,8 @@ def export():
         # FBX understands normal maps but cannot follow the overlaid weave bump.
         norm=next(n for n in tr.nodes if n.type=='NORMAL_MAP')
         tr.links.new(norm.outputs[0],bs.inputs['Normal'])
+        for tex_node in (tex,next(n for n in tr.nodes if n.label=='Tangent normals')):
+            compress_embedded_png(tex_node.image)
     select(*low)
     bpy.ops.export_scene.fbx(filepath=str(out/'Muguet.fbx'),use_selection=True,object_types={'MESH'},
         axis_forward='-Z',axis_up='Y',apply_unit_scale=True,global_scale=1,apply_scale_options='FBX_SCALE_UNITS',
