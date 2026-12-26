@@ -2,6 +2,8 @@
 #define KONGLING_LOAM
 #include "Contact.cginc"
 sampler2D _Loam;
+sampler2D _WaysideSoil;
+float4 _WaysideWindow;
 
 // Two independently filtered scales. Rotate the second normal back to the
 // ground frame to keep the glint on the sunward side of a chip. All data is
@@ -14,9 +16,14 @@ float3 SoilFinish(float3 c,float3 p,float3 n,float3 light,float shadow,
     float4 grain=tex2D(_Loam,float2(.8*uv.x+.6*uv.y,.8*uv.y-.6*uv.x)*3.13+.27);
     float2 detail=grain.rg*2-1;
     float2 slope=soil.rg*2-1+float2(.8*detail.x-.6*detail.y,.8*detail.y+.6*detail.x)*.59;
-    float wet=smoothstep(.003,.21,bed.x);
+    float2 field=p.xz*_WaysideWindow.z+_WaysideWindow.xy;
+    float4 verge=tex2D(_WaysideSoil,field)*_WaysideWindow.w*(1.-smoothstep(64.,81.,p.y));
+    float wet=max(smoothstep(.003,.21,bed.x),verge.a*(.77+.29*grain.b));
     float chips=saturate(.93*soil.a+.43*grain.a);
-    float trail=smoothstep(.16,.88,bed.y+(soil.b-.5)*.66+(.5-grain.b)*.25);
+    float path=max(bed.y,verge.g);
+    float trail=smoothstep(.16,.88,path+(soil.b-.5)*.66+(.5-grain.b)*.25);
+    float moss=saturate(verge.b*(1.-path)*(.34+.57*soil.b+.21*grain.b));
+    c*=lerp(1.,float3(.91,1.139,.867),moss);
     float exposed=saturate(1-smoothstep(.58,.92,n.y)+chips*(.61+.3*trail));
     float3 dirt=min(.58,c*float3(.73,.48,.32)+min(1,.24+1.47*c.g)*mineral);
     c=lerp(c,dirt,trail*.82);
@@ -34,6 +41,7 @@ float3 SoilFinish(float3 c,float3 p,float3 n,float3 light,float shadow,
     c*=1-.21*wet;
     c+=amount*(float3(.98,.88,.7)*gloss*shadow*(.016+.047*chips+.22*wet)+
         wet*fresnel*float3(.065,.125,.144));
-    return c*ShadeAtFeet(p);
+    float groundShade=1.-verge.r*(.334+.115*(1.-soil.b));
+    return c*groundShade*ShadeAtFeet(p);
 }
 #endif

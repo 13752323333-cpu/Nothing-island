@@ -1,0 +1,175 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using static UnityEngine.Mathf;
+using static UnityEngine.Vector3;
+
+// Full regression in a fresh batch scene. No keyboard simulation and no
+// changes to game saves. Check distances separately from physical routes.
+public static class WildChecks {
+    static void Need(bool ok,string reason){
+        if(!ok)throw new InvalidOperationException("Wilderness: "+reason);
+    }
+    public static void Run(){
+        Need(Application.isBatchMode,"run in batch mode");
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+        var world=new Meadow();
+        using var cove=new HiddenCove(world.pools,world.canopy);
+        var motor=new SpiritMotor(new GameObject("Survey").transform,world.pools);
+        Physics.SyncTransforms();
+        Coverage(world.wild);
+        Tower(world,motor);
+        Routes(world,motor);
+        Visits(world,motor);
+    }
+    static void Coverage(WildPlaces land){
+        int sites=0,tufts=0;
+        var all=new List<float>();
+        var before=new List<float>();
+        var types=new int[(int)WildAtlas.Feature.Count];
+        foreach(var region in land.atlas.regions){
+            var area=land.areas[region.id];
+            Need(area.Length>=28 && area[0].Large,"missing refuge "+region.id);
+            int unique=0;
+            foreach(var scene in area){
+                var s=scene.stop;
+                types[(int)s.feature]++;
+                Need(scene.solid.enabled && scene.solid.sharedMesh.GetIndexCount(0)>0,"empty hull "+scene.Name);
+                Need(region.Edge(s.point)>2 && !region.Wet(s.point),"on water "+scene.Name);
+                if(s.feature!=WildAtlas.Feature.Refuge)
+                    unique|=1<<(int)s.feature;
+            }
+            int kinds=0;
+            while(unique!=0){unique&=unique-1;kinds++;}
+            Need(kinds>=3,"insufficient variety "+region.id);
+            sites+=area.Length;tufts+=region.count;
+            int extent=CeilToInt(region.radius*1.42f/3);
+            for(int j=-extent;j<=extent;j++)for(int k=-extent;k<=extent;k++){
+                var q=region.origin+new Vector3(j*3,0,k*3);
+                float edge=region.Edge(q);
+                if(edge<1.45f || edge>(q-region.origin).magnitude || region.Wet(q))continue;
+                before.Add(region.Nearest(q,false));all.Add(region.Nearest(q));
+            }
+        }
+        foreach(int n in types)Need(n>0,"absent habitat");
+        before.Sort();all.Sort();
+        int n95=FloorToInt(all.Count*.95f),end=all.Count-1;
+        Debug.Log($"Wilderness: {sites} sites, {tufts} understory clumps, {land.residents} neighbours, "+
+            $"{all.Count} samples. 95th percentile {before[n95]:F2} to {all[n95]:F2} m, max {before[end]:F2} to {all[end]:F2} m.");
+        Need(all.Count>45000 && all[end]<30,"unserved cape");
+    }
+    static void Routes(Meadow world,SpiritMotor motor){
+        var path=new WalkRoute();
+        int legs=0,alternate=0;
+        var land=world.wild;
+        var walk=land.circuit;
+        float distance=0;
+        foreach(var area in land.areas){
+            int id=area[0].stop.island;
+            var p=motor.Reset(id==HiddenCove.Index?HiddenCove.Spawn:world.chart.Home(id));
+            float rise=0;bool grounded=true;
+            for(int tour=0;tour<12;tour++){
+                walk.Begin(land,id);
+                for(int k=0;k<WildCircuit.Legs;k++){
+                    bool reached=false;
+                    for(int i=0;i<2300;i++){
+                        int side=walk.Approach;
+                        if(walk.Visit(land,p,0)){
+                            if(side>0)alternate++;
+                            reached=true;break;
+                        }
+                        path.Guide(world,id,p,walk.Goal);
+                        walk.CheckPath(land,path);
+                        if(!path.Ready)continue;
+                        var last=p;
+                        var dir=ProjectOnPlane(path.Aim-p,up).normalized;
+                        p=motor.Glide(dir*6,.033f,false,false,ref grounded,ref rise);
+                        distance+=Distance(p,last);
+                    }
+                    Need(reached,$"island {id} walk {tour} leg {k} at {p}, goal {walk.Goal}");
+                    legs++;
+                }
+                Need(area[0].crowned && walk.completed[id]==tour+1 && !walk.Active(id),"unfinished return");
+            }
+        }
+        Debug.Log($"Wilderness: {legs} legs including {alternate} alternate approaches, {distance:F0} m.");
+    }
+    static void Visits(Meadow world,SpiritMotor motor){
+        var path=new WalkRoute();
+        int total=0,alternate=0;
+        float metres=0;
+        foreach(var area in world.wild.areas){
+            int id=area[0].stop.island;
+            var spawn=id==HiddenCove.Index?HiddenCove.Spawn:world.chart.Home(id);
+            foreach(var scene in area){
+                float rise=0,range=scene.Large?6.06f:4.521f;
+                bool grounded=true;
+                var p=motor.Reset(spawn);
+                path.Hide();
+                int side=0,still=0;
+                var target=WildCircuit.ApproachPoint(world.wild,scene,side);
+                for(int i=0;i<3400 && (p-scene.where).sqrMagnitude>=range*range;i++){
+                    path.Guide(world,id,p,target,252);
+                    if(path.Searching)continue;
+                    if(!path.Ready || still>20){
+                        if(++side>=6)break;
+                        target=WildCircuit.ApproachPoint(world.wild,scene,side);
+                        still=0;path.Hide();continue;
+                    }
+                    var dir=ProjectOnPlane(path.Aim-p,up).normalized;
+                    var last=p;
+                    p=motor.Glide(dir*6,.033f,false,false,ref grounded,ref rise);
+                    float d=Distance(last,p);
+                    metres+=d;still=d<.018f?still+1:0;
+                }
+                Need((p-scene.where).sqrMagnitude<range*range,$"{id} {scene.Name} at {scene.where}, stuck at {p}");
+                total++;if(side>0)alternate++;
+            }
+        }
+        Debug.Log($"Wilderness: {total} routes from island spawns, {alternate} around obstacles, {metres:F0} m.");
+    }
+    static void Tower(Meadow w,SpiritMotor motor){
+        var site=w.wild.areas[4][0];
+        var bounds=w.wild.atlas.regions[4];
+        var yaw=site.stop.rotation;
+        var tr=site.solid.transform;
+        foreach(float dt in new float[]{.033f,.0167f,.05f}){
+            var from=site.where+yaw*new Vector3(3.46f,0,4.91f);
+            from.y=bounds.Surface(from);
+            var p=motor.Reset(from);
+            float rise=0;bool grounded=true;
+            void Go(float x,float z,float y,bool lift=false){
+                var goal=site.where+yaw*new Vector3(x,y,z);
+                int i=0;
+                for(;i*dt<5;i++){
+                    var v=ProjectOnPlane(goal-p,up);
+                    bool close=v.sqrMagnitude<.073f;
+                    if(close&&p.y>goal.y-.079f&&p.y<goal.y+1.64f)break;
+                    bool hold=lift && p.y<goal.y+.161f;
+                    var dir=lift&&p.y<goal.y&&!close?zero:v.normalized*Min(5.671f,v.magnitude/dt);
+                    p=motor.Glide(dir,dt,hold,false,ref grounded,ref rise);
+                }
+                Need(i*dt<5,$"tower at {dt:F3}s, stuck {tr.InverseTransformPoint(p):F2} going to {x}/{z}/{y}");
+            }
+            Go(3.46f,.24f,3.92f,true);
+            Go(4.045f,-3.391f,3.92f);
+            Go(-4.045f,-3.417f,7.6f);
+            Go(-3.934f,.626f,7.6f);
+            Go(-1.341f,.613f,7.6f);
+            Go(-3.934f,.626f,7.6f);
+            Go(-4.045f,-3.417f,7.6f);
+            Go(4.045f,-3.391f,3.92f);
+            Go(3.46f,.24f,3.92f);
+        }
+        site=w.wild.areas[1][0];bounds=w.wild.atlas.regions[1];tr=site.solid.transform;
+        var a=site.where+site.stop.rotation*forward*8;
+        a.y=bounds.Surface(a);
+        var current=motor.Reset(a);float lift=0;bool floor=true;
+        for(int j=0;j<63;j++)current=motor.Glide(site.stop.rotation*back*4.71f,.033f,false,false,ref floor,ref lift);
+        Need(tr.InverseTransformPoint(current).z<-.51f,"mill doorway");
+        Debug.Log("Wilderness: mill and telescope reached at chapter flight height.");
+    }
+}
+#endif

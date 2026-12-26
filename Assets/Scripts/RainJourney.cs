@@ -67,6 +67,11 @@ public sealed partial class IslandGame {
         return spot;
     }
     string Objective(){
+        if(WildWalk){
+            var walk=meadow.wild.circuit;
+            return "漫游  "+(walk.Stage+1)+" / "+WildCircuit.Legs+"    ·    "+
+                (walk.Stage==WildCircuit.Legs-1?"回到":"前往")+walk.Next.Name+"    ·    Tab 收起路线";
+        }
         if(GuidedSide)return "支线    ·    寻找"+ShoreVoice.Name(optional)+"    ·    Tab + L 换一处";
         if(traceReturn && OnHealedShore)return "雨后回访    ·    "+RainLines.ReturnTitles[current]+"    ·    Tab + K 取消";
         if(ritual.AtKey)return "落英海    ·    "+ritual.Prompt;
@@ -90,6 +95,10 @@ public sealed partial class IslandGame {
     bool Destination(out Vector3 q,out string name){
         q=default;name=null;
         if(ritual.AtKey || duel.Active || ritual.Performing)return false;
+        if(WildWalk){
+            var walk=meadow.wild.circuit;
+            q=walk.Goal;name=walk.Next.Name;return true;
+        }
         if(GuidedSide){q=kin.Sites[optional]+Vector3.up*1.16f;name=ShoreVoice.Name(optional);return true;}
         if(traceReturn && OnHealedShore){
             q=kin.Heart+Vector3.up;name=RainLines.ReturnTitles[current];return true;

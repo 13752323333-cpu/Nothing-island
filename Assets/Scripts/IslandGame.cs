@@ -632,6 +632,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             var hit=new Rect(q.x-hitRadius,q.y-hitRadius,hitRadius*2,hitRadius*2);
             bool hover=hit.Contains(Event.current.mousePosition);
             shores.Draw(land,id,q,sel || hover);
+            if(rain.Open(id))FieldMap(id,alpha);
             if(pinned==id){
                 GUI.DrawTexture(new Rect(q.x-hitRadius-2,q.y-hitRadius-2,(hitRadius+2)*2,(hitRadius+2)*2),
                     Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,WithAlpha(UiGold,.85f*alpha),1.5f,hitRadius+2);
@@ -717,6 +718,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         Disc(marker,6,new Color(.09f,.19f,.23f));
         Disc(marker,4,new Color(1,.85f,.46f));
         Hairline(24,427,452);
+        if(OnTrialShore && !ritual.Raising){WalkButton(alpha);return;}
         LabelColored(new Rect(18,433,464,26),
             AtBellStage?"红绳   ·   R 回岛":
             aloft?"青环 风弦门   ·   白点 云鳐   ·   绿洲 浮岛   ·   红点 雨钟":
@@ -858,6 +860,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         meadow?.wake.Clear();
         meadow?.sky.Dispose();
         meadow?.beacons.Dispose();
+        meadow?.wild.Dispose();
         meadow?.friends.Dispose();
         StopTrial();
         if(panel)Destroy(panel);

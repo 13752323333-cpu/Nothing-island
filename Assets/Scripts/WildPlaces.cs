@@ -1,0 +1,174 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using static UnityEngine.Mathf;
+using Feature=WildAtlas.Feature;
+
+internal sealed partial class WildPlaces : System.IDisposable {
+    internal readonly WildCircuit circuit=new WildCircuit();
+    internal readonly WildAtlas atlas;
+    internal readonly BriarField field;
+    readonly WaysideSoil soil;
+    internal int residents;
+    BriarLens lens;
+    internal static readonly string[] Refuges={
+        "雾檐书屋","白桦风磨","榕湾织棚","绯笺亭","赤杉望台","星帆旧坞","螺声剧场"
+    };
+    static readonly string[] Names={
+        "行舍","盛雨石","菌灯倒木","风巢","垂花门","煎茶篷","游云纸鸢","潮石塔","野蜜房","搁浅木舟",
+        "日影盘","抱露花","竹风琴","萤石簇","潮音螺"
+    };
+    static readonly string[] Greetings={
+        "风在翻那本摊开的书。它会记得我们来过吗？",
+        "听，麦粒落进风里的时候，一整座山坡都在响。",
+        "织到一半的布上，还留着今天清晨的颜色。",
+        "好多没寄出的信。风一来，大家同时开口了。",
+        "飞上右边的木台，再沿背后的栈道走，就能摸到望远镜了。",
+        "海退去以后，还有星光替它把帆托着。",
+        "潮声在贝壳里绕了一圈，又回到我们身边了。"
+    };
+    static readonly string[] Notes={
+        "","青蛙躲到石杯的另一边去了。我们轻点走吧。",
+        "菌子把倒下的树点亮了，刺猬也有了回家的路。",
+        "别碰那几颗小小的蛋。看，雨燕已经回来了。",
+        "花藤从门里垂下来，像在等谁推开春天。",
+        "茶还热着。要不要在这儿躲一阵风？",
+        "风筝没有走远。线的另一头，系在这片山坡上。",
+        "最上面那块石头那么小，竟然还托着一盏灯。",
+        "蜜蜂在花上画了个圈，然后一路飞回家。",
+        "潮水走了，船桨的方向还指着海。",
+        "小小的太阳在追自己的影子。走一圈，它也走了一圈。",
+        "你看，花正把藏在心里的露水捧给我们。",
+        "竹筒有高有矮。风从中间穿过去，像在走楼梯。",
+        "石头裂开了一道缝，里面还留着一整夜的星光。",
+        "把耳朵贴近一点。听得见浪花落下的声音吗？"
+    };
+    internal sealed class Scene {
+        internal WildAtlas.Stop stop;
+        internal Vector3 where;
+        internal MeshFilter filter;
+        internal MeshRenderer view;
+        internal MeshCollider solid;
+        internal int model;
+        internal bool close,seen,inside,showing,crowned;
+        internal float blessed=-100;
+        internal float response,turn,since=-100;
+        internal bool Large=>stop.feature==Feature.Refuge;
+        internal string Name=>Large?Refuges[stop.island]:Names[(int)stop.feature];
+    }
+    sealed class Form {
+        internal readonly Mesh solid,art,far;
+        internal Form(Feature what,int version,string label){
+            var shape=new WaysideCraft(what,version,true);
+            solid=shape.Bake(label+" hull",true);
+            art=shape.Bake(label,false);
+            far=new WaysideCraft(what,version,false).Bake(label+" ridge",false);
+        }
+        internal void Release(){
+            IslandResources.Free(art);IslandResources.Free(far);IslandResources.Free(solid);
+        }
+    }
+    internal readonly Scene[][] areas=new Scene[HiddenCove.Index+1][];
+    readonly Dictionary<int,Form> models=new Dictionary<int,Form>();
+    readonly Transform root=new GameObject("七岛 · 林野拾遗").transform;
+    readonly Material paint=new Material(Resources.Load<Shader>("Wayside"));
+    readonly MaterialPropertyBlock response=new MaterialPropertyBlock();
+    static readonly int Answer=Shader.PropertyToID("_Answer");
+    internal WildPlaces(Meadow world){
+        atlas=new WildAtlas(world);
+        field=new BriarField(atlas);
+        soil=new WaysideSoil(atlas);
+        paint.SetTexture("_Bark",Resources.Load<Texture2D>("OldElder/BarkColor"));
+        paint.SetTexture("_Litter",Resources.Load<Texture2D>("OldElder/Litter"));
+        foreach(var region in atlas.regions){
+            var stops=region.sites;
+            var area=areas[region.id]=new Scene[stops.Count];
+            for(int i=0;i<area.Length;i++){
+                var stop=stops[i];
+                var s=area[i]=new Scene{stop=stop,where=stop.point};
+                int version=s.Large?region.id:stop.seed%3;
+                s.model=10*(int)stop.feature+version;
+                if(!models.TryGetValue(s.model,out var model))
+                    models.Add(s.model,model=new Form(stop.feature,version,s.Name));
+                if(s.Large){
+                    for(int j=0;j<16;j++){
+                        var q=stop.point+stop.rotation*ForestMesh.Rad(j*PI/8)*3.47f;
+                        s.where.y=Max(s.where.y,region.Surface(q)-.151f);
+                    }
+                }
+                var obj=new GameObject(s.Name){layer=IslandContact.Layer};
+                var tr=obj.transform;tr.SetParent(root,false);
+                tr.SetPositionAndRotation(s.where,stop.rotation);tr.localScale=Vector3.one*stop.size;
+                s.filter=obj.AddComponent<MeshFilter>();
+                s.filter.sharedMesh=model.far;
+                s.solid=obj.AddComponent<MeshCollider>();s.solid.sharedMesh=model.solid;
+                s.view=obj.AddComponent<MeshRenderer>();s.view.sharedMaterial=paint;
+                s.view.shadowCastingMode=ShadowCastingMode.Off;
+                s.view.enabled=false;
+                Pose(s);
+            }
+        }
+        Physics.SyncTransforms();
+    }
+    void Pose(Scene s){
+        response.SetVector(Answer,new Vector4(s.response,s.turn,.001f*(s.stop.seed%16181),s.seen?1:0));
+        s.view.SetPropertyBlock(response);
+    }
+    internal string Nearby(int id,Vector3 p){
+        if(id<0 || id>=areas.Length)return null;
+        foreach(var site in areas[id]){
+            if((site.where-p).sqrMagnitude>(site.Large?11*11:6*6))continue;
+            return site.Large?Greetings[id]:Notes[(int)site.stop.feature];
+        }
+        return null;
+    }
+    internal void Step(Transform cam,Vector3 feet,MeadowWake wake,float t){
+        if(!lens || lens.transform!=cam){
+            if(lens)lens.field=null;
+            if(!cam.TryGetComponent(out lens))lens=cam.gameObject.AddComponent<BriarLens>();
+            lens.field=field;
+        }
+        Vector3 eye=cam.position;
+        float dt=Clamp(wake.Delta,0,.086f);
+        wind.Begin(eye,t);
+        foreach(var sites in areas)foreach(var s in sites){
+            var where=s.where;
+            float d=(eye-where).sqrMagnitude;
+            float range=s.Large?625:eye.y-where.y>61?241:129;
+            bool visible=d<range*range && eye.y>-81;
+            if(visible!=s.showing)s.view.enabled=s.showing=visible;
+            if(visible){
+                float radius=(s.Large?65:32)+(s.close?5:0);
+                bool near=d<radius*radius;
+                if(near!=s.close){
+                    var form=models[s.model];
+                    s.filter.sharedMesh=near?form.art:form.far;
+                    s.view.shadowCastingMode=near?ShadowCastingMode.TwoSided:ShadowCastingMode.Off;
+                    s.close=near;
+                }
+            }
+            float reach=s.Large?10:5.93f;
+            float dist=(where-wake.Nearest(where,feet,out _)).sqrMagnitude;
+            bool inside=dist<reach*reach;
+            if(inside && !s.inside){
+                s.seen=true;s.since=t;
+            }
+            s.inside=inside;
+            Breathe(s,t,d);
+            if(s.showing && d<53*53 && (s.crowned || t-s.blessed<3.1f))Welcome(s,t);
+            if(!inside && s.response==0)continue;
+            float goal=inside?SmoothStep(.17f,1,1-dist/(reach*reach)):0;
+            s.response=MoveTowards(s.response,goal,dt*(inside?2.172f:.56f));
+            s.turn=Repeat(s.turn+dt*s.response,TauTurn);
+            Pose(s);
+        }
+        wind.Flush();
+    }
+    const float TauTurn=2*PI/1.49f;
+    public void Dispose(){
+        if(lens)lens.field=null;
+        if(root){root.gameObject.SetActive(false);IslandResources.Free(root.gameObject);}
+        foreach(var form in models.Values)form.Release();
+        IslandResources.Free(paint);field.Dispose();wind.Dispose();soil.Dispose();
+    }
+}

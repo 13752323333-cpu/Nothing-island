@@ -7,11 +7,15 @@ public sealed class WoodLife {
         public ForestFriends.Body body;
         public Transform shadow;
         public Vector3 home,foot,start,goal,normal;
-        public float wait,hop,alert,yaw;
+        public float wait,hop,alert,yaw,size;
         public bool visible;
         public int kind,isle;
         public float phase;
     }
+    readonly Meadow meadow;
+    readonly Stack<(ForestFriends.Body body,Transform shadow)>[] pooled={
+        new(),new(),new(),new()
+    };
     readonly List<Animal> animals=new List<Animal>();
     readonly List<Place> colonies=new List<Place>();
     readonly Chart chart;
@@ -28,7 +32,7 @@ public sealed class WoodLife {
     readonly Color honey=new Color(1,.68f,.16f),aqua=new Color(.17f,.93f,.93f);
     Vector3 right,up;
     public WoodLife(Meadow world) {
-        chart=world.chart;
+        meadow=world;chart=world.chart;
         wake=world.wake;pools=world.pools;
         var root=new GameObject("Glow and pollen");
         mesh.MarkDynamic();
@@ -44,15 +48,7 @@ public sealed class WoodLife {
             var home=(west?HiddenCove.Center:chart.islands[i].P)+new Vector3(x,0,z);
             home.y=west?HiddenCove.Floor(home):chart.islands[i].Floor(home);
             if(home.y< -75 || west && !HiddenCove.Above(home))return;
-            var a=new Animal{home=home,kind=kind,isle=i,phase=animals.Count*2.17f};
-            a.body=world.friends.Spawn(kind,home);
-            a.body.root.localScale=Vector3.one*size;
-            a.body.root.gameObject.SetActive(false);
-            a.shadow=world.Panel(true);
-            a.shadow.gameObject.SetActive(false);
-            a.shadow.eulerAngles=new Vector3(90,0,0);
-            a.shadow.localScale=Vector3.one*size*1.54f;
-            animals.Add(a);
+            animals.Add(new Animal{home=home,kind=kind,isle=i,phase=animals.Count*2.17f,size=size});
         }
         Spawn(0,0,-4.57f,-13.18f,.76f);
         Spawn(0,1,3.52f,-13.11f,.75f);
@@ -136,6 +132,79 @@ public sealed class WoodLife {
             Glow(q,.109f+.032f*(i%3),i%3==1?aqua:honey,.84f*(1-age*age));
         }
     }
+    internal int Settle(WildAtlas atlas){
+        int count=animals.Count;
+        foreach(var land in atlas.regions)foreach(var site in land.sites){
+            bool flies=site.feature==WildAtlas.Feature.Birdhouse || site.feature==WildAtlas.Feature.Kites ||
+                site.feature==WildAtlas.Feature.Pipes;
+            int kind=site.feature switch {
+                WildAtlas.Feature.Nursery=>0,
+                WildAtlas.Feature.MossLog or WildAtlas.Feature.Apiary=>1,
+                WildAtlas.Feature.StoneGate or WildAtlas.Feature.Tidal=>2,
+                _=>flies?3:site.seed%3
+            };
+            if(land.id==5 && kind==0)kind=3;
+            if(site.feature==WildAtlas.Feature.Cairn && site.seed%3==0)kind=3;
+            int family=kind==3?2+site.seed%3:site.feature==WildAtlas.Feature.Nursery?2:1;
+            for(int j=0;j<family;j++){
+                float phase=(site.seed%628+96*j)*.01f;
+                float size=(kind==2?.814f:1.063f)*(j==0?1:.79f);
+                var nest=site.Door;
+                if(kind==3){
+                    // Leave enough room to bank past the sails, towers and kites.
+                    float outside=site.feature==WildAtlas.Feature.Refuge?12.62f:7.14f;
+                    var q=site.point+site.rotation*Vector3.forward*outside;
+                    if(land.Edge(q)<2.78f)q=site.point+(land.origin-site.point).normalized*outside;
+                    nest=q;
+                }else{
+                    var step=site.rotation*Vector3.right*((j%2==0?-1:1)*site.size);
+                    nest+=step;
+                    if(land.Edge(nest)<1.72f || land.Wet(nest))nest=site.point-step*1.92f;
+                }
+                nest.y=land.Surface(nest);
+                if(land.Edge(nest)<1.34f || nest.y< -75)continue;
+                animals.Add(new Animal{kind=kind,isle=land.id,home=nest,phase=phase,size=size});
+            }
+        }
+        return animals.Count-count;
+    }
+    void Arrive(Animal a){
+        var pool=pooled[a.kind];
+        if(pool.Count>0)(a.body,a.shadow)=pool.Pop();
+        else{
+            a.body=meadow.friends.Spawn(a.kind,a.home);
+            if(a.kind!=3)a.shadow=meadow.Panel(true);
+        }
+        a.body.root.localScale=Vector3.one*a.size;
+        if(a.shadow){
+            a.shadow.localScale=Vector3.one*a.size*1.54f;
+            a.shadow.gameObject.SetActive(true);
+        }
+        a.body.root.gameObject.SetActive(true);a.visible=true;
+    }
+    void Depart(Animal a){
+        a.body.root.gameObject.SetActive(false);
+        if(a.shadow)a.shadow.gameObject.SetActive(false);
+        pooled[a.kind].Push((a.body,a.shadow));
+        a.body=null;a.shadow=null;a.visible=false;
+    }
+    void Wheel(Animal a,Vector3 p,Vector3 eye,float t,float dt){
+        // A flock circles its own ridge. A passing traveller widens the
+        // circle and lifts the flock before it settles above the nest.
+        var visitor=wake.Nearest(a.home,p,out _);
+        float d=(visitor-a.home).sqrMagnitude;
+        float target=Mathf.InverseLerp(117,4,d);
+        a.alert=Mathf.MoveTowards(a.alert,target,dt*(target>a.alert?1.67f:.396f));
+        float phase=t*(.649f+.036f*Mathf.Cos(a.phase))+a.phase;
+        float r=4.27f+.826f*Mathf.Sin(a.phase)+a.alert*2.77f;
+        float height=4.71f+.673f*Mathf.Sin(a.phase)+.616f*Mathf.Sin(phase*2)+4.16f*a.alert;
+        var q=a.home+new Vector3(Mathf.Cos(phase)*r,height,Mathf.Sin(phase)*r*.74f);
+        float y=a.isle==HiddenCove.Index?HiddenCove.Floor(q):chart.islands[a.isle].Floor(q);
+        q.y=Mathf.Max(q.y,y+2.62f);
+        var v=new Vector3(-Mathf.Sin(phase)*r,1.23f*Mathf.Cos(phase*2),Mathf.Cos(phase)*r*.74f);
+        a.body.root.SetPositionAndRotation(q,Quaternion.LookRotation(v)*Quaternion.Euler(0,0,19+13*Mathf.Sin(phase)));
+        a.body.Pose(t+a.phase,0,a.alert,(q-eye).sqrMagnitude);
+    }
     bool Support(Vector3 point,int isle,out Vector3 ground,out Vector3 normal){
         bool west=isle==HiddenCove.Index;
         float h=west?HiddenCove.Floor(point):chart.islands[isle].Floor(point);
@@ -152,16 +221,21 @@ public sealed class WoodLife {
         if(index<0 && HiddenCove.Above(p) && Mathf.Abs(p.y-HiddenCove.Floor(p))<15)index=HiddenCove.Index;
         float dt=Mathf.Clamp(wake.Delta,0,.08f);
         foreach(var a in animals){
-            bool show=a.isle==index && (a.home-p).sqrMagnitude<1024 && (vista<.36f||a.home.z< -7);
+            float range=a.kind==3?52:31;
+            if(a.visible)range+=3;
+            bool show=a.isle==index && (a.home-p).sqrMagnitude<range*range && (vista<.36f||a.home.z< -7);
             if(!show){
-                if(a.visible){
-                    a.body.root.gameObject.SetActive(false);a.shadow.gameObject.SetActive(false);a.visible=false;
-                }
+                if(a.visible)Depart(a);
+                continue;
+            }
+            if(a.kind==3){
+                if(!a.visible)Arrive(a);
+                Wheel(a,p,eye,t,dt);
                 continue;
             }
             if(!a.visible){
                 if(!Support(a.home,index,out a.foot,out a.normal))continue;
-                a.visible=true;a.body.root.gameObject.SetActive(true);a.shadow.gameObject.SetActive(true);
+                Arrive(a);
                 a.start=a.goal=a.foot;a.wait=Mathf.Repeat(a.phase,2.64f)+.39f;
                 a.hop=1;a.yaw=125+a.phase*24;a.alert=0;
             }

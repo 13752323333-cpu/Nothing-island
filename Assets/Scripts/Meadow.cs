@@ -197,6 +197,7 @@ public sealed class Meadow {
     internal readonly BranchFlight canopy=new BranchFlight();
     internal readonly IslandWoods trees;
     internal readonly TrailBeacons beacons;
+    internal readonly WildPlaces wild;
     internal readonly IslandStories stories;
     readonly List<Place> cloudOrigins=new List<Place>();
     // Blender packs little-endian XYZ and RGBA into one 16-byte record.
@@ -351,7 +352,10 @@ public sealed class Meadow {
             }
             o.localScale=new Vector3(a.s,a.h,a.s);o.eulerAngles=new Vector3(0,a.r,0);
             if(a.n=="Sails")mills.Add(o);
-            if(a.n=="Cloud"){clouds.Add(o);cloudOrigins.Add(a);}
+            if(a.n=="Cloud"){
+                WildAtlas.CloudShelf(chart,a,o);
+                clouds.Add(o);cloudOrigins.Add(a);
+            }
         }
         int l=chart.seeds.Length;seeds=new Transform[l];halos=new Transform[l];
         for(int k=0;k<l;k++) {
@@ -367,6 +371,8 @@ public sealed class Meadow {
         for(int i=0;i<gardens.Length;i++)
             gardens[i]=new WaterGarden(this,i,contact.Field(i));
         Physics.SyncTransforms();
+        wild=new WildPlaces(this);
+        wild.residents=life.Settle(wild.atlas);
         for(int j=0;j<birds.Length;j++)birds[j]=friends.Spawn(3,Vector3.zero);
         for(int j=0;j<petals.Length;j++)petals[j]=Part("Petal",null,Vector3.zero);
     }
@@ -443,6 +449,7 @@ public sealed class Meadow {
         int visible=IslandWeather.Nearby(chart,p,onIsland);
         detail.Tick(p,visible,cam.position);
         beacons.Step(t,p,wake);
+        wild.Step(cam,p,wake,t);
         Shader.SetGlobalFloat("_SkyClock",t);
         Shader.SetGlobalFloat("_Dusk",.5f-.5f*Mathf.Cos(t*.021f));
         float presence=IslandWeather.Set(chart,p,visible);

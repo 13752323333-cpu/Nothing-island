@@ -22,8 +22,8 @@ public static class ForestSmoke {
         var asyncShaders=ShaderUtil.allowAsyncCompilation;
         var previousTarget=RenderTexture.active;
         var floats=new[]{"_WakeActors","_Woods","_Dusk","_Breeze","_HasPaint","_GroveMix","_GroveCalm","_HighView","_WaterView","_IslandPresence","_IslandNumber","_MistDistance"}.ToDictionary(k=>k,k=>Shader.GetGlobalFloat(k));
-        var textures=new[]{"_Loam","_BarkPaint","_LeafCookie","_TrunkColor","_TrunkMask","_TrunkNormal","_OrchardCanopy","_WoodlandGaps","_ForestLitter","_ForestOcclusion"}.ToDictionary(k=>k,k=>Shader.GetGlobalTexture(k));
-        var vectors=new[]{"_GroveLight","_GroveDir","_GroveFog","_GroveSky","_GroveMid","_GroveGround",
+        var textures=new[]{"_WaysideSoil","_Loam","_BarkPaint","_LeafCookie","_TrunkColor","_TrunkMask","_TrunkNormal","_OrchardCanopy","_WoodlandGaps","_ForestLitter","_ForestOcclusion"}.ToDictionary(k=>k,k=>Shader.GetGlobalTexture(k));
+        var vectors=new[]{"_WaysideWindow","_GroveLight","_GroveDir","_GroveFog","_GroveSky","_GroveMid","_GroveGround",
             "_BrushEnd","_GuestFar","_GuestEnd","_SoleL","_SoleR","_GuestL","_GuestR",
             "_BrushNow","_BrushNear","_BrushFar","_BrushGuest","_BrushTail","_LeafLight","_Traveller","_IslandSun","_IslandMist","_IslandSky","_IslandLight","_IslandOrigin","_TeaLamp","_PorchA","_PorchB"}.ToDictionary(k=>k,k=>Shader.GetGlobalVector(k));
         var canopy=Shader.GetGlobalMatrix("_ToCanopy");

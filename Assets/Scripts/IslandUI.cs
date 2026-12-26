@@ -289,7 +289,7 @@ public sealed partial class IslandGame {
 
         // Collapsible objective strip: shown when compass is active or right after an update.
         bool showObj=(compass || objectiveTimer>0 || traceTime>0 || (rain.Clear && aloft && !rain.Healed)) &&
-            (!rain.Healed || HomePending || traceReturn) && !ritual.Raising && !Surfacing;
+            (!rain.Healed || HomePending || traceReturn || WildWalk) && !ritual.Raising && !Surfacing;
         if(showObj){
             string obj=Objective();
             if(!string.IsNullOrEmpty(obj)){

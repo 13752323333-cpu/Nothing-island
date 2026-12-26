@@ -1,0 +1,99 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using static UnityEngine.Mathf;
+using static ForestMesh;
+using Kind=WildAtlas.Cover;
+
+// No individual transforms, updates, or permanent renderers per plant. The
+// camera streams only the patches inside its current frustum. Instances are
+// batched per species, distance and island, including in the shadow map.
+internal sealed class BriarField : System.IDisposable {
+    const int Types=(int)Kind.Count,Limit=384;
+    static readonly int[,] Colours={
+        // low leaves / lit tips / blossom / reeds / shale / fruit
+        {0x184437,0x87c957,0xfff6bc,0x83b36f,0x626d64,0xfc6250},
+        {0x56571e,0xbaca4c,0xffc549,0xd19a43,0x957454,0xd25022},
+        {0x0a423b,0x7dc75c,0xff7952,0x58ba7f,0x4c6966,0xff7257},
+        {0x31553b,0xa6c661,0xfda5bd,0x87b890,0x77657f,0xcf375e},
+        {0x6c391d,0xeb9036,0xffcf7c,0xe89b39,0x8e5d43,0xff5025},
+        {0x364655,0x7a95a4,0xb1e9ff,0x9e98ad,0x485665,0x53e7ea},
+        {0x10464c,0x7dc8a5,0x8de4ea,0x68acc2,0x51607a,0xf8b438}
+    };
+    readonly Matrix4x4[][] batches=new Matrix4x4[Types*3][];
+    readonly int[] used=new int[Types*3];
+    readonly Mesh[] shapes=new Mesh[Types*3];
+    readonly int[] triangles=new int[Types*3];
+    readonly Material[] pigments=new Material[HiddenCove.Index+1];
+    readonly Plane[] planes=new Plane[6];
+    readonly WildAtlas atlas;
+    readonly bool instancing=SystemInfo.supportsInstancing;
+    internal int rendered,faces,calls;
+    internal BriarField(WildAtlas data){
+        atlas=data;
+        var shader=Resources.Load<Shader>("Briar");
+        string[] keys={"_LowLeaf","_SunLeaf","_Flower","_Reed","_Slate","_Fruit"};
+        for(int i=0;i<pigments.Length;i++){
+            var skin=pigments[i]=new Material(shader){enableInstancing=instancing};
+            skin.SetTexture("_Sprigs",Resources.Load<Texture2D>("OldElder/Sprigs"));
+            skin.SetTexture("_Bark",Resources.Load<Texture2D>("OldElder/BarkColor"));
+            for(int j=0;j<keys.Length;j++)skin.SetVector(keys[j],C(Colours[i,j]));
+        }
+        for(int i=0;i<shapes.Length;i++){
+            batches[i]=new Matrix4x4[Limit];
+            new BriarShapes((Kind)(i%Types),i/Types,out shapes[i]);
+            triangles[i]=(int)shapes[i].GetIndexCount(0)/3;
+        }
+    }
+    void Submit(int group,Material material,Camera eye){
+        int count=used[group];
+        if(count==0)return;
+        used[group]=0;
+        var options=new RenderParams(material){
+            shadowCastingMode=group<Types?ShadowCastingMode.TwoSided:ShadowCastingMode.Off,
+            camera=eye,receiveShadows=true,lightProbeUsage=LightProbeUsage.Off,
+            motionVectorMode=MotionVectorGenerationMode.Camera
+        };
+        rendered+=count;faces+=triangles[group]*count;calls++;
+        if(instancing)Graphics.RenderMeshInstanced(options,shapes[group],0,batches[group],count);
+        else for(int i=0;i<count;i++)Graphics.RenderMesh(options,shapes[group],0,batches[group][i]);
+    }
+    static int Tier(Kind k,float d2,bool flying){
+        bool big=k==Kind.Sapling || k==Kind.Hazel || k==Kind.Stones || k==Kind.Deadwood;
+        if(flying && k==Kind.Sapling && d2>310*310 && d2<548*548)return 2;
+        if(d2<(big?22*22:13*13))return 0;
+        if(d2<(big?54*54:31*31))return 1;
+        if(d2<(big?(flying?310*310:132*132):k==Kind.Blossom || k==Kind.Reeds?92*92:68*68))return 2;
+        return -1;
+    }
+    internal void Render(Camera eye){
+        rendered=faces=calls=0;
+        if(!eye || !pigments[0])return;
+        Vector3 p=eye.transform.position;
+        if(p.y< -61 || p.y>601)return;
+        GeometryUtility.CalculateFrustumPlanes(eye,planes);
+        foreach(var region in atlas.regions){
+            bool high=p.y>region.origin.y+45;
+            float far=high?548:132;
+            float limit=region.radius*1.38f+far;
+            if((p-region.origin).sqrMagnitude>limit*limit)continue;
+            var pigment=pigments[region.id];
+            foreach(var cell in region.cells){
+                if(cell.bounds.SqrDistance(p)>far*far || !GeometryUtility.TestPlanesAABB(planes,cell.bounds))continue;
+                foreach(var plant in cell.plants){
+                    float dist=(plant.foot-p).sqrMagnitude;
+                    int tier=Tier(plant.kind,dist,high);
+                    if(tier<0)continue;
+                    if(!instancing && dist>26*26 && plant.kind!=Kind.Sapling)continue;
+                    int k=tier*Types+(int)plant.kind;
+                    batches[k][used[k]++]=plant.pose;
+                    if(used[k]>=Limit)Submit(k,pigment,eye);
+                }
+            }
+            for(int i=0;i<used.Length;i++)Submit(i,pigment,eye);
+        }
+    }
+    public void Dispose(){
+        foreach(var mesh in shapes)IslandResources.Free(mesh);
+        foreach(var paint in pigments)IslandResources.Free(paint);
+    }
+}

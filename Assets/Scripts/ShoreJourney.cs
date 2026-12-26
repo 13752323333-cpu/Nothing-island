@@ -154,7 +154,7 @@ public sealed partial class IslandGame {
     // trail out into the sea, or past a witness waiting for a response.
     bool LocalTrail=>transfer<0 && (visitShore.Site<0 ||
         !visitShore.Active && visitShore.Site!=landTarget && visitShore.Site!=optional) &&
-        (aloft || deep.Active || GuidedSide || (traceReturn && OnHealedShore) || WindPort()<0);
+        (aloft || deep.Active || WildWalk || GuidedSide || (traceReturn && OnHealedShore) || WindPort()<0);
     bool LandAim(out Vector3 point,out string name){
         point=default;name=null;
         if(landTarget<0 || kin.Island!=rain.Frontier || kin.Island<0)return false;
@@ -242,12 +242,18 @@ public sealed partial class IslandGame {
             else if(Surfacing && flareIsle==island)fog=.45f*(1-SmoothStep(0,1,flareAge/2.58f));
             LiftWeather(fog);
         }
+        StepWalk(dt,island);
         Vector3 dest=default;
         bool path=trial==null && compass && !ritual.Talking && !ride.Active && !Surfacing && !hidden &&
             !PauseWay && !duel.Active && LocalTrail && Destination(out dest,out _);
         if(trial!=null && trial.ForestRun && !trial.Done){path=true;dest=trial.Gates[trial.Gate];}
-        if(path && island>=0 && !FlightRules.Free(rain))footpath.Guide(meadow,island,p,dest);
-        else footpath.Hide();
+        if(path && island>=0 && (!FlightRules.Free(rain) || WildWalk)){
+            footpath.Guide(meadow,island,p,dest);
+            if(WildWalk){
+                meadow.wild.circuit.CheckPath(meadow.wild,footpath);
+                if(!footpath.Ready)path=false;
+            }
+        }else footpath.Hide();
         if(deep.Active && path && !deep.Story.InReach &&
             (p-deep.Encounter).sqrMagnitude>11*11)dest+=Vector3.back*7+Vector3.up*4;
         shadows?.Show(duel,p);
