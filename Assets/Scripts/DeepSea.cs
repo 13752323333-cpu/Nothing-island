@@ -18,18 +18,11 @@ public sealed partial class DeepSea : IDisposable {
     static readonly int[] Rock={0x706e60,0x877966,0x565d50,0x897672,0x756451,0x555962,0x646956};
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
     const float Tau=Mathf.PI*2;
-    static readonly Pool[] cells=new Pool[Names.Length];
     public static Vector3 Center(int i)=>new Vector3(300*(i-2.5f),Surface,870);
     public static int Region(Vector3 p){
         if(p.y>Surface+14 || p.y<Surface-110 || Mathf.Abs(p.z-870)>130)return -1;
         int i=Mathf.RoundToInt(p.x/300+2.5f);
         return i>=0 && i<Names.Length && Mathf.Abs(p.x-Center(i).x)<130?i:-1;
-    }
-    public static Pool Water(Vector3 p){
-        int i=Region(p);
-        if(i<0)return null;
-        Vector3 q=Center(i);
-        return cells[i]??(cells[i]=new Pool{isle=i,x=q.x,z=q.z,rx=Radius,rz=Radius,level=Surface,depth=88});
     }
     public static bool CanDive(Pool pool,Vector3 p)=>pool!=null&&!pool.shallow && pool.level-p.y>2.05f;
     public static Vector3 Arrival(int i)=>Center(i)+new Vector3(0,-9,-45);

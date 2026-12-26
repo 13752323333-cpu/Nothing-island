@@ -97,8 +97,16 @@ public sealed class IslandPools {
             }
         }
     }
+    // Share a cell within one world, never across Play sessions or previews.
+    readonly Pool[] deepCells=new Pool[DeepSea.Names.Length];
     public Pool At(Vector3 p){
-        if(p.y< -135)return DeepSea.Water(p);
+        if(p.y< -135){
+            int i=DeepSea.Region(p);
+            if(i<0)return null;
+            if(deepCells[i]!=null)return deepCells[i];
+            var q=DeepSea.Center(i);
+            return deepCells[i]=new Pool{isle=i,x=q.x,z=q.z,rx=DeepSea.Radius,rz=DeepSea.Radius,level=DeepSea.Surface,depth=88};
+        }
         if(secret.Radius(p.x,p.z)<=1.01f)return secret;
         foreach(var l in all){
             if(Mathf.Abs(p.x-l.x)>l.rx*(l.stream?2:1.24f) || Mathf.Abs(p.z-l.z)>l.rz*1.24f)continue;

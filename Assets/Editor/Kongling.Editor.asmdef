@@ -1,0 +1,11 @@
+{
+    "name": "Kongling.Editor",
+    "references": [
+        "Kongling.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "overrideReferences": true,
+    "precompiledReferences": []
+}
