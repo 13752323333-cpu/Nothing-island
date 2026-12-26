@@ -111,9 +111,10 @@ internal sealed class WindMotes : System.IDisposable {
             }
         }
     }
-    void Wind(Vector3 from,Vector3 aim,float t,float dt,bool speaking){
+    void Wind(Vector3 from,Vector3 aim,float t,float dt,bool speaking,bool still){
         if((companion-aim).sqrMagnitude>64)companion=aim;
         companion=Vector3.Lerp(companion,aim,1-Exp(-dt*7));
+        if(still)t=0;
         var w=companion+Y*(.194f*Sin(t*2.34f));
         for(int j=0;j<42;j++){
             float u=j/41f;
@@ -248,18 +249,54 @@ internal sealed class WindMotes : System.IDisposable {
             }
         }
     }
+    // The answering ripple begins at the hand that made the sound.
+    // It remains legible even if both narration and audio are disabled.
+    void Answer(Vector3 origin,Transform camera,float age,Color color){
+        float u=Clamp01(age/1.6f);
+        if(u>=1)return;
+        for(int j=0;j<48;j++){
+            float a=j*Tau/48;
+            var ray=camera.right*Cos(a)+camera.up*Sin(a);
+            Dot(origin+ray*(.18f+u*2.2f),.093f,color,1-u);
+        }
+    }
+    void DoorLight(Vector3 door,Vector3 player,float t,int first){
+        float reach=SmoothStep(0,1,t/1.46f);
+        for(int j=0;j<7;j++){
+            float u=Clamp01(1.6f*reach-j*.1f);
+            var from=door+Rad(j*Tau/7)*(.26f+Sin(PI*u)*.62f);
+            var to=player+Y*.27f;
+            if(first==2)to=Vector3.Lerp(door-Y*.7f,to,(j+1)/7f);
+            var at=Vector3.Lerp(from,to,u)+Y*(Sin(PI*u)*.68f);
+            var col=Color.Lerp(C(RainBell.Pigment(j)),light,u);
+            Dot(at,.48f,col,.5f);Dot(at,.16f,Color.white);
+        }
+    }
     public void Draw(Meadow world,ShoreKin kin,RainStory story,Vector3 p,Transform camera,float t,float dt,
         float fog,bool guide,Vector3 destination,bool surface,bool speaking,Vector3 flare,int isle,float age,bool wide,
-        ShoreVisit scene=null,InkDuel fight=null){
+        ShoreVisit scene=null,InkDuel fight=null,RainRitual ritual=null){
         count=0;
         if(fight!=null && fight.Active)Clash(fight,p+Y);
         else if(scene!=null && scene.Active && scene.Chapter>=0 && kin.Island>=0)TraceScene(kin,scene,p,t);
         if(kin.Island>=0 && fog>.001f)Smoke(kin,story,p,t,fog);
-        if(age>=0 && isle>=0)Burst(flare,isle,age,wide);
+        bool home=ritual!=null && ritual.Stage==RainRitual.Act.Reply;
+        bool key=ritual!=null && ritual.AtKey;
+        if(home)DoorLight(flare,p,ritual.LightAge,story.FirstLight);
+        else if(age>=0 && isle>=0)Burst(flare,isle,age,wide);
         if(guide)Thread(p+Y*1.08f,destination,t,world,surface);
-        if(!story.Healed || speaking || age>=0){
+        if(!story.Healed || speaking || age>=0 || home){
             var at=p+Y*1.57f+camera.right*1.38f+camera.forward*.32f;
-            Wind(p+Y*1.14f,at,t,dt,speaking);
+            var hand=p+Y*1.14f+camera.right*.42f+camera.forward*.32f;
+            if(key){
+                bool palm=ritual.WaitingForWind || (ritual.KeyAnswered && story.KeyReply==RainStory.Manner.Listen);
+                if(palm)at=hand;
+                if(ritual.KeyAnswered)Answer(palm?hand:p+Y*1.24f,camera,ritual.PageAge,palm?pale:light);
+                else if(ritual.KeyKnocks){
+                    Answer(at,camera,ritual.PageAge,pale);
+                    if(ritual.PageAge>=.92f)Answer(at,camera,ritual.PageAge-.92f,light);
+                }
+            }
+            Wind(p+Y*1.14f,at,t,dt,speaking,key && !ritual.KeyAnswered);
         }
         mat.SetFloat("_WindTime",t);
         mesh.vertices=xyz;mesh.colors32=colors;mesh.uv2=data;

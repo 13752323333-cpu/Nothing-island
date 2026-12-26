@@ -23,6 +23,21 @@ public sealed partial class IslandGame {
         Hairline(r.x+64,r.y+123,r.width-128);
         Label(new Rect(r.x,r.y+130,r.width,39),ritual.Prompt,17,.9f);
     }
+    void DrawKeepsakes(float x,float y){
+        Label(new Rect(x,y+10,341,36),"留在手边的光",20,1,true);
+        int shown=0;
+        for(int i=0;i<5;i++){
+            string note=RainLines.Keepsake(rain,i);
+            if(note==null)continue;
+            float top=y+52+shown*73;
+            Hairline(x+20,top,301);
+            GlowDot(x+22,top+36,4,ForestMesh.C(RainBell.Pigment(i==0?0:i==1?2:i==2?3:i==3?5:6)));
+            Verse(new Rect(x+36,top+2,285,68),note,15);
+            shown++;
+        }
+        if(shown==0)Verse(new Rect(x+23,y+145,295,110),"纸上只有一对湿漉漉的爪印。\n风替你把这一页留了下来。",17);
+        Label(new Rect(x,y+416,341,34),"松开 E 回到手记",15,.84f);
+    }
     void DrawJournal(float w,float h){
         Box(new Rect(0,0,w,h),.37f);
         IslandMap(w,h);
@@ -44,6 +59,7 @@ public sealed partial class IslandGame {
         }
         Hairline(l+25,y+409,291);
         Label(new Rect(l,y+415,341,38),"1 至 7 选已开岛屿    ·    再按取消",15,.78f);
+        if(Input.GetKey(KeyCode.E)){DrawKeepsakes(r,y);return;}
         Label(new Rect(r,y+15,341,34),DeepSea.Names[id]+"   ·   "+TideMoment.Titles[id],20);
         Verse(new Rect(r+18,y+54,305,70),"「"+(rain.Free(id)?RainLines.Whole[id]:RainLines.Stuck[id])+"」",17,true);
         string clue=rain.Free(id)?RainLines.Evidence[id]:"潜入"+NameOf(id)+"的深潭，找到"+TideMoment.Titles[id]+"。";
@@ -52,7 +68,7 @@ public sealed partial class IslandGame {
                 clue="↑ ↓  选择岸上的相遇    ·    "+ShoreVoice.Name(landTarget)+"\n"+
                     (landTarget==ShoreVisit.Heart(id)?"这里藏着一段很深的记忆。":"靠近它，听听峰怎么说。");
             else clue="岸上  "+rain.Helped(id)+" / 9    ·    生灵、草木与旧物";
-        }else if(id==0 && rain.FirstLight>0)clue=RainLines.First(rain.FirstLight);
+        }else if(id==0 && !rain.Free(id) && rain.FirstLight>0)clue=RainLines.First(rain.FirstLight);
         Verse(new Rect(r+22,y+120,297,66),clue,16);
         Hairline(r+25,y+199,291);
         bool last=rain.Healed && reread<0;
@@ -63,7 +79,7 @@ public sealed partial class IslandGame {
         Hairline(r+25,y+351,291);
         Verse(new Rect(r+18,y+364,305,79),Objective(),17,true);
         Label(new Rect(w*.5f-380,y+483,760,41),
-            "松开 Tab 返回     ·     J 切换指引     ·     "+(WindPort()>=0?"C 随风去"+NameOf(WindPort()):rain.Clear?"C 上云":"逐岛净化后上云")+"     ·     R 回岛",16);
+            "按住 E 看回忆   ·   J 切换指引   ·   "+(WindPort()>=0?"C 随风去"+NameOf(WindPort()):rain.Clear?"C 上云":"逐岛净化后上云")+"     ·     R 回岛",16);
     }
     void DrawRain(float w,float h){
         if(foundTime>0 && lastSea>=0){

@@ -197,13 +197,21 @@ internal static class ShoreVoice {
         if(island==0 && id==0 && light==2)return "你把光留在路口了。看，它跑了几步，又回头看了看你。";
         return Witness[island*RainStory.Sites+id];
     }
-    public static string Welcome(int island,int light){
+    public static string Welcome(int island,int light,RainStory.Manner key=RainStory.Manner.Unknown){
+        if(island==4 && key!=RainStory.Manner.Unknown)return key==RainStory.Manner.Listen?
+            "我在你手心练过一次了。今天，让我先说吧。明天见。":
+            "你听。树上第一只铃，是我刚才碰的。像你在海里叫我那样，只碰一下。";
         if(island==1 && light!=0)return light==1?
             "昨晚，那只小兔子把脚边的光推给了另一只。你睡着了，没看见。":
             "昨晚我去看了。沿着你照亮的那条路，有两行小脚印，一行去，一行回。";
         return Arrival[island];
     }
-    public static string Wake(int island,int light){
+    public static string Wake(int island,int light,RainStory.Manner key=RainStory.Manner.Unknown){
+        if(island==3 && key!=RainStory.Manner.Unknown)return key==RainStory.Manner.Listen?
+            (light==1?"在你手心等着的时候，我想起了小兔脚边那点光。原来它看见的是这样的。":
+                "你摊开手，我才发现，原来我也可以自己选什么时候出发。"):
+            (light==2?"你给小兔照的那条路，我刚才也走了一遍。闭着眼，跟着铃声走的。":
+                "我把那一声铃带上来了。海水没把它冲走。");
         if(island==3 && light!=0)return light==1?
             "还记得你把光放在小兔脚边吗？我也试着摊开手。你看，花自己就落上来了。":
             "你给小兔照路那天，我就想试试了。这回，我给落花照到海边，不伸手去抓。";
@@ -274,7 +282,7 @@ internal static class ShoreVoice {
         "那团小毛球挪了挪。它把最暖的地方让给你了。",
         "两朵铃花朝着不同的方向。风一吹，它们还是能听到彼此。",
         "我在岛外见过这点光。今天才知道，有人把灯放得这么高。",
-        "它唱了两声。第三声是你接上的。刚才，我差一点又把它听成雨。",
+        "它唱了两声。第三声是你接上的。这回，我没等它再唱一遍。",
         "你停下以后，这一小片叶子才敢响。",
         "我把铃捂住听过。里面那点小小的嗡声，比我想的久得多。",
         "小鹿朝你看了一眼。只有一眼，就够它决定留在这里了。",

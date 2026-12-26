@@ -41,6 +41,60 @@ internal static class RainChecks {
             }
         }
     }
+    static void CheckKey(){
+        const int shore=RainStory.FullShore;
+        var notes=new System.Collections.Generic.HashSet<string>();
+        foreach(bool listen in new[]{true,false}){
+            var key=new TideMoment(TideMoment.Bubbles);
+            var s=new RainStory(false,7,shore);
+            var r=new RainRitual(s);
+            void Tick(float dt,bool e=false,bool f=false)=>r.Tick(dt,Vector3.zero,e,f);
+            key.Advance(.1f,2,0,false);
+            Require(key.Touch() && !r.BeginKey(key),"key must rise");
+            key.Advance(4.2f,3,0,false);
+            Require(r.BeginKey(key) && r.KeyKnocks,"stop at second knock");
+            Tick(.45f,true);Require(!r.Toll && r.KeyKnocks,"no skipped beat");
+            Tick(.55f,true);Require(r.Toll && r.KeyKnocks,"second knock");
+            r.Cancel();
+            Require(s.KeyReply==RainStory.Manner.Unknown && r.BeginKey(key),"leave before choosing");
+            Tick(2,true);Tick(.65f,true);Tick(12);
+            Require(r.AtKeyChoice && !r.Toll && !s.Free(3),"wait for a deliberate answer");
+            Tick(.65f,true,true);
+            Require(r.AtKeyChoice,"ambiguous input");
+            Tick(.6f,!listen,listen);
+            Require(r.Toll!=listen && r.WaitingForWind==listen,"who makes the sound");
+            if(listen){
+                Tick(1.9f,true);
+                Require(r.WaitingForWind && !r.Toll && s.KeyReply==RainStory.Manner.Unknown,"listen to the pause");
+                Tick(.4f);Require(r.Toll && r.KeyAnswered,"Feng answers");
+            }
+            Require(r.KeyAnswered && notes.Add(r.Words) && notes.Add(RainLines.BellPromise(s)),"distinct replies");
+            var resume=new RainStory(false,s.Snapshot,shore,s.Memory);
+            Require(!resume.AnswerKey(!listen) && !new RainRitual(resume).BeginKey(key),"no repeated answer");
+            Tick(.55f,true);
+            key.Advance(12,12,0,false);
+            Require(!r.Talking && resume.Observe(key,false) && resume.Free(3),"return to the sea");
+        }
+        for(int route=0;route<16;route++){
+            RainStory.Manner Way(int bit)=>(route&(1<<bit))==0?RainStory.Manner.Bell:RainStory.Manner.Listen;
+            var s=new RainStory(false,3,0,2);
+            Require(!s.AnswerKey(true) && s.Help(2,ShoreVisit.Heart(2),0,Way(0)),"lamp");
+            s=new RainStory(false,7,shore,s.Memory);
+            Require(s.AnswerKey(Way(1)==RainStory.Manner.Listen),"key");
+            s=new RainStory(false,31,0,s.Memory);
+            Require(s.Help(5,ShoreVisit.Heart(5),0,Way(2)),"crow");
+            s=new RainStory(false,127,0,s.Memory);
+            s.SootheBell(Way(3));
+            s=new RainStory(false,127,0,s.Memory);
+            Require(s.CalmBell && s.Lamp==Way(0) && s.KeyReply==Way(1) && s.Flock==Way(2) &&
+                s.Keeper==Way(3) && s.FirstLight==2,"independent memories");
+            for(int j=0;j<5;j++)Require(!string.IsNullOrEmpty(RainLines.Keepsake(s,j)),"journal entry");
+        }
+        var old=new RainStory(false,255,0,14);
+        Require(old.Healed && old.HomeAnswered && old.CalmBell && old.FirstLight==2,"low bits survive");
+        for(int j=1;j<5;j++)Require(RainLines.Keepsake(old,j)==null,"no invented history");
+        Debug.Log("Rain key passed: two replies, interruption, 16 paths and legacy journal.");
+    }
     static void CheckShadows(){
         var fight=new InkDuel();
         var start=Vector3.up*134;
@@ -109,7 +163,9 @@ internal static class RainChecks {
                     Require(!Touch() && !Tick(8),"lamp");solved=Tick(11);break;
                 case TideMoment.Bubbles:
                     Require(!Touch(),"early release");
-                    for(int n=0;n<150;n++)solved|=Tick(17);
+                    for(int n=0;n<150;n++)Require(!Tick(17),"key needs a reply");
+                    Require(story.AnswerKey(false),"reply to Feng");
+                    solved=Tick(17);
                     break;
                 case TideMoment.Pearl:
                     Tick(11);Tick();
@@ -153,7 +209,7 @@ internal static class RainChecks {
                 Require(legacy.CanDive(i)==complete,"legacy sea");
             }
         }
-        ShoreVisit.Check();CheckVoices();CheckShadows();
+        ShoreVisit.Check();CheckVoices();CheckKey();CheckShadows();
         Require(!new RainStory(false,-1).Clear && !new RainStory(false,128).Healed,"invalid snapshot");
         foreach(bool together in new[]{false,true}){
             var story=new RainStory(false,127);

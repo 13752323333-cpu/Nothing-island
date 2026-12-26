@@ -3,7 +3,7 @@ using UnityEngine;
 // Two knocks and an unhurried third beat. The red loop is at the side
 // of the bell so the player can actually fly up through the knot.
 internal sealed class RainRitual {
-    internal enum Act { Wander, Letter, Confess, Lift, Listen, Choice, Rain, Home, Wait, Reply }
+    internal enum Act { Wander, Letter, Confess, Lift, Listen, Choice, Rain, Home, Wait, Reply, Key }
     public Act Stage {get;private set;}
     readonly RainStory story;
     int line;
@@ -12,6 +12,20 @@ internal sealed class RainRitual {
     public bool Raising=>Stage==Act.Lift;
     public bool Holding {get;private set;}
     public Vector3 GripOffset {get;private set;}
+    public float PageAge=>elapsed;
+    public bool KeyKnocks=>AtKey && line==0;
+    public float LightAge=>Stage==Act.Reply && line==0?elapsed:3;
+    public bool AtKey=>Stage==Act.Key;
+    public bool WaitingForWind=>AtKey && line==3;
+    public bool KeyAnswered=>AtKey && line==4;
+    public bool AtKeyChoice=>AtKey && line==2;
+    public bool BeginKey(TideMoment moment){
+        if(Stage!=Act.Wander || moment==null || moment.Id!=TideMoment.Bubbles ||
+            !moment.Released || moment.Rise<.28f || story.KeyReply!=RainStory.Manner.Unknown ||
+            story.Free(moment.Id) || !story.CanDive(moment.Id))return false;
+        Begin(Act.Key);
+        return true;
+    }
     public bool Homecoming=>Stage==Act.Home || Stage==Act.Wait || Stage==Act.Reply;
     public bool Open=>Stage==Act.Listen || Stage==Act.Choice || story.Healed;
     public bool GivingVoice {get;private set;}
@@ -31,6 +45,7 @@ internal sealed class RainRitual {
     public string Speaker{
         get{
             switch(Stage){
+                case Act.Key:return line==0?"落英海":line==3?"我":"峰";
                 case Act.Home:return "我";
                 case Act.Wait:return "门的那一边";
                 case Act.Reply:return line==0?"屋里的人":line==1?"我":line==2?"峰":"雨后";
@@ -45,8 +60,21 @@ internal sealed class RainRitual {
     public string Words{
         get{
             switch(Stage){
-                case Act.Letter:return RainLines.Letter[line];
-                case Act.Confess:return line==0?RainLines.AtBell(story.FirstLight):RainLines.Confession[line];
+                case Act.Key:
+                    if(line==0)return elapsed<.92f?"叩。":story.Lamp==RainStory.Manner.Listen?
+                        "叩。　　　叩。\n像灯下那两串脚步，忽然都停了。峰也不动了。":
+                        story.Lamp==RainStory.Manner.Bell?"叩。　　　叩。\n一道光从钥匙上闪过。峰缩起了翅膀，像灯下那两团影子。":
+                        "叩。　　　叩。\n钥匙碰了两下。峰的翅膀停住了。";
+                    if(line==1)return "雾杉岛上住过一个怕雷的孩子。她敲两下门，我就碰一下门环。搬家前那晚，第一下我听成了雨。第二下……我听见了。";
+                    if(line==2)return "我想，万一又是雨呢？等她再敲一下，我就回答。\n可她也在等第三声。";
+                    if(line==3)return "我摊开手。峰落在我掌心，轻轻抬起一只翅膀。";
+                    return RainLines.KeyReplyLine(story.KeyReply);
+                case Act.Letter:
+                    if(line==1 && story.KeyReply!=RainStory.Manner.Unknown)
+                        return "车开走的时候，我才发现，门槛上有两道很深的印子。她把椅子拖来，坐在这里等了一夜。";
+                    return RainLines.Letter[line];
+                case Act.Confess:return line==0?RainLines.AtBell(story.FirstLight):
+                    line==1?RainLines.BellPromise(story):RainLines.Confession[line];
                 case Act.Home:return line==0?"门环还在。这一次，换我敲门。":"咚。";
                 case Act.Wait:return "咚。　　　咚。";
                 case Act.Reply:
@@ -57,13 +85,21 @@ internal sealed class RainRitual {
                         "上一次，是我们两个人回答她。这一次，她一个人，就把我们两个都接住了。";
                     return RainLines.After;
                 case Act.Listen:return elapsed<.97f?"咚。":"咚。　　　咚。";
-                case Act.Choice:return "她敲了两下。这次，我听见了。你愿意把铃借给我吗？";
-                case Act.Rain:return line==3?"风落在门环上。雾杉岛那把椅子，现在还在门边吗？":(story.Ending==1?RainLines.Alone:RainLines.Together)[line];
+                case Act.Choice:return story.Flock==RainStory.Manner.Listen?
+                    "小雀唱完的时候，那群乌鸦还给它留了一个空拍。你听，这一拍还在。把铃借给我，好吗？":
+                    story.Flock==RainStory.Manner.Bell?"你替小雀拨开鸦群，留出了第三声。现在，能把铃借给我吗？":
+                    "她敲了两下。这次，我听见了。你愿意把铃借给我吗？";
+                case Act.Rain:return line==3?(story.Keeper==RainStory.Manner.Listen?"刚才捂住钟声的手，正替一扇小窗挡雨。我们回雾杉岛看看吧。":
+                    story.Keeper==RainStory.Manner.Bell?"最后一片墨翼落在门前，成了一只湿漉漉的纸船。我们回雾杉岛看看吧。":
+                    "风落在门环上。雾杉岛那把椅子，现在还在门边吗？"):(story.Ending==1?RainLines.Alone:RainLines.Together)[line];
                 default:return null;
             }
         }
     }
-    public string Prompt=>Stage==Act.Home?(line==0?"E   敲一下门":"E   再敲一下"):
+    public string Prompt=>AtKey?
+        (line==0 && elapsed<1.65f?"听一听":line==2?"E   轻轻摇一下铃        F   摊开手，等峰回应":
+        line==3?"等一等":line==4?"E   陪他游一会儿":"E   听峰说下去"):
+        Stage==Act.Home?(line==0?"E   敲一下门":"E   再敲一下"):
         Stage==Act.Wait?"听一听":Stage==Act.Reply && line==3?"E   回到风里":Stage==Act.Choice?"E   把铃交给峰         F   陪他一起回答":
         Stage==Act.Listen?"听一听":Stage==Act.Letter && line==4?"E   回答门里的孩子":
         Stage==Act.Confess && line==2?"E   握住红绳":Stage==Act.Rain && line==3?"E   回到风里":"E   继续";
@@ -88,8 +124,29 @@ internal sealed class RainRitual {
     }
     public void Tick(float dt,Vector3 p,bool e,bool f){
         Toll=GivingVoice=Delivered=false;
+        float previous=elapsed;
         elapsed+=dt;
         if(story.Healed)RainTime+=dt;
+        if(AtKey){
+            if(line==0){
+                Toll=elapsed>=.92f && previous<.92f;
+                if(elapsed<1.65f)return;
+            }
+            if(line==3){
+                if(elapsed>=2.15f && story.AnswerKey(true)){line=4;elapsed=0;Toll=true;}
+                return;
+            }
+            if(elapsed<.4f || e==f)return;
+            if(line==2){
+                if(e && !story.AnswerKey(false))return;
+                line=f?3:4;Toll=e;
+            }else if(e){
+                if(line==4)Begin(Act.Wander);
+                else line++;
+            }else return;
+            elapsed=0;
+            return;
+        }
         if(Stage==Act.Lift){
             // The lower loop must actually catch the traveller. Flying across
             // the top of the bell, or reading the dialogue there, isn't a lift.
@@ -113,7 +170,7 @@ internal sealed class RainRitual {
             return;
         }
         if(Stage==Act.Listen){
-            Toll=elapsed>=.97f && elapsed-dt<.97f;
+            Toll=elapsed>=.97f && previous<.97f;
             if(elapsed>=2.21f)Begin(Act.Choice);
             return;
         }

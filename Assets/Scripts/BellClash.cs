@@ -30,9 +30,9 @@ public sealed partial class IslandGame {
             if(skyFight)ritual.Cancel();
             Say("峰    没关系，想好了再回来。");
         }else if(skyFight){
-            rain.SootheBell();Ring();
-            narrator.Listen(state==InkDuel.End.Soothed?"我听见它哭了。那也是我的声音。现在，牵住红绳吧。":
-                "绳子松了一点。剩下的，我想和你一起解开。");
+            rain.SootheBell(state==InkDuel.End.Soothed?RainStory.Manner.Listen:RainStory.Manner.Bell);Ring();
+            narrator.Listen(state==InkDuel.End.Soothed?"你看它手上的印子。跟我的一样。我们一起松手吧。":
+                "两边的翅膀散开了。里面那个一直拽着绳子的人……是我。");
         }else{
             GrantShore(chapter,ShoreVisit.Heart(chapter),0,state==InkDuel.End.Soothed);
         }

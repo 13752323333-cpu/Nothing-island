@@ -116,12 +116,15 @@ internal sealed class IslandNarrator : IDisposable {
         duck=Mathf.MoveTowards(duck,!pause && voice.clip && !muted?1:0,dt*(pause?3:voice.clip?5:1.35f));
         if(pause)return;
         if(sceneVoice!=scene){
-            Stop();requested=waiting=null;sceneVoice=scene;
+            Stop();waiting=null;sceneVoice=scene;
             if(!string.IsNullOrEmpty(scene)){
                 waiting=scene;cue=Cue.Listen;wait=0;origin=visit.place;
             }
         }
         if(scene!=null){
+            // Suppress ambient requests during the exchange. A new request on
+            // the first frame back (the key or bell) belongs to that frame.
+            requested=null;
             if(Caption!=null){
                 age+=dt;
                 if(age>=length && (!voice.clip || !voice.isPlaying))Stop();

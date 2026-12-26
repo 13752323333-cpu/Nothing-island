@@ -32,6 +32,7 @@ public sealed partial class IslandGame {
         return spot;
     }
     string Objective(){
+        if(ritual.AtKey)return "落英海    ·    "+ritual.Prompt;
         if(ritual.Raising && !duel.Active)return "飞进红绳，按住空格向上提起绳结";
         if(duel.Active)return duel.Title+"   ·   E 铃光    F 护翼    长按 B 安抚";
         if(deep.Active && rain.Free(deep.Isle))return "按 B 浮出水面，看看岸上";
@@ -51,11 +52,11 @@ public sealed partial class IslandGame {
     }
     bool Destination(out Vector3 q,out string name){
         q=default;name=null;
+        if(ritual.AtKey || duel.Active)return false;
         if(ritual.Raising){
             q=ritual.Holding?RainRitual.Knot(p)+ritual.GripOffset:RainRitual.Start(p);
             name=ritual.Holding?"提起红绳":"左手结";return true;
         }
-        if(duel.Active)return false;
         if(!deep.Active && !aloft && pinned>=0 && pinned!=current && rain.Open(pinned)){
             q=pinned==HiddenCove.Index?HiddenCove.Spawn:meadow.chart.Home(pinned);
             name=NameOf(pinned);return true;
@@ -86,7 +87,14 @@ public sealed partial class IslandGame {
         q=Spring(id);name=NameOf(id)+" · 深潭";return true;
     }
     void TideChanged(bool press){
-        if(!deep.Active || !rain.Observe(deep.Story,press,deep.EchoWindow))return;
+        if(!deep.Active || ritual.AtKey || passage.Returning)return;
+        if(!press && ritual.BeginKey(deep.Story)){
+            velocity=Vector3.zero;up=travelSpeed=0;
+            bell.PlayOneShot(meadow.stories.DoorKnock,.54f);pulseTime=Time.time;
+            self.Cue(SpiritGestures.Gesture.Listen);
+            return;
+        }
+        if(!rain.Observe(deep.Story,press,deep.EchoWindow))return;
         lastSea=returningLight=deep.Isle;
         PlayerPrefs.SetInt("isle.rain.last",lastSea);
         PlayerPrefs.Save();
@@ -124,10 +132,25 @@ public sealed partial class IslandGame {
         }
         if(Input.GetKeyDown(KeyCode.J))compass=!compass;
         bool e=Input.GetKeyDown(KeyCode.E),f=Input.GetKeyDown(KeyCode.F);
+        // B returns to the surface through the normal passage. A choice
+        // already made is retained, an interrupted question will be asked again.
+        if(ritual.AtKey && (Input.GetKeyDown(KeyCode.B) || Input.GetKeyDown(KeyCode.R))){
+            ritual.Cancel();return false;
+        }
         bool talking=ritual.Talking;
+        bool wasKeyChoice=ritual.AtKeyChoice;
         if(ritual.Raising && (Input.GetKeyDown(KeyCode.R) || !aloft))ritual.Cancel();
         ritual.Tick(dt,p,e,f);
-        if(ritual.Toll){
+        if(wasKeyChoice && ritual.WaitingForWind)self.Cue(SpiritGestures.Gesture.CatchLight);
+        if(ritual.AtKey && ritual.Toll){
+            pulseTime=Time.time;
+            if(!ritual.KeyAnswered)bell.PlayOneShot(meadow.stories.DoorKnock,.54f);
+            else{
+                if(rain.KeyReply==RainStory.Manner.Listen)bell.PlayOneShot(meadow.stories.BronzeVoice,.47f);
+                else Ring();
+                self.Cue(SpiritGestures.Gesture.Wonder);
+            }
+        }else if(ritual.Toll){
             rainBell.Pulse();
             if(ritual.Raising){velocity=Vector3.zero;up=travelSpeed=0;}
             if(ritual.GivingVoice)reread=-1;

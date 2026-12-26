@@ -121,7 +121,9 @@ public sealed partial class IslandGame {
         return pressed || (v.Active && v.Chapter==6 && Input.GetKeyDown(KeyCode.F));
     }
     void GrantShore(int island,int id,int light,bool quietVictory){
-        if(!rain.Help(island,id,light))return;
+        var manner=quietVictory?RainStory.Manner.Listen:RainStory.Manner.Bell;
+        bool battle=(island==TideMoment.Ship || island==TideMoment.Whale) && id==ShoreVisit.Heart(island);
+        if(!rain.Help(island,id,light,battle?manner:RainStory.Manner.Unknown))return;
         flareAt=kin.Sites[id];flareAge=0;flareIsle=island;sunrise=false;
         Ring();unchecked{calls++;}
         self.Cue(SpiritGestures.Gesture.Wonder);
@@ -173,7 +175,7 @@ public sealed partial class IslandGame {
         // A fast ascent can cut off Feng's line. Carry the disclosure across
         // the dissolve in print, independently of speech availability.
         flareAt=p;foundTime=Max(foundTime,6.2f);traceTime=0;
-        narrator.Listen(ShoreVoice.Wake(island,rain.FirstLight));
+        narrator.Listen(ShoreVoice.Wake(island,rain.FirstLight,rain.KeyReply));
         self.Cue(SpiritGestures.Gesture.Stretch);
         bell.PlayOneShot(meadow.stories.BronzeVoice,.63f);
         Say(NameOf(island)+"    ·    雨停了");
@@ -202,7 +204,7 @@ public sealed partial class IslandGame {
             if(dt>0 && transfer<0 && shore==island && !ritual.Talking && !visitShore.Active){
                 reminder-=dt;
                 if(firstWords>0 && (firstWords-=dt)<=0)
-                    narrator.Listen(rain.CanDive(island)?ShoreVoice.Below[island]:ShoreVoice.Welcome(island,rain.FirstLight));
+                    narrator.Listen(rain.CanDive(island)?ShoreVoice.Below[island]:ShoreVoice.Welcome(island,rain.FirstLight,rain.KeyReply));
                 if(reminder<=0 && narrator.Caption==null && !visitShore.Active){
                     reminder=48;
                     if(rain.CanDive(island))narrator.Listen(ShoreVoice.Below[island]);
@@ -228,7 +230,7 @@ public sealed partial class IslandGame {
         }
         shadows?.Show(duel,p);
         motes.Draw(meadow,kin,rain,p,view.transform,windClock,dt,fog,path,dest,
-            !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise,visitShore,duel);
+            !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise,visitShore,duel,ritual);
     }
     bool PauseWay=>deep.Active && !rain.Free(deep.Isle) &&
         ((deep.Isle==TideMoment.Pearl && rain.Promise && !rain.Away) ||

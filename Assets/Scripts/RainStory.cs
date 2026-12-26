@@ -19,10 +19,24 @@ internal sealed class RainStory {
     public int FirstLight {get;private set;}
     public bool HomeAnswered {get;private set;}
     public bool CalmBell {get;private set;}
-    public int Memory=>FirstLight|(HomeAnswered?4:0)|(CalmBell?8:0);
-    public void SootheBell(){
+    // Keep the original low four bits. Unknown means there is no record,
+    // never infer how a returning player handled an encounter.
+    internal enum Manner { Unknown, Bell, Listen }
+    public Manner KeyReply {get;private set;}
+    public Manner Lamp {get;private set;}
+    public Manner Flock {get;private set;}
+    public Manner Keeper {get;private set;}
+    public int Memory=>FirstLight|(HomeAnswered?4:0)|(CalmBell?8:0)|
+        ((int)KeyReply<<4)|((int)Lamp<<6)|((int)Flock<<8)|((int)Keeper<<10);
+    public bool AnswerKey(bool listen){
+        if(KeyReply!=Manner.Unknown || Free(TideMoment.Bubbles) || !CanDive(TideMoment.Bubbles))return false;
+        KeyReply=listen?Manner.Listen:Manner.Bell;
+        if(remember){PlayerPrefs.SetInt(MemoryKey,Memory);PlayerPrefs.Save();}
+        return true;
+    }
+    public void SootheBell(Manner manner=Manner.Unknown){
         if(!Clear || CalmBell)return;
-        CalmBell=true;
+        CalmBell=true;Keeper=manner;
         if(remember){PlayerPrefs.SetInt(MemoryKey,Memory);PlayerPrefs.Save();}
     }
     public void FinishHome(){
@@ -42,13 +56,17 @@ internal sealed class RainStory {
         for(int bits=Shore(i);bits>0;bits&=bits-1)count++;
         return count;
     }
-    public bool Help(int i,int id,int light=0){
+    public bool Help(int i,int id,int light=0,Manner manner=Manner.Unknown){
         if(i<0 || i!=Frontier || id<0 || id>=Sites || Restored(i,id))return false;
         if(i==0 && id==0 && (light==1 || light==2))FirstLight=light;
+        if(id==ShoreVisit.Heart(i)){
+            if(i==TideMoment.Ship)Lamp=manner;
+            if(i==TideMoment.Whale)Flock=manner;
+        }
         shore[i]|=1<<id;
         if(remember){
             PlayerPrefs.SetInt(ShoreKey+i,shore[i]);
-            if(i==0 && id==0)PlayerPrefs.SetInt(MemoryKey,Memory);
+            if(id==ShoreVisit.Heart(i))PlayerPrefs.SetInt(MemoryKey,Memory);
             PlayerPrefs.Save();
         }
         return true;
@@ -75,10 +93,18 @@ internal sealed class RainStory {
             if(bits>=0 && bits<=FullShore)shore[first]=bits;
         }
         int saved=remember?PlayerPrefs.GetInt(MemoryKey,0):memory;
-        if(saved>=0 && saved<=14 && (saved&3)<3){
+        if(saved>=0 && saved<=4095 && (saved&3)<3){
+            Manner Read(int shift){
+                int bits=(saved>>shift)&3;
+                return bits<3?(Manner)bits:Manner.Unknown;
+            }
+            if(CanDive(TideMoment.Bubbles))KeyReply=Read(4);
+            if(Restored(TideMoment.Ship,ShoreVisit.Heart(TideMoment.Ship)))Lamp=Read(6);
+            if(Restored(TideMoment.Whale,ShoreVisit.Heart(TideMoment.Whale)))Flock=Read(8);
             if(Restored(0,0))FirstLight=saved&3;
             HomeAnswered=Healed && (saved&4)!=0;
             CalmBell=Clear && (saved&8)!=0;
+            if(CalmBell)Keeper=Read(10);
         }
     }
     void Save(){
@@ -122,7 +148,7 @@ internal sealed class RainStory {
                 done=Lit && m.Distance>=10;
                 break;
             case TideMoment.Bubbles:
-                done=m.Released && m.Rise>=.98f;
+                done=m.Released && m.Rise>=.98f && KeyReply!=Manner.Unknown;
                 break;
             case TideMoment.Pearl:
                 if(pressed && here)Promise=true;
@@ -190,17 +216,17 @@ internal static class RainLines {
     };
     public static readonly string[] Thread={
         "桥下的雨在往天上落。别急着下水，先跟着我的光。岸上还有人在等。",
-        "你也听见那个「别」了吗？刚才它响了好多遍。现在，我听见后半句了。",
-        "黑雨碰到的东西，都会一遍遍说最害怕的那句话。连想念也会。",
+        "这截红线……先收着吧。刚才它一直喊「别」。你留在这里，才听见了后半句。",
+        "我也写过一封信。写了十几遍，开头都是「那晚雨太大」。后面一个字也没写。",
         "落泉岛有口雨钟。以前七片海把话送上去，钟一响，它们就随雨落回各自的窗前。",
         "那场雷雨以后，钟没再响。话都挤在钟肚里，洇成墨，又沿着七根线渗回水里。",
-        "那根红线……是我系的。我漏听了她的敲门声，竟以为让天永远不打雷，就能补上。",
+        "那条红绳是我系的。我求雨钟，别再让她怕雷了。后来连「明天见」也被我锁在了钟里。",
         "后来我找到了她。她说，那晚她最怕的，是雷停下来，门外还是一点声音都没有。",
-        "七根线都松了。可我还记得最后那个结，勒在手心里的样子。"
+        "我求过雨钟两件事。还有一句，我没告诉你。我说，别让明天来。明天她就要搬走了。"
     };
     public static readonly string[] Letter={
         "那年她要搬家。每次打雷，她都会敲两下门。我碰一下门环，告诉她，我在。",
-        "最后一晚，她敲了两下。我把它听成了雨。等我回头，屋里只剩下挪到门边的小椅子。",
+        "第一下，我听成了雨。第二下我听见了。我等她再敲一下。她也在等。天亮以后，车开走了。",
         "很多年以后，她在信封上画了这扇歪门，请我把信送给那晚的自己。",
         "「小小的我，窗边那个位置可以留着。等你长大，你也会给怕打雷的人开门。还有……」",
         "最后两个字被雨洇掉了。翅膀上的墨有一点烫。门里传来两下轻响。",
@@ -210,17 +236,17 @@ internal static class RainLines {
     };
     public static readonly string[] Confession={
         "我曾跟雨钟说，别让她再害怕了。它把这句话带到了每一片海。",
-        "后来，我每解开一点线，就听见那两下敲门声。我又把结系了回去。",
-        "这一次，你能帮我把红绳从钟钩上提起来吗？我想听完。"
+        "每次我碰到这个结，钟里就响起那两下。我又把它系紧了。今天，听到第二下就够了。",
+        "我把红绳系在这里，想把她留在昨天。可她今天过得怎么样，我还想听她讲。陪我把结提起来，好吗？"
     };
     public static readonly string[] Alone={
         "我把铃递给峰，松开了手。",
-        "我在。……对不起，那一晚，我来晚了。",
+        "我在。那晚，第二下我听见了。对不起，让你等了那么久。",
         "第一滴雨落在门环上。隔了一会儿，屋里有人把椅子拖回了饭桌。"
     };
     public static readonly string[] Together={
-        "我没有替峰说话。我把手放在了门环的另一边。",
-        "我在。我们都在。",
+        "峰的手有点抖。我扶住门环的另一边。我们只敲了一下。",
+        "我在。我们都在。你可以把椅子搬回去啦。",
         "两滴雨一前一后落进同一片水洼。涟漪碰到一起，又各自走远了。"
     };
     public static string First(int light)=>light==1?"你把光放在小兔脚边，等它自己走近。":
@@ -232,5 +258,32 @@ internal static class RainLines {
         "门缝底下亮起一点光。它挨着我的脚，耐心地等。跟那天我放在小兔脚边的一模一样。":
         light==2?"门缝里滚出一颗光点。又一颗。它们沿着回家的小路，像我那天给小兔留下的光一样。":
         "门缝里滚出一颗小小的光。它一直亮到我走上树根桥。";
-    public const string After="后来，又有一个孩子在雷声里敲了两下。这次，门外很快就响了第三声。";
+    // This page stays available even with narration disabled. A missing
+    // encounter on an old save leaves the corresponding margin blank.
+    public static string Keepsake(RainStory s,int page){
+        switch(page){
+            case 0:return s.FirstLight==0?null:First(s.FirstLight);
+            case 1:return s.Lamp==RainStory.Manner.Unknown?null:s.Lamp==RainStory.Manner.Listen?
+                "我们听完两串脚步。一串往海边去，一串回了家。":
+                "铃光拨开灯下的影子。里面藏着两双湿鞋，一大一小。";
+            case 2:return s.KeyReply==RainStory.Manner.Unknown?null:s.KeyReply==RainStory.Manner.Listen?
+                "我摊开手，峰停了好久，自己敲响了第三声。":"我把铃递到峰耳边。那晚，门的两边都在等第三声。";
+            case 3:return s.Flock==RainStory.Manner.Unknown?null:s.Flock==RainStory.Manner.Listen?
+                "鸦群一只接一只地静下来。最后一只，把小雀的第三声唱完了。":
+                "铃光穿过鸦群，空出一小片天。小雀终于听见自己的回声。";
+            case 4:return s.Keeper==RainStory.Manner.Unknown?null:s.Keeper==RainStory.Manner.Listen?
+                "最后松开绳子的，是一双和峰一模一样的手。":
+                "墨翼散开。我看清了，缚钟者手心也有那道勒痕。";
+            default:return null;
+        }
+    }
+    public static string KeyReplyLine(RainStory.Manner answer)=>answer==RainStory.Manner.Listen?
+        "刚才那一声，是我碰的。手抖得厉害。……原来这么轻，你也听得见。":
+        "你只摇了一下。我听清了。那年，我要是也肯信这一声就好了。";
+    public static string BellPromise(RainStory s){
+        if(s.KeyReply==RainStory.Manner.Listen)return "在落英海，你等了我那么久。那一声，我想再试一次。这回，让她也听见。";
+        if(s.KeyReply==RainStory.Manner.Bell)return "在落英海，你只摇了一下铃，我就听懂了。这回，换我来。我不等她再敲了。";
+        return Confession[1];
+    }
+    public const string After="许多年后，另一个孩子在雷声里敲了两下。搬走的那个姑娘放下手里的碗，伸手，轻轻敲了一下。";
 }
