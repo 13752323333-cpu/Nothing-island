@@ -85,6 +85,7 @@ Shader "Kongling/VeiledShore" {
             float broad=brush(q*.41),fleck=brush(q*2.73),grain=brush(q*11);
             float mottled=broad*.5+fleck*.32+grain*.18;
             float3 c=i.c.rgb;
+            float stoneWet=0;
             if(k<1.5){
                 float stratum=brush(float2(p.x*.26+p.z*.36,p.y*2.31+mottled*.87));
                 float moss=smoothstep(.25,.77,n.y*.52+mottled*.78-.23);
@@ -94,6 +95,21 @@ Shader "Kongling/VeiledShore" {
                 c=lerp(rock,k<.5?c:float3(.27,.44,.23),grass);
                 c*=.62+.81*mottled;
                 if(k<.5)c=lerp(c,float3(.19,.34,.32),.63*(1-smoothstep(-.04,.85,p.y)));
+            }
+            float3 uv=i.p*.73,dx=ddx(uv),dy=ddy(uv);
+            UNITY_BRANCH if(((garden && k<1.5) || abs(k-1)<.2) && d<32){
+                // The three projections keep the grain on a vertical bank
+                // as sharp as on the top. Apply relief only along the surface.
+                float3 w=n*n;w*=w;w/=max(.001,w.x+w.y+w.z);
+                float4 x=tex2Dgrad(_Loam,uv.yz,dx.yz,dy.yz);
+                float4 y=tex2Dgrad(_Loam,uv.xz,dx.xz,dy.xz);
+                float4 z=tex2Dgrad(_Loam,uv.xy,dx.xy,dy.xy);
+                float3 relief=w.x*float3(0,x.rg-.5)+w.y*float3(y.r-.5,0,y.g-.5)+w.z*float3(z.rg-.5,0);
+                float4 chips=x*w.x+y*w.y+z*w.z;
+                float strength=1-smoothstep(12,32,d);
+                n=normalize(n+(relief-n*dot(n,relief))*strength*1.35);
+                stoneWet=strength*(1-smoothstep(.035,.39,p.y+.16*(mottled-.5)));
+                c*=1+strength*((chips.b-.5)*1.31+.24*chips.a)-.19*stoneWet;
             }
             if(abs(k-2)<.2||abs(k-5)<.2){
                 float split=brush(float2((p.x+p.z)*8.4,p.y*.39)+broad*2);
@@ -110,6 +126,8 @@ Shader "Kongling/VeiledShore" {
             float3 fill=garden?lerp(float3(.36,.48,.6),_ShoreMist,.27):float3(.33,.48,.60);
             float3 key=garden?lerp(float3(.99,1,.78),_ShoreHue,.48):float3(1.04,1,.67);
             c*=fill+key*light*(.36+.64*shaft)*(.24+.76*shadow);
+            if(stoneWet>0)c+=stoneWet*(.17*key*shadow*pow(saturate(dot(n,normalize(sun+v))),62)
+                                        +float3(.046,.09,.12)*rim);
             c+=float3(.079,.18,.164)*rim+(garden?_ShoreHue*.69:float3(.91,.62,.24))*glow;
             if(abs(k-8)<.2)c+=_ShoreHue*(.11+.24*rim+.084*grain);
             if(garden && abs(k-3)<.2)c+=i.c.rgb*(.12+.24*saturate(dot(-v,sun)))*shadow;

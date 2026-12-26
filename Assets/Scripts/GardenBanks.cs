@@ -23,16 +23,20 @@ internal sealed partial class WaterGarden {
             for(int k=0;k<n;k++){
                 var at=p+along*fine.Range(-.81f,.81f)+outwards*fine.Range(-.17f,.73f);
                 float h=fine.Range(.38f,.87f)*(1.14f+.43f*Cos(j*1.71f));
+                // Offsetting the bank sample can move a clump onto a steep
+                // shelf. Find the bed under this root, even below the water.
+                float bed=field.Raycast(new Ray(origin+at+Y*22,-Y),out var ground,60)
+                    ?ground.point.y-origin.y:at.y;
                 if(j%3!=1){
-                    var foot=at-Y*.72f;
+                    var foot=at+Y*Min(-.72f,bed-at.y-.16f);
                     var tip=at+Y*h;
                     float a=m.Range(.54f,1.16f);
                     m.Sweep(new[]{foot,at,tip-Y*h*.29f,tip},new[]{a*.71f,a,a*.87f,a*.42f},
-                        Color.Lerp(Stone,green,.32f),7,1,false,.27f);
+                        Color.Lerp(Stone,green,.32f),12,1,false,.145f);
                     var lip=tip-Y*h*.093f;
-                    if(id!=5)m.Tube(lip,tip+Y*.037f,a*.64f,a*.4f,green,9,0,false);
+                    if(id!=5)m.Tube(lip,tip+Y*.037f,a*.49f,a*.34f,Color.Lerp(Stone,green,.74f),12,0,false);
                     at=tip;
-                }
+                }else at.y=bed;
                 if(k==0 && j%3==0 && id!=5){
                     int start=fine.VertexCount;
                     for(int b=0;b<7;b++){
@@ -56,15 +60,12 @@ internal sealed partial class WaterGarden {
                     float len=fine.Range(.26f,.96f);
                     var mid=a+d*len*.4f+Y*len*.86f;
                     var tip=a+d*len+Y*len*fine.Range(.36f,1.3f);
-                    var w=side*len*(id==1?.068f:.147f);
+                    var w=side*len*(id==1?.048f:.089f);
                     var tint=green*fine.Range(.62f,1.39f);
-                    int start=fine.VertexCount;
-                    fine.Quad(a,mid-w,tip,mid+Y*.059f,tint,3);
-                    fine.Quad(a,mid+Y*.059f,tip,mid+w,tint*.74f,3);
-                    fine.RootFrom(start,a,len);
+                    fine.BankLeaf(a,tip-a,w,tint,3,true);
                     if(b%7!=0)continue;
                     var spike=mid+Y*fine.Range(.21f,.94f);
-                    start=fine.VertexCount;
+                    int start=fine.VertexCount;
                     fine.Tube(a,spike,.014f,.009f,green,4,3,false);
                     for(int t=0;t<6;t++){
                         var dir=Rad(Tau*t/6);
