@@ -310,6 +310,7 @@ public sealed class SkyIslands {
             }
         }
     }
+    static bool Paved(int j,float seed)=>Mathf.Sin(j*Tau/44)>=-.94f && Variation(j+seed)>=.12f;
     void Garden(Vector3 center,float r,float seed,bool trim){
         const int n=52;
         Vector3 At(int j,float size,float h){
@@ -349,17 +350,90 @@ public sealed class SkyIslands {
         // Inlaid stone path interrupted at the spring on the south rim.
         for(int j=0;j<44;j++){
             float u=j*Tau/44,v=u+.136f;
-            if(Mathf.Sin(u)<-.94f||Variation(j+seed)<.12f)continue;
+            if(!Paved(j,seed))continue;
             var p=center+Up*.033f;
             Band(p+Circle(u)*r*.713f,p+Circle(v)*r*.713f,p+Circle(v)*r*.803f,p+Circle(u)*r*.803f,
                 Color.Lerp(stone,slate,.19f+.53f*Variation(j)),Marble);
         }
     }
 
-    void Rivers(Vector3 p,float r,float seed,float altitude){
+    const int steps=64,lanes=20,stride=lanes+1;
+    // Share the generated river vertices between rendering, the two
+    // travellers' footsteps and the sound of the falling water. No extra
+    // colliders: even a shallow sheet must remain walkable.
+    readonly Vector3[][] rivers=new Vector3[Radii.Length][];
+    static float Column(Vector3[] river,int row,float x){
+        float left=river[row].x;
+        return lanes*(x-left)/(river[row+lanes].x-left);
+    }
+    static bool Covers(Vector3 p,Vector3 a,Vector3 b,Vector3 c,int column,int row,bool second){
+        var u=b-a;var v=c-a;var q=p-a;
+        float det=u.x*v.z-u.z*v.x;
+        if(Mathf.Abs(det)<.000001f)return false;
+        float s=(q.x*v.z-q.z*v.x)/det,t=(u.x*q.z-u.z*q.x)/det;
+        if(s<-.0001f || t<-.0001f || s+t>1.0001f || u.y*s+v.y*t<=q.y)return false;
+        // The shader feathers the spring mouth and both banks. Use the
+        // middle of the fade so ripples do not retrigger on animated foam.
+        float x=(column+s+(second?0:t))/lanes,y=(row+t+(second?s:0))/steps;
+        return Mathf.Min(x,1-x)>=.065f && y>=.0305f;
+    }
+    bool InStream(int i,Vector3 p){
+        if(p.y>=.0921f || p.y<-.36f || p.z>-.49f*Radii[i] || Mathf.Abs(p.x)>.45f*Radii[i])return false;
+        var river=rivers[i];
+        float x=Column(river,0,p.x);
+        for(int k=0;k<steps;k++){
+            int a=k*stride;
+            if(river[a].y<=p.y)break;
+            float next=Column(river,a+stride,p.x);
+            int first=Mathf.Max(0,Mathf.FloorToInt(Mathf.Min(x,next)));
+            int last=Mathf.Min(lanes-1,Mathf.FloorToInt(Mathf.Max(x,next)));
+            for(int j=first;j<=last;j++){
+                int n=a+j;
+                if(Covers(p,river[n],river[n+1],river[n+stride+1],j,k,false) ||
+                   Covers(p,river[n],river[n+stride+1],river[n+stride],j,k,true))return true;
+            }
+            x=next;
+        }
+        return false;
+    }
+    internal Vector3 WaterPoint(int i,Vector3 at,bool spring){
+        var p=Center(i,at);
+        var river=rivers[i];
+        // Keep the source on the lip when above the falls. Below the lip,
+        // follow the same quadratic drop as the curtain.
+        float height=Mathf.Min(Ledges[i].y+58,122);
+        float fall=Mathf.Sqrt(Mathf.Clamp01((p.y+.092f-at.y)/height));
+        float row=(spring?.08f:.18f+.82f*fall)*steps;
+        int k=Mathf.Min(steps-1,(int)row);
+        Vector3 Sample(int n){
+            float x=Mathf.Clamp(Column(river,n,at.x-p.x),1,lanes-1);
+            int j=(int)x;
+            return Vector3.Lerp(river[n+j],river[n+j+1],x-j);
+        }
+        return p+Vector3.Lerp(Sample(k*stride),Sample((k+1)*stride),row-k);
+    }
+    // The flat spring and the inlaid ring are overlay meshes. Keep their
+    // gaps, but never override solid pillars that protrude above the water.
+    internal IslandSound.Fx Footing(int i,RaycastHit hit){
+        if(i<0)return IslandSound.Fx.Rock;
+        var d=hit.point-Center(i,hit.point);
+        float x=d.x/Radii[i],z=d.z/Radii[i],seed=i*2.14f;
+        if(InStream(i,d))return IslandSound.Fx.Ripple;
+        if(Mathf.Abs(hit.textureCoord.x-Moss)>.1f)return IslandSound.Fx.Rock;
+        float radiusSq=x*x+z*z;
+        if(radiusSq>=.711f*.711f && radiusSq<=.803f*.803f){
+            float a=Mathf.Repeat(Mathf.Atan2(z,x),Tau);
+            int j=Mathf.FloorToInt(a*44/Tau);
+            if(a-j*Tau/44<.136f && Paved(j,seed))return IslandSound.Fx.Rock;
+        }
+        return IslandSound.Fx.Grass;
+    }
+
+    void Rivers(Vector3 p,int island){
         // Joined spring, lip and spreading curtains. UVs follow the water
         // rather than the world axes, preserving flow around the bend.
-        const int steps=64,lanes=20;
+        float r=Radii[island],seed=island*2.14f,altitude=Ledges[island].y;
+        var river=rivers[island]=new Vector3[(steps+1)*stride];
         Vector3 At(float x,float t){
             float u=2*x-1;
             float fall=Mathf.Clamp01((t-.18f)/.82f);
@@ -367,21 +441,22 @@ public sealed class SkyIslands {
             float width=.33f+.06f*Mathf.Sin(seed+t*12)+.14f*fall;
             float warp=.033f*Mathf.Sin(x*15+seed)+.019f*Mathf.Sin(x*29+t*7)+.19f*Mathf.Sin(6*t+seed)*fall;
             float depth=Mathf.Min(altitude+58,122)*fall*fall;
-            return p+new Vector3(r*(width*u+.068f*Mathf.Sin(t*8+seed)*fall),.092f-depth,
+            return new Vector3(r*(width*u+.068f*Mathf.Sin(t*8+seed)*fall),.092f-depth,
                 -r*(path+warp*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.06f,.3f,t))-.055f*u*u));
         }
-        Vector2 UV(float x,float t)=>new Vector2(x,t);
-        void Face(Vector2 a,Vector2 b,Vector2 c){
+        for(int k=0;k<=steps;k++)for(int j=0;j<=lanes;j++)
+            river[k*stride+j]=At(j/(float)lanes,k/(float)steps);
+        Vector2 UV(int n)=>new Vector2(n%stride/(float)lanes,n/stride/(float)steps);
+        void Face(int a,int b,int c){
             int start=uv.Count;
-            Tri(At(a.x,a.y),At(b.x,b.y),At(c.x,c.y),ice);
+            Tri(p+river[a],p+river[b],p+river[c],ice);
             if(start==uv.Count)return;
-            uv[start]=a;uv[start+1]=b;uv[start+2]=c;
+            uv[start]=UV(a);uv[start+1]=UV(b);uv[start+2]=UV(c);
         }
         for(int k=0;k<steps;k++)for(int j=0;j<lanes;j++){
-            float x=j/(float)lanes,y=(j+1f)/lanes;
-            float t=k/(float)steps,u=(k+1f)/steps;
-            Face(UV(x,t),UV(y,t),UV(y,u));
-            Face(UV(x,t),UV(y,u),UV(x,u));
+            int n=k*stride+j;
+            Face(n,n+1,n+stride+1);
+            Face(n,n+stride+1,n+stride);
         }
     }
     void Aqueduct(){
@@ -523,7 +598,7 @@ public sealed class SkyIslands {
             Garden(ledges[i],radii[i],i*2.14f,true);
             Flush("Garden tracery and ivy "+i,false);
         }
-        for(int i=0;i<HighGardens;i++)Rivers(ledges[i],radii[i],i*2.14f,ledges[i].y);
+        for(int i=0;i<HighGardens;i++)Rivers(ledges[i],i);
         Flush("Sky rivers",false,water);
         var block=new MaterialPropertyBlock();
         var pillars=new Vector4[6];
@@ -545,7 +620,7 @@ public sealed class SkyIslands {
             block.SetFloat("_GardenID",i);
             root.GetComponent<Renderer>().SetPropertyBlock(block);
             leaves.GetComponent<Renderer>().SetPropertyBlock(block);
-            Rivers(Vector3.zero,r,seed,ledges[i].y);
+            Rivers(Vector3.zero,i);
             Flush("Sky river "+i,false,water,root);
         }
         Ridge(0);Ridge(1);

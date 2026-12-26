@@ -4,6 +4,7 @@ using static ForestMesh;
 
 // Small reusable surfaces for both the sky meadows and the sunken gardens.
 internal sealed partial class ForestMesh {
+    internal int CollisionFaces=>hard.Count/3;
     // A nearly level, worn tread with individually chipped shoulders.
     internal void Flagstone(Vector3 center,float phase,Color tint){
         const int count=14;
@@ -79,8 +80,57 @@ public sealed class CloudHavens : IDisposable {
     Material paint;
     readonly WaterBody[] instruments=new WaterBody[Places.Length];
     readonly float[] seen=new float[Places.Length];
+    readonly int[] soilFaces=new int[Places.Length];
+    int firstBough;
+    const int veils=4,strands=13;
+    readonly Vector3[] springs=new Vector3[veils*strands];
+    readonly float[] drops=new float[veils*strands];
+    internal void NearestFall(Vector3 at,ref float nearest,ref Vector3 point){
+        if(!land[2] || !land[2].gameObject.activeInHierarchy)return;
+        var local=at-land[2].position;
+        if(local.sqrMagnitude>90*90)return;
+        for(int j=0;j<springs.Length;j++){
+            var q=springs[j];
+            q.y=Mathf.Clamp(local.y,q.y-drops[j],q.y);
+            float d=(q-local).sqrMagnitude;
+            if(d>=nearest*nearest)continue;
+            nearest=Mathf.Sqrt(d);point=q+land[2].position;
+        }
+    }
     int tuned=-1;
     float chime=-100;
+    readonly Vector3[] petals=new Vector3[164];
+    Vector3 reed,heardAt;
+    Quaternion heardTurn;
+    int heard=-1;
+    // Read the resolved transform after collision handling. A blocked bell
+    // or gear does not keep sounding just because its target is moving.
+    internal void ListenToShrine(IslandSound audio,int i,Vector3 feet){
+        if(i<0 || !mobile[i] || !mobile[i].gameObject.activeInHierarchy){heard=-1;return;}
+        var part=mobile[i];
+        var turn=part.localRotation;
+        var pos=part.localPosition;
+        bool moved=heard==i && ((pos-heardAt).sqrMagnitude>.0000001f || Quaternion.Angle(heardTurn,turn)>.01f);
+        var previous=heardTurn;
+        float rise=pos.y-heardAt.y;
+        heard=i;heardAt=pos;heardTurn=turn;
+        if(!moved)return;
+        if(i==0){
+            if((previous*up).x*(turn*up).x<=0)
+                audio.Play(IslandSound.Fx.Chimes,part.TransformPoint(-up*2.88f),.13f,28,7.1f,.84f);
+        }else if(i==1){
+            var local=part.InverseTransformPoint(feet);
+            float best=float.PositiveInfinity;
+            Vector3 nearest=default;
+            foreach(var petal in petals){
+                float d=(local-petal).sqrMagnitude;
+                if(d<best){best=d;nearest=petal;}
+            }
+            audio.Play(IslandSound.Fx.Leaves,part.TransformPoint(nearest),.116f,19,3.6f);
+        }else if(i==2){
+            if(rise<-.012f)audio.Play(IslandSound.Fx.Drops,part.TransformPoint(reed),.101f,15,3.94f,1.29f);
+        }else audio.Play(IslandSound.Fx.Clock,part.TransformPoint(up*6.8f),.098f,18,3.25f,.69f);
+    }
     public static Vector3 Center(int i,Vector3 p)=>CloudFlight.Nearest(Places[i],p);
     public static int Nearby(Vector3 p,float extra=0){
         if(p.y<130)return -1;
@@ -105,7 +155,23 @@ public sealed class CloudHavens : IDisposable {
             +rise*IslandRelief.Humus(p.x,p.z,i);
     }
     static float Rim(float a,int i)=>Radius[i]*(1+.056f*Mathf.Sin(5*a+i)+.071f*Mathf.Sin(3*a)+.039f*Mathf.Cos(7*a));
-    static void Shape(ForestMesh m,int i){
+    static float PathWear(Vector3 q){
+        float distance=Mathf.Abs(q.x-1.29f*Mathf.Sin(q.z*.22f));
+        return Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.91f,.47f,distance))
+            *Mathf.SmoothStep(0,1,Mathf.InverseLerp(6,1,q.z));
+    }
+    // The paths, steps, roots and shrine all share a collider. Use the
+    // actual face hit by the foot, including the gaps between paving stones.
+    internal IslandSound.Fx Footing(int i,RaycastHit hit){
+        var q=hit.point-Center(i,hit.point);
+        if(hit.triangleIndex<soilFaces[i])
+            return PathWear(q)>.56f?IslandSound.Fx.Soil:IslandSound.Fx.Grass;
+        if(i==1 && hit.triangleIndex>=firstBough)return IslandSound.Fx.Bark;
+        if(i==2 && Mathf.Abs(q.y-.87f)<.025f && q.x*q.x+(q.z-5)*(q.z-5)<3.13f*3.13f)
+            return IslandSound.Fx.Ripple;
+        return IslandSound.Fx.Rock;
+    }
+    void Shape(ForestMesh m,int i){
         const int steps=64;
         Vector3 Top(float a,float radius){
             var p=Rad(a)*(Rim(a,i)*radius/Radius[i]);
@@ -115,14 +181,10 @@ public sealed class CloudHavens : IDisposable {
         for(int j=0;j<steps;j++)rim[j]=Top(j*Tau/steps,Radius[i]);
         ForestFloor.Grid(rim,Radius[i],.77f,Top,out var top,out var faces);
         var trail=new Vector2[top.Length];
-        for(int j=0;j<top.Length;j++){
-            var q=top[j];
-            float distance=Mathf.Abs(q.x-1.29f*Mathf.Sin(q.z*.22f));
-            trail[j].y=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.91f,.47f,distance))
-                *Mathf.SmoothStep(0,1,Mathf.InverseLerp(6,1,q.z));
-        }
+        for(int j=0;j<top.Length;j++)trail[j].y=PathWear(top[j]);
         var turf=C(Meadow[i]);
         m.AddSoil(top,faces,trail,turf*.76f,turf*1.21f);
+        soilFaces[i]=m.CollisionFaces;
         for(int j=0;j<steps;j++){
             Vector3 Layer(int seg,int k){
                 var q=rim[seg%steps];float h=seg*Tau/steps;
@@ -214,7 +276,7 @@ public sealed class CloudHavens : IDisposable {
             m.Flagstone(q,n*2.4f+i,stone*m.Range(.86f,1.13f));
         }
     }
-    static void Landmark(ForestMesh m,ForestMesh moving,int i){
+    void Landmark(ForestMesh m,ForestMesh moving,int i){
         var o=z*5;
         void Disk(float a,float b,float r,Color c,int kind=1)=>m.Tube(o+a*up,o+b*up,r,r,c,32,kind);
         Disk(-.05f,.084f,5.92f,stone);Disk(.084f,.1f,5.3f,slate);Disk(.1f,.125f,4.89f,C(0x98b3b0));
@@ -261,6 +323,7 @@ public sealed class CloudHavens : IDisposable {
             moving.Oval(-up*2.88f,Vector3.one*.35f,C(Bud[i]),3);
             moving.SolidSkin(0,ForestMesh.Skin.Structure,.037f);
         }else if(i==1){
+            firstBough=m.CollisionFaces;
             for(int k=0;k<8;k++){
                 float a=k*Tau/8+.4f;
                 var foot=o+Rad(a)*m.Range(8,14);
@@ -302,14 +365,16 @@ public sealed class CloudHavens : IDisposable {
                     }
                 }
             }
-            for(int k=0;k<164;k++){
+            for(int k=0;k<petals.Length;k++){
                 var v=Rad(k*2.4f)*m.Range(1,11)+up*m.Range(.75f,9.3f);
+                petals[k]=v;
                 moving.BankLeaf(v,x*.16f+z*.11f+up*.07f,Rad(k*.13f)*.065f,C(Bud[i]),3);
             }
         }else if(i==2){
             Disk(.14f,.82f,3.47f,slate);Disk(.82f,.87f,3.13f,C(0x5fe2ec),4);
             for(int j=0;j<15;j++){
                 var v=Rad(j*2.4f)*m.Range(.3f,2.62f)+up*.86f;
+                if(j==0)reed=v;
                 float h=m.Range(2,9);var d=v+Rad(j*2.4f)*1.36f+up*h;
                 // The reeds telescope into brass sockets below the waterline.
                 moving.Tube(v-up*.737f,v,.438f,.482f,slate,10,1,false);
@@ -327,12 +392,14 @@ public sealed class CloudHavens : IDisposable {
                     moving.Oval(r*m.Range(3.4f,5.6f)+up*m.Range(.5f,4.02f),Vector3.one*m.Range(.039f,.12f),C(Bud[i]),3,5,3);
                 }
             }
-            for(int k=0;k<4;k++){
+            for(int k=0;k<veils;k++){
                 float a=k*1.53f;
-                for(int j=0;j<13;j++){
+                for(int j=0;j<strands;j++){
                     var v=Rad(a+.012f*j)*(Rim(a+.012f*j,i)+.48f);
                     v.y=Height(v,i);
-                    m.Tube(v-up*m.Range(24,41),v,.12f,.42f,j%3==0?C(0xadeef5):C(0x55beeb),5,4,false);
+                    int slot=k*strands+j;
+                    springs[slot]=v;drops[slot]=m.Range(24,41);
+                    m.Tube(v-up*drops[slot],v,.12f,.42f,j%3==0?C(0xadeef5):C(0x55beeb),5,4,false);
                 }
             }
         }else{

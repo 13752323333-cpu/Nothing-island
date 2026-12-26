@@ -59,7 +59,8 @@ public sealed class WindGarden : IDisposable {
     static readonly Color Pearl=new Color(.995f,.95f,.81f),Gold=new Color(1,.647f,.19f),
         Jade=new Color(.067f,.38f,.50f),Light=new Color(.59f,1,.98f);
     static Vector3 Arc(float a)=>new Vector3(Mathf.Cos(a),Mathf.Sin(a),0);
-    static Mesh Harp(out Mesh frame){
+    readonly Vector3[] pendants=new Vector3[6];
+    Mesh Harp(out Mesh frame){
         var m=new Form();
         // The two tapered branches meet at the foot and unfurl into a lyre.
         for(int j=-1;j<=1;j+=2){
@@ -94,6 +95,7 @@ public sealed class WindGarden : IDisposable {
             for(int f=0;f<3;f++){
                 var pin=Bow(.042f+.057f*f);
                 var drop=new Vector3(pin.x,-19+f*.28f,0);
+                pendants[(side<0?0:3)+f]=drop;
                 m.Jewel(pin,new Vector3(.26f,.25f,.31f),Gold);
                 m.Cord(2,t=>Vector3.Lerp(pin,drop,t),t=>.044f,Gold,1);
                 m.Jewel(drop,new Vector3(.27f,1.43f,.27f),Light);
@@ -107,6 +109,22 @@ public sealed class WindGarden : IDisposable {
             m.Jewel(p,Vector3.one*(k%3==0?.163f:.08f),Pearl);
         }
         return m.Bake("Wind harp");
+    }
+    // The lower jewels are offset to both sides of the bow. The frame
+    // tilts with the route, so world down does not locate the strings.
+    internal void ListenToHarp(IslandSound audio,Vector3 feet){
+        if(!root || !root.activeSelf)return;
+        foreach(var harp in gates){
+            if((harp.position-feet).sqrMagnitude>46*46)continue;
+            var local=harp.InverseTransformPoint(feet);
+            float best=24*24;
+            int pin=-1;
+            for(int j=0;j<pendants.Length;j++){
+                float d=(local-pendants[j]).sqrMagnitude;
+                if(d<best){best=d;pin=j;}
+            }
+            if(pin>=0)audio.Play(IslandSound.Fx.Chimes,harp.TransformPoint(pendants[pin]),.084f,26,6.7f,.84f-.053f*(pin%3));
+        }
     }
     static Mesh Manta(bool near){
         var m=new Form();
