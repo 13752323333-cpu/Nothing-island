@@ -6,6 +6,8 @@ using Object=UnityEngine.Object;
 internal sealed class IslandNarrator : IDisposable {
     const string Preference="isle.narration";
     enum Mode { Speech, Captions, Off }
+    enum Cue { Travel, Sight, Listen }
+    Cue cue;
     Mode mode=(Mode)Mathf.Clamp(PlayerPrefs.GetInt(Preference,0),0,2);
     readonly WindStory story=new WindStory();
     readonly AudioSource voice;
@@ -29,7 +31,9 @@ internal sealed class IslandNarrator : IDisposable {
         PlayerPrefs.SetInt(Preference,(int)mode);PlayerPrefs.Save();
     }
     public void Listen(string line){
-        if(mode!=Mode.Off && line!=null && (line!=Caption || fading) && line!=waiting)requested=line;
+        if(mode==Mode.Off || line==null)return;
+        if(line==waiting || (line==Caption && !fading))cue=Cue.Listen;
+        else requested=line;
     }
     public void CloseLetter(){
         if(requested==TideMoment.LetterText)requested=null;
@@ -85,7 +89,14 @@ internal sealed class IslandNarrator : IDisposable {
         duck=Mathf.MoveTowards(duck,!pause && voice.clip && !muted?1:0,dt*(pause?3:voice.clip?5:1.35f));
         if(pause)return;
         if(crossing)requested=null;
-        if(waiting!=null && (crossing || (origin!=visit.place && !story.Portable(waiting))))waiting=null;
+        string sight=story.Observe(crossing?null:visit.keepsake,dt);
+        if(waiting!=null && (crossing || (origin!=visit.place && !story.Portable(waiting)) ||
+            (cue==Cue.Sight && waiting!=visit.keepsake)))waiting=null;
+        // Looking at a new object can replace ambient speech, but a deliberate
+        // listen takes precedence. Never queue an object that has left view.
+        bool automatic=requested==null && sight!=null && sight!=waiting &&
+            (cue!=Cue.Listen || (Caption==null && waiting==null));
+        if(automatic)requested=sight;
         if(Caption!=null){
             away=origin==visit.place?0:away+dt;
             fading|=crossing || requested!=null || (away>.48f && !story.Portable(Caption));
@@ -100,6 +111,7 @@ internal sealed class IslandNarrator : IDisposable {
         }
         string next=story.Step(visit,dt,crossing || Caption!=null || waiting!=null || requested!=null);
         if(requested!=null || next!=null){
+            cue=automatic?Cue.Sight:requested!=null?Cue.Listen:Cue.Travel;
             waiting=requested??next;requested=null;
             origin=visit.place;wait=0;
         }

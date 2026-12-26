@@ -391,14 +391,14 @@ public sealed class IslandGame : MonoBehaviour {
         if(!deep.Active || !deep.Story.Reading)narrator.CloseLetter();
         sea.SetHeight(eye.y,clock);
         winds.Step(clock,p,face,travelSpeed,paired,other,otherFace,paired?room.Friend.speed:0);
-        memories.Step(p,clock,!ride.Active && !menu && passage.Cover<.01f);
+        memories.Step(p,clock,!ride.Active && !menu && passage.Cover<.01f,view);
         meadow.stories.Step(resident,p,clock,menu?0:dt);
         mirrors.Step(resident,p,face,travelSpeed,mode,clock,dt);
         int shore=current==HiddenCove.Index && p.y<HiddenCove.Center.y+16?current:resident;
         int cloud=aloft && !ride.Active?CloudHavens.Nearby(p,2):-1;
         int place=WindStory.Place(shore,deep.Isle,aloft,cloud);
         var visit=new WindStory.Visit {
-            place=place,detail=WindStory.Detail(place,p,meadow,deep),
+            place=place,detail=WindStory.Detail(place,p,meadow,deep),keepsake=memories.Narration,
             moving=ride.Seated || travelSpeed>.45f || Mathf.Abs(up)>.7f,
             rest=rest,swimming=swimming,riding=ride.Seated,together=together,seeds=Count()
         };
@@ -580,12 +580,13 @@ public sealed class IslandGame : MonoBehaviour {
                 }
             }
             Vector3 point=default;
+            float ink=0;
             bool showMemory=!Input.GetKey(KeyCode.Tab) && !(deep.Active && deep.Story.InReach) &&
                 memories!=null && memories.ScreenPoint(view,out point);
             if(showMemory){
                 float x=point.x/scale, y=h-point.y/scale;
                 float width=Mathf.Min(464,w-20),left=Mathf.Clamp(x-width/2,10,w-width-10);
-                float ink=memories.Opacity*Mathf.InverseLerp(84,144,y);
+                ink=memories.Opacity*Mathf.InverseLerp(84,144,y);
                 var r=new Rect(left,y-121,width,107);
                 Box(r,.78f*ink);
                 Label(new Rect(left,r.y+4,width,30),memories.Caption,16,.85f*ink);
@@ -595,10 +596,10 @@ public sealed class IslandGame : MonoBehaviour {
                     new Color(1,.85f,.59f,.8f*ink),0,1);
             }
             string spoken=narrator.Caption;
-            if(spoken!=null && !Input.GetKey(KeyCode.Tab) && !(showMemory && (spoken==memories.Story || spoken==memories.Reply)) &&
+            if(spoken!=null && !Input.GetKey(KeyCode.Tab) && !(ink>.45f && spoken==memories.Narration) &&
                 !(deep.Active && deep.Story.Reading && spoken==TideMoment.LetterText)){
                 float width=Mathf.Clamp(spoken.Length*20+66,280,986);
-                float height=spoken==TideMoment.LetterText?78:50;
+                float height=spoken.Contains("\n")?78:50;
                 var r=new Rect((w-width)*.5f,subtitleBottom-height,width,height);
                 Box(r,.68f*narrator.Opacity);
                 Label(r,spoken,19,narrator.Opacity);

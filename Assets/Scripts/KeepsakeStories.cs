@@ -4,9 +4,10 @@ internal sealed partial class Keepsakes {
     enum Form { Clock, Lamp, Chair, Glass, Cup, Bell, Book, Frame, Leaf, Plane, Pen, Kite, Spool, Boat, Letter, Chime, Compass, Umbrella, Fan, Flower, Bird, Key, Candle, Mirror, Mask, Moon, Box, Locket, Bottle, Shell, Cage, Anchor, Star, Scope, Wheel, Crown }
     readonly struct Tale {
         public readonly Form form;
-        public readonly string title,line,letter;
+        public readonly string title,line,letter,narration;
         public Tale(Form shape,string name,string thought,string letter){
             form=shape;title=name;line=thought;this.letter=letter;
+            narration=thought+"\n「"+letter+"」";
         }
     }
     const int PerChapter=6,SeaStart=7,SkyStart=14;

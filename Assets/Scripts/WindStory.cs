@@ -7,7 +7,7 @@ internal sealed class WindStory {
     internal const int Sea=7,Haven=14,Sky=18,Crossing=19;
     internal struct Visit {
         public int place;
-        public string detail;
+        public string detail,keepsake;
         public bool moving,rest,swimming,riding,together;
         public int seeds;
     }
@@ -64,6 +64,14 @@ internal sealed class WindStory {
         if(Portable(line)){fragment++;travelling=0;}
     }
     bool New(string line)=>line!=null&&!heard.Contains(line);
+    string lookingAt;
+    float dwell;
+    internal string Observe(string line,float dt){
+        if(line!=lookingAt){lookingAt=line;dwell=0;}
+        if(!New(line))return null;
+        dwell+=dt;
+        return dwell>=.7f?line:null;
+    }
 
     // Use local time. Neither a remote host's clock nor shared seed counts
     // should move the listener to a later sentence of the letter.

@@ -104,9 +104,11 @@ internal sealed partial class Keepsakes : System.IDisposable {
     readonly Transform root=new GameObject("拾光").transform;
     Material sky;
     Site focus;
+    const float ReadRange=4.35f,SightRange=7.5f;
     public string Caption=>focus==null?null:Stories[focus.index].title;
     public string Story=>focus==null?null:Stories[focus.index].line;
     public string Reply=>focus==null?null:Stories[focus.index].letter;
+    public string Narration=>focus==null?null:Stories[focus.index].narration;
     public float Opacity {get;private set;}
     public Keepsakes(Meadow world,DeepSea sea){
         this.world=world;this.sea=sea;
@@ -114,14 +116,25 @@ internal sealed partial class Keepsakes : System.IDisposable {
     }
     public bool ScreenPoint(Camera camera,out Vector3 screen){
         screen=default;
-        if(focus==null||!focus.view.Visible(camera.transform.position))return false;
+        if(focus==null||Opacity<=0||!focus.view.Visible(camera.transform.position))return false;
         var b=focus.view.collider.bounds;
         screen=camera.WorldToScreenPoint(b.center+Up*(b.extents.y+.16f));
         return screen.z>0&&screen.x>0&&screen.x<Screen.width&&screen.y>0&&screen.y<Screen.height;
     }
-    public void Step(Vector3 p,float t,bool available){
+    // Both the player and the camera must have a clear sight line. The
+    // third-person camera can otherwise pick up objects behind a wall.
+    static bool InFrame(Camera camera,Vector3 at,float distanceSq,out float offCenter){
+        var point=camera.WorldToViewportPoint(at);
+        float x=point.x-.5f,y=point.y-.5f;
+        offCenter=x*x+y*y;
+        float limit=distanceSq<=ReadRange*ReadRange?.47f:.32f;
+        return point.z>camera.nearClipPlane && point.z<camera.farClipPlane &&
+            Mathf.Abs(x)<limit && Mathf.Abs(y)<limit;
+    }
+    public void Step(Vector3 p,float t,bool available,Camera camera=null){
         var eye=p+Up;
-        float best=4.35f*4.35f;
+        float range=camera?SightRange:ReadRange;
+        float best=float.MaxValue,distanceSq=range*range;
         Site nearest=null;
         if(sea.Active && (sea.Story.InReach || sea.Story.Hint!=null || sea.Nearby(p)!=null))available=false;
         foreach(var patch in patches){
@@ -148,18 +161,24 @@ internal sealed partial class Keepsakes : System.IDisposable {
                 }
                 if(bind||(patch.Sky&&v.root.position!=center+s.offset))v.root.position=center+s.offset;
                 if(bind||t-s.struck<5)v.Move(t-s.struck);
-                var d=(v.Center-eye).sqrMagnitude;
-                if(!available||d>=best||!v.Visible(eye))continue;
-                nearest=s;best=d;
+                if(!available)continue;
+                var at=v.Center;
+                float d=(at-eye).sqrMagnitude,offCenter=0;
+                if(d>=range*range || (camera && !InFrame(camera,at,d,out offCenter)))continue;
+                // A small bias keeps the same subject when two props overlap.
+                float score=d+offCenter*90;
+                if(camera && s==focus)score*=.85f;
+                if(score>=best || !v.Visible(eye) || (camera && !v.Visible(camera.transform.position)))continue;
+                nearest=s;best=score;distanceSq=d;
             }
         }
         if(sky)sky.SetFloat("_T",t);
         focus=nearest;
-        Opacity=Mathf.SmoothStep(0,1,Mathf.InverseLerp(4.35f,3.05f,Mathf.Sqrt(best)));
+        Opacity=Mathf.SmoothStep(0,1,Mathf.InverseLerp(ReadRange,3.05f,Mathf.Sqrt(distanceSq)));
     }
     public string Listen(Vector3 p,float t){
-        if(focus==null || (focus.view.Center-p-Up).sqrMagnitude>22)return null;
-        focus.struck=t;return Story;
+        if(focus==null || (focus.view.Center-p-Up).sqrMagnitude>SightRange*SightRange)return null;
+        focus.struck=t;return Narration;
     }
     static void Release(Object o){
         if(!o)return;

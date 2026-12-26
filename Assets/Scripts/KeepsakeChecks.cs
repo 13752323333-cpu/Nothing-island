@@ -28,6 +28,12 @@ internal sealed partial class Keepsakes {
     }
 
     public void Verify(CloudHavens havens){
+        var camera=new GameObject("Keepsake sight check").AddComponent<Camera>();
+        camera.enabled=false;
+        try{VerifySight(havens,camera);}
+        finally{Release(camera.gameObject);}
+    }
+    void VerifySight(CloudHavens havens,Camera camera){
         float t=1;
         var ids=new HashSet<int>();
         var lines=new HashSet<string>();
@@ -55,9 +61,15 @@ internal sealed partial class Keepsakes {
                     if(patch.area!=Area.Sea)q.y=v.root.position.y+(site.mount==Mount.Hanging?-2.9f:1.25f);
                     if(Physics.CheckSphere(q,.21f,Solid,QueryTriggerInteraction.Ignore))continue;
                     var player=q-Up;
-                    Step(player,t+=.15f,true);
+                    camera.transform.SetPositionAndRotation(q,Quaternion.LookRotation(v.Center-q));
+                    Step(player,t+=.15f,true,camera);
                     if(focus!=site||Caption!=tale.title||Story!=tale.line||Reply!=tale.letter||Opacity<.1f)continue;
-                    found=Listen(player,t)==tale.line;
+                    if(Narration!=tale.line+"\n「"+tale.letter+"」" || Listen(player,t)!=Narration)
+                        throw new System.Exception("Mismatched wind story "+tale.title);
+                    camera.transform.rotation=Quaternion.LookRotation(q-v.Center);
+                    Step(player,t,true,camera);
+                    if(focus==site)throw new System.Exception("Behind camera "+tale.title);
+                    found=true;
                     Step(player+Vector3.right*.23f,t+=.8f,true);
                     if(before!=v.body.position||facing!=v.body.rotation||scale!=v.body.lossyScale)
                         throw new System.Exception("Unstable pose "+Caption);

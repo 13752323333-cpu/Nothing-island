@@ -24,6 +24,13 @@ internal static class WindChecks {
             for(int j=0;j<25;j++)path.Step(v,.1f,false);
             Require(path.Step(v,.2f,false)==WindLines.Return[id],"revisit "+id);
         }
+        var gaze=new WindStory();
+        Require(gaze.Observe("clock",.5f)==null,"brief glance");
+        Require(gaze.Observe(null,1)==null && gaze.Observe("clock",.3f)==null,"lost sight");
+        Require(gaze.Observe("lamp",.45f)==null && gaze.Observe("lamp",.3f)=="lamp","changed target");
+        gaze.Started("lamp");
+        gaze.Observe(null,2);
+        Require(gaze.Observe("lamp",1)==null && gaze.Observe("clock",1)=="clock","repeat after turning back");
         var route=new WindStory();
         var visit=new WindStory.Visit{moving=true};
         int part=0;
