@@ -1,0 +1,99 @@
+using UnityEngine;
+
+// All dimensions are in IslandGame's 1280 x 720 reference space.
+public sealed partial class IslandGame {
+    void GlowDot(float x,float y,float r,Color color){
+        GUI.DrawTexture(new Rect(x-r,y-r,2*r,2*r),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,color,0,r);
+    }
+    void Hairline(float x,float y,float length){
+        GUI.DrawTexture(new Rect(x,y,length,1),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
+            new Color(.62f,.91f,.92f,.24f),0,0);
+    }
+    void Verse(Rect area,string words,int size,bool inward=false){
+        bool wrap=text.wordWrap;
+        text.wordWrap=true;
+        Label(area,words,size,1,inward);
+        text.wordWrap=wrap;
+    }
+    void DrawRitual(float w,float h){
+        var r=new Rect(w*.5f-381,h-211,762,180);
+        Box(r,.91f);
+        Label(new Rect(r.x,r.y+10,r.width,30),ritual.Speaker,18,.97f,true);
+        Verse(new Rect(r.x+30,r.y+37,r.width-60,82),ritual.Words,21,ritual.Speaker=="我");
+        Hairline(r.x+64,r.y+123,r.width-128);
+        Label(new Rect(r.x,r.y+130,r.width,39),ritual.Prompt,17,.9f);
+    }
+    void DrawJournal(float w,float h){
+        Box(new Rect(0,0,w,h),.37f);
+        IslandMap(w,h);
+        float l=w*.5f-615,r=w*.5f+274,y=(h-462)*.5f-12;
+        Box(new Rect(l,y,341,462),.92f);Box(new Rect(r,y,341,462),.92f);
+        Label(new Rect(l,y+12,341,39),RainLines.Title,21);
+        Label(new Rect(l,y+50,341,26),"听完的话     "+rain.Count+"  /  7",16,.95f,true);
+        int id=pinned>=0?pinned:rain.Clear || foundTime>0?Mathf.Max(0,lastSea):Selected();
+        for(int i=0;i<7;i++){
+            float top=y+85+i*45;
+            Color tint=ForestMesh.C(RainBell.Pigment(i));
+            if(i==id)Box(new Rect(l+9,top+1,323,42),.94f);
+            GlowDot(l+32,top+21,8,tint);
+            if(!rain.Free(i))GlowDot(l+32,top+21,6,new Color(.07f,.15f,.22f));
+            Label(new Rect(l+48,top,25,43),(i+1).ToString(),15,.72f);
+            Label(new Rect(l+77,top,87,43),NameOf(i),17);
+            Label(new Rect(l+165,top,80,43),DeepSea.Themes[i],16,.92f,true);
+            Label(new Rect(l+243,top,76,43),rain.Free(i)?"已归还":"逆雨",15,rain.Free(i)?1:.58f);
+        }
+        Hairline(l+25,y+409,291);
+        Label(new Rect(l,y+415,341,38),"按 1 至 7 翻看或追踪      J 收起指引",15,.78f);
+        Label(new Rect(r,y+15,341,34),DeepSea.Names[id]+"   ·   "+TideMoment.Titles[id],20);
+        Verse(new Rect(r+18,y+54,305,70),"「"+(rain.Free(id)?RainLines.Whole[id]:RainLines.Stuck[id])+"」",17,true);
+        string clue=rain.Free(id)?RainLines.Evidence[id]:"潜入"+NameOf(id)+"的深潭，找到"+TideMoment.Titles[id]+"。";
+        Verse(new Rect(r+22,y+120,297,66),clue,16);
+        Hairline(r+25,y+199,291);
+        bool last=rain.Healed && reread<0;
+        int page=reread<0?rain.Count:reread;
+        Label(new Rect(r,y+209,341,30),last?"雨后    ←  回看":"←    峰的来信   "+(page+1)+" / "+(rain.Count+1)+"    →",17,.93f,true);
+        Verse(new Rect(r+22,y+241,297,96),last?(rain.Ending==1?RainLines.Alone[2]:RainLines.Together[2]):
+            RainLines.Thread[page],16);
+        Hairline(r+25,y+351,291);
+        Verse(new Rect(r+18,y+364,305,79),Objective(),17,true);
+        Label(new Rect(w*.5f-380,y+483,760,41),
+            "松开 Tab 返回     ·     J 切换方向指引     ·     C 上云     ·     R 回岛",16);
+    }
+    void DrawRain(float w,float h){
+        if(foundTime>0 && lastSea>=0){
+            Box(new Rect(w/2-263,166,526,127),.85f);
+            Label(new Rect(w/2-257,170,514,33),DeepSea.Themes[lastSea]+"   ·   "+rain.Count+" / 7",17,1,true);
+            Verse(new Rect(w/2-253,199,506,42),RainLines.Whole[lastSea],17);
+            Hairline(w/2-201,243,402);
+            Verse(new Rect(w/2-253,245,506,42),RainLines.Evidence[lastSea],15,true);
+        }
+        if(!rain.Healed && (rainAge>12 || deep.Active)){
+            Box(new Rect(30,131,226,38),.67f);
+            Label(new Rect(30,131,226,38),"Tab  风的手记      "+rain.Count+" / 7",15,.94f);
+        }
+        bool guide=compass || ritual.Raising || (rain.Clear && aloft && !rain.Healed);
+        if(!guide && traceTime<=0)return;
+        if(!rain.Healed && !ritual.Raising){
+            Box(new Rect(30,174,302,61),.79f);
+            Verse(new Rect(42,175,278,58),Objective(),16,true);
+        }
+        if(!guide || ride.Active || !Destination(out var q,out string name))return;
+        var v=q-p;
+        float range=v.magnitude;
+        if(range<(ritual.Raising?1.1f:5.2f))return;
+        if(deep.Active && !rain.Free(deep.Isle) &&
+            ((deep.Isle==TideMoment.Pearl && rain.Promise && !rain.Away) ||
+              deep.Isle==TideMoment.Ship && rain.Lit))return;
+        int turn=Mathf.RoundToInt(Mathf.DeltaAngle(yaw,Mathf.Atan2(v.x,v.z)*Mathf.Rad2Deg));
+        string heading=Mathf.Abs(turn)<10?"前方":(turn<0?"左转 ":"右转 ")+Mathf.Abs(turn)+"°";
+        string shift=Mathf.Abs(v.y)<4?"":(v.y>0?"   上升 ":"   下降 ")+Mathf.RoundToInt(Mathf.Abs(v.y))+"m";
+        Box(new Rect(w/2-208,28,416,51),.77f);
+        Label(new Rect(w/2-206,28,412,51),name+"    "+Mathf.RoundToInt(range)+"m    "+heading+shift,16);
+        var point=view.WorldToViewportPoint(q);
+        if(point.z>0 && point.x>.08f && point.x<.92f && point.y>.24f && point.y<.81f){
+            float x=point.x*w,y=(1-point.y)*h;
+            GlowDot(x,y,10+Mathf.Sin(Time.unscaledTime*2),new Color(1,.88f,.42f,.35f));
+            GlowDot(x,y,4,new Color(1,.88f,.46f));
+        }
+    }
+}

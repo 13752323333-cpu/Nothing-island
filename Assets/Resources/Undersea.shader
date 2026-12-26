@@ -10,6 +10,7 @@ Shader "Kongling/Undersea" {
     sampler2D _MarineDepth;
     float4 _Mist,_Lamp,_Petal,_Echo,_SeaSun,_Atlas;
     float4 _Memory,_MemoryColor,_Fires[4],_RuinBeam,_CaveBeam;
+    float4 _RainScar;
     float3 _Origin,_Diver,_Ruin,_Core;
     float _T,_Lit;
     struct io{float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float kind:TEXCOORD2;float4 c:COLOR;float warm:TEXCOORD3;float3 skin:TEXCOORD4;};
@@ -351,6 +352,20 @@ Shader "Kongling/Undersea" {
         c+=spill*(diffuse+.042)*i.warm*(1-.92*step(16.5,k));
         float3 torch=_Diver-i.p;
         c+=float3(.39,.512,.56)*diffuse*(k>12.5?.28:1)*(.1+.9*saturate(dot(normalize(torch+.0001),n)))/(1+dot(torch,torch)*.24);
+        // Local, reversible ink in the actual water column. Leave the light
+        // path, cave exits and the rest of the sea visible in both states.
+        float radiusToStory=distance(i.p,_RainScar.xyz);
+        if(radiusToStory<19 && abs(_RainScar.w)>.5){
+            float area=1-smoothstep(3,19,radiusToStory);
+            if(_RainScar.w<0){
+                float stain=.5+.5*sin(i.p.y*1.9+sin(i.p.z*1.77)+i.p.x*1.57-_T*.71);
+                float gray=dot(c,float3(.26,.62,.12));
+                c=lerp(c,gray*float3(.56,.36,.82),area*(.36+.29*stain));
+            }else{
+                float front=radiusToStory-(2-_RainScar.w)*18;
+                c+=lumen*area*(.068+exp(-front*front*.28)*.82*saturate((_RainScar.w-1)*5));
+            }
+        }
         float3 result=WaterPath(c*1.29,q,-v,d);
         // Short-range light restores warm pigments on the approach to a
         // fixture, while distant surfaces still fall away into the water.

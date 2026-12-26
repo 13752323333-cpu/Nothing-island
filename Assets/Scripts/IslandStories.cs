@@ -10,6 +10,8 @@ internal sealed class IslandStories {
     readonly Transform bell,clapper,doorLatch;
     readonly Light lamplight;
     readonly AudioSource knock,chime;
+    internal AudioClip DoorKnock=>knock.clip;
+    internal AudioClip BronzeVoice=>chime.clip;
     readonly MaterialPropertyBlock doorLight=new MaterialPropertyBlock();
     MeshRenderer doorPanel;
     Transform lilies;

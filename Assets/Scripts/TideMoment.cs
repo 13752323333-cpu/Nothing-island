@@ -24,6 +24,7 @@ public sealed class TideMoment {
     public float Radiance=>.19f+.81f*(1-4f/(4+Days));
     float still,clockCheck,afterglow;
     bool door,withdrawn=true;
+    internal bool DoorOpen=>door;
     public TideMoment(int id){Id=id;}
     public bool InReach=>Distance<=(Id==Whale?13:Id==Ship?6:Id==Door?4.7f:5.2f);
     public static int Age(int first,int last,int now)=>Mathf.Max(0,Mathf.Max(now,last)-first);

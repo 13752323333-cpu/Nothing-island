@@ -10,10 +10,12 @@ internal sealed class IslandNarrator : IDisposable {
     Cue cue;
     Mode mode=(Mode)Mathf.Clamp(PlayerPrefs.GetInt(Preference,0),0,2);
     readonly WindStory story;
-    public bool ReadyToAnswer=>mode!=Mode.Off && story.ReadyToAnswer;
+    public bool ReadyToAnswer=>mode!=Mode.Off && !Delivered && story.ReadyToAnswer;
     public bool CanCall=>mode!=Mode.Off && story.CanCall;
     public bool CanName=>mode!=Mode.Off && story.Letter.CanName;
     public bool Delivered=>story.Letter.Delivered;
+    public bool LetterComplete=>Delivered && !story.Letter.InEnding;
+    public void FinishAtThreshold()=>story.Letter.FinishAtThreshold();
     public bool Answer(){
         if(!ReadyToAnswer || !story.Answer())return false;
         Listen(WindLines.Reply);
@@ -46,7 +48,7 @@ internal sealed class IslandNarrator : IDisposable {
         voice.playOnAwake=false;voice.spatialBlend=0;voice.priority=32;
     }
     public void Cycle(){
-        Stop();requested=waiting=null;
+        Stop();requested=waiting=sceneVoice=null;
         mode=(Mode)(((int)mode+1)%3);
         PlayerPrefs.SetInt(Preference,(int)mode);PlayerPrefs.Save();
     }
@@ -100,7 +102,10 @@ internal sealed class IslandNarrator : IDisposable {
         string line=rendering=waiting;
         synthesis=Task.Run(()=>IslandVoice.Render(line.Replace('\n',' ')));
     }
-    public void Step(WindStory.Visit visit,float dt,bool pause,bool crossing,bool muted){
+    string sceneVoice;
+    // Scripted dialogue stays on screen until acknowledged. Only Feng is
+    // voiced. Never count a line interrupted by a scene as a heard keepsake.
+    public void Step(WindStory.Visit visit,float dt,bool pause,bool crossing,bool muted,string scene=null){
         if(mode==Mode.Off)return;
         if(paused!=pause){
             paused=pause;
@@ -110,6 +115,20 @@ internal sealed class IslandNarrator : IDisposable {
         }
         duck=Mathf.MoveTowards(duck,!pause && voice.clip && !muted?1:0,dt*(pause?3:voice.clip?5:1.35f));
         if(pause)return;
+        if(sceneVoice!=scene){
+            Stop();requested=waiting=null;sceneVoice=scene;
+            if(!string.IsNullOrEmpty(scene)){
+                waiting=scene;cue=Cue.Listen;wait=0;origin=visit.place;
+            }
+        }
+        if(scene!=null){
+            if(Caption!=null){
+                age+=dt;
+                if(age>=length && (!voice.clip || !voice.isPlaying))Stop();
+            }
+            Prepare(dt,muted);
+            return;
+        }
         if(crossing)requested=null;
         string sight=story.Observe(crossing?null:visit.keepsake,dt);
         if(waiting!=null && (crossing || (origin!=visit.place && !story.Portable(waiting)) ||

@@ -81,6 +81,13 @@ internal sealed class FengLetter {
         if(!Waiting)return false;
         page++;Save();return true;
     }
+    // The seven seas offer a second, fully written route through the same
+    // letter for quiet play. No fabricated readings and no forced name.
+    internal void FinishAtThreshold(){
+        if(Delivered && !InEnding)return;
+        page=WindLines.Journey.Length+WindLines.Ending.Length+1;
+        Save();
+    }
     internal bool TakeName(){
         if(!CanName)return false;
         Named=true;Save();return true;

@@ -2,7 +2,7 @@ using System;
 using System.Net;
 using UnityEngine;
 
-public sealed class IslandGame : MonoBehaviour {
+public sealed partial class IslandGame : MonoBehaviour {
     static string[] Names=>IslandWoods.Names;
     IslandMirror mirrors;
     readonly CloudFlight flight=new CloudFlight();
@@ -75,7 +75,7 @@ public sealed class IslandGame : MonoBehaviour {
         friend.root.gameObject.SetActive(false);
         mask=PlayerPrefs.GetInt(SaveKey,0)&262143;
         quiet=PlayerPrefs.GetInt("isle.quiet",0)!=0;
-        Sound();forestLife=new QuietGrove(meadow);Return(0);
+        Sound();BeginRain();forestLife=new QuietGrove(meadow);Return(0);
 #if UNITY_EDITOR
     }
     void Restore(PlayState state){
@@ -202,11 +202,14 @@ public sealed class IslandGame : MonoBehaviour {
             !Physics.Linecast(view.transform.position,flower,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore);
     }
     void Travel(float dt){
+        if(RainInput(dt))return;
         if(Input.GetKeyDown(KeyCode.R))Return(home);
         else if(Input.GetKeyDown(KeyCode.C) && !aloft)EnterSky();
         if(Input.GetKeyDown(KeyCode.E)){
             if(deep.Active && deep.TouchStory(p)){
-                if(deep.Isle==TideMoment.Shell){Ring();unchecked{calls++;}}
+                if(deep.Isle==TideMoment.Shell || deep.Isle==TideMoment.Ship ||
+                   deep.Isle==TideMoment.Pearl || deep.Isle==TideMoment.Whale){Ring();unchecked{calls++;}}
+                TideChanged(true);
                 if(deep.Story.Reading)narrator.Listen(TideMoment.LetterText);
                 return;
             }
@@ -413,6 +416,7 @@ public sealed class IslandGame : MonoBehaviour {
         meadow.stories.Step(resident,p,clock,menu?0:dt,narrator.Delivered);
         mirrors.Step(resident,p,face,travelSpeed,mode,clock,dt);
         int shore=current==HiddenCove.Index && p.y<HiddenCove.Floor(p)+16?current:resident;
+        RainStep(dt,shore);
         int cloud=aloft && !ride.Active?CloudHavens.Nearby(p,2):-1;
         int place=WindStory.Place(shore,deep.Isle,aloft,cloud);
         var visit=new WindStory.Visit {
@@ -420,7 +424,7 @@ public sealed class IslandGame : MonoBehaviour {
             moving=ride.Seated || travelSpeed>.45f || Mathf.Abs(up)>.7f,
             rest=rest,swimming=swimming,riding=ride.Seated,together=together,seeds=Count()
         };
-        narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),menu || Input.GetKey(KeyCode.Tab),passage.Cover>.05f,quiet);
+        narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),menu || Input.GetKey(KeyCode.Tab),passage.Cover>.05f,quiet,RainVoice);
         air.volume=(swimming?.064f:grounded?.116f:.32f)*(1-.84f*forestLife.Calm)*narrator.Mix;
         if(bg)bg.volume=.38f*(1-.43f*forestLife.Calm)*narrator.Mix;
     }
@@ -566,6 +570,18 @@ public sealed class IslandGame : MonoBehaviour {
             }
         }else foreach(var l in meadow.pools.all)if(!l.shallow)
             Disc(Pin(l.At(0,0)),3.05f,new Color(.3f,.96f,1));
+        if(aloft){
+            var beacon=Pin(RainRitual.Start(p));
+            if(beacon.x>35 && beacon.x<465 && beacon.y>60 && beacon.y<390){
+                Disc(beacon,7,rain.Healed?new Color(.51f,1,.91f):new Color(1,.46f,.32f));
+                Disc(beacon,3,Color.white);
+                Label(new Rect(beacon.x-48,beacon.y+6,96,24),"雨钟 209 m",14);
+            }
+        }else if(Destination(out var aim,out _)){
+            var point=Pin(aim);
+            Disc(point,7,new Color(.99f,.72f,.27f));
+            Disc(point,4,new Color(.11f,.51f,.53f));
+        }
         var marker=Pin(p);
         marker.x=Mathf.Clamp(marker.x,12,488);
         marker.y=Mathf.Clamp(marker.y,52,420);
@@ -585,6 +601,10 @@ public sealed class IslandGame : MonoBehaviour {
         // Shader fallback for devices without image effects.
         if(passage.Cover>.001f && !covered)
             GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.035f,.19f,.245f,passage.Cover),0,0);
+        if(!menu && ritual.Talking){
+            if(Input.GetKey(KeyCode.Tab))DrawJournal(w,h);else DrawRitual(w,h);
+            return;
+        }
         if(!hidden&&!menu){
             Box(new Rect(30,28,233,54));Label(new Rect(31,28,132,54),deep.Active?DeepSea.Names[deep.Isle]:aloft?(haven>=0?CloudHavens.Names[haven]:"风眠云海"):current<0?"云海":NameOf(current),23);
             Label(new Rect(160,28,96,54),deep.Active?Mathf.RoundToInt(DeepSea.Depth(p))+" m":aloft?Mathf.RoundToInt(p.y)+" m":Count()+"  /  18",18);
@@ -596,13 +616,18 @@ public sealed class IslandGame : MonoBehaviour {
             float subtitleBottom=h-88;
             if(deep.Active&&!Input.GetKey(KeyCode.Tab)){
                 var story=deep.Story;
-                string hint=story.Hint;
+                bool pending=!rain.Free(deep.Isle);
+                string task=rain.Hint(story,deep.EchoWindow);
+                bool leaving=deep.Isle==TideMoment.Pearl && rain.Promise ||
+                             deep.Isle==TideMoment.Ship && rain.Lit;
+                string hint=pending && (story.InReach || leaving || story.Released)?task:story.Hint;
                 if(hint!=null){
                     bool reading=story.Reading;
                     float height=reading?112:72;
                     subtitleBottom=h-99-height;
                     Box(new Rect(w/2-200,h-89-height,400,height),.74f);
                     Label(new Rect(w/2-196,h-88-height,392,height-34),reading?TideMoment.LetterText:
+                        pending?"「"+RainLines.Stuck[deep.Isle]+"」":
                         TideMoment.Titles[deep.Isle]+"    ·    "+TideMoment.Thoughts[deep.Isle],17);
                     Label(new Rect(w/2-196,h-126,392,31),hint,15,.91f);
                 }
@@ -640,8 +665,9 @@ public sealed class IslandGame : MonoBehaviour {
                 float r=23+133*dt;
                 GUI.DrawTexture(new Rect(pt.x/scale-r,h-pt.y/scale-r,2*r,2*r),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(1,.94f,.61f,1-dt/1.1f),2,r);
             }
-            if(Input.GetKey(KeyCode.Tab))IslandMap(w,h);
-            string prompt=CanAnswerDoor?"E    回应门里的孩子":CanTakeName()?"E    叫自己「铃兰」":CanCallWind?"E    试着回答峰":null;
+            if(Input.GetKey(KeyCode.Tab)){DrawJournal(w,h);return;}
+            DrawRain(w,h);
+            string prompt=RainPrompt()??(CanAnswerDoor?"E    回应门里的孩子":CanTakeName()?"E    叫自己「铃兰」":CanCallWind?"E    试着回答峰":null);
             if(prompt!=null){
                 Box(new Rect(w/2-137,h-73,274,45),.65f);
                 Label(new Rect(w/2-137,h-73,274,45),prompt,18);
@@ -712,6 +738,7 @@ public sealed class IslandGame : MonoBehaviour {
     }
 #endif
     void OnDestroy(){
+        rainBell?.Dispose();
         narrator?.Dispose();
         if(sea){sea.enabled=false;Destroy(sea);}
         shores.Release();memories?.Dispose();cove?.Dispose();deep.Dispose();reefs?.Dispose();winds?.Dispose();mirrors?.Dispose();forestLife?.Dispose();room.Dispose();

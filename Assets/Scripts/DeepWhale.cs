@@ -4,6 +4,9 @@ using UnityEngine;
 // gain, so moving out of the whale's company silences only the reflection.
 public sealed partial class DeepSea {
     bool answered;
+    // Visual and silent play use the same response window as the second voice.
+    internal bool EchoWindow=>Active && Isle==TideMoment.Whale && Story.Echoing &&
+        voicePhase>=1.15f && voicePhase<4;
     void MakeVoice(){
         if(!Application.isPlaying)return;
         const int rate=22050;
@@ -31,8 +34,8 @@ public sealed partial class DeepSea {
         answer.pitch=.96f;
     }
     void Sing(float dt){
-        if(!voice)return;
         voicePhase+=dt;
+        if(!voice){voicePhase%=6;return;}
         if(voicePhase>=6){
             voicePhase=0;answered=false;voice.volume=.62f;voice.Play();
         }
