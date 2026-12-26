@@ -7,6 +7,7 @@ Shader "Kongling/Tide" {
     #pragma fragment frag
     #include "UnityCG.cginc"
     #include "MarineWater.cginc"
+    #include "YieldingLeaves.cginc"
     float3 _IslandSun;
     float _T,_Level,_WaterView;
     float4 _Deep,_GlowTint,_Echo;
@@ -19,7 +20,11 @@ Shader "Kongling/Tide" {
         }
         float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
         float wave=sin(_T*1.77+p.x*.82+p.z*.718+p.y*2);
-        if(abs(k-1)<.2)p.xz+=float2(.056,.034)*wave;
+        if(abs(k-1)<.2){
+            float2 drift=float2(.056,.034)*wave;
+            if(v.texcoord.y<-.5)p=SwayFrond(p,v.texcoord1.xy,-1-v.texcoord.y,drift);
+            else p.xz+=drift;
+        }
         if(abs(k-3)<.2)p+=float3(.146*wave,.21*sin(_T*.82+p.x+p.y*4),.13*cos(_T+p.y));
         o.p=p;o.pos=mul(UNITY_MATRIX_VP,float4(p,1));o.n=UnityObjectToWorldNormal(v.normal);
         o.kind=k;o.c=v.color;return o;
@@ -27,7 +32,7 @@ Shader "Kongling/Tide" {
     float4 frag(io i):SV_Target{
         float3 v=_WorldSpaceCameraPos-i.p;
         float d=length(v);v/=max(.01,d);
-        float nearFade=smoothstep(.67,1.43,d);
+        float nearFade=abs(i.kind-1)<.2?smoothstep(.09,.18,d):smoothstep(.45,.89,d);
         clip(nearFade-.0001-frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711,.00584)))));
         float3 n=normalize(i.n+.00001);
         if(dot(v,n)<0)n=-n;

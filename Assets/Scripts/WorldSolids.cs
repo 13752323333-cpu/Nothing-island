@@ -10,7 +10,7 @@ internal sealed partial class ForestMesh {
         covered=new List<Vector2Int>();return this;
     }
     void Covered(int start)=>covered?.Add(new Vector2Int(start,p.Count));
-    internal int SkinStart=>ids.Count;
+
     internal enum Skin { Structure, Seabed, Prop, Pool }
     internal void SolidSkin(int first=0,Skin kind=Skin.Structure,float pitch=.076f){
         if(first>=ids.Count)return;

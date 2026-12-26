@@ -94,6 +94,7 @@ public sealed class IslandContact {
 public sealed class SpiritMotor {
     internal BranchFlight branches;
     internal Vector3 pilot;
+    internal Vector3 Feet=>body.transform.position;
     readonly CharacterController body;
     readonly LowFlight low;
     readonly IslandPools pools;

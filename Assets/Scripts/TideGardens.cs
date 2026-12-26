@@ -113,6 +113,7 @@ public sealed class TideGardens : IDisposable {
             }
         }
         void Blade(ForestMesh m,Vector3 origin,float a,float h,float w,Color color,float arch){
+            int first=m.VertexCount;
             var side=Rad(a+Tau*.25f);var dir=Rad(a);
             var v=origin;var u=origin;
             for(int i=1;i<=6;i++){
@@ -122,6 +123,7 @@ public sealed class TideGardens : IDisposable {
                 m.Quad(v,u,q+edge,q-edge,Color.Lerp(color*.44f,color,f),1);
                 v=q-edge;u=q+edge;
             }
+            m.Aquatic(first,origin,1);
         }
         void Fan(ForestMesh m,Vector3 a,Vector3 dir,int n,float r,Color color){
             var b=a+dir;

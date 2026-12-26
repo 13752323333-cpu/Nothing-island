@@ -28,7 +28,7 @@ public sealed partial class DeepSea {
         moving=detail=unfolded=null;foam=null;
 
         // The path rises towards the spring. Rest each prop on its own bed.
-        var m=new ForestMesh(1160+isle).TrackHulls();
+        var m=new ForestMesh(1160+isle).TrackHulls().InCurrent(blades,anchor);
         var a=new ForestMesh(1334+isle);
         var b=new ForestMesh(1780+isle);
         switch(isle){

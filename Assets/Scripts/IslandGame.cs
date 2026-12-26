@@ -234,7 +234,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         var move=Quaternion.Euler(pitch,yaw,0)*new Vector3(x,0,z);
         if(x*x+z*z>.01f)face=Mathf.LerpAngle(face,Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*7));
         var prior=p;
-        p=DeepSea.Swim(motor,move,rise,sink,Input.GetKey(KeyCode.Q),dt,ref velocity);
+        p=DeepSea.Swim(motor,move,rise,sink,Input.GetKey(KeyCode.Q),dt,ref velocity,deep);
         travelSpeed=(p-prior).magnitude/Mathf.Max(.001f,dt);
         // Stop below the wave trough during the short return dissolve.
         bool surface=DeepSea.Depth(p)<2.6f || DeepSea.Region(p)!=deep.Isle;

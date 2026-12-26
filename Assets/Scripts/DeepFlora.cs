@@ -4,9 +4,11 @@ using static ForestMesh;
 public sealed partial class DeepSea {
     // Split the vegetation into patches so rock behind the camera need not draw.
     float StoryMargin=>isle==TideMoment.Whale?18:isle==TideMoment.Ship?10:7.8f;
+    readonly WaterGrass blades=new WaterGrass();
+    internal float Resistance(Vector3 feet)=>blades.Resistance(feet-Origin);
     void Grow(){
         for(int part=0;part<8;part++){
-            var m=new ForestMesh(7238+isle*167+part);
+            var m=new ForestMesh(7238+isle*167+part).InCurrent(blades);
             for(int j=0;j<86;j++){
                 var d=Rad((part+m.Range(0,1))*Tau/8);
                 var q=d*m.Range(10,89);
@@ -53,7 +55,7 @@ public sealed partial class DeepSea {
                         Frond(m,b-Y*.09f,Rad(k*2.4f+phase),h*(1-k*.14f),.052f*h,tint,.34f);
                 }
             }
-            Add(m,"潮间林 "+part);
+            Add(m,"潮间林 "+part,true);
         }
         var dust=new ForestMesh(973+isle);
         for(int j=0;j<1580;j++){
@@ -73,7 +75,7 @@ public sealed partial class DeepSea {
     }
     void Coral(ForestMesh m,Vector3 a,Vector3 d,float r,int n){
         var b=a+d;
-        m.Tube(a,b,r,r*.72f,Color.Lerp(bud,stone,n*.21f),5,3,false);
+        m.Tube(a,b,r,r*.72f,Color.Lerp(bud,stone,n*.21f),5,3,r>=.082f || n>=2 && r>=.053f);
         if(n==0){m.Oval(b,Vector3.one*r*1.21f,Color.Lerp(bud,C(0xe5d1b8),.44f),3,5,3);return;}
         for(int k=-1;k<=1;k+=2)
             Coral(m,b,Quaternion.Euler(m.Range(-25,25),0,k*m.Range(18,46))*d*.75f+Y*d.magnitude*.26f,r*.67f,n-1);
@@ -90,6 +92,12 @@ public sealed partial class DeepSea {
         if(isle==2 || isle==3)Coral(m,q,Y*h*.31f+Rad(a)*.19f,h*.049f,1);
     }
     void Patch(ForestMesh m,Vector3 q,float h){
+        int first=m.VertexCount;
+        Colony(m,q,h);
+        // Sea fans and tall rooted amber stalks yield as a single plant.
+        if(isle==1 || isle==3 || isle==4)m.Aquatic(first,q,3);
+    }
+    void Colony(ForestMesh m,Vector3 q,float h){
         float a=m.Range(0,Tau);
         var dir=Rad(a);
         Color leaf=Color.Lerp(green,bud,m.Range(.09f,.61f));
@@ -130,7 +138,7 @@ public sealed partial class DeepSea {
             var across=Rad(.29f*Sin(q.x*.44f)+.49f*Cos(q.z*.57f));
             var b=q+Y*h*.23f+dir*h*.09f;
             var tip=Color.Lerp(bud,C(0xdcb59d),m.Range(.16f,.83f));
-            m.Tube(q-Y*.17f,b,h*.041f,h*.024f,leaf,7,3,false);
+            m.Tube(q-Y*.17f,b,h*.041f,h*.024f,leaf,7,3,h>.96f);
             for(int j=-3;j<=3;j++){
                 float u=j*.33f;
                 var stem=b;
@@ -166,11 +174,13 @@ public sealed partial class DeepSea {
                 var d=Rad(a+Tau*k/5);
                 var b=q+(d*.23f+Y*m.Range(.31f,.81f))*h;
                 float r=h*m.Range(.042f,.088f);
+
                 for(int j=0;j<8;j++){
                     var u=Rad(j*Tau/8);var v=Rad((j+1)*Tau/8);
-                    m.Quad(q+r*.76f*u,b+r*u,b+r*v,q+r*.76f*v,leaf,3);
-                    m.Quad(b+r*u,b+r*.74f*u,b+r*.74f*v,b+r*v,bud,3);
+                    m.SailPanel(q+r*.76f*u,b+r*u,b+r*v,q+r*.76f*v,leaf,3);
+                    m.SailPanel(b+r*u,b+r*.74f*u,b+r*.74f*v,b+r*v,bud,3);
                     m.Quad(b+r*.74f*u,b-Y*r*.86f,b-Y*r*.86f+v*r*.14f,b+r*.74f*v,C(0x203a41),0);
+
                 }
             }
         }

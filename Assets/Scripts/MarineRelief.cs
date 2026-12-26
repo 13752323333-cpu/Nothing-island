@@ -76,7 +76,16 @@ internal sealed partial class ForestMesh {
         Vector3 side=Vector3.Cross(d,Vector3.up).normalized;
         if(side.sqrMagnitude<.01f)side=Vector3.right;
         // A tuft a few centimetres tall needs fewer bend intervals than kelp.
-        int sections=height<.82f?3:height<1.65f?4:6;
+        int sections=height<.82f?3:height<1.65f?4:Mathf.Clamp(Mathf.CeilToInt(height*1.86f),6,24);
+        var halfway=origin+Vector3.up*(height*.5f*(1-.175f*curve))+d*(height*curve*.25f);
+        var tip=origin+Vector3.up*(height*(1-.35f*curve))+d*(height*curve);
+        if(growth!=null && height>.59f){
+            if(height<1.31f)growth.Add(origin+bedOffset,tip+bedOffset,width);
+            else{
+                growth.Add(origin+bedOffset,halfway+bedOffset,width);
+                growth.Add(halfway+bedOffset,tip+bedOffset,width);
+            }
+        }
         for(int j=0;j<=sections;j++){
             float f=j/(float)sections;
             float sway=.076f*Mathf.Sin(phase+f*6)*f;
@@ -89,7 +98,8 @@ internal sealed partial class ForestMesh {
                 var point=a+across*(s*span)+normal*((s==0?.28f:.083f*Mathf.Sin(phase+f*13+s))*span);
                 var n=(normal+.41f*s*across).normalized;
                 int l=Point(point,n,leaf*(.43f+.64f*f)*(s==0?1.07f:.91f),3);
-                uv[l]=new Vector2(3,f*f);
+                uv[l]=new Vector2(3,-1-Mathf.Max(0,point.y-origin.y));
+                grain[l]=new Vector2(origin.x,origin.z);
                 if(j==0||s==-1)continue;
                 Face(l-4,l-3,l,false);Face(l-4,l,l-1,false);
             }

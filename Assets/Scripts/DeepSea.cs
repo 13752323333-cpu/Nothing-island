@@ -64,11 +64,12 @@ public sealed partial class DeepSea : IDisposable {
             root=new GameObject(Names[isle]).transform;
             root.position=Origin;
             altar=new Vector3(0,Ground(0,-5),-5);
-            var rock=new ForestMesh(1983+isle).TrackHulls();
+            blades.Clear();
+            var rock=new ForestMesh(1983+isle).TrackHulls().InCurrent(blades);
             guideLights.Clear();
             Array.Clear(fires,0,fires.Length);
             Basin(rock);Tunnel(rock);
-            var ruin=new ForestMesh(913+isle).TrackHulls();
+            var ruin=new ForestMesh(913+isle).TrackHulls().InCurrent(blades);
             Sanctuary(ruin,rock);
             Harbors(ruin,rock);
             LandingSite(ruin,rock);
@@ -130,9 +131,11 @@ public sealed partial class DeepSea : IDisposable {
         Physics.SyncTransforms();
     }
     public static Vector3 Swim(SpiritMotor motor,Vector3 move,bool up,bool down,bool fast,
-        float dt,ref Vector3 drift){
+        float dt,ref Vector3 drift,DeepSea water=null){
         move.y=up?1:down?-1:move.y;
-        float rate=fast?16:8.2f;
+        float drag=water!=null && water.Active?water.Resistance(motor.Feet):0;
+        float rate=(fast?16:8.2f)*(1-.29f*drag);
+        if(drag>0)drift*=Mathf.Exp(-1.11f*drag*dt);
         drift=Vector3.MoveTowards(drift,Vector3.ClampMagnitude(move,1)*rate,dt*(fast?29:22));
         return motor.Dive(ref drift,dt);
     }

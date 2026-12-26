@@ -9,7 +9,7 @@ Shader "Kongling/Undersea" {
     #include "MarineWater.cginc"
     #include "SongWhale.cginc"
     #include "Kiln.cginc"
-    #include "Contact.cginc"
+    #include "YieldingLeaves.cginc"
     sampler2D _MarineDepth,_InkSheet;
     float4 _Mist,_Lamp,_Petal,_Echo,_SeaSun,_Atlas;
     float4 _Memory,_MemoryColor,_Fires[4],_RuinBeam,_CaveBeam;
@@ -30,10 +30,9 @@ Shader "Kongling/Undersea" {
         float3 p=mul(unity_ObjectToWorld,float4(a,1)).xyz;
         float3 q=p-_Origin;
         float wave=sin(_T*.91+q.x*.53+q.z*.37+q.y*.72);
-        if(abs(k-3)<.2){
-            float3 brush=PlantContact(p);
-            p.xz+=(float2(.13,.072)*wave+brush.xy*.54)*saturate(v.texcoord.y);
-            p.y-=.17*brush.z*saturate(v.texcoord.y);
+        if(abs(k-3)<.2 && v.texcoord.y<-.5){
+            float2 root=mul(unity_ObjectToWorld,float4(v.texcoord1.x,0,v.texcoord1.y,1)).xz;
+            p=SwayFrond(p,root,-1-v.texcoord.y,float2(.13,.072)*wave);
         }
         if(abs(k-7)<.2)p+=float3(.31*wave,.47*sin(_T*.31+q.x+q.y*2),.26*cos(_T*.74+q.y));
         if(abs(k-9)<.2)p.y+=SeaWaves(q.xz,_T).x;
@@ -201,7 +200,7 @@ Shader "Kongling/Undersea" {
             float3 sky=k>8.5?Ceiling(q,-v):float3(.001,.009,.016);
             return float4(sqrt(max(0,WaterPath(sky,q,-v,d))),1);
         }
-        if((k>2.5 && abs(k-5)>.2 && k<9.5)||(k>10.5 && k<12.5)||(k>23.5 && k<25.5)){
+        if((k>3.5 && abs(k-5)>.2 && k<9.5)||(k>10.5 && k<12.5)||(k>23.5 && k<25.5)){
             bool swimmer=abs(k-6)<.22||k>10.5;
             float fade=swimmer?smoothstep(1.67,2.83,d):smoothstep(.73,1.61,d);
             clip(fade-.0001-frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711,.00584)))));
