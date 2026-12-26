@@ -8,6 +8,8 @@ using Object=UnityEngine.Object;
 // different springs of the same island. Only one cell is built per camera.
 public sealed partial class DeepSea : IDisposable {
     public const float Surface=-160, Radius=106;
+    public static readonly string[] Themes={"害怕","遗憾","思念","释怀","期待","孤独","秘密"};
+    internal Material WaterMaterial=>mat;
     public static readonly string[] Names={"候潮海","回声阶海","双生海沟","落英海","长灯海","镜渊","深苇海"};
     public static readonly string[] Sites={"望潮月门","沉没书库","连心拱桥","离岸神社","守望灯塔","倒影星盘","沉苇廊"};
     public static readonly string[] Caves={"藏珠洞","年轮岩廊","牵丝洞","花雨窟","暖灯洞","棱镜洞","藏叶窟"};

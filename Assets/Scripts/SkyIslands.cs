@@ -361,10 +361,12 @@ public sealed class SkyIslands {
         }
         points.Clear();colors.Clear();uv.Clear();indices.Clear();
     }
-    public SkyIslands(){
-        var ledges=new[]{new Vector3(-54,37,100),new Vector3(59,30,117),new Vector3(-82,62,-35),
+    internal static readonly Vector3[] Ledges={new Vector3(-54,37,100),new Vector3(59,30,117),new Vector3(-82,62,-35),
             new Vector3(115,51,-3),new Vector3(-61,79,220),new Vector3(43,46,-139),new Vector3(225,65,32)};
-        float[] radii={16,21,13,17,25,14,19};
+    internal static readonly float[] Radii={16,21,13,17,25,14,19};
+    public SkyIslands(){
+        var ledges=Ledges;
+        var radii=Radii;
         Gate(false);Aqueduct();
         for(int i=0;i<ledges.Length;i++)Garden(ledges[i],radii[i],i*2.14f,false);
         Flush("The sky gate and hanging gardens",true);

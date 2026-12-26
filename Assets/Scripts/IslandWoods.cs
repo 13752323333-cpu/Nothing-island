@@ -4,7 +4,7 @@ using static ForestMesh;
 
 internal sealed partial class IslandWoods {
     public static readonly string[] Names={"雾杉岛","白桦岛","榕树岛","樱雨岛","红杉岛","枯海岛"};
-    public static readonly string[] Themes={"害怕","遗憾","思念","释怀","期待","孤独","秘密"};
+    public static readonly string[] Themes={"等待","回忆","思念","告别","陪伴","自我","秘密"};
     static readonly int[] Bark={0x584f40,0xe4ddd0,0x625640,0x554346,0x87462d,0x586270};
     static readonly int[] Leaf={0x315c4b,0xe3b454,0x416b38,0xc69193,0x396048,0x46434b};
     readonly Dictionary<Place,int> variants=new Dictionary<Place,int>();

@@ -29,6 +29,7 @@ internal sealed partial class ForestMesh {
 }
 public sealed class CloudHavens : IDisposable {
     public static readonly string[] Names={"听风台","绯花屿","落泉岛","星轨庭"};
+    public static readonly string[] Themes={"自由","欢喜","平静","向往"};
     public static readonly Vector3[] Places={
         new Vector3(62,202,61),new Vector3(-124,209,117),new Vector3(213,201,-94),new Vector3(-67,245,-251)
     };
