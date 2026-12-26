@@ -33,7 +33,6 @@ internal static class IslandWeather {
         Vector3 horizon=Vector3.Slerp(new Vector3(.53f,.69f,.64f).normalized,
             new Vector3(.402f,.233f,.885f).normalized,Mathf.SmoothStep(0,1,Mathf.InverseLerp(40,101,p.y)));
         Color daylight=Color.Lerp(C(0xffe0ad),C(0xffb477),dusk);
-        if(index<0)index=Nearby(map,p,index);
         if(index<0 && p.y<57){
             var q=p-HiddenCove.Center;
             float coast=HiddenCove.Coast(Mathf.Atan2(q.z,q.x));

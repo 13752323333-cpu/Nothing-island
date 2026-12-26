@@ -180,17 +180,8 @@ internal sealed partial class Keepsakes : System.IDisposable {
         if(focus==null || (focus.view.Center-p-Up).sqrMagnitude>SightRange*SightRange)return null;
         focus.struck=t;return Narration;
     }
-    static void Release(Object o){
-        if(!o)return;
-        if(Application.isPlaying)Object.Destroy(o);else Object.DestroyImmediate(o);
-    }
     public void Dispose(){
-        if(root){
-            root.gameObject.SetActive(false);
-            foreach(var f in root.GetComponentsInChildren<MeshFilter>(true))Release(f.sharedMesh);
-            foreach(var c in root.GetComponentsInChildren<MeshCollider>(true))Release(c.sharedMesh);
-            Release(root);
-        }
-        Release(sky);
+        IslandResources.FreeMeshes(root,true);
+        IslandResources.Free(sky);
     }
 }

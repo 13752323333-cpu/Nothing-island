@@ -145,15 +145,11 @@ internal sealed class RainThreshold : System.IDisposable {
         eye=door+focus+(eye-focus)*Max(1,1.37f/Max(.6f,aspect));
         focus+=door;
     }
-    internal static void Free(Object obj){
-        if(!obj)return;
-        if(Application.isPlaying)Object.Destroy(obj);else Object.DestroyImmediate(obj);
-    }
     public void Dispose(){
         foreach(var item in new[]{handle,face,letter})if(item){
-            if(item.TryGetComponent<MeshFilter>(out var filter))Free(filter.sharedMesh);
-            Free(item.gameObject);
+            if(item.TryGetComponent<MeshFilter>(out var filter))IslandResources.Free(filter.sharedMesh);
+            IslandResources.Free(item.gameObject);
         }
-        Free(paper);Free(patina);
+        IslandResources.Free(paper);IslandResources.Free(patina);
     }
 }

@@ -360,9 +360,13 @@ public sealed class SkyIslands {
         }
     }
     void Flush(string name,bool solid,Material surface=null){
-        var mesh=new Mesh{name=name,indexFormat=IndexFormat.UInt32};
+        var mesh=new Mesh{name=name,indexFormat=points.Count>=65535?IndexFormat.UInt32:IndexFormat.UInt16};
         mesh.SetVertices(points);mesh.SetColors(colors);mesh.SetUVs(0,uv);mesh.SetTriangles(indices,0);
         mesh.RecalculateNormals();
+        if(!solid && !surface){
+            // Include the maximum wind and contact displacement of the ivy.
+            var bounds=mesh.bounds;bounds.Expand(1.2f);mesh.bounds=bounds;
+        }
         var obj=new GameObject(name);
         obj.AddComponent<MeshFilter>().sharedMesh=mesh;
         var renderer=obj.AddComponent<MeshRenderer>();
@@ -384,8 +388,12 @@ public sealed class SkyIslands {
         for(int i=0;i<ledges.Length;i++)Garden(ledges[i],radii[i],i*2.14f,false);
         Flush("The sky gate and hanging gardens",true);
         Gate(true);
-        for(int i=0;i<ledges.Length;i++)Garden(ledges[i],radii[i],i*2.14f,true);
-        Flush("Garden tracery and ivy",false);
+        // Let the camera cull each ledge independently. The solid hull is unchanged.
+        Flush("Gate tracery",false);
+        for(int i=0;i<ledges.Length;i++){
+            Garden(ledges[i],radii[i],i*2.14f,true);
+            Flush("Garden tracery and ivy "+i,false);
+        }
         for(int i=0;i<ledges.Length;i++)Rivers(ledges[i],radii[i],i*2.14f);
         Flush("Sky rivers",false,new Material(Resources.Load<Shader>("SkyRivers")));
         Ridge(0);Ridge(1);

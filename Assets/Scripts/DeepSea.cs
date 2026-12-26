@@ -2,7 +2,6 @@ using System;
 using UnityEngine;
 using static ForestMesh;
 using Pool=IslandPools.Pool;
-using Object=UnityEngine.Object;
 
 // Each island has a stable water cell, including when two peers enter
 // different springs of the same island. Only one cell is built per camera.
@@ -135,23 +134,12 @@ public sealed partial class DeepSea : IDisposable {
         drift=Vector3.MoveTowards(drift,Vector3.ClampMagnitude(move,1)*rate,dt*(fast?29:22));
         return motor.Dive(drift,dt);
     }
-    static void Free(Object a){
-        if(!a)return;
-        if(Application.isPlaying)Object.Destroy(a);else Object.DestroyImmediate(a);
-    }
     void Clear(){
-        if(root){
-            root.gameObject.SetActive(false);
-            var used=new System.Collections.Generic.HashSet<Mesh>();
-            foreach(var f in root.GetComponentsInChildren<MeshFilter>(true))used.Add(f.sharedMesh);
-            foreach(var c in root.GetComponentsInChildren<MeshCollider>(true))used.Add(c.sharedMesh);
-            foreach(var mesh in used)Free(mesh);
-            Free(root.gameObject);
-        }
-        Free(glass);glass=null;
-        Free(letterInk);letterInk=null;
-        Free(whaleCall);whaleCall=null;voice=answer=null;
-        Free(lightMap);Free(mat);built=-1;
+        IslandResources.FreeMeshes(root,true);
+        IslandResources.Free(glass);glass=null;
+        IslandResources.Free(letterInk);letterInk=null;
+        IslandResources.Free(whaleCall);whaleCall=null;voice=answer=null;
+        IslandResources.Free(lightMap);IslandResources.Free(mat);built=-1;
     }
     public void Dispose(){Clear();isle=-1;}
 }

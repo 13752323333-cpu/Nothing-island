@@ -153,15 +153,9 @@ internal sealed partial class RainBell : System.IDisposable {
         if(dive)sea.WaterMaterial.SetVector("_RainScar",new Vector4(center.x,center.y,center.z,study?0:clear?1+glow:-1));
     }
     public void Dispose(){
-        void Free(Object o){
-            if(!o)return;
-            if(Application.isPlaying)Object.Destroy(o);else Object.DestroyImmediate(o);
-        }
-        foreach(var root in new[]{tower,veil})if(root){
-            foreach(var mesh in root.GetComponentsInChildren<MeshFilter>(true))Free(mesh.sharedMesh);
-            Free(root.gameObject);
-        }
+        IslandResources.FreeMeshes(tower);
+        IslandResources.FreeMeshes(veil);
         window?.Dispose();
-        Free(metal);Free(water);Free(spray);
+        IslandResources.Free(metal);IslandResources.Free(water);IslandResources.Free(spray);
     }
 }

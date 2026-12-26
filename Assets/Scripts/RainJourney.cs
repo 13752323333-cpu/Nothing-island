@@ -150,6 +150,11 @@ public sealed partial class IslandGame {
         if(!press)Ring();
         narrator.Listen(RainLines.Thread[rain.Count]);
     }
+    bool JournalRoute(out int port){
+        port=WindPort();
+        return !duel.Active && !ritual.Talking && !ritual.Raising && !deep.Active && !aloft &&
+            (port>=0 || FlightRules.Free(rain) || FlightRules.BellVisit(rain,narrator.LetterComplete));
+    }
     // The journal is a calm notebook toggled with Tab. Reading a page does not
     // teleport the character, collect a souvenir, ring a bell, or advance the narrative.
     bool RainInput(float dt){
@@ -176,8 +181,7 @@ public sealed partial class IslandGame {
             if(Input.GetKeyDown(KeyCode.DownArrow))StepShoreTarget(1);
             for(int i=0;i<7;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i)))
                 SelectJournalIsland(i);
-            if(Input.GetKeyDown(KeyCode.C) && !deep.Active && !aloft &&
-                (WindPort()>=0 || FlightRules.Free(rain) || FlightRules.BellVisit(rain,narrator.LetterComplete))){
+            if(Input.GetKeyDown(KeyCode.C) && JournalRoute(out _)){
                 journalOpen=false;uiWantCross=true;
             }
             if(Input.GetKeyDown(KeyCode.R)){

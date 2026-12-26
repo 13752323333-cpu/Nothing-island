@@ -66,24 +66,25 @@ public sealed class BreezeRoom : IDisposable
             }
             if(now-lastSeen>6 && (Paired || !Host)) {
                 if(!Host){Dispose();Status="连接中断，已回到单机";return;}
-                Paired=false;partner=null;Status="等候旅伴";
+                ForgetPeer();Status="等候旅伴";
             }
             if(partner==null || now<nextSend)return;
             nextSend=now+.05;
             using(var m=new MemoryStream(42))
             using(var w=new BinaryWriter(m)) {
                 w.Write(Protocol);w.Write(own);w.Write(++seq);
-                w.Write(me.x);w.Write(me.y);w.Write(me.z);w.Write(me.yaw);w.Write(me.speed);w.Write(me.time);
+                w.Write(me.x);w.Write(me.y);w.Write(me.z);w.Write(me.yaw%360);w.Write(me.speed);w.Write(me.time);
                 w.Write(me.seeds);w.Write(me.mode);w.Write(me.call);
-                byte[] b=m.ToArray();socket.Send(b,b.Length,partner);
+                byte[] b=m.GetBuffer();socket.Send(b,(int)m.Length,partner);
             }
         } catch(SocketException e) {
             if(e.SocketErrorCode==SocketError.WouldBlock)return;
             Dispose();Status="网络不可用，已回到单机";
         }
     }
+    void ForgetPeer(){partner=null;Paired=false;Friend=default;}
     public void Dispose() {
-        socket?.Close();socket=null;partner=null;Paired=false;Host=false;
+        socket?.Close();socket=null;Host=false;ForgetPeer();
         Status="独自漫游";
     }
 }

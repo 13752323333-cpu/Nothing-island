@@ -12,6 +12,7 @@ public sealed class IslandMirror : IDisposable {
     readonly Meadow world;
     readonly MaterialPropertyBlock block=new MaterialPropertyBlock();
     readonly int originalMask;
+    readonly Plane[] frustum=new Plane[6];
     Camera mirror;
     RenderTexture texture;
     Spirit echo;
@@ -59,6 +60,12 @@ public sealed class IslandMirror : IDisposable {
         // The reflection keeps its own delayed, exaggerated stride.
         echo.ReflectStep(clock-.52f,motion);
     }
+    void SelectPool(IslandPools.Pool next){
+        if(active==next)return;
+        if(active!=null && active.renderer)active.renderer.SetPropertyBlock(null);
+        if(echo!=null && echo.root)echo.root.gameObject.SetActive(false);
+        count=0;active=next;
+    }
     public void Step(int isle,Vector3 p,float heading,float speed,int mode,float clock,float dt){
         IslandPools.Pool found=null;
         if(isle==3||isle==5){
@@ -67,16 +74,8 @@ public sealed class IslandMirror : IDisposable {
                    (p-lake.At(0,0)).sqrMagnitude<Mathf.Pow(lake.rx+27,2)){found=lake;break;}
             }
         }
-        if(active!=found){
-            if(active!=null)active.renderer.SetPropertyBlock(null);
-            if(echo!=null)echo.root.gameObject.SetActive(false);
-            count=0;active=found;
-        }
+        SelectPool(found);
         if(active==null)return;
-        if(!mirror){
-            var o=new GameObject("Surface reflection");
-            mirror=o.AddComponent<Camera>();mirror.enabled=false;
-        }
         if(isle==5){
             if(echo==null){
                 echo=new Spirit(world);echo.root.name="The other spirit";
@@ -87,6 +86,11 @@ public sealed class IslandMirror : IDisposable {
             echo.root.gameObject.SetActive(true);
             Pose(p,heading,speed,mode,clock,dt);
         }
+        // Keep the delayed pose advancing even while the pond is behind us.
+        // Use this frame's camera, including close inserts and rapid turns.
+        GeometryUtility.CalculateFrustumPlanes(viewer,frustum);
+        if(!GeometryUtility.TestPlanesAABB(frustum,active.renderer.bounds))return;
+        if(!mirror)mirror=new GameObject("Surface reflection").AddComponent<Camera>();
         int width=Mathf.Clamp(viewer.pixelWidth/2,384,1024);
         int height=Mathf.Max(192,Mathf.RoundToInt(width/Mathf.Max(.3f,viewer.aspect)));
         if(!texture || texture.width!=width || texture.height!=height){
@@ -116,16 +120,15 @@ public sealed class IslandMirror : IDisposable {
         block.SetFloat("_Silver",isle==5?1:.88f);
         active.renderer.SetPropertyBlock(block);
     }
-    static void ReleaseObject(UnityEngine.Object value){
-        if(Application.isPlaying)UnityEngine.Object.Destroy(value);
-        else UnityEngine.Object.DestroyImmediate(value);
-    }
     void Release(){
-        if(texture){texture.Release();ReleaseObject(texture);}
+        if(mirror)mirror.targetTexture=null;
+        if(texture){texture.Release();IslandResources.Free(texture);texture=null;}
     }
     public void Dispose(){
         if(viewer)viewer.cullingMask=originalMask;
-        if(mirror){mirror.targetTexture=null;ReleaseObject(mirror.gameObject);}
+        SelectPool(null);
+        if(echo!=null && echo.root)IslandResources.Free(echo.root.gameObject);
         Release();
+        if(mirror)IslandResources.Free(mirror.gameObject);
     }
 }

@@ -375,14 +375,7 @@ public sealed class CloudHavens : IDisposable {
             new Vector4(Places[tuned].x,Places[tuned].y,Places[tuned].z+5,chime));}
     }
     public void Dispose(){
-        void Free(UnityEngine.Object o){
-            if(!o)return;
-            if(Application.isPlaying)UnityEngine.Object.Destroy(o);else UnityEngine.Object.DestroyImmediate(o);
-        }
-        foreach(var a in land)if(a){
-            foreach(var f in a.GetComponentsInChildren<MeshFilter>(true))Free(f.sharedMesh);
-            Free(a.GetComponent<MeshCollider>().sharedMesh);Free(a.gameObject);
-        }
-        Free(paint);
+        foreach(var a in land)IslandResources.FreeMeshes(a,true);
+        IslandResources.Free(paint);
     }
 }

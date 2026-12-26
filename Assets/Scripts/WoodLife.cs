@@ -180,30 +180,52 @@ public sealed class WoodLife {
     }
     // Deterministic cells belong to the island. Only the visible neighbourhood
     // is generated, so the open world needs no permanent swarm of GameObjects.
+    // A rolling grid keeps the same world seeds and draw order on every
+    // crossing. Only the moving lights need a fresh ground sample each frame.
+    const int Span=21,Half=Span/2;
+    const float Pitch=2.13f;
+    struct Firefly {
+        public Vector3 origin;
+        public int x,z,island;
+        public float phase,way,rate,blink,glint;
+    }
+    readonly Firefly[] swarm=new Firefly[Span*Span];
+    float Surface(Place island,Vector3 q){
+        float floor=island.Floor(q);
+        if(floor< -90)return floor;
+        var pool=pools.At(q);
+        return pool==null?floor:Mathf.Max(floor,pool.level);
+    }
     void Fireflies(float t,Vector3 p,int index,float presence){
-        const float pitch=2.13f;
         var island=chart.islands[index];
         Vector3 local=p-island.P;
-        int cx=Mathf.RoundToInt(local.x/pitch),cz=Mathf.RoundToInt(local.z/pitch);
-        for(int x=cx-10;x<=cx+10;x++)for(int z=cz-10;z<=cz+10;z++){
-            float seed=x*43.539f+z*12.374f+index*4.331f;
-            float phase=seed+1.53f*Mathf.Sin(2.6f*seed);
-            float way=Mathf.Sin(phase*3.41f);
+        int cx=Mathf.RoundToInt(local.x/Pitch),cz=Mathf.RoundToInt(local.z/Pitch);
+        for(int x=cx-Half;x<=cx+Half;x++)for(int z=cz-Half;z<=cz+Half;z++){
+            ref var f=ref swarm[((x%Span+Span)%Span)*Span+(z%Span+Span)%Span];
+            if(f.island!=index+1 || f.x!=x || f.z!=z){
+                f.island=index+1;f.x=x;f.z=z;
+                float seed=x*43.539f+z*12.374f+index*4.331f;
+                f.phase=seed+1.53f*Mathf.Sin(2.6f*seed);
+                f.way=Mathf.Sin(f.phase*3.41f);
+                f.rate=.54f+.16f*Mathf.Cos(seed);
+                f.blink=1.67f+.46f*Mathf.Sin(seed);
+                f.glint=Mathf.Cos(f.phase*1.809f);
+                f.origin=island.P+new Vector3(Pitch*x+.96f*Mathf.Sin(seed),0,Pitch*z+.96f*Mathf.Cos(seed*3));
+                if(f.way<=-.17f)f.origin.y=Surface(island,f.origin);
+            }
+            float phase=f.phase,way=f.way,drift=phase+t*f.rate;
             bool airborne=way>-.17f;
-            float drift=phase+t*(.54f+.16f*Mathf.Cos(seed));
-            Vector3 q=island.P+new Vector3(pitch*x+.96f*Mathf.Sin(seed),0,pitch*z+.96f*Mathf.Cos(seed*3));
+            Vector3 q=f.origin;
             if(airborne)q+=new Vector3(.66f*Mathf.Cos(drift),0,.54f*Mathf.Sin(drift*1.43f));
             Vector3 delta=p-q;
             float d2=delta.x*delta.x+delta.z*delta.z;
             if(d2>380)continue;
-            float floor=island.Floor(q);
+            float floor=airborne?Surface(island,q):q.y;
             if(floor< -90)continue;
-            var pool=pools.At(q);
-            if(pool!=null)floor=Mathf.Max(floor,pool.level);
-            float blink=.5f+.5f*Mathf.Sin(t*(1.67f+.46f*Mathf.Sin(seed))+phase*2.42f);
+            float blink=.5f+.5f*Mathf.Sin(t*f.blink+phase*2.42f);
             float fade=presence*Mathf.Clamp01((380-d2)/208)*Mathf.SmoothStep(.16f,1,d2*.86f);
             float pulse=.36f+.64f*blink*blink;
-            float glint=Mathf.Cos(phase*1.809f);
+            float glint=f.glint;
             bool insect=glint>-.27f;
             Color light=glint<-.81f?new Color(.56f,.93f,.91f):new Color(1,.73f+.14f*glint,.26f);
             float lift=airborne?.64f+2.67f*way*way+.34f*Mathf.Sin(drift*1.6f):.092f+.09f*blink;
@@ -239,11 +261,11 @@ public sealed class WoodLife {
             float a=x*1.71f+z*4.23f,b=x*3.42f+z*1.23f;
             var q=island.P+new Vector3(x*8+1.6f*Mathf.Sin(a)+.9f,0,z*8+1.6f*Mathf.Cos(b));
             float r=(q-p).sqrMagnitude;
-            if(r>1000 || island.Floor(q)< -90)continue;
+            if(r>=870)continue;
             float phase=2.8f*a-1.3f*b;
             float weight=strength*(.59f+.41f*Mathf.Cos(phase))*(.91f+.09f*Mathf.Sin(.51f*t+phase));
             tint.a=weight*Mathf.Clamp01((870-r)/544);
-            if(tint.a<.008f)continue;
+            if(tint.a<.008f || island.Floor(q)< -90)continue;
             Vector3 basePoint=q-ray*5.2f,top=q+ray*15;
             float width=2.21f+.46f*Mathf.Cos(b);
             Quad(basePoint,top,side*width,tint,3,.33f);

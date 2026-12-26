@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using static UnityEngine.Mathf;
 using static ForestMesh;
-using Object=UnityEngine.Object;
 
 // Outside the six Blender indices so the existing seeds and saves stay stable.
 public sealed partial class HiddenCove : IDisposable {
@@ -144,15 +143,7 @@ public sealed partial class HiddenCove : IDisposable {
         if(close.gameObject.activeSelf!=near)close.gameObject.SetActive(near);
     }
     public void Dispose(){
-        void Release(Object a){
-            if(!a)return;
-            if(Application.isPlaying)Object.Destroy(a);else Object.DestroyImmediate(a);
-        }
-        if(root){
-            foreach(var m in root.GetComponentsInChildren<MeshFilter>(true))Release(m.sharedMesh);
-            foreach(var m in root.GetComponentsInChildren<MeshCollider>(true))Release(m.sharedMesh);
-            Release(root.gameObject);
-        }
-        Release(paint);
+        IslandResources.FreeMeshes(root,true);
+        IslandResources.Free(paint);
     }
 }

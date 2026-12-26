@@ -261,7 +261,7 @@ internal sealed partial class BreezeStage : System.IDisposable {
     public void Dispose(){
         if(root)root.SetActive(false);
         radiance.Dispose();
-        foreach(var mesh in meshes)RainThreshold.Free(mesh);
-        RainThreshold.Free(root);RainThreshold.Free(mat);
+        foreach(var mesh in meshes)IslandResources.Free(mesh);
+        IslandResources.Free(root);IslandResources.Free(mat);
     }
 }

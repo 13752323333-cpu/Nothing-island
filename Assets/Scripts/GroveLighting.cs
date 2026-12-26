@@ -101,13 +101,9 @@ public sealed class GroveLighting : MonoBehaviour {
         if(canopy)canopy.enabled=false;
     }
     void OnDisable(){Leave();}
-    static void Release(Object obj){
-        if(!obj)return;
-        if(Application.isPlaying)Destroy(obj);else DestroyImmediate(obj);
-    }
     void OnDestroy(){
-        if(sun)Release(sun.gameObject);
-        Release(cookie);Release(finish);
+        if(sun)IslandResources.Free(sun.gameObject);
+        IslandResources.Free(cookie);IslandResources.Free(finish);
     }
 
     public void Illuminate(int island,float woods,float presence){

@@ -236,9 +236,8 @@ public sealed class WindGarden : IDisposable {
     }
     public void Dispose(){
         havens.Dispose();
-        foreach(UnityEngine.Object o in new UnityEngine.Object[]{root,gate,animal,farAnimal,silk,trace}){
-            if(!o)continue;
-            if(Application.isPlaying)UnityEngine.Object.Destroy(o);else UnityEngine.Object.DestroyImmediate(o);
-        }
+        IslandResources.Free(root);IslandResources.Free(gate);
+        IslandResources.Free(animal);IslandResources.Free(farAnimal);
+        IslandResources.Free(silk);IslandResources.Free(trace);
     }
 }

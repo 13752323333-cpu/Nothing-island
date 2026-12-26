@@ -40,7 +40,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     bool grounded,rest,menu,quiet,hidden,paired;
     byte calls,heard;
     string address="127.0.0.1",localAddress="",toast="";
-    GUIStyle text,button,field;
+    GUIStyle text,field;
     Texture2D panel;
     AudioSource bell,air,bg;
     QuietGrove forestLife;
@@ -54,6 +54,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             Debug.LogError("请先退出 Play 模式，选择 Kongling > Generate with Blender 生成模型。");
             enabled=false;return;
         }
+        useGUILayout=false; // All controls use explicit rectangles.
         Application.runInBackground=true;
         Application.targetFrameRate=75;
         view=Camera.main;
@@ -119,6 +120,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         witnessLens.Clear();
         StopTrial();
         if(!rain.Open(i))i=rain.Frontier;
+        uiWantReturn=uiWantCross=uiClickE=uiClickF=false;
         transfer=-1;visitShore.Reset();pinned=optional=-1;traceReturn=false;ritual.Cancel();duel.Stop();
         deep.Close();passage.Clear();
         ride.End();haven=-1;flight.Reset();aloft=false;
@@ -237,10 +239,11 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(transfer>=0){CrossInput(dt);return;}
         if(trial!=null){
             if(PlayTrial(dt))return;
-        }else if(duel.Active){
+        }else if(uiWantReturn){
+            Return(aloft && HomePending?0:home);return;
+        }else if(duel.Active && !journalOpen){
             if(PlayClash(dt))return;
         }else{
-            if(uiWantReturn){uiWantReturn=false;Return(aloft && HomePending?0:home);return;}
             bool wantC=uiWantCross;
             uiWantCross=false;
             if(RainInput(dt) || CrossInput(dt,wantC))return;
@@ -398,7 +401,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             else ToggleMenu();
         }
         if(!menu){
-            if(trial==null && transfer<0 && !ritual.Performing && Input.GetKeyDown(KeyCode.Tab)){
+            if(CanOpenJournal && Input.GetKeyDown(KeyCode.Tab)){
                 journalOpen=!journalOpen;
                 PlayUiTone(.12f,journalOpen?1.2f:.96f);
             }
@@ -541,15 +544,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         localAddress="";
         try{foreach(var ip in Dns.GetHostAddresses(Dns.GetHostName()))if(BreezeRoom.Lan(ip)&&!IPAddress.IsLoopback(ip))localAddress+=ip+"  ";}catch(Exception){}
     }
-    void IslandMap(float w,float h,bool embedded=false,float alpha=1){
-        // North-up and to scale. Embedded mode renders directly inside the Journal's scaled 500x468 card.
-        Matrix4x4 previous=GUI.matrix;
-        if(!embedded){
-            float factor=Mathf.Min(1,(h-178)/465);
-            if(factor<.4f)return;
-            GUI.matrix=previous*Matrix4x4.TRS(new Vector3((w-500*factor)*.5f,(h-462*factor)*.5f-12,0),
-                Quaternion.identity,new Vector3(factor,factor,1));
-        }
+    void IslandMap(float alpha){
         Card(new Rect(0,0,500,468),.88f*alpha,16,UiBorderSoft,UiMistDeep);
         Label(new Rect(18,10,464,30),AtBellStage?"落 泉 岛   ·   雨 钟   ·   北 ↑":aloft?"云 海   ·   自 由   ·   北 ↑":deep.Active?DeepSea.Names[deep.Isle]+"   ·   "+DeepSea.Themes[deep.Isle]+"   ·   北 ↑":"空 灵 岛   ·   北 ↑",17,.92f*alpha);
         Hairline(24,42,452);
@@ -594,7 +589,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             if(paired && DeepSea.Region(other)==deep.Isle)Disc(Mark(other),4,Color.cyan);
             Hairline(24,427,452);
             LabelColored(new Rect(15,433,470,26),"回响 "+deep.Count+" / 2    ·    青线 洞道    ·    数字 水深    ·    B 返回潭口",13,UiMuted,.9f*alpha);
-            GUI.matrix=previous;return;
+            return;
         }
         void IslandNode(Place land,int id,Vector2 q,string title,float hitRadius){
             bool sel=(pinned==id) || (pinned<0 && id==current);
@@ -675,10 +670,9 @@ public sealed partial class IslandGame : MonoBehaviour {
             AtBellStage?"红绳   ·   R 回岛":
             aloft?"青环 风弦门   ·   白点 云鳐   ·   绿洲 浮岛   ·   红点 雨钟":
             "蓝点 深潭   ·   金点 你的位置   ·   点击岛屿可选作指引",13,UiMuted,.9f*alpha);
-        GUI.matrix=previous;
     }
     void OnGUI(){
-        if(takingPhoto || meadow==null)return;
+        if(takingPhoto || meadow==null || Event.current.type==EventType.Layout)return;
         if(text==null)Styles();
         float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
         GUI.matrix=Matrix4x4.Scale(Vector3.one*scale);

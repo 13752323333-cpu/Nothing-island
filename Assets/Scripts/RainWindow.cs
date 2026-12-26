@@ -25,16 +25,12 @@ internal sealed class RainWindow : System.IDisposable {
     Transform root;
     int island=-1;
     float age;
-    static void Free(Object obj){
-        if(!obj)return;
-        if(Application.isPlaying)Object.Destroy(obj);else Object.DestroyImmediate(obj);
-    }
     void Clear(){
         if(!root)return;
         root.gameObject.SetActive(false);
-        Free(root.GetComponent<MeshFilter>().sharedMesh);Free(root.gameObject);
+        IslandResources.Free(root.GetComponent<MeshFilter>().sharedMesh);IslandResources.Free(root.gameObject);
     }
-    public void Dispose(){Clear();Free(paper);}
+    public void Dispose(){Clear();IslandResources.Free(paper);}
 
     static Vector3 Axis(Vector3 pool,Vector3 visitor){
         var d=visitor-pool;d.y=0;

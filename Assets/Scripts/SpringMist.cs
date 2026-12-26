@@ -20,8 +20,5 @@ public sealed class SpringMist : MonoBehaviour {
         if(mist)Graphics.Blit(source,target,mist);
         else Graphics.Blit(source,target);
     }
-    void OnDestroy(){
-        if(!mist)return;
-        if(Application.isPlaying)Destroy(mist);else DestroyImmediate(mist);
-    }
+    void OnDestroy()=>IslandResources.Free(mist);
 }

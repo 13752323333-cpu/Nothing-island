@@ -71,7 +71,7 @@ internal sealed partial class Keepsakes {
         var camera=new GameObject("Keepsake sight check").AddComponent<Camera>();
         camera.enabled=false;
         try{VerifySight(havens,camera);}
-        finally{Release(camera.gameObject);}
+        finally{IslandResources.Free(camera.gameObject);}
     }
     void VerifySight(CloudHavens havens,Camera camera){
         float t=1;

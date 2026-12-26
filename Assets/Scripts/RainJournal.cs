@@ -10,9 +10,6 @@ public sealed partial class IslandGame {
         GUI.DrawTexture(new Rect(x,y,length,1),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
             new Color(.62f,.91f,.92f,.24f),0,0);
     }
-    void Verse(Rect area,string words,int size,bool inward=false){
-        DrawStyledText(area,words,proseCenter,size,inward?UiCeladon:UiIvory,1);
-    }
     void SelectJournalIsland(int i){
         if(!rain.Open(i)){Say("墨雨未散   ·   先去"+NameOf(rain.Frontier));PlayUiTone(.10f,.82f);return;}
         traceReturn=false;optional=-1;
@@ -218,7 +215,7 @@ public sealed partial class IslandGame {
         // --- Center Column: Interactive Map ---
         Matrix4x4 mapPrev=GUI.matrix;
         GUI.matrix=mapPrev*Matrix4x4.Translate(new Vector3(mx,0,0));
-        IslandMap(mw,ch,true,a);
+        IslandMap(a);
         GUI.matrix=mapPrev;
 
         // --- Right Column: Island Detail & Feng's Letters / Keepsakes ---
@@ -294,18 +291,13 @@ public sealed partial class IslandGame {
             }
             bx+=158;
         }
-        int port=WindPort();
-        if(!deep.Active && !aloft && port>=0){
-            if(ActionButton(new Rect(bx,bar.y+7,182,32),"C  随风去"+NameOf(port),true,false,a,14)){
+        if(JournalRoute(out int port)){
+            string label=port>=0?"C  随风去"+NameOf(port):FlightRules.Free(rain)?"C  前往风眠云海":"C  随风前往雨钟";
+            float width=port>=0?182:172;
+            if(ActionButton(new Rect(bx,bar.y+7,width,32),label,true,false,a,14)){
                 journalOpen=false;uiWantCross=true;
             }
-            bx+=192;
-        }else if(!deep.Active && !aloft && (FlightRules.Free(rain) || FlightRules.BellVisit(rain,narrator.LetterComplete))){
-            string skyLbl=FlightRules.Free(rain)?"C  前往风眠云海":"C  随风前往雨钟";
-            if(ActionButton(new Rect(bx,bar.y+7,172,32),skyLbl,true,false,a,14)){
-                journalOpen=false;uiWantCross=true;
-            }
-            bx+=182;
+            bx+=width+10;
         }
         if(CanReplayTrial){
             if(ActionButton(new Rect(bx,bar.y+7,152,32),"X  重玩"+BreezeTrial.Name(current),false,false,a,14))StartTrial(current,true);

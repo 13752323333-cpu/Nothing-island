@@ -9,15 +9,11 @@ public sealed class CloudSea : MonoBehaviour {
     Texture3D noise;
     bool requestedDepth;
     float strength;
-    static void Free(Object item){
-        if(!item)return;
-        if(Application.isPlaying)Destroy(item);else DestroyImmediate(item);
-    }
     void OnDisable(){
         if(eye && requestedDepth)eye.depthTextureMode&=~DepthTextureMode.Depth;
         requestedDepth=false;
     }
-    void OnDestroy(){Free(air);Free(noise);}
+    void OnDestroy(){IslandResources.Free(air);IslandResources.Free(noise);}
 
     // Bake seamless, band-limited octaves once. Hardware interpolates between
     // neighbouring voxels. A second channel supplies the smaller billows.

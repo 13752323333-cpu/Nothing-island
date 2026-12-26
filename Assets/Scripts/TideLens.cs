@@ -13,8 +13,5 @@ public sealed class TideLens : MonoBehaviour {
         if(lens && lens.shader.isSupported)Graphics.Blit(source,target,lens);
         else Graphics.Blit(source,target);
     }
-    void OnDestroy(){
-        if(!lens)return;
-        if(Application.isPlaying)Destroy(lens);else DestroyImmediate(lens);
-    }
+    void OnDestroy()=>IslandResources.Free(lens);
 }

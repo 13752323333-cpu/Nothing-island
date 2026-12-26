@@ -48,12 +48,8 @@ public sealed class TideGardens : IDisposable {
             if(near)beds[i].Swim(t,p);
         }
     }
-    static void Free(Object obj){
-        if(!obj)return;
-        if(Application.isPlaying)Object.Destroy(obj);else Object.DestroyImmediate(obj);
-    }
     public void Dispose(){
-        if(lens)Free(lens);
+        if(lens)IslandResources.Free(lens);
         foreach(var bed in beds)bed?.Dispose();
     }
 
@@ -375,11 +371,8 @@ public sealed class TideGardens : IDisposable {
             lastTime=t;last=p;
         }
         public void Dispose(){
-            if(root){
-                foreach(var f in root.GetComponentsInChildren<MeshFilter>(true))Free(f.sharedMesh);
-                Free(root.gameObject);
-            }
-            Free(mat);
+            IslandResources.FreeMeshes(root);
+            IslandResources.Free(mat);
         }
     }
 }

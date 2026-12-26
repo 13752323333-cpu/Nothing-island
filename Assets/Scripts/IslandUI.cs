@@ -23,6 +23,7 @@ public sealed partial class IslandGame {
 
     // Smooth UI transition state (unscaled time so pauses stay fluid).
     bool journalOpen,journalKeepsakes;
+    bool CanOpenJournal=>trial==null && transfer<0 && !ritual.Performing;
     int menuTab; // 0: 旅途, 1: 设置, 2: 双人同行
     float menuAnim,journalAnim,toastStart=-10,objectiveTimer,foundAnim;
     string lastObjective="";
@@ -83,23 +84,16 @@ public sealed partial class IslandGame {
         proseCenter=new GUIStyle(text){alignment=TextAnchor.MiddleCenter,wordWrap=true};
         keycapStyle=new GUIStyle(text){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
         smallLabel=new GUIStyle(text){alignment=TextAnchor.MiddleLeft,fontSize=14};
-        button=new GUIStyle(GUI.skin.button){font=font,fontSize=16,alignment=TextAnchor.MiddleCenter};
         field=new GUIStyle(GUI.skin.textField){font=font,fontSize=16,alignment=TextAnchor.MiddleCenter};
         panel=new Texture2D(49,49,TextureFormat.RGBA32,false);
         for(int x=0;x<49;x++)for(int y=0;y<49;y++)
             panel.SetPixel(x,y,new Color(1,1,1,Mathf.Clamp01(24.5f-Vector2.Distance(new Vector2(x,y),new Vector2(24,24)))));
         panel.Apply();
-        var pattern=new GUIStyleState{background=panel,textColor=UiIvory};
-        button.normal=button.hover=button.active=pattern;
-        button.border=new RectOffset(22,22,22,22);button.padding=new RectOffset(6,6,3,3);
         var fieldBg=new GUIStyleState{background=panel,textColor=UiIvory};
         field.normal=field.focused=field.hover=fieldBg;
         field.border=new RectOffset(22,22,22,22);field.padding=new RectOffset(10,10,6,6);
     }
     static Color WithAlpha(Color c,float a)=>new Color(c.r,c.g,c.b,c.a*Mathf.Clamp01(a));
-    void Box(Rect r,float opacity=.66f){
-        Card(r,opacity,Mathf.Min(18,r.height*.5f),UiBorderSoft);
-    }
     void Card(Rect r,float opacity=.78f,float radius=14f,Color? border=null,Color? fill=null){
         if(opacity<=.002f)return;
         float rad=Mathf.Min(radius,Mathf.Min(r.width,r.height)*.5f);
@@ -165,16 +159,16 @@ public sealed partial class IslandGame {
         if(string.IsNullOrEmpty(label))return kw;
         return kw+7+MeasureWidth(label,textLeft,14)+6;
     }
-    bool Action(Rect r,string s)=>ActionButton(r,s,false,false,1);
-    bool ActionButton(Rect r,string s,bool primary=false,bool active=false,float alpha=1,int fontSize=16){
-        bool hover=r.Contains(Event.current.mousePosition);
+    bool ActionButton(Rect r,string s,bool primary=false,bool active=false,float alpha=1,int fontSize=16,bool available=true){
+        bool hover=available && r.Contains(Event.current.mousePosition);
+        if(!available)alpha*=.45f;
         Color bg=primary?(hover?new Color(.86f,.59f,.28f,.94f):new Color(.70f,.46f,.22f,.88f)):
             active?(hover?new Color(.24f,.58f,.60f,.94f):new Color(.17f,.46f,.50f,.90f)):
             (hover?new Color(.16f,.42f,.47f,.92f):new Color(.09f,.24f,.30f,.84f));
         Color rim=primary||hover?UiBorderGold:active?new Color(.56f,.95f,.88f,.62f):UiBorderSoft;
         Card(r,alpha,Mathf.Min(12,r.height*.5f),rim,bg);
         DrawStyledText(r,s,text,fontSize,primary||hover||active?UiIvory:UiMuted,alpha);
-        bool hit=GUI.Button(r,GUIContent.none,GUIStyle.none);
+        bool hit=available && GUI.Button(r,GUIContent.none,GUIStyle.none);
         if(hit)PlayUiTone(.13f,primary?1.24f:1.12f);
         return hit;
     }
@@ -275,12 +269,12 @@ public sealed partial class IslandGame {
         var tabHint=new Rect(card.xMax-80,card.y+43,68,20);
         bool tabHover=tabHint.Contains(Event.current.mousePosition);
         DrawStyledText(tabHint,"Tab 手记",text,13,tabHover?UiGold:UiCeladon,.9f);
-        if(GUI.Button(tabHint,GUIContent.none,GUIStyle.none)){
+        if(!menu && CanOpenJournal && GUI.Button(tabHint,GUIContent.none,GUIStyle.none)){
             journalOpen=true;PlayUiTone(.12f,1.2f);
         }
 
         // Collapsible objective strip: shown when compass is active or right after an update.
-        bool showObj=(compass || ritual.Raising || objectiveTimer>0 || traceTime>0 || (rain.Clear && aloft && !rain.Healed)) &&
+        bool showObj=(compass || objectiveTimer>0 || traceTime>0 || (rain.Clear && aloft && !rain.Healed)) &&
             (!rain.Healed || HomePending || traceReturn) && !ritual.Raising && !Surfacing;
         if(showObj){
             string obj=Objective();
@@ -386,46 +380,48 @@ public sealed partial class IslandGame {
             DrawStyledText(pbar,prompt,text,17,UiIvory,1);
             return;
         }
-        bool showHints=clock<40||aloft||rest||swimming||deep.Active;
-        if(!showHints)return;
-        // Build compact contextual keycap strip instead of an 800px plain string wall.
-        (string k,string l)[] items;
-        if(rest)items=new[]{("F","起身"),("E","摇铃"),("Tab","手记"),("H","隐界面")};
-        else if(ride.Active)items=ride.Seated
-            ?new[]{("鼠标","环视"),("G","离开"),("空格","飞起"),("Shift","下降"),("R","回岛")}
-            :new[]{("G","取消靠近"),("R","回岛")};
-        else if(haven>=0)items=new[]{("WASD","漫游"),("E","共鸣"),("F","坐下"),("空格","飞起"),("G","骑云鳐"),("Tab","海图")};
-        else if(AtBellStage)items=HomePending
-            ?new[]{("R","回雾杉岛寻旧门"),("Tab","手记")}
-            :new[]{("WASD","移动"),("E","靠近红绳"),("空格","提绳"),("R","回岛")};
-        else if(aloft)items=new[]{("WASD","飞行"),("Q","乘风"),("G","骑云鳐"),("空格/Shift","升降"),("Tab","云图"),("R","回岛")};
-        else if(deep.Active)items=deep.Story.InReach
-            ?new[]{("Q","加速"),("Shift/空格","潜浮"),("Tab","海图"),("B","返回潭口")}
-            :new[]{("Q","加速"),("Shift/空格","潜浮"),("E","共鸣"),("Tab","海图"),("B","返回潭口")};
-        else if(swimming){
-            var pool=meadow.pools.At(p);
-            bool deepPool=pool!=null && !pool.shallow;
-            items=deepPool
-                ?(rain.CanDive(pool.isle)
-                    ?new[]{("长按 Shift","潜入深海"),("空格","上浮"),("E","摇铃")}
-                    :new[]{("提示","净化岸上后可下潜"),("空格","上浮"),("E","摇铃")})
-                :new[]{("空格",FlightRules.Free(rain)?"飞起":"上浮"),("E","摇铃")};
-        }else if(FlightRules.Free(rain))items=new[]{("WASD","移动"),("空格/Shift","起落"),("E","回应"),("C","云海"),("F","坐下"),("Tab","手记")};
-        else items=new[]{("WASD","移动"),("空格","跳跃"),("Q","快跑"),("E","互动"),("Tab","手记"),("J","光路"),("C","随风")};
-
-        float totalW=0;
+        if(clock>=40 && !aloft && !rest && !swimming && !deep.Active)return;
+        var keys=rest?RestKeys:ride.Active?(ride.Seated?RideKeys:MountKeys):
+            haven>=0?HavenKeys:AtBellStage?(HomePending?HomeKeys:BellKeys):aloft?FlightKeys:
+            deep.Active?(deep.Story.InReach?ReturnKeys:DiveKeys):swimming?SwimKeys():
+            FlightRules.Free(rain)?FreeKeys:WalkKeys;
+        DrawKeyStrip(w,h,keys);
+    }
+    static readonly (string key,string label)[]
+        RestKeys={("F","起身"),("E","摇铃"),("Tab","手记"),("H","隐界面")},
+        RideKeys={("鼠标","环视"),("G","离开"),("空格","飞起"),("Shift","下降"),("R","回岛")},
+        MountKeys={("G","取消靠近"),("R","回岛")},
+        HavenKeys={("WASD","漫游"),("E","共鸣"),("F","坐下"),("空格","飞起"),("G","骑云鳐"),("Tab","海图")},
+        HomeKeys={("R","回雾杉岛寻旧门"),("Tab","手记")},
+        BellKeys={("WASD","移动"),("E","靠近红绳"),("空格","提绳"),("R","回岛")},
+        FlightKeys={("WASD","飞行"),("Q","乘风"),("G","骑云鳐"),("空格/Shift","升降"),("Tab","云图"),("R","回岛")},
+        ReturnKeys={("Q","加速"),("Shift/空格","潜浮"),("Tab","海图"),("B","返回潭口")},
+        DiveKeys={("Q","加速"),("Shift/空格","潜浮"),("E","共鸣"),("Tab","海图"),("B","返回潭口")},
+        SpringKeys={("长按 Shift","潜入深海"),("空格","上浮"),("E","摇铃")},
+        SealedKeys={("提示","净化岸上后可下潜"),("空格","上浮"),("E","摇铃")},
+        RiseKeys={("空格","上浮"),("E","摇铃")},
+        LiftKeys={("空格","飞起"),("E","摇铃")},
+        FreeKeys={("WASD","移动"),("空格/Shift","起落"),("E","回应"),("C","云海"),("F","坐下"),("Tab","手记")},
+        WalkKeys={("WASD","移动"),("空格","跳跃"),("Q","快跑"),("E","互动"),("Tab","手记"),("J","光路"),("C","随风")},
+        CombatKeys={("按住 E","铃光"),("F","护翼反击"),("WASD/空格","闪避"),("长按 B","安抚"),("R","离开")};
+    (string key,string label)[] SwimKeys(){
+        var pool=meadow.pools.At(p);
+        if(pool!=null && !pool.shallow)return rain.CanDive(pool.isle)?SpringKeys:SealedKeys;
+        return FlightRules.Free(rain)?LiftKeys:RiseKeys;
+    }
+    void DrawKeyStrip(float w,float h,(string key,string label)[] keys,bool combat=false,bool danger=false){
         const float gap=16;
-        for(int i=0;i<items.Length;i++){
-            totalW+=MeasureKeycap(items[i].k,items[i].l);
-            if(i<items.Length-1)totalW+=gap;
+        float width=0;
+        for(int i=0;i<keys.Length;i++){
+            width+=MeasureKeycap(keys[i].key,keys[i].label);
+            if(i+1<keys.Length)width+=gap;
         }
-        float bw2=Mathf.Min(w-40,totalW+36);
-        var strip=new Rect((w-bw2)*.5f,h-60,bw2,38);
-        Pill(strip,.62f,UiMistDeep,UiBorderSoft);
-        float cx=strip.x+(bw2-totalW)*.5f;
-        for(int i=0;i<items.Length;i++){
-            cx+=Keycap(cx,strip.y+6,items[i].k,items[i].l,.92f,false,26)+gap;
-        }
+        float size=combat?width+38:Mathf.Min(w-40,width+36);
+        var strip=new Rect((combat?w-width-38:w-size)*.5f,h-(combat?64:60),size,combat?40:38);
+        Pill(strip,combat?.82f:.62f,UiMistDeep,danger?UiBorderAlert:UiBorderSoft);
+        float x=strip.x+(combat?19:(size-width)*.5f);
+        for(int i=0;i<keys.Length;i++)
+            x+=Keycap(x,strip.y+(combat?7:6),keys[i].key,keys[i].label,combat?1:.92f,danger && i==1)+gap;
     }
     void DrawMenu(float w,float h){
         if(menuAnim<=.002f)return;
@@ -482,7 +478,7 @@ public sealed partial class IslandGame {
 
         // Quick action row
         float bw=(w-14)*.5f;
-        if(ActionButton(new Rect(x,y+198,bw,44),"打开风的手记 (Tab)",false,true,a)){
+        if(ActionButton(new Rect(x,y+198,bw,44),"打开风的手记 (Tab)",false,true,a,available:CanOpenJournal)){
             menu=false;journalOpen=true;
         }
         if(ActionButton(new Rect(x+bw+14,y+198,bw,44),"回到雾杉岛",false,false,a)){

@@ -42,6 +42,6 @@ internal sealed class Radiance : System.IDisposable {
     }
     public void Dispose(){
         if(body)body.SetActive(false);
-        RainThreshold.Free(body);RainThreshold.Free(mesh);RainThreshold.Free(glow);
+        IslandResources.Free(body);IslandResources.Free(mesh);IslandResources.Free(glow);
     }
 }

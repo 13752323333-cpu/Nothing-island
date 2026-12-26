@@ -45,7 +45,7 @@ internal sealed class IslandRelief {
 
     const int Pitch=161,Half=80,Sectors=512;
     readonly float[] lift=new float[Pitch*Pitch],rim=new float[Sectors+1];
-    readonly float radius,start;
+    readonly float radius,start,maxRim;
     readonly int id;
     static float Ramp(float lo,float hi,float x)=>SmoothStep(0,1,InverseLerp(lo,hi,x));
     static float Hill(float x,float z)=>Exp(-x*x-z*z);
@@ -71,6 +71,7 @@ internal sealed class IslandRelief {
             rim[j]=radius*(id==0?1:Scale)*(1+Clamp(r,id==0?0:-.173f,id==0?.061f:.203f));
         }
         rim[Sectors]=rim[0];
+        maxRim=Max(rim)+.021f;
         var hut=TrailShelters.Site(map,id)-land.P;
         var home=map.Home(id)-land.P;
         for(int j=0;j<Pitch;j++)for(int k=0;k<Pitch;k++){
@@ -156,6 +157,7 @@ internal sealed class IslandRelief {
             x*=r0/distance;z*=r0/distance;distance=r0;
         }
         if(distance<=start)return true;
+        if(distance>maxRim)return false;
         float end=Rim(x,z);
         if(distance>end+.02f)return false;
         float r=start+(distance-start)*(radius-start)/(end-start);

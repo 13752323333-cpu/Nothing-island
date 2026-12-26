@@ -14,7 +14,6 @@ public sealed partial class IslandGame {
         self.Cue(SpiritGestures.Gesture.Listen);
     }
     bool PlayClash(float dt){
-        if(journalOpen)return true;
         if(Input.GetKeyDown(KeyCode.R)){Return(home);return true;}
         if(Input.GetKeyDown(KeyCode.F) && duel.Rest<=0)self.Cue(SpiritGestures.Gesture.Stretch);
         var state=duel.Step(dt,p,view.transform.forward,Input.GetKey(KeyCode.E),
@@ -79,13 +78,6 @@ public sealed partial class IslandGame {
                 DiamondDot(x+(j-(f.MaxHearts-1)*.5f)*16,y-46,4.6f,c,j<f.Hearts,1);
         }
 
-        // Compact keycap bar
-        var keys=new[]{("按住 E","铃光"),("F","护翼反击"),("WASD/空格","闪避"),("长按 B","安抚"),("R","离开")};
-        float total=0;
-        for(int i=0;i<keys.Length;i++){total+=MeasureKeycap(keys[i].Item1,keys[i].Item2);if(i<keys.Length-1)total+=16;}
-        var bar=new Rect((w-total-38)*.5f,h-64,total+38,40);
-        Pill(bar,.82f,UiMistDeep,danger?UiBorderAlert:UiBorderSoft);
-        float cx=bar.x+19;
-        for(int i=0;i<keys.Length;i++)cx+=Keycap(cx,bar.y+7,keys[i].Item1,keys[i].Item2,1,i==1 && danger,26)+16;
+        DrawKeyStrip(w,h,CombatKeys,true,danger);
     }
 }

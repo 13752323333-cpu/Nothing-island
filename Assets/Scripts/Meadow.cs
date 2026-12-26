@@ -79,24 +79,13 @@ public sealed class Meadow {
     readonly Material[] ink=new Material[13];
     readonly Material soil,stone,timber,fern;
     internal readonly OldElder forest;
-    // Restore the ordinary materials when detail objects move to other islands.
+    // Only ground props enter the reuse pool. Crowns keep their own renderer.
     internal void BindDetail(Transform o,Place a){
-        if(trees.Owns(a)){trees.Bind(o,a,false);return;}
-        if(a.n=="Elder"){
-            if(forest.Owns(a)){forest.Bind(o,a,1);return;}
-            var r=o.GetComponent<MeshRenderer>();
-            r.SetPropertyBlock(null);
-            r.sharedMaterial=ink[2];
-            r.shadowCastingMode=ShadowCastingMode.TwoSided;
-            r.receiveShadows=true;
-            o.GetComponent<MeshFilter>().sharedMesh=shapes[a.n];
-        }else{
-            int kind=OldElder.Kind(a.n);
-            if(kind<0)return;
-            if(a.n=="Fern")o.GetComponent<MeshFilter>().sharedMesh=forest.Fronds(a);
-            o.GetComponent<MeshRenderer>().sharedMaterial=a.isle==0?forest.Surface(kind):
-                a.n=="Fern"?fern:a.n=="Stone"?stone:ink[a.n.StartsWith("Grass")?1:a.n=="Mistcap"||a.n=="Honeycap"?7:0];
-        }
+        int kind=OldElder.Kind(a.n);
+        if(kind<0)return;
+        if(a.n=="Fern")o.GetComponent<MeshFilter>().sharedMesh=forest.Fronds(a);
+        o.GetComponent<MeshRenderer>().sharedMaterial=a.isle==0?forest.Surface(kind):
+            a.n=="Fern"?fern:a.n=="Stone"?stone:ink[a.n.StartsWith("Grass")?1:a.n=="Mistcap"||a.n=="Honeycap"?7:0];
     }
     readonly List<Transform> mills=new List<Transform>();
     readonly List<Transform> clouds=new List<Transform>();
@@ -109,6 +98,8 @@ public sealed class Meadow {
     readonly WoodLife life;
     GroveLighting grove;
     readonly IslandDetail detail;
+    int shownSeeds=-1;
+    bool petalsVisible=true;
     readonly WaterGarden[] gardens;
 #if UNITY_EDITOR
     void CheckTrail(SpiritMotor motor,int island,Vector3[] sites){
@@ -470,22 +461,28 @@ public sealed class Meadow {
         }
         for(int k=0;k<seeds.Length;k++) {
             bool live=(mask&(1<<k))==0;
-            seeds[k].gameObject.SetActive(live);halos[k].gameObject.SetActive(live);
+            if(mask!=shownSeeds){
+                seeds[k].gameObject.SetActive(live);halos[k].gameObject.SetActive(live);
+            }
             if(!live)continue;
             var q=chart.seeds[k].P+Vector3.up*(.18f*Mathf.Sin(2*t+k));
             seeds[k].SetPositionAndRotation(q,Quaternion.Euler(0,t*53,0));
             halos[k].SetPositionAndRotation(q,cam.rotation);
         }
+        shownSeeds=mask;
         for(int i=0;i<birds.Length;i++) {
             float angle=t*.14f+i*.093f+i/5*2.3f;
             float radius=30+(i%5)*2.3f;
             var q=new Vector3(radius*Mathf.Sin(angle),13+i%5+1.7f*Mathf.Sin(2*angle),18+radius*Mathf.Cos(angle));
             birds[i].SetPositionAndRotation(q,Quaternion.Euler(0,90+angle*Mathf.Rad2Deg,15*Mathf.Sin(t+i)));
         }
+        bool falling=onIsland==1||onIsland==3;
+        if(falling!=petalsVisible){
+            foreach(var petal in petals)petal.gameObject.SetActive(falling);
+            petalsVisible=falling;
+        }
+        if(!falling)return;
         for(int i=0;i<petals.Length;i++) {
-            bool falling=onIsland==1||onIsland==3;
-            if(petals[i].gameObject.activeSelf!=falling)petals[i].gameObject.SetActive(falling);
-            if(!falling)continue;
             float x=Mathf.Repeat(37.21f*i+t*1.05f-p.x,26)-13+p.x;
             float z=Mathf.Repeat(53.77f*i-p.z+.6f*Mathf.Sin(t+i),26)-13+p.z;
             float y=Mathf.Repeat(17.21f*i-.72f*t-p.y,12)-3+p.y;
