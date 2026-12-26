@@ -17,7 +17,7 @@ public sealed partial class DeepSea {
         float z=18+t*54;
         return new Vector3(Channel(t),Bed(z),z);
     }
-    // One half-width for the vault, portal rims, side columns and kelp.
+    // One half-width for the vault, portal rims, lamps and kelp.
     const float CaveRadius=9.75f;
     float Ground(float x,float z){
         float r=Mathf.Sqrt(x*x+z*z);
@@ -33,8 +33,8 @@ public sealed partial class DeepSea {
                 float fault=z+.33f*x+11*n;
                 h=-40-7*S(-34,-19,fault)-9*S(8,25,fault);break;
             case 2: // paired trenches leave a wide shoulder beside the bridge
-                float g=(Mathf.Abs(x-6*Sin(z*.049f))-46)/19;
-                h=-42-34*Mathf.Exp(-g*g);break;
+                float g=(Mathf.Abs(x-5*Sin(z*.049f))-52)/23;
+                h=-47-27*Mathf.Exp(-g*g);break;
             case 3: // tide sweeping around the shrine
                 h=-49+6*Cos(x*.086f+1.35f*Sin(.044f*z))-.1f*z;break;
             case 4: // long shoals on the flanks of the beacon
@@ -44,8 +44,8 @@ public sealed partial class DeepSea {
                 float bend=(x-29*Sin(.043f*z))/23;
                 h=-42-20*Mathf.Exp(-bend*bend);break;
             default: // twin mirror pools without concentric walls
-                float dx=Mathf.Abs(x)-47;
-                h=-43-35*Mathf.Exp(-(dx*dx+z*z)*.0014f);break;
+                float dx=Mathf.Abs(x)-53;
+                h=-46-30*Mathf.Exp(-(dx*dx+z*z)*.0012f);break;
         }
         // Meandering sand waves perpendicular to the local current.
         float drift=Sin(.079f*z+isle)+.34f*Cos(x*.18f);
@@ -53,7 +53,8 @@ public sealed partial class DeepSea {
         h+=6*n+micro*.85f+ripple;
         // Feather the sides of the approach into the six keepsake sites.
         // Keep the foundations of the gate and the cave on the authored bed.
-        float lane=1-S(CaveRadius+3,41,Mathf.Abs(x-Channel((z-18)/54)));
+        float shoulder=isle==2||isle==5?48:41;
+        float lane=1-S(CaveRadius+3,shoulder,Mathf.Abs(x-Channel((z-18)/54)));
         float ramp=Bed(z)+12*(1-S(-56,-5,z));
         h=Mathf.Lerp(h,ramp+(1-S(-15,-9,z))*(micro*.85f+ripple),lane*S(-85,-47,z)*(1-S(75,94,z)));
         // Leave a shelf between the descent and the ruin. A camera behind a
@@ -99,8 +100,11 @@ public sealed partial class DeepSea {
                 case 6: // folded canopy
                     h+=roof*(1.3f+2.41f*side);skew=roof*2.94f;break;
             }
-            if(outer){r+=7.6f+1.8f*Cos(k*.47f+j*.31f);h+=10+3*Sin(j*.69f+t*14)+joint*3;}
-            float relief=outer?1.94f*Sin(a*3+isle)+.87f*Cos(a*7+isle)+joint*2.1f:0;
+            // Reclaim the thick cap at both mouths. Preserve the sculpted
+            // ceiling over the story chamber and flare the sightline into it.
+            h+=3.4f*roof*(1-room);
+            if(outer){r+=4.6f+1.1f*Cos(k*.47f+j*.31f);h+=4.4f+1.3f*Sin(j*.69f+t*14)+joint*1.4f;}
+            float relief=outer?1.22f*Sin(a*3+isle)+.56f*Cos(a*7+isle)+joint*.92f:0;
             return Route(t)+new Vector3(Cos(a)*r+skew,Sin(a)*h,relief);
         }
         m.Vault(runs,arcs,V,stone,false);
@@ -115,29 +119,15 @@ public sealed partial class DeepSea {
             WallGarden(m,V(k,row,false),1,k+isle);
             WallGarden(m,V(k+1,arcs-row,false),-1,k*.47f+isle);
         }
-        for(int k=0;k<runs;k+=2){
-            float t=k/(float)runs;
+        // The paired lamps lead through the bend in both directions.
+        // Keep the floor and overhead water between fixtures clear.
+        for(int k=0;k<runs;k+=6){
+            var center=Route(k/(float)runs);
             for(int side=-1;side<=1;side+=2){
-                var a=Route(t)+X*side*(CaveRadius-1.38f+Sin(k*.74f)*.62f);
-                float h=m.Range(.5f,3.7f);
-                m.Tube(a-Y,a+Y*h+X*side*.72f,.84f,.12f,stone*1.22f,7,0,true);
-                // Offset steps in the mineral crust break up the repeated cones.
-                m.FootShade(a,1.46f);
-                var peak=a+Y*h+X*side*.72f;
-                for(int j=0;j<(k%4==0?2:1);j++){
-                    float u=.26f+.34f*j+.078f*Cos(k*3+side);
-                    float r=.83f*(1-u)+.18f;
-                    var ledge=Vector3.Lerp(a-Y,peak,u)+Z*Sin(k+j*2.4f)*r*.53f;
-                    m.SeaCup(ledge,r*1.46f,j+k,stone,Color.Lerp(stone,bud,.32f));
-                }
-                if(k%6==2)m.Oval(peak,new Vector3(.15f,.23f,.15f),bud,4,8,5);
-                var b=V(k,arcs/2+side*(2+k%4),false)+Y;
-                m.Tube(b,b-Y*m.Range(1.3f,3.6f),.63f,.05f,stone,7,0,true);
-                if(k%3==0){
-                    var u=Route(t)+X*side*(CaveRadius-3.15f);
-                    m.Tube(u-Y,u+Y*1.1f,.35f,.23f,stone,7,2,true);
-                    ShellLamp(m,u+1.1f*Y,.46f);
-                }
+                var u=center+X*side*(CaveRadius-3.15f);
+                m.FootShade(u,.82f);
+                m.Tube(u-Y,u+Y*1.1f,.35f,.23f,stone,7,2,true);
+                ShellLamp(m,u+1.1f*Y,.46f);
             }
         }
         Portal(m,0);

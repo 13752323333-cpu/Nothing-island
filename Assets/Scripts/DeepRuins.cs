@@ -286,7 +286,9 @@ public sealed partial class DeepSea {
                 var a=entry+X*s*(4.24f+1.71f*Cos(1.91f*j+s));
                 if(Mathf.Abs(a.x)<4)a.x=s*4;
                 ReedScreen(m,a,s,13.6f-1.18f*j,10);
-                var b=a+Y*(11.37f-1.29f*j);
+                // The last crossbar used to meet the camera as it turned
+                // towards the leaf cave. Let the lintels level off at 9 m.
+                var b=a+Y*Mathf.Max(9,11.37f-1.29f*j);
                 var tip=b-X*s*(j%2==0?5.49f:2.8f)+Y*.8f;
                 m.Tube(b+X*6*s,tip,.32f,.24f,C(0x988358),7,5,true);
                 for(int k=0;k<6;k++){

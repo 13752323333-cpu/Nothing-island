@@ -138,6 +138,14 @@ public static class DeepCheck {
             SwimTo(target+Vector3.back*6+Vector3.up*10);
             SwimTo(sea.Ruin+Vector3.up*4);
             if(sea.Call(p,11)==null)throw new Exception("Silent ruin");
+            // A raised chase camera needs an unobstructed view through both
+            // mouths, including the last crossbar of the submerged reed hall.
+            for(int end=0;end<=1;end++){
+                var outward=Vector3.forward*(end*2-1);
+                var eye=sea.Passage(end)+Vector3.up*3;
+                if(IslandContact.Reach(eye,outward,11,.32f)<11)
+                    throw new Exception("Blocked cave approach "+sea.Isle+" at end "+end);
+            }
             SwimTo(sea.Passage(0));
             for(int j=1;j<=50;j++){
                 var channel=sea.Passage(j/50f);

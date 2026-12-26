@@ -162,16 +162,13 @@ public sealed partial class DeepSea {
                 m.FootShade(b,width*1.42f);
                 m.Outcrop(b-Y*cut,width,cut+height,stone*m.Range(.79f,1.26f),isle,true);
             }
-        }
-        // Pebble fans follow the downslope side of ripples. Individual
-        // gravel stays below foot clearance and never blocks a swimmer.
-        for(int j=0;j<66;j++){
-            var q=Rad(j*2.4f)*m.Range(6,83);
+            // Keep the talus with its parent reef. Neither the approach
+            // nor the paths to the six keepsakes need loose rock piles.
             for(int k=0;k<6;k++){
-                var a=q+Rad(j+.42f*k)*m.Range(.2f,3);
+                var a=q+r*(tangent*m.Range(-1,1)-outward*m.Range(.85f,1.4f));
                 var b=Bottom(a.x,a.z);
-                float r=m.Range(.07f,.38f);
-                m.Outcrop(b-Y*.32f*r,r,r*m.Range(.55f,.97f),Color.Lerp(stone,sand,m.Range(.04f,.62f)),isle,false);
+                float size=m.Range(.12f,.38f);
+                m.Outcrop(b-Y*.32f*size,size,size*m.Range(.55f,.97f),Color.Lerp(stone,sand,m.Range(.04f,.62f)),isle,false);
             }
         }
         m.Oval(Y*-32,new Vector3(187,164,187),Color.white,8,32,20);

@@ -26,7 +26,7 @@ public sealed partial class DeepSea {
             }
             for(int j=0;j<8;j++){
                 float t=(part+j/8f)/8f;
-                Patch(m,Route(t)+X*(j%2==0?-1:1)*m.Range(CaveRadius-2.9f,CaveRadius-1.3f)-Y*.32f,m.Range(1.1f,2.43f));
+                Patch(m,Route(t)+X*(j%2==0?-1:1)*m.Range(CaveRadius-2.1f,CaveRadius-1.3f)-Y*.19f,m.Range(1.1f,2.43f));
             }
             for(int j=0;j<17;j++){
                 float x=(j%2==0?1:-1)*m.Range(5.1f,14.7f);
@@ -92,7 +92,9 @@ public sealed partial class DeepSea {
         float a=m.Range(0,Tau);
         var dir=Rad(a);
         Color leaf=Color.Lerp(green,bud,m.Range(.09f,.61f));
-        m.Oval(q,new Vector3(.29f,.12f,.24f)*h,stone*m.Range(.74f,1.49f),0,7,4);
+        // Root each clump directly in the sand. Tall reeds frame the outside
+        // of the channel, leaving the lanterns visible through the centre.
+        if(isle==6)h=Mathf.Min(h,Mathf.Lerp(1.03f,5.58f,S(8,22,Mathf.Abs(q.x-Channel((q.z-18)/54)))));
         if(isle==0){
             // Fluted clam mantle between ribbons of eelgrass.
             for(int k=0;k<8;k++)Frond(m,q,Rad(k*2.4f+a),h*(k%2==0?.91f:.57f),h*.069f,k%2==0?leaf:green,.49f);
