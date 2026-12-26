@@ -21,11 +21,13 @@ using System.IO.Compression;
         if(x==0 && z==0){
             float v=Mathf.Abs(a),w=Mathf.Abs(b+13);
             if(v<8.35f&&w<9.35f)h=Mathf.Max(-.697f,h);
-            if(v<=6.74f && w<(1.29f+.014f*a*a)*IslandPaths.SpanScale(a))
-                h=Mathf.Max(h,1.16f+.087f*Mathf.Cos(1.1f*a)-.019f*a*a);
+            h=Mathf.Max(h,Deck(a,b));
         }
         return h;
     }
+    internal static float Deck(float x,float z)=>
+        Mathf.Abs(x)<=6.74f && Mathf.Abs(z+13)<(1.29f+.014f*x*x)*IslandPaths.SpanScale(x)
+            ?1.16f+.087f*Mathf.Cos(1.1f*x)-.019f*x*x:-100;
     // Local, undeformed soil. Navigation additionally sees the bridge and waterline.
     internal float Terrain(float a,float b,float d){
         float h=.56f*Mathf.Cos(a*.21f+b*.09f)+.43f*Mathf.Sin(b*.32f-a*.13f)+
@@ -125,7 +127,7 @@ public sealed class Meadow {
                     if(budget<=0)throw new InvalidOperationException("Blocked trail "+island+"/"+j+" near "+pos);
                     var direction=sites[j]-pos;direction.y=0;
                     motor.pilot=direction.normalized;
-                    pos=motor.Walk(motor.pilot*6,.05f,false,false,false,ref grounded,ref up);
+                    pos=motor.Glide(motor.pilot*6,.05f,false,false,ref grounded,ref up);
                     budget-=.05f;
                 }
             }
@@ -171,7 +173,7 @@ public sealed class Meadow {
                     var p=start;
                     float up=0;
                     bool grounded=true;
-                    for(int n=0;n<20;n++)p=motor.Walk(d*6,.05f,false,false,false,ref grounded,ref up);
+                    for(int n=0;n<20;n++)p=motor.Glide(d*6,.05f,false,false,ref grounded,ref up);
                     if(Vector3.Dot(p-start,d)>5.4f && p.y>-80)exits++;
                     var ray=(d+Vector3.up*.24f).normalized;
                     if(IslandContact.Reach(q+Vector3.up*1.6f,ray,11,.21f)>=6)views++;

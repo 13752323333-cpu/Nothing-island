@@ -91,6 +91,13 @@ internal sealed partial class ForestMesh {
         int i=Point(a,n,tint,type);Point(b,n,tint,type);Point(c,n,tint,type);Point(d,n,tint,type);
         Face(i,i+1,i+2,solid);Face(i,i+2,i+3,solid);
     }
+    // Thin cloth is drawn two-sided. Give the camera and capsule the same
+    // surface from both directions without doubling the visible geometry.
+    internal void SailPanel(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color tint,int type){
+        int i=p.Count;
+        Quad(a,b,c,d,tint,type,true);
+        Hull(i,i+2,i+1);Hull(i,i+3,i+2);
+    }
     // Bind a stem, its blooms and its leaves to the same bending profile.
     // A negative tag selects the leaf shader. Zero remains untagged geometry.
     internal int VertexCount=>p.Count;

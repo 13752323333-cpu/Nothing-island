@@ -99,6 +99,13 @@ public sealed class IslandPools {
     }
     // Share a cell within one world, never across Play sessions or previews.
     readonly Pool[] deepCells=new Pool[DeepSea.Names.Length];
+    internal float FlightFloor(Vector3 point){
+        var lake=At(point);
+        // The original height field still runs across the excavated basins.
+        // Over water use the actual surface, except for the first root bridge.
+        if(lake!=null)return lake.spring?Mathf.Max(lake.level,Place.Deck(point.x,point.z)):lake.level;
+        return HiddenCove.Above(point)?HiddenCove.Floor(point):chart.Floor(point,out _);
+    }
     public Pool At(Vector3 p){
         if(p.y< -135){
             int i=DeepSea.Region(p);

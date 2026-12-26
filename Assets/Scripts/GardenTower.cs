@@ -72,7 +72,10 @@ internal sealed partial class WaterGarden {
                 for(int i=0;i<7;i++){
                     float t=i/7f,w=(i+1)/7f;
                     var ink=i==6?C(0xeac683):Color.Lerp(C(0x2c384e),C(0x60889a),.11f*i);
-                    m.Quad(Hull(x,t,s),Hull(u,t,s),Hull(u,w,s),Hull(x,w,s),ink,i==6?6:5,true);
+                    // Both gunwales need outward collision normals. The
+                    // inward bank would otherwise eject a passing capsule.
+                    float left=s>0?x:u,right=s>0?u:x;
+                    m.Quad(Hull(left,t,s),Hull(right,t,s),Hull(right,w,s),Hull(left,w,s),ink,i==6?6:5,true);
                 }
                 var a=Hull(x,1,s);var b=Hull(u,1,s);
                 m.Tube(a,b,.089f,.089f,C(0xc6d5df),6,6,false);
@@ -99,7 +102,7 @@ internal sealed partial class WaterGarden {
                     float a=j/16f,b=(j+1)/16f;
                     var ink=Color.Lerp(C(0x568bb4),C(0xc9ebef),u+.24f*Sin(j*.47f));
                     bool border=i==22||j==15||j==0;
-                    m.Quad(Cloth(a,u),Cloth(b,u),Cloth(b,v),Cloth(a,v),border?flower:ink,border?6:8,true);
+                    m.SailPanel(Cloth(a,u),Cloth(b,u),Cloth(b,v),Cloth(a,v),border?flower:ink,border?6:8);
                     if(i%5==2)fine.Tube(Cloth(a,u),Cloth(b,u),.033f,.033f,C(0x42618a),4,5,false);
                 }
             }

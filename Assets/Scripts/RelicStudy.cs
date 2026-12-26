@@ -13,7 +13,7 @@ public sealed partial class IslandGame {
             if(deep.Story.Released)return -1;
             return deep.Story.InReach?Below+deep.Isle:-1;
         }
-        if(!grounded || swimming || current<0 || kin.Island!=current)return -1;
+        if((!grounded && !ShoreHover) || swimming || current<0 || kin.Island!=current)return -1;
         int site=-1;
         float best=5.51f*5.51f;
         for(int i=0;i<kin.Sites.Length;i++){

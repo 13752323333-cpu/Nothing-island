@@ -95,6 +95,7 @@ public sealed class SpiritMotor {
     internal BranchFlight branches;
     internal Vector3 pilot;
     readonly CharacterController body;
+    readonly LowFlight low;
     readonly IslandPools pools;
     public SpiritMotor(Transform owner,IslandPools water){
         pools=water;
@@ -103,6 +104,7 @@ public sealed class SpiritMotor {
         body=obj.AddComponent<CharacterController>();
         body.height=1.94f;body.radius=.51f;body.center=Vector3.up*.97f;
         body.slopeLimit=51;body.stepOffset=.22f;body.skinWidth=.014f;body.minMoveDistance=0;
+        low=new LowFlight(body,pools);
     }
     public Vector3 Reset(Vector3 spawn,bool land=true){
         branches?.Reset();
@@ -113,9 +115,11 @@ public sealed class SpiritMotor {
         }
         if(land && surface>-90)spawn.y=surface;
         body.enabled=false;
+        body.stepOffset=.22f;
         body.transform.position=land?spawn+Vector3.up*.12f:spawn;
         body.enabled=true;
         if(land)body.Move(Vector3.down*.24f);
+        Gliding=false;
         return body.transform.position;
     }
     // Neutral buoyancy in the submerged cells. The same capsule and scene
@@ -126,27 +130,26 @@ public sealed class SpiritMotor {
         for(int i=0;i<steps;i++)body.Move(delta/steps);
         return body.transform.position;
     }
-    public Vector3 Move(Vector3 velocity,float dt,bool rise,bool sink,ref bool grounded,ref float up,float ceiling=CloudFlight.Ceiling)=>
-        Integrate(velocity,dt,rise,sink,ref grounded,ref up,ceiling,true);
-    // The jump is a single impulse on contact. Neither holding Space, brushing
-    // past a branch nor leaving the surface of a pool can give another one.
-    internal Vector3 Walk(Vector3 velocity,float dt,bool jump,bool surface,bool sink,ref bool grounded,ref float up){
-        if(dt>0 && jump && grounded){
-            var feet=body.transform.position;
-            var water=pools.At(feet);
-            if(water==null || feet.y>water.level+.13f){up=7.75f;grounded=false;}
+    internal bool Gliding { get; private set; }
+    internal bool Wings=>Gliding && low.Wings;
+    internal Vector3 Glide(Vector3 velocity,float dt,bool rise,bool sink,ref bool grounded,ref float up,bool sit=false){
+        // Stepping the capsule up every obstacle is for walking only.
+        if(!Gliding){
+            Gliding=true;body.stepOffset=0;branches?.Reset();
+            low.Reset(body.transform.position);
         }
-        return Integrate(velocity,dt,surface,sink,ref grounded,ref up,FlightRules.CoastLimit,false);
+        return low.Step(velocity,dt,rise,sink,ref grounded,ref up,sit);
     }
-    Vector3 Integrate(Vector3 velocity,float dt,bool rise,bool sink,ref bool grounded,ref float up,float ceiling,bool canFly){
+    public Vector3 Move(Vector3 velocity,float dt,bool rise,bool sink,ref bool grounded,ref float up,float ceiling=CloudFlight.Ceiling){
+        if(Gliding){Gliding=false;body.stepOffset=.22f;}
         if(dt<=0)return body.transform.position;
-        if(canFly && rise && grounded){grounded=false;up=6;}
-        bool skimming=canFly && !grounded && !sink && branches!=null && Vector3.Dot(pilot,velocity)>1;
+        if(rise && grounded){grounded=false;up=6;}
+        bool skimming=!grounded && !sink && branches!=null && Vector3.Dot(pilot,velocity)>1;
         float deflect=0;
         if(branches!=null){
             var origin=body.transform.position;
             var water=pools.At(origin);
-            if(!canFly || grounded || origin.y>=FlightRules.CoastLimit || (water!=null && origin.y<=water.level+.12f))
+            if(grounded || origin.y>=FlightRules.CoastLimit || (water!=null && origin.y<=water.level+.12f))
                 branches.Reset();
             else{
                 float vertical=rise?Mathf.Max(up,4):sink?Mathf.Min(up,-4):up;
@@ -163,22 +166,18 @@ public sealed class SpiritMotor {
             var feet=body.transform.position;
             var lake=pools.At(feet);
             bool wet=lake!=null && feet.y<=lake.level+.12f;
-            if(wet && (!canFly || !rise)){
+            if(wet && !rise){
                 // Carry the capsule on the surface. Shift dives, release returns
                 // slowly to the surface, and the real bed blocks deeper travel.
-                float target=rise?Mathf.Clamp((lake.level+.05f-feet.y)*7,-1,4.7f):
-                    sink?-3.85f:Mathf.Clamp((lake.level+.025f-feet.y)*5,-1.8f,1.58f);
+                float target=sink?-3.85f:Mathf.Clamp((lake.level+.025f-feet.y)*5,-1.8f,1.58f);
                 up=Mathf.MoveTowards(up,target,step*19);
                 if(!sink && up<0)up=Mathf.Max(up,(lake.level-.12f-feet.y)*4);
-                if(!canFly)up=Mathf.Min(up,Mathf.Max(0,lake.level+.06f-feet.y)/step);
                 grounded=false;
-            }else if(!canFly){
-                up=grounded?0:Mathf.Max(-27,up-step*24);
             }else if(!grounded){
                 float climb=Mathf.Lerp(6.8f,13.5f,Mathf.InverseLerp(10,36,feet.y));
                 float high=Mathf.SmoothStep(0,1,Mathf.InverseLerp(49,112,feet.y));
                 climb=Mathf.Lerp(climb,27,high);
-                float target=rise?climb:sink?-Mathf.Max(9,climb)*(1+.34f*high):-1.28f*(1-high);
+                float target=rise?climb:sink?-Mathf.Max(9,climb)*(1+.34f*high):0;
                 up=Mathf.MoveTowards(up,target,step*(13+high*32));
                 // A free-flight replay can stay near the slalom.
                 float room=ceiling-feet.y;
@@ -203,7 +202,7 @@ public sealed class SpiritMotor {
             }
             var flags=body.Move(horizontal+Vector3.up*dy);
             if((flags&CollisionFlags.Above)!=0 && up>0)up=0;
-            grounded=(!canFly || !rise) && (flags&CollisionFlags.Below)!=0;
+            grounded=!rise && (flags&CollisionFlags.Below)!=0;
             if(grounded){
                 up=0;
                 // A glancing blow on a limb while flying forward isn't a landing.

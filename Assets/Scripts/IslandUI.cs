@@ -247,6 +247,12 @@ public sealed partial class IslandGame {
     void DrawHudTopLeft(float w,float h){
         string region=deep.Active?DeepSea.Names[deep.Isle]:AtBellStage?"落泉岛":aloft?(haven>=0?CloudHavens.Names[haven]:"风眠云海"):current<0?"云海":NameOf(current);
         string theme=AtBellStage?"雨钟":aloft?(haven>=0?CloudHavens.Themes[haven]:"自由"):deep.Active?DeepSea.Themes[deep.Isle]:current>=0?IslandWoods.Themes[current]:"无垠";
+        // Use the existing badge while the player is choosing an altitude.
+        // No recurring warning or extra overlay over a witness's face.
+        bool flying=ShoreHover && motor.Wings && !rest;
+        float height=flying?Mathf.Max(0,p.y-GroundForFlight(p)):0;
+        bool atLimit=flying && height>LowFlight.Height-.075f;
+        if(flying)theme=atLimit?"限高 "+LowFlight.Height+" 米":"离地 "+height.ToString("0.0")+" 米";
         string stat=deep.Active?"水深 "+Mathf.RoundToInt(DeepSea.Depth(p))+" m":
             aloft?"海拔 "+Mathf.RoundToInt(p.y)+" m":
             !rain.Healed?"雨声 "+rain.Count+"/7"+(current>=0?"  ·  主线 "+rain.MainSteps(current)+"/2":""):
@@ -254,7 +260,7 @@ public sealed partial class IslandGame {
 
         // Single unified Wind Crest card instead of four stacked blocks.
         float nameW=MeasureWidth(region,textLeft,22);
-        float themeW=MeasureWidth(theme,text,13)+18;
+        float themeW=flying?96:MeasureWidth(theme,text,13)+18;
         float statW=MeasureWidth(stat,smallLabel,14);
         float cardW=Mathf.Clamp(Mathf.Max(nameW+themeW+46,statW+98),248,332);
         var card=new Rect(26,22,cardW,66);
@@ -262,8 +268,14 @@ public sealed partial class IslandGame {
         DrawStyledText(new Rect(card.x+16,card.y+7,nameW+8,30),region,textLeft,22,UiIvory,1);
         var badge=new Rect(card.x+24+nameW,card.y+11,themeW,22);
         Pill(badge,.78f,new Color(.11f,.33f,.38f,.78f),new Color(.64f,.94f,.92f,.42f));
-        DrawStyledText(badge,theme,text,13,UiCeladon,1);
+        DrawStyledText(badge,theme,text,13,atLimit?UiGold:UiCeladon,1);
         Hairline(card.x+16,card.y+41,card.width-32);
+        if(flying){
+            float progress=Mathf.Clamp01(height/LowFlight.Height);
+            var level=new Rect(card.x+16,card.y+40,(card.width-32)*progress,2);
+            GUI.DrawTexture(level,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
+                WithAlpha(atLimit?UiGold:UiCeladon,.86f),0,1);
+        }
         DrawStyledText(new Rect(card.x+16,card.y+43,card.width-96,20),stat,smallLabel,14,UiMuted,.95f);
         // Subtle Tab journal pill clickable directly with mouse too.
         var tabHint=new Rect(card.xMax-80,card.y+43,68,20);
@@ -380,6 +392,11 @@ public sealed partial class IslandGame {
             DrawStyledText(pbar,prompt,text,17,UiIvory,1);
             return;
         }
+        if(ShoreHover && !rest && motor.Wings && Input.GetKey(KeyCode.Space) &&
+            p.y>=GroundForFlight(p)+LowFlight.Height-.075f){
+            DrawKeyStrip(w,h,HeightKeys);
+            return;
+        }
         if(clock>=40 && !aloft && !rest && !swimming && !deep.Active)return;
         var keys=rest?RestKeys:ride.Active?(ride.Seated?RideKeys:MountKeys):
             haven>=0?HavenKeys:AtBellStage?(HomePending?HomeKeys:BellKeys):aloft?FlightKeys:
@@ -401,8 +418,9 @@ public sealed partial class IslandGame {
         SealedKeys={("提示","净化岸上后可下潜"),("空格","上浮"),("E","摇铃")},
         RiseKeys={("空格","上浮"),("E","摇铃")},
         LiftKeys={("空格","飞起"),("E","摇铃")},
+        HeightKeys={("WASD","低飞"),("Q","加速"),("松开空格","悬停"),("Shift","下降")},
         FreeKeys={("WASD","移动"),("空格/Shift","起落"),("E","回应"),("C","云海"),("F","坐下"),("Tab","手记")},
-        GlideKeys={("WASD","贴地漂浮"),("空格","跃起"),("Q","加速"),("E","互动"),("Tab","手记"),("J","光路"),("C","随风")},
+        GlideKeys={("WASD","低飞"),("空格/Shift","升降"),("Q","加速"),("E","互动"),("Tab","手记"),("J","光路"),("C","随风")},
         CombatKeys={("按住 E","铃光"),("F","护翼反击"),("WASD/空格","闪避"),("长按 B","安抚"),("R","离开")};
     (string key,string label)[] SwimKeys(){
         var pool=meadow.pools.At(p);
@@ -573,15 +591,15 @@ public sealed partial class IslandGame {
         float ky=y+142;
         DrawStyledText(new Rect(x,ky,w,22),"操作速查",textLeft,14,UiGold,a);
         var leftKeys=new[]{
-            ("WASD",FlightRules.Free(rain)?"漂浮 / 自由飞行":"漂浮 / 游泳"),
-            ("空格 / Shift",AtBellStage?"升台 / 降台":FlightRules.Free(rain)?"上升 / 下降与下潜":"跳跃、上浮 / 下潜"),
+            ("WASD",FlightRules.Free(rain)?"漂浮 / 自由飞行":"低空飞行 / 游泳"),
+            ("空格 / Shift",AtBellStage?"升台 / 降台":FlightRules.Free(rain)?"上升 / 下降与下潜":"升降，松开悬停"),
             ("E / F","互动摇铃 / 坐下护翼"),
             ("C / B",FlightRules.Free(rain)?"前往云海 / 离开深海":"随风 / 离开深海")
         };
         var rightKeys=new[]{
             ("鼠标 / 方向键","环视（固定近景）"),
             ("Tab / J","风的手记 / 光路指引"),
-            ("Q / G",FlightRules.Free(rain)?"高空乘风 / 骑乘云鳐":"漂浮、游泳加速 / 面向光路"),
+            ("Q / G",FlightRules.Free(rain)?"高空乘风 / 骑乘云鳐":"低飞加速 / 面向光路"),
             ("R / H / F8","回岛 / 隐界面 / 拍照")
         };
         for(int i=0;i<leftKeys.Length;i++){

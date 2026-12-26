@@ -5,7 +5,7 @@ using UnityEngine;
 // orders matter: players can reach a game before the chapter's first meeting.
 internal static class WalkChecks {
     static void Assert(bool ok,string message){
-        if(!ok)throw new System.InvalidOperationException("Walk: "+message);
+        if(!ok)throw new System.InvalidOperationException("Low flight: "+message);
     }
     internal static void Check(Meadow world,SpiritMotor motor){
         FarTrailChecks.Check(world.chart,motor);
@@ -22,15 +22,17 @@ internal static class WalkChecks {
                 float up=0;
                 bool grounded=true;
                 const float dt=.033f;
-                void Go(Vector3 q,float radius,string label){
+                void Go(Vector3 q,float radius,string label,bool water=false){
                     route.Hide();
                     for(int k=0;k<1400;k++){
-                        if((p-q).sqrMagnitude<=radius*radius)return;
+                        var gap=p-q;
+                        if(water)gap.y=0;
+                        if(gap.sqrMagnitude<=radius*radius)return;
                         route.Guide(world,i,p,q);
                         if(route.Searching)continue;
-                        Assert(route.Ready,"cannot find a ground route to "+i+"/"+label+" from "+p);
+                        Assert(route.Ready,"cannot find a route to "+i+"/"+label+" from "+p);
                         Vector3 step=Vector3.ProjectOnPlane(route.Aim-p,Vector3.up).normalized;
-                        p=motor.Walk(step*6,dt,false,false,false,ref grounded,ref up);
+                        p=motor.Glide(step*6,dt,false,false,ref grounded,ref up);
                     }
                     Assert(false,"stuck on "+i+"/"+label+" at "+p+" heading for "+route.Aim);
                 }
@@ -49,14 +51,16 @@ internal static class WalkChecks {
                     if(lake.isle!=i || lake.shallow)continue;
                     if(pool==null || (lake.At(0,0)-p).sqrMagnitude<(pool.At(0,0)-p).sqrMagnitude)pool=lake;
                 }
-                Go(pool.At(0,0),1.36f,"spring");
-                for(int k=0;k<45;k++)p=motor.Walk(Vector3.zero,dt,false,false,true,ref grounded,ref up);
+                Go(pool.At(0,0),1.36f,"spring",true);
+                for(int k=0;k<54;k++)p=motor.Glide(Vector3.zero,dt,false,true,ref grounded,ref up);
                 Assert(DeepSea.CanDive(pool,p),"submerge "+i);
                 for(int k=0;k<90;k++){
-                    p=motor.Walk(Vector3.zero,dt,false,true,false,ref grounded,ref up);
-                    Assert(p.y<=pool.level+.13f,"escaped water by holding Space "+i);
+                    p=motor.Glide(Vector3.zero,dt,true,false,ref grounded,ref up);
+                    float limit=world.pools.FlightFloor(p)+LowFlight.Height;
+                    Assert(p.y<=limit+.05f,"escaped the ceiling over water "+i);
                 }
-                Assert(p.y>=pool.level-.14f,"failed to surface "+i);
+                // There is a real, solid bridge over the first island's spring.
+                Assert(p.y>=pool.level-.14f,"failed to surface "+i+" at "+p);
             }
         }
         foreach(float dt in new[]{1/144f,1/60f,1/24f,.06f}){
@@ -64,30 +68,50 @@ internal static class WalkChecks {
             // of the pool alone does not clear the game's swimming flag.
             var door=world.stories.spots[0];
             for(int lane=-2;lane<=2;lane++){
-                var q=motor.Reset(door+Vector3.right*(lane*.5f)+Vector3.back*9);
+                var q=door+Vector3.right*(lane*.5f)+Vector3.back*9;
+                q.y=world.pools.At(q).level-.24f;
+                q=motor.Reset(q,false);
                 bool floor=false,wet=false,walked=false;
                 float rise=0;
                 for(int i=0;i*dt<2.4f;i++){
-                    q=motor.Walk(Vector3.forward*6,dt,false,false,false,ref floor,ref rise);
+                    q=motor.Glide(Vector3.forward*6,dt,false,false,ref floor,ref rise);
                     var water=world.pools.At(q);
                     bool dipped=water!=null && q.y<water.level+.13f;
                     wet|=dipped;
-                    if(q.z>door.z-3.27f && q.z<door.z-2.41f && floor && !dipped)walked=true;
+                    if(q.z>door.z-3.27f && q.z<door.z-2.41f && !dipped)walked=true;
                     if(q.z>door.z-1.32f)break;
                 }
-                Assert(wet && walked && q.z>door.z-1.32f,"sill from water "+lane+" at "+dt);
+                Assert(wet && walked && q.z>door.z-1.32f,"sill from water "+lane+" at "+dt+" near "+q+" wet "+wet);
             }
             var p=motor.Reset(world.chart.Home(0));
-            float baseY=p.y,peak=0,up=0;
+            float baseY=p.y,up=0,limit=world.pools.FlightFloor(p)+LowFlight.Height;
             bool grounded=true;
-            for(int j=0;j*dt<4;j++){
-                p=motor.Walk(Vector3.zero,dt,j==0 || j*dt>.22f && j*dt<.31f,true,false,ref grounded,ref up);
-                peak=Mathf.Max(peak,p.y-baseY);
-                if(j*dt>1.1f)Assert(Mathf.Abs(p.y-baseY)<.12f,"Space held after landing");
+            void Hover(float seconds,bool rise,bool sink){
+                for(int j=0;j*dt<seconds;j++){
+                    float last=p.y;
+                    p=motor.Glide(Vector3.zero,dt,rise,sink,ref grounded,ref up);
+                    Assert(p.y<=limit+.008f,"climbed through the flight limit");
+                    if(rise)Assert(p.y>=last-.002f,"rebound on ascent");
+                    else if(sink)Assert(p.y<=last+.002f,"rebound on descent");
+                    else Assert(Mathf.Abs(p.y-last)<.002f,"uncommanded drift");
+                }
             }
-            Assert(peak>.78f && peak<1.42f && grounded,"jump height, gravity or repeated press");
+            Hover(.48f,true,false);
+            float half=p.y;
+            Hover(2,false,false);
+            Assert(!grounded && half-baseY>1 && half<limit-1 && Mathf.Abs(p.y-half)<.01f,"hover on release");
+            Hover(4,true,false);
+            Assert(Mathf.Abs(p.y-limit)<.01f,"did not reach the limit "+dt+" "+p+" vs "+limit);
+            for(int k=0;k<8;k++){Hover(.17f,false,false);Hover(.1f,true,false);}
+            Hover(.42f,false,true);
+            half=p.y;
+            Hover(1,false,false);
+            Assert(!grounded && limit-half>1 && Mathf.Abs(p.y-half)<.01f,"hold after descent");
+            Hover(3,false,true);
+            Assert(grounded && Mathf.Abs(p.y-baseY)<.11f,"landing on the bridge "+dt+" "+p);
+            Hover(.7f,false,false);
         }
-        Debug.Log("Walking passed: fourteen routes, four gates, seven dives and surfaces, twenty spring approaches and four jump rates.");
+        Debug.Log("Low flight passed: fourteen routes, four gates, seven dives and surfaces, twenty spring approaches and four rates of ascent, hold, descent and landing.");
     }
 }
 #endif

@@ -27,7 +27,7 @@ public sealed partial class IslandGame {
             self.Cue(SpiritGestures.Gesture.Listen);
         }
         if(invitation<=0 || Surfacing || traceReturn || HomePending || hidden ||
-            narrator.Caption!=null || !grounded || travelSpeed>.52f || AtOldDoor)return;
+            narrator.Caption!=null || !NearGround || travelSpeed>.52f || AtOldDoor)return;
         invitation-=dt;
         if(invitation>0)return;
         // Once per arrival. Never turn on navigation or auto-start a visit.
@@ -215,7 +215,7 @@ public sealed partial class IslandGame {
         ritual.Tick(dt,p,e,f,BrushInput(dt));
         if(!recalling && ritual.WindowAtBell)bell.PlayOneShot(chime,.31f);
         if(lastReply && FlightRules.Free(rain)){
-            Say("羽翼已舒展    ·    长按空格飞行，C 前往云海");
+            Say("风托住了你    ·    现在可以飞越云层，C 前往云海");
         }
         if(wasKeyChoice && ritual.WaitingForWind)self.Cue(SpiritGestures.Gesture.CatchLight);
         if(ritual.LetterKnocks && ritual.Toll){
@@ -334,7 +334,7 @@ public sealed partial class IslandGame {
         if(ritual.Raising)return ritual.Holding?"按住空格    升台提绳     Shift    降台":"走进红绳圈，踏上升降台";
         if(ride.Active)return null;
         if(HomePending && aloft)return "R   回雾杉岛，去旧门前敲两下";
-        if(ApproachDoor)return "从浅滩走上岸，到旧门前停下    ·    G 对准光路";
+        if(ApproachDoor)return "从浅滩飞往旧门，在门前停下    ·    G 对准光路";
         if(HomePending && AtOldDoor)return "E   试着敲门";
         if(!rest && NearReturn)return "E   "+RainLines.ReturnTitles[current];
         if(visitShore.Site>=0){
