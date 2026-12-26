@@ -63,8 +63,7 @@ Shader "Kongling/ShoreKin" {
             n.xy=mul(turn,n.xy);
             return p;
         }
-        float3 Pose(float3 p,float k,float motion,float2 pivot,inout float3 n){
-            if(motion>9.5)return ToyPose(p,motion,pivot,n);
+        float3 ShorePose(float3 p,float k,float motion,float2 pivot,inout float3 n){
             float sway=sin(_WindTime*(1.1+_Ease)+p.y*2+p.z);
             if(k==2){
                 p.x+=.059*sway*p.y;
@@ -141,6 +140,12 @@ Shader "Kongling/ShoreKin" {
                 p.x+=head*.049*sin(t*1.66);
             }
             return p;
+        }
+        float3 Pose(float3 p,float k,float motion,float2 pivot,inout float3 n){
+            float3 result=p;
+            if(motion>9.5)result=ToyPose(p,motion,pivot,n);
+            else result=ShorePose(p,k,motion,pivot,n);
+            return result;
         }
         ENDCG
         Pass {

@@ -177,22 +177,37 @@ public sealed class WindGarden : IDisposable {
     Mesh gate,animal,farAnimal;
     readonly MeshFilter[] rayMeshes=new MeshFilter[RayVoyage.Count];
     Material silk,trace;
+    Transform Show(Mesh m,Transform parent){
+        var go=new GameObject(m.name);
+        go.transform.SetParent(parent,false);
+        go.AddComponent<MeshFilter>().sharedMesh=m;
+        var r=go.AddComponent<MeshRenderer>();
+        r.sharedMaterial=silk;r.shadowCastingMode=ShadowCastingMode.Off;
+        return go.transform;
+    }
+    // Young rays follow the same wingbeat as the larger, rideable ones.
+    internal Transform PassingRays(Transform owner){
+        if(!root)Create();
+        var pod=new GameObject("云鳐过境").transform;
+        pod.SetParent(owner,false);
+        for(int i=0;i<6;i++){
+            var ray=Show(farAnimal,pod);
+            float angle=i*60+9*Mathf.Sin(i*3);
+            var course=Quaternion.Euler(0,angle,0);
+            ray.localPosition=course*new Vector3(-18-i%3*4.1f,1.2f+i*1.24f,0);
+            ray.localRotation=course*Quaternion.Euler(-3,0,-17);
+            ray.localScale=Vector3.one*(.26f+.046f*(i%3));
+        }
+        return pod;
+    }
     void Create(){
         root=new GameObject("风眠云海");
         silk=new Material(Resources.Load<Shader>("WindSilk"));
         trace=new Material(Resources.Load<Shader>("WindTrail"));
         gate=Harp();animal=Manta(true);farAnimal=Manta(false);
-        Transform Show(Mesh m){
-            var go=new GameObject(m.name);
-            go.transform.SetParent(root.transform,false);
-            go.AddComponent<MeshFilter>().sharedMesh=m;
-            var r=go.AddComponent<MeshRenderer>();
-            r.sharedMaterial=silk;r.shadowCastingMode=ShadowCastingMode.Off;
-            return go.transform;
-        }
-        for(int i=0;i<gates.Length;i++)gates[i]=Show(gate);
+        for(int i=0;i<gates.Length;i++)gates[i]=Show(gate,root.transform);
         for(int i=0;i<school.Length;i++){
-            school[i]=Show(farAnimal);
+            school[i]=Show(farAnimal,root.transform);
             rayMeshes[i]=school[i].GetComponent<MeshFilter>();
         }
         for(int i=0;i<trails.Length;i++)trails[i]=new Ribbon(root.transform,trace,i<2);

@@ -17,6 +17,7 @@ public sealed class IslandMirror : IDisposable {
     Camera mirror;
     RenderTexture texture;
     Spirit echo;
+    internal Action<Spirit> DressEcho;
     IslandPools.Pool active;
     struct Sample {
         public Vector3 p;
@@ -63,6 +64,7 @@ public sealed class IslandMirror : IDisposable {
             DisableEchoShadows();
         }
         echo.Put(q,Mathf.LerpAngle(a.heading,b.heading,u),motion,a.mode,clock-.52f,IslandContact.Surface(q),hopping:a.hopping);
+        DressEcho?.Invoke(echo);
     }
     void DisableEchoShadows(){
         foreach(var r in echo.root.GetComponentsInChildren<Renderer>(true))

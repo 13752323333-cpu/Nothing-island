@@ -137,6 +137,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     void Ring(){bell.PlayOneShot(chime,.46f);pulseTime=Time.time;}
     void Say(string s){toast=s;toastStart=Time.time;toastEnd=Time.time+3.2f;}
     void Return(int i){
+        sailing=false;
         witnessLens.Clear();
         StopTrial();
         if(!rain.Open(i))i=rain.Frontier;
@@ -351,7 +352,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             trial!=null?GroundForFlight(p)+9:CloudFlight.Ceiling);
         else p=motor.Glide(velocity,dt,rise,sink,ref grounded,ref up,rest);
         RespectCoast(prior);
-        if(FlightRules.Free(rain) && flight.Cross(prior,p,dt)){Ring();Say("风弦共鸣    ·    顺风加速");}
+        if(FlightRules.Free(rain) && flight.Cross(prior,p,dt)){Ring();Say("风弦共鸣    ·    顺风加速");FlightMark(p);}
         var folded=CloudFlight.Fold(p);
         if(folded!=p){
             prior+=folded-p;
@@ -419,11 +420,12 @@ public sealed partial class IslandGame : MonoBehaviour {
         float dt=Mathf.Min(Time.deltaTime,.06f);
         clock+=dt;
         StepUI(Mathf.Min(.1f,Time.unscaledDeltaTime));
-        if(Input.GetKeyDown(KeyCode.Escape)){
+        bool lifeInput=DewInput(dt);
+        if(!lifeInput && Input.GetKeyDown(KeyCode.Escape)){
             if(journalOpen && !menu){journalOpen=false;PlayUiTone(.11f,.96f);}
             else ToggleMenu();
         }
-        if(!menu){
+        if(!menu && !lifeInput){
             if(CanOpenJournal && Input.GetKeyDown(KeyCode.Tab)){
                 journalOpen=!journalOpen;
                 PlayUiTone(.12f,journalOpen?1.2f:.96f);
@@ -473,6 +475,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             self.Put(p,face+RainFinale.Turn(shot),0,AtBellStage?0:1,clock,AtBellStage?p.y:IslandContact.Surface(p),shot,rain.Ending==2);
         }else self.Put(p,face,travelSpeed,mode,clock,AtBellStage?p.y:IslandContact.Surface(p));
         self.root.localRotation*=Quaternion.Euler(0,0,flight.bank);
+        if(dew!=null)dress.Pose(self,craft,dew);
         bool guestLow=together && !guest.hopping && (guest.mode==0 || guest.mode==3) &&
             Mathf.Abs(other.y-IslandContact.Surface(other))<.115f;
         prints.Step(dt,self,grounded&&!rest&&!swimming&&!AtBellStage,friend,together,guestLow);
@@ -513,6 +516,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             view.fieldOfView=lens;
         }
         StudyCamera(dt,ref eye,ref focus);
+        if(dewOpen && dewTab==1 && OnDeck)TerraceView(ref eye,ref focus);
         view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(focus-eye));
         trialStage?.Show(view);
         view.farClipPlane=deep.Active?325:ritual.Performing && RainFinale.Overhead(ritual.PageAge)?1160*IslandRelief.Reach:1160;
@@ -530,10 +534,11 @@ public sealed partial class IslandGame : MonoBehaviour {
         sea.SetRainSky(RainFinale.Weather(ritual));
         winds.Step(clock,p,face,travelSpeed,paired,other,otherFace,paired?room.Friend.speed:0);
         memories.Step(p,clock,!ride.Active && !menu && !study.Showing && passage.Cover<.01f,view);
-        meadow.stories.Step(resident,p,clock,menu || journalOpen || trial!=null?0:dt,narrator.Delivered,ritual,rain.Mask);
+        meadow.stories.Step(resident,p,clock,menu || journalOpen || dewOpen || trial!=null?0:dt,narrator.Delivered,ritual,rain.Mask);
         mirrors.Step(resident,trialStage!=null && trialStage.WaterSet?trialStage.Pond:p,face,travelSpeed,mode,clock,dt);
         int shore=current==HiddenCove.Index && p.y<HiddenCove.Floor(p)+16?current:resident;
-        RainStep(dt,shore);
+        RainStep(dewOpen?0:dt,shore);
+        DewStep(dt);
         int cloud=aloft && !ride.Active?CloudHavens.Nearby(p,2):-1;
         int place=WindStory.Place(shore,deep.Isle,aloft,cloud);
         var visit=new WindStory.Visit {
@@ -541,7 +546,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             moving=ride.Seated || travelSpeed>.45f || Mathf.Abs(up)>.7f,
             rest=rest,swimming=swimming,riding=ride.Seated,together=together,seeds=Count()
         };
-        narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),menu || journalOpen || study.Showing || trial!=null,passage.Cover>.05f,quiet,RainVoice);
+        narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),menu || journalOpen || dewOpen || study.Showing || trial!=null,passage.Cover>.05f,quiet,RainVoice);
         float hush=RainFinale.Hush(ritual);
         air.pitch=1+.32f*self.leafBrush;
         air.volume=((swimming?.064f:grounded||gliding?.116f:.32f)+.16f*self.leafBrush)*(1-.84f*forestLife.Calm)*narrator.Mix*(1-.99f*hush)*ambientVolume;
@@ -714,6 +719,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
         GUI.matrix=Matrix4x4.Scale(Vector3.one*scale);
         float w=Screen.width/scale,h=Screen.height/scale;
+        if(dewOpen){DrawDewBook(w,h);return;}
         // Shader fallback for devices without image effects.
         if(passage.Cover>.001f && !covered)
             GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.035f,.19f,.245f,passage.Cover),0,0);
@@ -727,6 +733,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(!hidden && menuAnim<.95f && journalAnim<.95f){
             DrawHudTopLeft(w,h);
             DrawHudTopRight(w);
+            if(CanForage)DewHud(w,h);
             StudyBadge(w);
             if(!duel.Active)DrawTopBanners(w,h);
             float subtitleBottom=h-76;
@@ -797,7 +804,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             }else{
                 DrawShore(w,h);
                 string prompt=RainPrompt()??(CanAnswerDoor?"E   回应门里的孩子":CanTakeName()?"E   叫自己「铃兰」":CanCallWind?"E   试着回答风":null);
-                DrawBottomBar(w,h,prompt);
+                if(!sailing)DrawBottomBar(w,h,prompt);
             }
         }
         if(journalAnim>.01f && !menu)DrawJournal(w,h);
@@ -838,6 +845,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
 #endif
     void OnDestroy(){
+        DisposeDew();
         meadow?.wake.Clear();
         meadow?.beacons.Dispose();
         StopTrial();

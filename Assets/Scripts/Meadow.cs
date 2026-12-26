@@ -179,6 +179,7 @@ public sealed class Meadow {
                     if(IslandContact.Reach(q+Vector3.up*1.6f,ray,11,.21f)>=6)views++;
                 }
             }
+            HerbGarden.CheckSpots(this,i,used);
             CheckTrail(motor,i,used);
             Debug.Log("Shore "+i+" open exits "+exits+"/144, camera "+views+"/144");
             if(exits<115 || views<115)throw new InvalidOperationException("Crowded shore "+i);

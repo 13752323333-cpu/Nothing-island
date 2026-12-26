@@ -11,6 +11,7 @@ public sealed class Spirit {
     SpiritGestures gestures;
     readonly TravelerRig[] models=new TravelerRig[2];
     TravelerRig rig;
+    internal TravelerRig CostumeRig=>rig;
     float lastPose=-100,lastHeading,sitPhase,handPhase,bank,skimPhase;
     float wingPhase,launchAge,impactAge,launchY,flightPhase,hopPhase;
     float smile,curiosity,focus;
