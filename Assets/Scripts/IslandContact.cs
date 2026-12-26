@@ -124,7 +124,41 @@ public sealed class SpiritMotor {
     }
     // Neutral buoyancy in the submerged cells. The same capsule and scene
     // layer used on land handle the inner vault and submerged architecture.
-    public Vector3 Dive(Vector3 velocity,float dt)=>Displace(velocity*dt);
+    public Vector3 Dive(Vector3 velocity,float dt)=>Dive(ref velocity,dt);
+    internal Vector3 Dive(ref Vector3 velocity,float dt){
+        // Neutral buoyancy. A collision cancels only the component into
+        // the wall. A swimmer cannot store forward thrust while stationary
+        // against a pillar and then shoot past the edge on release.
+        if(body.stepOffset!=0)body.stepOffset=0;
+        var motion=velocity;
+        for(int turn=0;turn<3 && dt>0;turn++){
+            var delta=motion*dt;
+            float distance=delta.magnitude;
+            if(distance<.00001f)break;
+            var direction=delta/distance;
+            var feet=body.transform.position;
+            var basePoint=feet+Vector3.up*body.radius;
+            var head=feet+Vector3.up*(body.height-body.radius);
+            if(!Physics.CapsuleCast(basePoint,head,body.radius-.006f,direction,out var hit,
+                distance+.047f,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore) ||
+                Vector3.Dot(direction,hit.normal)>-.002f){
+                Displace(delta);
+                break;
+            }
+            float fraction=Mathf.Clamp01((hit.distance-.036f)/distance);
+            if(fraction>0)Displace(delta*fraction);
+            dt*=1-fraction;
+            var normal=hit.normal;
+            // A steep shore is a wall to a level stroke, never a launch ramp.
+            // Keep any slope response local to this step, out of future input.
+            if(Mathf.Abs(direction.y)<.15f && Mathf.Abs(normal.y)<.74f){
+                normal.y=0;normal.Normalize();
+            }
+            motion=Vector3.ProjectOnPlane(motion,normal);
+            velocity=Vector3.ClampMagnitude(velocity,motion.magnitude);
+        }
+        return body.transform.position;
+    }
     internal Vector3 Displace(Vector3 delta){
         int steps=Mathf.Max(1,Mathf.CeilToInt(delta.magnitude/.16f));
         for(int i=0;i<steps;i++)body.Move(delta/steps);

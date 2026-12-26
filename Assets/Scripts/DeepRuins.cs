@@ -162,12 +162,18 @@ public sealed partial class DeepSea {
         for(int k=0;k<3;k++){
             Vector3 Rope(float t){
                 float a=k*Tau/3+t*19;
-                return o+X*(16*t-8)+Y*(13.44f-6.34f*4*t*(1-t)+.34f*Sin(a))-Z*(2.28f+.34f*Cos(a));
+                return o+X*(16*t-8)+Y*(13.44f-5.34f*4*t*(1-t)+.34f*Sin(a))-Z*(2.28f+.34f*Cos(a));
             }
             for(int j=0;j<56;j++)
                 m.Tube(Rope(j/56f),Rope((j+1)/56f),.094f,.094f,k==0?C(0xff7055):bud,5,k==2?5:4,false);
         }
-        for(int s=-1;s<=1;s+=2)WishLamp(m,o+X*s*.83f+Y*6.23f-Z*2.28f,.43f);
+        for(int s=-1;s<=1;s+=2){
+            float t=.5f+s*.143f;
+            var tie=o+X*(16*t-8)+Y*(13.44f-5.34f*4*t*(1-t)+.34f*Sin(19*t))-Z*(2.28f+.34f*Cos(19*t));
+            var lantern=tie-Y*1.94f;
+            m.Tube(tie,lantern+Y*.49f,.038f,.031f,SeaBronze,5,5);
+            WishLamp(m,lantern,.43f);
+        }
     }
     // Release. Swept, overlapping eaves and a shower of loosened petals.
     void BlossomShrine(ForestMesh m,Vector3 o){

@@ -61,10 +61,12 @@ public sealed partial class DeepSea {
             var solid=Add(m,TideMoment.Titles[isle],true);
             solid.localPosition=anchor;
         }
-        if(!moving)moving=Add(a,"潮息");
+        if(isle==TideMoment.Shell)a.SolidSkin(0,ForestMesh.Skin.Structure,.104f);
+        if(!moving)moving=Add(a,"潮息",isle==TideMoment.Shell);
         moving.localPosition=anchor;
         if(isle!=TideMoment.Ship){
-            detail=isle==TideMoment.Bubbles?AddGlass(b,true):Add(b,"余光");
+            if(isle==TideMoment.Pearl)b.SolidSkin(0,ForestMesh.Skin.Structure,.051f);
+            detail=isle==TideMoment.Bubbles?AddGlass(b,true):Add(b,"余光",isle==TideMoment.Pearl);
             detail.localPosition=anchor;
         }
         if(isle==TideMoment.Bubbles){
@@ -150,21 +152,25 @@ public sealed partial class DeepSea {
     }
     void ResetStory(){
         Story=new TideMoment(isle);
+        partner=null;
+        if(isle==TideMoment.Bubbles)moving.gameObject.SetActive(true);
         unroll=reply=0;
         previousTime=-100;voicePhase=6;answered=false;joining=-1;
         if(isle==TideMoment.Whale)companion.gameObject.SetActive(false);
         if(foam!=null)foreach(var f in foam)f.gameObject.SetActive(false);
         PositionStory(0);
+        afloat?.Reset();halo?.Reset();
     }
     void AdvanceStory(float t,Vector3 p){
         float dt=previousTime<0?0:Mathf.Clamp(t-previousTime,0,.12f);
         float speed=previousTime<0||dt<=0?0:Vector3.Distance(p,lastVisitor)/dt;
         lastVisitor=p;previousTime=t;
-        Story.Advance(dt,Vector3.Distance(p+Y,Encounter),speed,saveProgress && Application.isPlaying);
+        Story.Advance(dt,Vector3.Distance(p+Y,Encounter),speed,saveProgress && Application.isPlaying,gate);
         if(Story.Answered)reply=Mathf.MoveTowards(reply,1,dt*.84f);
         if(isle==TideMoment.Letter)unroll=Mathf.MoveTowards(unroll,Story.Reading?1:0,dt*1.55f);
         if(isle==TideMoment.Whale){Sing(dt);FollowSong(t,dt);}
         PositionStory(t);
+        MoveFittings(dt);
     }
     void PositionStory(float t){
         Vector3 glow=anchor+Y*2.41f;
@@ -173,7 +179,7 @@ public sealed partial class DeepSea {
         switch(isle){
             case TideMoment.Shell:
                 moving.localPosition=anchor+Z*1.65f+Y*1.18f;
-                moving.localRotation=Quaternion.Euler(58*Story.Opening,0,0);
+                moving.localRotation=Lid(Story.Opening);
                 detail.localPosition=glow=anchor+Y*(1.04f+.36f*Story.Opening);
                 detail.localScale=Vector3.one*Mathf.SmoothStep(.01f,1,Story.Opening);
                 level=Story.Opening*.8f;
@@ -202,7 +208,7 @@ public sealed partial class DeepSea {
                 float recoil=TideResponseCamera.Knock((f-.28f)*14);
                 moving.localPosition=glow+X*(.083f*recoil);
                 moving.localRotation=Quaternion.Euler(8*recoil,240*f,27+11*Sin(t)+18*recoil);
-                moving.localScale=Vector3.one*(1-S(.88f,1,f));level=.45f*(1-f);
+                moving.localScale=Vector3.one*Mathf.Max(.018f,1-S(.88f,1,f));level=.45f*(1-f);
                 float chase=S(.017f,.16f,f)*(1-S(.953f,1,f));
                 unfolded.gameObject.SetActive(chase>0);
                 unfolded.localPosition=glow+X*(.943f*Sin(f*18)*chase)-Y*(1.632f+.349f*Sin(f*26))-Z*.52f;
@@ -227,7 +233,7 @@ public sealed partial class DeepSea {
                 detail.localScale=Vector3.one*(1+.15f*Sin(Mathf.PI*reply));break;
             case TideMoment.Door:
                 moving.localPosition=anchor-X*1.69f;
-                moving.localRotation=Quaternion.Euler(0,-29-61*Story.Opening,0);
+                moving.localRotation=LeafTurn(Story.Opening);
                 detail.localPosition=anchor+Z*3;detail.localRotation=Quaternion.Euler(0,7*t,0);
                 glow+=Z*1.41f;level=.18f+.5f*Story.Opening;break;
         }

@@ -40,7 +40,13 @@ public sealed class TideMoment {
             PlayerPrefs.Save();
         }
     }
-    public void Advance(float dt,float distance,float speed,bool saveCalendar){
+    internal bool Held {get;private set;}
+    void Swing(float target,float step,System.Func<float,bool> clear){
+        float next=Mathf.MoveTowards(Opening,target,step);
+        Held=next!=Opening && clear!=null && !clear(next);
+        if(!Held)Opening=next;
+    }
+    public void Advance(float dt,float distance,float speed,bool saveCalendar,System.Func<float,bool> clear=null){
         Distance=distance;
         if(Id==Pearl && saveCalendar){
             clockCheck-=dt;
@@ -50,11 +56,11 @@ public sealed class TideMoment {
             if(distance>7 || speed>.52f){still=0;withdrawn=true;}
             else if(distance<=5.2f && speed<.16f)still+=dt;
             if(still>=3.4f)withdrawn=false;
-            Opening=Mathf.MoveTowards(Opening,withdrawn?0:1,dt*(withdrawn?3.6f:.54f));
+            Swing(withdrawn?0:1,dt*(withdrawn?3.6f:.54f),clear);
             if(Opening>.96f)Revealed=true;
         }else if(Id==Door){
             if(distance>10)door=false;
-            Opening=Mathf.MoveTowards(Opening,door?1:0,dt*.6f);
+            Swing(door?1:0,dt*.6f,clear);
             if(Opening>.85f)Revealed=true;
         }else if(Id==Bubbles){
             if(Released)Rise=Mathf.Min(1,Rise+dt/14f);
@@ -82,6 +88,7 @@ public sealed class TideMoment {
                 return afterglow<3?"水面只剩下一圈涟漪。":null;
             }
             if(!InReach)return null;
+            if(Held)return Id==Shell?"退到沙窝边，给贝壳留点地方。":"让开门扇，等它转过去。";
             switch(Id){
                 case Shell:return Opening>.9f?"它终于愿意靠近了。":"别惊动它，安静地陪它一会儿。";
                 case Letter:return Reading?"E  收好这封信":"E  借着瓶光读信";

@@ -470,6 +470,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             heard=v.call;
         }
         paired=room.Paired;
+        deep.Step(clock,p,together?(Vector3?)other:null);
         meadow.canopy.Draw(p,travelSpeed,clock,dt,meadow.trees.wood,
             !grounded && !gliding && !aloft && !swimming && !deep.Active && !ride.Active && !menu && transfer<0);
         self.leafBrush=meadow.canopy.Brush;
@@ -532,7 +533,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         reefs.Step(clock,p,view.transform,resident);
         if(!springMist && passage.Cover>0)springMist=view.gameObject.AddComponent<SpringMist>();
         covered=springMist && springMist.Show(passage.Cover,clock);
-        deep.Step(clock,p);
+
         if(!deep.Active || !deep.Story.Reading)narrator.CloseLetter();
         sea.SetHeight(eye.y,clock);
         sea.SetRainSky(RainFinale.Weather(ritual));

@@ -80,6 +80,7 @@ public sealed partial class DeepSea : IDisposable {
             Add(ruin,Sites[isle],true);
             Grow();Populate();
             var fittings=BuildStory();
+            BindMotion();
             BakeLight(rock,ruin,fittings);
             SpawnNeighbors();
             mat.SetVector("_Ruin",Ruin);mat.SetVector("_Core",Pearl);
@@ -116,20 +117,24 @@ public sealed partial class DeepSea : IDisposable {
         lit[isle]|=place==Sites[isle]?1:2;
         return place+"    ·    回响  "+Count+" / 2";
     }
-    public void Step(float t,Vector3 p){
+    public void Step(float t,Vector3 p,Vector3? guest=null){
         if(!Active)return;
+        partner=guest;
         mat.SetFloat("_T",t);mat.SetFloat("_Lit",Progress);
         mat.SetVector("_Diver",p);
         School(t,p-Origin);
         VisitNeighbors(t,p-Origin);
         AdvanceStory(t,p);
+        // Both the collision-aware camera and the next movement tick use
+        // the same poses. The project's automatic transform sync is off.
+        Physics.SyncTransforms();
     }
     public static Vector3 Swim(SpiritMotor motor,Vector3 move,bool up,bool down,bool fast,
         float dt,ref Vector3 drift){
         move.y=up?1:down?-1:move.y;
         float rate=fast?16:8.2f;
         drift=Vector3.MoveTowards(drift,Vector3.ClampMagnitude(move,1)*rate,dt*(fast?29:22));
-        return motor.Dive(drift,dt);
+        return motor.Dive(ref drift,dt);
     }
     void Clear(){
         IslandResources.FreeMeshes(root,true);
