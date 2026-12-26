@@ -57,7 +57,11 @@ public sealed partial class DeepSea {
                         Frond(m,b-Y*.09f,Rad(k*2.4f+phase),h*(1-k*.14f),.052f*h,tint,.34f);
                 }
             }
+            int thickets=m.SkinStart;
             Thickets(m,bed,part);
+            // Include the rigid fan ribs, cup rims and branch forks on
+            // both sides. Flexible kelp remains in the drag field.
+            m.SolidSkin(thickets,ForestMesh.Skin.Seabed,.012f);
             Add(m,"潮间林 "+part,true);
         }
         var dust=new ForestMesh(973+isle);

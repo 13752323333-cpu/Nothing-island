@@ -78,12 +78,12 @@ internal sealed partial class WaterGarden {
     void Lantern(ForestMesh m,Vector3 top,float hang,float r,bool key=false){
         var center=top-Y*(hang+r*1.5f);
         if(key)beacon=center;
-        m.Tube(top,center+Y*r,.029f,.024f,Brass,5,6,false);
+        m.Tube(top,center+Y*r,.029f,.024f,Brass,5,6,true);
         var axis=new[]{center+Y*(1.22f*r),center+Y*(.86f*r),center,center-Y*(.86f*r),center-Y*(1.22f*r)};
-        m.Sweep(axis,new[]{.51f*r,.85f*r,r,.85f*r,.51f*r},flower,12,4,false,0);
+        m.Sweep(axis,new[]{.51f*r,.85f*r,r,.85f*r,.51f*r},flower,12,4,true,0);
         for(int j=-1;j<=1;j+=2){
             var p=center+Y*(j*1.17f*r);
-            m.Tube(p,p+Y*(j*r*.27f),r*.76f,r*.49f,Brass,12,6,false);
+            m.Tube(p,p+Y*(j*r*.27f),r*.76f,r*.49f,Brass,12,6,true);
         }
         for(int j=0;j<6;j++){
             var offset=Rad(j*Tau/6)*r;

@@ -16,7 +16,7 @@ internal sealed partial class ForestMesh {
 
 // The spring is open to swimmers even when the frame hangs above it.
 // Either traveller can deflect the pendant without moving the other.
-// A light travelling charm hangs from an invisible thread of water. The
+// A silk line runs from its eye to a branch on the water's edge. The
 // vertical swim path stays open. Contacts transfer motion to the charm only.
 internal struct HangingCharm {
     Vector2 offset,velocity,side;
@@ -85,9 +85,11 @@ internal sealed class RainWindow : System.IDisposable {
     Transform root;
     int island=-1;
     HangingCharm charm;
+    SpringBough bough;
     float age;
     void Clear(){
         charm=default;
+        bough?.Dispose();bough=null;
         if(!root)return;
         root.gameObject.SetActive(false);
         IslandResources.Free(root.GetComponent<MeshFilter>().sharedMesh);IslandResources.Free(root.gameObject);
@@ -119,6 +121,7 @@ internal sealed class RainWindow : System.IDisposable {
     }
     public void Hide(){
         charm=default;
+        bough?.Hide();
         if(root && root.gameObject.activeSelf)root.gameObject.SetActive(false);
     }
     void Bind(int id,float dt){
@@ -136,6 +139,7 @@ internal sealed class RainWindow : System.IDisposable {
     }
     public void Recall(int last,Vector3 p,float elapsed,float dt){
         Bind(last%7,dt);
+        bough?.Hide();
         float rise=RainFinale.Ease(elapsed,0,.81f);
         var at=RainRitual.Start(p)+Y*(.61f+.51f*rise+.04f*Sin(1.87f*age));
         var facing=Quaternion.Euler(0,27+(last>=7?180:0)+67*(1-rise),0);
@@ -145,6 +149,7 @@ internal sealed class RainWindow : System.IDisposable {
     }
     public void Home(int last,Vector3 door,float elapsed,float dt){
         Bind(last%7,dt);
+        bough?.Hide();
         float turn=RainFinale.Ease(elapsed,0,1.42f);
         var at=door+RainThreshold.Centre+Y*(.013f*Sin(age*1.8f));
         // Both witnesses have come home. End on the lit room.
@@ -173,6 +178,14 @@ internal sealed class RainWindow : System.IDisposable {
         }
         root.SetPositionAndRotation(at,Quaternion.Euler(0,facing,lean+1.25f*Sin(age*.85f)));
         root.localScale=Vector3.one*size;
+        if(ritual.AtWindow)bough?.Hide();
+        else{
+            if(bough==null || (bough.center-center).sqrMagnitude>.01f){
+                bough?.Dispose();
+                bough=new SpringBough(id,center);
+            }
+            bough.Step(root,p,partner,dt,age);
+        }
         paper.SetFloat("_Listening",ritual.AtWindow?.34f+.51f*Sin(PI*turn):0);
     }
 
