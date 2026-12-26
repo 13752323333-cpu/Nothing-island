@@ -20,10 +20,13 @@ Shader "Kongling/WindMotes" {
                 v2f o;
                 float3 p=UnityObjectToViewPos(v.vertex);
                 float2 corner=v.texcoord.xy;
-                p.xy+=corner*v.texcoord1.x;
+                float2 shape=corner;
+                if(v.texcoord1.y>1.5)shape.x=corner.x*.044-corner.y*.038;
+                p.xy+=shape*v.texcoord1.x;
                 o.pos=mul(UNITY_MATRIX_P,float4(p,1));
                 o.uv=float3(corner,v.texcoord1.y);
-                o.c=v.color;o.c.a*=smoothstep(.43+o.uv.z,1.1+o.uv.z*2,-p.z);
+                o.c=v.color;float mistType=o.uv.z>1.5?0:o.uv.z;
+                o.c.a*=smoothstep(.43+mistType,1.1+mistType*2,-p.z);
                 o.seed=dot(v.vertex.xz,float2(.131,.197));
                 return o;
             }
@@ -40,6 +43,7 @@ Shader "Kongling/WindMotes" {
                 float2 p=i.uv.xy;
                 float r=dot(p,p);
                 clip(1-r);
+                if(i.uv.z>1.5)return float4(i.c.rgb,i.c.a*(1-r));
                 if(i.uv.z>.5){
                     float2 q=p*1.68+float2(i.seed,-_WindTime*.31);
                     float n=mist(q)*.57+mist(q*2.4+.14*_WindTime)*.3+mist(q*5.6)*.13;

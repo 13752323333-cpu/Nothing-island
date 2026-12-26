@@ -3,7 +3,7 @@ using UnityEngine;
 // Two knocks and an unhurried third beat. The red loop is at the side
 // of the bell so the player can actually fly up through the knot.
 internal sealed class RainRitual {
-    internal enum Act { Wander, Letter, Confess, Lift, Listen, Choice, Rain, Home, Wait, Reply, Key }
+    internal enum Act { Wander, Letter, Confess, Lift, Listen, Choice, Rain, Home, Wait, Reply, Key, Skyfall, Visit }
     public Act Stage {get;private set;}
     readonly RainStory story;
     int line;
@@ -26,8 +26,30 @@ internal sealed class RainRitual {
         Begin(Act.Key);
         return true;
     }
+    public int VisitIsland {get;private set;}=-1;
+    public bool Visiting=>Stage==Act.Visit;
+    public bool Visit(int island){
+        if(Stage!=Act.Wander || !story.Free(island))return false;
+        VisitIsland=island;Begin(Act.Visit);return true;
+    }
     public bool Homecoming=>Stage==Act.Home || Stage==Act.Wait || Stage==Act.Reply;
     public bool Open=>Stage==Act.Listen || Stage==Act.Choice || story.Healed;
+    public bool Performing=>Stage==Act.Skyfall;
+    public bool Encore {get;private set;}
+    public float Skip {get;private set;}
+    bool skipReady;
+    public bool Replay(){
+        if(!story.Healed || Stage!=Act.Wander)return false;
+        Begin(Act.Skyfall);Encore=true;RainTime=0;Skip=0;Pull=1;
+        Toll=GivingVoice=Delivered=false;
+        return true;
+    }
+    public void HoldSkip(bool held,float dt){
+        if(!Performing)return;
+        // The player may still be holding the lift key when answering.
+        if(!held)skipReady=true;
+        if(skipReady)Skip=Mathf.MoveTowards(Skip,held?1:0,dt*(held?.85f:3));
+    }
     public bool GivingVoice {get;private set;}
     public bool Delivered {get;private set;}
     public bool Toll {get;private set;}
@@ -46,6 +68,7 @@ internal sealed class RainRitual {
         get{
             switch(Stage){
                 case Act.Key:return line==0?"落英海":line==3?"我":"峰";
+                case Act.Visit:return line==1?"峰":"我";
                 case Act.Home:return "我";
                 case Act.Wait:return "门的那一边";
                 case Act.Reply:return line==0?"屋里的人":line==1?"我":line==2?"峰":"雨后";
@@ -75,6 +98,8 @@ internal sealed class RainRitual {
                     return RainLines.Letter[line];
                 case Act.Confess:return line==0?RainLines.AtBell(story.FirstLight):
                     line==1?RainLines.BellPromise(story):RainLines.Confession[line];
+                case Act.Visit:return line==0?RainLines.ReturnSight[VisitIsland]:
+                    line==1?RainLines.ReturnVoice(VisitIsland,story):RainLines.ReturnRain[VisitIsland];
                 case Act.Home:return line==0?"门环还在。这一次，换我敲门。":"咚。";
                 case Act.Wait:return "咚。　　　咚。";
                 case Act.Reply:
@@ -99,13 +124,14 @@ internal sealed class RainRitual {
     public string Prompt=>AtKey?
         (line==0 && elapsed<1.65f?"听一听":line==2?"E   轻轻摇一下铃        F   摊开手，等峰回应":
         line==3?"等一等":line==4?"E   陪他游一会儿":"E   听峰说下去"):
+        Visiting?(line==0?"E   听听峰":line==1 && story.Healed?"E   听雨":"E   回到风里"):
         Stage==Act.Home?(line==0?"E   敲一下门":"E   再敲一下"):
         Stage==Act.Wait?"听一听":Stage==Act.Reply && line==3?"E   回到风里":Stage==Act.Choice?"E   把铃交给峰         F   陪他一起回答":
         Stage==Act.Listen?"听一听":Stage==Act.Letter && line==4?"E   回答门里的孩子":
         Stage==Act.Confess && line==2?"E   握住红绳":Stage==Act.Rain && line==3?"E   回到风里":"E   继续";
 
     void Begin(Act stage){
-        Stage=stage;line=0;elapsed=0;
+        Stage=stage;line=0;elapsed=0;skipReady=false;
     }
     public bool Enter(bool delivered,bool atDoor,bool atBell){
         if(!story.Clear || Stage!=Act.Wander)return false;
@@ -119,14 +145,23 @@ internal sealed class RainRitual {
         return true;
     }
     public void Cancel(){
-        if(Stage==Act.Rain)return;
-        Begin(Act.Wander);Pull=0;Holding=false;GripOffset=Vector3.zero;
+        if(Performing || Stage==Act.Rain)RainTime=30;
+        Encore=false;Skip=0;
+        Begin(Act.Wander);Pull=story.Healed?1:0;Holding=false;GripOffset=Vector3.zero;
     }
     public void Tick(float dt,Vector3 p,bool e,bool f){
         Toll=GivingVoice=Delivered=false;
         float previous=elapsed;
         elapsed+=dt;
         if(story.Healed)RainTime+=dt;
+        if(Performing){
+            if(elapsed>=RainFinale.Duration || Skip>=1){
+                RainTime=30;Skip=0;
+                Begin(Encore?Act.Wander:Act.Rain);
+                Encore=false;
+            }
+            return;
+        }
         if(AtKey){
             if(line==0){
                 Toll=elapsed>=.92f && previous<.92f;
@@ -175,15 +210,17 @@ internal sealed class RainRitual {
             return;
         }
         if(elapsed<.33f)return;
-        if(Stage==Act.Choice && (e||f)){
+        if(Stage==Act.Choice && e!=f){
             if(story.Answer(f)){
-                Begin(Act.Rain);Toll=true;GivingVoice=true;
+                Begin(Act.Skyfall);RainTime=0;Skip=0;Encore=false;Toll=true;GivingVoice=true;
             }
             return;
         }
         if(!e)return;
         elapsed=0;
-        if(Stage==Act.Home){
+        if(Visiting){
+            if(++line==(story.Healed?3:2))Begin(Act.Wander);
+        }else if(Stage==Act.Home){
             Toll=true;
             if(++line==2)Begin(Act.Wait);
         }else if(Stage==Act.Reply){

@@ -192,7 +192,8 @@ public sealed partial class IslandGame {
         }
         int island=deep.Active || aloft?-1:current;
         if(kin.Island!=island){
-            kin.Bind(meadow,island,rain);visitShore.Reset();PickLight(island);
+            invitation=rain.Free(island)?5.7f:-1;answerIn=-1;answerAge=10;
+            traceReturn=false;kin.Bind(meadow,island,rain);visitShore.Reset();PickLight(island);
         }
         if(island>=0 && returningLight==island && passage.Cover<.17f && dt>0)Dawn(island);
         if(island>=0 && !rain.Free(island) && !duel.Active){
@@ -212,6 +213,7 @@ public sealed partial class IslandGame {
                 }
             }
         }
+        ListenForFeng(dt);
         kin.Animate(windClock,dt,rain,visitShore,p);
         float fog=0;
         if(island>=0){
@@ -225,12 +227,9 @@ public sealed partial class IslandGame {
             !PauseWay && !duel.Active && !visitShore.Active && Destination(out dest,out _);
         if(deep.Active && path && !deep.Story.InReach &&
             (p-deep.Encounter).sqrMagnitude>11*11)dest+=Vector3.back*7+Vector3.up*4;
-        if(ritual.GivingVoice && ritual.Stage==RainRitual.Act.Rain && dt>0){
-            flareAge=0;flareAt=RainRitual.Bell(p);flareIsle=6;sunrise=true;
-        }
         shadows?.Show(duel,p);
         motes.Draw(meadow,kin,rain,p,view.transform,windClock,dt,fog,path,dest,
-            !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise,visitShore,duel,ritual);
+            !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise,visitShore,duel,ritual,rest,answerAge,self);
     }
     bool PauseWay=>deep.Active && !rain.Free(deep.Isle) &&
         ((deep.Isle==TideMoment.Pearl && rain.Promise && !rain.Away) ||

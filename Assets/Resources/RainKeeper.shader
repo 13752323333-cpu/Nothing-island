@@ -8,7 +8,7 @@ Shader "Kongling/RainKeeper" {
         #pragma vertex vert
         #pragma fragment frag
         #include "UnityCG.cginc"
-        float _RainTime,_RainMask,_Down,_Strike;
+        float _RainTime,_RainMask,_Down,_Strike,_LaneClock,_BellWave;
         float3 _Dew;
         struct io{
             float4 pos:SV_POSITION;
@@ -29,7 +29,7 @@ Shader "Kongling/RainKeeper" {
                 float scale=k<11.5?27:7;
                 float rate=(k<11.5?.26:.31)*(1-2*_Down);
                 // Translate each droplet as a unit. Only its vertical lane wraps.
-                float phase=frac(_RainTime*rate);
+                float phase=frac(k<11.5?_LaneClock*.26:_RainTime*rate);
                 float lane=v.texcoord1.x;
                 float laneShift=(phase-step(scale,lane+(k<11.5?14:0)+phase*scale))*scale;
                 p.y+=laneShift;
@@ -64,7 +64,9 @@ Shader "Kongling/RainKeeper" {
             if(k>3.5 && k<10.5){
                 float pulse=sin(_RainTime*2.3+k);
                 float3 bruise=float3(.064,.053,.135)+float3(.21,.098,.24)*(rim+.13*pulse);
-                c=lerp(bruise,i.ink*(.94+_Strike+.15*pulse)+rim*.46,i.type.y);
+                float chime=1-smoothstep(.06,.54,abs(_BellWave-.29-(k-4)*.38));
+                chime*=smoothstep(0,.24,_BellWave);
+                c=lerp(bruise,i.ink*(.94+_Strike+.15*pulse+1.6*chime)+rim*(.46+chime),i.type.y);
             }
             if(k>10.5){
                 float3 fresh=k<11.5?i.ink:_Dew;

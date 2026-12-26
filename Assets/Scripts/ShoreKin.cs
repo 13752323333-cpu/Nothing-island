@@ -13,6 +13,8 @@ internal sealed class ShoreKin : System.IDisposable {
     readonly Transform[] models=new Transform[9];
     readonly Renderer[] skins=new Renderer[9];
     readonly float[] bloom=new float[9];
+    readonly Transform[] returned=new Transform[7];
+    public Vector3 Heart=>Island<0?Vector3.zero:Sites[ShoreVisit.Heart(Island)];
     readonly Material ink;
     readonly MaterialPropertyBlock props=new MaterialPropertyBlock();
     public int Island {get;private set;}=-1;
@@ -201,17 +203,122 @@ internal sealed class ShoreKin : System.IDisposable {
         if(float.IsNegativeInfinity(best))choice.y=IslandContact.Surface(aim,8);
         return choice;
     }
+    // A small, non-colliding still life grows beside each healed witness.
+    // Build a particular shore only once. Progress lives in the sea mask.
+    Transform BuildReturn(int island){
+        var m=new ForestMesh(8341+island);
+        Color tint=C(RainBell.Pigment(island));
+        void Twig(Vector3 a,Vector3 b,float w)=>m.Tube(a,b,w,.45f*w,Stem,7,1,false);
+        void Paper(Vector3 p,float size){
+            var a=X*size;var b=Z*size*.64f;
+            m.Quad(p-a-b,p+a-b,p+a+b,p-a+b,Milk,1);
+            m.Facet(p-a+b,p+a+b,p-b*.24f+Y*.052f,Honey,1);
+            m.Oval(p+Y*.05f,new Vector3(.053f,.015f,.055f),tint,3);
+        }
+        void Hatch(Vector3 p,float size){
+            m.Oval(p,Vector3.one*(.23f*size),Milk,1,12,8);
+            m.Oval(p+Y*.2f*size,Vector3.one*(.19f*size),tint,1,12,8);
+            for(int k=-1;k<=1;k+=2)
+                m.Oval(p+new Vector3(k*.084f,.238f,.16f)*size,Vector3.one*(.024f*size),Night,1);
+            m.Tube(p+(Y*.2f+Z*.15f)*size,p+(Y*.27f+Z*.32f)*size,.073f*size,.006f,Honey,8,1,false);
+        }
+        switch(island){
+            case 0:
+                Animal(m,0);
+                m.Oval(Y*.18f+Z*.87f,Vector3.one*.14f,Flame,3);
+                break;
+            case 1:
+                var seat=Y*.79f;
+                Paper(seat,.38f);
+                for(int k=0;k<4;k++){
+                    var d=Rad(k*2.4f);
+                    var tip=seat+Y*(.49f-.073f*k)+d*.19f;
+                    Twig(seat,tip,.016f);
+                    var side=Vector3.Cross(Y,d)*.074f;
+                    m.Quad(tip,tip+d*.13f-side,tip+d*.31f+Y*.09f,tip+d*.13f+side,Jade,2);
+                }
+                break;
+            case 2:
+                m.Box(Y*.13f,new Vector3(1.38f,.11f,.82f),Mahogany,1,false);
+                for(int k=-1;k<=1;k+=2){
+                    var p=Y*.31f+X*(k*.34f);
+                    m.Oval(p,new Vector3(.24f,.145f,.24f),Milk,1,16,7);
+                    m.Oval(p+Y*.104f,new Vector3(.206f,.068f,.206f),Honey,3);
+                    m.Hoop(p+Y*.11f,X,Z,.224f,.024f,tint,1,16);
+                }
+                break;
+            case 3:
+                for(int j=0;j<13;j++){
+                    m.Hoop(Y*(.07f+.021f*j),X,Z,.37f+.019f*j,.043f,j%2==0?Honey:Mahogany,2,21);
+                }
+                for(int k=0;k<3;k++)Hatch(Rad(k*Tau/3)*.263f+Y*.327f,.78f);
+                break;
+            case 4:
+                for(int k=-1;k<=1;k+=2){
+                    var p=X*(.64f*k);
+                    m.Tube(p,p+Y*1.35f,.024f,.024f,Mahogany,8,1,false);
+                    for(int j=0;j<12;j++){
+                        var a=p+Rad(j*Tau/12)*.53f+Y*.89f;
+                        var b=p+Rad((j+1)*Tau/12)*.53f+Y*.89f;
+                        m.Facet(p+Y*1.24f,a,b,j%2==0?Milk:k>0?tint:Honey,2);
+                        m.Tube(a,p+Y*1.24f,.013f,.008f,Honey,6,1,false);
+                    }
+                }
+                break;
+            case 5:
+                m.Tube(-X*1.24f+Y*.25f,X*1.01f+Y*.41f,.12f,.084f,Mahogany,9,1,false);
+                for(int j=0;j<3;j++)Hatch(new Vector3(j*.58f-.68f,.56f+j*.051f,0),.81f+j*.08f);
+                break;
+            default:
+                // A screen on only one side. Leave the open front of the seat free.
+                for(int i=0;i<2;i++)Twig(Z*(i-.5f),Z*(i-.5f)+Y*2.32f,.063f);
+                for(int j=0;j<15;j++){
+                    var a=Y*(.38f+j*.13f);
+                    var b=a+X*(.074f*Sin(j*2));
+                    m.Quad(a-Z*.54f,b+Z*.54f,b+Z*.54f+Y*.106f,a-Z*.54f+Y*.106f,j%2==0?Jade:Stem,2);
+                }
+                m.Oval(Y*2.31f+Z*.48f,Vector3.one*.091f,tint,3);
+                break;
+        }
+        var tr=m.Place("雨后 · "+RainLines.ReturnTitles[island],ink,Vector3.zero,false);
+        props.SetFloat("_Ease",1);
+        tr.GetComponent<Renderer>().SetPropertyBlock(props);
+        return tr;
+    }
     public void Bind(Meadow world,int i,RainStory story){
         if(i==Island)return;
+        if(Island>=0 && returned[Island])returned[Island].gameObject.SetActive(false);
         Island=i;
         if(i>=0)Physics.SyncTransforms();
         for(int j=0;j<9;j++){
             models[j].gameObject.SetActive(i>=0);
             if(i<0)continue;
             Sites[j]=Locate(world,i,j,Sites);
+            models[j].localScale=Vector3.one;
             bloom[j]=story.Restored(i,j)?1:0;
             models[j].SetPositionAndRotation(Sites[j],Quaternion.Euler(0,j==0 && i==0?-95:180-45*j-i*12,0));
         }
+        if(i<0 || !story.Free(i))return;
+        if(!returned[i])returned[i]=BuildReturn(i);
+        var anchor=models[ShoreVisit.Heart(i)];
+        var at=Heart;
+        if(i!=1){
+            float gap=i==6?.84f:i==4?1.51f:i==3?1.17f:1.02f;
+            // Prefer the nearest level patch so the new props stay out of the path.
+            float best=float.MaxValue;
+            for(int n=0;n<(i==6?2:12);n++){
+                var q=Heart+(i==6?anchor.right*(n==0?-1:1):Rad(n*Tau/12))*gap;
+                if(world.pools.At(q)!=null || !Physics.Raycast(q+Y*1.5f,-Y,out var hit,3,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))continue;
+                float cost=Abs(hit.point.y-Heart.y)+1-hit.normal.y;
+                if(cost>=best || Physics.CheckSphere(hit.point+Y*.61f,.37f,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))continue;
+                best=cost;at=hit.point;
+            }
+            if(best==float.MaxValue)at=Heart+anchor.right*gap;
+        }
+        var tr=returned[i];
+        tr.SetPositionAndRotation(at,anchor.rotation);
+        tr.localScale=Vector3.one*(i==0?.54f:1);
+        tr.gameObject.SetActive(true);
     }
     public int Nearest(RainStory story,Vector3 feet,float radius){
         int best=-1;
@@ -237,7 +344,25 @@ internal sealed class ShoreKin : System.IDisposable {
                 Vector3 dir=player-Sites[i];dir.y=0;
                 if(dir.sqrMagnitude<32 && dir.sqrMagnitude>.01f)
                     models[i].rotation=Quaternion.Slerp(models[i].rotation,Quaternion.LookRotation(dir),dt*3);
-                models[i].position=Sites[i]+Y*(bloom[i]*(i==3?.68f+.22f*Sin(t*3):.036f*(1+Sin(t*3.1f+i))));
+                float h=i==3?.68f+.22f*Sin(t*3):.036f*(1+Sin(t*3.1f+i));
+                Vector3 step=Vector3.zero;
+                if(story.Free(Island)){
+                    float u=Repeat(t*.18f+Island*.12f+i*.14f,1);
+                    if(i==0){
+                        float hop=Clamp01((u-.23f)*6);
+                        h+=.32f*Sin(hop*PI);
+                        if(Island==0 && returned[0] && dir.sqrMagnitude>9)
+                            models[i].rotation=Quaternion.Slerp(models[i].rotation,
+                                Quaternion.LookRotation((returned[0].position-Sites[0]).normalized),dt*2);
+                    }else if(i==3){
+                        step=Rad(t*.94f)*.76f;
+                        h+=.56f+.41f*Sin(Tau*u);
+                    }else if(dir.sqrMagnitude<25 && dir.sqrMagnitude>.01f){
+                        var bow=Quaternion.LookRotation(dir.normalized)*Quaternion.Euler(13*Sin(u*PI),0,0);
+                        models[i].rotation=Quaternion.Slerp(models[i].rotation,bow,dt*3);
+                    }
+                }
+                models[i].position=Sites[i]+Y*(bloom[i]*h)+step;
             }
         }
     }
@@ -245,6 +370,10 @@ internal sealed class ShoreKin : System.IDisposable {
         foreach(var o in models){
             Object.Destroy(o.GetComponent<MeshFilter>().sharedMesh);
             Object.Destroy(o.gameObject);
+        }
+        foreach(var tr in returned)if(tr){
+            Object.Destroy(tr.GetComponent<MeshFilter>().sharedMesh);
+            Object.Destroy(tr.gameObject);
         }
         Object.Destroy(ink);
     }

@@ -18,7 +18,7 @@ internal sealed class RainBell : System.IDisposable {
     const float Tau=2*PI;
     readonly Transform tower,clapper,knot,veil,second,tether;
     readonly Material metal,water;
-    float time,glow,throb;
+    float time,glow,throb,laneClock;
     internal RainBell(){
         var shader=Resources.Load<Shader>("RainKeeper");
         metal=new Material(shader);
@@ -156,7 +156,7 @@ internal sealed class RainBell : System.IDisposable {
         bool high=p.y>105;
         Show(tower,high);
         if(high){
-            tower.position=RainRitual.Bell(p);
+            tower.position=RainRitual.Bell(act.Performing && RainFinale.Overhead(act.PageAge)?Vector3.zero:p);
             knot.localPosition=act.GripOffset+new Vector3(0,act.Pull*10.5f,-8.8f);
             knot.localScale=Vector3.one*(1-SmoothStep(0,1,act.RainTime*.52f));
             Show(knot,act.RainTime<2);Show(tether,act.RainTime<2);
@@ -164,9 +164,24 @@ internal sealed class RainBell : System.IDisposable {
             tether.localRotation=Quaternion.LookRotation(end,Y);
             tether.localScale=new Vector3(knot.localScale.x,knot.localScale.y,end.magnitude*knot.localScale.x);
             Show(second,story.Ending==2);
-            clapper.localRotation=Quaternion.Euler(0,0,Sin(time*3.3f)*(throb*15+(story.Healed?4:0)));
+            float t=act.PageAge;
+            float down=act.Performing?RainFinale.Release(t):story.Healed?1:0;
+            float drift=act.Performing?1-RainFinale.Ease(t,0,.48f)-down:1-2*down;
+            laneClock+=dt*drift;
+            // Rotate around the suspension bolt, not the bottom of the striker.
+            float swing=Sin(time*3.3f)*(throb*15+(story.Healed?4:0));
+            if(act.Performing){
+                float since=Max(0,t-RainFinale.Bronze);
+                swing=Sin(since*3.63f+PI*.5f)*34*Exp(-since*.43f)*RainFinale.Ease(t,.91f,RainFinale.Bronze);
+            }
+            clapper.localRotation=Quaternion.Euler(0,0,swing);
+            clapper.localPosition=Y*8-clapper.localRotation*(Y*8);
+            second.localRotation=clapper.localRotation;
+            second.localPosition=clapper.localPosition;
             metal.SetFloat("_RainTime",time);metal.SetFloat("_RainMask",story.Mask);
-            metal.SetFloat("_Down",story.Healed?1:0);metal.SetFloat("_Strike",throb);
+            metal.SetFloat("_Down",down);metal.SetFloat("_Strike",throb);
+            metal.SetFloat("_LaneClock",laneClock);
+            metal.SetFloat("_BellWave",act.Performing?Max(0,t-RainFinale.Bronze):0);
         }
         bool dive=sea.Active;
         bool wet=!high && (dive || (island>=0 && (p-pool).sqrMagnitude<42*42));

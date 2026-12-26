@@ -519,6 +519,7 @@ public sealed class Spirit {
             a.arm.localRotation*=Flex(-12*gait);
         }
     }
+    internal Vector3 Palm(int i)=>sides[i].palm.TransformPoint(new Vector3(0,-7,1)*U);
     public Vector3 Sole(int i)=>sides[i].foot.TransformPoint(new Vector3(0,-11,9)*U);
     static Quaternion Flex(float a)=>Quaternion.AngleAxis(-a,Vector3.right);
     static float Ease(float start,float end,float x)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,end,x));
@@ -558,7 +559,7 @@ public sealed class Spirit {
         side.calf.localRotation=Quaternion.Slerp(side.calf.localRotation,shin,weight);
         side.foot.localRotation=Quaternion.Slerp(side.foot.localRotation,Quaternion.Inverse(thigh*shin)*flat,weight);
     }
-    public void Put(Vector3 p,float heading,float speed,int mode,float t,float floor){
+    public void Put(Vector3 p,float heading,float speed,int mode,float t,float floor,float rainShot=-1,bool joined=false){
         bool air=mode==1,rest=mode==2,greet=mode==3;
         var pool=lakes?.At(p);
         float swim=pool==null?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(.12f,1.6f,pool.level-p.y));
@@ -605,6 +606,7 @@ public sealed class Spirit {
         float spacing=Mathf.Clamp(speed*.218f,.586f,1.33f);
         float vertical=cut||dt<.0001f?0:travel.y/dt;
         var acting=gestures.Step(dt,cut,speed,vertical,bank,walk,lift,swim,sit,reach,tuck,t);
+        if(rainShot>=0)acting=RainFinale.Acting(rainShot,joined);
         travel.y=0;
         if(!cut && !air && speed>.075f)gait=Mathf.Repeat(gait+travel.magnitude/spacing,2);
         float phase=Mathf.PI*(gait+.5f*(1-.586f/spacing));

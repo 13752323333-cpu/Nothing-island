@@ -10,6 +10,12 @@ Shader "Kongling/CloudSea" {
  float4 _MainTex_TexelSize;
  float3 _East,_North,_Zenith,_Eye;
  float _Weight,_CloudClock;
+ // x twilight, y open cloud deck, z dawn, w travelling edge (world metres)
+ float4 _RainSky;
+ float shoreRadius(float3 p){
+    float2 a=p.xz-float2(-18,42);
+    return length(a)+12*sin(.022*a.x+.017*a.y)+8*sin(.038*a.y-.011*a.x);
+ }
  float2 viewUV(float2 uv){
     #if UNITY_UV_STARTS_AT_TOP
     if(_MainTex_TexelSize.y<0)uv.y=1-uv.y;
@@ -33,7 +39,12 @@ Shader "Kongling/CloudSea" {
     float deck=saturate((cloud-.413)*1.96)*smoothstep(70,96,p.y)*(1-smoothstep(181,240,p.y));
     float wisps=saturate((curls.x+.5*n.g+.29*fringe-1.005)*3.7);
     float shelf=1-smoothstep(1,14,abs(p.y-184-27*(n.g-.5)));
-    return max(deck,wisps*shelf*.26);
+    float opacity=max(deck,wisps*shelf*.26);
+    UNITY_BRANCH if(_RainSky.y>0){
+        float gap=1-smoothstep(_RainSky.w-80,_RainSky.w+29,shoreRadius(p));
+        opacity*=1-.994*_RainSky.y*gap;
+    }
+    return opacity;
  }
  float4 strata(v2f_img i):SV_Target{
     float2 uv=viewUV(i.uv);
@@ -68,6 +79,10 @@ Shader "Kongling/CloudSea" {
             lit+=float3(.11,.058,.019)*silver*high*(1-body);
             lit+=float3(1,.61,.29)*gleam*(.04+.213*sun);
             lit=lerp(lit,horizon,smoothstep(137,795,d)*.84);
+            UNITY_BRANCH if(_RainSky.y>0){
+                float rim=1-smoothstep(0,68,abs(shoreRadius(p)-_RainSky.w));
+                lit+=float3(.78,.53,.24)*rim*_RainSky.y*(.52+.48*silver);
+            }
             float opacity=1-exp(-body*stepSize*.104*smoothstep(4,22,d));
             color+=lit*opacity*remain;
             remain*=1-opacity;
@@ -84,14 +99,31 @@ Shader "Kongling/CloudSea" {
     // Let the valley renderer own the sky and terrain below cloud base.
     // Earlier double extinction erased the next island on a climb.
     float high=smoothstep(65,122,_Eye.y);
-    float3 c=lerp(base.rgb,ClearAir(ray),high*smoothstep(254,726,z));
+    float3 c=lerp(base.rgb,ClearAir(ray),high*smoothstep(254,726,z)*(1-.97*_RainSky.y));
+    // At the high cut the ordinary distance fog hides most of the shores.
+    // Recover the land silhouette from the actual depth buffer, never a decal.
+    UNITY_BRANCH if(_RainSky.y>0 && _Eye.y>450){
+        float3 world=_Eye+z*direction(uv);
+        float visible=(1-smoothstep(48,104,world.y))*smoothstep(-102,-32,world.y);
+        float2 x=world.xz;
+        float v=sin(x.x*.076+x.y*.057)+.62*cos(x.y*.143-x.x*.03);
+        float3 grove=lerp(float3(.044,.178,.204),float3(.28,.54,.427),saturate((world.y+2*v+4)*.047));
+        float edge=1-smoothstep(0,6,abs(world.y+3+v));
+        c=lerp(c,grove+.28*edge*float3(.41,.91,1),.75*visible*_RainSky.y);
+    }
     float2 az=ray.xz/max(.01,length(ray.xz));
     float haze=pow(saturate(dot(ray,Morning)),8);
     float shaft=dot(az,float2(.914,-.408))/(.46+abs(ray.y-.233));
     float lines=.5+.27*sin(shaft*61)+.12*sin(shaft*156)+.09*cos(shaft*239);
     c=c*(1-fog.a)+fog.rgb;
     c+=float3(1,.82,.47)*haze*lines*.044*smoothstep(50,162,z)*(1-.48*fog.a);
-    return float4(lerp(base.rgb,c,_Weight*smoothstep(4,15,z)),base.a);
+    float curtain=smoothstep(3,24,z);
+    float day=_RainSky.z;
+    float3 blueHour=c*float3(.14,.235,.46)+float3(.012,.035,.102);
+    c=lerp(c,blueHour,_RainSky.x*lerp(.12,.94,curtain));
+    c=lerp(c,c*float3(1.05,.91,.82)+float3(.16,.081,.037),day*curtain);
+    float gate=lerp(smoothstep(4,15,z),1,saturate(day+_RainSky.x));
+    return float4(lerp(base.rgb,c,_Weight*gate),base.a);
  }
  ENDCG
  Pass {

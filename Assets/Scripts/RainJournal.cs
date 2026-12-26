@@ -15,7 +15,36 @@ public sealed partial class IslandGame {
         Label(area,words,size,1,inward);
         text.wordWrap=wrap;
     }
+    void DrawSkyfall(float w,float h){
+        float t=ritual.PageAge;
+        float bars=45*RainFinale.Ease(t,0,1.22f)*(1-RainFinale.Ease(t,20.2f,RainFinale.Duration));
+        void Shade(float y,float height,float alpha){
+            GUI.DrawTexture(new Rect(0,y,w,height),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
+                new Color(.018f,.033f,.063f,alpha),0,0);
+        }
+        Shade(0,bars,1);Shade(h-bars,bars,1);
+        Shade(0,h,RainFinale.Blink(t));
+        if(hidden)return;
+        // No instruction panel across the sky. Allow time to read the echo
+        // even with voices disabled, then leave the first drop in silence.
+        void Line(float a,float b,string words){
+            if(t<=a || t>=b)return;
+            float fade=RainFinale.Ease(t,a,a+Mathf.Min(.44f,(b-a)*.18f))-
+                RainFinale.Ease(t,b-Mathf.Min(.61f,(b-a)*.23f),b);
+            Label(new Rect(0,h-47,w,43),words,20,fade);
+        }
+        Line(1.54f,4.9f,rain.Ending==1?"我在。":"我在。我们都在。");
+        for(int i=0;i<7;i++){
+            float reply=RainFinale.Beat(i)+1.07f;
+            Line(reply,reply+(i==6?1.4f:.88f),RainFinale.Reply(i));
+        }
+        Line(18.76f,21.61f,"峰，你也把手伸出来。是雨。");
+        if(t<3.38f || ritual.Skip>0)
+            Label(new Rect(w-242,6,224,30),"长按空格跳过",15,ritual.Skip>0?1:.76f);
+        if(ritual.Skip>0)Hairline(w-202,37,142*ritual.Skip);
+    }
     void DrawRitual(float w,float h){
+        if(ritual.Performing){DrawSkyfall(w,h);return;}
         var r=new Rect(w*.5f-381,h-211,762,180);
         Box(r,.91f);
         Label(new Rect(r.x,r.y+10,r.width,30),ritual.Speaker,18,.97f,true);
@@ -79,7 +108,7 @@ public sealed partial class IslandGame {
         Hairline(r+25,y+351,291);
         Verse(new Rect(r+18,y+364,305,79),Objective(),17,true);
         Label(new Rect(w*.5f-380,y+483,760,41),
-            "按住 E 看回忆   ·   J 切换指引   ·   "+(WindPort()>=0?"C 随风去"+NameOf(WindPort()):rain.Clear?"C 上云":"逐岛净化后上云")+"     ·     R 回岛",16);
+            (OnHealedShore?"按住 E 看回忆   ·   K 回访   ·   ":"按住 E 看回忆   ·   J 切换指引   ·   ")+(WindPort()>=0?"C 随风去"+NameOf(WindPort()):rain.Clear?"C 上云":"逐岛净化后上云")+"     ·     R 回岛",16);
     }
     void DrawRain(float w,float h){
         if(foundTime>0 && lastSea>=0){
@@ -96,7 +125,7 @@ public sealed partial class IslandGame {
         }
         bool guide=compass || ritual.Raising || (rain.Clear && aloft && !rain.Healed);
         if(!guide && traceTime<=0)return;
-        if((!rain.Healed || HomePending) && !ritual.Raising && !Surfacing){
+        if((!rain.Healed || HomePending || traceReturn) && !ritual.Raising && !Surfacing){
             Box(new Rect(30,174,302,61),.79f);
             Verse(new Rect(42,175,278,58),Objective(),16,true);
         }

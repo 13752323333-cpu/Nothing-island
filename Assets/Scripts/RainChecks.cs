@@ -95,6 +95,64 @@ internal static class RainChecks {
         for(int j=1;j<5;j++)Require(RainLines.Keepsake(old,j)==null,"no invented history");
         Debug.Log("Rain key passed: two replies, interruption, 16 paths and legacy journal.");
     }
+    static void CheckAfterRain(){
+        var one=new RainRitual(new RainStory(false,1));
+        Require(!one.Replay() && !one.Visit(1) && one.Visit(0),"no previews on locked shores");
+        one.Tick(.5f,Vector3.zero,true,false);
+        Require(one.Speaker=="峰" && !string.IsNullOrEmpty(one.Words),"return voice");
+        one.Tick(.5f,Vector3.zero,true,false);
+        Require(!one.Talking,"early visit ends without rain");
+        for(int ending=1;ending<=2;ending++){
+            var hands=RainFinale.Acting(RainFinale.Drop+.38f,ending==2);
+            Require(hands.right.lift>65 && (hands.left.lift>50)==(ending==2),"one palm or two");
+            var s=new RainStory(false,127|(ending<<7),0,ending);
+            int snapshot=s.Snapshot,memory=s.Memory;
+            var r=new RainRitual(s);
+            for(int j=0;j<7;j++){
+                Require(r.Visit(j) && !r.Replay() && !string.IsNullOrEmpty(RainLines.Invite[j]),"local visit");
+                for(int l=0;l<3;l++){
+                    Require(r.Visiting && !string.IsNullOrEmpty(r.Words),"rain on the shore");
+                    r.Tick(.52f,Vector3.zero,true,false);
+                }
+                Require(!r.Visiting && !r.Talking,"no fourth page");
+                Require(RainFinale.Overhead(RainFinale.Beat(j)+1.19f),"wide response");
+            }
+            foreach(float dt in new[]{1/120f,1/60f,1/24f,.06f}){
+                Require(r.Replay() && !r.Replay() && !r.Visit(0),"replay is exclusive");
+                float last=-1;
+                int answered=0;
+                while(r.Performing){
+                    float t=r.PageAge;
+                    Require(t<=RainFinale.Duration && !r.GivingVoice && !r.Toll,"no duplicate effects");
+                    for(int j=0;j<7;j++){
+                        float hit=RainFinale.Beat(j)+1.19f;
+                        if(last<hit && t>=hit)answered++;
+                    }
+                    var p=RainRitual.Knot(CloudFlight.Arrival);
+                    var eye=p+Vector3.back*8;
+                    var target=p+Vector3.up;
+                    float lens=62;
+                    RainFinale.Frame(t,p,16f/9f,ref eye,ref target,ref lens);
+                    Require((target-eye).sqrMagnitude>.01f && lens>25 && lens<92,"camera");
+                    float hush=RainFinale.Hush(r);
+                    Require(hush>=0 && hush<=1,"mix");
+                    last=t;
+                    r.Tick(dt,p,true,true);
+                }
+                Require(!r.Talking && !r.Performing && !r.Encore && answered==7 && RainFinale.Weather(r)==Vector4.zero,"encore releases control");
+            }
+            Require(r.Replay(),"skip preview");
+            r.HoldSkip(true,2);Require(r.Skip==0,"holding lift must not skip");
+            r.HoldSkip(false,.05f);
+            r.HoldSkip(true,.5f);r.HoldSkip(false,.5f);
+            Require(r.Skip==0 && r.Performing,"tap cannot skip");
+            r.HoldSkip(true,1.4f);r.Tick(.016f,Vector3.zero,false,false);
+            Require(!r.Talking && !r.Performing && !r.Encore,"long press skips preview");
+            Require(r.Replay(),"restart replay");r.Cancel();
+            Require(!r.Talking && !r.Performing && !r.Encore && s.Snapshot==snapshot && s.Memory==memory && !s.HomeAnswered,"unchanged save");
+        }
+        Debug.Log("Rain finale passed: seven visits, both answers, replay, four frame steps, skip and cancellation.");
+    }
     static void CheckShadows(){
         var fight=new InkDuel();
         var start=Vector3.up*134;
@@ -209,7 +267,7 @@ internal static class RainChecks {
                 Require(legacy.CanDive(i)==complete,"legacy sea");
             }
         }
-        ShoreVisit.Check();CheckVoices();CheckKey();CheckShadows();
+        ShoreVisit.Check();CheckVoices();CheckKey();CheckShadows();CheckAfterRain();
         Require(!new RainStory(false,-1).Clear && !new RainStory(false,128).Healed,"invalid snapshot");
         foreach(bool together in new[]{false,true}){
             var story=new RainStory(false,127);
@@ -244,6 +302,10 @@ internal static class RainChecks {
             Require(knocks==2 && act.Stage==RainRitual.Act.Choice && !story.Healed,"two knocks");
             act.Tick(.56f,start,!together,together);
             Require(act.GivingVoice && act.Toll && !story.Answer(!together),"third beat");
+            Require(act.Performing && !act.Encore,"the first rain");
+            if(together){act.HoldSkip(false,.05f);act.HoldSkip(true,1.3f);}
+            for(int k=0;k<520 && act.Performing;k++)act.Tick(.05f,start,true,false);
+            Require(act.Stage==RainRitual.Act.Rain && act.Words==(together?RainLines.Together:RainLines.Alone)[0],"land on first page");
             for(int k=0;k<4;k++)act.Tick(.5f,start,true,false);
             var reload=new RainStory(false,story.Snapshot);
             Require(reload.Ending==(together?2:1) && !act.Talking,"ending");

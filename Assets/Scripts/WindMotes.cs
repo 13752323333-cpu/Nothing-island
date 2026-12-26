@@ -272,22 +272,109 @@ internal sealed class WindMotes : System.IDisposable {
             Dot(at,.48f,col,.5f);Dot(at,.16f,Color.white);
         }
     }
+    // Each light travels to its shore, then climbs back out of the mist.
+    // World space (including the western cove), never a screen-space map.
+    void SevenShores(Chart chart,Vector3 tower,float t){
+        var source=tower+Y*9;
+        for(int j=0;j<7;j++){
+            var basePoint=j==HiddenCove.Index?HiddenCove.Center:chart.islands[j].P;
+            var color=C(RainBell.Pigment(j));
+            var foot=basePoint+Y*36;
+            float age=t-RainFinale.Beat(j);
+            if(age<0)continue;
+            float reach=RainFinale.Ease(age,0,1.19f);
+            var side=Vector3.Cross(Y,foot-source).normalized;
+            float fade=1-RainFinale.Ease(age,1.6f,4.6f)*.8f;
+            for(int k=0;k<59;k++){
+                float u=reach*k/58;
+                var q=Vector3.Lerp(source,foot,u)
+                    +Sin(u*PI)*(Y*(73+7*j)+side*(22+9*Sin(Tau*u+j)));
+                Dot(q,8.8f+3*Cos(k*1.7f),color,fade*(.31f+.6f*k/58)*reach);
+                if(k==58)Dot(q,34,Color.white,.86f*reach);
+            }
+            if(reach<1)continue;
+            float ring=RainFinale.Ease(age,1.19f,2.74f);
+            for(int k=0;k<41;k++){
+                float u=k/41f;
+                var q=foot+Rad(Tau*u)*(6+ring*53)+Y*(3+4*Sin(u*Tau*3+age));
+                Dot(q,12,color,.9f-.55f*ring);
+                var lift=foot+Y*(u*164*ring)+Rad(u*Tau*1.38f+t+j)*(7+9*u);
+                Dot(lift,(1-u)*22+4,color,(1-u*.85f)*ring);
+            }
+            Dot(foot,65,color,.69f);
+        }
+        Dot(source,62,light,.78f);
+    }
+    void Skyfall(Meadow world,Vector3 p,Transform camera,float t,int ending,Spirit player){
+        var tower=RainRitual.Bell(p);
+        if(RainFinale.Overhead(t)){
+            SevenShores(world.chart,RainRitual.Bell(Vector3.zero),t);
+            return;
+        }
+        if(t<RainFinale.Wide){
+            var striker=tower+Y*2.18f;
+            for(int j=0;j<7;j++){
+                float u=RainFinale.Ease(t,RainFinale.Bronze+j*.31f,3.84f+j*.31f);
+                if(u<=0)continue;
+                var color=C(RainBell.Pigment(j));
+                for(int k=0;k<57;k++){
+                    float f=u*k/56;
+                    var q=striker+Rad(Tau*j/7+1.5f*f)*(1+f*f*18)+Y*(f*16+Sin(f*PI)*2);
+                    Dot(q,.55f+.25f*Cos(3*k),color,.23f+.6f*f);
+                }
+            }
+            float shock=RainFinale.Ease(t,RainFinale.Bronze,4.42f);
+            for(int k=0;k<142;k++)Dot(striker+Rad(Tau*k/142)*(1+33*shock),1.22f,light,(1-shock)*Min(1,shock*18));
+            return;
+        }
+        // Let one (or two) drops land in front of the open palm before
+        // the surrounding shower. Keep the centre of the face clear.
+        for(int j=0;j<ending;j++){
+            var hand=player!=null?player.Palm(1-j)+Y*.045f:
+                p+Y*1.22f+camera.right*(j==0?.39f:-.39f)-camera.forward*.18f;
+            float hit=RainFinale.Drop+j*.38f;
+            float u=RainFinale.Ease(t,hit-1.8f,hit);
+            var q=hand+Y*(1-u)*2.1f;
+            Color color=j==0?light:pale;
+            float show=1-RainFinale.Ease(t,hit,hit+.36f);
+            Dot(q,.29f,color,show);Dot(q,.074f,Color.white,show);
+            if(t>=hit)Answer(hand,camera,t-hit,color);
+        }
+        float rain=RainFinale.Ease(t,RainFinale.Shower,18.93f)-RainFinale.Ease(t,20.6f,RainFinale.Duration);
+        if(rain<=0)return;
+        for(int k=0;k<428;k++){
+            float u=Repeat(t*(.71f+.25f*Repeat(k*.62f,1))+k*.381966f,1);
+            var q=p+Rad(k*2.4f)*(1.62f+Repeat(k*.417f,1)*8)+Y*(7-u*12)+camera.right*(.45f*u);
+            Dot(q,.22f+.21f*Repeat(k*.37f,1),k%7==0?light:pale,.59f*Sin(PI*u)*rain,2);
+        }
+    }
     public void Draw(Meadow world,ShoreKin kin,RainStory story,Vector3 p,Transform camera,float t,float dt,
         float fog,bool guide,Vector3 destination,bool surface,bool speaking,Vector3 flare,int isle,float age,bool wide,
-        ShoreVisit scene=null,InkDuel fight=null,RainRitual ritual=null){
+        ShoreVisit scene=null,InkDuel fight=null,RainRitual ritual=null,bool resting=false,float replyAge=10,Spirit player=null){
         count=0;
         if(fight!=null && fight.Active)Clash(fight,p+Y);
         else if(scene!=null && scene.Active && scene.Chapter>=0 && kin.Island>=0)TraceScene(kin,scene,p,t);
         if(kin.Island>=0 && fog>.001f)Smoke(kin,story,p,t,fog);
         bool home=ritual!=null && ritual.Stage==RainRitual.Act.Reply;
         bool key=ritual!=null && ritual.AtKey;
-        if(home)DoorLight(flare,p,ritual.LightAge,story.FirstLight);
+        bool finale=ritual!=null && ritual.Performing;
+        bool above=finale && RainFinale.Overhead(ritual.PageAge);
+        if(finale)Skyfall(world,p,camera,ritual.PageAge,story.Ending,player);
+        else if(home)DoorLight(flare,p,ritual.LightAge,story.FirstLight);
         else if(age>=0 && isle>=0)Burst(flare,isle,age,wide);
         if(guide)Thread(p+Y*1.08f,destination,t,world,surface);
-        if(!story.Healed || speaking || age>=0 || home){
+        if(!above && (!story.Healed || speaking || age>=0 || home || finale || resting || kin.Island>=0)){
             var at=p+Y*1.57f+camera.right*1.38f+camera.forward*.32f;
             var hand=p+Y*1.14f+camera.right*.42f+camera.forward*.32f;
-            if(key){
+            bool still=key && !ritual.KeyAnswered;
+            if(finale){
+                float local=ritual.PageAge;
+                if(local<RainFinale.Wide){
+                    var striker=RainRitual.Bell(p)+Y*2.18f;
+                    at=Vector3.Lerp(hand,striker,RainFinale.Ease(local,0,1.19f));
+                    at+=Y*(RainFinale.Ease(local,1.5f,5)*11);
+                }else at=Vector3.Lerp(p+Y*2.62f-camera.right*.78f,hand,RainFinale.Ease(local,18.55f,20.24f));
+            }else if(key){
                 bool palm=ritual.WaitingForWind || (ritual.KeyAnswered && story.KeyReply==RainStory.Manner.Listen);
                 if(palm)at=hand;
                 if(ritual.KeyAnswered)Answer(palm?hand:p+Y*1.24f,camera,ritual.PageAge,palm?pale:light);
@@ -296,12 +383,35 @@ internal sealed class WindMotes : System.IDisposable {
                     if(ritual.PageAge>=.92f)Answer(at,camera,ritual.PageAge-.92f,light);
                 }
             }
-            Wind(p+Y*1.14f,at,t,dt,speaking,key && !ritual.KeyAnswered);
+            else if(ritual!=null && (ritual.Stage==RainRitual.Act.Listen || ritual.Stage==RainRitual.Act.Choice)){
+                at=hand;still=true;
+            }else if(ritual!=null && ritual.Visiting && kin.Island>=0){
+                var site=kin.Heart;
+                at=Vector3.Lerp(at,site+Y*1.4f,.68f);
+                if(kin.Island==6){at=site+Y*1.07f;still=true;}
+            }else if(resting){
+                at=p+camera.right*.71f+Y*.57f;still=true;
+            }else if(scene!=null && scene.Active && kin.Island>=0){
+                // Hover a little farther away when a creature needs space.
+                var site=kin.Sites[scene.Site];
+                at=Vector3.Lerp(at,site+Y*1.53f,story.KeyReply==RainStory.Manner.Unknown?.29f:.58f);
+                if(scene.ClosingEyes || scene.Choosing){at=hand;still=true;}
+            }else if(guide && surface && (destination-p).sqrMagnitude>49){
+                float lead=story.KeyReply==RainStory.Manner.Unknown?.23f:.78f;
+                var onward=(destination-p).normalized;
+                var scout=p+Y*1.61f+onward*(2.9f+Sin(t*1.63f))+.6f*camera.right;
+                at=Vector3.Lerp(at,scout,lead*(.59f+.41f*Sin(t*.95f)));
+            }
+            if(replyAge<1.6f && kin.Island>=0){
+                at=Vector3.Lerp(hand,at,RainFinale.Ease(replyAge,.26f,1.47f));
+                Answer(at,camera,replyAge,pale);
+            }
+            Wind(p+Y*1.14f,at,t,dt,speaking,still);
         }
         mat.SetFloat("_WindTime",t);
         mesh.vertices=xyz;mesh.colors32=colors;mesh.uv2=data;
         mesh.SetIndices(ids,0,count*6,MeshTopology.Triangles,0,false);
-        mesh.bounds=new Bounds(p,Vector3.one*190);
+        mesh.bounds=above?new Bounds(Y*151,Vector3.one*1400):new Bounds(p,Vector3.one*190);
     }
     public void Dispose(){Object.Destroy(root);Object.Destroy(mesh);Object.Destroy(mat);}
 }

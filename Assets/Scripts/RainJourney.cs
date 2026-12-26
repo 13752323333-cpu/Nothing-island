@@ -4,6 +4,7 @@ public sealed partial class IslandGame {
     RainStory rain;
     RainRitual ritual;
     RainBell rainBell;
+    RainSound rainSound;
     int pinned=-1,lastSea=-1;
     float rainAge,traceTime,foundTime;
     bool compass,offered;
@@ -15,6 +16,34 @@ public sealed partial class IslandGame {
         lastSea=PlayerPrefs.GetInt("isle.rain.last",-1);
         if(!rain.Free(lastSea))lastSea=-1;
     }
+    bool traceReturn;
+    float invitation=-1,answerIn=-1,answerAge=10;
+    void ListenForFeng(float dt){
+        if(dt<=0 || !OnHealedShore || ritual.Talking || duel.Active)return;
+        answerAge+=dt;
+        if(answerIn>0 && (answerIn-=dt)<=0){
+            answerAge=0;
+            bell.PlayOneShot(chime,.16f);
+            self.Cue(SpiritGestures.Gesture.Listen);
+        }
+        if(invitation<=0 || Surfacing || traceReturn || HomePending || hidden ||
+            narrator.Caption!=null || !grounded || travelSpeed>.52f || AtOldDoor)return;
+        invitation-=dt;
+        if(invitation>0)return;
+        // Once per arrival. Never turn on navigation or auto-start a visit.
+        if(rest){
+            self.Cue(SpiritGestures.Gesture.Listen);
+            narrator.Listen(rain.KeyReply==RainStory.Manner.Unknown?
+                "我能在你旁边坐一会儿吗？":"这次换我陪你。什么时候想走了，碰一下铃就好。");
+        }else{
+            narrator.Listen(RainLines.Invite[current]);
+            Say("Tab + K    ·    "+RainLines.ReturnTitles[current]);
+        }
+    }
+    bool OnHealedShore=>!aloft && !deep.Active && kin!=null && current>=0 &&
+        current==kin.Island && rain.Free(current) && transfer<0;
+    bool NearReturn=>OnHealedShore && !Surfacing && !(AtOldDoor && (HomePending || !narrator.LetterComplete)) &&
+        !CanAnswerDoor && !CanTakeName() && (kin.Heart-p).sqrMagnitude<20.25f;
     bool HomePending=>rain.Healed && !rain.HomeAnswered;
     bool AtOldDoor=>OnFirstShore && (p-meadow.stories.spots[0]).sqrMagnitude<64;
     bool ByRainBell=>aloft && !ride.Active && RainRitual.AtBell(p);
@@ -32,6 +61,7 @@ public sealed partial class IslandGame {
         return spot;
     }
     string Objective(){
+        if(traceReturn && OnHealedShore)return "雨后回访    ·    "+RainLines.ReturnTitles[current]+"    ·    Tab + K 取消";
         if(ritual.AtKey)return "落英海    ·    "+ritual.Prompt;
         if(ritual.Raising && !duel.Active)return "飞进红绳，按住空格向上提起绳结";
         if(duel.Active)return duel.Title+"   ·   E 铃光    F 护翼    长按 B 安抚";
@@ -52,7 +82,10 @@ public sealed partial class IslandGame {
     }
     bool Destination(out Vector3 q,out string name){
         q=default;name=null;
-        if(ritual.AtKey || duel.Active)return false;
+        if(ritual.AtKey || duel.Active || ritual.Performing)return false;
+        if(traceReturn && OnHealedShore){
+            q=kin.Heart+Vector3.up;name=RainLines.ReturnTitles[current];return true;
+        }
         if(ritual.Raising){
             q=ritual.Holding?RainRitual.Knot(p)+ritual.GripOffset:RainRitual.Start(p);
             name=ritual.Holding?"提起红绳":"左手结";return true;
@@ -108,6 +141,10 @@ public sealed partial class IslandGame {
     bool RainInput(float dt){
         if(Input.GetKey(KeyCode.Tab)){
             if(visitShore.Chapter<0)visitShore.Reset();
+            if(Input.GetKeyDown(KeyCode.K) && OnHealedShore && !ritual.Talking){
+                traceReturn=!traceReturn;
+                if(traceReturn){compass=true;pinned=-1;}
+            }
             if(Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.RightArrow)){
                 int end=rain.Healed?rain.Count+1:rain.Count;
                 int page=reread<0?end:reread;
@@ -125,7 +162,7 @@ public sealed partial class IslandGame {
             }
             for(int i=0;i<7;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))){
                 if(!rain.Open(i)){Say("墨雨未散    ·    先去"+NameOf(rain.Frontier));continue;}
-                pinned=pinned==i?-1:i;compass=true;
+                traceReturn=false;pinned=pinned==i?-1:i;compass=true;
             }
             if(ride.Active)FollowRay(dt);
             return true;
@@ -140,6 +177,7 @@ public sealed partial class IslandGame {
         bool talking=ritual.Talking;
         bool wasKeyChoice=ritual.AtKeyChoice;
         if(ritual.Raising && (Input.GetKeyDown(KeyCode.R) || !aloft))ritual.Cancel();
+        if(ritual.Performing)ritual.HoldSkip(Input.GetKey(KeyCode.Space),dt);
         ritual.Tick(dt,p,e,f);
         if(wasKeyChoice && ritual.WaitingForWind)self.Cue(SpiritGestures.Gesture.CatchLight);
         if(ritual.AtKey && ritual.Toll){
@@ -167,9 +205,7 @@ public sealed partial class IslandGame {
                 bell.PlayOneShot(meadow.stories.DoorKnock,.86f);
                 pulseTime=Time.time;
             }else if(ritual.GivingVoice){
-                bell.PlayOneShot(meadow.stories.BronzeVoice,.64f);
-                if(rain.Ending==2)Ring();
-                else pulseTime=Time.time;
+                pulseTime=Time.time;
                 unchecked{calls++;}
             }else Ring();
         }
@@ -184,6 +220,10 @@ public sealed partial class IslandGame {
             return true;
         }
         if(ritual.Raising)return Input.GetKeyDown(KeyCode.G);
+        if(f && ByRainBell && !hidden && ritual.Replay()){
+            FaceBell();velocity=Vector3.zero;travelSpeed=up=0;
+            return true;
+        }
         if(ShoreInput(dt,e))return true;
         if(!e || ride.Active || hidden || passage.Cover>.01f)return false;
         if(ritual.Enter(narrator.LetterComplete,AtOldDoor,ByRainBell)){
@@ -192,6 +232,14 @@ public sealed partial class IslandGame {
             if(aloft)FaceBell();
             return true;
         }
+        if(NearReturn && !rest && ritual.Visit(current)){
+            traceReturn=false;invitation=answerIn=-1;
+            up=travelSpeed=0;velocity=Vector3.zero;
+            self.Cue(SpiritGestures.Gesture.Listen);
+            return true;
+        }
+        if(OnHealedShore && !AtOldDoor && !CanCallWind && !CanTakeName() && answerIn<=0)
+            answerIn=rest?1.82f:1.24f;
         if(ByRainBell){
             Ring();rainBell.Pulse();
             if(rain.Healed)narrator.Listen(RainLines.After);
@@ -217,6 +265,12 @@ public sealed partial class IslandGame {
             }
             if(deep.Active && passage.Cover<.05f)TideChanged(false);
         }
+        if(ritual.Performing){
+            if(rainSound==null)rainSound=new RainSound(gameObject);
+            float t=ritual.PageAge;
+            if(dt>0 && rainSound.Cross(RainFinale.Bronze,t))rainBell.Pulse();
+        }
+        rainSound?.Step(ritual,dt==0,meadow.stories.DoorKnock,meadow.stories.BronzeVoice,chime,rain.Ending);
         ShoreStep(dt,shore);
         rainBell.Step(p,deep,shore,shore>=0?Spring(shore):default,rain,ritual,dt);
     }
@@ -225,11 +279,12 @@ public sealed partial class IslandGame {
         if(ritual.Raising)return ritual.Holding?"按住空格    提起红绳":"靠近红绳圈    穿进圈心";
         if(ride.Active)return null;
         if(HomePending && AtOldDoor)return "E   试着敲门";
+        if(!rest && NearReturn)return "E   "+RainLines.ReturnTitles[current];
         if(visitShore.Site>=0)return visitShore.Prompt;
         if(!deep.Active && !aloft && WindPort()>=0 && (rain.Count>0 || pinned>=0) && !Surfacing)
             return "C    随峰去"+NameOf(WindPort());
         if(rain.Clear && !narrator.LetterComplete && AtOldDoor)return "E   在旧门前展开信";
-        if(ByRainBell)return rain.Healed?"E   听雨":rain.Clear && narrator.LetterComplete?"E   接近红绳":"E   听一听雨钟";
+        if(ByRainBell)return rain.Healed?"E   听雨     F   重看第一场雨":rain.Clear && narrator.LetterComplete?"E   接近红绳":"E   听一听雨钟";
         return null;
     }
 }

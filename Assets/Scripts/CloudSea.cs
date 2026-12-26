@@ -61,6 +61,9 @@ public sealed class CloudSea : MonoBehaviour {
         volume.SetPixels32(data);volume.Apply(true,true);
         return volume;
     }
+    public void SetRainSky(Vector4 value){
+        if(air)air.SetVector("_RainSky",value);
+    }
     public void SetHeight(float height,float clock){
         strength=Mathf.SmoothStep(0,1,Mathf.InverseLerp(25,76,height));
         if(strength<.001f){enabled=false;return;}
