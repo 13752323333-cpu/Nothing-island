@@ -1,5 +1,5 @@
 """Generate the animated copy of the portrait. Never write into the static asset.
-blender -b --factory-startup --python-exit-code 1 -P Blender/muguet_motion.py -- Build/MuguetIris --optix --review --movie
+blender -b --factory-startup --python-exit-code 1 -P Blender/muguet_motion.py -- Build/MuguetPearl --optix --review --movie
 """
 import bpy, sys, math
 from math import sin, cos, radians, tau
@@ -112,7 +112,11 @@ def animate(fr):
           .75*breath-6*hear+4.48*bank+3.2*return_look-3*smile,turn))),fr)
     shut=max(bell(t,c,w) for c,w in [(1.05,.15),(3.04,.13),(4.3,.15),(7.4,.16),(8.4,.13),(9.75,.28),(11.36,.12)])
     for o in (face,eyes):keyed(o.data.shape_keys.key_blocks['Blink'],'value',shut,fr)
-    keyed(face.data.shape_keys.key_blocks['Soft smile'],'value',.36+.48*hear+.27*dart+.47*nod-.34*smile,fr)
+    keys=face.data.shape_keys.key_blocks
+    if 'Open smile' in keys:
+        keyed(keys['Open smile'],'value',smile,fr)
+    else:
+        keyed(keys['Soft smile'],'value',.36+.48*hear+.27*dart+.47*nod-.34*smile,fr)
     keyed(sway,'value',.21*sin(2*p)+.15*sin(p)+.42*bell(t,6.13,.85)-.31*bell(t,7.48,.4)+.22*bell(t,2.45,.92),fr)
 
 for f in range(1,scene.frame_end+2):animate(f)
@@ -120,7 +124,7 @@ scene.frame_set(1)
 scene.camera=bpy.data.objects['Front']
 scene.render.filepath='//Motion-'
 scene['Loop ranges']='1-80 idle | 81-160 glide | 161-240 return'
-scene['Profile matching']='To compare silhouettes use frame 1, then disable animation to reset mouth.'
+scene['Profile matching']='Frame 1 is the resting pose. Use frame 218 for the open smile.'
 rig.hide_set(True)
 bpy.context.view_layer.objects.active=face
 face.select_set(True)
