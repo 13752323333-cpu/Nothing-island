@@ -114,7 +114,7 @@ public sealed partial class DeepSea : IDisposable {
         return null;
     }
     public string Call(Vector3 p,float t){
-        echo=t;mat.SetVector("_Echo",new Vector4(p.x,p.y,p.z,t));
+        CallPoint=p;echo=t;mat.SetVector("_Echo",new Vector4(p.x,p.y,p.z,t));
         answering=DockAt(p);
         if(answering>=0)return DockName(answering)+"    ·    "+Neighbors[isle];
         string place=Nearby(p);

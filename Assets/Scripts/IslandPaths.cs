@@ -49,7 +49,13 @@ internal sealed class IslandPaths {
         public readonly float Facing;
         public float ArrivalYaw=>Facing-10; // Frame the witness beside the spirit's wings.
         readonly int ridge=-1;
-        public float DriftCost(int i)=>i==0?1.8f:i==ridge?.65f:.11f;
+        public float DriftCost(int i){
+            if(i==0)return 1.8f;
+            // The wind chime has a level shelf beside its approach. The
+            // flatter summit beyond the laurels cuts across the root wall.
+            bool chimes=region==TideMoment.Pearl && i==BreezeTrial.Site(region);
+            return i==ridge || chimes?.65f:.11f;
+        }
 
         public Trail(int id,Vector3 center,float radius,Vector3 home){
             origin=center;extent=radius;region=id;

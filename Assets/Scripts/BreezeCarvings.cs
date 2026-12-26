@@ -76,7 +76,7 @@ internal sealed partial class BreezeStage {
         }
     }
     static void Halo(ForestMesh m){
-        Band(m,Vector3.zero,.46f,.025f,Milk,3);
+        Band(m,Vector3.zero,.46f,.014f,Milk,3);
         for(int s=0;s<4;s++){
             var d=Ray(PI*.5f*s);
             m.Vane(d*.49f,d*.105f,Vector3.Cross(d,Z)*.072f,Z*.011f,Milk,Gold,3);

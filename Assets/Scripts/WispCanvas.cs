@@ -9,7 +9,7 @@ using static UnityEngine.Mathf;
 internal sealed class WispCanvas : System.IDisposable {
     internal enum Ink {
         Glow, Fog, Rain, Star, Petal, Feather, Bubble, Drop, Moth, Leaf, Chord,
-        Bee, Spark, Scroll, Eclipse, Seed, Ribbon, Wave, Foil, Barrier
+        Bee, Spark, Scroll, Eclipse, Seed, Ribbon, Wave, Foil, Barrier, Shade, Mirror
     }
     [StructLayout(LayoutKind.Sequential)]
     struct Sample {
@@ -35,10 +35,14 @@ internal sealed class WispCanvas : System.IDisposable {
     bool enabled;
     internal int Count=>total;
     internal int Dropped {get;private set;}
-    internal WispCanvas(string label,int capacity,string shader="Wisp"){
+    internal WispCanvas(string label,int capacity,string shader="Wisp",Transform stage=null){
         if(capacity<1 || capacity>16383)throw new System.ArgumentOutOfRangeException(nameof(capacity));
         mat=new Material(Resources.Load<Shader>(shader)){name=label};
         root=new GameObject(label);
+        if(stage){
+            root.transform.SetParent(stage,false);
+            mat.SetFloat("_BreezeStage",1);
+        }
         mesh=new Mesh{name=label};
         mesh.MarkDynamic();
         samples=new Sample[capacity*4];

@@ -24,6 +24,8 @@ public sealed class TideMoment {
     public bool Revealed {get;private set;}
     public float Radiance=>.19f+.81f*(1-4f/(4+Days));
     float still,clockCheck,afterglow;
+    const float ShellWait=3.4f;
+    internal float Listening=>Mathf.Clamp01(still/ShellWait);
     bool door,withdrawn=true;
     internal bool DoorOpen=>door;
     public TideMoment(int id){Id=id;}
@@ -55,7 +57,7 @@ public sealed class TideMoment {
         if(Id==Shell){
             if(distance>7 || speed>.52f){still=0;withdrawn=true;}
             else if(distance<=5.2f && speed<.16f)still+=dt;
-            if(still>=3.4f)withdrawn=false;
+            if(still>=ShellWait)withdrawn=false;
             Swing(withdrawn?0:1,dt*(withdrawn?3.6f:.54f),clear);
             if(Opening>.96f)Revealed=true;
         }else if(Id==Door){

@@ -264,7 +264,7 @@ public sealed partial class IslandGame {
         motes.Show(!insert);
         if(insert)return;
         motes.Draw(meadow,kin,rain,p,view.transform,windClock,dt,fog,path,dest,
-            !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise,visitShore,duel,ritual,rest,answerAge,self,footpath);
+            !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise,visitShore,duel,ritual,rest,answerAge,self,footpath,deep);
     }
     bool PauseWay=>deep.Active && !rain.Free(deep.Isle) &&
         ((deep.Isle==TideMoment.Pearl && rain.Promise && !rain.Away) ||

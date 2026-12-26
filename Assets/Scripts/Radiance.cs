@@ -1,47 +1,51 @@
 using UnityEngine;
-using System.Collections.Generic;
+using static UnityEngine.Mathf;
+using Ink=WispCanvas.Ink;
 
-// A single dynamic draw for soft lights, four-point glints and their contact
-// with the pond. Vertices are kept in their parent's local coordinates.
+// The dioramas are placed in world space on the pond or in front of the
+// viewing camera. Build in local metres for both, with one draw per stage.
 internal sealed class Radiance : System.IDisposable {
-    readonly Material glow=new Material(Resources.Load<Shader>("BreezeGlow"));
-    readonly Mesh mesh=new Mesh{name="微光"};
-    readonly GameObject body=new GameObject("萤火与倒影");
-    readonly List<int> tris=new List<int>(768);
-    readonly List<Vector3> points=new List<Vector3>(512);
-    readonly List<Vector2> corners=new List<Vector2>(512),types=new List<Vector2>(512);
-    readonly List<Color32> tints=new List<Color32>(512);
+    internal readonly WispCanvas canvas;
+    readonly Transform stage;
+    readonly Vector3[] trail=new Vector3[33];
     public Radiance(Transform parent){
-        body.transform.SetParent(parent,false);
-        mesh.MarkDynamic();
-        body.AddComponent<MeshFilter>().sharedMesh=mesh;
-        var r=body.AddComponent<MeshRenderer>();
-        r.sharedMaterial=glow;
-        r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-        r.receiveShadows=false;
+        stage=parent;
+        canvas=new WispCanvas("萤火与倒影",896,"BreezeGlow",stage);
     }
+    public void Begin(Camera eye,float t)=>canvas.Begin(stage.InverseTransformPoint(eye.transform.position),t);
     public void Dot(Vector3 q,float size,Color color,float alpha,int kind=0){
-        if(size<.001f || alpha<.004f)return;
-        int i=points.Count;
-        color.a=alpha;
-        var sizeType=new Vector2(size,kind);
-        for(int k=0;k<4;k++){
-            points.Add(q);tints.Add(color);types.Add(sizeType);
-            corners.Add(new Vector2(k==0||k==3?-1:1,k<2?-1:1));
+        switch(kind){
+            case 1:canvas.Mark(q,size*.71f,color,alpha*.824f,Ink.Star);break;
+            case 2:canvas.Mark(q,size,color,alpha,Ink.Shade);break;
+            case 3:canvas.Mark(q,size,color,alpha,Ink.Mirror);break;
+            default:canvas.Mark(q,size,color,alpha*.632f);break;
         }
-        tris.Add(i);tris.Add(i+1);tris.Add(i+2);tris.Add(i+2);tris.Add(i+3);tris.Add(i);
     }
-    public void Draw(float t){
-        glow.SetFloat("_Hour",t);
-        mesh.Clear();
-        if(points.Count==0)return;
-        mesh.SetVertices(points);mesh.SetUVs(0,corners);mesh.SetUVs(1,types);
-        mesh.SetColors(tints);mesh.SetTriangles(tris,0);
-        var box=mesh.bounds;box.Expand(3.4f);mesh.bounds=box;
-        tris.Clear();points.Clear();tints.Clear();types.Clear();corners.Clear();
+    internal void Ring(Vector3 origin,float radius,float angle,float span,float width,
+        Color color,float alpha,int steps=28){
+        canvas.Arc(origin,Vector3.right,Vector3.up,radius,angle,span,width,color,alpha,angle*.219f,steps);
     }
-    public void Dispose(){
-        if(body)body.SetActive(false);
-        IslandResources.Free(body);IslandResources.Free(mesh);IslandResources.Free(glow);
+    internal void Beam(Vector3 a,Vector3 b,Vector3 bow,Color from,Color to,float opacity,float width,float phase=0){
+        if((a-b).sqrMagnitude<.0001f || opacity<.002f)return;
+        for(int i=0;i<=16;i++){
+            float u=i/16f;
+            trail[i]=Vector3.Lerp(a,b,u)+bow*Sin(u*PI);
+        }
+        canvas.Stroke(trail,17,width,from,to,opacity,phase);
     }
+    internal void Ember(BreezeTrial trial,float from,float to,Color shade,Color tip,float width,float power){
+        if(to-from<.013f)return;
+        for(int i=0;i<=32;i++){
+            float u=Lerp(from,to,i/32f);
+            trail[i]=(Vector3)trial.Ember(u)-Vector3.forward*.466f;
+        }
+        canvas.Stroke(trail,33,width,shade,tip,power);
+    }
+    public void Draw(){
+        canvas.Flush();
+#if UNITY_EDITOR
+        if(Application.isBatchMode)canvas.Check();
+#endif
+    }
+    public void Dispose()=>canvas.Dispose();
 }

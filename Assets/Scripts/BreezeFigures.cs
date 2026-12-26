@@ -110,18 +110,44 @@ internal sealed partial class BreezeStage {
         }
     }
     static void Traveller(ForestMesh m,Color c,bool breeze){
-        Dot(m,P(0,.122f),.149f,c,3);
-        m.Tube(P(0,.023f),P(0,-.203f),.073f,.195f,c,17,4,false);
+        // A pair of pocket-sized lanterns cut from enamel and brass. Leave
+        // room between adjacent tiles and keep the two silhouettes different.
+        var glaze=breeze?C(0x67dcd8):C(0xffbd51);
+        var skin=breeze?C(0x9be9fb):C(0xffe4b6);
+        var mask=P(0,.103f,.036f);
+        m.Oval(mask,new Vector3(.156f,.136f,.127f),skin,2,19,13);
+        m.Oval(P(0,-.106f),new Vector3(.138f,.136f,.122f),glaze,4,17,12);
+        m.SeaRing(P(0,-.033f),X,Z,.117f,.013f,Gold,1,25,6);
+        m.SeaRing(P(0,-.21f),X,Z,.092f,.014f,Gold,1,24,6);
         for(int s=-1;s<=1;s+=2){
-            Dot(m,P(s*.054f,.132f,.064f),.024f,Dark,2);
+            var side=X*s;
+            var eye=P(.067f*s,.121f,.15f);
+            m.Oval(eye,new Vector3(.027f,.037f,.019f),Dark,2,13,8);
+            m.Oval(eye+P(-.006f,.011f,.016f),Vector3.one*.009f,Milk,3,9,6);
+            m.Oval(eye+P(.031f*s,-.038f,-.019f),new Vector3(.027f,.013f,.009f),Pink,2,13,7);
+            m.Oval(P(.067f*s,-.232f,.061f),new Vector3(.047f,.026f,.06f),skin,2,11,7);
             if(breeze){
-                m.Vane(P(s*.064f,.034f),P(s*.216f,.188f),Y*.075f,Z*.021f,Milk,c,3);
-                m.Vane(P(s*.064f,.032f),P(s*.218f,-.096f),Y*.052f,Z*.012f,Milk,Ice,4);
+                var at=P(s*.084f,.017f);
+                for(int j=0;j<2;j++){
+                    var d=P(s*(.197f-.041f*j),.167f-.273f*j);
+                    var edge=at+d;
+                    m.Vane(at,d,Y*(j==0?.099f:.068f),-Z*.037f,Milk,c,4);
+                    m.StemArc(at,at+d*.47f-Z*.029f,edge,.009f,.003f,Ice,6,1);
+                    Dot(m,at+d*.749f-Z*.029f,.024f,Milk,3);
+                }
+                var tip=mask+P(.133f*s,.186f,.04f);
+                m.StemArc(mask+side*.044f,mask+Y*.245f+Z*.016f,tip,.012f,.007f,Gold,6,1);
+                Dot(m,tip,.023f,Ice);
             }else{
-                m.Vane(P(s*.068f,.223f),P(s*.118f,.127f),X*.05f,Z*.033f,Gold,Milk,3);
-                m.Vane(P(s*.016f,-.011f,.053f),P(s*.163f,-.176f,.021f),X*.069f,Z*.037f,Milk,c,4);
+                var ear=mask+P(.082f*s,.142f,.016f);
+                m.Oval(ear,new Vector3(.047f,.109f,.041f),c,1,13,11);
+                m.Oval(ear-Z*.029f,new Vector3(.026f,.083f,.019f),Pink,2,12,8);
+                m.Oval(mask+P(s*.027f,-.04f,.117f),new Vector3(.039f,.028f,.023f),Milk,2,11,7);
             }
+            m.Oval(P(s*.112f,-.074f,.086f),new Vector3(.037f,.069f,.036f),skin,2,11,8);
         }
-        Band(m,P(0,-.045f,.149f),.031f,.009f,breeze?Ice:Gold,3,14);
+        Dot(m,mask+P(0,-.021f,.14f),.019f,breeze?Blue:Bark,2);
+        Dot(m,P(0,-.099f,.123f),.046f,Milk);
+        Band(m,P(0,-.099f,.129f),.049f,.011f,Gold,1,19);
     }
 }

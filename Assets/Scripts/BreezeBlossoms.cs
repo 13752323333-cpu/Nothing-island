@@ -23,8 +23,7 @@ internal sealed partial class BreezeStage {
         Light(wake,.34f+.43f*ease);
         var basket=new Vector2(game.X+slide*.023f,-1.031f+height);
         token.Put(basket,roll,1,.574f);
-        focus.Visible(game.Gust>1.21f);
-        focus.Put(basket+Vector2.up*.46f,t*160,Max(0,1.63f-game.Gust)*5.38f,.68f);
+        // The gust now curls behind the ears, keeping the catch point visible.
         for(int j=0;j<5;j++){
             lights[j].Visible(j<game.Score || game.Assisted);
             lights[j].Put(basket+new Vector2(.169f*(j-2),.101f+.064f*(j%2)),35*j,.536f,.675f);

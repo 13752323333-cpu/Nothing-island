@@ -62,12 +62,6 @@ internal sealed partial class BreezeStage {
             OnBoard(lights[i],P((i-1)*.292f,.262f,.28f),2.8f*Sin(3.7f*t+i),.94f+.18f*fire);
             Light(lights[i],on?1.33f+fire*.76f:.34f);
         }
-        for(int j=3;j<20;j++){
-            lights[j].Visible(!game.Done);
-            float u=(j-2f)/18f;
-            lights[j].Put(game.Ember(u),0,(.183f+.103f*Pow(u,2))*(game.Aligned?1.2f:1),.46f);
-            Light(lights[j],game.Aligned?1.56f:.87f);
-        }
         focus.Visible(!game.Done);
         focus.Put(game.Ember(Max(0,game.ThrowAge)/BreezeTrial.FlightTime),0,1.06f,.49f);
         target.Visible(!game.Done);

@@ -159,7 +159,9 @@ internal sealed partial class BreezeTrial {
     public const float FlightTime=.64f;
     public float ThrowAge {get;private set;}=-1;
     public float Boat(float t)=>.63f+2.31f*Sin(.84f*t+.28f);
-    public bool Aligned=>Abs(X-Boat(Age+FlightTime))<.79f;
+    // The boat keeps moving during a throw. Count only the remaining
+    // flight when lighting the landing mark, with the same rule as impact.
+    public bool Aligned=>Abs(X-Boat(Age+FlightTime-Max(0,ThrowAge)))<.79f;
     public Vector2 Ember(float t)=>Vector2.Lerp(new Vector2(-3.21f,-.68f),new Vector2(X,-.62f),t)+Vector2.up*(6.9f*t*(1-t));
     void Launch(float dt,Move move,float steer){
         if(ThrowAge<0){
@@ -168,7 +170,7 @@ internal sealed partial class BreezeTrial {
         }else{
             ThrowAge+=dt;
             if(ThrowAge<FlightTime)return;
-            if(Abs(X-Boat(Age-(ThrowAge-FlightTime)))<.79f)Earn();
+            if(Aligned)Earn();
             else Bump();
             ThrowAge=-1;
         }
@@ -176,6 +178,7 @@ internal sealed partial class BreezeTrial {
 
     public const int Petals=7;
     readonly int[] caught={-1,-1,-1,-1,-1,-1,-1};
+    internal const float GustTime=1.61f,GustEnd=1.21f;
     public float Gust {get;private set;}
     float hop;
     public float Jump=>hop*(1-hop)*3.35f;
@@ -190,13 +193,13 @@ internal sealed partial class BreezeTrial {
     }
     void Harvest(float dt,Move move,float steer){
         Gust=Max(0,Gust-dt);
-        if(move==Move.Use && Gust<=0){Gust=1.61f;Chime(Cue.Throw);}
+        if(move==Move.Use && Gust<=0){Gust=GustTime;Chime(Cue.Throw);}
         if(move==Move.Undo && hop<=0){hop=1;Chime(Cue.Throw);}
         hop=Max(0,hop-dt*1.39f);
         X=Clamp(X+steer*dt*(Miss>0?2.61f:4.78f),-3.12f,3.12f);
         for(int i=0;i<Petals;i++){
             if(!Falling(i,out var at,out int wave))continue;
-            bool wind=Gust>1.21f;
+            bool wind=Gust>GustEnd;
             float reach=wind?1.61f:.64f;
             if(Abs(at.x-X)>reach || at.y< -1.37f+Jump || at.y>(wind?.34f:-.72f)+Jump)continue;
             caught[i]=wave;

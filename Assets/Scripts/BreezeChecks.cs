@@ -64,8 +64,12 @@ internal static class BreezeChecks {
             for(int k=0;k<1/dt;k++)trial.Tick(dt,Move.None,0,true);
             Check(trial.Age==launched && trial.ThrowAge==0 && !trial.Done,"hold the boat and flame together");
             for(int i=0;i<50/dt && !trial.Done;i++){
+                bool airborne=trial.ThrowAge>=0,expected=trial.Aligned;
+                int before=trial.Score;
                 float delta=trial.Boat(trial.Age+BreezeTrial.FlightTime)-trial.X;
                 Step(trial.Aligned?Move.Use:Move.None,Mathf.Clamp(delta*6,-1,1));
+                if(airborne && trial.ThrowAge>=0)Check(expected==trial.Aligned,"stable in-flight aim");
+                if(airborne && trial.ThrowAge<0)Check((trial.Score>before)==expected,"prediction matches impact");
             }
             Passed(2);
 

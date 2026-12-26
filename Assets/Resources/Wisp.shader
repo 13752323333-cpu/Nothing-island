@@ -10,7 +10,7 @@ Shader "Kongling/Wisp" {
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
-            float _WindTime;
+            float _WindTime,_BreezeStage;
             struct field {
                 float4 pos:SV_POSITION;
                 float4 ink:TEXCOORD0;
@@ -19,28 +19,33 @@ Shader "Kongling/Wisp" {
             };
             field vert(appdata_full v){
                 field o;
-                float3 p=UnityObjectToViewPos(v.vertex);
+                float3 at=v.vertex.xyz;
                 float2 corner=v.texcoord.xy;
                 float kind=v.texcoord1.y;
                 float angle=v.texcoord1.z;
                 float aspect=v.texcoord1.w;
                 float seed=dot(v.vertex.xz,float2(.131,.197));
+                // The pond has physical contact shadows and elongated
+                // reflections. Both stay horizontal when the camera turns.
+                if(kind>19.5)at.xz+=corner*(kind>20.5?float2(.32,1.41):float2(1.,.48))*v.texcoord1.x;
+                float3 p=UnityObjectToViewPos(at);
+                float scale=_BreezeStage>.5?length(unity_ObjectToWorld._m00_m10_m20):1.;
                 if(kind<15.5){
                     float2 size=corner*float2(aspect,1.);
                     if(abs(kind-2.)<.25)size.x=corner.x*.044-corner.y*.038;
                     if(abs(kind-8.)<.25)size.x*=.36+.63*abs(sin(_WindTime*11.4+seed));
                     float s=sin(angle),c=cos(angle);
-                    p.xy+=float2(c*size.x-s*size.y,s*size.x+c*size.y)*v.texcoord1.x;
+                    p.xy+=float2(c*size.x-s*size.y,s*size.x+c*size.y)*(v.texcoord1.x*scale);
                 }
                 o.pos=mul(UNITY_MATRIX_P,float4(p,1));
                 o.ink=float4(corner,kind,seed);
                 o.aux=float2(angle,aspect);
                 o.tint=v.color;
                 float haze=abs(kind-1.)<.25?1.:0.;
-                o.tint.a*=smoothstep(.31+haze,1.04+1.82*haze,-p.z);
+                if(_BreezeStage<.5)o.tint.a*=smoothstep(.31+haze,1.04+1.82*haze,-p.z);
                 // A large stamp crossing the camera should never fill the view.
                 if(kind<15.5 && haze<.5 && abs(kind-2.)>.2)
-                    o.tint.a*=smoothstep(1.1,4.36,-p.z/max(.0001,v.texcoord1.x));
+                    o.tint.a*=smoothstep(1.1,4.36,-p.z/max(.0001,v.texcoord1.x*scale));
                 return o;
             }
             float hash(float2 p){
@@ -74,7 +79,15 @@ Shader "Kongling/Wisp" {
                 float3 c=base;
                 float amount=0.,bloom=0.;
                 UNITY_BRANCH
-                if(kind>18.5){
+                if(kind>20.5){
+                    float u=p.x+.23*sin(27.*p.y+clock*3.4)+.18*cos(61.*p.y-clock*2.);
+                    float ripple=.5+.5*sin(37.*p.y+cos(85.*p.y)+4.*clock+2.*p.x);
+                    float fade=saturate(1.-r2);
+                    bloom=fade*fade*exp2(-5.1*u*u)*smoothstep(.14,.88,ripple);
+                }else if(kind>19.5){
+                    float fade=saturate(1.-r2);
+                    amount=fade*fade;
+                }else if(kind>18.5){
                     float glancing=pow(saturate(1.-abs(i.aux.x)),3.);
                     float2 tess=p*float2(16.,7.);
                     float beam=abs(sin(3.141593*tess.y));

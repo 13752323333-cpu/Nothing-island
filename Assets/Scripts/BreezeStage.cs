@@ -8,7 +8,7 @@ internal sealed partial class BreezeStage : System.IDisposable {
     readonly GameObject root=new GameObject("七岛 · 风的戏匣");
     readonly Material mat=new Material(Resources.Load<Shader>("BreezeStage"));
     readonly MaterialPropertyBlock block=new MaterialPropertyBlock();
-    readonly Part[] pieces=new Part[12],beams=new Part[12],lights=new Part[24];
+    readonly Part[] pieces=new Part[12],beams=new Part[12],lights=new Part[5];
     readonly System.Collections.Generic.List<Mesh> meshes=new System.Collections.Generic.List<Mesh>();
     Part focus,token,outline;
     Vector3 lookout;
@@ -89,8 +89,6 @@ internal sealed partial class BreezeStage : System.IDisposable {
                 outline=Make("船桨",Paddle);
                 wake=Make("船头涟漪",Ripple);
                 Group(lights,3,"纸灯",Lantern);
-                lights[3]=Make("火星",m=>Glow(m,Gold));
-                for(int i=4;i<20;i++)lights[i]=Copy(lights[3]);
                 focus=Make("火种",m=>Glow(m,Pink));
                 target=Make("落点",Halo);
                 break;
@@ -101,7 +99,6 @@ internal sealed partial class BreezeStage : System.IDisposable {
                 wake=Make("涟漪",Ripple);
                 for(int i=0;i<BreezeTrial.Petals;i++)pieces[i]=i<2?Make("落英",m=>Flower(m,false)):
                     game.Ink(i)?Make("墨团",m=>Flower(m,true)):Copy(pieces[0]);
-                focus=Make("阵风",Halo);
                 Group(lights,5,"花瓣",m=>Flower(m,false));
                 break;
             case 4:
@@ -180,7 +177,7 @@ internal sealed partial class BreezeStage : System.IDisposable {
                 item.tr.localScale=Vector3.one*(active?1+.038f*Sin(3.23f*t):.78f);
                 Light(item,active?1.17f+.28f*Sin(t*4):.44f);
             }
-            Illuminate(t);
+            Illuminate(eye,t);
             return;
         }
         if(!WaterSet){
@@ -221,7 +218,7 @@ internal sealed partial class BreezeStage : System.IDisposable {
                     float swing=ring*Sin(25*t)*7+1.32f*Sin(t*1.67f+j);
                     clapper.Put(point,swing);
                     clapper.tr.localPosition+=Y*1.69f-clapper.tr.localRotation*(Y*1.69f);
-                    Light(pieces[j],.86f+ring*1.1f);
+                    Light(pieces[j],.86f+ring*.475f);
                     if(game.Lit==j)focus.Put((Vector2)clapper.tr.localPosition,62*t,2.31f-.47f*ring,.313f);
                 }
                 focus.Visible(game.Lit>=0 && game.Pulse>0);
@@ -256,7 +253,7 @@ internal sealed partial class BreezeStage : System.IDisposable {
                 }
                 break;
         }
-        Illuminate(t);
+        Illuminate(eye,t);
     }
     public void Dispose(){
         if(root)root.SetActive(false);

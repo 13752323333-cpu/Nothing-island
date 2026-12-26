@@ -198,9 +198,13 @@ internal sealed partial class WindMotes : System.IDisposable {
     }
     public void Draw(Meadow world,ShoreKin kin,RainStory story,Vector3 p,Transform camera,float t,float dt,
         float fog,bool guide,Vector3 destination,bool surface,bool speaking,Vector3 flare,int isle,float age,bool wide,
-        ShoreVisit scene=null,InkDuel fight=null,RainRitual ritual=null,bool resting=false,float replyAge=10,Spirit player=null,WalkRoute route=null){
+        ShoreVisit scene=null,InkDuel fight=null,RainRitual ritual=null,bool resting=false,float replyAge=10,Spirit player=null,WalkRoute route=null,
+        DeepSea water=null){
         lens=camera;
         brush.Begin(camera.position,t);
+        bool submerged=water!=null && water.Active;
+        bool reading=submerged && water.ReadingPage;
+        if(submerged)Currents(water,t);
         if(fight==null || !fight.Active)lastDuel=null;
         if(fight!=null && fight.Active)Clash(fight,p+Y);
         else if(scene!=null && scene.Active && scene.Site>=0 && kin.Island>=0)TraceScene(world,kin,scene,p,t,player);
@@ -213,8 +217,8 @@ internal sealed partial class WindMotes : System.IDisposable {
         else if(home)DoorLight(flare,p,ritual.LightAge,story.FirstLight);
         else if(age>=0 && isle>=0)Burst(flare,isle,age,wide);
         Shader.SetGlobalVector(Track,Vector4.zero);
-        if(guide)Thread(p+Y*1.08f,destination,t,world,surface,route);
-        if(!above && (!story.Healed || speaking || age>=0 || home || finale || resting || kin.Island>=0)){
+        if(guide && !reading)Thread(p+Y*1.08f,destination,t,world,surface,route);
+        if(!above && !reading && (!story.Healed || speaking || age>=0 || home || finale || resting || kin.Island>=0)){
             var at=p+Y*1.57f+camera.right*1.38f+camera.forward*.32f;
             var hand=p+Y*1.14f+camera.right*.42f+camera.forward*.32f;
             bool still=key && !ritual.KeyAnswered;
@@ -265,7 +269,7 @@ internal sealed partial class WindMotes : System.IDisposable {
         brush.Flush();
     }
     internal void Show(bool value){
-        if(!value)traceTime=-1;
+        if(!value){traceTime=-1;Shader.SetGlobalVector(Track,Vector4.zero);}
         brush.Show(value);
     }
     public void Dispose(){
