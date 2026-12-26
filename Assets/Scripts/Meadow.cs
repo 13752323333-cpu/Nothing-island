@@ -394,6 +394,8 @@ public sealed class Spirit {
     readonly Transform body,head,gaze,lids,smile,shadow,petals,folded;
     readonly Vector3 eyeHome;
     readonly SkinnedMeshRenderer openSkirt,tuckedSkirt;
+    readonly SpiritGestures gestures=new SpiritGestures();
+    public void Cue(SpiritGestures.Gesture action)=>gestures.Cue(action);
     float lastPose=-100,lastHeading,sitPhase,handPhase,bank;
     float gait,walkPhase,wingPhase,launchAge,impactAge,launchY,flightPhase;
     bool airborne;
@@ -551,6 +553,8 @@ public sealed class Spirit {
         float wind=Mathf.Sin(t*1.81f+p.x*.23f+p.z*.17f);
         float walk=Mathf.SmoothStep(0,1,walkPhase)*(1-lift)*(1-swim)*(1-sit)*(1-tuck);
         float spacing=Mathf.Clamp(speed*.218f,.586f,1.33f);
+        float vertical=cut||dt<.0001f?0:travel.y/dt;
+        var acting=gestures.Step(dt,cut,speed,vertical,bank,walk,lift,swim,sit,reach,tuck,t);
         travel.y=0;
         if(!cut && !air && speed>.075f)gait=Mathf.Repeat(gait+travel.magnitude/spacing,2);
         float phase=Mathf.PI*(gait+.5f*(1-.586f/spacing));
@@ -583,6 +587,7 @@ public sealed class Spirit {
         float pause=Mathf.Repeat(t,8.6f);
         float listen=(1-glide)*(1-swim)*(Ease(.52f,1.37f,pause)-Ease(2.26f,3.18f,pause)
             +.86f*(Ease(4.2f,5.32f,pause)-Ease(6.35f,7.28f,pause)));
+        listen*=1-acting.attention;
         float turn=12*listen*Mathf.Sin(.82f*t)+bank*13-.57f*twist;
         float lean=7.8f*listen*Mathf.Sin(1.34f*t)-roll*.52f;
         float nod=1.48f*Mathf.Sin(t*2.64f-.48f)+.77f*Mathf.Sin(t*.97f);
@@ -590,20 +595,21 @@ public sealed class Spirit {
         turn=Mathf.Lerp(Mathf.Lerp(turn,-8,reach),-5+3*breath,sit);
         lean=Mathf.Lerp(Mathf.Lerp(lean,-4,reach),5+1.76f*breath,sit);
         look=Mathf.Lerp(Mathf.Lerp(look,9-tilt+nod,reach),-3+nod,sit);
-        head.localRotation=Flex(look)*Quaternion.Euler(0,turn,lean);
+        head.localRotation=Flex(look+acting.pitch)*Quaternion.Euler(0,turn+acting.yaw,lean+acting.lean);
         if(gaze){
             float cycle=Mathf.Repeat(t,9.28f);
             float nearest=Mathf.Min(Mathf.Abs(cycle-2.53f),Mathf.Abs(cycle-6.89f));
             float blink=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.128f,.021f,nearest));
             float quiet=sit*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.36f,.78f,Mathf.Sin(t*1.14f)));
-            float close=Mathf.Max(quiet,blink);
+            float close=Mathf.Max(acting.close,Mathf.Max(quiet,blink));
             if(lids){lids.gameObject.SetActive(close>=.8f);gaze.gameObject.SetActive(close<.8f);}
             gaze.localScale=new Vector3(1,1-.96f*close,1);
             float glance=Ease(.36f,.52f,pause)-Ease(1.45f,1.74f,pause)
                 -Ease(4.06f,4.25f,pause)+Ease(5.62f,5.9f,pause);
+            glance=Mathf.Lerp(glance,0,acting.attention)+acting.focus;
             gaze.localPosition=eyeHome+new Vector3(.39f*bank+.46f*glance,
                 .23f*Mathf.Abs(glance)-close*.98f,.55f*close+.09f*Mathf.Abs(glance))*U;
-            if(smile)smile.localScale=new Vector3(1+.18f*reach+.046f*breath,1+.55f*reach+.12f*breath-.18f*sit,1);
+            if(smile)smile.localScale=new Vector3(1+.18f*reach+.046f*breath+.1f*acting.smile,1+.55f*reach+.12f*breath-.18f*sit+.42f*acting.smile,1);
         }
         // Fold progressively over rising knees, then simulate the gathered
         // mesh in its own resting pose. The hidden layer never draws.
@@ -654,11 +660,19 @@ public sealed class Spirit {
             a.foot.localRotation=Flex(ankle);
             if(walk>.001f)Plant(a,s,Mathf.Repeat(gait+i,2),spacing,walk,floor);
             else a.pinned=false;
+            var gesture=i==0?acting.left:acting.right;
+            shoulder+=gesture.lift;elbow+=gesture.fold;spread+=gesture.spread;
+            palm+=gesture.palm;wrist+=gesture.roll;
             if(seamless)spread-=5.5f;
-            a.arm.localRotation=Quaternion.AngleAxis(s*spread,Vector3.forward)*Flex(shoulder);
-            a.forearm.localRotation=Quaternion.AngleAxis(-s*21*sit,Vector3.up)*Flex(elbow);
-            a.palm.localRotation=Flex(palm)*Quaternion.AngleAxis(s*wrist,Vector3.forward);
-            float open=Mathf.Lerp(flap+s*(bank*8+1.6f*wind),21+1.7f*breath,sit);
+            // Bound angular speed during interruptions, including a fast stride
+            // starting halfway through a stretch. A teleport takes the new pose.
+            void Articulate(Transform joint,Quaternion target,float limit){
+                joint.localRotation=cut?target:Quaternion.RotateTowards(joint.localRotation,target,limit*dt);
+            }
+            Articulate(a.arm,Quaternion.AngleAxis(s*spread,Vector3.forward)*Flex(shoulder),475);
+            Articulate(a.forearm,Quaternion.AngleAxis(-s*21*sit,Vector3.up)*Flex(elbow),530);
+            Articulate(a.palm,Flex(palm)*Quaternion.AngleAxis(s*wrist,Vector3.forward),600);
+            float open=Mathf.Lerp(flap+acting.wing+s*(bank*8+1.6f*wind),21+1.7f*breath,sit);
             a.wing.localRotation=Flex(Mathf.Lerp(rake,-3,sit))*Quaternion.AngleAxis(-s*open,Vector3.up);
             if(lift<1){
                 Vector3 heel=a.foot.TransformPoint(new Vector3(0,-12,-6)*U);
