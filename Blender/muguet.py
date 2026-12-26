@@ -221,14 +221,23 @@ for j,k in enumerate(rings[6]):head.seams.append((k,rings[6][j-1]))
 for j in range(14):head.fs.append(tuple(rings[-1][a] for a in [j,j+1,-j-2,-j-1]))
 orb(0,'Tongue',(0,565.45,324.1),(11.4,3.1,4.9),'e8676d',16,6,(.43,0,.25))
 orb(0,'Upper incisors',(0,561,311.98),(13.67,2.85,2.7),'fff3e6',16,6,(.39,0,.24))
+def flowing(controls,t):
+    # A uniform cubic spline rounds sharp turns while clamping the root and tip.
+    f=max(0,min(1,t))*(len(controls)-1)
+    j=int(f);u=f-j
+    a,b,c,d=[np.asarray(controls[min(len(controls)-1,max(0,j+i))],float) for i in (-1,0,1,2)]
+    if j==0:a=2*b-c
+    if j>=len(controls)-2:d=2*c-b
+    return ((1-u)**3*a+(3*u**3-6*u*u+4)*b+(-3*u**3+3*u*u+3*u+1)*c+u**3*d)/6
 def stroke(k,name,controls,c,n=6,l=12,finish=None,axis=(0,1,0),editable=False,hair=False):
     part=Part(k,name);part.steps=n;rings=[];iscurve=editable
     if iscurve:guide(controls,name)
+    sample=flowing if name in ("Long wave","Nape curl","Under hair") else interp
     old=None
     for i in range(l+1):
         t=i/l
-        x,y,z,r,d=interp(controls,t)
-        tangent=V((interp(controls,t+.002)-interp(controls,t-.002))[:3]).normalized()
+        x,y,z,r,d=sample(controls,t)
+        tangent=V((sample(controls,t+.002)-sample(controls,t-.002))[:3]).normalized()
         u=V(axis).cross(tangent).normalized()
         if old and u.dot(old)<0:u=-u
         old=u;v=tangent.cross(u).normalized()
@@ -361,7 +370,7 @@ def dome(phi,t):
     front=max(0,cos(phi))
     # Bring the lining under the fringe and carry the hairline to the temples.
     y=635-25*b*b-86*a*cos(phi)*r-3.5*G(down-55,25)
-    y-=front**2*(7.85*G(t-.79,.59)+1.46*G(t-.43,.26))
+    y-=front**2*(10.4*G(t-.79,.55)+2.5*G(t-.43,.26))
     z=237-84*b+down-2*front**2*G(t-.5,.49)
     return V((78.8*r*a*sin(phi),y,z))
 def skin_normal(phi,t):
@@ -375,7 +384,7 @@ for i in range(14):
         a=tau*j/32+pi
         stop=1.53+1.18*(1-cos(a))*.5
         t=.005+stop*i/13
-        p=dome(a,t)-(2.3-6.23*G(t,.30))*skin_normal(a,t)
+        p=dome(a,t)-(1.7-5.25*G(t,.32))*skin_normal(a,t)
         ring.append(cap.pt(p,lin('c5bdbb')*(.88+.066*cos(13*a))))
     capgrid.append(ring)
 cap.strip(capgrid,True,True)
@@ -384,7 +393,7 @@ def sweep(s,j,start,end,extent,width,rise,slip):
     steps=18
     for i in range(steps+1):
         t=i/steps
-        h=(.06+.028*j)*(1-t)+t*extent
+        h=(.041+.013*j)*(1-t)+t*extent
         tt=t*t*(3-2*t)
         mid=radians(start+(end-start)*tt+slip*sin(pi*t)+s*1.8*sin(j*6+t*5))
         phi=s*mid
@@ -411,17 +420,22 @@ for s in [-1,1]:
         (29,79,1.86,17,3,-6),(43,96,1.94,21,6.4,-8),
         (64,105,2.44,16,1.82,-6),(86,131,2.68,24,5.61,-9),
         (115,145,2.87,20,2.25,-19),(140,156,2.96,23,6.2,-8),
-        (168,179,2.9,21,3.4,-4)]):sweep(s,j,*params)
+        (166,182+4*s,2.92+.17*s,22,5.3+2.5*s,-4)]):sweep(s,j,*params)
     for j in range(5):
         t=j/4;wave=sin(j*4.7+s*1.41)
-        x=16+42*t
-        lock([(x*.86,704-31*t,224+20*t,6,4),
-              (x,716-43*t,274,18+3*wave,11),
-              (x+7,708-44*t,310+8*wave,18-4*wave,13),
-              (32+62*t+11*wave,724-47*t,362+14*wave,21+6*wave,18),
-              (47+65*t+6*wave,730-49*t,412+12*wave,19-6*wave,14),
-              (22+76*t+10*wave,717-36*t,461+7*wave,14+4*wave,11),
-              (13+67*t,684-68*t,492+11*wave,.06,.05)],s,8,14,'Long wave',(.48*s,1,0))
+        # Keep the layers continuous across the nape, then fan out over the cape.
+        x=8+48*t+2*s
+        def rear(x,z,width,depth):
+            y=723+8*wave-44*t+9*t*t+(.105+.062*t)*(z-339)-.00057*(z-430)**2
+            return (x,y,z,width,depth)
+        lock([(x*.84,698-36*t,227+20*t,7,4),
+              (x,701-37*t,273,16+3*wave,10),
+              (x+4,706-40*t,315+5*wave,18-3*wave,13),
+              rear(8+73*t+6*wave,361+13*wave,19+5*wave,16),
+              rear(14+88*t+8*wave,410+13*wave,19-5*wave,14),
+              rear(6+91*t+9*wave,447+10*wave,13+3*wave,9),
+              rear(4+75*t-9*wave,480+15*wave,6,5),
+              rear(12+55*t-12*wave,497+14*wave,.06,.05)],s,8,14,'Long wave',(.74*s*t,1,0))
     lock([(52,609,237,4,4),(62,599,274,6,5),(62,600,309,5,4),(66,592,344,4,4),(68,579,375,2,2),(58,573,402,.02,.02)],s,6,16,'Ear wisp')
     lock([(28,562,173,12,11),(50,565,209,15,12),(65,584,252,10,9),(62,583,293,8,7),(54,585,318,6,4),(40,585,338,.06,.07)],s,8,18,'Temple',(.49*s,-1,0))
     lock([(55,565,213,4,4),(59,568,253,7,6),(58,573,285,5,4),(48,574,302,.1,.1)],s,6,12,'Cheek')
@@ -432,13 +446,13 @@ for s in [-1,1]:
     lock([(5,590,155,4,5),(27,565,175,13,11),(39,553,192,17,15),(51,549,217,15,12),(67,563,239,9,6),(78,588,250,.06,.08)],s,8,17,'Parted fringe',(.73*s,-1,0))
     lock([(2,585,155,3,4),(18,545,178,13,10),(32,542,214,13,8),(42,548,244,8,6),(54,562,259,.04,.04)],s,8,16,'Soft fringe')
 lock([(-3,583,155,5,4),(-15,543,182,13,8),(-20,543,213,13,7),(-28,546,235,8,6),(-41,553,252,.04,.04)])
-lock([(-2,591,155,5,4),(-6,558,166,10,8),(-9,540,186,15,10),(-9,540,217,16,9),(-3,541,245,13,8),(12,548,266,.08,.04)],l=19)
-lock([(0,589,155,4,4),(7,554,170,9,8),(13,541,187,11,9),(16,536,211,12,8),(21,541,232,8,7),(35,551,246,.09,.09)])
+lock([(-2,591,155,5,4),(-6,558,166,10,8),(-9,543,186,15,10),(-9,540,217,16,9),(-3,541,245,13,8),(12,548,266,.08,.04)],l=19)
+lock([(0,589,155,4,4),(7,554,170,9,8),(13,543,187,11,9),(16,536,211,12,8),(21,541,232,8,7),(35,551,246,.09,.09)])
 lock([(-1,585,155,1,1),(-8,542,184,1,1),(-11,536,198,1,.8),(-6,537,232,.85,.6),(10,546,260,.1,.06)],n=5,l=16)
 lock([(-1,608,158,4,3),(-8,586,143,3,2),(-2,588,132,2.2,2),(10,595,130,1.8,1.4),(20,605,136,.07,.1)],n=6,l=23,label='Ahoge')
 lock([(-21,599,167,1,1),(-51,583,182,2.4,2),(-81,600,188,1.58,1.3),(-91,617,178,.09,.09)],n=6)
-lock([(-58,627,282,4,4),(-60,594,330,7,5),(-53,571,366,6,5),(-48,562,394,5,4),(-51,566,407,3,2),(-61,571,418,.04,.02)],l=22,n=8)
-lock([(-49,626,295,3,3),(-58,587,355,2.7,2),(-51,568,388,2.1,2),(-47,563,402,.05,.06)],n=6)
+lock([(-58,627,282,4,4),(-60,594,330,7,5),(-53,571,366,6,5),(-48,561,394,5,4),(-51,560,407,3,2),(-61,564,418,.04,.02)],l=22,n=8)
+lock([(-49,626,295,3,3),(-58,584,355,2.7,2),(-51,563,388,2.1,2),(-47,559,402,.05,.06)],n=6)
 for j in range(3):
     controls=[]
     for i in range(31):
@@ -447,21 +461,35 @@ for j in range(3):
         y=644-101*t+4.5*sin(2*a)*(1.3-.45*t)
         controls.append((x,y,292+127*t,8.2-3*t,7-2*t))
     lock(controls,n=7,l=39,label='Three strand plait')
-lock([(58,543,416,4,3),(61,538,429,9,7),(58,541,448,10,7),(67,545,464,5,4),(77,552,470,.01,.1)])
-lock([(59,545,419,4,3),(53,538,437,5,3),(56,536,454,4,3),(64,545,467,.01,.01)],n=6,l=13)
+lock([(58,543,416,4,3),(61,533,429,9,7),(58,532,448,10,7),(67,535,464,5,4),(77,543,470,.01,.1)])
+lock([(59,545,419,4,3),(53,535,437,5,3),(56,531,454,4,3),(64,539,467,.01,.01)],n=6,l=13)
 
 for s in (1,-1):
     lock([(3,598,156,5,5),(36,570,175,17,14),(60,568,209,17,13),(74,580,233,12,10),(81,623,258,.2,.1)],s,9,16,'Over ear',(s,-.72,0))
     lock([(3,607,156,4,3),(48,589,175,10,8),(68,588,212,9,6),(75,604,239,7,6),(79,632,260,5,3),(70,671,263,.01,.02)],s,7,16,'Feathering',(s,-.4,0))
-    lock([(55,669,254,5,4),(62,659,301,14,12),(71,652,338,12,10),(99,659,373,15,12),(116,667,412,8,6),(111,682,437,.08,.1)],s,8,17,'Nape curl',(.94*s,.55,0))
-    lock([(55,665,269,3,3),(62,658,320,8,7),(78,653,352,8,7),(93,648,380,6,5),(97,654,403,.06,.06)],s,7,13,'Nape curl',(s,.3,0))
+    lock([(55,669,254,5,4),(62,659,301,14,12),(71,658,338,12,10),(99,665,373,15,12),(116,684,412,8,6),(114,692,437,.08,.1)],s,8,17,'Nape curl',(.94*s,.55,0))
+    lock([(55,665,269,3,3),(62,658,320,8,7),(78,668,352,8,7),(93,669,380,6,5),(97,684,403,.06,.06)],s,7,13,'Nape curl',(s,.3,0))
     for j in range(2):
         lock([(s*(j+2),600,157,1,1),(s*(24+8*j),552+8*j,180,1,1),(s*(38+9*j),547+11*j,215,1.25,1),(s*(44+10*j),557+9*j,247,.05,.08)],1,5,11,'Filament')
 
 for s in [-1,1]:
     lock([(48,586,213,6,3),(69,601,250,11,7),(68,602,273,9,6),(66,602,300,8,5),(54,596,322,.04,.04)],s,7,17,'Side locks',(s,-.04,0))
-    lock([(18,679,260,9,7),(24,673,315,28,22),(26,676,364,30,21),(39,694,406,26,20),(59,695,485,.1,.2)],s,6,14,'Under hair',(.4*s,1,0))
+    lock([(11,694,260,9,7),(12,693,315,21,15),(14,709,364,28,18),(15,716,406,28,18),(12,728,460,23,16),(20,725,501,.1,.2)],s,6,14,'Under hair',(.4*s,1,0))
 
+# Ease each rear ribbon away from the raised embroidery and hem. Keep the
+# underside on the outside of the cape even where the wide section curls in.
+for part in B[2]:
+    if part.name not in ('Long wave','Under hair','Nape curl'):continue
+    for point in part.v:
+        x=abs(point.x)/unit;z=473-point.z/unit
+        u=min(1,max(0,(z-360)/104))
+        radius=87+57*u
+        y=637+(64+31*u)*sqrt(max(.08,1-(x/radius)**2))
+        d=(y-632)*unit-point.y
+        blend=min(1,max(0,(z-330)/46))
+        # Soft minimum distance retains the folds on the inside of each crescent.
+        bias=(6+1.75*(1+sin(x*.084+z*.022)))*unit
+        point.y+=(d+sqrt(d*d+bias*bias))*.5*blend*blend*(3-2*blend)
 # Shoulder mantle. The two front edges flare apart beneath the clasp.
 def drape(t,u):
     a=t*(pi-.29*u)+.29*u;f=cos(a)
@@ -931,6 +959,16 @@ def export():
 def portrait():
     for i,nm in enumerate(['Front','ThreeQuarter','Profile']):
         render(i,nm,1800 if final else 800,32 if final else 8)
+    # Keep the saved orthographic right camera intact when generating extra views.
+    cam=cameras[2]
+    prev=cam.matrix_world.copy();scale=cam.data.ortho_scale
+    for deg,tag in [(142,'RearThreeQuarter'),(180,'Back')]:
+        theta=radians(deg)
+        cam.location=V((sin(theta)*2.1,-cos(theta)*2.1,(473-316)*unit))
+        cam.rotation_euler=(V((0.,0.,(473-316)*unit))-cam.location).to_track_quat('-Z','Y').to_euler()
+        cam.data.ortho_scale=397*unit
+        render(2,tag,1400 if final else 800,20 if final else 8)
+    cam.matrix_world=prev;cam.data.ortho_scale=scale
     for o in low:
         if o.data.shape_keys:
             for kb in list(o.data.shape_keys.key_blocks)[1:]:kb.value=1
@@ -959,4 +997,12 @@ game,studio,paths,clay=sorted(scene.collection.children,key=lambda c:c.name)[:4]
 low=sorted(game.objects,key=lambda o:o.name)
 high=sorted(clay.objects,key=lambda o:o.name)
 cameras=[bpy.data.objects[n] for n in ('Front','Oblique','Profile')]
+if '--optix' in args:
+    cycles=bpy.context.preferences.addons['cycles'].preferences
+    devices=[dev for dev in cycles.get_devices_for_type('OPTIX') if dev.type=='OPTIX']
+    if devices:
+        cycles.compute_device_type='OPTIX'
+        for dev in cycles.devices:dev.use=dev.type=='OPTIX'
+        scene.cycles.device='GPU'
+        print('Rendering on',devices[0].name,flush=True)
 portrait()
