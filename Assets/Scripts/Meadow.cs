@@ -103,6 +103,7 @@ public sealed class Meadow {
     readonly WaterGarden[] gardens;
 #if UNITY_EDITOR
     public void CheckApproaches(SpiritMotor motor){
+        BranchFlight.CheckRoutes(pools);
         // Keep the minimap clear of its title and legend, and verify the
         // inverse used by ground contact all the way to the cliff seam.
         for(int i=0;i<=HiddenCove.Index;i++){

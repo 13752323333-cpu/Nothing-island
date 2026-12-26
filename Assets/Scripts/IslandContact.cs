@@ -129,15 +129,18 @@ public sealed class SpiritMotor {
     public Vector3 Move(Vector3 velocity,float dt,bool rise,bool sink,ref bool grounded,ref float up,float ceiling=CloudFlight.Ceiling){
         if(dt<=0)return body.transform.position;
         if(rise&&grounded){grounded=false;up=6;}
+        bool skimming=!grounded && !sink && branches!=null && Vector3.Dot(pilot,velocity)>1;
         float deflect=0;
         if(branches!=null){
-            if(grounded || body.transform.position.y>=FlightRules.CoastLimit || pools.At(body.transform.position)!=null && body.transform.position.y<=pools.At(body.transform.position).level+.12f)
+            var origin=body.transform.position;
+            var water=pools.At(origin);
+            if(grounded || origin.y>=FlightRules.CoastLimit || (water!=null && origin.y<=water.level+.12f))
                 branches.Reset();
             else{
                 float vertical=rise?Mathf.Max(up,4):sink?Mathf.Min(up,-4):up;
-                vertical=Mathf.Min(vertical,Mathf.Max(0,ceiling-body.transform.position.y)*4);
+                vertical=Mathf.Min(vertical,Mathf.Max(0,ceiling-origin.y)*4);
                 var intent=pilot+Vector3.up*(rise?1:sink?-1:0);
-                var stepVelocity=branches.Guide(body.transform.position,velocity+Vector3.up*vertical,intent,dt,ceiling);
+                var stepVelocity=branches.Guide(origin,velocity+Vector3.up*vertical,intent,dt,ceiling);
                 deflect=stepVelocity.y-vertical;
                 velocity=new Vector3(stepVelocity.x,0,stepVelocity.z);
             }
@@ -168,7 +171,11 @@ public sealed class SpiritMotor {
                     up=Mathf.Min(up,Mathf.Max(-6,room*4));
                 if(room<=.001f && up>0)up=0;
             }
-            float dy=grounded?-.055f-velocity.magnitude*step*.72f:Mathf.Min((up+deflect)*step,Mathf.Max(0,ceiling-feet.y));
+            // Guidance can brake a rise or dive, but must not reverse the key.
+            float vertical=up+deflect;
+            if(deflect<0 && rise && up>=0)vertical=Mathf.Max(0,vertical);
+            if(deflect>0 && sink && up<=0)vertical=Mathf.Min(0,vertical);
+            float dy=grounded?-.055f-velocity.magnitude*step*.72f:Mathf.Min(vertical*step,Mathf.Max(0,ceiling-feet.y));
             var horizontal=velocity*step;
             if(wet && !sink && horizontal.sqrMagnitude>1e-8f){
                 // A rounded underside must not push a surface swimmer down
@@ -182,7 +189,14 @@ public sealed class SpiritMotor {
             var flags=body.Move(horizontal+Vector3.up*dy);
             if((flags&CollisionFlags.Above)!=0 && up>0)up=0;
             grounded=!rise && (flags&CollisionFlags.Below)!=0;
-            if(grounded)up=0;
+            if(grounded){
+                up=0;
+                // A glancing blow on a limb while flying forward isn't a landing.
+                // Releasing movement or holding Shift still allows perching.
+                if(skimming && !wet && branches.OnLimb(body.transform.position)){
+                    grounded=false;up=1.5f;
+                }else skimming=false;
+            }
             if(wet && feet.y<lake.level-.08f)grounded=false;
         }
         return body.transform.position;

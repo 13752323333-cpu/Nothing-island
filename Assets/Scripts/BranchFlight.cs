@@ -74,16 +74,27 @@ internal sealed class BranchFlight {
     }
 
     const int Mask=1<<IslandContact.Layer;
+    // Stay just inside the controller skin. A cast starting inside a surface
+    // would miss it on the frame the player tries to fly away from a fork.
     static bool Probe(Vector3 feet,Vector3 dir,float distance,out RaycastHit hit)=>
-        Physics.CapsuleCast(feet+Vector3.up*.51f,feet+Vector3.up*1.43f,.506f,
+        Physics.CapsuleCast(feet+Vector3.up*.51f,feet+Vector3.up*1.43f,.476f,
             dir,out hit,distance,Mask,QueryTriggerInteraction.Ignore);
     static float Room(Vector3 feet,Vector3 dir)=>Probe(feet,dir,1.6f,out var hit)?hit.distance:1.6f;
-    Vector3 previous,command,escape;
-    float stuck,hold,lastSpeed;
+    Vector3 previous,command,escape,anchor;
+    float stuck,hold;
+    Vector3 carry;
     internal float Brush {get;private set;}
+    readonly Collider[] support=new Collider[6];
+    internal bool OnLimb(Vector3 feet){
+        // Test the lower hemisphere, including side contacts on sloping bark.
+        int count=Physics.OverlapSphereNonAlloc(feet+Vector3.up*.51f,.56f,support,Mask,QueryTriggerInteraction.Ignore);
+        for(int i=0;i<count;i++)if(trees.Contains(support[i]))return true;
+        return false;
+    }
+
     internal void Reset(){
-        stuck=hold=lastSpeed=Brush=0;
-        command=escape=Vector3.zero;
+        stuck=hold=Brush=0;
+        command=escape=carry=Vector3.zero;
     }
 
     // Adjust the requested step only. Never write to the input velocity, warp
@@ -95,10 +106,14 @@ internal sealed class BranchFlight {
         var delta=feet-previous;
         if(Vector3.Dot(command,input.normalized)<.8f || delta.sqrMagnitude>16)Reset();
         previous=feet;command=input.normalized;
-        float look=Clamp(speed*.22f,1.5f,4);
+        float look=Clamp(speed*.31f,1.5f,4);
         bool blocked=Probe(feet,dir,look,out var hit) && trees.Contains(hit.collider);
-        stuck=blocked && lastSpeed>0 && delta.magnitude<lastSpeed*dt*.18f?stuck+dt:0;
-        lastSpeed=speed;
+        // Net progress matters: tiny left/right oscillations inside a fork
+        // can add up to plenty of travel without actually leaving the fork.
+        if(!blocked || stuck==0 || Vector3.Dot(feet-anchor,command)>.36f){
+            anchor=feet;stuck=0;
+        }
+        if(blocked)stuck+=dt;
         var center=feet+Vector3.up*1.04f;
         var ahead=center+dir*Min(look,2);
         var offset=Vector3.zero;
@@ -120,14 +135,34 @@ internal sealed class BranchFlight {
         Brush=MoveTowards(Brush,touch,dt*(touch>Brush?10:3));
         if(blocked){
             var tangent=Vector3.ProjectOnPlane(dir,hit.normal);
+            if(Abs(dir.y)<.45f && Abs(tangent.y)>.8f*tangent.magnitude)
+                tangent.y=0;
             bool trapped=stuck>=.25f;
             if(hold<=0 || trapped){
                 var side=Vector3.Cross(Vector3.up,dir).normalized;
                 if(side.sqrMagnitude<.1f)side=Vector3.right;
-                if(tangent.sqrMagnitude>.08f && !trapped)escape=tangent.normalized;
+                var axis=feet-hit.collider.transform.position;
+                axis.y=0;
+                if(!trapped && Abs(dir.y)<.5f && axis.sqrMagnitude<25){
+                    // Aim beyond the outer elbow. Adjacent facets of the same
+                    // fork may point in opposite directions; keep one flank.
+                    float lateral=Vector3.Dot(axis,side);
+                    if(Abs(lateral)<.16f)lateral=Vector3.Dot(hit.normal,side);
+                    escape=lateral<0?-side:side;
+                }
+                else if(tangent.sqrMagnitude>.08f && !trapped)escape=tangent.normalized;
                 else{
                     float left=Room(feet,-side),right=Room(feet,side);
-                    escape=right>=left?side:-side;
+                    float bias=Vector3.Dot(feet-hit.collider.bounds.center,side);
+                    escape=right>left || (right==left && bias>=0)?side:-side;
+                    if(Abs(dir.y)>.9f){
+                        // Vertical take-off under a beam: prefer its narrow axis.
+                        Vector3 cross=Vector3.Cross(Vector3.up,side);
+                        float a=Room(feet,cross),b=Room(feet,-cross);
+                        var size=hit.collider.bounds.size;
+                        if(Max(a,b)>Max(left,right) || (Max(a,b)==Max(left,right) && size.z<size.x))
+                            escape=a>=b?cross:-cross;
+                    }
                     if(trapped){
                         // Probe alternate exits only on a stall. The motor still
                         // sweeps each step against roofs, ground and the ceiling.
@@ -140,13 +175,20 @@ internal sealed class BranchFlight {
                         stuck=0;
                     }
                 }
-                hold=trapped?.24f:.15f;
+                hold=trapped?.42f:.15f;
             }
-            float blend=SmoothStep(.22f,1,1-hit.distance/look);
+            float blend=SmoothStep(.32f,1,1-hit.distance/look);
             if(Vector3.Dot(dir,escape)<-.8f)blend=1;
             offset=(escape-dir)*blend;
+            carry=offset;
+        }else{
+            // Let the last correction wash out over a few frames so the
+            // pilot clears the tip without snapping straight back into it.
+            carry=Vector3.MoveTowards(carry,Vector3.zero,dt*8);
+            if(carry.sqrMagnitude>offset.sqrMagnitude)offset=carry;
         }
         hold=Max(0,hold-dt);
+        if(offset.sqrMagnitude<.00001f)return motion;
         var result=(dir+offset).normalized*speed;
         if(input.y>0)result.y=Max(0,result.y);
         if(input.y<0)result.y=Min(0,result.y);
@@ -187,6 +229,52 @@ internal sealed class BranchFlight {
             Graphics.DrawMesh(leaf,pose,wood,0,null,0,null,UnityEngine.Rendering.ShadowCastingMode.Off,false);
         }
     }
+#if UNITY_EDITOR
+    // Run from the isolated forest smoke scene, far outside play space.
+    // Fly through the actual baked trunk and fork hulls, independent of LOD.
+    internal static void CheckRoutes(IslandPools water){
+        var root=new GameObject("Canopy check");
+        var center=new Vector3(800,6,800);
+        var motor=new SpiritMotor(root.transform,water);
+        Mesh mesh=null;
+        int passed=0;
+        try{
+            var bole=new GameObject("Test trunk"){layer=IslandContact.Layer};
+            bole.transform.SetParent(root.transform,false);
+            bole.transform.position=center;
+            var collider=bole.AddComponent<MeshCollider>();
+            for(int variant=0;variant<6;variant++)for(int isle=0;isle<6;isle++){
+                var tree=IslandWoods.Tree(isle,variant,false);
+                mesh=tree.Bake("Check boughs",true);
+                collider.sharedMesh=mesh;
+                motor.branches=new BranchFlight();
+                motor.branches.Register(collider,tree.limbs);
+                Physics.SyncTransforms();
+                float height=isle==4?12:isle==0?9:4;
+                for(int k=0;k<8;k++){
+                    var dir=Quaternion.Euler(0,k*45,0)*Vector3.forward;
+                    motor.pilot=dir;
+                    var start=motor.Reset(center+Vector3.up*height-dir*5,false);
+                    var p=start;
+                    bool landed=false;
+                    float up=0;
+                    for(int frame=0;frame<100;frame++)
+                        p=motor.Move(dir*13,1f/60,false,false,ref landed,ref up,44);
+                    if(Vector3.Dot(p-start,dir)<=9)
+                        throw new System.InvalidOperationException($"Tree snag: island {isle}, form {variant}, heading {k*45}");
+                    passed++;
+                }
+                collider.sharedMesh=null;
+                Object.DestroyImmediate(mesh);
+            }
+            Debug.Log($"Canopy check passed {passed} flight paths");
+        }finally{
+            Object.DestroyImmediate(root);
+            if(mesh)Object.DestroyImmediate(mesh);
+        }
+    }
+#endif
+
     internal void Dispose(){
         Shader.SetGlobalVector(Wake,Vector4.zero);
         if(leaf)Object.Destroy(leaf);
