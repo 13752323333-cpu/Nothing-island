@@ -2,7 +2,7 @@ Shader "Kongling/Haven" {
  SubShader {Tags {"Queue"="Geometry" "RenderType"="Opaque"}
  CGINCLUDE
  #include "UnityCG.cginc"
- #include "Contact.cginc"
+ #include "BranchWake.cginc"
  float _T;
  float4 _Call;
  float3 glide(appdata_full v){
@@ -13,6 +13,7 @@ Shader "Kongling/Haven" {
         float wave=sin(p.x*.45+p.z*.23+_T*1.6);
         p.xz+=flex*(float2(.076,.031)*wave+brush.xy*.41);
         p.y-=flex*.22*brush.z;
+        p=OpenLeaves(p,BranchRoot(v.texcoord2.xyz),flex,1.22);
     }
     return p;
  }
@@ -47,6 +48,7 @@ Shader "Kongling/Haven" {
     }
     float4 frag(io i):SV_Target{
         visible(i.p,i.pos);
+        if(abs(i.kind-2)<.3)ClearCanopy(i.p,i.pos.xy);
         float3 ray=i.p-_WorldSpaceCameraPos;
         float d=length(ray);
         ray/=max(d,.01);

@@ -214,7 +214,7 @@ public sealed class WindGarden : IDisposable {
     }
     public void Step(float clock,Vector3 p,float heading,float speed,
                      bool paired=false,Vector3 other=default,float otherFace=0,float otherSpeed=0){
-        havens.Step(p,clock);
+        havens.Step(p,clock,paired?other:null);
         if(p.y<74){
             if(root && root.activeSelf){
                 foreach(var trail in trails)trail.Clear();
