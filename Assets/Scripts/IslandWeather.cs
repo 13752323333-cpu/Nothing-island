@@ -19,8 +19,9 @@ internal static class IslandWeather {
         if(island>=0)return island;
         for(int i=0;i<map.islands.Length;i++){
             var a=map.islands[i];
-            float dx=p.x-a.x,dz=p.z-a.z,r=a.s+12;
-            if(p.y-a.y<42 && dx*dx+dz*dz<r*r)return i;
+            float dx=p.x-a.x,dz=p.z-a.z;
+            float r=(a.relief?.Coast(dx,dz)??a.s)+12;
+            if(dx*dx+dz*dz<r*r && p.y-Mathf.Max(a.y,a.Floor(p))<42)return i;
         }
         return -1;
     }
@@ -33,10 +34,32 @@ internal static class IslandWeather {
             new Vector3(.402f,.233f,.885f).normalized,Mathf.SmoothStep(0,1,Mathf.InverseLerp(40,101,p.y)));
         Color daylight=Color.Lerp(C(0xffe0ad),C(0xffb477),dusk);
         if(index<0)index=Nearby(map,p,index);
+        if(index<0 && p.y<57){
+            var q=p-HiddenCove.Center;
+            float coast=HiddenCove.Coast(Mathf.Atan2(q.z,q.x));
+            float margin=coast-Mathf.Sqrt(q.x*q.x+q.z*q.z);
+            if(margin> -12){
+                float amount=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-12,8,margin))*
+                    Mathf.SmoothStep(0,1,Mathf.InverseLerp(37,7,p.y-HiddenCove.Floor(p)));
+                Shader.SetGlobalFloat("_LocalRadius",coast);
+                Shader.SetGlobalVector("_IslandOrigin",HiddenCove.Center);
+                Shader.SetGlobalFloat("_IslandPresence",amount);
+                Shader.SetGlobalFloat("_IslandNumber",HiddenCove.Index);
+                Shader.SetGlobalColor("_IslandMist",C(0x276966));
+                Shader.SetGlobalColor("_IslandSky",C(0x153545));
+                Shader.SetGlobalColor("_IslandLight",Color.Lerp(daylight,C(0xffe4ab),amount));
+                Shader.SetGlobalVector("_IslandSun",Vector3.Slerp(horizon,new Vector3(.61f,1,-.44f).normalized,amount));
+                Shader.SetGlobalFloat("_MistDistance",Mathf.Lerp(235,51,amount));
+                return amount;
+            }
+        }
         var a=map.islands[Mathf.Max(index,0)];
         float dist=new Vector2(p.x-a.x,p.z-a.z).magnitude;
-        float strength=index<0?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(a.s+12,a.s-8,dist))*
-            Mathf.SmoothStep(0,1,Mathf.InverseLerp(38,5,p.y-a.y));
+        float radius=a.relief?.Coast(p.x-a.x,p.z-a.z)??a.s;
+        float ground=Mathf.Max(a.y,a.Floor(p));
+        float strength=index<0?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(radius+12,radius-8,dist))*
+            Mathf.SmoothStep(0,1,Mathf.InverseLerp(38,5,p.y-ground));
+        Shader.SetGlobalFloat("_LocalRadius",index<0?0:radius);
         Shader.SetGlobalVector("_IslandOrigin",a.P);
         Shader.SetGlobalFloat("_IslandPresence",strength);
         Shader.SetGlobalFloat("_IslandNumber",index);

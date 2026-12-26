@@ -67,6 +67,12 @@ internal sealed partial class Keepsakes {
                 }
                 if(field&&(world.trees.paths.LowCover(id,q)||world.pools.At(q)!=null||
                    (q-world.stories.spots[id]).sqrMagnitude<15))continue;
+                // Start the support probe above the local ridge, even where
+                // the island centre is far below the shelf.
+                if(field){
+                    q.y=world.chart.islands[id].Floor(q);
+                    if(q.y< -90)continue;
+                }
                 if(!Physics.Raycast(q+Up*(diving?-1:6),Vector3.down,out var hit,diving?92:13,Solid,QueryTriggerInteraction.Ignore))continue;
                 if(hit.normal.y<.75f || (field&&hit.collider.name!="Field"+id))continue;
                 var p=hit.point;

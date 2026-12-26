@@ -1,0 +1,35 @@
+using UnityEngine;
+
+// Draw the same outline and elevation that the traveller sees in flight.
+// Textures are built once, only if the local map is opened.
+internal sealed class ShoreMap {
+    const int N=144;
+    readonly Texture2D[] tiles=new Texture2D[HiddenCove.Index+1];
+    public void Draw(Place land,int id,Vector2 center,bool selected){
+        bool secret=id==HiddenCove.Index;
+        float span=secret?HiddenCove.Size*1.39f:land.s*1.26f;
+        if(!tiles[id]){
+            var colors=new Color32[N*N];
+            Color low=secret?new Color(.09f,.33f,.28f):Color.Lerp(new Color(.082f,.203f,.241f),IslandWeather.Tint(id),.27f);
+            for(int j=0;j<N;j++)for(int i=0;i<N;i++){
+                float x=((i+.5f)*2/N-1)*span,z=((j+.5f)*2/N-1)*span;
+                float edge=secret?HiddenCove.Coast(Mathf.Atan2(z,x)):land.relief.Coast(x,z);
+                float inset=edge-Mathf.Sqrt(x*x+z*z);
+                if(inset<0)continue;
+                float h=secret?HiddenCove.Height(x,z):land.Floor(land.P+new Vector3(x,0,z))-land.y;
+                float contour=Mathf.Floor(h/3.2f);
+                Color c=Color.Lerp(low,low*1.79f,Mathf.InverseLerp(-2,6,contour));
+                if(inset<1.53f)c=new Color(.55f,.75f,.71f,.93f);
+                colors[j*N+i]=c;
+            }
+            var tile=new Texture2D(N,N,TextureFormat.RGBA32,false){name="Island outline "+id,wrapMode=TextureWrapMode.Clamp};
+            tile.SetPixels32(colors);tile.Apply(false,true);tiles[id]=tile;
+        }
+        float r=span*.83f;
+        var rect=new Rect(center.x-r,center.y-r,r*2,r*2);
+        GUI.DrawTexture(rect,tiles[id],ScaleMode.StretchToFill,true,0,selected?new Color(1,.86f,.61f):Color.white,0,0);
+    }
+    public void Release(){
+        foreach(var tile in tiles)if(tile)Object.Destroy(tile);
+    }
+}

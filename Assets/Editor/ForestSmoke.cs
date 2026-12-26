@@ -79,6 +79,40 @@ public static class ForestSmoke {
             Debug.Log("Open runs on island "+i+" "+clear+"/"+total);
             if(clear*3<total*2)throw new InvalidOperationException("Crowded trails on island "+i);
         }
+        // Verify that both meshes meet around every deformed coastline.
+        var colliders=UnityEngine.Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None);
+        for(int i=0;i<map.islands.Length;i++){
+            var land=map.islands[i];
+            var shore=Array.Find(colliders,c=>c.name=="Rock"+i);
+            var field=Array.Find(colliders,c=>c.name=="Field"+i);
+            if(!shore||!field)throw new InvalidOperationException("Missing island shell "+i);
+            var points=shore.sharedMesh.vertices;
+            var top=field.sharedMesh.vertices;
+            var rim=new System.Collections.Generic.HashSet<Vector3>(top);
+            int seam=0;
+            foreach(var v in points)if(rim.Contains(v))seam++;
+            if(seam<128)throw new InvalidOperationException("Open coast "+i+" joined "+seam);
+            float highest=float.MinValue,lowest=float.MaxValue;
+            for(int j=0;j<96;j++){
+                var dir=Quaternion.Euler(0,j*3.75f,0)*Vector3.forward;
+                for(float r=.5f;r<1.22f;r+=.07f){
+                    var q=land.P+dir*(r*land.s);
+                    if(!field.Raycast(new Ray(q+Vector3.up*50,Vector3.down),out var hit,90))continue;
+                    highest=Mathf.Max(highest,hit.point.y);
+                    lowest=Mathf.Min(lowest,hit.point.y);
+                }
+            }
+            if(highest-lowest<7)throw new InvalidOperationException("Flat coast "+i);
+            Debug.Log("Coast "+i+" joined "+seam+" range "+(highest-lowest));
+        }
+        var cove=HiddenCove.Center;
+        var deck=cove+new Vector3(.79f,0,-.613f)*9.9f;
+        float deckHeight=IslandContact.Surface(deck,2.5f)-cove.y;
+        if(deckHeight<.52f||deckHeight>1.1f)throw new InvalidOperationException("Jetty contact "+deckHeight);
+        var fly=motor.Reset(cove+new Vector3(0,6.6f,17),false);
+        for(int i=0;i<140;i++)fly=motor.Dive(Vector3.forward*7,1/60f);
+        if(fly.z<cove.z+32)throw new InvalidOperationException("Blocked moon gate "+fly);
+        Debug.Log("Moon gate and jetty passed");
         for(int side=-1;side<=1;side++){
             var p=motor.Reset(new Vector3(-4.5f,1,-13+side*1.55f));
             bool grounded=true;
@@ -98,6 +132,7 @@ public static class ForestSmoke {
         cam.clearFlags=CameraClearFlags.Skybox;
         cam.nearClipPlane=.066f;cam.farClipPlane=770;
         var world=new Meadow();
+        using var cove=new HiddenCove(world.pools);
         var probe=new GameObject("Trail check");
         try{CheckPaths(world,new SpiritMotor(probe.transform,world.pools));}
         finally{UnityEngine.Object.DestroyImmediate(probe);}
@@ -151,6 +186,7 @@ public static class ForestSmoke {
             cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
             forest.Step(.02f,p,false,false,index==0);
             world.Step(time,cam.transform,p,0,index);
+            cove.Step(time);
             world.CheckDetail(index,p);
             CheckLighting(index);
             if(name=="path"||name=="flight"||name.StartsWith("story"))world.CheckForestLight(index);
@@ -215,6 +251,9 @@ public static class ForestSmoke {
         Roots("roots-return");
         Bridge("bridge-return");
         world.CheckFlightWeather(cam);
+        var lagoon=HiddenCove.Center;
+        Photo("willows",-1,HiddenCove.Spawn,lagoon+new Vector3(0,4.55f,-19),lagoon+new Vector3(0,5.3f,3),fov:53,hero:false);
+        Photo("inlet",-1,HiddenCove.Spawn,lagoon+new Vector3(-31,41,-89),lagoon+Vector3.up,fov:53,hero:false);
         Photo("flight",-1,new Vector3(0,26,-13),new Vector3(0,30,-20),new Vector3(0,25,-13),pose:1);
         // The gate, both sides of the flight boundary and the lower garden
         // are captured with the same settings as the ground-level frames.

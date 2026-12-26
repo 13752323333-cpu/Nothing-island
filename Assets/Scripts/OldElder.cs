@@ -140,6 +140,14 @@ internal sealed class OldElder {
             // the affected texels before cooking the roots and their colliders.
             var heights=terrain.GetPixelData<ushort>(0);
             float pitch=160f/heightSize;
+            // The grove's root shader and its cooked hulls read this same map.
+            var relief=chart.islands[0].relief;
+            if(relief!=null)for(int z=0;z<heightSize;z++)for(int x=0;x<heightSize;x++){
+                float dy=relief.Rise((x+.5f)*pitch-80,(z+.5f)*pitch-80);
+                if(dy==0)continue;
+                int at=z*heightSize+x;
+                heights[at]=Mathf.FloatToHalf(Mathf.HalfToFloat(heights[at])+dy);
+            }
             foreach(var lake in pools.all){
                 if(lake.isle!=0)continue;
                 int cx=Mathf.FloorToInt(lake.x/pitch)+heightSize/2,cz=Mathf.FloorToInt(lake.z/pitch)+heightSize/2;

@@ -14,6 +14,7 @@ public sealed class IslandGame : MonoBehaviour {
     bool Rear=>room.Paired&&!room.Host;
     static string NameOf(int i)=>i==HiddenCove.Index?HiddenCove.Name:Names[i];
     HiddenCove cove;
+    readonly ShoreMap shores=new ShoreMap();
     TideGardens reefs;
     Keepsakes memories;
     IslandNarrator narrator;
@@ -243,7 +244,8 @@ public sealed class IslandGame : MonoBehaviour {
         if(move.sqrMagnitude>.01f||rise||rest||Input.GetMouseButton(0)||Input.GetMouseButton(1)||
             Input.mouseScrollDelta.y!=0||yaw!=0||pitch!=HomePitch||opening<1)
             opening=Mathf.MoveTowards(opening,0,dt*1.08f);
-        float speed=grounded?6.1f:Mathf.Lerp(11.4f,22,Mathf.InverseLerp(4,14,p.y-meadow.chart.Floor(p,out _)));
+        float floor=HiddenCove.Above(p)?HiddenCove.Floor(p):meadow.chart.Floor(p,out _);
+        float speed=grounded?6.1f:Mathf.Lerp(11.4f,22,Mathf.InverseLerp(4,14,p.y-floor));
         if(swimming)speed=5.25f;
         else if(!grounded)speed=Mathf.Lerp(speed,31,Mathf.InverseLerp(25,90,p.y));
         if(!grounded)speed=CloudFlight.TargetSpeed(speed,p.y,Input.GetKey(KeyCode.Q),flight.boost);
@@ -397,7 +399,7 @@ public sealed class IslandGame : MonoBehaviour {
         memories.Step(p,clock,!ride.Active && !menu && passage.Cover<.01f,view);
         meadow.stories.Step(resident,p,clock,menu?0:dt,narrator.Delivered);
         mirrors.Step(resident,p,face,travelSpeed,mode,clock,dt);
-        int shore=current==HiddenCove.Index && p.y<HiddenCove.Center.y+16?current:resident;
+        int shore=current==HiddenCove.Index && p.y<HiddenCove.Floor(p)+16?current:resident;
         int cloud=aloft && !ride.Active?CloudHavens.Nearby(p,2):-1;
         int place=WindStory.Place(shore,deep.Isle,aloft,cloud);
         var visit=new WindStory.Visit {
@@ -496,17 +498,14 @@ public sealed class IslandGame : MonoBehaviour {
         }
         if(!aloft){
             var q=Pin(HiddenCove.Center);
-            Disc(q,30,current==HiddenCove.Index?new Color(1,.85f,.59f):new Color(.74f,.87f,.83f,.4f));
-            Disc(q,28,new Color(.09f,.32f,.28f));
+            shores.Draw(null,HiddenCove.Index,q,current==HiddenCove.Index);
             Label(new Rect(q.x-56,q.y-25,112,27),HiddenCove.Name,17);
             Label(new Rect(q.x-49,q.y+3,98,24),IslandWoods.Themes[HiddenCove.Index],13,.85f);
             Disc(q,3,new Color(.3f,.96f,1));
         }
         for(int k=0;!aloft && k<Names.Length;k++){
-            var a=meadow.chart.islands[k];Vector2 q=Pin(a.P);float radius=(aloft?.56f:.83f)*a.s;
-            if(aloft && (q.x<radius+8||q.x>492-radius||q.y<radius+42||q.y>419-radius))continue;
-            Disc(q,radius+1.4f,k==current?new Color(1,.85f,.59f):new Color(.74f,.87f,.83f,.4f));
-            Disc(q,radius,Color.Lerp(new Color(.082f,.203f,.241f),IslandWeather.Tint(k),.24f));
+            var a=meadow.chart.islands[k];Vector2 q=Pin(a.P);
+            shores.Draw(a,k,q,k==current);
             Label(new Rect(q.x-56,q.y-24,112,27),Names[k],17);
             Label(new Rect(q.x-49,q.y+3,98,24),IslandWoods.Themes[k],13,.85f);
         }
@@ -687,6 +686,6 @@ public sealed class IslandGame : MonoBehaviour {
     void OnDestroy(){
         narrator?.Dispose();
         if(sea){sea.enabled=false;Destroy(sea);}
-        memories?.Dispose();cove?.Dispose();deep.Dispose();reefs?.Dispose();winds?.Dispose();mirrors?.Dispose();forestLife?.Dispose();room.Dispose();
+        shores.Release();memories?.Dispose();cove?.Dispose();deep.Dispose();reefs?.Dispose();winds?.Dispose();mirrors?.Dispose();forestLife?.Dispose();room.Dispose();
     }
 }

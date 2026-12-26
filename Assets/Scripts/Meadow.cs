@@ -10,9 +10,12 @@ using System.IO.Compression;
     public int isle;
     public float x,y,z,s,r,h;
     public Vector3 P => new Vector3(x,y,z);
+    [NonSerialized] internal IslandRelief relief;
     public float Floor(Vector3 p) {
         float a=p.x-x,b=p.z-z,d=Mathf.Sqrt(a*a+b*b);
-        if(d>s)return -100;
+        if(relief!=null){
+            if(!relief.Source(ref a,ref b,ref d))return -100;
+        }else if(d>s)return -100;
         float h=y+.56f*Mathf.Cos(a*.21f+b*.09f)+.43f*Mathf.Sin(b*.32f-a*.13f)+
             .8f*Mathf.Sin(.15f*a)*Mathf.Sin(.19f*b)-1.24f*Mathf.Pow(d/s,7);
         h+=.98f*Mathf.Sin(a*.076f)*Mathf.Cos(b*.127f)+.76f*Mathf.Sin(.081f*b-.056f*a);
@@ -26,7 +29,7 @@ using System.IO.Compression;
             if(v<=6.74f && w<(1.29f+.014f*a*a)*IslandPaths.SpanScale(a))
                 h=Mathf.Max(h,1.16f+.087f*Mathf.Cos(1.1f*a)-.019f*a*a);
         }
-        return h;
+        return h+(relief?.Rise(a,b)??0);
     }
 }
 [Serializable] public class Chart {
@@ -128,6 +131,7 @@ public sealed class Meadow {
         chart.outliers=new List<Place>();
         pools=new IslandPools(chart);
         chart.pools=pools;
+        IslandRelief.Apply(chart);
         foreach(var seed in chart.seeds){
             var water=pools.At(seed.P);
             if(water!=null && water.shallow)seed.y=water.level+1.06f;
@@ -161,11 +165,15 @@ public sealed class Meadow {
                 if(name.Length==5 && name.StartsWith("Rock",StringComparison.Ordinal)){
                     int id=name[4]-'0';
                     if(id>=0 && id<chart.islands.Length)
-                        IslandCliffs.Shape(id,chart.islands[id].s,ref p,ref c,ref t);
+                        IslandCliffs.Shape(id,chart.islands[id],ref p,ref c,ref t);
                 }
                 // Deform once, before the renderer and physics take their copies.
                 if(name=="RootSpan")
                     for(int k=0;k<p.Length;k++)p[k].z*=IslandPaths.SpanScale(p[k].x);
+                if(name.StartsWith("Field") || name.StartsWith("Grass")){
+                    var shape=chart.islands[name[name.Length-1]-'0'].relief;
+                    for(int k=0;k<p.Length;k++)p[k]=shape.Warp(p[k]);
+                }
                 var depth=pools.Shape(name,p,c,t);
                 contact.Read(name,p,t,c);
                 mesh.vertices=p;mesh.colors32=c;mesh.triangles=t;
@@ -284,7 +292,7 @@ public sealed class Meadow {
                 Vector3 previous=Vector3.zero;
                 for(int step=0;step<=88;step++){
                     float t=step*.5f;
-                    var p=a.P+(leg==0?Vector3.up*t:Vector3.right*(a.s-18+t)+Vector3.up*3);
+                    var p=a.P+(leg==0?Vector3.up*t:Vector3.right*(a.relief.Coast(1,0)-18+t)+Vector3.up*3);
                     int resident=t<(leg==0?16:18)?index:-1;
                     int visible=IslandWeather.Nearby(chart,p,resident);
                     float amount=IslandWeather.Set(chart,p,visible);
@@ -311,7 +319,6 @@ public sealed class Meadow {
         int visible=IslandWeather.Nearby(chart,p,onIsland);
         detail.Tick(p,visible,cam.position);
         Shader.SetGlobalFloat("_SkyClock",t);
-        Shader.SetGlobalFloat("_LocalRadius",visible<0?0:chart.islands[visible].s);
         Shader.SetGlobalFloat("_Dusk",.5f-.5f*Mathf.Cos(t*.021f));
         float presence=IslandWeather.Set(chart,p,visible);
         // Opening composition only controls nearby animals.
@@ -329,7 +336,7 @@ public sealed class Meadow {
         grove.Illuminate(visible,woods,presence);
         // The wildlife still belongs to its island. Fade it out before the
         // movement state changes; never allow a flight to trigger a story.
-        float wildlife=onIsland<0?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(14,6,p.y-chart.islands[onIsland].y));
+        float wildlife=onIsland<0?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(14,6,p.y-chart.islands[onIsland].Floor(p)));
         life.Tick(t,cam,p,presence*wildlife,onIsland,vista);
         foreach(var m in mills)m.localRotation=Quaternion.Euler(0,m.position.x<0?-12:0,t*13);
         int idx=0;
