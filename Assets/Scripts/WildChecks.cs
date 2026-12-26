@@ -37,6 +37,8 @@ public static class WildChecks {
                 var s=scene.stop;
                 types[(int)s.feature]++;
                 Need(scene.solid.enabled && scene.solid.sharedMesh.GetIndexCount(0)>0,"empty hull "+scene.Name);
+                Need(scene.solid.sharedMesh.isReadable && scene.solid.sharedMesh!=scene.filter.sharedMesh &&
+                    scene.solid.bounds.size.sqrMagnitude>.01f,"invalid collision mesh "+scene.Name);
                 Need(region.Edge(s.point)>2 && !region.Wet(s.point),"on water "+scene.Name);
                 if(s.feature!=WildAtlas.Feature.Refuge)
                     unique|=1<<(int)s.feature;

@@ -271,12 +271,12 @@ public sealed partial class IslandGame {
             return true;
         }
         if(ritual.Raising)return Input.GetKeyDown(KeyCode.G);
-        if(f && ByRainBell && !hidden && ritual.Replay()){
+        if(f && ByRainBell && ritual.Replay()){
             FaceBell();velocity=Vector3.zero;travelSpeed=up=0;
             return true;
         }
         if(ShoreInput(dt,e))return true;
-        if(!e || ride.Active || hidden || passage.Cover>.01f)return false;
+        if(!e || ride.Active || passage.Cover>.01f)return false;
         if(ritual.Enter(narrator.LetterComplete,AtOldDoor,ByRainBell)){
             pinned=-1;
             rest=false;velocity=Vector3.zero;up=travelSpeed=0;

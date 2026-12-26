@@ -99,9 +99,11 @@ internal sealed partial class WildPlaces : System.IDisposable {
                 var obj=new GameObject(s.Name){layer=IslandContact.Layer};
                 var tr=obj.transform;tr.SetParent(root,false);
                 tr.SetPositionAndRotation(s.where,stop.rotation);tr.localScale=Vector3.one*stop.size;
+                // Unity automatically tries to cook an existing filter when
+                // a MeshCollider is added. The distant art is already GPU-only.
+                s.solid=obj.AddComponent<MeshCollider>();s.solid.sharedMesh=model.solid;
                 s.filter=obj.AddComponent<MeshFilter>();
                 s.filter.sharedMesh=model.far;
-                s.solid=obj.AddComponent<MeshCollider>();s.solid.sharedMesh=model.solid;
                 s.view=obj.AddComponent<MeshRenderer>();s.view.sharedMaterial=paint;
                 s.view.shadowCastingMode=ShadowCastingMode.Off;
                 s.view.enabled=false;

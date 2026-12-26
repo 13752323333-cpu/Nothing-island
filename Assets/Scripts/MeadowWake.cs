@@ -62,9 +62,14 @@ public sealed class MeadowWake {
         trail.lastDrop-=dt;
         if(lake==null || p.y>lake.level+.16f || p.y<lake.level-1.52f)return;
         if(trail.lastDrop>0 || (!entering && trail.energy<.08f))return;
-        drops[drop]=new Vector4(p.x,p.z,t,entering?1:trail.energy);
-        lastRipple=t;drop=(drop+1)%drops.Length;
+        Ripple(p,t,entering?1:trail.energy);
         trail.lastDrop=.155f;
+    }
+    // The rider's feet are above water. Sample the moving blade instead
+    // of widening the threshold and treating low flight as swimming.
+    internal void Ripple(Vector3 p,float t,float energy){
+        drops[drop]=new Vector4(p.x,p.z,t,energy);
+        lastRipple=t;drop=(drop+1)%drops.Length;
     }
     public void Tick(float t,float dt,Vector3 p,bool paired,Vector3 other){
         // The guest clock is aligned to the host on join. Never replay old

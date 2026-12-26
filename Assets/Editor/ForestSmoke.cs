@@ -198,7 +198,11 @@ public static class ForestSmoke {
         var world=new Meadow();
         using var cove=new HiddenCove(world.pools);
         var probe=new GameObject("Trail check");
-        try{CheckPaths(world,new SpiritMotor(probe.transform,world.pools));}
+        try{
+            var motor=new SpiritMotor(probe.transform,world.pools);
+            CheckPaths(world,motor);
+            IslandGame.CheckSkiff(world,motor);
+        }
         finally{UnityEngine.Object.DestroyImmediate(probe);}
         var spirit=new Spirit(world);
         var guest=new Spirit(world,true);guest.root.gameObject.SetActive(false);

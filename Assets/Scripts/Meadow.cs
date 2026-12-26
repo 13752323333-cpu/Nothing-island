@@ -127,7 +127,8 @@ public sealed class Meadow {
             for(int j=0;j<sites.Length;j++){
                 float budget=Vector3.Distance(pos,sites[j])/5+1;
                 while(Vector3.Distance(pos,sites[j])>range){
-                    if(budget<=0)throw new InvalidOperationException("Blocked trail "+island+"/"+j+" near "+pos);
+                    if(budget<=0)throw new InvalidOperationException("Blocked trail "+island+"/"+j+
+                        " near "+pos+" heading to "+sites[j]+" with range "+range);
                     var direction=sites[j]-pos;direction.y=0;
                     motor.pilot=direction.normalized;
                     pos=motor.Glide(motor.pilot*6,.05f,false,false,ref grounded,ref up);
@@ -187,6 +188,17 @@ public sealed class Meadow {
             Debug.Log("Shore "+i+" open exits "+exits+"/144, camera "+views+"/144");
             if(exits<115 || views<115)throw new InvalidOperationException("Crowded shore "+i);
         }
+        // The bare terrain can be clear while a wide, furnished instrument
+        // traps a player turning away from it at the interaction boundary.
+        using var shore=new ShoreKin();
+        foreach(var story in new[]{new RainStory(),new RainStory(false,255,memory:4)}){
+            for(int i=0;i<=HiddenCove.Index;i++){
+                shore.Bind(this,i,story);
+                Physics.SyncTransforms();
+                CheckTrail(motor,i,shore.Sites);
+            }
+        }
+        Debug.Log("Shore furnishings passed: 7 islands before and after restoration at both interaction ranges");
     }
     public void CheckGardens(){
         foreach(var garden in gardens)garden.Validate();

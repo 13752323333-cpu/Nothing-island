@@ -241,7 +241,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     bool CanAnswerDoor=>narrator.ReadyToAnswer && OnFirstShore && (p-meadow.stories.spots[0]).sqrMagnitude<81;
     bool CanCallWind=>narrator.CanCall && OnFirstShore && memories.Caption==null;
     bool CanTakeName(){
-        if(!narrator.CanName || !OnFirstShore || hidden || memories.Opacity>.25f)return false;
+        if(!narrator.CanName || !OnFirstShore || memories.Opacity>.25f)return false;
         var root=meadow.stories.LilyRoot;
         if((p-root).sqrMagnitude>25)return false;
         var flower=root+new Vector3(-.26f,.74f,-.14f);
@@ -251,6 +251,14 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
     void Travel(float dt){
         if(transfer>=0){CrossInput(dt);return;}
+        if(sailing && !journalOpen){
+            if(uiWantReturn || Input.GetKeyDown(KeyCode.R)){Return(2);return;}
+            if(!uiWantCross && !Input.GetKeyDown(KeyCode.C)){MoveSkiff(dt);return;}
+            LeaveSkiff();
+            uiWantCross=false;
+            if(!CrossInput(dt,true))EnterSky();
+            return;
+        }
         if(trial!=null){
             if(PlayTrial(dt))return;
         }else if(uiWantReturn){
@@ -430,7 +438,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         float dt=Mathf.Min(Time.deltaTime,.06f);
         clock+=dt;
         StepUI(Mathf.Min(.1f,Time.unscaledDeltaTime));
-        bool lifeInput=DewInput(dt);
+        bool lifeInput=DewInput();
         if(!lifeInput && Input.GetKeyDown(KeyCode.Escape)){
             if(journalOpen && !menu){journalOpen=false;PlayUiTone(.11f,.96f);}
             else ToggleMenu();
@@ -442,7 +450,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             }
             if(trial==null && Input.GetKeyDown(KeyCode.H) && !journalOpen)hidden=!hidden;
             if(!takingPhoto&&Input.GetKeyDown(KeyCode.F8))StartCoroutine(Photo());
-            if(!StudyInput(dt))Travel(dt);
+            if(sailing || !StudyInput(dt))Travel(dt);
         }else if(ride.Active)FollowRay(dt);
         bool gliding=!grounded && ShoreHover && !motor.Wings;
         int mode=ride.Seated?RayVoyage.FirstMode+ride.Index:rest?2:!grounded && !gliding?1:opening>.35f||Time.time-pulseTime<1?3:0;
@@ -486,6 +494,10 @@ public sealed partial class IslandGame : MonoBehaviour {
             self.Put(p,face+RainFinale.Turn(shot),0,AtBellStage?0:1,clock,AtBellStage?p.y:IslandContact.Surface(p),shot,rain.Ending==2);
         }else self.Put(p,face,travelSpeed,mode,clock,AtBellStage?p.y:IslandContact.Surface(p));
         self.root.localRotation*=Quaternion.Euler(0,0,flight.bank);
+        if(sailing){
+            self.root.position+=Vector3.up*DewSkiff.Bob(clock);
+            self.root.localRotation*=Quaternion.Euler(0,0,DewSkiff.Roll(clock));
+        }
         if(dew!=null)dress.Pose(self,craft,dew);
         bool guestLow=together && !guest.hopping && (guest.mode==0 || guest.mode==3) &&
             Mathf.Abs(other.y-IslandContact.Surface(other))<.115f;

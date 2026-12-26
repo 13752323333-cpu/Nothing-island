@@ -10,8 +10,9 @@ public sealed partial class IslandGame {
     int tracking {get=>dew==null?-1:dew.follow-1;set=>dew.follow=value+1;}
     int petId=-1,vistaId=-1,returnedTo=-1;
     float holdDew,patAge,petHeight,skiffAngle;
-    Transform buddy,friendStar,vista,droplet,beacon,keepsake,skiff,lamp,visitor,nest;
+    Transform buddy,friendStar,vista,droplet,beacon,keepsake,lamp,visitor,nest;
     bool FreeToVisit=>CanForage && craft.terrace && FlightRules.Free(rain);
+    bool DewPlaying=>FreeToVisit && !dewOpen;
     bool CanForage=>dew!=null && !menu && !journalOpen && CanOpenJournal &&
         !duel.Active && !ritual.Talking && !ritual.Raising && !study.Showing && !ride.Active &&
         !visitShore.Active && passage.Cover<.01f && !Surfacing && !takingPhoto;
@@ -34,7 +35,6 @@ public sealed partial class IslandGame {
         petChoice=Max(0,dew.active);
         droplet=craft.Spark(null);
         lamp=craft.Spark(null);
-        skiff=craft.Boat();
         skiffAngle=0;
     }
     void GoTerrace(){
@@ -52,7 +52,7 @@ public sealed partial class IslandGame {
     }
     void OnApplicationPause(bool paused){if(paused)dew?.Save();}
     void OnApplicationQuit(){dew?.Save();}
-    bool DewInput(float dt){
+    bool DewInput(){
         leftSkiff=false;
         if(dew==null)BeginHerbs();
         if(!craft.terrace && FlightRules.Free(rain))BeginDew();
@@ -62,13 +62,8 @@ public sealed partial class IslandGame {
             else DewKeys();
             return true;
         }
-        if(!CanForage)return false;
-        if(sailing){
-            if(Input.GetKeyDown(KeyCode.Escape))return false;
-            if(Input.GetKeyDown(KeyCode.F8))StartCoroutine(Photo());
-            if(Input.GetKeyDown(KeyCode.H))hidden=!hidden;
-            MoveSkiff(dt);return true;
-        }
+        // General controls (journal, return, map and photo) still work aboard.
+        if(!CanForage || sailing || uiWantReturn || uiWantCross)return false;
         if(Input.GetKeyDown(KeyCode.U) && !Input.GetKeyDown(KeyCode.Tab)){OpenDew(5);return true;}
         if(Input.GetKeyDown(KeyCode.Y)){
             if(tracking>=0 && (FreeToVisit || tracking>=DewLedger.HerbTrail)){
@@ -86,8 +81,8 @@ public sealed partial class IslandGame {
     }
     void DewStep(float dt){
         if(dew==null)return;
-        bool loose=CanForage && !dewOpen && !hidden && !sailing;
-        bool play=FreeToVisit && !dewOpen && !hidden;
+        bool loose=CanForage && !dewOpen && !sailing;
+        bool play=DewPlaying;
         grove.Step(craft,dew,meadow,kin,kin.Island==current && !deep.Active && !aloft?kin.Island:-1);
         if(loose){
             dew.Grow(dt);
@@ -122,8 +117,9 @@ public sealed partial class IslandGame {
             else fitting.Show(craft,dew,styleChoice,fitYaw,clock,fullLook,showEquipped);
         }else fitting?.Hide();
         DewGuide(play || loose && tracking>=DewLedger.HerbTrail);
-        if(!craft.terrace)return;
         bool scene=!ritual.Talking && !study.Showing && !duel.Active && trial==null && transfer<0;
+        StepSkiffs(scene,dt);
+        if(!craft.terrace)return;
         bool show=p.y>craft.Home.y-38 && (p-craft.Home).sqrMagnitude<125*125;
         if(craft.terrace.gameObject.activeSelf!=show)craft.terrace.gameObject.SetActive(show);
         if(show && (p-craft.Home).sqrMagnitude<30*30)craft.HomeFriends(dew,clock);
@@ -305,59 +301,5 @@ public sealed partial class IslandGame {
         if(dew.Finished(5) && deep.Active && deep.Isle==5)deep.WelcomeAnswer();
         if(!nest && dew.story[0]>=3)nest=craft.Piece(6,craft.terrace,new Vector3(3.21f,0,-.28f));
         if(!visitor && dew.Chapters==7)visitor=craft.Piece(3,craft.terrace,new Vector3(1.48f,0,-1.59f),1);
-        bool boat=scene && !deep.Active && !aloft && current==2 && dew.story[2]>=3;
-        skiff.gameObject.SetActive(boat);
-        lamp.gameObject.SetActive(boat && !dew.Finished(2));
-        if(boat){
-            var foot=sailing?p-Vector3.up*.21f:SkiffDock;
-            skiff.SetPositionAndRotation(foot+Vector3.up*.033f*Sin(2*clock),Quaternion.Euler(0,sailing?skiffAngle:0,2*Sin(1.4f*clock)));
-            lamp.position=SkiffFinish+Vector3.up*.91f;
-        }
     }
-    Vector3 SkiffDock=>Spring(2)-Vector3.forward*3.63f;
-    Vector3 SkiffFinish=>Spring(2)+Vector3.forward*3.63f;
-    bool NearSkiff=>!deep.Active && current==2 && (p-SkiffDock).sqrMagnitude<16;
-    void BoardSkiff(){
-        sailing=true;rest=true;grounded=swimming=false;
-        skiffAngle=yaw=face=up=travelSpeed=0;velocity=Vector3.zero;
-        pitch=16;p=motor.Reset(SkiffDock+Vector3.up*.21f,false);
-        Say("WASD 划船    ·    V 下船");
-    }
-    void MoveSkiff(float dt){
-        if(Input.GetKeyDown(KeyCode.R)){Return(2);return;}
-        if(Input.GetKeyDown(KeyCode.V) || Input.GetKeyDown(KeyCode.Space)){
-            leftSkiff=true;
-            sailing=rest=false;up=travelSpeed=0;velocity=Vector3.zero;
-            p=motor.Reset(p+Vector3.up*.24f,false);return;
-        }
-        if(Input.GetMouseButton(1)||Input.GetMouseButton(0))yaw+=Input.GetAxisRaw("Mouse X")*3.1f*mouseSensitivity;
-        var move=Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(new Vector3(Axis(KeyCode.D,KeyCode.A),0,Axis(KeyCode.W,KeyCode.S)),1);
-        if(move.sqrMagnitude>.01f)face=skiffAngle=LerpAngle(skiffAngle,Atan2(move.x,move.z)*Rad2Deg,1-Exp(-dt*6));
-        velocity=Vector3.MoveTowards(velocity,move*3.2f,dt*6.5f);
-        var center=Spring(2)+Vector3.up*.21f;
-        p=motor.Reset(center+Vector3.ClampMagnitude(p+velocity*dt-center,4.6f),false);
-    }
-}
-
-internal sealed partial class DewCraft {
-    public Transform Boat()=>Make("榕渡 · 小舟",root,m=>{
-        for(int i=-8;i<8;i++){
-            Vector3 Board(int n,int side){
-                float k=n/8f;
-                return V(side*(.72f-.59f*k*k),.12f+.36f*k*k,1.83f*k);
-            }
-            var a=Board(i,1);var b=Board(i+1,1);
-            var c=Board(i,-1);var d=Board(i+1,-1);
-            m.Quad(a,b,d,c,i%2==0?Oak:Beam,1);
-            for(int s=-1;s<=1;s+=2){
-                var u=Board(i,s);var v=Board(i+1,s);
-                m.Quad(u,v,v+Y*.28f,u+Y*.28f,Bark,1);
-                m.Tube(u+Y*.28f,v+Y*.28f,.041f,.041f,Beam,7);
-                m.Quad(u,u-Y*.23f,v-Y*.23f,v,Oak,1);
-            }
-        }
-        m.Box(Y*.24f,V(1.37f,.08f,.46f),Tile);
-        m.Tube(V(.28f,.44f,1.37f),V(.28f,1.48f,1.37f),.046f,.022f,Bark);
-        Lantern(m,V(.28f,1.47f,1.37f),.16f);
-    });
 }

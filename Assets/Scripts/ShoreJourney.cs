@@ -86,7 +86,7 @@ public sealed partial class IslandGame {
     }
     bool ShoreInput(float dt,bool pressed){
         if(kin.Island<0 || kin.Island!=current || deep.Active || aloft || ride.Active ||
-            hidden || passage.Cover>.01f || ritual.Talking){visitShore.Reset();return false;}
+            passage.Cover>.01f || ritual.Talking){visitShore.Reset();return false;}
         var v=visitShore;
         int id=kin.Nearest(rain,p,4.25f);
         if(!v.Active && (NearWindow || NearReturn || AtOldDoor && (HomePending ||

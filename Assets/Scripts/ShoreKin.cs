@@ -148,6 +148,14 @@ internal sealed partial class ShoreKin : System.IDisposable {
                 score-=Min(3,step)*12;
             }
             score-=driftCost*n+8*(1-hit.normal.y);
+            // Allow a player turning at the edge of the interaction radius
+            // to continue without crossing the instrument's collision shell.
+            if(craft && i>0 && i+1<used.Length){
+                var incoming=used[i-1]-q;
+                var outgoing=trail[i+1]-q;
+                incoming.y=outgoing.y=0;
+                score-=105*Max(0,-Vector3.Dot(incoming.normalized,outgoing.normalized)-.84f);
+            }
             if(score>best){choice=q;best=score;}
             // Even a completely open candidate cannot outscore this one.
             if(best>=8*(6+.55f*8)-driftCost*(n+1))break;

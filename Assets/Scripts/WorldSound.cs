@@ -7,8 +7,7 @@ public sealed partial class IslandGame {
     IslandSound sound;
     float musicVolume=1,dropIn=3,wingIn,creatureIn=2,petIn=4,fishIn,leafIn=3;
     float lastWing,lastGuestWing,oldWindow,skyIn;
-    Vector3 lastSkiff;
-    bool portStroke,heldRope;
+    bool heldRope;
     bool heardJournal,heardDew,wasRiding,wasSailing,wasResting,wasUnder;
     int heardPage=-1;
     readonly TravelNoise localNoise=new TravelNoise(),guestNoise=new TravelNoise();
@@ -153,13 +152,7 @@ public sealed partial class IslandGame {
 
     void RowBoat(){
         localNoise.Reset();
-        if(!wasSailing)lastSkiff=p;
-        if((lastSkiff-p).sqrMagnitude>2.85f*2.85f){
-            lastSkiff=p;
-            portStroke=!portStroke;
-            var blade=p+Quaternion.Euler(0,skiffAngle,0)*new Vector3(portStroke?-1.1f:1.1f,-.2f,0);
-            sound.Play(Fx.Oar,blade,.24f,18,.72f);
-        }
+        if(skiff?.Splash is Vector3 blade)sound.Play(Fx.Oar,blade,.24f,18,.72f);
         sound.Play(Fx.Ripple,p,.097f,14,3.27f,.79f);
     }
     void ListenToSky(int cloud){

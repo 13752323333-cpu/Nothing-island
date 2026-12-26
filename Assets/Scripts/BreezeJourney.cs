@@ -8,7 +8,7 @@ public sealed partial class IslandGame {
     Move trialButton;
     bool trialBack;
     int optional=-1;
-    bool OnTrialShore=>current>=0 && kin.Island==current && rain.Open(current) && !deep.Active &&
+    bool OnTrialShore=>!sailing && current>=0 && kin.Island==current && rain.Open(current) && !deep.Active &&
         !aloft && !ride.Active && transfer<0 && !ritual.Talking && !duel.Active && !visitShore.Active && trial==null;
     bool CanReplayTrial=>OnTrialShore && rain.Restored(current,BreezeTrial.Site(current));
     bool CanGuideSide=>OnTrialShore && rain.Helped(current)-rain.MainSteps(current)<7;
@@ -24,7 +24,7 @@ public sealed partial class IslandGame {
         optional=-1;PickLight(current);journalOpen=false;Say("已回到主线指引");
     }
     void StartTrial(int island,bool replay){
-        if(island<0 || island!=current || kin.Island!=island || trial!=null)return;
+        if(sailing || island<0 || island!=current || kin.Island!=island || trial!=null)return;
         trial=new BreezeTrial(island,replay,kin.Sites);
         trial.FitToGround(meadow);
         trialStage=new BreezeStage(trial,meadow);

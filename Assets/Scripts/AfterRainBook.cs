@@ -141,8 +141,9 @@ public sealed partial class IslandGame {
         }else return;
         if(!sailing)HerbPrompt(top,full);
         if(sailing){
-            Pill(new Rect(w*.5f-185,h-72,370,42),.9f);
-            Label(new Rect(w*.5f-185,h-72,370,42),"WASD 划船       V 下船       R 回岸",15);
+            var help=new Rect(w*.5f-260,h-72,520,42);
+            Pill(help,.9f);
+            Label(help,"WASD 划船      V / 空格 下船      Tab 手记      C 随风      R 回岸",15);
         }
         string info=null,detail=null;
         int mark=NearbyMark();

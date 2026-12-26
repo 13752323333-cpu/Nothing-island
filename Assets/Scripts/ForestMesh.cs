@@ -291,9 +291,11 @@ internal sealed partial class ForestMesh {
     }
     public Transform Place(string name,Material mat,Vector3 at,bool collide=true){
         var o=new GameObject(name);o.transform.position=at;
+        // Install the collision shell before the filter. Otherwise Unity
+        // cooks the full render mesh before it receives the simpler hull.
+        if(collide&&hard.Count>0){o.layer=IslandContact.Layer;o.AddComponent<MeshCollider>().sharedMesh=Bake(name+" solid",true);}
         o.AddComponent<MeshFilter>().sharedMesh=Bake(name);
         var r=o.AddComponent<MeshRenderer>();r.sharedMaterial=mat;r.shadowCastingMode=ShadowCastingMode.TwoSided;
-        if(collide&&hard.Count>0){o.layer=IslandContact.Layer;o.AddComponent<MeshCollider>().sharedMesh=Bake(name+" solid",true);}
         return o.transform;
     }
 }
