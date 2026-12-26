@@ -42,6 +42,15 @@ public sealed partial class DeepSea {
         // A sunken processional road leads from the spring to the ruins.
         for(int k=0;k<27;k++){
             float z=-46+k*2.35f;
+            if(z> -41 && z< -17){
+                // The eye follows two strands of light across the clearing.
+                for(int side=-1;side<=1;side+=2){
+                    float width=isle==TideMoment.Ship?8:4.6f;
+                    var bead=Bottom(side*(width+.35f*Sin(z)),z);
+                    m.Oval(bead+Y*.35f,Vector3.one*.083f,light,4);
+                }
+                continue;
+            }
             var q=Bottom(0,z);
             for(int j=-1;j<=1;j++){
                 if(m.Range(0,1)<.19f)continue;
@@ -139,6 +148,17 @@ public sealed partial class DeepSea {
             }
             m.Box(o+Y*9,new Vector3(16,1.24f,3),marble,2);
             for(int j=-6;j<=6;j++)m.Box(o+Y*10+X*j*1.1f,new Vector3(.63f,1.35f,2.8f),stone,2);
+        }else if(isle==6){
+            for(int j=0;j<4;j++){
+                var entry=o+Z*(j*5-6);
+                Arch(entry,4.9f,8.6f-j*.65f);
+                for(int s=-1;s<=1;s+=2){
+                    var a=entry+X*s*7;
+                    Pillar(a,5.7f,.65f,true);
+                    Lantern(a+Y*6,.46f);
+                    for(int k=0;k<7;k++)Frond(m,a+Rad(k*2.4f)*1.6f,X*s,6+.41f*k,.42f,green,.27f);
+                }
+            }
         }else{
             var q=o+Y*8.8f;
             for(int j=0;j<4;j++){

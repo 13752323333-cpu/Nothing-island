@@ -42,6 +42,7 @@ public sealed class IslandPools {
         }
         public Vector3 At(float a,float radius)=>new Vector3(x+rx*radius*Mathf.Cos(a),level,z+rz*radius*Mathf.Sin(a));
     }
+    public readonly Pool secret=HiddenCove.NewLake();
     public readonly List<Pool> all=new List<Pool>();
     readonly Chart chart;
     readonly Pool birchPool;
@@ -98,6 +99,7 @@ public sealed class IslandPools {
     }
     public Pool At(Vector3 p){
         if(p.y< -135)return DeepSea.Water(p);
+        if(secret.Radius(p.x,p.z)<=1.01f)return secret;
         foreach(var l in all){
             if(Mathf.Abs(p.x-l.x)>l.rx*(l.stream?2:1.24f) || Mathf.Abs(p.z-l.z)>l.rz*1.24f)continue;
             if(l.Radius(p.x,p.z)<(l.spring?1.12f:1.01f))return l;

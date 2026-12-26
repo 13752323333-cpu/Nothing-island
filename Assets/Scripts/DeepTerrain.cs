@@ -7,7 +7,7 @@ public sealed partial class DeepSea {
     static float Cos(float a)=>Mathf.Cos(a);
     float Channel(float t){
         t=Mathf.Clamp01(t);
-        return (isle%2==0?1:-1)*(6+isle)*Sin(t*Mathf.PI)+3*Sin(t*Tau);
+        return (isle%2==0?1:-1)*(isle==6?7.5f:6+isle)*Sin(t*Mathf.PI)+3*Sin(t*Tau);
     }
     float Bed(float z){
         float t=Mathf.Clamp01((z-18)/54);
@@ -36,6 +36,8 @@ public sealed partial class DeepSea {
                 h=-51+15*Cos(x*.148f+z*.042f+3*Sin(.071f*z))+11*Sin(.078f*r)+n*16;break;
             case 4: // sheltered mounds with a deep channel between them
                 h=-59+35*Mathf.Pow(Mathf.Clamp01(.36f+n+.22f*ridge),2)+8*Cos(r*.12f);break;
+            case 6: // winding, reed-filled gullies
+                h=-51+16*Sin(.142f*x+1.8f*Sin(.12f*z))+17*n+ridge*2;break;
             default: // nested impact bowls and a sinuous central ridge
                 float bowl=Mathf.Sqrt((Mathf.Abs(x)-46)*(Mathf.Abs(x)-46)+z*z);
                 h=-39-41*Mathf.Exp(-bowl*bowl*.0018f)+7*Cos(bowl*.25f)+n*14;break;
@@ -44,6 +46,11 @@ public sealed partial class DeepSea {
         float lane=1-S(10,23,Mathf.Abs(x-Channel((z-18)/54)));
         float ramp=Bed(z)+12*(1-S(-56,-5,z));
         h=Mathf.Lerp(h,ramp+(1-S(-15,-9,z))*micro*2,lane*S(-76,-47,z)*(1-S(75,94,z)));
+        // Leave a shelf between the descent and the ruin. A camera behind a
+        // small swimmer must not land under the uphill side of the path.
+        float shelf=Bed(-26)+12*(1-S(-56,-5,-26));
+        float brush=Mathf.Max(Mathf.Abs(x),Mathf.Abs(z+26)*.81f);
+        h=Mathf.Lerp(shelf+.39f*micro,h,S(9,16,brush));
         // A continuous rising bank bounds swimming, even above the tunnel.
         float lip=r+1.6f*Sin(x*.21f)+2*Sin(.19f*z);
         return Mathf.Lerp(h,6+ridge,S(86,Radius,lip));

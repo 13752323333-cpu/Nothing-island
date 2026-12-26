@@ -17,7 +17,8 @@ public static class DeepCheck {
             ShaderUtil.allowAsyncCompilation=false;
             SceneManager.SetActiveScene(scene);
             var world=new Meadow();
-            using var sea=new DeepSea();
+            using var cove=new HiddenCove(world.pools);
+            using var sea=new DeepSea(false);
             var motor=new SpiritMotor(new GameObject("Dive check").transform,world.pools);
             Inspect(world,sea,motor);
             var eye=new GameObject("Below the spring").AddComponent<Camera>();
@@ -51,9 +52,11 @@ public static class DeepCheck {
                     RenderTexture.ReleaseTemporary(rt);UnityEngine.Object.DestroyImmediate(tex);
                 }
             }
-            for(int i=0;i<6;i++){
+            for(int i=0;i<DeepSea.Names.Length;i++){
                 sea.Open(i);
                 var b=sea.Ruin;float t=18+i*1.14f;
+                sea.Step(t,b);
+                Shot("Memory"+i,sea.Encounter+new Vector3(-1,0,-5),sea.Encounter,t,4);
                 Shot("Gate"+i,b+new Vector3(-2.8f,7.4f,-19),b+new Vector3(.3f,7,0),t,7);
                 Shot("Vista"+i,b+new Vector3(6,20,-30),b+Vector3.up*3,t+2,9);
                 Shot("Cave"+i,sea.Passage(.365f),sea.Pearl,t+3,5);
@@ -69,7 +72,12 @@ public static class DeepCheck {
     static void Inspect(Meadow world,DeepSea sea,SpiritMotor motor){
         const float dt=1/60f;
         int springs=0;
-        foreach(var pool in world.pools.all){
+        CheckStories();
+        var shore=motor.Reset(HiddenCove.Spawn);
+        if(!HiddenCove.Above(shore)||Mathf.Abs(shore.y-HiddenCove.Center.y-1.35f)>.4f)
+            throw new Exception("Missing shore "+shore);
+        var entrances=new System.Collections.Generic.List<IslandPools.Pool>(world.pools.all){world.pools.secret};
+        foreach(var pool in entrances){
             if(pool.shallow){
                 if(DeepSea.CanDive(pool,pool.At(0,0)-Vector3.up*4))throw new Exception("Shallow entrance");
                 continue;
@@ -101,6 +109,19 @@ public static class DeepCheck {
                 }
                 throw new Exception("Route "+sea.Isle+" stalled at "+(p-sea.Origin)+" heading to "+(point-sea.Origin));
             }
+            // Approach from the opening, including inside the wreck.
+            var target=sea.Encounter;
+            SwimTo(target+Vector3.back*7+Vector3.up*4);
+            SwimTo(target+Vector3.back*(pool.isle==TideMoment.Ship?.86f:3.1f)+Vector3.up*(pool.isle==TideMoment.Ship?-.55f:2));
+            for(int k=0;k<=65;k++)sea.Step(9+.1f*k,p);
+            if(!sea.Story.InReach)throw new Exception("Cannot reach "+sea.Isle);
+            if(pool.isle==TideMoment.Shell && !sea.Story.Revealed)throw new Exception("Closed shell");
+            if(!sea.TouchStory(p))throw new Exception("Missing interaction");
+            for(int k=1;k<=146;k++)sea.Step(15.5f+.1f*k,p);
+            if(!sea.Story.Revealed)throw new Exception("Unseen story "+pool.isle);
+            Debug.Log("Emotion pass "+pool.isle+" "+TideMoment.Titles[pool.isle]);
+            SwimTo(target+Vector3.back*6+Vector3.up*(pool.isle==TideMoment.Ship?0:4));
+            SwimTo(target+Vector3.back*6+Vector3.up*10);
             SwimTo(sea.Ruin+Vector3.up*4);
             if(sea.Call(p,11)==null)throw new Exception("Silent ruin");
             SwimTo(sea.Passage(0));
@@ -130,7 +151,28 @@ public static class DeepCheck {
             Debug.Log("Deep swim pass "+springs+" island "+pool.isle);
             springs++;
         }
-        if(springs!=9)throw new Exception("Spring count");
+        if(springs!=10)throw new Exception("Spring count");
         Debug.Log("Deep checks passed");
+    }
+    static void CheckStories(){
+        if(DeepSea.Names.Length!=7 || TideMoment.Titles.Length!=7)throw new Exception("Missing island");
+        var shell=new TideMoment(TideMoment.Shell);
+        for(int j=0;j<50;j++)shell.Advance(.1f,2,1,false);
+        if(shell.Opening!=0)throw new Exception("Moving diver startled shell");
+        for(int j=0;j<55;j++)shell.Advance(.1f,2,0,false);
+        shell.Touch();shell.Advance(.4f,2,0,false);
+        if(!shell.Revealed||shell.Opening>0)throw new Exception("Shell did not retreat");
+        var letter=new TideMoment(TideMoment.Letter);
+        if(letter.Touch())throw new Exception("Remote reading");
+        letter.Advance(.1f,2,0,false);letter.Touch();
+        if(!letter.Reading)throw new Exception("Letter did not open");
+        letter.Advance(.1f,9,1,false);
+        if(letter.Reading)throw new Exception("Letter stuck open");
+        var whale=new TideMoment(TideMoment.Whale);
+        whale.Advance(.1f,8,0,false);
+        if(!whale.Echoing)throw new Exception("No reply");
+        whale.Advance(.1f,14,0,false);
+        if(whale.Echoing)throw new Exception("Distant echo");
+        if(TideMoment.Age(62,62,63)!=1 || TideMoment.Age(62,65,61)!=3)throw new Exception("Calendar");
     }
 }

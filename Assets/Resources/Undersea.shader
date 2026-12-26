@@ -9,15 +9,16 @@ Shader "Kongling/Undersea" {
     float4 _Mist,_Lamp,_Petal,_Echo;
     float3 _Origin,_Diver,_Ruin,_Core;
     float _T,_Lit;
+    float4 _Memory,_MemoryColor;
     struct io{float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float kind:TEXCOORD2;float4 c:COLOR;};
     io vert(appdata_full v){
         io o;
         float k=v.texcoord.x;
         float3 a=v.vertex.xyz;
         float swim=_T*2.61+unity_ObjectToWorld._m03*.71;
-        if(k>10.5)a.x+=.29*saturate(-a.y*.34)*sin(swim+a.y*1.56);
-        if(k>11.5)a.y+=.29*abs(a.x)*sin(swim-abs(a.x)*.92);
-        if(abs(k-6)<.15 || k>10.5)a.x+=.18*max(0,-a.z)*sin(swim+a.z*1.17);
+        if((k>10.5 && k<12.5))a.x+=.29*saturate(-a.y*.34)*sin(swim+a.y*1.56);
+        if(k>11.5 && k<12.5)a.y+=.29*abs(a.x)*sin(swim-abs(a.x)*.92);
+        if(abs(k-6)<.15 || (k>10.5 && k<12.5))a.x+=.18*max(0,-a.z)*sin(swim+a.z*1.17);
         float3 p=mul(unity_ObjectToWorld,float4(a,1)).xyz;
         float3 q=p-_Origin;
         float wave=sin(_T*1.14+q.x*.53+q.z*.37+q.y*1.12);
@@ -81,14 +82,29 @@ Shader "Kongling/Undersea" {
         c+=_Petal.rgb*rim*(k>2.5?.16:.057);
         if(abs(k-4)<.22||abs(k-7)<.22||abs(k-10)<.22)
             c=albedo*(1.24+.23*sin(q.z*1.74+_T*2))+.072;
-        if(abs(k-6)<.22||k>10.5)c+=albedo*.265+rim*.17;
+        if(abs(k-6)<.22||(k>10.5 && k<12.5))c+=albedo*.265+rim*.17;
+        // Thin glass uses screen-door coverage so the rolled page can be
+        // seen inside one opaque draw. The curved silhouette stays bright.
+        if(abs(k-13)<.25){
+            float coverage=.12+.98*rim;
+            clip(coverage-frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711,.00584)))));
+            c=albedo*(.61+rim*.87)+.13;
+        }
+        if(abs(k-14)<.25)c=albedo*(.49+.34*sun)+rim*.16+caustic*.07;
+        if(abs(k-15)<.25){
+            float sheen=pow(saturate(dot(n,normalize(v+float3(-.65,.69,-.14)))),46);
+            float3 nacre=.5+.5*cos(float3(0,2.1,4.2)+rim*7+n.y*4);
+            c=albedo*(.11+.16*sun+1.09*_Memory.w)+rim*.26+caustic*.06;
+            c+=sheen*.59+nacre*(.074+.14*rim);
+        }
+        c+=_MemoryColor.rgb*exp(-distance(i.p,_Memory.xyz)*.55)*_Memory.w*.64;
         float shrine=distance(i.p,_Ruin+float3(0,4,0));
         float core=distance(i.p,_Core);
         float power=exp(-shrine*.165)*(.21+.55*fmod(_Lit,2))+exp(-core*.23)*(.39+.79*step(2,_Lit));
         float t=max(0,_T-_Echo.w);
         float radius=distance(i.p,_Echo.xyz)-t*17;
         c+=_Lamp.rgb*(power+.72*exp(-radius*radius*.34-t*.48));
-        c+=float3(.16,.25,.25)*exp(-distance(i.p,_Diver)*.42);
+        c+=float3(.16,.25,.25)*exp(-distance(i.p,_Diver)*.42)*(k>12.5?.28:1);
         float depthFade=1-exp(-max(0,d-4)*lerp(.024,.035,cave));
         if(abs(k-4)<.22 || abs(k-10)<.22)depthFade*=.64+.36*smoothstep(44,94,d);
         c=lerp(c,fog,depthFade);

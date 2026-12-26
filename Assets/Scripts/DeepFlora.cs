@@ -3,12 +3,14 @@ using static ForestMesh;
 
 public sealed partial class DeepSea {
     // Split the vegetation into patches so rock behind the camera need not draw.
+    float StoryMargin=>isle==TideMoment.Whale?18:isle==TideMoment.Ship?10:7.8f;
     void Grow(){
         for(int part=0;part<8;part++){
             var m=new ForestMesh(7238+isle*167+part);
             for(int j=0;j<104;j++){
                 var d=Rad((part+m.Range(0,1))*Tau/8);
                 var q=d*m.Range(10,89);
+                if(Mathf.Abs(q.z+26)<15 && Mathf.Abs(q.x)<StoryMargin)continue;
                 if(Mathf.Abs(q.x)<6.75f && q.z> -49 && q.z<19)continue;
                 if(q.z>=17 && q.z<73 && Mathf.Abs(q.x-Channel((q.z-18)/54))<15)continue;
                 float h=m.Range(1.74f,7.91f);
@@ -21,6 +23,7 @@ public sealed partial class DeepSea {
             for(int j=0;j<17;j++){
                 float x=(j%2==0?1:-1)*m.Range(5.1f,14.7f);
                 float z=-43+(part+m.Range(0,1))*7.51f;
+                if(Mathf.Abs(z+26)<15 && Mathf.Abs(x)<StoryMargin)continue;
                 Patch(m,Bottom(x,z)-Y*.23f,m.Range(1.4f,5.3f));
             }
             Add(m,"潮间林 "+part);
@@ -93,6 +96,9 @@ public sealed partial class DeepSea {
                 for(int j=0;j<3;j++)Frond(m,b-Y*h*.23f,Rad(a+j*2.094f),h*.39f,h*.069f,leaf,.59f);
             }
             for(int k=0;k<3;k++)Frond(m,q,Rad(2.1f*k),h*.55f,h*.086f,green,.73f);
+        }else if(isle==6){
+            for(int k=0;k<7;k++)
+                Frond(m,q,Rad(a+k*2.4f),h*m.Range(.98f,2.2f),h*.096f,leaf,.24f);
         }else{
             // A six-point rosette grows a facet along every leaf.
             for(int k=0;k<6;k++){

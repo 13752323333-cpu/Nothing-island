@@ -8,22 +8,22 @@ using Object=UnityEngine.Object;
 // different springs of the same island. Only one cell is built per camera.
 public sealed partial class DeepSea : IDisposable {
     public const float Surface=-160, Radius=106;
-    public static readonly string[] Names={"候潮海","回声阶海","双生海沟","落英海","长灯海","镜渊"};
-    public static readonly string[] Sites={"望潮月门","沉没书库","连心拱桥","离岸神社","守望灯塔","倒影星盘"};
-    public static readonly string[] Caves={"藏珠洞","年轮岩廊","牵丝洞","花雨窟","暖灯洞","棱镜洞"};
-    static readonly int[] Haze={0x0c5266,0x164876,0x084744,0x452558,0x0a434d,0x131e50};
-    static readonly int[] Leaf={0x28cbad,0x57b4ce,0x51cba3,0xb086dc,0x39b68e,0x447ac8};
-    static readonly int[] Bloom={0xbffff2,0xffc663,0xff6257,0xff9dc9,0xffaa33,0xa192ff};
-    static readonly int[] Glow={0xffe191,0xffeda3,0xffc098,0xffeadf,0xffe678,0x70f1ff};
-    static readonly int[] Rock={0x355964,0x48617d,0x245452,0x554465,0x346263,0x263b68};
+    public static readonly string[] Names={"候潮海","回声阶海","双生海沟","落英海","长灯海","镜渊","深苇海"};
+    public static readonly string[] Sites={"望潮月门","沉没书库","连心拱桥","离岸神社","守望灯塔","倒影星盘","沉苇廊"};
+    public static readonly string[] Caves={"藏珠洞","年轮岩廊","牵丝洞","花雨窟","暖灯洞","棱镜洞","藏叶窟"};
+    static readonly int[] Haze={0x0c5266,0x164876,0x084744,0x452558,0x0a434d,0x131e50,0x063d37};
+    static readonly int[] Leaf={0x28cbad,0x57b4ce,0x51cba3,0xb086dc,0x39b68e,0x447ac8,0x259f73};
+    static readonly int[] Bloom={0xbffff2,0xffc663,0xff6257,0xff9dc9,0xffaa33,0xa192ff,0x6dd89a};
+    static readonly int[] Glow={0xffe191,0xffeda3,0xffc098,0xffeadf,0xffe678,0x70f1ff,0xffdc7a};
+    static readonly int[] Rock={0x355964,0x48617d,0x245452,0x554465,0x346263,0x263b68,0x275044};
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
     const float Tau=Mathf.PI*2;
-    static readonly Pool[] cells=new Pool[6];
+    static readonly Pool[] cells=new Pool[Names.Length];
     public static Vector3 Center(int i)=>new Vector3(300*(i-2.5f),Surface,870);
     public static int Region(Vector3 p){
         if(p.y>Surface+14 || p.y<Surface-110 || Mathf.Abs(p.z-870)>130)return -1;
         int i=Mathf.RoundToInt(p.x/300+2.5f);
-        return i>=0 && i<6 && Mathf.Abs(p.x-Center(i).x)<130?i:-1;
+        return i>=0 && i<Names.Length && Mathf.Abs(p.x-Center(i).x)<130?i:-1;
     }
     public static Pool Water(Vector3 p){
         int i=Region(p);
@@ -44,7 +44,9 @@ public sealed partial class DeepSea : IDisposable {
     public int Count=>((Progress&1)!=0?1:0)+((Progress&2)!=0?1:0);
     public static float Depth(Vector3 p)=>Surface-p.y;
     int isle=-1,built=-1;
-    readonly int[] lit=new int[6];
+    readonly int[] lit=new int[Names.Length];
+    readonly bool saveProgress;
+    public DeepSea(bool saveProgress=true){this.saveProgress=saveProgress;}
     Transform root;
     Material mat;
     Color mist,stone,green,bud,light;
@@ -73,11 +75,12 @@ public sealed partial class DeepSea : IDisposable {
             var ruin=new ForestMesh(913+isle);
             Sanctuary(ruin);
             Add(ruin,Sites[isle],true);
-            Grow();Populate();
+            Grow();Populate();BuildStory();
             mat.SetVector("_Ruin",Ruin);mat.SetVector("_Core",Pearl);
         }
         isle=index;
         root.gameObject.SetActive(true);
+        ResetStory();
         echo=-100;
         mat.SetVector("_Echo",new Vector4(0,0,0,echo));
         Physics.SyncTransforms();
@@ -109,6 +112,7 @@ public sealed partial class DeepSea : IDisposable {
         mat.SetFloat("_T",t);mat.SetFloat("_Lit",Progress);
         mat.SetVector("_Diver",p);
         School(t,p-Origin);
+        AdvanceStory(t,p);
     }
     public static Vector3 Swim(SpiritMotor motor,Vector3 move,bool up,bool down,bool fast,
         float dt,ref Vector3 drift){
@@ -130,6 +134,7 @@ public sealed partial class DeepSea : IDisposable {
             foreach(var mesh in used)Free(mesh);
             Free(root.gameObject);
         }
+        Free(whaleCall);whaleCall=null;voice=answer=null;
         Free(mat);built=-1;
     }
     public void Dispose(){Clear();isle=-1;}

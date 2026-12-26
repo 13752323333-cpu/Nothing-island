@@ -3,10 +3,10 @@ using static ForestMesh;
 
 public sealed partial class DeepSea {
     readonly Transform[] animals=new Transform[38];
-    static readonly string[] Fauna={"月冠水母","琥珀蝶鱼","双尾海马","飞花鳐","灯背海龟","星纹鲸"};
+    static readonly string[] Fauna={"月冠水母","琥珀蝶鱼","双尾海马","飞花鳐","灯背海龟","星纹鲸","苇叶鱼"};
     void Populate(){
         for(int j=0;j<animals.Length;j++){
-            // A single whale mirrors the diver. Its shoal is much smaller,
+            // A single whale swims a slow loop. Its shoal is much smaller,
             // leaving the central disc and the camera line unobstructed.
             bool fry=j>=26 || (isle==5 && j>0);
             if(j==0 || j==(isle==5?1:26)){
@@ -99,6 +99,14 @@ public sealed partial class DeepSea {
                 m.StemArc(X*s*.68f+Z*.54f,X*s*1.83f+Z*.83f,X*s*2-Z*.67f,.33f,.028f,green,9,12);
                 m.Oval(X*s*.64f-Z, new Vector3(.26f,.13f,.63f),green,12);
             }
+        }else if(isle==6){
+            // Thin, leaf-like fish that disappear edge-on among the reeds.
+            m.Oval(Vector3.zero,new Vector3(.12f,.48f,.93f),green,6,12,8);
+            m.Quad(-Z*.63f,-Z*1.49f+Y*.44f,-Z*1.24f,-Z*1.52f-Y*.4f,bud,6);
+            for(int s=-1;s<=1;s+=2){
+                Eye(X*s*.089f+Z*.62f+Y*.12f,.057f);
+                m.StemArc(X*s*.12f+Z*.36f,X*s*.46f-Z*.08f,X*s*.23f-Z*.63f,.096f,.012f,light,7,6);
+            }
         }else{
             m.Oval(Z*.61f,new Vector3(1.1f,.93f,2.07f),stone,6,18,12);
             m.Oval(Z*.92f-Y*.31f,new Vector3(1,.71f,1.66f),bud,6,16,9);
@@ -138,9 +146,9 @@ public sealed partial class DeepSea {
         if(isle==4 && j<3 && p.z<16 && p.z> -64 && Mathf.Abs(p.x)<12)
             q=Vector3.Lerp(q,p+new Vector3((j==0?-1:1)*(3+j*.86f),1.4f+f,2.7f+j),1-S(11,22,(p-q).magnitude));
         if(isle==5 && j==0){
-            q.x=-Mathf.Clamp(p.x,-10,10);
-            q.y=altar.y+Mathf.Clamp(p.y-altar.y+5,8,22)+1.3f*f;
-            q.z=altar.z-9.4f;
+            q.x=7*Sin(t*.13f);
+            q.y=altar.y+14+1.5f*f;
+            q.z=-25+Cos(t*.13f)*3.5f;
         }
         q.y=Mathf.Max(q.y,Ground(q.x,q.z)+3.31f);
         return q;
@@ -151,7 +159,7 @@ public sealed partial class DeepSea {
             var delta=SwimPath(j,t+.13f,p)-a;
             if(j<26 && isle==0)delta=Z;
             if(delta.sqrMagnitude<.000001f)delta=X;
-            if(j<26 && isle==5 && j==0)delta=X;
+            if(isle==5 && j==0)delta.y*=.36f;
             if(j<26 && isle!=5 && Mathf.Abs(a.y-p.y)<4){
                 Vector3 away=a-p;away.y=0;
                 float d=away.magnitude;

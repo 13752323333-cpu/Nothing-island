@@ -7,10 +7,10 @@ using Object=UnityEngine.Object;
 // One garden per real basin. All scenery is permeable, so the authored
 // bottom, tree roots and the capsule stay authoritative for swimming.
 public sealed class TideGardens : IDisposable {
-    public static readonly string[] Titles={"候潮花","昨日时钟","相思枝","送花亭","守夜灯","星镜"};
-    static readonly int[] Deep={0x0a5064,0x235775,0x154844,0x512d62,0x134253,0x181e51};
+    public static readonly string[] Titles={"候潮花","昨日时钟","相思枝","送花亭","守夜灯","星镜","苇间潭"};
+    static readonly int[] Deep={0x0a5064,0x235775,0x154844,0x512d62,0x134253,0x181e51,0x0b493c};
     static readonly int[] Kelp={0x27bea9,0x4bbac0,0x45b78a,0x9878c3,0x189898,0x456cce};
-    static readonly int[] Bloom={0xa6fff4,0xffce6d,0xff7661,0xff99cd,0xffae47,0xc7acff};
+    static readonly int[] Bloom={0xa6fff4,0xffce6d,0xff7661,0xff99cd,0xffae47,0xc7acff,0x8bffbb};
     static readonly int[] Heart={0xffe293,0xfff7cc,0xffdda0,0xffeee2,0xfff599,0x7feaff};
     static readonly Vector3 x=Vector3.right,y=Vector3.up,z=Vector3.forward;
     const float Tau=2*Mathf.PI;
