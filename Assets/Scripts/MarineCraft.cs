@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 using static ForestMesh;
 
 internal sealed partial class ForestMesh {
@@ -42,16 +43,28 @@ internal sealed partial class ForestMesh {
 
     // Bake the short throw of the guide lights into the static vertices.
     // UV.y on kelp is reserved for motion. No per-frame light list.
-    public void LightPools(System.Collections.Generic.List<Vector3> lamps){
+    public void LightPools(List<Vector3> lamps){
         if(lamps.Count==0)return;
+        // The throw is sqrt(24) metres. Index the tiles touched by each
+        // lamp once, so distant quays cost nothing in the cave and vice versa.
+        int Tile(float x)=>Mathf.FloorToInt(x*.125f);
+        var tiles=new Dictionary<Vector2Int,List<Vector3>>();
+        foreach(var lamp in lamps){
+            for(int x=Tile(lamp.x-5);x<=Tile(lamp.x+5);x++)
+                for(int z=Tile(lamp.z-5);z<=Tile(lamp.z+5);z++){
+                    var cell=new Vector2Int(x,z);
+                    if(!tiles.TryGetValue(cell,out var list))tiles.Add(cell,list=new List<Vector3>());
+                    list.Add(lamp);
+                }
+        }
         for(int i=0;i<p.Count;i++){
             int kind=(int)uv[i].x;
             if(kind>2 && kind!=5 && kind!=16)continue;
             Vector3 pos=p[i];
-            if(Mathf.Abs(pos.x)>24 || pos.z< -50 || pos.z>78)continue;
+            if(!tiles.TryGetValue(new Vector2Int(Tile(pos.x),Tile(pos.z)),out var nearby))continue;
             float energy=0;
-            for(int j=0;j<lamps.Count;j++){
-                Vector3 d=lamps[j]-pos;
+            for(int j=0;j<nearby.Count;j++){
+                Vector3 d=nearby[j]-pos;
                 float r=d.sqrMagnitude;
                 if(r>24)continue;
                 float incident=Mathf.Abs(Vector3.Dot(d,normals[i]))/Mathf.Sqrt(.08f+r);

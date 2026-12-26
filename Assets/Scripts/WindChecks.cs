@@ -51,7 +51,11 @@ internal static class WindChecks {
         }
         var all=new FengLetter();
         for(int i=0;i<Keepsakes.StoryCount;i++)all.Finish(Keepsakes.VoiceAt(i));
-        Require(all.Count==108 && new FengLetter(false,all.Snapshot).Count==108,"missing object");
+        Require(all.Count==122 && new FengLetter(false,all.Snapshot).Count==all.Count,"missing object");
+        var old=new FengLetter(false,"1|1|"+new string('1',Keepsakes.OriginalCount)+"|0");
+        Require(old.Count==108 && !old.Fresh && old.Next==WindLines.Memory,"old 108-object save");
+        old.Finish(Keepsakes.VoiceAt(108));old.Finish(Keepsakes.VoiceAt(108));
+        Require(new FengLetter(false,old.Snapshot).Count==109,"dock story after upgrade");
         var route=new WindStory();
         var visit=new WindStory.Visit{moving=true};
         string Next(){
@@ -120,7 +124,7 @@ internal static class WindChecks {
         key.Advance(.1f,2,0,false);
         string locked=WindStory.Tide(key);
         Require(key.Touch() && WindStory.Tide(key)!=locked,"release the key");
-        Debug.Log("Narration passed: 20 regions, 108 memories, nine pairings both ways, saved letter, door, shell and key.");
+        Debug.Log("Narration passed: 20 regions, 122 memories, 16 pairings both ways, saved letter, door, shell and key.");
     }
 }
 #endif

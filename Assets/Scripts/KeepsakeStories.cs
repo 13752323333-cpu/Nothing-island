@@ -1,10 +1,11 @@
-// Each chapter has six small memories. Keep the surface and the sea
-// separate even when both belong to the same island.
+// Preserve the original chapter slots. Additional dock memories are
+// appended so every island, cave and sky story keeps its saved ID.
 #if UNITY_6000_7_OR_NEWER
 [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 #endif
 internal sealed partial class Keepsakes {
-    enum Form { Clock, Lamp, Chair, Glass, Cup, Bell, Book, Frame, Leaf, Plane, Pen, Kite, Spool, Boat, Letter, Chime, Compass, Umbrella, Fan, Flower, Bird, Key, Candle, Mirror, Mask, Moon, Box, Locket, Bottle, Shell, Cage, Anchor, Star, Scope, Wheel, Crown }
+    enum Form { Clock, Lamp, Chair, Glass, Cup, Bell, Book, Frame, Leaf, Plane, Pen, Kite, Spool, Boat, Letter, Chime, Compass, Umbrella, Fan, Flower, Bird, Key, Candle, Mirror, Mask, Moon, Box, Locket, Bottle, Shell, Cage, Anchor, Star, Scope, Wheel, Crown,
+        Drum, Stamp, Shuttle, Paddle, WateringCan, Ticket, Teapot }
     readonly struct Tale {
         public readonly Form form;
         public readonly string title,line,letter,narration;
@@ -14,6 +15,8 @@ internal sealed partial class Keepsakes {
         }
     }
     const int PerChapter=6,SeaStart=7,SkyStart=14;
+    internal const int OriginalCount=108;
+    internal static int DockId(int sea,int end)=>OriginalCount+2*sea+end;
     static readonly int[] Dye={
         0x8ccea9,0xe9b348,0xe98352,0xf597af,0xf9a24c,0x97bbee,0x78d8ae,0x59d6cd,0xb5a0ec,0xf09073,0xff9bbb,0xffd16c,0x7fafe2,0x74deb4,0x84dfdf,0xff8fb4,0x76d9ef,0xc0a5ff
     };
@@ -151,5 +154,20 @@ internal sealed partial class Keepsakes {
         new Tale(Form.Frame,"远方的窗框","他在窗框上画的山，终于和远处的山重合。","我到山的背面了。这里也有人晒被子。"),
         new Tale(Form.Lamp,"升空的灯","母女俩在灯底下画了一扇歪门。","飞得再远，灯也认得回家的路。"),
         new Tale(Form.Crown,"星轨冠","她把小时候贴在床头的星星摘了下来。","今天出门，想把它戴在头发上。"),
+        // Read each coast in either direction. A second visit completes the exchange.
+        new Tale(Form.Drum,"小雷鼓","每逢打雷，姐姐就把这面鼓塞给妹妹。","天上敲一下，我就敲回去一下。"),
+        new Tale(Form.Bell,"系在钳上的铃","寄居蟹搬了三回家，钳子上还系着那只铃。","怕就摇一摇。隔着雨，我也听得见。"),
+        new Tale(Form.Stamp,"昨天的邮戳","老邮差把邮戳上的日期，往回拨了一天。","要真能寄回昨天多好。"),
+        new Tale(Form.Letter,"没有邮票的回信","退信的背面，有一行刚写的小字。","爸，今天也行。锅里留了饺子。"),
+        new Tale(Form.Shuttle,"磨弯的梭子","母亲每织一寸布，就停下来捻一根红线。","这头给你缝袖口，那头我留着。"),
+        new Tale(Form.Spool,"袖口的红线","水手在最想家的夜里，拆开袖口，学着补帆。","妈，你打的结，我闭着眼也会。"),
+        new Tale(Form.Paddle,"只剩一支的桨","渡船停航那天，老船夫把一支桨送给了徒弟。","往后这段水路，你比我熟。"),
+        new Tale(Form.Boat,"往回开的小船","徒弟开出了湾，忽然又调转船头。","师父，您还没坐过第一排呢。"),
+        new Tale(Form.WateringCan,"漏水的小壶","男孩每天拎水去温室，走到门口，只剩半壶。","我已经跑得很快了呀。"),
+        new Tale(Form.Flower,"路边的第一朵","第一朵花开在棚外，第二朵，开在回家的路上。","明天我想慢一点走。"),
+        new Tale(Form.Ticket,"撕成两半的票","售票员把最后一张票撕开，递了半张给独自来的小孩。","等我关了窗，咱俩挨着坐。"),
+        new Tale(Form.Chair,"加座","开场前，水母灯下多了张矮凳。","我给你占的。快来，才刚唱第一句。"),
+        new Tale(Form.Teapot,"藏字的茶壶","外婆教她蘸着茶水，在桌上写不能说的事。","写完了就喝茶。字干了，咱们回家。"),
+        new Tale(Form.Box,"空白的信匣","匣里有七张白纸。最后一张上，留着杯底的圆印。","外婆，今天这件，我想说给你听。"),
     };
 }

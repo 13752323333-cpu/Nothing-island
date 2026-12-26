@@ -41,10 +41,14 @@ internal sealed partial class Keepsakes {
         int failures=0;
         foreach(var patch in patches){
             var center=patch.origin;
-            if(patch.area==Area.Sea)sea.Open(patch.id);else sea.Close();
+            if(patch.area==Area.Sea){
+                sea.Open(patch.id);
+                sea.VerifyHarbors();
+            }else sea.Close();
             havens.Step(center,t);Physics.SyncTransforms();
             Step(center,t,true);Physics.SyncTransforms();
-            if(patch.sites.Count!=PerChapter)throw new System.Exception("Incomplete chapter "+patch.chapter);
+            int count=patch.area==Area.Sea?PerChapter+2:PerChapter;
+            if(patch.sites.Count!=count)throw new System.Exception("Incomplete chapter "+patch.chapter);
             foreach(var site in patch.sites){
                 if(site==null){failures++;continue;}
                 var v=site.view;
@@ -82,6 +86,35 @@ internal sealed partial class Keepsakes {
         sea.Close();
         if(ids.Count!=Stories.Length||failures>0)throw new System.Exception("FAIL "+failures+" of "+Stories.Length);
         Debug.Log("Keepsakes passed "+ids.Count+" unique, physical, readable, fixed poses");
+    }
+}
+
+public sealed partial class DeepSea {
+    internal void VerifyHarbors(){
+        if(DockAt(Arrival(isle))!=-1 || DockAt(Ruin)!=-1 || DockAt(Pearl)!=-1)
+            throw new System.Exception("Harbor overlaps passage "+Names[isle]);
+        for(int end=0;end<2;end++){
+            var from=Dock(end)+Y*2-Z*9;
+            var visitor=Dock(end)+Y*2-Z*3;
+            string where=Names[isle]+" "+DockName(end);
+            if(IslandContact.Reach(from,Z,6,.42f)<6 ||
+                Mathf.Abs(IslandContact.Surface(Relic(end)+Y*.75f)-Dock(end).y)>.12f)
+                throw new System.Exception("Blocked waterfront or missing deck "+where);
+            if(DockAt(Relic(end))!=end || WindStory.Detail(WindStory.Sea+isle,visitor,null,this)!=HarborStory(end))
+                throw new System.Exception("Wrong harbor story "+where);
+            // Same instant and observer, with and without the bell. Only this pair may react.
+            float t=14+end*6;
+            VisitNeighbors(t,visitor-Origin);
+            var pose=new Matrix4x4[residents.Length];
+            for(int j=0;j<pose.Length;j++)pose[j]=residents[j].localToWorldMatrix;
+            int progress=Progress;
+            if(Call(visitor,t-1.35f)==null || Progress!=progress)
+                throw new System.Exception("Harbor changed a ruin or cave "+where);
+            VisitNeighbors(t,visitor-Origin);
+            for(int j=0;j<pose.Length;j++)
+                if((pose[j]!=residents[j].localToWorldMatrix)!=(j/2==end))
+                    throw new System.Exception("Wrong response to bell "+where+" "+j);
+        }
     }
 }
 #endif

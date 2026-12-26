@@ -147,6 +147,13 @@ internal sealed partial class Keepsakes {
             Bank(19,6,wood,110);Bank(-14,12,hook);Bank(-8,-12,desk,170);
             Bank(8,20,wood,45);Bank(13,-14,hook);Bank(-22,-5);break;
         }
+        if(diving){
+            for(int end=0;end<2;end++){
+                int index=DockId(id,end);
+                var mount=end==0?Mount.Lectern:id==0?Mount.Hook:Mount.Timber;
+                patch.sites.Add(new Site(sea.Relic(end)-center,index,1.38f,mount,Quaternion.identity));
+            }
+        }
         patch.ready=true;
     }
 }

@@ -496,13 +496,25 @@ public sealed class IslandGame : MonoBehaviour {
             void Site(Vector3 where,string name,int bit,float side){
                 var q=Mark(where);
                 Disc(q,5,(deep.Progress&bit)!=0?new Color(1,.82f,.42f):Color.white);
-                Label(new Rect(q.x+(side>0?8:-152),q.y-14,144,27),name+" "+Mathf.RoundToInt(DeepSea.Depth(where))+" m",15);
+                float left=side>0?q.x+8:q.x-152;
+                // Keep both coloured quay pins clear of labels in the middle of the chart.
+                if(q.y>=222 && q.y<=289)left=side>0?342:14;
+                Label(new Rect(left,q.y-14,144,27),name+" "+Mathf.RoundToInt(DeepSea.Depth(where))+" m",15);
             }
             Site(deep.Ruin+Vector3.up*4,DeepSea.Sites[deep.Isle],1,-1);
             Site(deep.Pearl,DeepSea.Caves[deep.Isle],2,1);
             Site(deep.Passage(0),"洞口",0,1);
             Site(deep.Encounter,TideMoment.Titles[deep.Isle],0,1);
             Site(DeepSea.Arrival(deep.Isle),"入口",0,-1);
+            for(int j=0;j<2;j++){
+                var dock=deep.Dock(j);
+                var tint=j==0?new Color(.45f,1,.82f):new Color(1,.71f,.48f);
+                var pin=Mark(dock);
+                Disc(pin,7,new Color(.04f,.16f,.21f));Disc(pin,4.7f,tint);
+                float left=dock.x<deep.Origin.x?45:277;
+                Disc(new Vector2(left,398),5,tint);
+                Label(new Rect(left+8,384,171,28),deep.DockName(j)+"  "+Mathf.RoundToInt(DeepSea.Depth(dock))+" m",15);
+            }
             var pos=Mark(p);
             Disc(pos,5,new Color(1,.78f,.23f));
             Disc(pos+new Vector2(Mathf.Sin(yaw*Mathf.Deg2Rad),-Mathf.Cos(yaw*Mathf.Deg2Rad))*10,2,Color.white);

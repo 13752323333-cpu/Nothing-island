@@ -10,6 +10,7 @@ public sealed partial class DeepSea {
             for(int j=0;j<86;j++){
                 var d=Rad((part+m.Range(0,1))*Tau/8);
                 var q=d*m.Range(10,89);
+                if(OverDeck(q))continue;
                 if(Mathf.Abs(q.z+26)<15 && Mathf.Abs(q.x)<StoryMargin)continue;
                 if(Mathf.Abs(q.x)<6.75f && q.z> -49 && q.z<19)continue;
                 if(q.z>=17 && q.z<73 && Mathf.Abs(q.x-Channel((q.z-18)/54))<CaveRadius+8)continue;

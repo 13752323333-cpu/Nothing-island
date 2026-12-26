@@ -27,7 +27,7 @@ internal sealed partial class Keepsakes {
         readonly Color silk,light;
         readonly int chapter,fabric,metal,lit;
         public Maker(int index,bool sky){
-            chapter=index/PerChapter;
+            chapter=index<OriginalCount?index/PerChapter:SeaStart+(index-OriginalCount)/2;
             bool sea=chapter>=SeaStart&&chapter<SkyStart;
             m=main;
             silk=C(Dye[chapter]);light=Color.Lerp(silk,Color.white,.56f);
@@ -78,6 +78,71 @@ internal sealed partial class Keepsakes {
         public void Draw(Form form){
             const float tau=2*Mathf.PI;
             switch(form){
+            case Form.Drum:
+                Rod(-Y*.22f,Y*.22f,.37f,silk,-1,20);
+                for(int s=-1;s<=1;s+=2){
+                    Rod(Y*s*.21f,Y*s*.25f,.39f,paper,-1,24);
+                    Ring(Y*s*.2f,.39f,gold,true,.026f);
+                }
+                for(int k=0;k<16;k++)
+                    Rod(Rad(k*tau/16)*.39f+Y*(k%2==0?.2f:-.2f),Rad((k+1)*tau/16)*.39f+Y*(k%2==0?-.2f:.2f),.011f,oak);
+                Hinge(V(.49f,.39f),Z,-47);
+                Rod(V(.49f,.39f),V(-.05f,.32f),.023f,oak);
+                Bead(V(-.05f,.32f),.079f,.079f,.079f,light);break;
+            case Form.Stamp:
+                Block(-Y*.14f,.68f,.13f,.51f,oak);
+                Block(-Y*.053f,.59f,.051f,.44f,silk);
+                Hinge(O,Z,-14,Y*.26f);
+                Rod(O,Y*.107f,.25f,gold,-1,20);
+                Rod(Y*.107f,Y*.41f,.19f,oak,.066f);
+                Bead(Y*.48f,.196f,.139f,.18f,oak);
+                Bead(V(0,.47f,-.17f),.039f,.046f,.024f,light);break;
+            case Form.Shuttle:
+                for(int s=-1;s<=1;s+=2){
+                    var tip=V(s*.56f,.06f);
+                    for(int k=-1;k<=1;k+=2)
+                        Rod(tip,V(0,k*.17f),.034f,oak,.068f);
+                    Rod(O,tip,.04f,gold);
+                }
+                Hinge(O,X,148);
+                for(int k=-5;k<=5;k++)
+                    m.Hoop(X*(k*.036f),Y,Z,.108f,.021f,C(0xcb3929),16,12);
+                Rod(-Z*.11f,V(.46f,-.2f,-.17f),.021f,light);break;
+            case Form.Paddle:
+                Block(O,.57f,.11f,.32f,oak);
+                Ring(O,.084f,gold);
+                Hinge(O,Z,-51);
+                Rod(V(.61f,-.16f),V(-.28f,.08f),.037f,oak);
+                Rod(V(.6f,-.23f),V(.63f,-.09f),.04f,gold);
+                Feather(V(-.24f,.067f),V(-.51f,.14f),.17f,silk);break;
+            case Form.WateringCan:
+                Rod(-Y*.27f,Y*.19f,.29f,silk,.25f,16);
+                Ring(Y*.19f,.25f,gold,true);
+                Ring(X*.26f,.21f,oak,false,.031f);
+                Rod(-X*.24f-Y*.14f,V(-.57f,.23f),.083f,silk,.044f);
+                Rod(V(-.57f,.23f),V(-.63f,.3f),.046f,gold,.12f);
+                Hinge(-Y*.27f,Y,0,-Y*.19f);
+                for(int j=-1;j<=1;j++)Bead(V(j*.12f,-.32f-.045f*j,-.17f),.024f,.046f,.024f,light);
+                break;
+            case Form.Ticket:
+                for(int k=0;k<2;k++){
+                    if(k==1)Hinge(-Y*.16f,Z,24,V(.19f,.12f));
+                    var mid=X*(k==0?-.213f:.213f);
+                    Block(mid,.409f,.49f,.06f,paper);
+                    Block(mid-Y*.13f-Z*.041f,.41f,.057f,.019f,silk);
+                    for(int j=-1;j<=1;j++)Block(mid+X*j*.072f+Y*.07f-Z*.041f,.026f,.13f,.021f,ink);
+                    for(int j=-3;j<=3;j++)Bead(mid+V((k==0?1:-1)*.193f,j*.061f,-.03f),.014f,.014f,.01f,gold);
+                }
+                break;
+            case Form.Teapot:
+                Bead(O,.33f,.258f,.31f,silk);
+                Ring(X*.31f,.166f,gold,false,.029f);
+                Rod(-X*.24f,V(-.49f,.09f),.089f,paper,.055f);
+                Rod(V(-.49f,.09f),V(-.54f,.21f),.055f,paper,.072f);
+                Ring(-Y*.208f,.169f,gold,true);
+                Hinge(Y*.21f,Z,13,Y*.147f);
+                Bead(Y*.23f,.233f,.059f,.225f,paper);
+                Bead(Y*.31f,.055f,.06f,.055f,light);break;
             case Form.Compass:case Form.Clock:{
                 bool compass=form==Form.Compass;
                 Plate(O,.411f,gold);Plate(-Z*.042f,.366f,compass?ink:paper);

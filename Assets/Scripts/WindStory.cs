@@ -43,6 +43,8 @@ internal sealed class WindStory {
             int i=place-Sea;
             string tide=Tide(deep.Story);
             if(tide!=null || deep.Story.InReach)return tide;
+            int dock=deep.DockAt(p);
+            if(dock>=0)return deep.HarborStory(dock);
             string nearby=deep.Nearby(p);
             return nearby==null?null:nearby==DeepSea.Sites[i]?WindLines.Ruin[i]:WindLines.Cave[i];
         }

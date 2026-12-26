@@ -70,18 +70,20 @@ public sealed partial class DeepSea : IDisposable {
             Basin(rock);Tunnel(rock);
             var ruin=new ForestMesh(913+isle);
             Sanctuary(ruin,rock);
+            Harbors(ruin,rock);
             rock.LightPools(guideLights);
             ruin.LightPools(guideLights);
             Add(rock,"海床与洞窟",true);
             Add(ruin,Sites[isle],true);
             BakeLight(rock,ruin);
-            Grow();Populate();BuildStory();
+            Grow();Populate();BuildStory();SpawnNeighbors();
             mat.SetVector("_Ruin",Ruin);mat.SetVector("_Core",Pearl);
         }
         isle=index;
         root.gameObject.SetActive(true);
         ResetStory();
-        echo=-100;
+        echo=-100;answering=-1;
+        VisitNeighbors(0,Arrival(isle)-Origin);
         mat.SetVector("_Echo",new Vector4(0,0,0,echo));
         Physics.SyncTransforms();
     }
@@ -102,6 +104,8 @@ public sealed partial class DeepSea : IDisposable {
     }
     public string Call(Vector3 p,float t){
         echo=t;mat.SetVector("_Echo",new Vector4(p.x,p.y,p.z,t));
+        answering=DockAt(p);
+        if(answering>=0)return DockName(answering)+"    ·    "+Neighbors[isle];
         string place=Nearby(p);
         if(place==null)return null;
         lit[isle]|=place==Sites[isle]?1:2;
@@ -112,6 +116,7 @@ public sealed partial class DeepSea : IDisposable {
         mat.SetFloat("_T",t);mat.SetFloat("_Lit",Progress);
         mat.SetVector("_Diver",p);
         School(t,p-Origin);
+        VisitNeighbors(t,p-Origin);
         AdvanceStory(t,p);
     }
     public static Vector3 Swim(SpiritMotor motor,Vector3 move,bool up,bool down,bool fast,

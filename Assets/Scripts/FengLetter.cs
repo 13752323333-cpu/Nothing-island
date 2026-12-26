@@ -29,7 +29,14 @@ internal sealed class FengLetter {
         (40,80,"海底那截蓝，是日记里掉下来的羽毛。墨水倒还没干。"),
         (44,64,"从前只敢迈出一只脚的那只小鸟，后来飞过了整片落英海。"),
         (53,91,"长椅早就不在了。可你看，那朵迟到的花，还是有人戴上了。"),
-        (68,102,"写下明早见的人，真的来敲窗了。守约的声音，真好听。")
+        (68,102,"写下明早见的人，真的来敲窗了。守约的声音，真好听。"),
+        (108,109,"我在屋檐下听过这支曲子。雷一声，鼓一声，小铃还总抢拍。"),
+        (110,111,"那天，邮局破天荒地早关了门。他赶着回家吃饺子呢。"),
+        (112,113,"后来船帆上有一小段红。母亲站在岸上，一眼就认出了它。"),
+        (114,115,"坐到船头他才发现，原来自己摆了一辈子渡的河，这么好看。"),
+        (116,117,"那只壶后来补好了吗？我看见壶底又多了两个小洞。"),
+        (118,119,"台上唱一句，台下跟一句。那晚最跑调的，嗯，是我。"),
+        (120,121,"她开口前，外婆起身关了窗。那回，我乖乖留在了外面。")
     };
     internal FengLetter(bool remember=false,string snapshot=null){
         this.remember=remember;
@@ -39,9 +46,9 @@ internal sealed class FengLetter {
         if((parts.Length!=3 && parts.Length!=4) || !int.TryParse(parts[0],out int stage) || stage<0 ||
             stage>WindLines.Journey.Length+1+WindLines.Ending.Length ||
             !int.TryParse(parts[1],out int pairs) || pairs<0 || pairs>=1<<Pairs.Length ||
-            parts[2].Length!=read.Length)return;
+            (parts[2].Length!=read.Length && parts[2].Length!=Keepsakes.OriginalCount))return;
         foreach(char c in parts[2])if(c!='0' && c!='1')return;
-        parts[2].CopyTo(0,read,0,read.Length);
+        parts[2].CopyTo(0,read,0,parts[2].Length);
         foreach(char c in read)if(c=='1')Count++;
         page=stage;links=pairs;
         // In the original three-field save, a completed ending already used
