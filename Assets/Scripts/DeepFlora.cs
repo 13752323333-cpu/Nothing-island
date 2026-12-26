@@ -18,7 +18,11 @@ public sealed partial class DeepSea {
                 if(hold.y> -2.2f)continue;
                 // At depth, light-hungry kelp yields to shorter, sparse growth.
                 float size=.39f+.61f*S(-67,-19,hold.y);
-                Patch(m,hold-Y*.19f,h*size);
+                // Outer beds get a smaller, open silhouette. Keep full
+                // fronds, tips and coral branches near all three routes.
+                if(q.sqrMagnitude>45*45 && Mathf.Abs(q.x)>21)
+                    Fringe(m,hold-Y*.16f,h*size);
+                else Patch(m,hold-Y*.19f,h*size);
             }
             for(int j=0;j<8;j++){
                 float t=(part+j/8f)/8f;
@@ -72,6 +76,17 @@ public sealed partial class DeepSea {
         if(n==0){m.Oval(b,Vector3.one*r*1.21f,Color.Lerp(bud,C(0xe5d1b8),.44f),3,5,3);return;}
         for(int k=-1;k<=1;k+=2)
             Coral(m,b,Quaternion.Euler(m.Range(-25,25),0,k*m.Range(18,46))*d*.75f+Y*d.magnitude*.26f,r*.67f,n-1);
+    }
+    void Fringe(ForestMesh m,Vector3 q,float h){
+        float a=m.Range(0,Tau);
+        var tint=Color.Lerp(green,bud,.29f);
+        for(int j=0;j<4;j++){
+            var d=Rad(a+j*2.4f);
+            float size=h*(.68f+.21f*Sin(j*2.4f+a));
+            if(isle==6)size*=1.85f;
+            Frond(m,q+d*h*.09f,d,size,h*.078f,j%2==0?green:tint,.44f);
+        }
+        if(isle==2 || isle==3)Coral(m,q,Y*h*.31f+Rad(a)*.19f,h*.049f,1);
     }
     void Patch(ForestMesh m,Vector3 q,float h){
         float a=m.Range(0,Tau);

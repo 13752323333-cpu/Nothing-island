@@ -9,7 +9,7 @@ Shader "Kongling/Undersea" {
     #include "MarineWater.cginc"
     sampler2D _MarineDepth;
     float4 _Mist,_Lamp,_Petal,_Echo,_SeaSun,_Atlas;
-    float4 _Memory,_MemoryColor,_Fires[4];
+    float4 _Memory,_MemoryColor,_Fires[4],_RuinBeam,_CaveBeam;
     float3 _Origin,_Diver,_Ruin,_Core;
     float _T,_Lit;
     struct io{float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float kind:TEXCOORD2;float4 c:COLOR;float warm:TEXCOORD3;float3 skin:TEXCOORD4;};
@@ -72,12 +72,34 @@ Shader "Kongling/Undersea" {
     }
     // Approximate forward scatter in the short, lit water column around
     // a pearl. Stop at the first opaque surface, including the near wall.
-    float Halo(float3 eyeToLamp,float3 ray,float path){
-        float t=clamp(dot(eyeToLamp,ray),0,path);
-        float3 lateral=eyeToLamp-t*ray;
+    float Halo(float3 lateral,float t){
         float d2=dot(lateral,lateral);
         float beam=saturate(1-d2/43);
         return beam*beam*exp2(-.043*t)*saturate(t*.42)/(.89+d2*.83);
+    }
+    // An analytic shaft in local water space, stopped at the visible
+    // surface. Sampling the nearest approach avoids extra ray-march steps.
+    float2 Ribbon(float3 eye,float3 ray,float path,float4 shape){
+        float t=clamp(dot(-eye,ray),0,path);
+        float3 p=eye+ray*t;
+        float halo=Halo(p,t);
+        float range2=dot(eye,eye);
+        float2 glow=float2(halo,0);
+        [branch] if(range2<1600){
+            float side=p.x>=0?1:-1;
+            float2 slope=float2(shape.x*(shape.y>0?side:1),.17);
+            float2 a=eye.xz-slope*eye.y-float2(side*shape.y,0);
+            float2 b=ray.xz-slope*ray.y;
+            t=clamp(-dot(a,b)/max(.02,dot(b,b)),0,path);
+            float2 impact=a+b*t;
+            float height=eye.y+t*ray.y;
+            float r=shape.z*clamp(1-.038*height,.59,1.5);
+            float falloff=exp2(-1.87*dot(impact,impact)/(r*r));
+            float cut=saturate((height+4.5)*.28)*saturate((13-height)*.22);
+            float shaft=shape.w*falloff*cut*saturate((path-t)*.81)*saturate(t*.43)*exp2(-.047*t);
+            glow.y=shaft*saturate((1600-range2)/700);
+        }
+        return glow;
     }
     float3 WaterPath(float3 scene,float3 q,float3 dir,float distanceToEye){
         float3 eye=_WorldSpaceCameraPos-_Origin;
@@ -87,35 +109,50 @@ Shader "Kongling/Undersea" {
         float3 trans=Through(path);
         // World-space in-scattering. Sample at increasing distances, so
         // a diver under a ledge sees illuminated water past the opening.
+        const int samples=4;
         float access=0;
         float shaft=0;
-        [unroll]for(int j=0;j<6;j++){
-            float t=(j+.5)/6;
-            float3 samplePos=eye+dir*(path*t*(.62+.38*t));
-            float2 uv=Projected(samplePos);
-            float top=tex2Dlod(_MarineDepth,float4(uv,0,0)).r;
-            float lit=1-smoothstep(.19,1.21,top-samplePos.y);
-            float vertical=SkyAccess(samplePos);
-            float light=exp(.019*min(0,samplePos.y));
-            access+=light*(.16+.37*vertical+.47*lit);
-            float2 s=(uv-.5)/_Atlas.x;
-            float2 a=s+float2(.27,-.22)*_T;
-            float fronts=sin(dot(a,float2(.37,.28)))+sin(dot(a,float2(.76,-.22))+1.43);
-            float crossSea=sin(dot(a,float2(-.82,1.096))+.52*_T+fronts);
-            float ribbons=saturate(.39+.29*fronts+.21*crossSea);
-            shaft+=lit*light*ribbons*ribbons*ribbons*ribbons;
+        float3 toPearl=_Core-_WorldSpaceCameraPos;
+        // Inside the roof, a short submerged segment has neither open
+        // sky nor direct sun. Fade the shortcut before the mouth.
+        float covered=saturate((16-length(toPearl))*.34)*saturate((22-path)*.22);
+        [branch] if(covered<1){
+            [unroll]for(int j=0;j<samples;j++){
+                float t=(j+.5)/samples;
+                float3 samplePos=eye+dir*(path*t*(.62+.38*t));
+                float2 uv=Projected(samplePos);
+                float top=tex2Dlod(_MarineDepth,float4(uv,0,0)).r;
+                float lit=1-smoothstep(.19,1.21,top-samplePos.y);
+                float vertical=SkyAccess(samplePos);
+                float light=exp(.019*min(0,samplePos.y));
+                access+=light*(.16+.37*vertical+.47*lit);
+                float2 s=(uv-.5)/_Atlas.x;
+                float2 a=s+float2(.27,-.22)*_T;
+                float fronts=sin(dot(a,float2(.37,.28)))+sin(dot(a,float2(.76,-.22))+1.43);
+                float crossSea=sin(dot(a,float2(-.82,1.096))+.52*_T+fronts);
+                float ribbons=saturate(.39+.29*fronts+.21*crossSea);
+                shaft+=lit*light*ribbons*ribbons*ribbons*ribbons;
+            }
         }
+        access=lerp(access,.16*samples*exp(.019*(eye.y+dir.y*path*.47)),covered);
+        shaft*=1-covered;
         float3 waterHue=lerp(_Mist.rgb*_Mist.rgb,float3(.008,.115,.292),.39);
         float3 radiance=waterHue*(_Atlas.z*(.70+.81*saturate(dir.y+.33)+.72*phase));
-        radiance*=access/6;
-        radiance+=float3(.54,.86,.91)*(_Atlas.z*shaft/6)*(.48+1.44*phase);
+        radiance*=access/samples;
+        radiance+=float3(.54,.86,.91)*(_Atlas.z*shaft/samples)*(.48+1.44*phase);
         float3 a=_WorldSpaceCameraPos;
-        float bloom=Halo(_Core-a,dir,path)+.77*Halo(_Ruin+float3(0,4,0)-a,dir,path);
         // Water carries a weak cool reflection around the recess.
         float backGlow=saturate(1-length(q-(_Core-_Origin))/17);
-        radiance+=float3(.012,.063,.115)*backGlow;
+        float3 accent=_Lamp.rgb*_Lamp.rgb;
+        float3 bounced=lerp(float3(.019,.048,.092),accent*.19,.43);
+        radiance+=bounced*backGlow;
+        float3 gate=_Ruin+float3(0,4,0);
+        float2 litGate=Ribbon(a-gate,dir,path,_RuinBeam);
+        float2 litCore=Ribbon(a-_Core,dir,path,_CaveBeam);
+        float bloom=litCore.x+.77*litGate.x;
+        float beams=litCore.y+litGate.y;
         float3 glint=lerp(_Lamp.rgb*_Lamp.rgb,float3(.53,.86,1),.23);
-        return scene*trans+radiance*(1-trans)+glint*bloom*.32;
+        return scene*trans+radiance*(1-trans)+glint*bloom*.32+accent*beams*.54;
     }
     float3 Ceiling(float3 q,float3 ray){
         float4 swell=SeaWaves(q.xz,_T);
@@ -225,7 +262,7 @@ Shader "Kongling/Undersea" {
         }
         if(abs(k-16)<.2){
             float calyx=.7+.38*grain;
-            c+=diffuse*calyx*(.31+.27*rim+.089*n.y);
+            c+=diffuse*calyx*(.27+.25*rim+.089*n.y);
             c+=float3(.14,.18,.16)*rim*rim;
         }
         if(abs(k-6)<.22 || (k>10.5&&k<12.5)){
@@ -258,13 +295,24 @@ Shader "Kongling/Undersea" {
             c=diffuse*(.11+.16*nl*shadow+1.09*_Memory.w)+rim*.26+caustic*shadow*.06;
             c+=direct*shadow*sheen*.59+nacre*(.074+.14*rim);
         }
-        c+=_MemoryColor.rgb*exp(-distance(i.p,_Memory.xyz)*.55)*_Memory.w*.64;
+        if(_Memory.w>0)c+=_MemoryColor.rgb*exp(-distance(i.p,_Memory.xyz)*.55)*_Memory.w*.64;
         if(abs(k-4)<.2)c+=diffuse*.56*(.93+.07*sin(.81*_T+q.y));
         if(abs(k-17)<.2){
             float glass=pow(saturate(dot(v,n)),2);
             float side=pow(1-abs(n.y),2);
-            float3 lamp=lerp(diffuse,float3(1,.49,.18),.51);
-            c=lamp*(.29+glass*.81+side*.26)+float3(1,.79,.48)*glass*.61;
+            float3 lamp=lerp(diffuse,_Lamp.rgb*_Lamp.rgb,.68);
+            c=lamp*(.19+glass*.69+side*.23)+_Lamp.rgb*glass*.46;
+        }
+        if(abs(k-18)<.2){
+            // Porcelain ribs, parchment and the edges of the lotus.
+            c+=diffuse*(.19+.37*rim+.17*grain+.12*nl)+rim*.048;
+        }
+        if(abs(k-19)<.2){
+            float fresnel=pow(1-saturate(dot(v,n)),2);
+            float3 dispersion=.5+.5*cos(float3(2.1,0,4.2)+dot(n,v)*7+q.y*.54);
+            float seam=smoothstep(.79,.98,cos(q.y*1.26+q.x*1.75+grain*.77));
+            c+=diffuse*(.14+.28*seam+fresnel)+dispersion*(.064+.24*fresnel);
+            c+=float3(.12,.49,.71)*pow(saturate(dot(reflect(-v,n),L)),17);
         }
         if(abs(k-10)<.2){
             float shine=pow(saturate(dot(n,normalize(v+float3(-.37,.58,.28)))),22);
@@ -282,12 +330,15 @@ Shader "Kongling/Undersea" {
         // Faint blue water bounce in the grotto, never a second sun.
         c+=float3(.053,.28,.49)*diffuse*(.6+rim)*saturate(1-core/21);
         float t=max(0,_T-_Echo.w);
-        float radius=distance(i.p,_Echo.xyz)-t*17;
         float3 lumen=_Lamp.rgb*_Lamp.rgb;
-        float3 spill=lerp(lumen,float3(1,.49,.19),.39*step(.55,_Lamp.r));
+        float warmLight=saturate((lumen.r-lumen.b)*1.86);
+        float3 spill=lerp(lumen,float3(1,.49,.19),.21*warmLight);
         float beacon=1-step(.21,abs(k-10));
         c+=spill*(diffuse+.029)*power*(1-.92*beacon);
-        c+=lumen*.32*exp(-radius*radius*.34-t*.59);
+        if(t<12){
+            float radius=distance(i.p,_Echo.xyz)-t*17;
+            c+=lumen*.32*exp(-radius*radius*.34-t*.59);
+        }
         c+=spill*(diffuse+.042)*i.warm*(1-.92*step(16.5,k));
         float3 torch=_Diver-i.p;
         c+=float3(.39,.512,.56)*diffuse*(k>12.5?.28:1)*(.1+.9*saturate(dot(normalize(torch+.0001),n)))/(1+dot(torch,torch)*.24);
@@ -296,9 +347,9 @@ Shader "Kongling/Undersea" {
         // fixture, while distant surfaces still fall away into the water.
         float fade=exp(-.043*d);
         result+=float3(.72,.18,.025)*fade*(i.warm*(diffuse+.032)*.96+power*diffuse*.29)
-                *step(.55,_Lamp.r)*(1-beacon);
-        if(abs(k-17)<.2 || abs(k-16)<.2)
-            result+=c*float3(.32,.056,.012)*fade;
+                *warmLight*(1-beacon);
+        if(abs(k-17)<.2 || abs(k-16)<.2 || abs(k-18)<.2 || abs(k-4)<.2)
+            result+=c*float3(.29,.055,.012)*fade;
         return float4(sqrt(max(0,result)),1);
     }
     ENDCG

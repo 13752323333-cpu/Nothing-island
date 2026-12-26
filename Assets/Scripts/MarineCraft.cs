@@ -109,18 +109,7 @@ internal sealed partial class ForestMesh {
         }
     }
 
-    // Low fan-shaped flagstones with a real worn bevel. Visual only.
-    public void Paving(Vector3 o,float inner,float outer,float a,float b,Color col){
-        Vector3 Top(float r,float phi)=>o+Rad(phi)*r;
-        var l=Top(inner+.046f,a+.006f);var r=Top(inner+.046f,b-.006f);
-        var x=Top(outer-.05f,b-.006f);var y=Top(outer-.05f,a+.006f);
-        var down=Vector3.down*.068f;
-        var u=Top(inner,a)+down;var v=Top(inner,b)+down;
-        var w=Top(outer,b)+down;var z=Top(outer,a)+down;
-        Quad(l,r,x,y,col,2);
-        Quad(l,u,v,r,col*.78f,2);Quad(r,v,w,x,col*.88f,2);
-        Quad(x,w,z,y,col*.76f,2);Quad(y,z,u,l,col*.9f,2);
-    }
+
 }
 
 public sealed partial class DeepSea {
@@ -130,7 +119,7 @@ public sealed partial class DeepSea {
     void Shelf(ForestMesh m,Vector3 at,float scale,float phase){
         var lip=C(ReefTint[isle]);
         m.Oval(at+Y*.18f*scale,new Vector3(.58f,.61f,.49f)*scale,stone*.94f,0,7,4);
-        int plates=scale>.98f?5:3;
+        int plates=scale>.98f?4:2;
         for(int j=0;j<plates;j++){
             float f=j/(float)plates;
             var d=Rad(phase+2.4f*j);
@@ -158,22 +147,6 @@ public sealed partial class DeepSea {
                       size*.118f,size*.022f,SeaBronze,4,5);
         }
     }
-    void Mosaic(ForestMesh m,Vector3 o,float outer,int cuts){
-        var pale=Color.Lerp(stone,C(0xe3d7ac),.54f);
-        for(int i=0;i<cuts;i++){
-            float a=Tau*i/cuts,b=Tau*(i+1)/cuts,angle=(a+b)*.5f;
-            float wear=.83f+.13f*Sin(i*13.37f+isle);
-            m.Paving(o+Y*(.051f+.012f*Cos(i*1.3f)),outer*.58f,outer,a+.005f,b-.005f,pale*wear);
-            var d=Rad(angle);var side=Rad(angle+Mathf.PI*.5f);
-            var center=o+Y*.073f;
-            var mid=center+d*(outer*.79f);
-            var point=center+d*(outer*(i%3==0?.48f:.65f));
-            var rim=center+d*outer*.95f;
-            m.Quad(point,mid+side*.11f,rim,mid-side*.11f,SeaBronze,5);
-        }
-        m.SeaRing(o+Y*.072f,X,Z,outer*.56f,.044f,SeaBronze,5,cuts*2,5);
-        m.SeaRing(o+Y*.066f,X,Z,outer*.38f,.024f,bud,4,cuts*2,4);
-    }
     // Grow plates directly from sampled points on the inside of the vault.
     // The curtains stay at the wall, beyond the clear centre of the tunnel.
     void WallGarden(ForestMesh m,Vector3 wall,int side,float phase){
@@ -181,7 +154,7 @@ public sealed partial class DeepSea {
         float scale=.89f+.46f*Sin(phase*2.73f);
         var shelf=wall+inward*scale*.31f;
         var tip=Color.Lerp(bud,C(0x86d5cf),.5f);
-        for(int i=0;i<3;i++){
+        for(int i=0;i<2;i++){
             var at=shelf+scale*(Z*Cos(i*2.4f+phase)*.44f+Y*(i*.36f));
             m.SeaCup(at,scale*(.92f-.17f*i),phase+i,stone,tip);
         }
@@ -195,28 +168,7 @@ public sealed partial class DeepSea {
         }
     }
     void Encrust(ForestMesh m,ForestMesh bed){
-        var center=altar+Y*4;
-        Mosaic(m,altar+Y*.76f,6.42f,36);
-        // An antique compass cradle under the first echo.
-        m.SeaRing(center,X,Y,1.48f,.085f,SeaBronze,5,48);
-        m.SeaRing(center,(X+.45f*Z).normalized,(Y+.55f*Z-.2475f*X).normalized,1.05f,.035f,SeaBronze,5,40);
-        for(int j=0;j<8;j++){
-            var v=Rad(Tau*j/8);var d=X*v.x+Y*v.z;
-            m.Tube(center+d*1.33f,center+d*(j%2==0?1.94f:1.63f),.125f,.012f,SeaBronze,6,5,false);
-        }
         var chamber=Route(.54f);
-        Mosaic(m,chamber+Y*.61f,2.39f,24);
-        var pivot=chamber+Y*4;
-        m.SeaRing(pivot-Z*.14f,X,Y,3.15f,.048f,SeaBronze,5,64);
-        m.SeaRing(pivot-Z*.125f,X,Y,3.04f,.022f,bud,4,64,4);
-        m.SeaRing(pivot,X,(Y+Z*.73f).normalized,1.26f,.042f,SeaBronze,5,40);
-        m.SeaRing(pivot,Z,(X+Y*.35f).normalized,1.12f,.029f,SeaBronze,5,40);
-        for(int k=0;k<48;k++){
-            float a=k*Tau/48;
-            var v=X*Cos(a)+Y*Sin(a);
-            var pos=pivot+v*3.13f-Z*.14f;
-            m.Tube(pos,pos+v*.26f,k%4==0?.064f:.023f,.022f,SeaBronze,4,5,false);
-        }
         // Use the ledges flanking the main swim lane. Leave the encounter
         // clearing, the six-metre passage and the spring arrival unobstructed.
         for(int side=-1;side<=1;side+=2){
@@ -225,9 +177,7 @@ public sealed partial class DeepSea {
                 float x=(j%3==0?5.5f:8.2f)+1.7f*Sin(j*3.5f+side+isle);
                 if(z< -11)x=Mathf.Max(x,StoryMargin+.6f);
                 var rock=Bottom(side*x,z);
-                float dist=(rock-altar).magnitude;
-                if(dist<6.86f)rock+=Y*.76f;
-                else if(dist<7.93f)rock+=Y*.38f;
+                if(Mathf.Abs(z-altar.z)<4.3f && x<6.35f)rock+=Y*.35f;
                 float size=.64f+.37f*(1+Sin(j*4+side+isle));
                 Shelf(m,rock-Y*.08f,size,x+z);
                 bed.FootShade(rock,size*1.7f);

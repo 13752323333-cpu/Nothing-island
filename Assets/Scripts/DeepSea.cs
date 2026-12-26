@@ -13,10 +13,10 @@ public sealed partial class DeepSea : IDisposable {
     public static readonly string[] Names={"候潮海","回声阶海","双生海沟","落英海","长灯海","镜渊","深苇海"};
     public static readonly string[] Sites={"望潮月门","沉没书库","连心拱桥","离岸神社","守望灯塔","倒影星盘","沉苇廊"};
     public static readonly string[] Caves={"藏珠洞","年轮岩廊","牵丝洞","花雨窟","暖灯洞","棱镜洞","藏叶窟"};
-    static readonly int[] Haze={0x197783,0x247d94,0x256b63,0x28748a,0x216e72,0x16496b,0x236766};
+    static readonly int[] Haze={0x184064,0x547675,0x234c5a,0x625985,0x257b83,0x132756,0x0e5346};
     static readonly int[] Leaf={0x679470,0x9b9c4a,0x54856c,0x91727e,0x819342,0x57868a,0x259f73};
-    static readonly int[] Bloom={0xbadbd0,0xdaa349,0xd1664d,0xdf999e,0xe29a44,0x98b0b9,0x6dd89a};
-    static readonly int[] Glow={0xffe191,0xffeda3,0xffc098,0xffeadf,0xffe678,0x70f1ff,0xffdc7a};
+    static readonly int[] Bloom={0xa6d8fd,0xf9ac46,0xfa694e,0xfb90b5,0xef9e39,0x869afa,0x7bdd88};
+    static readonly int[] Glow={0x98dbff,0xffca75,0xff8f6a,0xffcced,0xffed93,0x84bcff,0xafff86};
     static readonly int[] Rock={0x706e60,0x877966,0x565d50,0x897672,0x756451,0x555962,0x646956};
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
     const float Tau=Mathf.PI*2;
@@ -66,9 +66,9 @@ public sealed partial class DeepSea : IDisposable {
             altar=new Vector3(0,Ground(0,-5),-5);
             var rock=new ForestMesh(1983+isle);
             guideLights.Clear();
+            Array.Clear(fires,0,fires.Length);
             Basin(rock);Tunnel(rock);
             var ruin=new ForestMesh(913+isle);
-            Array.Clear(fires,0,fires.Length);
             Sanctuary(ruin,rock);
             rock.LightPools(guideLights);
             ruin.LightPools(guideLights);

@@ -17,6 +17,20 @@ public sealed partial class DeepSea {
         if(power>fires[weakest].w)fires[weakest]=new Vector4(q.x,q.y,q.z,power);
     }
     static readonly float[] Particles={1.08f,.81f,1.32f,.94f,1.15f,.69f,1.19f};
+    // Slope, split, half-width and scatter. Each pair is composed for
+    // the silhouette it crosses. The vault carries the more confined beam.
+    static readonly Vector4[] RuinBeam={
+        new Vector4(.15f,0,.92f,.59f), new Vector4(-.67f,0,2.37f,.42f),
+        new Vector4(.35f,3.18f,1.41f,.58f), new Vector4(-.38f,3.18f,2.87f,.32f),
+        new Vector4(.39f,0,2.58f,.49f), new Vector4(-.37f,0,.91f,.52f),
+        new Vector4(.18f,2.41f,.74f,.54f)
+    };
+    static readonly Vector4[] CaveBeam={
+        new Vector4(-.28f,0,.84f,.46f), new Vector4(.48f,1.12f,1.22f,.38f),
+        new Vector4(.24f,2.67f,1.37f,.61f), new Vector4(0,0,3.31f,.39f),
+        new Vector4(-.39f,2.44f,1.53f,.43f), new Vector4(.64f,1.68f,.66f,.68f),
+        new Vector4(-.19f,0,.77f,.62f)
+    };
     void BakeLight(ForestMesh bed,ForestMesh ruin){
         var air=IslandWeather.SunDirection(isle);
         var sun=air/1.333f;
@@ -45,6 +59,8 @@ public sealed partial class DeepSea {
         lightMap.Apply(false,true);
         mat.SetTexture("_MarineDepth",lightMap);
         mat.SetVectorArray("_Fires",fires);
+        mat.SetVector("_RuinBeam",RuinBeam[isle]);
+        mat.SetVector("_CaveBeam",CaveBeam[isle]);
         mat.SetVector("_SeaSun",new Vector4(sun.x,sun.y,sun.z,Particles[isle]));
         mat.SetVector("_Atlas",new Vector4(1/Span,1f/MapSize,isle==5?.53f:1,air.y));
     }

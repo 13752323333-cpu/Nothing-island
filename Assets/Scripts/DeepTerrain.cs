@@ -73,9 +73,31 @@ public sealed partial class DeepSea {
             float joint=Mathf.PerlinNoise(Cos(a)*3+8+isle,15*t+Sin(a)*2)-.5f;
             float r=CaveRadius+room*4+.5f*Sin(19*t+isle)+.47f*Cos(a*7+k*.42f)+joint*1.44f;
             float h=10+room*6+.76f*Sin(24*t+a*6)+.52f*Sin(a*5-isle)+joint*2;
+            // Both shells and the portal caps sample this same section.
+            // Profile changes taper out below the swimming channel.
+            float roof=S(.36f,.96f,Sin(a));
+            float side=Cos(a);
+            float skew=0;
+            switch(isle){
+                case 0: // ribbed flutes
+                    h+=roof*(1.62f*Cos(a*18)+.73f*Sin(t*49));break;
+                case 1: // shelved stone
+                    r+=S(.25f,.61f,Sin(a))*1.55f;
+                    h+=roof*(1.02f+Mathf.Floor(Mathf.Abs(side)*5)*.62f);break;
+                case 2: // double nave and a deep seam
+                    h+=roof*(1.32f-3.31f*Cos(7*side));break;
+                case 3: // scalloped ceiling
+                    h+=roof*(.72f+1.41f*Sin(a*9+t*23));skew=1.63f*roof*Sin(t*14);break;
+                case 4: // open, high square galleries
+                    r+=roof*2.5f;h+=roof*(1+2.67f*Mathf.Abs(side));break;
+                case 5: // fractured ridge
+                    h+=roof*(1.23f+1.26f*Cos(a*13+t*8));skew=roof*(3.21f*Sin(9*t));break;
+                case 6: // folded canopy
+                    h+=roof*(1.3f+2.41f*side);skew=roof*2.94f;break;
+            }
             if(outer){r+=7.6f+1.8f*Cos(k*.47f+j*.31f);h+=10+3*Sin(j*.69f+t*14)+joint*3;}
             float relief=outer?1.94f*Sin(a*3+isle)+.87f*Cos(a*7+isle)+joint*2.1f:0;
-            return Route(t)+new Vector3(Cos(a)*r,Sin(a)*h,relief);
+            return Route(t)+new Vector3(Cos(a)*r+skew,Sin(a)*h,relief);
         }
         m.Vault(runs,arcs,V,stone,false);
         m.Vault(runs,arcs,V,stone*1.24f,true);
@@ -98,7 +120,7 @@ public sealed partial class DeepSea {
                 // Offset steps in the mineral crust break up the repeated cones.
                 m.FootShade(a,1.46f);
                 var peak=a+Y*h+X*side*.72f;
-                for(int j=0;j<2;j++){
+                for(int j=0;j<(k%4==0?2:1);j++){
                     float u=.26f+.34f*j+.078f*Cos(k*3+side);
                     float r=.83f*(1-u)+.18f;
                     var ledge=Vector3.Lerp(a-Y,peak,u)+Z*Sin(k+j*2.4f)*r*.53f;
@@ -114,65 +136,8 @@ public sealed partial class DeepSea {
                 }
             }
         }
-        // Mark both ends from the outside. These arches trace the openings
-        // without narrowing the usable interior.
-        for(int end=0;end<2;end++){
-            float t=end;var gate=Route(t)+Z*(2*end-1)*.26f;
-            Vector3 PointAt(float a)=>gate+X*((CaveRadius+1.3f)*Cos(a))+Y*(11.4f*Sin(a));
-            for(int k=0;k<22;k++){
-                var a=PointAt(k*Mathf.PI/22);
-                var b=PointAt((k+1)*Mathf.PI/22);
-                m.Tube(a,b,.41f,.42f,stone*1.61f,8,2,false);
-                m.Tube(a-Z*.39f,b-Z*.39f,.088f,.088f,bud,6,4,false);
-                if(k%2==1)m.Oval(a-Z*.57f,Vector3.one*(k==11?.56f:.24f),light,4);
-            }
-            for(int j=0;j<10;j++){
-                var k=gate+Z*(end*2-1)*j*1.24f+Y;
-                for(int s=-1;s<=1;s+=2)m.Oval(k+X*s*(CaveRadius*.32f),Vector3.one*.12f,bud,4);
-            }
-        }
-        // A low inlaid dais leaves the central line open for the player.
-        var o=Route(.54f);
-        for(int j=0;j<3;j++)m.Tube(o+Y*(j*.29f-.29f),o+Y*(j*.29f+.03f),4-j*.6f,4-j*.6f,stone*1.6f,24,2,true);
-        m.SeaRing(o+Y*.68f,X,Z,2.47f,.06f,bud,4,42);
-        m.SeaRing(o+Y*4,X,Y,3.48f,.21f,stone*1.7f,2,42);
-        for(int j=0;j<12;j++){
-            var a=o+Y*4+3.49f*(X*Cos(Tau*j/12)+Y*Sin(Tau*j/12));
-            m.Oval(a,Vector3.one*.217f,j%3==0?light:bud,4);
-        }
-        var center=o+Y*4;
-        for(int k=0;k<12;k++){
-            float a=Tau*k/12;
-            var v=X*Cos(a)+Y*Sin(a);
-            var b=center+v*3.51f;
-            if(isle==0){
-                m.Oval(b+v*.71f,new Vector3(.31f,.31f,.25f),bud,4,12,8);
-                m.Tube(b,b+v*1.67f,.24f,.01f,green,6,3,false);
-            }else if(isle==1){
-                m.Tube(b-v*.72f,b,.069f,.14f,light,8,4,false);
-                m.Box(b+v*.59f,Vector3.one*.61f,stone*1.67f,2,false);
-            }else if(isle==2){
-                if(k%6==0)Coral(m,b-Y*2,Y*1.61f+v*.42f,.32f,3);
-            }else if(isle==3){
-                Frond(m,b,v,1.14f,.5f,bud,1.24f);
-                if(k<6)m.StemArc(b+Y*3,b+Y*1.5f+X,b,.057f,.023f,light,5,4);
-            }else if(isle==4){
-                if(k>0 && k<6){
-                    var hook=b+Y*3;
-                    m.Tube(hook,b,.052f,.052f,green,5,3,false);
-                    m.Oval(hook-Y*1.6f,new Vector3(.33f,.58f,.33f),light,4);
-                }
-            }else{
-                float length=(k%3==0?1.59f:1.07f);
-                m.Tube(b,b+v*length,.42f,.03f,bud,6,16,false);
-                m.Tube(b-Z*.35f,b+v*length,.088f,.01f,light,4,4,false);
-            }
-        }
-        if(isle==1){
-            m.Tube(center,center+X*1.87f+Y*1.44f,.17f,.062f,light,7,4,false);
-            m.Tube(center,center-X*1.62f+Y*.34f,.18f,.047f,bud,7,4,false);
-        }
-        if(isle==5)m.SeaRing(center,X,(Y+Z).normalized,2.55f,.038f,light,4);
-        m.Oval(center,Vector3.one*.59f,light,10,32,20);
+        Portal(m,0);
+        Portal(m,1);
+        Grotto(m,Route(.54f));
     }
 }
