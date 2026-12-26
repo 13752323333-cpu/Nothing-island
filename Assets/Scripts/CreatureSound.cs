@@ -205,6 +205,49 @@ internal sealed partial class WildPlaces {
             case Feature.Conch:At(Fx.Ripple,1.13f,.146f,.55f);break;
         }
     }
+    int lastFlock=-1;
+    float nextField;
+    bool leaping,startled;
+    Vector3 lastBramble,lastSnail;
+    // The outer shores share one flock. Sample the visible bodies after Roam
+    // positions them, and forget motion history when they move to a new shore.
+    internal void ListenToRim(IslandSound audio,Vector3 feet,float dt){
+        if(flockAt<0){lastFlock=-1;return;}
+        int island=flockAt;
+        bool arrival=island!=lastFlock;
+        if(!arrival && (nextField-=dt)>0)return;
+        nextField=.09f;
+        var rim=atlas.rims[island];
+        lastFlock=island;
+        int bird=-1;
+        float best=26*26;
+        for(int i=0;i<5;i++){
+            float d=(rimFlock[i].root.position-feet).sqrMagnitude;
+            if(d<best){best=d;bird=i;}
+        }
+        if(bird>=0){
+            var q=rimFlock[bird].root.position;
+            audio.Play(Fx.Swift,q,.168f,28,7.15f,.93f+bird*.035f);
+            if(alarm[bird]>.12f)audio.Play(Fx.Flap,q,.116f,14,1.24f);
+        }
+        var frog=rimFlock[5].root.position;
+        bool air=frog.y>rim.Surface(frog)+.036f;
+        if(!arrival && leaping && !air){
+            audio.Play(Fx.Grass,frog,.109f,11,.49f,1.32f);
+            audio.Play(Fx.Frog,frog,.131f,15,7.8f);
+        }
+        leaping=air;
+        var bramble=rimFlock[6].root.position;
+        bool alert=alarm[6]>.16f;
+        if(alert && (arrival || !startled))audio.Play(Fx.Nose,bramble,.143f,11,2.4f);
+        startled=alert;
+        if(!arrival && (bramble-lastBramble).sqrMagnitude>.0016f)
+            audio.Play(Fx.Leaves,bramble,.072f,10,.89f,1.31f);
+        var snail=rimFlock[7].root.position;
+        if(!arrival && (snail-lastSnail).sqrMagnitude>.0001f)
+            audio.Play(Fx.Leaves,snail,.026f,6,3.3f,1.38f);
+        lastBramble=bramble;lastSnail=snail;
+    }
     // Plants are GPU instances. Reuse their existing cells for a cheap
     // near-field query instead of adding thousands of trigger colliders.
     internal void BrushSound(IslandSound audio,Chart chart,int island,Vector3 at,float speed,bool guest){

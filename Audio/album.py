@@ -1,19 +1,23 @@
 """Build a portable listening room from the same mastered clips Unity uses."""
 from pathlib import Path
-import json, subprocess as sp, wave, shutil, sys
+import json, re, subprocess as sp, wave, shutil, sys
 from imageio_ffmpeg import get_ffmpeg_exe
 
 ff=get_ffmpeg_exe()
 bank=Path('Assets/Resources/Sound')
 dest=Path(sys.argv[1] if len(sys.argv)>1 else 'Build/IslandSound')
 dest.mkdir(parents=True,exist_ok=True)
+# Use the journal's own east-to-north order for all eighteen outer shores.
+rim=Path('Assets/Scripts/RimSurface.cs').read_text(encoding='utf8')
+shores=re.findall(r'"([^"]+)"',re.search(r'string\[\]\s+Names\s*=\s*\{([^}]+)\}',rim)[1])
+assert len(shores)==len(set(shores))==18
 groups=[
 ('七座岛','雾杉岛 白桦岛 榕树岛 樱雨岛 红杉岛 枯海岛 藏潮岛','听得见吗 半封秋天 榕根系两岸 松开手的那刻 等你一起走 月下的另一面 藏在苇间','Fir Birch Banyan Cherry Redwood Mirage Cove'),
 ('七片海','候潮海 回声阶海 双生海沟 落英海 长灯海 镜渊 深苇海','第一次屏息 纸背的字 两股暖流 钥匙落下 留灯的人 同一片月光 门外的世界','Tide0 Tide1 Tide2 Tide3 Tide4 Tide5 Tide6'),
 ('云海','听风台 绯花屿 落泉岛 星轨庭 自由飞行','解开风绳 花瓣圆舞 等一场雨 遥远的引力 随云鳐远行','Wind Petal Spring Orbit Drift'),
 ('悬空花园','低空一庭 低空二庭 低空三庭 低空四庭 低空五庭 低空六庭 低空七庭','谷上微风 废水道的倒影 翎羽 白石上的影子 蜜色黄昏 常春藤 云边的泉眼','G0 G1 G2 G3 G4 G5 G6'),
 ('高空花庭','晨露庭 金穗庭 碧波庭 晚霞庭 星砂庭 紫藤庭 月白庭','日光落进玻璃 飞过麦浪 水平线之外 晚风的指尖 远方来信 一夜紫藤 回声里的家','G7 G8 G9 G10 G11 G12 G13'),
-('外围小岛','外围岛01 外围岛02 外围岛03 外围岛04 外围岛05 外围岛06 外围岛07 外围岛08 外围岛09 外围岛10 外围岛11 外围岛12 外围岛13 外围岛14 外围岛15 外围岛16 外围岛17 外围岛18','第一束光 顺流 没有寄出的画 山脊上的信号 青苔绒毯 静静靠岸 风筝与山 留在指尖 穿云 天边的灯 折纸船 逆光的花 落日余温 夜航图 心事沉入海底 一枚月牙 快到家了 重逢之前','Rim0 Rim1 Rim2 Rim3 Rim4 Rim5 Rim6 Rim7 Rim8 Rim9 Rim10 Rim11 Rim12 Rim13 Rim14 Rim15 Rim16 Rim17'),
+('十八远屿',' '.join(shores),'第一束光 顺流 没有寄出的画 山脊上的信号 青苔绒毯 静静靠岸 风筝与山 留在指尖 穿云 天边的灯 折纸船 逆光的花 落日余温 夜航图 心事沉入海底 一枚月牙 快到家了 重逢之前',' '.join(f'Rim{i}' for i in range(len(shores)))),
 ('环境声','树林 湖畔 浅溪 叠瀑 深海 高空 夜色 雨幕','林梢的风 水拍石岸 白桦溪流 落水飞沫 水下暗流 高空气流 草虫 叶上雨','Boughs Lapping Brook Cascade Abyss Thermal Crickets Shower')]
 effects=dict(zip('Finch Frog Swift Flap Nose Fawn Hare Owl Fox Bee Whales Shoal Wings Ripple Splash Bubbles Leaves Grass Bark Rock Litter Paper Axle Cloth Keys Drops Clock Ceramic Fire String Quill Swoop Chop'.split(),
                  '蓝尾雀 苔蛙 雨燕 振翅 刺猬 幼鹿 小兔 月眼鸮 赤尾狐 蜜蜂 鲸鸣 鱼群 大翼 涟漪 入水 气泡 拂叶 草地 木板 石面 落叶 翻页 木轴 衣料 钥匙 水滴 钟机 瓷器 火苗 拨弦 书写 掠风 采摘'.split()))

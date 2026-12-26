@@ -122,8 +122,10 @@ public sealed class IslandDetail {
     public void Tick(Vector3 p,int index,Vector3 eye){
         Canopy(p,eye);
         Vector3? guest=world.wake.Guest(out var q)?q:null;
+        // Each hinge already gates its own contact. Another bell struck by
+        // a companion in the same frame must keep its position and attack.
         foreach(var bell in chimes)
-            if(bell.Step(world.wake.Delta,p,guest))world.Sound?.Play(IslandSound.Fx.Chimes,bell.Point,.178f,22,1.25f);
+            if(bell.Step(world.wake.Delta,p,guest))world.Sound?.Reply(IslandSound.Fx.Chimes,bell.Point,.158f,22,0,bell.Pitch);
         if(index!=Active)world.stories.shelters.Focus(index);
         verge.Tick(p,index);
         if(index!=Active){

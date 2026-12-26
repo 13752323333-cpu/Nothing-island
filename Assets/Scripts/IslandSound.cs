@@ -38,7 +38,9 @@ internal sealed class IslandSound : System.IDisposable {
         internal int last=-1;
     }
     readonly Transform root;
-    readonly Channel[] music=new Channel[2],beds=new Channel[7],effects=new Channel[10];
+    const int ActionSlots=4,MotionSlots=2,WorldSlots=8;
+    readonly Channel[] music=new Channel[2],beds=new Channel[7],
+        effects=new Channel[ActionSlots+MotionSlots+WorldSlots];
     readonly SoundSet[] sounds=new SoundSet[System.Enum.GetValues(typeof(Fx)).Length];
     readonly System.Random random=new System.Random(152857);
     int requested=-1,playing=-1;
@@ -100,18 +102,29 @@ internal sealed class IslandSound : System.IDisposable {
     void Emit(Fx kind,Vector3 point,float gain,float distance,float interval,float pitch,bool direct,Cause cause){
         if(environment<.001f || gain<=0 || (!direct && (paused || (point-ear).sqrMagnitude>=distance*distance)))return;
         var set=sounds[(int)kind];
-        if(set.next[(int)cause]>elapsed || set.clips.Count==0)return;
+        // A source with its own contact latch passes zero. It neither
+        // consumes nor resets the cooldown for another source of this kind.
+        if((interval>0 && set.next[(int)cause]>elapsed) || set.clips.Count==0)return;
         bool reply=cause==Cause.Action;
         Channel c=null;
-        // Reserve two voices for interaction even during a flock fly-by.
-        for(int j=reply?0:2;j<effects.Length;j++){
+        // Keep room for both travellers and a whole three-bell gate
+        // over a previous reply, without cutting a sounding tail.
+        const int shared=ActionSlots+MotionSlots;
+        if(reply){
+            for(int j=0;j<ActionSlots;j++)
+                if(!effects[j].player.isPlaying){c=effects[j];break;}
+        }else if(cause==Cause.Player || cause==Cause.Guest){
+            var step=effects[cause==Cause.Player?ActionSlots:ActionSlots+1];
+            if(!step.player.isPlaying)c=step;
+        }
+        if(c==null)for(int j=shared;j<effects.Length;j++){
             if(!effects[j].player.isPlaying){c=effects[j];break;}
         }
         if(c==null)return;
         int pick=random.Next(set.clips.Count);
         if(pick==set.last && set.clips.Count>1)pick=(pick+1)%set.clips.Count;
         set.last=pick;
-        set.next[(int)cause]=elapsed+interval;
+        if(interval>0)set.next[(int)cause]=elapsed+interval;
         var s=c.player;
         s.priority=reply?64:cause==Cause.World?112:88;
         s.transform.position=point;s.spatialBlend=direct?0:1;

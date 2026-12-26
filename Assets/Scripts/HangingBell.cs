@@ -20,7 +20,8 @@ internal sealed class HangingBell {
         bronze=new WaterBody(hook,gauge,drop+.29f,IslandContact.MovingLayer);
         if(tongue)pendant=new WaterBody(tongue,gauge,1.05f,IslandContact.MovingLayer);
     }
-    internal Vector3 Point=>hook.position-Vector3.up*(drop*.48f);
+    internal Vector3 Point=>hook.position-hook.up*(drop*.48f);
+    internal float Pitch=>Clamp(Sqrt(1.95f/drop),.78f,1.18f);
     float Pressure(Vector3 p){
         var v=p-hook.position;
         float height=Clamp(-v.y-.93f,drop*.28f,drop);

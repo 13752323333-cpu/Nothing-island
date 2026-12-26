@@ -84,10 +84,16 @@ public sealed partial class IslandGame {
             sound.BedAt(Bed.Thermal,(forest?.049f:rim>=0?.10f:.15f)*(1-under)+speed*.28f*(1-under),pitch:.87f+speed*.29f);
             if(rim>=0){
                 sound.BedAt(Bed.Crickets,.042f+.039f*Shader.GetGlobalFloat("_Dusk"));
-                var rock=meadow.chart.outliers[rim];
-                var crown=rock.P+Vector3.up*(rock.s*11.6f);
-                float near=InverseLerp(24,2,Vector3.Distance(p,crown));
-                sound.BedAt(Bed.Boughs,.14f*near,pitch:.88f+.34f*rock.s);
+                var isle=meadow.chart.rim[rim];
+                Vector3 crown=isle.tree.P;
+                float best=float.PositiveInfinity;
+                foreach(var tree in isle.grove){
+                    var q=tree.prop.P+Vector3.up*(tree.prop.h*5.2f);
+                    float distance=(p-q).sqrMagnitude;
+                    if(distance<best){best=distance;crown=q;}
+                }
+                float near=InverseLerp(24,2,Sqrt(best));
+                sound.BedAt(Bed.Boughs,.14f*near+.22f*self.leafBrush,pitch:.88f+.035f*isle.season);
                 if(!page && near>0 && (leafIn-=dt)<=0){
                     sound.Play(Fx.Leaves,crown,.147f,25,.6f,.91f);
                     leafIn=sound.Range(4.6f,10.4f);
@@ -134,6 +140,7 @@ public sealed partial class IslandGame {
             }
             if(p.y>105 && (skyIn-=dt)<=0)ListenToSky(cloud);
             ListenToLife(dt,under);
+            meadow.wild.ListenToRim(sound,p,dt);
             memories.NearbySound(sound,p);
         }else{localNoise.Reset();guestNoise.Reset();}
         lastWing=self.WingPhase;lastGuestWing=friend.WingPhase;
@@ -236,7 +243,7 @@ public sealed partial class IslandGame {
         static readonly System.Collections.Generic.HashSet<string> Timber=
             new System.Collections.Generic.HashSet<string>(WildPlaces.Refuges,System.StringComparer.Ordinal){
                 "RootSpan","Laurel","Maple","Cherry","Fir","Elder","Chimes","林间 · Deadwood","林间 · Sapling",
-                "The old banyan","The winter cherry","Aerial roots","Bare limbs over the steps",
+                "The old banyan","The winter cherry","Aerial roots","Bare limbs over the steps","Three bells in weathered timber",
                 "Door in the mist","A closing eye","Two cups beneath a redwood","Tea for two",
                 "雾杉 · 树冠小屋","金叶水车","水车轮缘","榕根灯廊","红杉守夜塔","月帆舟",
                 "垂柳与悬根","潭边 · 悬窗","煎茶篷","竹风琴","野蜜房","风巢","回风车","窗边的空椅"
@@ -247,6 +254,17 @@ public sealed partial class IslandGame {
         float travelled;
         int drips;
         public void Reset(){valid=false;travelled=0;drips=0;}
+        // The edge, worn path and grass use the same coordinates as the
+        // rendered outer shore. Bare rock has no leaves to stir in flight.
+        static Fx OuterGround(Chart chart,Vector3 point){
+            int id=RimSurface.Near(chart,point,.22f);
+            if(id<0)return Fx.Rock;
+            var island=chart.rim[id];
+            var q=point-island.Center;
+            if(island.Coast(Atan2(q.z,q.x))-Sqrt(q.x*q.x+q.z*q.z)<1.15f)return Fx.Rock;
+            if(island.Wear(point)>.56f)return Fx.Soil;
+            return island.season==1 || island.season==3?Fx.Litter:Fx.Grass;
+        }
         public void Move(IslandSound audio,Meadow world,Vector3 at,bool ground,bool swim,bool submerged,bool remote){
             var lake=world.pools.At(at);
             bool water=swim || lake!=null && at.y<lake.level+.13f;
@@ -278,8 +296,15 @@ public sealed partial class IslandGame {
                     string bed=groundHit.collider.name;
                     if(bed.StartsWith("Field",System.StringComparison.Ordinal) || bed==HiddenCove.Name ||
                         IslandGame.GardenAt(at)>=0 || CloudHavens.Nearby(at)>=0){
-                        world.chart.Floor(at,out int index);
-                        audio.Motion(remote,index==1||index==3?Fx.Litter:Fx.Grass,groundHit.point,
+                        Fx cover;
+                        if(bed.StartsWith("FieldFar",System.StringComparison.Ordinal)){
+                            cover=OuterGround(world.chart,groundHit.point);
+                            if(cover==Fx.Rock || cover==Fx.Soil)return;
+                        }else{
+                            world.chart.Floor(at,out int index);
+                            cover=index==1||index==3?Fx.Litter:Fx.Grass;
+                        }
+                        audio.Motion(remote,cover,groundHit.point,
                             .102f*gain*InverseLerp(1.16f,.4f,groundHit.distance),13,.22f,1.13f);
                     }
                 }
@@ -309,13 +334,10 @@ public sealed partial class IslandGame {
                 if(world.trees.paths.Route(i).Wear(hit.point)>.56f)kind=Fx.Soil;
                 else if(i==1||i==3)kind=Fx.Litter;
             }
-            if(i<0 && soft){
-                int id=RimSurface.Near(world.chart,hit.point,.22f);
-                if(id>=0){
-                    var island=world.chart.rim[id];
-                    if(island.Wear(hit.point)>.56f)kind=Fx.Soil;
-                    else if(island.season==1 || island.season==3)kind=Fx.Litter;
-                }
+            if(name.StartsWith("FieldFar",System.StringComparison.Ordinal))kind=OuterGround(world.chart,hit.point);
+            else if(!soft && !wood){
+                int post=System.Array.IndexOf(RimSurface.Names,name);
+                if(post>=0 && post%6!=3 && post%6!=4)kind=Fx.Bark;
             }
             if(drips>0)audio.Motion(remote,Fx.Drops,hit.point,.039f*gain*drips--,11,.2f);
             audio.Motion(remote,kind,hit.point,(land?.24f:.138f)*gain,14,.105f,land?.84f:1);
