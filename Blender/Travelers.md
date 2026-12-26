@@ -2,7 +2,9 @@
 
 ## 查看模型
 
-直接打开 `Viewer.html`。模型和贴图都在文件内，需要支持 WebGL 2 的浏览器。点击角色名可单人查看。选择「手部」后点「掌心」或「手背」，选择「足部」后点「足弓」或「足底」。拖动旋转，滚轮缩放，按住 Shift 拖动平移。再次点当前特写按钮回到全身。近景取自原模型的三角面。网格开关显示实时三角面，`Details.png` 显示 Blender 四边面。
+如果拿到的是完整资源包，先全部解压，再双击 `Review.html`。点击「掌心」「手背」「脚背」「斜侧」「足弓」或「足底」，在任一人物的图片上左右拖动，两人同步显示实体与四边面。需要看关节过渡时，在下方打开录像，用「上一帧」「下一帧」停在相邻姿势。原图链接可单独放大查看。
+
+要自由旋转角色，直接打开 `Viewer.html`。模型和贴图都在文件内，需要支持 WebGL 2 的浏览器。点击角色名可单人查看。选择「手部」后点「掌心」或「手背」，选择「足部」后点「足弓」或「足底」。拖动旋转，滚轮缩放，按住 Shift 拖动平移。再次点当前特写按钮回到全身。近景取自原模型的三角面。网格开关显示实时三角面，`Details.png` 显示 Blender 四边面。
 
 | 文件 | 用途 |
 | --- | --- |
@@ -12,6 +14,7 @@
 | `Comparison.png` 与 `Player.png` | 肖像、线框、Unity 正面与斜侧面 |
 | `Flight.png`、`Glide.mp4`、`Gestures.mp4` | 飞行角度、18 秒滑行及表情、48 秒双人待机与动作过渡 |
 | `Game.png`、`GameDetail.png` 与 `Entrance.mp4` | 可选的 Windows 客户端实拍，包含选角、实际跟随视角和移动镜头拍摄的近景 |
+| `Island.mp4` | 可选的局内录像，近景检查手势、脚尖、足弓和悬浮高度 |
 | `Travelers.png` 与 `Travelers.blend` | 角色合影及可编辑场景 |
 | `Turn.mp4` 与 `Turn.blend` | 双人转台，每秒 24 帧，输出 1–192 帧，第 193 帧是循环端点 |
 
@@ -91,6 +94,6 @@ foreach ($pair in @(@('Details','Details'),@('Hover','Glide'),@('Gestures','Gest
 python Blender/package_travelers.py $out --zip --motion --game Assets/Resources/Travelers
 ```
 
-可选的实机对照模式接受两套 16:9 截图。将 `Selection.png`、`OnIsland.png`、`Portrait.png`、`Skim.png`、`Knuckles.png`、`Ground.png`、`Arch.png` 分别放入 `$out/Game/Muguet` 和 `$out/Game/Rowan`，执行 `./Blender/TravelerSheet.ps1 -Directory $out -Sheet Client`。选角页和移动画面保留全幅，其他栏从中心取景。带有选角录像时可在本地归档命令中加上 `--client`。
+可选的实机对照模式接受两套 16:9 截图。将 `Selection.png`、`OnIsland.png`、`Portrait.png`、`Skim.png`、`Knuckles.png`、`Ground.png`、`Arch.png` 分别放入 `$out/Game/Muguet` 和 `$out/Game/Rowan`，执行 `./Blender/TravelerSheet.ps1 -Directory $out -Sheet Client`。选角页和移动画面保留全幅，其他栏从中心取景。带有选角录像时可在本地归档命令中加上 `--client`。同时传入 `--motion --client` 会生成离线对照页 `Review.html` 并放入包中。另有每秒 24 帧的岛上移动实拍时，命名为 `Island.mp4`，放在输出根目录并加上 `--island`。
 
 用 **Kongling → Build Windows** 生成 `Build/Windows/Kongling.exe`。启动后点选角色，或用左右键、A、D、Tab 切换，再按回车或空格确认。选择角色不会清除旅程进度。

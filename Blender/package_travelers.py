@@ -18,6 +18,28 @@ def check_file(path, game=False):
         with path.open('rb') as source:
             if source.read(8)!=b'\x89PNG\r\n\x1a\n':
                 raise ValueError(f'Invalid PNG in {path}')
+    if path.suffix == '.mp4':
+        # Blender can leave a partial file during rendering. A complete movie
+        # must have both the sample index and the video data.
+        size = path.stat().st_size
+        missing = {b'ftyp', b'moov', b'mdat'}
+        with path.open('rb') as source:
+            while source.tell() < size:
+                start = source.tell()
+                length = int.from_bytes(source.read(4), 'big')
+                kind = source.read(4)
+                if length == 1:
+                    length = int.from_bytes(source.read(8), 'big')
+                elif length == 0:
+                    length = size - start
+                if len(kind) != 4 or not source.tell() <= start + length <= size:
+                    raise ValueError(f'Incomplete MP4 in {path}')
+                if start + length > source.tell():
+                    missing.discard(kind)
+                source.seek(start + length)
+        if missing:
+            raise ValueError(f'Missing MP4 boxes {missing} in {path}')
+        return
     if path.suffix not in ('.fbx', '.glb'):
         return
     b = path.read_bytes()
@@ -45,7 +67,16 @@ def distribute(root, target):
         print(result.name, result.stat().st_size, 'bytes')
 
 
-def archive(root, motion=False, game=None, client=False):
+def review_page(root, island=False):
+    # The in-game clip is optional, even when a client contact sheet is present.
+    template = Path(__file__).with_name('traveler_review.html').read_text(encoding='utf8')
+    clip = '<button data-file="Island">岛上实拍</button>' if island else ''
+    target = root / 'Review.html'
+    target.write_text(template.replace('<!--ISLAND_FILM-->', clip), encoding='utf8')
+    return target
+
+
+def archive(root, motion=False, game=None, client=False, island=False):
     paths = [root / n for n in ('Travelers.png','Comparison.png','Foundation.png','Details.png',
                                  'Viewer.html','Travelers.blend','Turn.mp4','Turn.blend')]
     if client:
@@ -62,6 +93,8 @@ def archive(root, motion=False, game=None, client=False):
         paths.extend(root / name / (n+'.png') for n in ('Costume','Feet','FootSide','Hand'))
         for aspect in ('Palm','Dorsal','Instep','Arch','Sole','FootTurn'):
             paths.extend(root / name / (aspect+suffix+'.png') for suffix in ('','Wire'))
+    if island:
+        paths.append(root / 'Island.mp4')
     game_files = []
     if game:
         for name in NAMES:
@@ -71,6 +104,8 @@ def archive(root, motion=False, game=None, client=False):
         check_file(path)
     for path in game_files:
         check_file(path,game=True)
+    if client and motion:
+        paths.append(review_page(root, island))
     target = root / 'Travelers.zip'
     # All images and packed Blender files are already compressed.
     with ZipFile(target,'w',compression=ZIP_STORED) as z:
@@ -94,6 +129,7 @@ if __name__ == '__main__':
     p.add_argument('--game', type=Path, metavar='TRAVELERS', help='Include separate Unity FBXs and maps in ZIP')
     p.add_argument('--client', action='store_true', help='Include the two Windows capture sheets, original frames and selection clip')
     p.add_argument('--motion', action='store_true', help='Include the Unity gesture, glide and flight studies')
+    p.add_argument('--island', action='store_true', help='Include a 24 fps in-game Island.mp4 recording')
     opts = p.parse_args()
     if not (opts.players or opts.zip):
         p.error('Pass --players, --zip, or both')
@@ -102,4 +138,4 @@ if __name__ == '__main__':
     if opts.players:
         distribute(opts.root,opts.players)
     if opts.zip:
-        archive(opts.root, opts.motion, opts.game, opts.client)
+        archive(opts.root, opts.motion, opts.game, opts.client, opts.island)

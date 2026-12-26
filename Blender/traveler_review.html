@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' file:; img-src 'self' file:">
+<title>空灵岛 · 手脚模型对照</title>
+<style>
+:root{color-scheme:dark;--paper:#f2f1df;--muted:#afc5bd;--rule:#334847;--gold:#f6d8a2;--wipe:56%;--slate:#383c3f}
+*{box-sizing:border-box}
+body{margin:0;background:#101e20;color:var(--paper);font:15px/1.5 "Microsoft YaHei UI",system-ui,sans-serif}
+main{display:grid;height:100vh;height:100dvh;min-height:630px;grid-template-rows:auto auto 1fr auto auto;grid-template-columns:minmax(0,1fr);margin:auto;max-width:2048px;padding:0 clamp(14px,3vw,58px)}
+header,nav,.row,footer,.toolbar,.controls{display:flex;align-items:center;gap:10px}
+header,footer{justify-content:space-between;padding:16px 0}
+header{border-bottom:1px solid var(--rule)}
+header .row>svg{stroke-width:1.35;color:var(--gold);width:41px;height:46px;margin-right:3px}
+h1,h2,h3,p,figure{padding:0;margin:0}
+h1,h2,h3{font-family:'Songti SC','SimSun',serif;letter-spacing:.1em}
+h1{font-size:23px;line-height:1.3}
+small{display:block;font-size:11px;letter-spacing:.17em;color:var(--muted);font-weight:500}
+svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;width:17px;height:17px;flex:none}
+button,a{display:inline-flex;border:1px solid transparent;align-items:center;justify-content:center;background:transparent;gap:.48em;min-height:38px;font:inherit;white-space:nowrap;padding:6px 14px;color:inherit;border-radius:24px;text-decoration:none;cursor:pointer}
+button:hover,a:hover{background:#ffffff12}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.primary{background:#e7edd7;color:#1c3435;font-weight:600}
+.primary:hover{background:white}
+nav{justify-content:center;padding:14px 0;gap:4px}
+nav button,nav a{padding:6px 22px}
+nav button[aria-pressed=true]{color:var(--gold);border-color:#e2c59378;background:#403f30}
+.sep{height:20px;width:1px;background:var(--rule);margin:0 9px}
+#panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-height:0}
+figure{display:grid;min-height:0;grid-template-rows:auto minmax(0,1fr);background:var(--slate);position:relative;overflow:hidden;border-radius:12px;border:1px solid #435557}
+figcaption{display:flex;align-items:center;justify-content:space-between;background:#203133;padding:8px 16px;border-bottom:1px solid #b4cdbf24}
+h2{font-size:18px}
+figcaption a{font-size:13px;color:var(--muted);min-height:30px;padding:3px 7px}
+figcaption small{letter-spacing:.14em}
+.number{font:500 12px/1.5 ui-monospace,monospace;color:var(--gold);margin-right:6px}
+.window{display:grid;place-items:center;position:relative;min-height:0;min-width:0;overflow:hidden;cursor:ew-resize;touch-action:pan-y;user-select:none}
+.layer{position:absolute;inset:0;margin:auto}
+.layer img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;pointer-events:none}
+.layer img:last-of-type{clip-path:inset(0 0 0 var(--wipe))}
+.axis{position:absolute;left:var(--wipe);top:0;bottom:0;pointer-events:none;width:1px;background:#ffe8c1;box-shadow:0 0 3px #292723}
+.axis svg{position:absolute;top:50%;left:0;transform:translate(-50%,-50%);width:35px;height:35px;padding:6px;border-radius:50%;background:#102222e6;color:var(--gold);border:1px solid #fbdea5;box-shadow:0 3px 14px #0005}
+[data-edge] .axis{display:none}
+.toolbar{padding:15px 0;justify-content:center;gap:12px}
+.toolbar button{min-width:72px}
+#split{color:var(--gold);border:1px solid var(--rule)}
+input{width:min(34vw,490px);accent-color:var(--gold);cursor:ew-resize;margin:0 4px}
+output{min-width:38px;color:var(--muted);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+footer{border-top:1px solid var(--rule);gap:8px;flex-wrap:wrap}
+footer .row{gap:2px;flex-wrap:wrap}
+footer p{font-size:13px;color:var(--muted);margin-right:8px}
+footer a,footer button{font-size:14px;padding:5px 12px}
+footer a{color:var(--gold)}
+dialog{border:1px solid #76958e;background:#172628;border-radius:14px;padding:0;width:min(1100px,94vw,calc(149dvh - 120px));max-width:96vw;max-height:96dvh;color:var(--paper)}
+dialog::backdrop{background:#020e10dd}
+dialog .row{justify-content:space-between;padding:9px 15px}
+video{display:block;width:100%;max-height:72vh;background:#0f181a;aspect-ratio:16/9}
+.controls{gap:4px;display:flex;align-items:center}
+.controls button{border:1px solid var(--rule);font-size:14px}
+.controls output{min-width:82px;text-align:center;margin:0 3px}
+dialog a{font-size:14px;color:var(--gold);padding-inline:6px}
+[hidden]{display:none!important}
+#error{padding:14px 18px;background:#48332c;border-radius:8px}
+@media(max-width:1090px){footer{justify-content:center}footer p{display:none}header,footer{padding-block:12px}
+nav button,nav a{padding-inline:17px}footer a,footer button{padding-inline:9px}#panes{gap:9px}nav{padding:10px 0}}
+@media(max-width:780px){header h1{font-size:19px}header .row>svg{width:30px;height:38px}header .row{gap:5px}header a{font-size:14px;padding:6px 10px}
+header small,figcaption small,footer p,.number{display:none}nav button{padding-inline:11px;font-size:14px}
+.toolbar{gap:6px;padding:12px 0}.toolbar button{min-width:0;font-size:14px;padding-inline:11px}
+figcaption{padding:7px 9px}figcaption .row{gap:2px}
+figcaption h2{font-size:16px}figcaption a{padding-inline:4px}
+footer a,footer button{font-size:13px;padding:4px 9px;min-height:32px}
+footer .row{justify-content:center}footer{gap:3px}}
+@media(max-width:530px){main{padding-inline:10px;min-height:595px}header a:first-child,.sep{display:none}header h1{font-size:17px}
+nav{justify-content:space-between;gap:1px}nav button{font-size:13px;padding:4px 9px;min-height:34px}
+#panes{gap:6px}figcaption{display:block;text-align:center;padding:6px 0 2px}figcaption .row{justify-content:center}
+figcaption a{font-size:12px;padding-inline:7px}.layer{max-width:100%}.axis svg{width:26px;height:26px;padding:3px}
+.toolbar{gap:1px}.toolbar button{padding-inline:9px}.toolbar output{display:none}input{width:38vw}
+main.wide #panes{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+main.wide figcaption{display:flex;padding:3px 10px}
+dialog{width:96vw}dialog .row{padding:7px 10px}.controls button{font-size:13px;padding-inline:11px}
+dialog a{font-size:13px}dialog h3{font-size:16px}}
+@media(max-width:530px){
+  header h1{font-size:16px;letter-spacing:.04em;white-space:nowrap}
+  header a{font-size:13px;padding-inline:9px;min-height:34px}
+  header .row>svg{width:24px;margin-right:0}
+  header{gap:4px;padding:8px 0}
+  .toolbar{gap:4px}
+  input{min-width:0;width:auto;flex:1;margin-inline:2px}
+  nav button{padding-inline:7px}
+  footer .row:first-child{display:grid;grid-template-columns:repeat(3,1fr);column-gap:6px}
+  footer .row:first-child button{padding-inline:8px}
+}
+@media(max-width:368px){
+  header h1{font-size:15px}
+  header a svg{display:none}
+  nav button{padding-inline:6px}
+  .toolbar button{padding-inline:5px}figcaption a{font-size:11px;padding-inline:3px}
+  dialog .row{padding-inline:7px;gap:3px}
+  .controls button{font-size:12px;padding-inline:5px}
+  .controls output{margin:0;min-width:68px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="row">
+    <svg aria-hidden="true" viewBox="0 0 40 46"><path d="M8 41C14 32 9 6 23 5C31 4 35 13 34 18M10 37C11 29 4 23 3 15Q14 18 11 31M11 39Q17 24 28 23Q26 34 11 39M17 12Q21 9 23 16M22 5Q25 2 28 3"/><path d="M23 15C17 15 21 21 17 22L21 23L23 21L25 23L29 22C25 21 29 15 23 15ZM34 17C30 17 32 22 29 23L32 24L34 23L36 24L39 23C36 22 38 17 34 17Z"/></svg>
+    <div><h1>空灵岛 · 手脚对照</h1><small>KONGLING &nbsp; / &nbsp; MODEL STUDY &nbsp; 18</small></div>
+  </div>
+  <div class="row"><a href="Details.png" target="_blank" rel="noopener">查看总图</a>
+  <a class="primary" href="Viewer.html">旋转三维模型 <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 10h14m-6-6 6 6-6 6"/></svg></a></div>
+</header>
+<nav aria-label="观察角度">
+  <button data-key="Palm" aria-pressed="true">掌心</button>
+  <button data-key="Dorsal" aria-pressed="false">手背</button>
+  <i class="sep"></i>
+  <button data-key="Instep" aria-pressed="false">脚背</button>
+  <button data-key="FootTurn" aria-pressed="false">斜侧</button>
+  <button data-key="Arch" aria-pressed="false">足弓</button>
+  <button data-key="Sole" aria-pressed="false">足底</button>
+</nav>
+<section id="panes" aria-label="同一视角下的实体和布线"></section>
+<section class="toolbar" aria-label="拖动分界线，同时对照两位角色">
+  <button id="solid">全实体</button>
+  <input aria-label="左侧实体所占比例" type="range" id="balance" value="56" min="0" max="100">
+  <button id="wire">全布线</button>
+  <button id="split">左右对照</button>
+</section>
+<footer>
+ <div class="row" id="films"><p>动作回放</p>
+   <!--ISLAND_FILM-->
+   <button data-file="Details">手脚同步</button>
+   <button data-file="Glide">滑行表情</button>
+   <button data-file="Gestures">双人动作</button>
+   <button data-file="Entrance">选角</button>
+   <button data-file="Turn">转台</button>
+ </div>
+ <div class="row"><a href="GameDetail.png" target="_blank" rel="noopener">局内特写</a><a href="Game.png" target="_blank" rel="noopener">进岛对照</a><a href="Wardrobe.png" target="_blank" rel="noopener">服装分件</a></div>
+</footer>
+</main>
+<template id="pane">
+ <figure>
+  <figcaption>
+    <div class="row"><span class="number"></span><h2></h2><small lang="en"></small></div>
+    <div class="row"><a target="_blank" rel="noopener">实体原图 ↗</a><a target="_blank" rel="noopener">布线原图 ↗</a></div>
+  </figcaption>
+  <div class="window"><div class="layer"><img draggable="false" alt=""><img draggable="false" alt="">
+    <i class="axis"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M7 6 3 10l4 4M13 6l4 4-4 4"/></svg></i>
+  </div></div>
+ </figure>
+</template>
+<dialog aria-labelledby="filmName">
+ <div class="row"><h3 id="filmName"></h3><button id="exit">关闭 ✕</button></div>
+ <video controls muted playsinline></video>
+ <div class="row">
+   <div class="controls"><button id="previous">上一帧</button><output aria-live="off" id="counter"></output><button id="next">下一帧</button></div>
+   <a id="open" target="_blank" rel="noopener">原片 ↗</a>
+ </div>
+ <p id="error" hidden>请完整解压资源包，或点「原片」使用本地播放器查看。</p>
+</dialog>
+<script>
+"use strict";
+const get = id => document.getElementById(id);
+const panes = get("panes"), balance = get("balance");
+const views = Array.from(document.querySelectorAll("nav button"));
+function compare(value){
+  balance.value = value;
+  panes.style.setProperty("--wipe",balance.value+"%");
+  panes.toggleAttribute("data-edge",balance.value==="0" || balance.value==="100");
+  balance.setAttribute("aria-valuetext","实体 "+balance.value+"%，布线 "+(100-balance.value)+"%");
+}
+balance.oninput = () => compare(balance.value);
+get("solid").onclick = () => compare(100);
+get("wire").onclick = () => compare(0);
+get("split").onclick = () => compare(50);
+
+const figures = ["Muguet","Rowan"].map((folder,index) => {
+  const item = get("pane").content.cloneNode(true).querySelector("figure");
+  const box = item.querySelector(".window"), layer = item.querySelector(".layer");
+  const links = item.querySelectorAll("a"), images = item.querySelectorAll("img");
+  const actor = ["铃兰","花楸"][index];
+  item.querySelector(".number").textContent = "0"+(index+1);
+  item.querySelector("h2").textContent = actor;
+  item.querySelector("small").textContent = folder.toUpperCase();
+  panes.append(item);
+  function fit(){
+    if(!images[0].naturalHeight) return;
+    const aspect = images[0].naturalWidth / images[0].naturalHeight;
+    const w = Math.min(box.clientWidth, box.clientHeight*aspect);
+    layer.style.width = w+"px";
+    layer.style.height = w/aspect+"px";
+  }
+  const observer = new ResizeObserver(fit);
+  observer.observe(box);
+  images[0].onload = fit;
+  function drag(event){
+    const rect = layer.getBoundingClientRect();
+    if(rect.width) compare(Math.round((event.clientX-rect.left)*100/rect.width));
+  }
+  box.onpointerdown = event => {
+    if(!event.isPrimary || event.button!==0) return;
+    box.setPointerCapture(event.pointerId);
+    drag(event);
+  };
+  box.onpointermove = event => {
+    if(box.hasPointerCapture(event.pointerId)) drag(event);
+  };
+  return button => {
+    images.forEach((image,i) => {
+      const name = actor+button.textContent+(i?"布线":"实体");
+      const file = folder+"/"+button.dataset.key+(i?"Wire":"")+".png";
+      links[i].href = file;
+      links[i].setAttribute("aria-label", "查看"+name+"原图");
+      image.alt = name;
+      image.src = file;
+    });
+  };
+});
+function showView(button){
+  for(const view of views) view.setAttribute("aria-pressed",String(view===button));
+  document.querySelector("main").classList.toggle("wide",["Arch","Sole"].includes(button.dataset.key));
+  figures.forEach(show => show(button));
+}
+for(const view of views) view.onclick = () => showView(view);
+showView(views[0]);
+compare(56);
+
+const dialog = document.querySelector("dialog"), movie = document.querySelector("video");
+const frames = () => Math.round(movie.duration*24);
+function frame(){
+  return Math.max(0,Math.min(frames()-1,Math.floor(movie.currentTime*24+.0001)));
+}
+function update(){
+  const ready = Number.isFinite(movie.duration) && movie.duration>0;
+  get("previous").disabled = !ready || (movie.paused && frame()===0);
+  get("next").disabled = !ready || (movie.paused && frame()===frames()-1);
+  get("counter").textContent = ready ? (frame()+1)+" / "+frames() : "—";
+}
+function step(delta){
+  movie.pause();
+  if(!Number.isFinite(movie.duration)) return;
+  const n = Math.max(0,Math.min(frames()-1,frame()+delta));
+  movie.currentTime = (n+.5)/24;
+  update();
+}
+for(const event of ["loadedmetadata","timeupdate","pause","play","seeked","ended"]) movie.addEventListener(event,update);
+movie.onerror = () => { if(dialog.open) get("error").hidden = false; };
+get("next").onclick = () => step(1);
+get("previous").onclick = () => step(-1);
+get("exit").onclick = () => dialog.close();
+dialog.addEventListener("close",() => {
+  movie.pause();
+  movie.removeAttribute("src");
+  movie.load();
+});
+for(const button of document.querySelectorAll("#films button")){
+  button.onclick = () => {
+    get("filmName").textContent = button.textContent;
+    get("error").hidden = true;
+    get("open").href = movie.src = button.dataset.file+".mp4";
+    dialog.showModal();
+    update();
+    movie.play().catch(() => { if(movie.error && dialog.open) get("error").hidden = false; });
+  };
+}
+</script>
+</body>
+</html>
