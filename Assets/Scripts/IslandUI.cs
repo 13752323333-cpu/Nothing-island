@@ -385,7 +385,7 @@ public sealed partial class IslandGame {
             DrawStyledText(pbar,prompt,text,17,UiIvory,1);
             return;
         }
-        bool showHints=Time.timeSinceLevelLoad<40||aloft||rest||swimming||deep.Active;
+        bool showHints=clock<40||aloft||rest||swimming||deep.Active;
         if(!showHints)return;
         // Build compact contextual keycap strip instead of an 800px plain string wall.
         (string k,string l)[] items;
@@ -438,6 +438,8 @@ public sealed partial class IslandGame {
 
         // Header
         DrawStyledText(new Rect(mx,my+18,mw,42),"空  灵  岛",text,30,UiIvory,a);
+        if(cinema && CanWatchOpening && ActionButton(new Rect(mx+mw-184,my+24,148,34),
+            "重看序章   F9",false,false,a,15))cinema.Begin();
         string sub=(deep.Active?DeepSea.Names[deep.Isle]:aloft?"风眠云海":current>=0?NameOf(current):"云海")+
             "   ·   "+room.Status;
         DrawStyledText(new Rect(mx,my+58,mw,24),sub,text,14,UiCeladon,.9f*a);
