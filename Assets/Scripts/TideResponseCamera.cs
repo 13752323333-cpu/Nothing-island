@@ -20,19 +20,19 @@ internal sealed class TideResponseCamera {
         return Pulse(seconds)+Pulse(seconds-.92f);
     }
     internal static void Compose(Vector3 center,Vector3 toward,float distance,float height,float fraction,
-                                float aspect,ref Vector3 eye,ref Vector3 target,ref float lens){
+                                float aspect,ref Vector3 eye,ref Vector3 target,ref float lens,RelicSubject item=default){
         if(fraction<=0)return;
         float span=height*Max(1,1.42f/Max(.6f,aspect));
         var back=toward.normalized;
-        var reach=Max(.45f,IslandContact.Reach(center,back,distance,.135f));
-        var to=center+back*reach;
+        var reach=Max(.45f,item.Reach(center,back,distance));
+
         // Interpolate on the viewing sphere so a glance from the other
         // shoulder cannot take the eye straight through the focal point.
         var prior=eye-target;
         target=Vector3.Lerp(target,center,fraction);
         float length=Lerp(prior.magnitude,reach,fraction);
         var axis=Vector3.Slerp(prior.normalized,back,fraction).normalized;
-        if(fraction<1)length=Min(length,Max(.29f,IslandContact.Reach(target,axis,length,.135f)));
+        if(fraction<1)length=Min(length,Max(.29f,item.Reach(target,axis,length)));
         eye=target+axis*length;
         lens=Lerp(lens,Clamp(2*Atan2(.5f*span,reach)*Rad2Deg,22,78),fraction);
     }
@@ -66,7 +66,7 @@ internal sealed class TideResponseCamera {
             float settle=Curve(joining,1,5.5f);
             var offset=Vector3.up*Lerp(.63f,.21f,settle);
             Compose(shot.center+offset,shot.direction,shot.reach+1.71f,shot.height+Lerp(4.81f,1.38f,settle),
-                grade,aspect,ref eye,ref focus,ref lens);
+                grade,aspect,ref eye,ref focus,ref lens,shot.subject);
         }
     }
     static void FollowKey(DeepSea sea,RainRitual act,float aspect,ref Vector3 eye,
@@ -77,7 +77,7 @@ internal sealed class TideResponseCamera {
         var back=Quaternion.Euler(8-17*climb,17+168*f,0)*Vector3.back;
         var aim=sea.Encounter-Vector3.up*(.134f+.19f*climb);
         Compose(aim,back,5.63f-.59f*climb,5.56f-.48f*climb-.147f*beat,
-            Curve(f,0,.106f),aspect,ref eye,ref focus,ref lens);
+            Curve(f,0,.106f),aspect,ref eye,ref focus,ref lens,sea.Subject);
     }
 }
 

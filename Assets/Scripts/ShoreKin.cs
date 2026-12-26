@@ -91,6 +91,10 @@ internal sealed partial class ShoreKin : System.IDisposable {
         float driftCost=trail.DriftCost(i);
         bool craft=BreezeTrial.Site(island)==i && island!=3;
         bool built=craft || i%3==2;
+        // A broad instrument needs the turning space set aside at the
+        // original bend. A flat shelf well outside that bend can leave a
+        // straight approach with its plinth directly across the next leg.
+        if(craft)driftCost=Max(.22f,driftCost);
         float best=float.NegativeInfinity;
         Vector3 choice=aim;
         for(int n=0;n<380;n++){
@@ -123,7 +127,11 @@ internal sealed partial class ShoreKin : System.IDisposable {
                 float edge=path.magnitude;
                 // Set back from the wheel ruts, near enough to be found
                 // on foot. Keep the approach side clear of sharp drops.
+                // A lamp belongs at the turn it lights. Keep the face
+                // inside talking distance of the worn line, even when
+                // there is flatter ground on the far side of the grove.
                 score-=13.7f*Max(0,1.78f-edge)+1.58f*Max(0,edge-3.24f);
+                score-=8.4f*Max(0,edge-3.58f);
                 var step=q+path.normalized*2.08f;
                 float stepY=IslandContact.Surface(step,1.76f);
                 if(Abs(stepY-q.y)>1.55f || world.pools.At(step)!=null)continue;

@@ -39,7 +39,7 @@ internal sealed class IslandStories {
         spots[4]=Ground(4,0,-9.78f);
         spots[5]=m.pools.all.Find(l=>l.isle==5&&l.mirror).At(0,0);
         OldDoor(spots[0]);
-        threshold=new RainThreshold(spots[0]);
+        threshold=new RainThreshold(spots[0],doorPanel.transform);
         knock=Sound(threshold.handle,false);
         var birch=IslandWoods.Tree(1,1,false);
         birch.Place("A closing eye",mat,spots[1]);

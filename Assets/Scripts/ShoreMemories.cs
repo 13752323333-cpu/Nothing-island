@@ -69,7 +69,7 @@ internal sealed partial class ShoreKin {
         // Lift the subject above the lower dialogue panel.
         var up=Vector3.ProjectOnPlane(Y,shot.direction).normalized;
         TideResponseCamera.Compose(shot.center-up*shot.height*.103f,shot.direction,shot.reach,shot.height*1.187f,
-            1,aspect,ref eye,ref focus,ref lens);
+            1,aspect,ref eye,ref focus,ref lens,new RelicSubject(returned[Island],models[ShoreVisit.Heart(Island)]));
     }
 }
 

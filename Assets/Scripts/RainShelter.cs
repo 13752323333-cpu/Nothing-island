@@ -3,6 +3,40 @@ using static UnityEngine.Mathf;
 using static ForestMesh;
 
 internal static partial class RelicWork {
+    // The ferrule leans in a bronze shoe set through the stone. Keep
+    // its socket coaxial with the shaft even when the canopy is tilted.
+    static void UmbrellaStand(ForestMesh m,Vector3 floor,Vector3 center,Vector3 up,Vector3 side,Vector3 outward){
+        var heel=center-up*((center.y-floor.y)/up.y);
+        var collar=heel+up*.345f;
+        Turning(m,heel,1,C(0x385358),Rock,22,(-.066f,.342f),(.036f,.326f),(.072f,.287f),
+            (.078f,.239f),(.104f,.226f),(.148f,.166f));
+        Band(m,heel+Y*.073f,.274f,.012f,Aged,Copper,32);
+        m.Tube(heel+up*.062f,collar,.128f,.082f,Teal,16,Copper,false);
+        for(int j=0;j<3;j++){
+            var at=collar-up*(j*.036f);
+            m.SeaRing(at,side,outward,.081f+.005f*j,j==0?.017f:.009f,j==1?Teal:Brass,Copper,20,6);
+        }
+        for(int j=0;j<7;j++){
+            var d=Rad(j*Tau/7);
+            var at=heel+d*.223f+Y*.102f;
+            Line(m,u=>Vector3.Lerp(at,collar-up*.084f,u)+d*(.036f*Sin(u*PI)),.023f,.012f,
+                j==2?Teal:Aged,Copper,8,5);
+            m.Oval(at,new Vector3(.031f,.021f,.031f),Brass,Gilt,7,4);
+        }
+        // One fine line of salt along the tread, worn away under the soles.
+        for(int s=-1;s<=1;s+=2){
+            var corner=floor+Z*1.247f+X*(s*1.201f);
+            Rail(m,corner-Z*2.49f,corner,.012f,C(0x73644b),Copper,6);
+            Rail(m,corner,corner-X*(s*1.201f),.012f,C(0x73644b),Copper,6);
+            for(int j=0;j<4;j++){
+                var pt=corner-X*(s*.123f*j);
+                var radius=.043f+.015f*Sin(5*j+s);
+                m.SeaRing(pt,X,Z,radius,.011f,C(0x8ca9a1),Rock,11,5);
+                m.Oval(pt,X*radius+Y*.012f+Z*radius,C(0x546d62),Rock,8,4);
+            }
+        }
+    }
+
     // A child's oil-paper umbrella is still open. Whoever came back took
     // their wet shoes off here. No actor or collider stands in the doorway.
     internal static void RainShelter(ForestMesh m,Vector3 floor){
@@ -26,6 +60,7 @@ internal static partial class RelicWork {
             float red=Pow(Abs(t-.54f)*1.71f,1.34f);
             return Color.Lerp(C(0xff8754),C(0x961329),Clamp01(red+.119f*Cos(Tau*v*ribs)));
         },Paper,true);
+        UmbrellaStand(m,floor,center,up,side,outwards);
         Rail(m,center-up*1.967f,cap+up*.187f,.042f,Maple,Timber,12);
         m.Oval(cap+up*.112f,Vector3.one*.091f,Brass,Gilt,10,7);
         for(int j=0;j<ribs;j++){

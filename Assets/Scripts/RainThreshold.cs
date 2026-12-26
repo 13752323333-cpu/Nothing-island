@@ -11,14 +11,15 @@ internal sealed partial class RainThreshold : System.IDisposable {
     internal static readonly Vector3 Pin=new Vector3(.446f,1.168f,-.179f);
     internal static readonly Vector3 Centre=new Vector3(-.093f,1.374f,-.567f);
     internal readonly Transform handle;
-    readonly Transform face;
+    readonly Transform face,door;
     readonly Material patina;
     Material paper;
     Transform letter;
     readonly Vector3 site;
     const float Tau=2*PI;
 
-    public RainThreshold(Vector3 at){
+    public RainThreshold(Vector3 at,Transform door){
+        this.door=door;
         site=at;
         patina=new Material(Resources.Load<Shader>("RainKeeper"));
         patina.SetFloat("_Knocker",1);

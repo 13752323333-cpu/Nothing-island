@@ -52,6 +52,54 @@ internal static class RelicChecks {
         Check(flower.PetalAge==0,"release petal");
     }
 
+    // Rebuild after binding. The scenery, chair and instrument must all be
+    // present when the walking route chooses its final standing point.
+    // The target is often inside a shell. Verify the actual camera body
+    // stays clear when the player orbits below the rim or behind a hinge.
+    static int Orbit(string tag,RelicView wide,RelicView close){
+        Physics.SyncTransforms();
+        int n=0;
+        foreach(bool detail in new[]{false,true})
+        foreach(float aspect in new[]{16/9f,4/3f})
+        foreach(float vertical in new[]{-46f,-22f,0,27f,62f}){
+            var lens=new RelicLens();
+            for(int k=0;k<36;k++){
+                lens.Turn(1,k==0 && detail,k==0?0:10,k==0?vertical:0,0,1);
+                Vector3 eye=default,at=default;
+                lens.Place(wide,close,aspect,1,ref eye,ref at,out float fov);
+                if(!float.IsFinite(fov) || fov>=87.9f || (eye-at).sqrMagnitude<.1521f ||
+                    Physics.CheckSphere(eye,.074f,IslandContact.Obstacles,QueryTriggerInteraction.Ignore))
+                    throw new InvalidOperationException($"Story relics / {tag} detail={detail} yaw={k*10} tilt={vertical} at {eye}");
+                n++;
+            }
+        }
+        return n;
+    }
+    static void Landing(Meadow world,ShoreKin kin,int island){
+        int toy=BreezeTrial.Site(island);
+        Vector3 home=island==HiddenCove.Index?HiddenCove.Spawn:world.chart.Home(island);
+        var route=new WalkRoute();
+        for(int j=0;j<kin.Sites.Length;j++){
+            var p=kin.Sites[j];
+            bool solid=j==toy?island!=3:j%3==2;
+            if(solid){
+                Check(world.pools.At(p)==null,"wet footing "+island+"/"+j);
+                float edge=world.trees.paths.Route(island).PathSide(p).magnitude;
+                Check(edge>=1.6f && edge<=4.16f,"outside trail verge "+island+"/"+j);
+                for(int side=0;side<8;side++){
+                    var dir=ForestMesh.Rad(side*Mathf.PI*.25f);
+                    var q=p+dir*3.23f;
+                    Check(Physics.CapsuleCast(q+Vector3.up*.51f,q+Vector3.up*1.43f,.49f,-dir,4.31f,
+                        1<<IslandContact.MovingLayer,QueryTriggerInteraction.Ignore),"missing surface "+island+"/"+j);
+                }
+            }
+            if(j!=toy && j!=ShoreVisit.Heart(island))continue;
+            route.Hide();
+            var goal=p+Vector3.up*1.18f;
+            route.Guide(world,island,home,goal,13000);
+            Check(route.Ready && Vector3.Distance(route.Sample(home,1000),goal)<2.52f,"unreachable "+island+"/"+j);
+        }
+    }
     [MenuItem("Kongling/Check and Photograph Story Relics")]
     internal static void Capture(){
         Check(!EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling,"run in edit mode");
@@ -82,7 +130,7 @@ internal static class RelicChecks {
             eye.clearFlags=CameraClearFlags.Skybox;
             string path=Path.GetFullPath("Build/Photos/StoryRelics");
             Directory.CreateDirectory(path);
-            int count=0;
+            int count=0,views=0;
             void Shoot(string tag,Vector3 at,Vector3 focus,float fov,Vector3 player,float time,int resident){
                 eye.fieldOfView=fov;
                 eye.transform.SetPositionAndRotation(at,Quaternion.LookRotation(focus-at));
@@ -95,6 +143,7 @@ internal static class RelicChecks {
                 count++;
             }
             void Look(string tag,Vector3 player,int resident,float time,RelicView wide,RelicView close,bool back=false){
+                views+=Orbit(tag,wide,close);
                 var lens=new RelicLens();
                 for(int frame=0;frame<(back?3:2);frame++){
                     lens.Turn(1,frame==1,frame==2?180:0,0,0,1);
@@ -111,6 +160,7 @@ internal static class RelicChecks {
                 var story=new RainStory(false,(1<<island)-1);
                 int id=ShoreVisit.Heart(island);
                 kin.Bind(world,island,story);
+                Landing(world,kin,island);
                 var player=kin.Sites[id]+kin.Front(id)*2;
                 var visit=new ShoreVisit();
                 for(int k=0;k<30;k++)kin.Animate(time,.033f,story,visit,player);
@@ -126,6 +176,7 @@ internal static class RelicChecks {
                 kin.Bind(world,-1,story);
                 var healed=new RainStory(false,383,0,4);
                 kin.Bind(world,island,healed);
+                Landing(world,kin,island);
                 Check(kin.HasVisit(island),"aftermath "+island);
                 player=kin.Sites[id]+kin.Front(id)*2.186f;
                 var visitAct=new RainRitual(healed);
@@ -202,7 +253,7 @@ internal static class RelicChecks {
                 var shader=Resources.Load<Shader>(key);
                 Check(shader && shader.isSupported && !ShaderUtil.ShaderHasError(shader),"shader "+key);
             }
-            Debug.Log("Story relics passed / "+count+" frames / "+path);
+            Debug.Log("Story relics passed / "+count+" frames / "+views+" angles / "+path);
         }finally{
             ShaderUtil.allowAsyncCompilation=original;
             RenderTexture.active=active;

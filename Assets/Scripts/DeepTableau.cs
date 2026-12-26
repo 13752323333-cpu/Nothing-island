@@ -6,7 +6,7 @@ using static ForestMesh;
 public sealed partial class DeepSea {
     static readonly Color oak=C(0x864d36),teak=C(0xc88752),bronze=C(0xd09852),gold=C(0xffce71);
     Vector3 anchor,lastVisitor;
-    Transform moving,detail,unfolded;
+    Transform moving,detail,unfolded,setting;
     float unroll;
     Transform[] foam;
     AudioSource voice,answer;
@@ -25,7 +25,7 @@ public sealed partial class DeepSea {
         return Story.Touch();
     }
     ForestMesh BuildStory(){
-        moving=detail=unfolded=null;foam=null;letterLine=null;
+        moving=detail=unfolded=setting=null;foam=null;letterLine=null;
 
         // The path rises towards the spring. Rest each prop on its own bed.
         var m=new ForestMesh(1160+isle).TrackHulls().InCurrent(blades,anchor);
@@ -62,8 +62,8 @@ public sealed partial class DeepSea {
         }
         if(isle!=TideMoment.Letter && isle!=TideMoment.Bubbles){
             m.SolidSkin(0,isle==TideMoment.Door?ForestMesh.Skin.Prop:ForestMesh.Skin.Structure);
-            var solid=Add(m,TideMoment.Titles[isle],true);
-            solid.localPosition=anchor;
+            setting=Add(m,TideMoment.Titles[isle],true);
+            setting.localPosition=anchor;
         }
         if(isle==TideMoment.Shell)a.SolidSkin(0,ForestMesh.Skin.Structure,.104f);
         if(!moving)moving=Add(a,"潮息",isle==TideMoment.Shell);

@@ -40,7 +40,8 @@ internal sealed partial class RainThreshold {
         RelicWork.Doorsteps(stone);
         steps=stone.Place("旧门前的六级踏石",carving,at,true);
     }
-    internal RelicView Study(bool close,bool answered){
+    internal RelicView Study(bool close,bool answered)=>Plan(close,answered).Of(new RelicSubject(door,frame,handle));
+    RelicView Plan(bool close,bool answered){
         if(!close)return new RelicView(site+Y*1.47f,X*.31f+Y*.116f-Z,4.861f,4.21f);
         return new RelicView(site+new Vector3(.423f,answered?.997f:.875f,-.181f),
             -X*.404f+Y*.163f-Z,1.119f,answered?1.09f:.849f,new Vector3(-.062f,answered?.183f:.31f,.365f));
