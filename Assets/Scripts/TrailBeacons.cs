@@ -25,7 +25,11 @@ internal sealed class TrailBeacons : System.IDisposable {
     readonly Transform[] dials=new Transform[Count];
     readonly Renderer[] rims=new Renderer[Count];
     readonly Vector3[] sites=new Vector3[Count];
-    readonly bool[] within=new bool[Count];
+    readonly bool[] within=new bool[Count],visited=new bool[Count];
+    internal Vector3 Point(int index)=>sites[index];
+    internal string Name(int index)=>Names[index%FarTrails.Spokes];
+    internal bool Seen(int index)=>visited[index];
+    internal void Mark(int index)=>visited[index]=true;
     readonly float[] wakeAt=new float[Count];
     internal TrailBeacons(Chart map){
         for(int i=0;i<Count;i++){
@@ -66,6 +70,7 @@ internal sealed class TrailBeacons : System.IDisposable {
             var q=sites[i];
             bool near=(q-wake.Nearest(q,player,out _)).sqrMagnitude<81;
             if(near && !within[i]){
+                Mark(i);
                 wakeAt[i]=t;
                 var voice=(i%4) switch {
                     0=>IslandSound.Fx.Axle,1=>IslandSound.Fx.String,

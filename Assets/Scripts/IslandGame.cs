@@ -600,14 +600,16 @@ public sealed partial class IslandGame : MonoBehaviour {
         localAddress="";
         try{foreach(var ip in Dns.GetHostAddresses(Dns.GetHostName()))if(BreezeRoom.Lan(ip)&&!IPAddress.IsLoopback(ip))localAddress+=ip+"  ";}catch(Exception){}
     }
-    void IslandMap(float alpha){
-        Card(new Rect(0,0,500,468),.88f*alpha,16,UiBorderSoft,UiMistDeep);
-        Label(new Rect(18,10,464,30),AtBellStage?"落 泉 岛   ·   雨 钟   ·   北 ↑":aloft?"云 海   ·   自 由   ·   北 ↑":deep.Active?DeepSea.Names[deep.Isle]+"   ·   "+DeepSea.Themes[deep.Isle]+"   ·   北 ↑":"空 灵 岛   ·   北 ↑",17,.92f*alpha);
-        Hairline(24,42,452);
+    void IslandMap(float alpha,ChartRect page){
+        if(ReadingField){DrawField(alpha,page);return;}
+        fieldIsland=-1;
+        Card(page.Box(0,0,500,468),.88f*alpha,16,UiBorderSoft,UiMistDeep);
+        Label(page.Box(18,10,464,30),AtBellStage?"落 泉 岛   ·   雨 钟   ·   北 ↑":aloft?"云 海   ·   自 由   ·   北 ↑":deep.Active?DeepSea.Names[deep.Isle]+"   ·   "+DeepSea.Themes[deep.Isle]+"   ·   北 ↑":"空 灵 岛   ·   北 ↑",17,.92f*alpha);
+        Hairline(page.x+24,page.y+42,452);
         Vector2 Pin(Vector3 q)=>aloft?new Vector2(250+(q.x-p.x)*.56f,236-(q.z-p.z)*.56f):
             ShoreMap.Pin(q);
         void Disc(Vector2 center,float r,Color color){
-            GUI.DrawTexture(new Rect(center.x-r,center.y-r,2*r,2*r),Texture2D.whiteTexture,
+            GUI.DrawTexture(page.Box(center.x-r,center.y-r,2*r,2*r),Texture2D.whiteTexture,
                 ScaleMode.StretchToFill,true,0,WithAlpha(color,alpha),0,r);
         }
         if(deep.Active){
@@ -623,7 +625,7 @@ public sealed partial class IslandGame : MonoBehaviour {
                 float left=side>0?q.x+8:q.x-152;
                 // Keep both coloured quay pins clear of labels in the middle of the chart.
                 if(q.y>=222 && q.y<=289)left=side>0?342:14;
-                Label(new Rect(left,q.y-14,144,27),name+" "+Mathf.RoundToInt(DeepSea.Depth(where))+" m",14,alpha);
+                Label(page.Box(left,q.y-14,144,27),name+" "+Mathf.RoundToInt(DeepSea.Depth(where))+" m",14,alpha);
             }
             Site(deep.Ruin+Vector3.up*4,DeepSea.Sites[deep.Isle],1,-1);
             Site(deep.Pearl,DeepSea.Caves[deep.Isle],2,1);
@@ -637,28 +639,28 @@ public sealed partial class IslandGame : MonoBehaviour {
                 Disc(pin,7,new Color(.04f,.16f,.21f));Disc(pin,4.7f,tint);
                 float left=dock.x<deep.Origin.x?45:277;
                 Disc(new Vector2(left,402),5,tint);
-                Label(new Rect(left+8,388,171,28),deep.DockName(j)+"  "+Mathf.RoundToInt(DeepSea.Depth(dock))+" m",14,alpha);
+                Label(page.Box(left+8,388,171,28),deep.DockName(j)+"  "+Mathf.RoundToInt(DeepSea.Depth(dock))+" m",14,alpha);
             }
             var pos=Mark(p);
             Disc(pos,5,new Color(1,.78f,.23f));
             Disc(pos+new Vector2(Mathf.Sin(yaw*Mathf.Deg2Rad),-Mathf.Cos(yaw*Mathf.Deg2Rad))*10,2,Color.white);
             if(paired && DeepSea.Region(other)==deep.Isle)Disc(Mark(other),4,Color.cyan);
-            Hairline(24,427,452);
-            LabelColored(new Rect(15,433,470,26),"回响 "+deep.Count+" / 2    ·    青线 洞道    ·    数字 水深    ·    B 返回潭口",13,UiMuted,.9f*alpha);
+            Hairline(page.x+24,page.y+427,452);
+            LabelColored(page.Box(15,433,470,26),"回响 "+deep.Count+" / 2    ·    青线 洞道    ·    数字 水深    ·    B 返回潭口",13,UiMuted,.9f*alpha);
             return;
         }
         void IslandNode(Place land,int id,Vector2 q,string title,float hitRadius){
             bool sel=(pinned==id) || (pinned<0 && id==current);
-            var hit=new Rect(q.x-hitRadius,q.y-hitRadius,hitRadius*2,hitRadius*2);
+            var hit=page.Box(q.x-hitRadius,q.y-hitRadius,hitRadius*2,hitRadius*2);
             bool hover=hit.Contains(Event.current.mousePosition);
-            shores.Draw(land,id,q,sel || hover);
-            if(rain.Open(id))FieldMap(id,alpha);
+            shores.Draw(land,id,page.Point(q),sel || hover);
+            if(rain.Open(id))FieldMap(id,alpha,page);
             if(pinned==id){
-                GUI.DrawTexture(new Rect(q.x-hitRadius-2,q.y-hitRadius-2,(hitRadius+2)*2,(hitRadius+2)*2),
+                GUI.DrawTexture(page.Box(q.x-hitRadius-2,q.y-hitRadius-2,(hitRadius+2)*2,(hitRadius+2)*2),
                     Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,WithAlpha(UiGold,.85f*alpha),1.5f,hitRadius+2);
             }
-            Label(new Rect(q.x-56,q.y-24,112,26),title,16,alpha);
-            LabelColored(new Rect(q.x-49,q.y+2,98,22),rain.Open(id)?IslandWoods.Themes[id]:"墨雨封岸",12,
+            Label(page.Box(q.x-56,q.y-24,112,26),title,16,alpha);
+            LabelColored(page.Box(q.x-49,q.y+2,98,22),rain.Open(id)?IslandWoods.Themes[id]:"墨雨封岸",12,
                 rain.Open(id)?UiCeladon:UiMuted,.86f*alpha);
             if(GUI.Button(hit,GUIContent.none,GUIStyle.none))SelectJournalIsland(id);
         }
@@ -679,7 +681,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             float edge=Mathf.Max(Mathf.Abs(direction.x)/206,Mathf.Abs(direction.y)/168);
             if(edge>.83f){
                 var q=Pin(p)+direction/edge;
-                Label(new Rect(q.x-41,q.y-12,82,24),"R 回岛",14,alpha);
+                Label(page.Box(q.x-41,q.y-12,82,24),"R 回岛",14,alpha);
             }
             bool high=p.y>282;
             for(int i=0;i<CloudFlight.Harps.Length;i++){
@@ -688,7 +690,7 @@ public sealed partial class IslandGame : MonoBehaviour {
                 if(q.x>7 && q.x<493 && q.y>48 && q.y<422){
                     Disc(q,5,new Color(.8f,.98f,1));Disc(q,3,new Color(.21f,.5f,.66f));
                     bool above=high && SkyIslands.Ledges[SkyIslands.HighGardens+i-CloudFlight.UpperStart].z<=CloudFlight.Harps[i].z;
-                    Label(new Rect(q.x-19,Mathf.Clamp(q.y+(above?-23:4),45,406),38,19),Mathf.RoundToInt(CloudFlight.Harps[i].y).ToString(),12,.91f*alpha);
+                    Label(page.Box(q.x-19,Mathf.Clamp(q.y+(above?-23:4),45,406),38,19),Mathf.RoundToInt(CloudFlight.Harps[i].y).ToString(),12,.91f*alpha);
                 }
             }
             if(high){
@@ -700,15 +702,15 @@ public sealed partial class IslandGame : MonoBehaviour {
                     // Put the altitude on the side away from the paired gate.
                     int gate=CloudFlight.UpperStart+i-SkyIslands.HighGardens;
                     float sign=SkyIslands.Ledges[i].z>CloudFlight.Harps[gate].z?-1:1;
-                    Label(new Rect(q.x-25,q.y+sign*16-10,50,20),SkyIslands.Ledges[i].y+" m",12,alpha);
+                    Label(page.Box(q.x-25,q.y+sign*16-10,50,20),SkyIslands.Ledges[i].y+" m",12,alpha);
                 }
             }
             for(int i=0;!high && i<CloudHavens.Names.Length;i++){
                 Vector2 q=Pin(CloudHavens.Center(i,p));
                 if(q.y<56 || q.y>412)continue;
                 Disc(q,CloudHavens.Radius[i]*.56f,new Color(.23f,.51f,.44f));
-                Label(new Rect(q.x-54,q.y-21,108,24),CloudHavens.Names[i],15,alpha);
-                Label(new Rect(q.x-35,q.y,70,21),CloudHavens.Places[i].y+" m",12,alpha);
+                Label(page.Box(q.x-54,q.y-21,108,24),CloudHavens.Names[i],15,alpha);
+                Label(page.Box(q.x-35,q.y,70,21),CloudHavens.Places[i].y+" m",12,alpha);
             }
             for(int i=0;i<RayVoyage.Count;i++){
                 var q=Pin(RayVoyage.Sample(i,clock,p).center);
@@ -723,7 +725,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             if(beacon.x>35 && beacon.x<465 && beacon.y>60 && beacon.y<392){
                 Disc(beacon,7,rain.Healed?new Color(.51f,1,.91f):new Color(1,.46f,.32f));
                 Disc(beacon,3,Color.white);
-                Label(new Rect(beacon.x-48,beacon.y+6,96,24),"雨钟 209 m",14,alpha);
+                Label(page.Box(beacon.x-48,beacon.y+6,96,24),"雨钟 209 m",14,alpha);
             }
         }else if(Destination(out var aim,out _)){
             var point=Pin(aim);
@@ -737,9 +739,9 @@ public sealed partial class IslandGame : MonoBehaviour {
         for(int i=1;i<=4;i++)Disc(marker+heading*(i*3.1f),2.8f-.46f*i,new Color(1,.79f,.39f));
         Disc(marker,6,new Color(.09f,.19f,.23f));
         Disc(marker,4,new Color(1,.85f,.46f));
-        Hairline(24,427,452);
-        if(OnTrialShore && !ritual.Raising){WalkButton(alpha);return;}
-        LabelColored(new Rect(18,433,464,26),
+        Hairline(page.x+24,page.y+427,452);
+        if(OnTrialShore && !ritual.Raising){WalkButton(alpha,page);return;}
+        LabelColored(page.Box(18,433,464,26),
             AtBellStage?"红绳   ·   R 回岛":
             aloft?"青环 风弦门   ·   白点 云鳐   ·   绿洲 浮岛   ·   红点 雨钟":
             "蓝点 深潭   ·   金点 你的位置   ·   点击岛屿可选作指引",13,UiMuted,.9f*alpha);

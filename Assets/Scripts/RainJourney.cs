@@ -69,8 +69,9 @@ public sealed partial class IslandGame {
     string Objective(){
         if(WildWalk){
             var walk=meadow.wild.circuit;
+            if(walk.Single)return "林间指引    ·    "+walk.Next.Name+"    ·    Tab 管理路线";
             return "漫游  "+(walk.Stage+1)+" / "+WildCircuit.Legs+"    ·    "+
-                (walk.Stage==WildCircuit.Legs-1?"回到":"前往")+walk.Next.Name+"    ·    Tab 收起路线";
+                (walk.Stage==WildCircuit.Legs-1?"回到":"前往")+walk.Next.Name+"    ·    Tab 管理路线";
         }
         if(GuidedSide)return "支线    ·    寻找"+ShoreVoice.Name(optional)+"    ·    Tab + L 换一处";
         if(traceReturn && OnHealedShore)return "雨后回访    ·    "+RainLines.ReturnTitles[current]+"    ·    Tab + K 取消";

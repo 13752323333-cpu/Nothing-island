@@ -103,38 +103,48 @@ public static class WildChecks {
         Debug.Log($"Wilderness: {legs} legs including {alternate} alternate approaches, {distance:F0} m.");
     }
     static void Visits(Meadow world,SpiritMotor motor){
+        var land=world.wild;
+        var walk=land.circuit;
         var path=new WalkRoute();
-        int total=0,alternate=0;
-        float metres=0;
-        foreach(var area in world.wild.areas){
+        int total=0,alternate=0,bells=0;
+        float metres=0,minGap=float.PositiveInfinity;
+        foreach(var area in land.areas){
             int id=area[0].stop.island;
+            var map=new WildChart(world,id);
+            int tours=walk.completed[id];
             var spawn=id==HiddenCove.Index?HiddenCove.Spawn:world.chart.Home(id);
-            foreach(var scene in area){
-                float rise=0,range=scene.Large?6.06f:4.521f;
-                bool grounded=true;
+            for(int k=0;k<map.places.Length;k++){
+                var place=map.places[k];
+                var dot=map.dots[k];
+                Need(dot.x>=18 && dot.x<=482 && dot.y>=50 && dot.y<=371,"off chart "+place.Name);
+                Need(map.Nearest(dot,false,10.57f)==k,"unpickable "+place.Name);
+                for(int j=0;j<k;j++)minGap=Min(minGap,Vector2.Distance(map.dots[j],dot));
+                if(!place.Seen)Need(map.Nearest(dot,true)==k,"hidden unvisited "+place.Name);
+                float rise=0;
+                bool grounded=true,arrived=false;
                 var p=motor.Reset(spawn);
                 path.Hide();
-                int side=0,still=0;
-                var target=WildCircuit.ApproachPoint(world.wild,scene,side);
-                for(int i=0;i<3400 && (p-scene.where).sqrMagnitude>=range*range;i++){
-                    path.Guide(world,id,p,target,252);
-                    if(path.Searching)continue;
-                    if(!path.Ready || still>20){
-                        if(++side>=6)break;
-                        target=WildCircuit.ApproachPoint(world.wild,scene,side);
-                        still=0;path.Hide();continue;
-                    }
+                walk.Direct(land,place);
+                Need(walk.Single && walk.Next.Same(place) && walk.Active(id),"incorrect selection");
+                for(int i=0;i<3400;i++){
+                    if(walk.Visit(land,p,1)){arrived=true;break;}
+                    path.Guide(world,id,p,walk.Goal);
+                    walk.CheckPath(land,path);
+                    if(!path.Ready)continue;
                     var dir=ProjectOnPlane(path.Aim-p,up).normalized;
                     var last=p;
                     p=motor.Glide(dir*6,.033f,false,false,ref grounded,ref rise);
-                    float d=Distance(last,p);
-                    metres+=d;still=d<.018f?still+1:0;
+                    metres+=Distance(last,p);
                 }
-                Need((p-scene.where).sqrMagnitude<range*range,$"{id} {scene.Name} at {scene.where}, stuck at {p}");
-                total++;if(side>0)alternate++;
+                Need(arrived,$"{id} {k} {place.Name} at {place.Point}, stuck at {p}, target {walk.Goal} side {walk.Approach}");
+                Need(!walk.Active(id) && walk.completed[id]==tours && place.Seen,"wrong arrival");
+                Need(map.Nearest(dot,true)!=k,"filter failed "+place.Name);
+                total++;if(place.Instrument)bells++;if(walk.Approach>0)alternate++;
             }
+            Need(map.Visited()==map.places.Length && map.Nearest(map.center,true)<0,"visit count");
         }
-        Debug.Log($"Wilderness: {total} routes from island spawns, {alternate} around obstacles, {metres:F0} m.");
+        Need(bells==28 && minGap>5,"overlapping marks");
+        Debug.Log($"Wilderness: {total} routes from island spawns ({bells} instruments), {alternate} around obstacles, {metres:F0} m. Closest pins {minGap:F1} px.");
     }
     static void Tower(Meadow w,SpiritMotor motor){
         var site=w.wild.areas[4][0];

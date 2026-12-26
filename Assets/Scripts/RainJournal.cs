@@ -12,6 +12,7 @@ public sealed partial class IslandGame {
     }
     void SelectJournalIsland(int i){
         if(!rain.Open(i)){Say("墨雨未散   ·   先去"+NameOf(rain.Frontier));PlayUiTone(.10f,.82f);return;}
+        fieldIsland=-1;meadow.wild.circuit.End();
         traceReturn=false;optional=-1;
         pinned=pinned==i?-1:i;
         compass=true;
@@ -30,6 +31,7 @@ public sealed partial class IslandGame {
             int candidate=(landTarget+sign*n+18)%9;
             if(rain.Restored(current,candidate))continue;
             if(candidate!=ShoreVisit.Heart(current) && candidate!=BreezeTrial.Site(current))continue;
+            meadow.wild.circuit.End();
             pinned=optional=-1;compass=true;landTarget=candidate;
             PlayUiTone(.11f,1.18f);
             break;
@@ -171,31 +173,27 @@ public sealed partial class IslandGame {
             new Color(.014f,.052f,.080f,.56f*a),0,0);
 
         const float totalW=1220,totalH=528;
-        float fit=Mathf.Min(1,(w-28)/totalW,(h-28)/totalH);
-        float ox=(w-totalW*fit)*.5f;
-        float oy=(h-totalH*fit)*.5f+(1-a)*12;
-
-        // Click outside the scaled 3-column sheet to close.
-        var outerBounds=new Rect(ox,oy,totalW*fit,totalH*fit);
+        // OnGUI has already fitted the reference canvas to the device.
+        // The three columns share one explicit origin for drawing and input.
+        float ox=(w-totalW)*.5f;
+        float oy=(h-totalH)*.5f+(1-a)*12;
+        var outerBounds=new Rect(ox,oy,totalW,totalH);
         if(Event.current.type==EventType.MouseDown && Event.current.button==0 && !outerBounds.Contains(Event.current.mousePosition)){
             journalOpen=false;PlayUiTone(.10f,.95f);Event.current.Use();return;
         }
 
-        Matrix4x4 prev=GUI.matrix;
-        GUI.matrix=prev*Matrix4x4.TRS(new Vector3(ox,oy,0),Quaternion.identity,new Vector3(fit,fit,1));
-
         const float lw=328,mw=500,rw=364,gap=14,ch=468;
-        float lx=0,mx=lw+gap,rx=mx+mw+gap;
+        float lx=ox,mx=lx+lw+gap,rx=mx+mw+gap;
 
         // --- Left Column: 7 Shores List ---
-        Card(new Rect(lx,0,lw,ch),.92f*a,16,UiBorderSoft,UiMistDeep);
-        DrawStyledText(new Rect(lx+20,12,lw-40,30),RainLines.Title,textLeft,21,UiIvory,a);
-        DrawStyledText(new Rect(lx+20,42,lw-40,22),"听完的话  "+rain.Count+" / 7    ·    相遇  "+TotalShoreEncounters()+" / 63",textLeft,13,UiCeladon,.92f*a);
-        ProgressBar(new Rect(lx+20,69,lw-40,5),rain.Count/7f,UiGold,a);
+        Card(new Rect(lx,oy,lw,ch),.92f*a,16,UiBorderSoft,UiMistDeep);
+        DrawStyledText(new Rect(lx+20,oy+12,lw-40,30),RainLines.Title,textLeft,21,UiIvory,a);
+        DrawStyledText(new Rect(lx+20,oy+42,lw-40,22),"听完的话  "+rain.Count+" / 7    ·    相遇  "+TotalShoreEncounters()+" / 63",textLeft,13,UiCeladon,.92f*a);
+        ProgressBar(new Rect(lx+20,oy+69,lw-40,5),rain.Count/7f,UiGold,a);
 
-        int id=pinned>=0?pinned:rain.Clear || foundTime>0?Mathf.Max(0,lastSea):Selected();
+        int id=ReadingField?current:pinned>=0?pinned:rain.Clear || foundTime>0?Mathf.Max(0,lastSea):Selected();
         for(int i=0;i<7;i++){
-            float top=86+i*47;
+            float top=oy+86+i*47;
             var row=new Rect(lx+12,top,lw-24,42);
             bool selected=i==id;
             bool isPinned=i==pinned;
@@ -220,27 +218,24 @@ public sealed partial class IslandGame {
             DrawStyledText(badge,status,text,12,free?UiGold:open?UiCeladon:UiMuted,a);
             if(GUI.Button(row,GUIContent.none,GUIStyle.none))SelectJournalIsland(i);
         }
-        Hairline(lx+20,ch-44,lw-40);
-        DrawStyledText(new Rect(lx+16,ch-36,lw-32,26),"点击或按 1–7 选岛   ·   再点取消锁定",text,13,UiMuted,.86f*a);
+        Hairline(lx+20,oy+ch-44,lw-40);
+        DrawStyledText(new Rect(lx+16,oy+ch-36,lw-32,26),"点击或按 1–7 选岛   ·   再点取消锁定",text,13,UiMuted,.86f*a);
 
         // --- Center Column: Interactive Map ---
-        Matrix4x4 mapPrev=GUI.matrix;
-        GUI.matrix=mapPrev*Matrix4x4.Translate(new Vector3(mx,0,0));
-        IslandMap(a);
-        GUI.matrix=mapPrev;
+        IslandMap(a,new ChartRect(mx,oy));
 
         // --- Right Column: Island Detail & Feng's Letters / Keepsakes ---
-        Card(new Rect(rx,0,rw,ch),.92f*a,16,UiBorderSoft,UiMistDeep);
+        Card(new Rect(rx,oy,rw,ch),.92f*a,16,UiBorderSoft,UiMistDeep);
         float rTabW=(rw-28)*.5f;
-        if(TabButton(new Rect(rx+14,10,rTabW,32),"岛屿与来信",!journalKeepsakes,a))journalKeepsakes=false;
-        if(TabButton(new Rect(rx+14+rTabW,10,rTabW,32),"留在手边的光 (E)",journalKeepsakes,a))journalKeepsakes=true;
-        Hairline(rx+16,44,rw-32);
+        if(TabButton(new Rect(rx+14,oy+10,rTabW,32),"岛屿与来信",!journalKeepsakes,a))journalKeepsakes=false;
+        if(TabButton(new Rect(rx+14+rTabW,oy+10,rTabW,32),"留在手边的光 (E)",journalKeepsakes,a))journalKeepsakes=true;
+        Hairline(rx+16,oy+44,rw-32);
 
         if(journalKeepsakes){
-            DrawKeepsakes(rx,0,rw,ch,a);
+            DrawKeepsakes(rx,oy,rw,ch,a);
         }else{
-            DrawStyledText(new Rect(rx+20,52,rw-40,28),DeepSea.Names[id]+"   ·   "+TideMoment.Titles[id],textLeft,18,UiIvory,a);
-            var quoteBox=new Rect(rx+18,84,rw-36,58);
+            DrawStyledText(new Rect(rx+20,oy+52,rw-40,28),DeepSea.Names[id]+"   ·   "+TideMoment.Titles[id],textLeft,18,UiIvory,a);
+            var quoteBox=new Rect(rx+18,oy+84,rw-36,58);
             Card(quoteBox,.62f*a,10,UiBorderSoft,UiMistCard);
             DrawStyledText(new Rect(quoteBox.x+12,quoteBox.y+6,quoteBox.width-24,46),
                 "「"+(rain.Free(id)?RainLines.Whole[id]:RainLines.Stuck[id])+"」",prose,15,UiCeladon,a);
@@ -256,42 +251,42 @@ public sealed partial class IslandGame {
             }else if(id==0 && !rain.Free(id) && rain.FirstLight>0)clue=RainLines.First(rain.FirstLight);
             else if(rain.Free(id))clue+="\n"+RainWindows.At(id).title+" · "+rain.Windows.Label(id);
 
-            DrawStyledText(new Rect(rx+20,150,rw-(canCycleShore?92:40),56),clue,prose,14,UiMuted,.96f*a);
+            DrawStyledText(new Rect(rx+20,oy+150,rw-(canCycleShore?92:40),56),clue,prose,14,UiMuted,.96f*a);
             if(canCycleShore){
-                if(ActionButton(new Rect(rx+rw-68,154,24,24),"↑",false,false,a,13))StepShoreTarget(-1);
-                if(ActionButton(new Rect(rx+rw-40,154,24,24),"↓",false,false,a,13))StepShoreTarget(1);
+                if(ActionButton(new Rect(rx+rw-68,oy+154,24,24),"↑",false,false,a,13))StepShoreTarget(-1);
+                if(ActionButton(new Rect(rx+rw-40,oy+154,24,24),"↓",false,false,a,13))StepShoreTarget(1);
             }
 
-            Hairline(rx+20,210,rw-40);
+            Hairline(rx+20,oy+210,rw-40);
             bool last=rain.Healed && reread<0;
             int totalPages=rain.Healed?rain.Count+2:rain.Count+1;
             int page=reread<0?(rain.Healed?totalPages-1:rain.Count):reread;
-            DrawStyledText(new Rect(rx+20,218,176,26),last?"雨后来信":"风的来信   "+(page+1)+" / "+totalPages,textLeft,15,UiGold,a);
-            if(ActionButton(new Rect(rx+rw-78,218,26,24),"‹",false,false,a,16))StepLetterPage(-1);
-            if(ActionButton(new Rect(rx+rw-46,218,26,24),"›",false,false,a,16))StepLetterPage(1);
+            DrawStyledText(new Rect(rx+20,oy+218,176,26),last?"雨后来信":"风的来信   "+(page+1)+" / "+totalPages,textLeft,15,UiGold,a);
+            if(ActionButton(new Rect(rx+rw-78,oy+218,26,24),"‹",false,false,a,16))StepLetterPage(-1);
+            if(ActionButton(new Rect(rx+rw-46,oy+218,26,24),"›",false,false,a,16))StepLetterPage(1);
 
             string letterText=last?(rain.Ending==1?RainLines.Alone[2]:RainLines.Together[2]):RainLines.Thread[Mathf.Clamp(page,0,RainLines.Thread.Length-1)];
-            DrawStyledText(new Rect(rx+20,250,rw-40,94),letterText,prose,15,UiIvory,.96f*a);
+            DrawStyledText(new Rect(rx+20,oy+250,rw-40,94),letterText,prose,15,UiIvory,.96f*a);
 
             // Subtle page indicator dots
             float dotSpan=Mathf.Min(rw-60,(totalPages-1)*14);
             float dotStart=rx+(rw-dotSpan)*.5f;
             for(int pIdx=0;pIdx<totalPages;pIdx++){
                 float dx=totalPages<=1?rx+rw*.5f:dotStart+pIdx*(dotSpan/Mathf.Max(1,totalPages-1));
-                GlowDot(dx,354,pIdx==page?3.8f:2.4f,WithAlpha(pIdx==page?UiGold:UiMuted,pIdx==page?a:.45f*a));
+                GlowDot(dx,oy+354,pIdx==page?3.8f:2.4f,WithAlpha(pIdx==page?UiGold:UiMuted,pIdx==page?a:.45f*a));
             }
 
-            Hairline(rx+20,368,rw-40);
-            var objBox=new Rect(rx+18,378,rw-36,74);
+            Hairline(rx+20,oy+368,rw-40);
+            var objBox=new Rect(rx+18,oy+378,rw-36,74);
             Card(objBox,.62f*a,10,new Color(1,.84f,.50f,.32f),UiMistCard);
             DrawStyledText(new Rect(objBox.x+12,objBox.y+6,objBox.width-24,18),"当前所向",textLeft,12,UiGold,a);
             DrawStyledText(new Rect(objBox.x+12,objBox.y+26,objBox.width-24,42),Objective()??"",prose,14,UiCeladon,a);
         }
 
         // --- Bottom Unified Action Bar (Clickable + Keyboard Synced) ---
-        var bar=new Rect(0,ch+12,totalW,46);
+        var bar=new Rect(ox,oy+ch+12,totalW,46);
         Pill(bar,.86f*a,UiMistDeep,UiBorderSoft);
-        float bx=18;
+        float bx=ox+18;
         if(ActionButton(new Rect(bx,bar.y+7,148,32),compass?"J  光路指引：开":"J  光路指引：关",false,compass,a,14)){
             compass=!compass;
         }
@@ -322,10 +317,8 @@ public sealed partial class IslandGame {
         if(ActionButton(new Rect(bx,bar.y+7,118,32),"R  回岛起点",false,false,a,14)){
             journalOpen=false;uiWantReturn=true;
         }
-        if(ActionButton(new Rect(totalW-154,bar.y+7,136,32),"Tab / Esc 收起",false,false,a,14)){
+        if(ActionButton(new Rect(ox+totalW-154,bar.y+7,136,32),"Tab / Esc 收起",false,false,a,14)){
             journalOpen=false;
         }
-
-        GUI.matrix=prev;
     }
 }

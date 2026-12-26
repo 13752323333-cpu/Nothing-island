@@ -10,15 +10,22 @@ internal sealed class WildCircuit {
     internal readonly int[] completed=new int[HiddenCove.Index+1];
     internal int Island {get;private set;}=-1;
     internal int Stage {get;private set;}
+    internal bool Single {get;private set;}
     internal Scene At(int i)=>stages[i];
-    internal Scene Next=>stages[Stage];
+    WildPin chosen;
+    internal WildPin Next=>Single?chosen:new WildPin(stages[Stage]);
     internal Vector3 Goal {get;private set;}
     internal int Approach {get;private set;}
     internal bool Active(int id)=>id>=0 && id==Island;
     internal void End(){Island=-1;}
+    internal void Direct(WildPlaces land,WildPin pin){
+        Island=pin.Island;Stage=0;Single=true;
+        chosen=pin;
+        Aim(land,0);
+    }
     internal void Begin(WildPlaces land,int id){
         var sites=land.areas[id];
-        Stage=0;Island=id;
+        Stage=0;Island=id;Single=false;
         stages[0]=stages[Legs-1]=sites[0];
         int used=1;
         for(int k=1;k<Legs-1;k++){
@@ -47,7 +54,7 @@ internal sealed class WildCircuit {
     }
     internal void Aim(WildPlaces land,int side){
         Approach=side;
-        Goal=ApproachPoint(land,Next,side);
+        Goal=Next.Aim(land,side);
     }
     internal static Vector3 ApproachPoint(WildPlaces land,Scene s,int side){
         float angle=Ceil(side*.5f)*(side%2==1?1:-1)*(s.Large?.319f:PI/3);
@@ -59,11 +66,10 @@ internal sealed class WildCircuit {
         if(!path.Searching && !path.Ready && Approach<5)Aim(land,Approach+1);
     }
     internal bool Visit(WildPlaces land,Vector3 p,float t){
-        float range=Next.Large?6.06f:4.521f;
-        if((Next.where-p).sqrMagnitude>=range*range)return false;
-        Next.blessed=t;Next.seen=true;
-        if(Stage==Legs-1){
-            Next.crowned=true;
+        if(!Next.Visit(p,t))return false;
+        if(Single)End();
+        else if(Stage==Legs-1){
+            Next.site.crowned=true;
             completed[Island]++;
             End();
         }else{
@@ -79,14 +85,13 @@ public sealed partial class IslandGame {
     void ChooseWalk(){
         var land=meadow.wild;
         if(land.circuit.Active(current)){
-            land.circuit.End();Say("已收起漫游路线");
+            land.circuit.End();Say(land.circuit.Single?"已收起地点指引":"已收起漫游路线");
         }else if(OnTrialShore){
             pinned=optional=-1;traceReturn=false;
             land.circuit.Begin(land,current);
-            compass=true;
+            compass=true;journalOpen=false;
             Say("林间漫游    ·    沿光路去"+land.circuit.Next.Name);
         }
-        PlayUiTone(.106f,1.18f);
     }
     void StepWalk(float dt,int island){
         var land=meadow.wild;
@@ -96,32 +101,42 @@ public sealed partial class IslandGame {
         if(!WildWalk || dt<=0 || !walk.Visit(land,p,clock))return;
         bool done=walk.Island<0;
         PlayUiTone(.137f,done?1.31f:.83f+walk.Stage*.086f);
+        if(walk.Single){
+            Say("到达    ·    "+walk.Next.Name);
+            return;
+        }
         Say(done?"灯火归来    ·    "+walk.Next.Name+"的灯亮了":
             "林间漫游    "+walk.Stage+" / "+WildCircuit.Legs+"    ·    下一站  "+walk.Next.Name);
     }
-    void FieldMap(int id,float alpha){
+    void FieldMap(int id,float alpha,ChartRect page){
         var land=meadow.wild;
         var area=land.areas[id];
         var walk=land.circuit;
         bool local=walk.Active(id);
-        for(int k=0;k<(local?WildCircuit.Legs-1:1);k++){
-            var scene=local?walk.At(k):area[0];
-            var pin=ShoreMap.Pin(scene.where);
+        for(int k=0;k<(local&&!walk.Single?WildCircuit.Legs-1:1);k++){
+            var site=local?(walk.Single?walk.Next:new WildPin(walk.At(k))):new WildPin(area[0]);
+            var pin=page.Point(ShoreMap.Pin(site.Point));
             float size=k==0?4.76f:3.1f;
             GlowDot(pin.x,pin.y,size+1.79f,WithAlpha(UiMistDeep,alpha));
-            GlowDot(pin.x,pin.y,size,WithAlpha(scene.crowned?UiGold:UiCeladon,alpha));
-            if(!scene.seen)GlowDot(pin.x,pin.y,size*.55f,WithAlpha(UiMistDeep,alpha));
+            GlowDot(pin.x,pin.y,size,WithAlpha(local&&walk.Single || site.site!=null&&site.site.crowned?UiGold:UiCeladon,alpha));
+            if(!site.Seen)GlowDot(pin.x,pin.y,size*.55f,WithAlpha(UiMistDeep,alpha));
         }
     }
-    void WalkButton(float alpha){
+    void WalkButton(float alpha,ChartRect page){
         var land=meadow.wild;
         var walk=land.circuit;
-        int seen=0;
-        foreach(var s in land.areas[current])if(s.seen)seen++;
+        var map=LocalChart(current);
         bool active=walk.Active(current);
-        string title=active?"漫游    "+(walk.Stage+1)+" / "+WildCircuit.Legs+"    ·    "+walk.Next.Name:
-            "青灯  "+WildPlaces.Refuges[current]+"    ·    足迹  "+seen+" / "+land.areas[current].Length;
-        LabelColored(new Rect(12,432,322,28),title,13,UiCeladon,.96f*alpha);
-        if(ActionButton(new Rect(337,432,148,28),active?"结束漫游":walk.completed[current]>0?"再走一程":"林间漫游",false,active,alpha,14))ChooseWalk();
+        string title=active?(walk.Single?"前往  ":"漫游  "+(walk.Stage+1)+" / "+WildCircuit.Legs+"    ")+walk.Next.Name:
+            NameOf(current)+"    ·    足迹  "+map.Visited()+" / "+map.places.Length;
+        DrawStyledText(page.Box(19,432,214,28),title,textLeft,14,UiCeladon,.96f*alpha);
+        if(ActionButton(page.Box(235,432,114,28),"岛内详图",false,false,alpha,14))OpenField();
+        WalkToggle(page.Box(359,432,126,28),alpha);
+    }
+    void WalkToggle(Rect bounds,float alpha){
+        var walk=meadow.wild.circuit;
+        bool active=walk.Active(current);
+        string label=active?(walk.Single?"结束指引":"结束漫游"):walk.completed[current]>0?"再走一程":"林间漫游";
+        if(ActionButton(bounds,label,false,active,alpha,14))ChooseWalk();
     }
 }
