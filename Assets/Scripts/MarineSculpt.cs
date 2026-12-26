@@ -2,8 +2,8 @@ using UnityEngine;
 using static ForestMesh;
 
 public sealed partial class DeepSea {
-    // Static silhouettes, trim and light in a single mesh per site. Keep the
-    // large stone forms solid, only the thin ornaments are pass-through.
+    // Static silhouettes, trim and light share the same local frame.
+    // SolidSkin includes the small hard fittings after the big stones.
     const int PearlSilk=18,GlassShard=19;
     void Spire(ForestMesh m,Vector3 foot,Vector3 axis,float width,Color tint,bool glass,bool solid){
         var top=foot+axis;
@@ -80,8 +80,8 @@ public sealed partial class DeepSea {
             m.Tube(x,y,.028f*size,.018f*size,C(0x986146),4,5,false);
         }
     }
-    void WishLamp(ForestMesh m,Vector3 p,float r){
-        RegisterLamp(p,r);
+    void WishLamp(ForestMesh m,Vector3 p,float r,bool hanging=false,Vector3 offset=default){
+        RegisterLamp(p+offset,r);
         var cap=SeaBronze;
         var a=p-Y*(r*1.1f);var b=p+Y*(r*1.1f);
         m.Tube(a,b,r,r,light,8,17,false);
@@ -91,9 +91,12 @@ public sealed partial class DeepSea {
             var d=Rad(k*Tau/8)*r;
             m.Tube(a+d,b+d,r*.046f,r*.046f,cap,4,5,false);
         }
-        for(int j=0;j<3;j++){
-            var d=X*((j-1)*r*.3f);
-            m.Tube(a+d,a+d-Y*r*(j==1?1.38f:.88f),.041f,.024f,bud,4,4,false);
+        m.SeaRing(p+Y*r*.824f,X,Z,r,.041f*r,cap,5,16,5);
+        m.SeaRing(p-Y*r*.824f,X,Z,r,.041f*r,cap,5,16,5);
+        if(!hanging)return;
+        for(int j=-1;j<=1;j++){
+            var knot=a+X*(j*r*.31f)-Y*r*.138f;
+            m.Tube(knot,knot-Y*r*(j==0?1.14f:.74f),.069f*r,.046f*r,bud,5,4,false);
         }
     }
     // Broken, individually seated flagstones. The crest under the echo is

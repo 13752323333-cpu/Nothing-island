@@ -35,7 +35,7 @@ public sealed partial class DeepSea {
                         var p=jamb+X*s*(j*1.9f-1)+front*j*1.7f;
                         var top=p+Y*(4.2f+j*3);
                         m.Tube(p-Y,top,.64f,.49f,stone,7,2,false);
-                        WishLamp(m,top+Y,.76f);
+                        WishLamp(m,top+Y*(1.28f*.76f),.76f);
                     }
                     break;
                 case 5:
@@ -59,7 +59,9 @@ public sealed partial class DeepSea {
     // cavern open into galleries, while the middle stays a through route.
     Vector3 Gallery(float z,int side,float distance){
         float t=(z-18)/54;
-        return new Vector3(Channel(t)+side*distance,Bed(t),z);
+        // Channel takes route progress. Bed takes a world-space z. Mixing
+        // the two put the entire gallery up to 18 m above the floor.
+        return new Vector3(Channel(t)+side*distance,Bed(z),z);
     }
     void Grotto(ForestMesh m,Vector3 o){
         Landing(m,o,true);
@@ -145,6 +147,7 @@ public sealed partial class DeepSea {
     }
     void Threads(ForestMesh m,Vector3 o){
         var silk=C(0xff6455);
+        var tips=new Vector3[2,8];
         for(int s=-1;s<=1;s+=2){
             var hold=Gallery(o.z+1.3f,s,10.95f);
             m.Outcrop(hold-Y,1.91f,1.8f,stone,isle,true);
@@ -159,11 +162,12 @@ public sealed partial class DeepSea {
             for(int j=0;j<8;j++){
                 float t=j/7f;
                 var tip=wrist+X*s*(5*t-4.37f)+Y*(2.36f+2.02f*Sin(t*3.2f)+s*.63f)+Z*Sin(j*2);
+                tips[(s+1)/2,j]=tip;
                 var basePoint=nodes[14-Mathf.RoundToInt(4*t)];
                 m.StemArc(basePoint,tip-Y*1.32f-X*s*.91f,tip,.33f,.064f,bud,6,16);
                 for(int k=0;k<4;k++){
                     var budTip=tip+X*s*(k-1.51f)*.42f+Y*(.61f+.49f*Sin(k*4+j))+Z*Cos(k*3+j)*.57f;
-                    m.Tube(tip-Y*.49f,budTip,.095f,.036f,bud,5,16,false);
+                    m.Tube(tip,budTip,.095f,.036f,bud,5,16,false);
                     m.Oval(budTip,Vector3.one*.126f,light,4,6,4);
                 }
             }
@@ -177,12 +181,8 @@ public sealed partial class DeepSea {
             RegisterLamp(knot,2.56f);
         }
         for(int j=0;j<6;j++){
-            Vector3 Tip(int side,int k){
-                float t=k/7f;
-                return Gallery(o.z+1.3f+Sin(k*2),side,4.14f+5*t)+Y*(9.27f+2.02f*Sin(t*3.2f)+side*.63f);
-            }
-            var a=Tip(-1,7-j);
-            var b=Tip(1,j+2);
+            // Each cord starts at the fork that actually carries it.
+            var a=tips[0,7-j];var b=tips[1,j+2];
             Cable(m,a,b,-Y*(2.61f+.96f*Sin(j*5))+Z*Cos(j),.036f,j%3==0?light:silk,4,18);
         }
     }
@@ -235,43 +235,46 @@ public sealed partial class DeepSea {
         }
         PetalDrift(m,o+Y*6.39f,88);
     }
-    // The folded hulls are open underneath their square lanterns.
-    void Skiff(ForestMesh m,Vector3 p,float r){
+    // The folded sides return to a central thwart that carries the lamp.
+    void Skiff(ForestMesh m,Vector3 center,float r){
         var ivory=C(0xffdd9c);
-        var keel=p-Y*r*.42f;
+        var keel=-Y*r*.42f;
         for(int s=-1;s<=1;s+=2){
-            var tip=p+X*s*1.83f*r+Y*.76f*r;
+            var tip=X*s*1.83f*r+Y*.76f*r;
             var foot=keel+X*s*.83f*r;
             for(int n=-1;n<=1;n+=2){
-                var rim=p+Z*n*.68f*r+Y*.23f*r;
+                var rim=Z*n*.68f*r+Y*.23f*r;
                 m.Quad(keel,foot,tip,rim,n==s?ivory:bud,PearlSilk);
                 m.Tube(tip,rim,.042f*r,.033f*r,light,4,4,false);
-                m.Facet(foot,tip,p+X*s*.98f*r+Z*n*.44f*r+Y*.53f*r,SeaBronze,5);
+                m.Facet(foot,tip,X*s*.98f*r+Z*n*.44f*r+Y*.53f*r,SeaBronze,5);
             }
         }
-        WishLamp(m,p+Y*r*.86f,.49f*r);
+        float seat=(.86f-.49f*1.28f)*r;
+        m.Tube(keel,Y*seat,.094f*r,.19f*r,SeaBronze,8,5);
+        m.Box(Y*(seat-.046f*r),new Vector3(1.03f,.092f,1.31f)*r,C(0x794331),Plank);
+        WishLamp(m,Y*r*.86f,.49f*r,false,center);
     }
     void Flotilla(ForestMesh m,Vector3 o){
-        for(int j=0;j<10;j++){
-            float t=j*.89f;
-            var q=o+X*(6.74f*Sin(t-1.41f))+Y*(2.14f+j*.91f)+Z*(Cos(t)*3.62f);
-            if(j<=4){
-                int side=j%2==0?1:-1;
-                q=Gallery(q.z,side,11.43f+.57f*Cos(t))+Y*(1.47f+j*1.06f);
-                Cable(m,q-Y*.23f,Gallery(q.z+.76f,side,11.61f),X*.18f,.039f,SeaBronze,5);
-            }
-            if(j==7)q+=Z*3.4f;
-            Skiff(m,q,j%3==0?1.14f:.76f);
-        }
+        // Two loose rows on the wide shoulders, clear of the central lane.
         for(int s=-1;s<=1;s+=2){
+            for(int j=0;j<5;j++){
+                float z=o.z-8.78f+3.92f*j+s*.59f;
+                float d=10.87f+.48f*Sin(j*1.92f+s);
+                // The last starboard bend narrows under a spur in the vault.
+                if(s>0 && j==4){z-=1.39f;d=9.79f;}
+                var q=Gallery(z,s,d);
+                float h=3.36f+2.53f*(.5f+.5f*Cos(j*2.39f+s));
+                TieSkiff(m,q,q+Y*h-X*s*.179f+Z*.21f,.825f+.132f*Cos(j*4+s),85+s*17*Sin(j*2.2f));
+            }
             for(int j=0;j<8;j++){
                 var q=Gallery(o.z+j*2.4f-6,s,6.43f+1.56f*Cos(j*7.4f));
                 var top=q+Y*(1.4f+.67f*Sin(4*j));
                 m.Tube(q-Y,top,.37f,.26f,stone,7,2,false);
-                WishLamp(m,top+Y*.5f,.38f);
+                WishLamp(m,top+Y*(1.28f*.38f),.38f);
             }
         }
-        Skiff(m,o+Y*1.3f+X*2.38f-Z*.62f,1.04f);
+        var small=Gallery(o.z-3.47f,1,3.13f);
+        TieSkiff(m,small,small+Y*1.79f,.83f,-31);
     }
     void PrismChoir(ForestMesh m,Vector3 o){
         for(int s=-1;s<=1;s+=2){

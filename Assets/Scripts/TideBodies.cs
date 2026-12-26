@@ -15,6 +15,8 @@ public sealed partial class DeepSea {
         afloat=halo=null;
         if(isle==TideMoment.Whale)return;
         swimmerGauge=WaterBody.Gauge(root);
+        foreach(var f in ferryLights)
+            f.body=new WaterBody(f.hull,swimmerGauge,2.52f*f.size,IslandContact.MovingLayer);
         float arm=2;
         switch(isle){
             case TideMoment.Door:

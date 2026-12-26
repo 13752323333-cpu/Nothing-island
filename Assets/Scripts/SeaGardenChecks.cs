@@ -23,6 +23,24 @@ public sealed partial class DeepSea {
     }
     public void CheckGardens(SpiritMotor motor){
         if(windowCount!=windows.Length)throw new Exception("Missing sea passage "+Names[isle]);
+        // The side ledges descend with the channel. Check both flanks
+        // independently from the centreline used by the swimming test.
+        for(int j=4;j<=50;j++){
+            var center=Route(j/54f);
+            for(int side=-1;side<=1;side+=2){
+                var foot=Gallery(center.z,side,10.5f);
+                if(Mathf.Abs(foot.y-Ground(foot.x,foot.z))>.055f)
+                    throw new Exception("Detached gallery "+Names[isle]+" at "+foot);
+            }
+        }
+        if(ferryLights.Count!=(isle==TideMoment.Pearl?14:0))
+            throw new Exception("Unexpected mooring count "+Names[isle]);
+        foreach(var f in ferryLights){
+            if(!f.hull.GetComponent<MeshCollider>() || f.body==null ||
+               f.hull.TransformPoint(f.eye).y<=Origin.y+f.pin.y ||
+               Mathf.Abs(Ground(f.pin.x,f.pin.z)-f.pin.y+.378f)>.055f)
+                throw new Exception("Unseated lantern "+f.hull.name);
+        }
         const float dt=1/60f;
         int before=Progress;
         if(Charting || GardenChart)throw new Exception("Chart retained a previous sea");

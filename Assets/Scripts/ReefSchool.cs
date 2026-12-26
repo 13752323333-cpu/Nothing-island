@@ -6,7 +6,7 @@ using UnityEngine;
 public sealed partial class DeepSea {
     Material veil;
     static readonly int FinBeat=Shader.PropertyToID("_FinBeat");
-    readonly MaterialPropertyBlock stroke=new MaterialPropertyBlock();
+    MaterialPropertyBlock stroke;
     readonly MeshRenderer[][] fishViews=new MeshRenderer[38][];
     readonly float[] beat=new float[38],alarm=new float[38];
     static readonly float[] Frequency={2.7f,5.6f,2.52f,2.18f,2.39f,7.98f,3.91f};
@@ -44,6 +44,9 @@ public sealed partial class DeepSea {
         return body;
     }
     void Populate(){
+        // IslandGame constructs DeepSea while the scene is deserializing.
+        // Create the native block when the water cell opens on the main thread.
+        stroke??=new MaterialPropertyBlock();
         int young=isle==TideMoment.Whale?1:26;
         for(int j=0;j<animals.Length;j++){
             bool fry=j>=young;

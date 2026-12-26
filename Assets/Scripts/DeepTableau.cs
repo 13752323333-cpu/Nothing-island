@@ -178,6 +178,7 @@ public sealed partial class DeepSea {
         PositionStory(0);
         afloat?.Reset();halo?.Reset();
         if(letterLine!=null)TieLetter(Arrival(isle),-1);
+        DriftLights(0,-1,Arrival(isle));
     }
     void AdvanceStory(float t,Vector3 p){
         float dt=previousTime<0?0:Mathf.Clamp(t-previousTime,0,.12f);
@@ -189,6 +190,7 @@ public sealed partial class DeepSea {
         if(isle==TideMoment.Whale){Sing(dt);FollowSong(t,dt);}
         PositionStory(t);
         MoveFittings(dt);
+        DriftLights(t,dt,p);
     }
     void PositionStory(float t){
         Vector3 glow=anchor+Y*2.41f;

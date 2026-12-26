@@ -111,9 +111,16 @@ public sealed partial class DeepSea {
         }
     }
     void Lantern(ForestMesh m,Vector3 hook,float drop,float size){
-        var q=hook-Y*drop;
-        m.Tube(hook,q,.03f,.027f,rim,5,5,false);
-        WishLamp(m,q,size);
+        // A zero drop is a lamp on a post. A hanging one is crimped
+        // at its crown. Keep the cord and tassels out of the glass.
+        bool hung=drop>0;
+        var q=hung?hook-Y*Mathf.Max(drop,size*1.48f+.086f):hook+Y*(1.28f*size);
+        if(hung){
+            var pin=q+Y*(size*1.415f);
+            m.Tube(hook,pin,.035f,.031f,SeaBronze,6,5,false);
+            m.Tube(pin-Y*(.08f*size),pin+Y*(.11f*size),size*.168f,size*.11f,rim,7,5,false);
+        }
+        WishLamp(m,q,size,hung);
         guideLights.Add(q);
     }
     void Pillar(ForestMesh m,Vector3 a,float height,float r=.24f){

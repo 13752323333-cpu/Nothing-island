@@ -147,6 +147,7 @@ public sealed partial class DeepSea : IDisposable {
         return motor.Dive(ref drift,dt);
     }
     void Clear(){
+        ferryLights.Clear();
         IslandResources.FreeMeshes(root,true);
         IslandResources.Free(glass);glass=null;
         IslandResources.Free(veil);veil=null;

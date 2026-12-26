@@ -157,7 +157,10 @@ public sealed partial class DeepSea {
             }
             var anchor=basePoint+Y*13.5f-Z*2.3f;
             Cable(m,anchor,anchor+X*s*15-Y*7,-Y*2.28f,.13f,rust,5);
-            WishLamp(m,basePoint+Y*6.23f-Z*3,.83f);
+            var bracket=basePoint+Y*8.55f-Z*4.56f;
+            m.Tube(bracket+Z*2.35f,bracket-Z*.23f,.19f,.14f,rust,8,5);
+            m.Tube(bracket+Z*2.11f-Y*1.34f,bracket+Z*.26f,.11f,.09f,SeaBronze,7,5);
+            Lantern(m,bracket,2.32f,.83f);
         }
         for(int k=0;k<3;k++){
             Vector3 Rope(float t){
@@ -170,9 +173,9 @@ public sealed partial class DeepSea {
         for(int s=-1;s<=1;s+=2){
             float t=.5f+s*.143f;
             var tie=o+X*(16*t-8)+Y*(13.44f-5.34f*4*t*(1-t)+.34f*Sin(19*t))-Z*(2.28f+.34f*Cos(19*t));
-            var lantern=tie-Y*1.94f;
-            m.Tube(tie,lantern+Y*.49f,.038f,.031f,SeaBronze,5,5);
-            WishLamp(m,lantern,.43f);
+            Lantern(m,tie,1.94f,.43f);
+
+
         }
     }
     // Release. Swept, overlapping eaves and a shower of loosened petals.
@@ -198,8 +201,8 @@ public sealed partial class DeepSea {
                     }
                 }
                 var hook=p-X*s*1.35f+Y*(h-1.42f);
-                m.Tube(hook,hook-Y*1.29f,.04f,.04f,SeaBronze,4,5,false);
-                WishLamp(m,hook-Y*2,.63f);
+                Lantern(m,hook,2,.63f);
+
             }
             m.Box(q+Y*(h-1.56f),new Vector3(15,.52f,.82f),wood,5);
             m.Box(q+Y*h,new Vector3(13.8f,.85f,1.58f),wood,5);
@@ -244,7 +247,7 @@ public sealed partial class DeepSea {
             m.Tube(b,b+Y*1.44f,.059f,.063f,SeaBronze,5,5,false);
             m.Tube(b+Y*1.44f,deck+Rad(Tau*(j+1)/20)*3.1f+Y*1.44f,.064f,.064f,SeaBronze,5,5,false);
         }
-        WishLamp(m,deck+Y*2.29f,1.72f);
+        WishLamp(m,deck+Y*(.27f+1.72f*1.28f),1.72f);
         m.Tube(deck+Y*4.13f,deck+Y*6.42f,3.22f,.22f,C(0x59847d),12,5);
         m.Tube(deck+Y*6,deck+Y*7.43f,.14f,.038f,SeaBronze,8,5,false);
         for(int j=0;j<44;j++){
@@ -258,10 +261,14 @@ public sealed partial class DeepSea {
             for(int s=-1;s<=1;s+=2){
                 var a=p+X*2.06f*s;
                 m.Tube(a-Y*3,a+Y*3,.31f,.25f,stone,8,2);
-                if(j==0||s==1)WishLamp(m,a+Y*3.66f,.52f);
+                if(j==0||s==1)WishLamp(m,a+Y*(3+.52f*1.28f),.52f);
             }
         }
-        for(int j=0;j<3;j++)Skiff(m,o-X*(3+j*3.67f)+Y*(4.9f+j*1.58f)+Z*j,1.37f-j*.19f);
+        for(int j=0;j<3;j++){
+            var q=o-X*(11.14f+1.48f*j)+Z*(j*4.28f-7.71f);
+            var foot=Bottom(q.x,q.z);
+            TieSkiff(m,foot,foot+Y*(3.65f+1.21f*j)+X*.17f,1.09f-.067f*j,68+13*Sin(j*6.3f+.2f));
+        }
     }
     // Solitude. A broken, tilted astrolabe. Only the isolated constellation
     // (a whale rising, its tail to the left) still connects the fragments.
@@ -300,12 +307,17 @@ public sealed partial class DeepSea {
                 var tip=b-X*s*(j%2==0?5.49f:2.8f)+Y*.8f;
                 m.Tube(b+X*6*s,tip,.32f,.24f,C(0x988358),7,5,true);
                 for(int k=0;k<6;k++){
-                    var hook=Vector3.Lerp(b,tip,k*.16f);
+                    float reach=j%2==0?5.49f:2.8f;
+                    var hook=Vector3.Lerp(b+X*6*s,tip,(6+reach*k*.16f)/(6+reach));
                     var tail=hook-Y*(.55f+2.15f*S(-1,1,Sin(k*7+s+j)));
                     if(Mathf.Abs(hook.x)<2.6f)tail.y=Mathf.Max(tail.y,o.y+8.32f);
+                    if(k==2){
+                        Lantern(m,hook,hook.y-tail.y,.4f);
+                        continue;
+                    }
                     m.Tube(hook,tail,.049f,.024f,green,4,3,false);
-                    if(k==2)WishLamp(m,tail,.4f);
-                    else m.Oval(tail,new Vector3(.076f,.36f,.076f),bud,4,5,4);
+
+                    m.Oval(tail,new Vector3(.076f,.36f,.076f),bud,4,5,4);
                 }
             }
         }
