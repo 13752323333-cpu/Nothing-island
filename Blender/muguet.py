@@ -150,18 +150,18 @@ profile=[(160,5,621,637,644),(170,34,593,638,675),(190,56,572,639,693),
 def surface(x,z):
     w,d,mid,back=row(z,profile);ab=abs(x)
     y=d+(mid-d)*(1-sqrt(max(0,1-min(.9999,ab/w)**2)))**1.13
-    y+=10.1*G(ab-33,18)*G(z-272,15)-1.24*G(ab-32,21)*G(z-296.1,13.2)
+    y+=8.62*G(ab-51,12.8)*G(z-273,14.5)+10.1*G(ab-33,18)*G(z-272,15)-1.24*G(ab-32,21)*G(z-296.1,13.2)
     y-=1.8*G(ab-29,19)*G(z-249,8)
     y+=1.25*G(x,10)*G(z-275,7.6)
-    y-=G(x,7.17)*(6.39*G(z-293.8,5.14)+3.26*G(z-288.5,8.9))
+    y-=G(x,7.41)*(7.13*G(z-293.8,5.14)+3.26*G(z-288.5,8.9))
     y-=1.98*G(ab-4.55,3.8)*G(z-296.7,3.25)
-    y+=.52*G(x,6)*G(z-302,2.9)-2.31*G(x,10)*G(z-315,6.36)-.91*G(x,9)*G(z-307,4.4)
+    y+=1.32*G(x,6)*G(z-302,2.9)-1.93*G(x,10)*G(z-315,6.36)-.74*G(x,9)*G(z-307,4.4)
     return y
 def skin(x,z):
     c=mix(lin('ffdabf'),lin('ff7171'),G(abs(x)-39,20.1)*G(z-296,16.4)*.78)
     c=mix(c,lin('ec7365'),G(x,6.25)*G(z-295.7,5.02)*.75)
     c=mix(c,lin('c67768'),G(abs(x)-34,20)*G(z-264,10)*.54)
-    c=mix(c,lin('f28c86'),G(x,15)*G(z-318,6)*.62)
+    c=mix(c,lin('ed887f'),G(x,15)*G(z-318,6)*.62)
     return c
 head=Part(0,"01 • Rosy cheeks / continuous orbit and oral loops")
 zs=[160,164,170,180,192,206,220,231,239,246,250,255,260,265,270,275,280,285,290,293,295,297,299,301,303,306,309,312,315,318,321,324,327,330,333,336,338,340,342,343.6]
@@ -197,12 +197,12 @@ def loop(window):
 def oval(q):
     a=cos(q);b=sin(q);return a,b*(1-.31*abs(a)**3)
 def socket(x,z):
-    return 598.12+.548*(abs(x)-32)-sqrt(max(1,21**2-((abs(x)-32)*.936)**2-((z-275)*1.02)**2))
+    return 599.14+.51*(abs(x)-32)-sqrt(max(1,21**2-((abs(x)-32)*.936)**2-((z-275)*1.02)**2))
 def lid(s,a):
     u,v=oval(a)
     outer=max(0,u)
-    x=s*(32+18.12*u+.63*outer**3)
-    z=274.41+(13.74 if v<0 else 12.33)*v-.76*u+1.06*outer**4
+    x=s*(32+18.48*u+1.23*outer**3)
+    z=274.41+(13.74 if v<0 else 12.33)*v-.74*u+2.13*outer**4
     z+=outer**2*(.56 if v<0 else -.91)*abs(v)
     return x,socket(x,z)-1.12,z
 for s,window in zip([-1,1],holes[:2]):
@@ -241,9 +241,9 @@ for h,t in enumerate([.18,.39,.62,.82,.94,1,1.04,1.12,1.21,1.35]):
     ring=[]
     for j,idx in enumerate(rings[0]):
         q=tau*(j-4)/30-pi/2;u=cos(q);v=sin(q)
-        x=13.48*smile_width*u
+        x=13.63*smile_width*u
         z=312.33-.89*u*u
-        z+=1.42*v+.55*G(u,.225) if v<0 else 12.96*v**1.55
+        z+=1.24*v+.38*G(u,.225) if v<0 else 13.75*v**1.32
         x0=head.v[idx].x/unit;z0=473-head.v[idx].z/unit
         xx=mix(x0,x,t);zz=mix(z0,z,t)
         yy=surface(xx,zz)-(.72+.33*G(xx,3.3)*G(zz-313,1.7))*G(t-.81,.23)
@@ -256,7 +256,7 @@ for h,t in enumerate([.18,.39,.62,.82,.94,1,1.04,1.12,1.21,1.35]):
         # Keep the cavity open for the atlas, then make lip contact the basis.
         tight=min(t,1)
         nx=xx*(1-.29*tight*tight)
-        ny=552.19+.034*nx*nx+.84*G(t-1,.105)+max(0,h-5)*2.55
+        ny=554.49+.031*nx*nx+.84*G(t-1,.105)+max(0,h-5)*2.55
         nz=315.7-2.12*u*u+v*(.26+max(0,h-5)*.46)
         head.keys.setdefault('Lip contact',{})[jx]=vec((nx,mix(yy,ny,tight**.88),mix(zz,nz,tight**1.55)))
         ring.append(jx)
@@ -264,7 +264,7 @@ for h,t in enumerate([.18,.39,.62,.82,.94,1,1.04,1.12,1.21,1.35]):
 head.strip(rings)
 for j,k in enumerate(rings[6]):head.seams.append((k,rings[6][j-1]))
 for j in range(14):head.fs.append(tuple(rings[-1][a] for a in [j,j+1,-j-2,-j-1]))
-orb(0,'Tongue',(0,565.45,323.86),(11.65*smile_width,3.1,5.34),'f49590',16,6,(.46,0,.43))
+orb(0,'Tongue',(0,565.45,323.86),(11.65*smile_width,3.3,6.12),'f49590',16,6,(.46,0,.43))
 orb(0,'Upper incisors',(0,561,310.33),(12.1*smile_width,2.8,2.12),'ffe2cd',16,6,(.47,0,.12))
 def flowing(controls,t):
     # A uniform cubic spline rounds sharp turns while clamping the root and tip.
@@ -333,15 +333,15 @@ for s in [-1,1]:
             # Keep the pupil slightly taller than wide.
             v*=1+.067*G(r-.385,.145)
             x=iris_x*s+iris_rx*u;z=iris_z+iris_rz*v
-            c=mix(lin('192420'),lin('597059'),(v+.39)*1.82)
+            c=mix(lin('1e2923'),lin('657d59'),(v+.39)*1.82)
             c=mix(c,lin('a4b879'),(v-.03)*1.97)
-            c=mix(c,lin('f5df9f'),(v-.45)*2.8)
+            c=mix(c,lin('e7d988'),(v-.45)*2.8)
             if .45<r<.92:
                 c*=1+.265*sin(11*a+.6*r)+.135*sin(23*a+2*r)
                 c+=lin('f2d67b')*(.24*G(r-.7,.12)*G(v-.57,.25))
             if r>.91:c=mix(c,lin('222f1a'),.74 if r<.95 else .96)
-            if r<.41:c=mix(lin('12211f'),lin('485e51'),max(0,v+.08))
-            ring.append(q.pt((x,cornea(x,z),z),c,(.224,0,.246+.142*max(0,v))))
+            if r<.41:c=mix(lin('1c2723'),lin('586742'),max(0,v+.08))
+            ring.append(q.pt((x,cornea(x,z),z),c,(.214,0,.247+.081*max(0,v))))
         rings.append(ring)
     q.strip(rings)
     for dx,dz,r,steps,rows in [(-3.71,-4.46,1.74,14,8),(-.96,-5.31,.61,8,5),(3.32,4.5,.81,8,5)]:
@@ -357,20 +357,20 @@ for s in [-1,1]:
             t=j/10;q=pi+pi*t if h!=1 else pi-pi*t
             x,y,z=lid(s,q)
             if h==2:z-=5.15*sin(pi*t);y=surface(x,z)-.93
-            r=(.33+1.79*sin(pi*t*.83)**1.12+.86*t if not h else .055+.21*t if h==1 else .33*sin(pi*t))
+            r=(.34+1.83*sin(pi*t*.83)**1.12+.85*t if not h else .055+.21*t if h==1 else .33*sin(pi*t))
             if h==0:y=min(y-.32,surface(x,z)-.71)
             controls.append((x,y-1.72,z,r,r*.79))
         p=stroke(0,['Chestnut lashes','Waterline','Eyelid crease'][h],controls,['4e322e','e2a58e','bb8274'][h],6,24)
         p.keys['Blink']={j:vec((v.x/unit,socket(v.x/unit,277)-2.9,277-1.5*(abs(v.x/unit)-32)/16+1.6*(1-((abs(v.x/unit)-32)/16)**2)+.64*sin(j%6*pi/3))) for j,v in enumerate(p.v)}
     # Bring the fan out from under the temple. The upper tips curl upward
     # and the last tip tapers out of the lower corner.
-    for angle,length,rise,radius in [(1.655,3.31,-1.46,.46),(1.743,4.55,-1.52,.68),
-                                     (1.839,4.21,-.96,.86),(1.961,5.09,.54,1.54)]:
+    for angle,length,rise,radius in [(1.646,3.26,-1.82,.53),(1.738,4.81,-1.68,.71),
+                                     (1.839,4.21,-.96,.86),(1.952,5.9,.54,1.28)]:
         x,y,z=lid(s,pi*angle)
         root=min(y-2.55,surface(x,z)-2.8)
         ctrl=[]
         for t,r in [(0,1),(.32,.84),(.71,.42),(1,.018)]:
-            ctrl.append((x+s*t*length,root+t*2.4-.85*sin(pi*t),z+rise*t+.45*sin(pi*t),radius*r,radius*r*.8))
+            ctrl.append((x+s*t*length,root-t*2.14-1.1*sin(pi*t),z+rise*t+.45*sin(pi*t),radius*r,radius*r*.8))
         lash=stroke(0,'Silk lash',ctrl,'573632',7,8)
         lash.keys['Blink']={j:vec((v.x/unit,socket(x,277)-4.2+(j//7)*.21,
                          277-1.5*(abs(x)-32)/16+.52*(473-v.z/unit-z))) for j,v in enumerate(lash.v)}
@@ -383,30 +383,30 @@ for s in [-1,1]:
     # Full earlobe, rounded scapha and an almost horizontal upper rim.
     contours=[(54,266),(65,263),(78,262),(93,262),(107,263),(116,265),
               (109,270),(98,277),(86,285),(74,293),(60,296),(54,286)]
-    for h,(r,offset,col) in enumerate([(0.01,6,'f2b399'),(.57,4,'f5bea4'),(.94,2,'f8b699'),(1,0,'ffcfb2'),(.97,-3,'ffddc6'),(.84,-5,'ffe0ca'),(.72,-4,'f8b092'),(.71,-.75,'b66553'),(.42,1.5,'da786b'),(.008,2.5,'aa594e')]):
+    for h,(r,offset,col) in enumerate([(0.01,6,'f2b399'),(.57,4,'f5bea4'),(.94,2,'f8b699'),(1,0,'ffcfb2'),(.97,-3,'ffddc6'),(.84,-5,'ffe0ca'),(.72,-4,'f8b092'),(.71,-.75,'ad564d'),(.42,1.5,'ec9e7f'),(.008,2.5,'aa594e')]):
         ring=[]
         for j in range(40):
             x,z=interp([contours[-1],*contours,*contours[:2]],(1+j*len(contours)/40)/(len(contours)+2))
             x=79+r*(x-79);z=279+r*(z-279)
             z-=3.81*G(z-263,12)
-            z+=5.08*G(z-296,25)*G(x-71,21)+2.27+2.84*G(z-261,20)*G(x-68,23)
+            z+=3.1*G(z-296,25)*G(x-71,21)+2.68+3.7*G(z-261,20)*G(x-68,23)
             x+=13.45*max(0,(x-75)/41)**1.35
             ring.append(ear.pt((s*x,ear_depth(x,z)+offset*(1.04+.24*G(x-67,18)),z),mix(lin(col),lin('ff8576'),.66*max(0,x-77)/39),(.505,0,.089+.296*G(x-111,23))))
         rings.append(ring)
     ear.strip(rings,rev=s>0)
     for i,v in enumerate(rings[3]):ear.seams.append((v,rings[3][i-1]))
-    stroke(0,'Antihelix',[(s*x,ear_depth(x,z)-1.0,z,r,r) for x,z,r in [(60,293,.54),(71,287,.92),(81,279,.71),(95,269,.06)]],'ffb9a0',6,8)
+    stroke(0,'Antihelix',[(s*x,ear_depth(x,z)-1.0,z,r,r) for x,z,r in [(60,293,.34),(68,287,.74),(76,282,.6),(85,278,.06)]],'ffb9a0',6,8)
 
 # Leave a fine warm contact shadow at rest. In the open expression it
 # travels inside the cavity, hidden behind the tongue and upper lip.
 lip_line=stroke(0,'Vermilion contact',
-                [(x,565,315,.35,.36) for x in (-9,-6,-3,0,3,6,9)],
-                '94544a',6,22,finish=(.63,0,.035))
+                [(x,565,315,.58,.61) for x in (-10,-7,-3,0,3,7,10)],
+                '75423d',6,22,finish=(.63,0,.035))
 for i,v in enumerate(lip_line.v):
     x=v.x/unit
-    t=x/9
+    t=x/10
     lip_line.keys.setdefault('Lip contact',{})[i]=vec((
-        x,552.13+.042*x*x+(v.y/unit+67),315.7-2.04*t*t+(473-v.z/unit-315)*(1-t*t)))
+        x,553.26+.043*x*x+(v.y/unit+67),315.7-2.04*t*t+(473-v.z/unit-315)*(1-t*t)))
 # The jaw, inner lip loops and both expression targets share a single lift.
 # Compress progressively below the nose without shrinking the skull.
 def raise_chin(v):
@@ -441,10 +441,10 @@ def guide(controls,name):
         p.co=vec((x,y,z));p.radius=r;p.handle_left_type=p.handle_right_type='AUTO'
     o=bpy.data.objects.new('Guide • '+name,d);paths.objects.link(o)
 def satin(t,a,p):
-    c=mix(lin('716c70'),lin('d5d2d0'),.439+.093*sin(a)+.087*cos(5*a+.43*t)+.052*cos(8*a+t))
+    c=mix(lin('716c70'),lin('d5d2d0'),.455+.119*sin(a)+.087*cos(5*a+.43*t)+.052*cos(8*a+t))
     c=mix(c,lin('807d88'),.17*G(p.z-160,47)+.3*G(p.z-340,54))
     c=mix(c,lin('85b89f'),.75*max(0,(p.z-352)/105))
-    return c*(1-.23*G(t,.15)+.06*G(t-.46,.19))
+    return c*(1-.27*G(t,.15)+.084*G(t-.46,.19))
 def lock(points,s=1,n=10,l=19,label="Moon silk",axis=(0,-1,0)):
     braid=label=='Three strand plait'
     # Sample the section and the longitudinal spline separately. Preserve
@@ -456,6 +456,10 @@ def lock(points,s=1,n=10,l=19,label="Moon silk",axis=(0,-1,0)):
     return stroke(2,label,[(x*s,y,z,r,d) for x,y,z,r,d in points],satin,n,l,editable=True,axis=axis,hair=not braid)
 # A continuous underlayer runs from the parting down past the occiput.
 # Angle around the skull changes along each ribbon, so the ends interleave.
+def ease_span(t):
+    t=min(1,max(0,t))
+    return t*t*(3-2*t)
+
 def dome(phi,t):
     h=min(pi/2,t)
     a=sin(h);b=cos(h)
@@ -537,6 +541,26 @@ for s in [-1,1]:
         (64,105,2.44,16,1.82,-6),(86,131,3.06,24,5.61,-9),
         (115,145,3.68,20,2.25,-19),(140,156,3.27,23,6.2,-8),
         (166,182+4*s,3.58,22,5.3+2.5*s,-4)]):sweep(s,j,*params)
+# Overlapping sheets curve across the crown towards the ear. Stagger
+# their ends around the pin and taper the ridges into the nape.
+for s in (-1,1):
+    for j,(start,end,h,breadth,rise) in enumerate([
+            (40,88,1.73,14,6.8),(64,105,1.88,16,7.9),
+            (85,116,2.05,16,7.3),(104,132,2.34,13,8.7),
+            (126,151,2.51,15,6.3),(149,164,2.76,13,7.8)]):
+        guide_points=[]
+        for i in range(10):
+            t=i/9
+            phi=s*radians(start+(end-start)*ease_span(t)-4.9*sin(t*pi))
+            a=.09+(h-.09)*t
+            normal=skin_normal(phi,a)
+            weight=sin(t*pi)**.75
+            p=dome(phi,a)+normal*(1.4+(rise-2.4)*weight-4*t**7-2.2*G(j-4.4,1.32))
+            p.z+=1.9*sin(5*t+j*.9)
+            if j<3:p.y+=5.3*G(p.z-254,15)
+            guide_points.append((*p,.06+1.18*breadth*weight,.06+4.3*weight))
+        axis=(s*sin(radians(start+22)),-cos(radians(start+22)),-.27)
+        lock(guide_points,1,9,23,'Crown sweep',axis)
 lining=Part(2,'Under hair');lining.steps=15
 rows=[]
 for i in range(11):
@@ -576,7 +600,7 @@ for s in [-1,1]:
     lock([(28,562,173,12,11),(50,565,209,15,12),(66,587,252,12,10),(63,591,290,12,8),(54,593,318,10,7),(43,588,340,.06,.07)],s,8,18,'Temple',(.85*s,-1,0))
     lock([(55,565,213,4,4),(59,568,253,7,6),(58,573,285,5,4),(43,568,301,.1,.1)],s,6,12,'Cheek')
     # The fine strands follow the shoulder instead of branching out at the ears.
-    lock([(66,668,265,1,1),(92,681,302,2.12,1.87),
+    lock([(66,674,273,1,1),(92,681,302,2.12,1.87),
           (106,692,327,2.49,1.78),(117,714,356,2.66,1.84),
           (116,730,387,1.83,1.42),(103,739,417,.09,.08)],s,5,15,'Loose silk')
     lock([(5,590,155,4,5),(27,565,175,15,11),(39,553,192,14,11),(52,549,217,14,8),(67,563,239,8,5),(78,588,247,.06,.08)],s,8,17,'Parted fringe',(.73*s,-1,0))
@@ -595,13 +619,22 @@ for j in range(3):
     for i in range(31):
         t=i/30;a=t*tau*1.94+.31*sin(t*5)+j*tau/3
         # The upper arc wraps the shoulder. Past the crest the braid hangs free.
-        w=(1.21-.54*t)*(1+.098*sin(t*8+j*1.18))
-        x=60-t+5.1*sin(pi*t)**1.24+9.99*cos(a)*w
-        y=664-90*t+4.1*sin(2*pi*t)+12.1*sin(pi*t)**2+6.3*sin(2*a)*w
-        controls.append((x,y,293+124*t,(8.37+.67*sin(a))*w,6.1*w))
+        w=(1.176-.507*t)*(1+.098*sin(t*8+j*1.18))
+        z=293+124*t
+        lead=ease_span((t-.70)/.30)
+        cinch=ease_span((t-.84)/.16)
+        # Lift the weave over the shoulder seam before gathering all three
+        # strands through the centre of the bow. Keep the woven phase.
+        x=60-t+5.1*sin(pi*t)**1.24+9.99*cos(a)*w*(1-.70*cinch)
+        x+=3.1*G(z-326,19)-4.3*lead
+        y=664-90*t+4.1*sin(2*pi*t)+12.1*sin(pi*t)**2+6.3*sin(2*a)*w*(1-.72*cinch)
+        y+=7*G(z-318,19)-10.5*G(z-368,20)-6.5*G(z-357,10)+7.9*lead
+        z+=G(z-329,20)-1.25*cinch
+        controls.append((x,y,z,(8.37+.67*sin(a))*w*(1-.45*cinch),6.1*w*(1-.37*cinch)))
     lock(controls,n=7,l=39,label='Three strand plait')
-lock([(60,565,415,4,3),(60,561,427,10,7),(58,560,445,9,7),(63,563,458,4,3),(69,569,465,.01,.1)])
-lock([(60,566,417,4,3),(53,561,435,5,3),(54,561,449,4,3),(59,564,459,.01,.01)],n=6,l=13)
+braid_ends=[]
+braid_ends.append(lock([(60,565,415,4,3),(60,561,427,10,7),(58,560,445,9,7),(63,563,458,4,3),(69,569,465,.01,.1)]))
+braid_ends.append(lock([(60,566,417,4,3),(53,561,435,5,3),(54,561,449,4,3),(59,564,459,.01,.01)],n=6,l=13))
 
 for s in (1,-1):
     lock([(3,598,156,5,5),(36,558,175,19,14),(60,560,209,19,13),(74,580,236,13,10),(81,623,258,.2,.1)],s,9,16,'Over ear',(s,-.72,0))
@@ -651,18 +684,18 @@ for s in [-1,1]:
 # A long crest and two differently phased, thin waves bridge each ear
 # to the nape. Their sweep is independent of the combed underlayer.
 for s in (-1,1):
-    lock([(66,650,244,1.67,1.29),(78,670,277,3.47,2.8),(98,690,315,4.44,3.58),
-          (132,718,349,4.37,3.19),(117,739,386,3.68,2.97),(108,751,414,.03,.04)],
+    lock([(66,650,244,1.67,1.29),(77,684,281,3.27,2.35),(89,700,315,4.21,3.21),
+          (127,718,359,4.87,3.28),(117,739,386,3.68,2.97),(108,751,414,.03,.04)],
           s,7,26,'Loose silk',(.7*s,.55,0))
-    lock([(62,678,252,1.42,1.37),(80,680,298,2.27,1.67),(111,702,329,2.15,1.54),
-          (123,733,347,2.22,2.02),(113,733,367,1.83,1.22),(124,736,396,.03,.02)],
+    lock([(62,678,252,1.42,1.37),(80,680,298,2.27,1.67),(106,702,329,2.34,1.84),
+          (119,733,344,2.35,2.23),(113,733,367,1.83,1.22),(124,736,396,.03,.02)],
           s,6,24,'Loose silk',(.44*s,.7,0))
 # Thin strands on the far side of the face leave the eyes clear in profile.
 for s in (-1,1):
     lock([(62,601,220,3,3),(78,594,245,4.4,2.7),(72,598,280,3.8,2.2),
           (69,598,306,2.7,1.6),(54,592,331,1.3,.87),(41,585,338,.06,.08)],s,6,23,'Side locks')
-    lock([(65,635,253,.4,.5),(79,660,299,1.14,1.47),(101,684,317,1.15,.97),
-          (113,721,340,1.37,1.46),(102,730,352,.05,.05)],s,6,19,'Loose silk')
+    lock([(65,661,263,.4,.5),(79,679,299,1.14,1.47),(101,684,317,1.15,.97),
+          (111,721,341,1.37,1.46),(102,730,352,.05,.05)],s,6,19,'Loose silk')
     if s>0:continue
     lock([(49,573,174,.91,1),(81,596,202,1.25,1.19),(86,597,230,1.45,1.23),
           (85,611,253,.95,.91),(73,630,266,.1,.06)],s,6,26,'Crown accent')
@@ -683,6 +716,16 @@ for s in (-1,1):
 lock([(8,594,153,.4,.4),(28,561,161,1.3,1.1),(48,546,182,1.6,1.4),
       (54,541,203,1.25,1.1),(49,542,221,1,1.1),(35,547,229,.03,.03)],n=6,l=24,label='Crown accent')
 
+# The two narrow arcs leave the central part and sweep towards the temples.
+for s in (-1,1):
+    lock([(3,603,154,1,1),(15,570,155,3.8,3.1),(34,553,170,8,5.1),
+          (47,545,192,11,5.6),(57,548,214,6,3.9),(64,559,228,3,1.5),
+          (71,581,236,.06,.05)],s,9,26,'Crown sweep',(.69*s,-1,0))
+    lock([(1,604,156,.6,.6),(20,563,153,1.55,1.14),(44,549,174,1.47,1.06),
+          (53,544,194,1.08,.91),(49,541,210,.6,.59),(34,547,224,.04,.03)],
+          s,6,28,'Crown accent',(.7*s,-1,0))
+    lock([(59,605,248,1.4,1.2),(63,610,278,3.15,2.2),(58,598,303,2.9,1.95),
+          (52,589,321,2.07,1.5),(43,587,335,.04,.03)],s,6,19,'Cheek sweep')
 # Eighteen tapered cards on the outside of the solid fringe.
 # Card-local U follows the width, V follows the length. Bake a comb in atlas UV.
 def filament_bank(ctrl,s,phase):
@@ -720,7 +763,7 @@ def crown(p):
     p.y+=unit*(19.2*G(z-282,43)*G(p.y/unit+53,22)*G(abs(p.x/unit)-59,21))
     if z<320 and p.y < -.013:
         xx=abs(p.x/unit)
-        p.y+=unit*(14.2*G(xx-50,14)*G(z-290,28)+1.43*G(xx-50,37)*G(z-174,23))
+        p.y+=unit*(13.3*G(xx-50,14)*G(z-290,28)+1.43*G(xx-50,37)*G(z-174,23))
         p.y+=unit*1.8*G(xx-15,26)*G(z-220,28)
     if z<285:
         # Round the crown in profile, then turn the fringe into the brow.
@@ -750,8 +793,10 @@ def crown(p):
     p.y-=unit*3.21*G(depth+65,36)*G(z-167,16)
     p.z-=unit*3.5*G(depth+50,23)*G(z-177,26)*G(x-24,39)
     p.y+=unit*2.4*G(z-188,34)*G(depth+79,25)
-    p.y-=unit*4.7*G(z-224,39)*G(depth-86,16)
-    p.z+=unit*4.12*G(z-161,35)*G(depth-26,48)
+    p.y-=unit*5.83*G(z-224,39)*G(depth-86,16)
+    p.z+=unit*5.09*G(z-161,35)*G(depth-26,48)
+    p.y-=unit*6.28*G(z-207,22)*G(depth+78,27)*G(x-32,31)
+    p.z-=unit*1.97*G(z-155,17)*G(x-3,28)
     p.z-=unit*.4*G(z-160,24)*G(depth+18,26)
     if z>248 and depth<0:
         k=G(z-296,26)*G(x-54,13)*G(depth+28,22)
@@ -762,7 +807,12 @@ def crown(p):
         p.x*=1+.028*G(x-47,17)*G(z-314,21)
         p.z-=unit*6.5*G(x-56,13)*G(z-345,17)*G(depth+32,22)
 for part in B[2]:
-    for pt in part.v:crown(pt)
+    for pt in part.v:
+        crown(pt)
+        if part.name=='Ahoge':
+            pt.z-=unit*2.36
+            pt.y+=unit*4.05
+            pt.x-=unit*1.38
 for path in paths.objects:
     if path.type=='CURVE' and path.data.dimensions=='3D':
         for spline in path.data.splines:
@@ -774,7 +824,7 @@ def nape_spread(z):
     # so the shoulder ends still fit the same camera without clipping.
     near=min(1,max(0,(z-265)/41))
     far=min(1,max(0,(391-z)/50))
-    return (1+.187*near*near*(3-2*near)*far*far*(3-2*far))
+    return (1+.18*near*near*(3-2*near)*far*far*(3-2*far))
 # Ease each rear ribbon away from the raised embroidery and hem. Keep the
 # underside on the outside of the cape even where the wide section curls in.
 for part in B[2]:
@@ -818,8 +868,9 @@ for part in B[2]:
     for pt in part.v:
         x,y,z=pt.x/unit,632+pt.y/unit,473-pt.z/unit
         strength=G(z-339,41)*G(y-656,46)*G(x-76,45)
-        pt.y+=unit*23*strength
-        pt.x-=unit*5*strength
+        pt.y+=unit*27.6*strength
+        pt.x-=unit*4*strength
+        pt.x*=1-.131*G(z-330,35)*G(abs(x)-108,34)
         pt.y+=unit*(3.9*G(z-340,37)-3*G(z-405,38))*G(y-710,37)
 # Shoulder mantle. The two front edges flare apart beneath the clasp.
 def drape(t,u):
@@ -841,9 +892,11 @@ def drape(t,u):
     y=627-(depth+pleat)*f+9.5*G(abs(x)-60,24)*G(u-.84,.25)*max(0,f)
     y+=17*G(x,50)*u**.83+29*G(abs(x)-66,32)*min(1,u*3.6)*max(0,f)**.64
     z=361+34*max(0,f)**2.28*(1-u)+u*(70+51*(1-abs(sin(a))**.77)+10*max(f,0)) + 3*sin(a*8+.55)*u
-    z+=u**1.7*(-1.6*G(a-1.38,.61)+3.2*G(a-1.89,.44)+9.1*G(a-.59,.29))
+    z+=u**1.7*(-3.8*G(a-1.38,.61)+8.7*G(a-1.89,.44)+12.4*G(a-.56,.29))
     z-=14*G(u-.19,.21)*G(a-1.53,.79)
-    z+=.36*sin(12*theta)*u**1.64+pleat*.32 + u**2*(3-6.7*G(a-1.54,.42)+13*G(a-.81,.31))
+    z+=.36*sin(12*theta)*u**1.64+pleat*.32 + u**2*(3-6.7*G(a-1.54,.42)+3.1*G(a-.81,.31))
+    # Drop the centre of the lace to the top of the amber mount.
+    z+=9.6*G(a,.60)*G(u,.175)-1.75*G(a-1.49,.53)*G(u-.15,.18)
     if u<.14:z+=u*6
     return V((x,y,z))
 def piping(points,r,c='d8bb74',l=18,n=4):
@@ -883,10 +936,10 @@ def bell(p,r,tilt=0):
         rows.append(ring)
     part.strip(rows,True,True);part.shell=.32
     orb(3,'Pollen',V(p)+V((r*tilt,0,r*.65)),(r*.36,)*3,'fbda89',12,6)
-for p,r,t in [((84,566,229),9.4,.12),((98,573,225),5.8,-.18),((95,574,250),8.3,.31),((112,597,216),3.6,.12)]:
+for p,r,t in [((84,566,229),9.57,.04),((98,573,225),5.8,-.18),((95,575,248),8.2,.12),((112,597,216),3.6,.12)]:
     wire(3,'Bent stem',[(76,601,258),(79,581,218),(p[0]-5,p[1],p[2]-r-5),(p[0],p[1],p[2]-r*.8)],.89,'73863e',8,24)
     bell(p,r,t)
-for p0,p1,w,c in [((74,595,246),(99,587,189),10,'758f37'),((72,592,247),(86,577,205),6,'5c772d'),((76,587,252),(121,602,238),8,'729447'),((78,584,243),(107,607,209),5,'445d2d')]:
+for p0,p1,w,c in [((74,595,246),(104,588,190),10,'758f37'),((72,592,247),(86,577,205),6,'5c772d'),((76,587,252),(121,602,238),8,'729447'),((78,584,243),(107,607,209),5,'445d2d')]:
     leaf(3,'Lily lance',p0,p1,w,c,(.45,-.89,0),3.7)
 # Scale the entire pin around its stem so leaves and pollen stay attached.
 lily_pivot=vec((78,658,257))
@@ -898,13 +951,15 @@ for element in B[3]:
         pt.x+=unit*(6.38-8.5*G(x-113,17))
         pt.y+=unit*(8.1+.27*(x-90))
         pt.x+=unit*6.9*G(x-83,12)*G(z-229,14)
-        if element.name=='Lily lance':pt.x+=unit*(6.8*G(z-207,22)-6.2*G(z-237,14))
+        if element.name=='Lily lance':pt.x+=unit*(6.8*G(z-207,22)-2.8*G(z-237,14))
         pt[:]=lily_pivot+(pt-lily_pivot)*.95+V((.3*unit,2.6*unit,1.8*unit))
         # Rotate the spray around the pin so the first bell clears the temple.
         pt.y+=unit*(7.67+1.87*G(z-247,16)-7.6*G(x-112,12)+3.5*G(x-85,10))
-        pt.x+=unit*(2.2+3.66*G(z-244,13)+6.9*G(x-110,9)-2.5*G(z-204,15))
-        pt.z+=unit*(1.23*G(z-229,18)+6.1*G(z-207,19)+2.6*G(x-113,15))
+        pt.x+=unit*(2.2+3.66*G(z-244,13)+12.4*G(x-110,9)-.71*G(z-204,15))
+        pt.z+=unit*(2.01*G(z-229,18)+5.05*G(z-207,19)+3.9*G(x-113,15))
         if element.name=='Lily lance':pt.y-=unit*6*G(z-240,20)
+        pt.x-=unit*(4.65*G(z-236,29)+1.1)
+        pt.y-=unit*(4.3*G(z-222,20)+.95)
 # Remember the boundary before adding clothing. All trim and the brooch
 # must follow the same turn into the sternum as the cloth beneath them.
 costume_start=len(B[3])
@@ -950,7 +1005,7 @@ for s in (1,-1):
     for j in range(13):
         t=j/36
         p=hand(t,0,1.)
-        piping([p,p+V((1.9*s,0,-6.57)),p+V((3.19*s,0,-7.26)),hand(t+1/36,0)],1.97,'ffe8cc',4)
+        piping([p,p+V((1.9*s,0,-7.03)),p+V((3.19*s,0,-8.35)),hand(t+1/36,0)],1.6,'ffe8cc',6)
     # The ribbon turns back through the knot. Its upper and lower rims follow
     # different arcs so the loop has an opening and a thin folded edge.
     loop=Part(3,'Silk bow • return');grid=[]
@@ -1020,12 +1075,29 @@ def settle_costume(pt):
     pt.y+=unit*fall*min(1,(621-y)/38)*(13.5*G(x,38)+6*G(x-60,26))
     pt.z+=unit*fall*2.17*G(x,32)
 for part in B[3][costume_start:]+[p for p in B[0] if p.name=='Neck']:
-    for pt in part.v:settle_costume(pt)
+    is_bow=part.name.startswith('Silk bow') or part.name=='Knot'
+    for pt in part.v:
+        settle_costume(pt)
+        x,y,z=pt.x/unit,632+pt.y/unit,473-pt.z/unit
+        if is_bow:
+            # The inner streamer curls away from the lowest fold of the cape.
+            pt.x-=5.2*unit
+            pt.y+=unit*(23.5-19*ease_span((z-420)/29)*G(x-40,14))
+            pt.z-=unit
+        else:
+            shoulder=G(abs(x)-61,27)*G(z-364,26)*G(y-618,33)
+            bodice=ease_span((z-356)/36)*ease_span((635-y)/48)*G(x,36)
+            pt.y+=unit*(14.4*bodice+13.6*shoulder)
+            pt.z-=unit*(3*bodice+8.8*shoulder-5.4*G(z-366,22)*G(abs(x)-68,42)*G(y-648,21))
 for part in B[2]:
     if part.name in ('Moon silk','Three strand plait') and part.v[0].x>0:
         for pt in part.v:
             x,y,z=pt.x/unit,632+pt.y/unit,473-pt.z/unit
             pt.y+=unit*G(x-60,19)*G(z-432,45)*min(1,max(0,(621-y)/38))*4.45
+            if part in braid_ends:
+                pt.x-=unit*5.2
+                pt.y+=unit*(14.9+3*ease_span((z-417)/25))
+                pt.z-=unit
 
 def obj(name,data,col=studio):
     o=bpy.data.objects.new(name,data);col.objects.link(o);return o
@@ -1061,9 +1133,9 @@ tr.links.new(lp.outputs[0],mixn.inputs[0]);tr.links.new(mixn.outputs[0],bg.input
 cameras=[]
 for angle,nm in [(0,'Front'),(15,'Oblique'),(90,'Profile')]:
     ca=bpy.data.cameras.new(nm);ca.type='PERSP';ca.sensor_fit='VERTICAL';ca.sensor_height=36;ca.lens=100;ca.clip_start=.01
-    if angle==15:ca.shift_x=.0345
+    if angle==15:ca.shift_x=.0376
     if angle==90:ca.shift_x=.0175
-    ca.shift_y=(-.0005 if angle==0 else .0027 if angle==15 else .0033)
+    ca.shift_y=(-.0005 if angle==0 else .0007 if angle==15 else .0034)
     o=obj(nm,ca)
     distance=353*ca.lens/ca.sensor_height+(42,51,29)[len(cameras)]
     o.location=vec((distance*sin(radians(angle)),632-distance*cos(radians(angle)),299));track(o,(0,632,299))
