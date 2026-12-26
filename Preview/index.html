@@ -19,11 +19,19 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;pointer-events:auto;tr
 #toast{position:fixed;top:17%;left:50%;transform:translateX(-50%);padding:9px 24px;opacity:0;transition:opacity .5s;pointer-events:none;letter-spacing:.08em}
 #menu{position:fixed;inset:0;display:grid;place-items:center;background:#12344944;backdrop-filter:blur(6px)}
 #menu[hidden],#hud[hidden]{display:none}#dialog{width:min(420px,94vw);border-radius:26px;text-align:center;padding:34px 36px;background:#133d4bea;box-shadow:0 20px 120px #213f5b44;border:1px solid #fff4}
+#dialog{max-height:94vh;overflow:auto;scrollbar-width:thin}
+#dialog label{display:grid;align-items:center;grid-template-columns:7em 1fr;margin:14px 0;font-size:14px;text-align:left}
+#dialog input{accent-color:#ffe2a9;min-width:64px;width:100%;margin:0}
 h1{margin:0;font-weight:400;letter-spacing:.32em;text-indent:.32em}#dialog p{font-size:14px;margin:16px auto;color:#feefcd}
 #dialog button{background:#ffffff1f;border-radius:32px;width:100%;padding:11px;margin-top:10px;letter-spacing:.12em}
 #dialog #continue{background:#ffe2a9;color:#25494c}#keys{border-block:1px solid #fff3;padding:15px 0;line-height:2.1;font-size:14px}
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#70bfd9,#fee8c2);font-size:22px;letter-spacing:.2em}
 @media(max-width:800px){#help{font-size:12px;gap:9px;padding:9px 12px}#help span:nth-child(n+5){display:none}#mark{gap:6px}#mark svg{width:32px}#counter{height:36px;padding:0 9px}#right{gap:7px}}
+@media(max-height:660px){
+ #dialog{padding:16px 26px}#dialog h1{font-size:23px}#dialog p{margin:6px auto}
+ #keys{line-height:1.7;padding:8px 0}#dialog label{margin:11px 0}
+ #dialog button{padding:8px;margin-top:7px}
+}
 </style></head>
 <body>
 <canvas id="world"></canvas><canvas id="overlay"></canvas>
@@ -34,11 +42,14 @@ h1{margin:0;font-weight:400;letter-spacing:.32em;text-indent:.32em}#dialog p{fon
 <div id="toast"></div>
 <div id="menu" hidden><div id="dialog"><h1>空灵岛</h1><p id="info">雾杉岛 · 单人漫游</p>
 <div id="keys">按住空格上升，松开后顺风滑翔<br>跟随金色的光种，去点亮六座浮岛<br>方向键环视　滚轮缩放　H 隐藏界面<br>Tab 查看操作　Esc 返回</div>
+<label>岛屿配乐<input id="scoreLevel" type="range" min="0" max="100" value="100"></label>
+<label>环境与动作声<input id="worldLevel" type="range" min="0" max="100" value="100"></label>
 <button id="sound">关闭声音</button><button id="home">回到雾杉岛</button><button id="continue">继续漫游</button></div></div>
 <div id="loading">风正吹过草地…</div>
 <script>
 const chart=__WORLD__;
 const archive='__DATA__';
+const clipBank=__SOUND_BANK__;
 </script><script>
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('world'),fx=$('overlay'),ctx=fx.getContext('2d');
@@ -105,24 +116,32 @@ async function init(){
  reset(0);refresh();requestAnimationFrame(frame);
 }
 let x,y,z,vx=0,vz=0,vy=0,face=0,yaw=0,pitch=.105,zoom=8.53,opening=1,resident=-1,t=0,start=0,last=0,home=0,isle=0,rest=false,onGround=true,menu=false,quiet=false,mask=0,ringAt=-8,fade=0;
-let audio,wind,keys={},drag=null;
+let audio,islandAudio,keys={},drag=null;
 try{mask=(Number(localStorage.getItem('meadow-lights'))||0)&262143;quiet=localStorage.getItem('meadow-mute')=='yes'}catch{}
+__SOUND_SCRIPT__
 function sound(){
- if(quiet||audio)return;
+ if(quiet||document.hidden)return;
  try{
- audio=new AudioContext();
- const len=5*audio.sampleRate,buf=audio.createBuffer(1,len,audio.sampleRate),a=buf.getChannelData(0);let f=0;
- for(let i=0;i<len;i++){f=.981*f+.019*(Math.random()*2-1);a[i]=f*sin(PI*i/len)}
- const src=audio.createBufferSource();src.buffer=buf;src.loop=true;wind=audio.createGain();wind.gain.value=.13;src.connect(wind).connect(audio.destination);src.start();
- }catch{}
+ if(!audio){audio=new AudioContext();islandAudio=createIslandAudio(audio)}
+ if(audio.state==='suspended')audio.resume().catch(()=>{});
+ }catch(e){console.warn('无法启用声音',e)}
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!audio)return;
+ if(document.hidden)audio.suspend().catch(()=>{});else sound();
+});
+for(const id of ['scoreLevel','worldLevel']){
+ const slider=$(id);
+ try{const saved=localStorage.getItem('meadow-'+id);if(saved!==null)slider.value=saved}catch{}
+ slider.oninput=()=>{sound();islandAudio?.levels();try{localStorage.setItem('meadow-'+id,slider.value)}catch{}};
 }
 function ring(){
  ringAt=t;
- if(quiet||!audio)return;
+ if(quiet||!islandAudio)return;
  for(const [f,a]of [[482,.095],[1298,.025],[1955,.012]]){
  const o=audio.createOscillator(),g=audio.createGain(),s=audio.currentTime;
  o.frequency.value=f;g.gain.setValueAtTime(.00001,s);g.gain.exponentialRampToValueAtTime(a,s+.023);g.gain.exponentialRampToValueAtTime(.00001,s+2.2);
- o.connect(g).connect(audio.destination);o.start();o.stop(s+2.25);
+ o.connect(g).connect(islandAudio.effects);o.start();o.stop(s+2.25);
  }
 }
 function refresh(){
@@ -133,11 +152,11 @@ function refresh(){
 }
 function say(s){$('toast').textContent=s;fade=t+2.6}
 function toggle(){
- menu=!menu;keys={};drag=null;$('menu').hidden=!menu;refresh();
+ menu=!menu;keys={};drag=null;$('menu').hidden=!menu;refresh();sound();
 }
 $('open').onclick=toggle;$('continue').onclick=toggle;
 $('home').onclick=()=>{reset(0);toggle()};
-$('sound').onclick=()=>{quiet=!quiet;if(quiet){audio?.suspend()}else{sound();audio?.resume()}refresh();try{localStorage.setItem('meadow-mute',quiet?'yes':'no')}catch{}};
+$('sound').onclick=()=>{quiet=!quiet;if(quiet){audio?.suspend()}else sound();refresh();try{localStorage.setItem('meadow-mute',quiet?'yes':'no')}catch{}};
 addEventListener('keydown',e=>{
  if(e.code=='Escape'&&!e.repeat)toggle();
  if(menu)return;
@@ -170,6 +189,7 @@ function floor(px,pz){
  }return [-100,-1];
 }
 function reset(k){
+ islandAudio?.reset();
  home=isle=resident=k;let a=chart.islands[k];x=k?a.x:-2.43;z=a.z-(k?.43*a.s:13);y=floor(x,z)[0];
  yaw=vx=vz=vy=0;pitch=k?.105:0;face=k?0:1.52;opening=k?0:1;onGround=true;rest=false;refresh();
 }
@@ -203,7 +223,6 @@ function move(dt){
  mask|=1<<i;refresh();ring();say(mask==262143?'风已吹遍六座岛，慢慢回家吧':'拾到一颗光种   ·   '+$('count').textContent+' / 18');
  try{localStorage.setItem('meadow-lights',mask)}catch{}
  }});
- if(wind)wind.gain.setTargetAtTime(onGround?.11:.29,audio.currentTime,.36);
 }
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],plus=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],mul=(a,b)=>[a[0]*b,a[1]*b,a[2]*b];
 let f,r,u,eye,tw,th;
@@ -295,6 +314,7 @@ function frame(ms){
  let dt=min(.058,(ms-last)*.001);last=ms;t+=dt;
  if(!menu)move(dt);
  camera();
+ islandAudio?.step(dt);
  function use(p){
  gl.useProgram(p.prog);gl.uniform3fv(p.f,f);gl.uniform3fv(p.r,r);gl.uniform3fv(p.u,u);gl.uniform2f(p.size,tw,th);
  gl.uniform1f(p.dusk,.5-.5*cos(t*.021));gl.uniform1f(p.woods,resident==0||resident==1?clamp((14-y+chart.islands[resident].y)/11,0,1):0);
@@ -326,10 +346,15 @@ function frame(ms){
  ctx.beginPath();ctx.arc(px+cos(j*2.31+t)*rad*.39,v+(u-.63)*rad,min(2,sc*.065)*sin(PI*u),0,2*PI);ctx.fill();
  }
  });
+ let closestBird=Infinity,bird;
  for(let i=0;i<14;i++){
  let a=t*.14+i*.093+Math.floor(i/5)*2.3,d=30+i%5*2.3;
- draw('Swift',d*sin(a),13+i%5+1.7*sin(2*a),18+d*cos(a),PI*.5+a,1,1,0,.27*sin(t+i));
+ const px=d*sin(a),py=13+i%5+1.7*sin(2*a),pz=18+d*cos(a);
+ draw('Swift',px,py,pz,PI*.5+a,1,1,0,.27*sin(t+i));
+ const ds=(px-x)**2+(py-y)**2+(pz-z)**2;
+ if(ds<closestBird){closestBird=ds;bird=[px,py,pz]}
  }
+ if(closestBird<35*35)islandAudio?.animal('Swift',bird);
  for(let i=0;i<90;i++){
  draw('Petal',wrap(37.21*i+t*1.05-x,26)-13+x,wrap(17.21*i-.72*t-y,12)-3+y,wrap(53.77*i-z+.6*sin(t+i),26)-13+z,t+i,1,1,.77*i,.91*t);
  }
@@ -337,7 +362,9 @@ function frame(ms){
  let island=chart.islands[resident];
  for(const [n,j] of [["MossFrog",0],["DewSnail",1],["Bramble",2]]){
  let xx=island.x+[-4.6,-5.44,3.55][j]+.52*sin(t*.48+j),zz=island.z+(resident?1:-13)+.31*cos(t*.59+j);
- draw(n,xx,floor(xx,zz)[0],zz,2+sin(t*.37+j),.75);
+ const yy=floor(xx,zz)[0];
+ draw(n,xx,yy,zz,2+sin(t*.37+j),.75);
+ islandAudio?.animal(n,[xx,yy,zz]);
  }
  for(let j=0;j<130;j++){
  let xx=island.x+sin(j*12.43)*11,zz=island.z+(resident?1:-13)+cos(j*8.04)*7;

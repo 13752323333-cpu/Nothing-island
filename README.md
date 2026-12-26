@@ -167,13 +167,13 @@ blender -b Build/Lumen/Petal.blend --python-exit-code 1 --python Blender/interch
 
 ## 浏览器单人预览
 
-先完成模型生成，再使用 Python 3 运行以下命令。生成的单文件包含全部几何数据，可用支持 WebGL 2 和 DecompressionStream 的桌面浏览器离线打开。
+先完成模型生成，再使用 Python 3 运行以下命令。生成的单文件包含几何数据和预览场景用到的配乐、音效，可用支持 WebGL 2、DecompressionStream 和 Ogg Vorbis 的桌面浏览器离线打开。
 
 ```powershell
 python Preview/build.py
 ```
 
-双击根目录生成的 `Kongling-Forest.html`。预览版与 Unity 版分别存档，预览版使用简化着色，不包含手绘纹理、联机和游戏内拍照。
+双击根目录生成的 `Kongling-Forest.html`，点击画面或按键开启声音。按 Esc 可以分别调整配乐与环境音量。预览版与 Unity 版分别存档，预览版使用简化着色，不包含手绘纹理、联机和游戏内拍照。
 
 ## 操作
 
