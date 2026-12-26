@@ -1,8 +1,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Directory,
-    [ValidateRange(1,99)][int]$Edition = 6,
-    [int]$Triangles = 39876,
+    [ValidateRange(1,99)][int]$Edition = 7,
+    [int]$Triangles = 39972,
     [int]$Materials = 4,
     [string]$Blender = '5.3'
 )
@@ -47,8 +47,67 @@ try {
         $x += 634
     }
     $g.DrawLine([Drawing.Pens]::DimGray,40,1040,2560,1040)
-    Add-MuguetType 'K O N G L I N G      /      C H A R A C T E R      A T E L I E R' 36 1065 20 '#b3c0bb' 'Regular'
-    Add-MuguetType "SILVER HAIR      $dot      PERIDOT EYES      $dot      AMBER CLASP" 1912 1065 20 '#c6b892' 'Regular'
+    Add-MuguetType 'K O N G L I N G      /      C H A R A C T E R      A T E L I E R' 36 1075 20 '#b3c0bb' 'Regular'
+    Add-MuguetType "SILVER HAIR      $dot      PERIDOT EYES      $dot      AMBER CLASP" 1912 1075 20 '#c6b892' 'Regular'
     $sheet.Save($target,[Drawing.Imaging.ImageFormat]::Png)
 }
 finally { $g.Dispose(); $sheet.Dispose() }
+
+
+# One shared projection for all three views. No stretching or fitting per feature.
+$refPath = Join-Path $dir 'Reference.png'
+if (Test-Path -LiteralPath $refPath) {
+    $ref = [Drawing.Bitmap]::new($refPath)
+    $fitting = [Drawing.Bitmap]::new(1512,2274)
+    $g = [Drawing.Graphics]::FromImage($fitting)
+    $alpha = [Drawing.Imaging.ColorMatrix]::new()
+    $alpha.Matrix33 = 0.40
+    $attr = [Drawing.Imaging.ImageAttributes]::new()
+    $attr.SetColorMatrix($alpha)
+    $g.Clear([Drawing.Color]::FromArgb(26,32,38))
+    $g.InterpolationMode = 'HighQualityBicubic'
+    $g.TextRenderingHint = 'AntiAliasGridFit'
+    try {
+        if ($ref.Width*9 -ne $ref.Height*16) { throw 'Use the original 16:9 turnaround.' }
+        $scale = $ref.Width / 1024.0
+        $i = 0
+        foreach ($p in (@('Front',135),@('ThreeQuarter',386),@('Profile',637))) {
+            $x = 20+498*$i
+            $img = [Drawing.Bitmap]::new((Join-Path $dir ($p[0]+'.png')))
+            $photo = [Drawing.Bitmap]::new(480,700)
+            $shot = [Drawing.Bitmap]::new(480,700)
+            $reg = [Drawing.Graphics]::FromImage($photo)
+            $res = [Drawing.Graphics]::FromImage($shot)
+            try {
+                $reg.InterpolationMode = $res.InterpolationMode = 'HighQualityBicubic'
+                $rect = [Drawing.RectangleF]::new(0,0,480,700)
+                $roi = [Drawing.RectangleF]::new(($p[1]-120)*$scale,123*$scale,240*$scale,350*$scale)
+                $unit = $img.Height / 353.0
+                $view = [Drawing.RectangleF]::new(($img.Width/2-120*$unit),.5*$unit,240*$unit,350*$unit)
+                $reg.DrawImage($ref,$rect,$roi,[Drawing.GraphicsUnit]::Pixel)
+                $res.DrawImage($img,$rect,$view,[Drawing.GraphicsUnit]::Pixel)
+                Add-MuguetType ('0'+($i+1)+'    /    '+$p[0].ToUpperInvariant()+'      '+$dot+'      REFERENCE') ($x-3) 14 21 '#c9d6cb' 'Bold'
+                $g.DrawImageUnscaled($photo,$x,51)
+                Add-MuguetType ("MUGUET   $number      /      CYCLES") ($x-3) 764 21 '#f3f1e1' 'Bold'
+                $g.DrawImageUnscaled($shot,$x,801)
+                Add-MuguetType 'OVERLAY     /     40% REFERENCE' ($x-3) 1514 21 '#ccb989' 'Bold'
+                $g.DrawImageUnscaled($shot,$x,1551)
+                $g.DrawImage($photo,[Drawing.Rectangle]::new($x,1551,480,700),0,0,480,700,[Drawing.GraphicsUnit]::Pixel,$attr)
+                # Fixed RGB samples, every two design pixels. For trend checks only.
+                [long]$acc = 0
+                for ($iy=2;$iy -lt 700;$iy+=4) {
+                    for ($ix=2;$ix -lt 480;$ix+=4) {
+                        $a=$photo.GetPixel($ix,$iy)
+                        $b=$shot.GetPixel($ix,$iy)
+                        $acc += [Math]::Abs($a.R-$b.R)+[Math]::Abs($a.G-$b.G)+[Math]::Abs($a.B-$b.B)
+                    }
+                }
+                Write-Host $p[0] 'RGB MAE / 255' ([Math]::Round($acc/(120*175*3),3))
+            } finally {
+                $reg.Dispose(); $res.Dispose(); $img.Dispose(); $shot.Dispose(); $photo.Dispose()
+            }
+            $i++
+        }
+        $fitting.Save((Join-Path $dir 'Fitting.png'),[Drawing.Imaging.ImageFormat]::Png)
+    } finally { $g.Dispose(); $fitting.Dispose(); $attr.Dispose(); $ref.Dispose() }
+}
