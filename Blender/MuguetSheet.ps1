@@ -1,0 +1,54 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$Directory,
+    [ValidateRange(1,99)][int]$Edition = 3,
+    [int]$Triangles = 38420,
+    [int]$Materials = 4,
+    [string]$Blender = '5.3'
+)
+
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+$dir = (Resolve-Path -LiteralPath $Directory).Path
+$number = ($Edition.ToString('D2').ToCharArray() -join ' ')
+$count = $Triangles.ToString('N0', [Globalization.CultureInfo]::InvariantCulture)
+$dot = [char]0x2022
+$target = Join-Path $dir 'Muguet.png'
+$sheet = [Drawing.Bitmap]::new(2600,1140)
+$g = [Drawing.Graphics]::FromImage($sheet)
+
+function Add-MuguetType($content,$x,$y,$sz,$ink,$bold) {
+    $font = [Drawing.Font]::new('Segoe UI',$sz,[Drawing.FontStyle]$bold,[Drawing.GraphicsUnit]::Pixel)
+    $brush = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml($ink))
+    try { $g.DrawString($content,$font,$brush,$x,$y) }
+    finally { $font.Dispose(); $brush.Dispose() }
+}
+
+try {
+    $g.Clear([Drawing.Color]::FromArgb(26,32,38))
+    $g.InterpolationMode = 'HighQualityBicubic'
+    $g.TextRenderingHint = 'AntiAliasGridFit'
+    Add-MuguetType "M U G U E T    /    $number" 36 24 36 '#f3f1e1' 'Bold'
+    Add-MuguetType "LILY OF THE VALLEY     $dot     PORTRAIT STUDY" 475 35 22 '#aabcae' 'Regular'
+    Add-MuguetType "$count TRIANGLES      /      $Materials MATERIALS      /      BLENDER $Blender" 1810 36 23 '#aabcae' 'Regular'
+
+    $panels = [ordered]@{
+        Front        = '01    FRONT'
+        ThreeQuarter = '02    THREE-QUARTER'
+        Profile      = '03    PROFILE'
+        Topology     = '04    RETOPOLOGY'
+    }
+    $x = 40
+    foreach ($entry in $panels.GetEnumerator()) {
+        Add-MuguetType $entry.Value ($x-3) 108 24 '#e7e9e4' 'Bold'
+        $im = [Drawing.Image]::FromFile((Join-Path $dir ($entry.Key + '.png')))
+        try { $g.DrawImage($im,$x,157,616,847) }
+        finally { $im.Dispose() }
+        $x += 634
+    }
+    $g.DrawLine([Drawing.Pens]::DimGray,40,1040,2560,1040)
+    Add-MuguetType 'K O N G L I N G      /      C H A R A C T E R      A T E L I E R' 36 1065 20 '#b3c0bb' 'Regular'
+    Add-MuguetType "SILVER HAIR      $dot      PERIDOT EYES      $dot      AMBER CLASP" 1912 1065 20 '#c6b892' 'Regular'
+    $sheet.Save($target,[Drawing.Imaging.ImageFormat]::Png)
+}
+finally { $g.Dispose(); $sheet.Dispose() }

@@ -1,6 +1,7 @@
 """Muguet | measured orthographic bust. Coordinates in plate pixels (X, depth, row).
-blender -b --factory-startup -t 10 -P muguet.py -- Build/Muguet [--final] [--references front.png right.png]
+blender -b --factory-startup -t 10 -P muguet.py -- Build/Muguet [--final] [--edition 3] [--references front.png right.png]
 """
+import shutil, subprocess
 import bpy, bmesh, numpy as np, math, sys, os, json, time
 from pathlib import Path
 from math import sin,cos,sqrt,exp,pi,tau,radians,atan2
@@ -8,6 +9,8 @@ from mathutils import Vector as V, Matrix
 args=sys.argv[sys.argv.index('--')+1:]
 out=Path(args[0]).resolve();out.mkdir(exist_ok=True,parents=True)
 final='--final' in args
+edition=int(args[args.index('--edition')+1]) if '--edition' in args else 3
+if not 1<=edition<=99:raise ValueError('--edition must be between 1 and 99')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
 def group(name):
@@ -37,7 +40,7 @@ for i,name in enumerate(['Peony  •  skin','Peridot  •  eyes','Moonmilk  • 
     tr.links.new(t.outputs[0],split.inputs[0])
     for j,prop in enumerate(['Roughness','Metallic','Emission Strength']):tr.links.new(split.outputs[j],bs.inputs[prop])
     tr.links.new(a.outputs[0],bs.inputs["Emission Color"])
-    bs.inputs['Specular IOR Level'].default_value=[.275,.43,.405,.29][i]
+    bs.inputs['Specular IOR Level'].default_value=[.275,.25,.405,.29][i]
     if i==0:
         bs.inputs['Subsurface Weight'].default_value=.246
         bs.inputs['Subsurface Radius'].default_value=(1.0,.46,.30)
@@ -115,18 +118,18 @@ def orb(k,name,p,r,c,m=12,n=8,finish=None):
 # Lateral skull widths, depth at the centreline, ear plane, occiput
 profile=[(160,5,621,637,644),(170,34,593,638,675),(190,56,572,639,693),
 (216,68,555,638,704),(240,70,553.8,635,706),(253,69,556.4,633,704),
-(265,68,560,630,700),(275,67.6,562.3,629,693),(283,67.2,561.3,625,686),
-(294,65.7,557,621,677),(303,63.4,557,617,664),(311,59.7,557,613,655),
-(319,53.2,558,609,646),(326,44.6,561,604,634),(332,36,564,597,620),
-(338,25,566,588,608),(342,14,569,579,589),(343.6,2,573,577,581)]
+(265,68,560,630,700),(275,67.6,562.3,629,693),(283,66.95,561.4,625,686),
+(294,64.9,557.3,621,677),(303,61.8,557.4,617,664),(311,56.5,557.5,613,655),
+(319,48.9,558.6,609,646),(326,39.4,561,604,634),(332,30,563.6,597,620),
+(338,19.3,566.1,588,608),(342,10.2,569,579,589),(343.6,2,573,577,581)]
 def surface(x,z):
     w,d,mid,back=row(z,profile);ab=abs(x)
     y=d+(mid-d)*(1-sqrt(max(0,1-min(.9999,ab/w)**2)))**1.13
-    y+=4*G(ab-33,16)*G(z-272,14)-4.02*G(ab-33,21)*G(z-298,14)
+    y+=4*G(ab-33,16)*G(z-272,14)-3.62*G(ab-33,21)*G(z-297.3,13.5)
     y-=1.8*G(ab-29,19)*G(z-249,8)
     y+=1.25*G(x,10)*G(z-275,7.6)
-    y-=G(x,6.35)*(6.8*G(z-294.25,4.65)+3.7*G(z-288,8.2))
-    y-=2.1*G(ab-4.7,3.4)*G(z-297.2,2.7)
+    y-=G(x,6.95)*(4.62*G(z-293.74,5.15)+3.04*G(z-288.6,8.55))
+    y-=1.62*G(ab-4.55,3.65)*G(z-296.7,3.12)
     y+=.85*G(x,6)*G(z-302,2.2)-1.8*G(x,11)*G(z-315,4)
     return y
 def skin(x,z):
@@ -172,7 +175,7 @@ def socket(x,z):
     return 583.6+.36*(abs(x)-32)-sqrt(max(1,21**2-((abs(x)-32)*.95)**2-((z-275)*1.02)**2))
 def lid(s,a):
     u,v=oval(a);x=s*(32+16.9*u)
-    z=275.5+(12.53 if v<0 else 11.84)*v-.89*u+.68*max(0,u)**4
+    z=275.5+(12.53 if v<0 else 11.84)*v-.75*u+1.61*max(0,u)**4
     return x,socket(x,z)-1.12,z
 for s,window in zip([-1,1],holes[:2]):
     rings=[loop(window)]
@@ -186,7 +189,14 @@ for s,window in zip([-1,1],holes[:2]):
             yy=mix(surface(xx,zz),y,t**2)-1.5*G(t-.81,.13)
             if t>.6:yy=min(yy,socket(xx,zz)-.96)
             if h==6:yy=y+2
-            c=mix(skin(xx,zz),lin('b86a60'),t**6*.72)
+            lower=sin(q)>0
+            c=mix(skin(xx,zz),lin('c5786d'),t**6*(.35 if lower else .76))
+            if lower:
+                # A lifted roll above a narrow, feathered warm shadow.
+                mask=sin(q)**1.15
+                yy-=.39*mask*G(t-.56,.23)
+                c=mix(c,lin('ffe0ce'),.29*G(t-.57,.23)*mask)
+                c=mix(c,lin('c66e72'),.39*G(t-.29,.21)*mask)
             k=head.pt((xx,yy,zz),c);ring.append(k)
             if h<6:
                 shut=277-1.5*cos(q)+1.45*sin(q)**2
@@ -262,6 +272,12 @@ def stroke(k,name,controls,c,n=6,l=12,finish=None,axis=(0,1,0),editable=False,ha
     part.strip(rings);return part
 def wire(k,name,coords,r,c,n=5,l=10,finish=None,axis=(0,1,0)):
     return stroke(k,name,[(*p,r,r) for p in coords],c,n,l,finish,axis)
+iris_x,iris_z=31.65,275.35
+iris_rx,iris_rz=12.58*1.102,12.12*1.15
+def cornea(x,z):
+    r2=((abs(x)-iris_x)/iris_rx)**2+((z-iris_z)/iris_rz)**2
+    return socket(x,z)-.47-.58*(1-r2)
+
 for s in [-1,1]:
     # Curved sclera, a separate annular iris with limbal ring, pupil and two glints
     q=Part(1,'Sclera');rings=[]
@@ -272,39 +288,51 @@ for s in [-1,1]:
             ring.append(q.pt((x,socket(x,z)+max(0,r-1)*9,z),mix(lin('fff4e4'),lin('cc9286'),.4*r**2+.3*max(0,-sin(a))),(.47,0,.25)))
         rings.append(ring)
     q.strip(rings,rev=s<0)
+    # Iris and catchlights conform to the same corneal cap. Keep the pupil
+    # boundary sharp and let the upper lashes shade the top third of the iris.
     q=Part(1,'Iris • Peridot');rings=[]
-    for r in [.005,.29,.34,.37,.48,.72,.84,.93,.995]:
+    for r in [.005,.33,.425,.463,.585,.746,.865,.93,.995]:
         ring=[]
         for j in range(28):
-            a=tau*j/28;x=31.65*s+12.58*r*cos(a);z=275.0+12.12*r*sin(a)
-            f=.395+.59*sin(a)*r
-            c=mix(lin('122219'),lin('85a74c'),max(0,f)**1.47)
-            c=mix(c,lin('f5ef81'),(f-.49)*2.11)
-            if .36<r<.91:c*=1+.21*sin(19*a)*cos(4*a)+.11*sin(12*a+2*r)
-            if r>.9:c*=.37
-            if r<.36:c=lin('18111b')
-            ring.append(q.pt((x,socket(x,z)-.48-.55*(1-r**2),z),c,(.255,0,.225)))
+            a=tau*j/28;u=r*cos(a);v=r*sin(a)
+            # Keep the pupil slightly taller than wide.
+            v*=1+.058*G(r-.385,.145)
+            x=iris_x*s+iris_rx*u;z=iris_z+iris_rz*v
+            c=mix(lin('061714'),lin('3b6042'),(v+.34)*2.0)
+            c=mix(c,lin('92b451'),(v-.08)*1.9)
+            c=mix(c,lin('f1db80'),(v-.48)*2.9)
+            if .45<r<.92:
+                c*=1+.265*sin(11*a+.6*r)+.135*sin(23*a+2*r)
+                c+=lin('f2d67b')*(.24*G(r-.7,.12)*G(v-.57,.25))
+            if r>.91:c=mix(c,lin('222f1a'),.74 if r<.95 else .96)
+            if r<.45:c=mix(lin('070a0f'),lin('231921'),max(0,v)**1.61)
+            ring.append(q.pt((x,cornea(x,z),z),c,(.183,0,.13+.16*max(0,v))))
         rings.append(ring)
     q.strip(rings)
-    for dx,dz,r in [(-4.45,-4.55,2.51),(4.9,3.9,.87),(-2.7,6.8,.41)]:
-        x=s*31.65+dx;z=275+dz
-        orb(1,'Corneal light',(x,socket(x,z)-1.16,z),(r,.82,r),'fffef3',8,4,(.19,0,1))
+    # Two rounded glints share the old 96-quad budget per eye.
+    for dx,dz,r,steps,rows in [(-4.93,-4.58,3.03,12,6),(5.74,4.36,.74,6,4)]:
+        x=s*iris_x+dx;z=iris_z+dz
+        def glint(nx,ny,nz):
+            return mix(lin('d3e3d5'),lin('fffef7'),min(1,-2.2*ny))
+        light=orb(1,'Corneal light',(x,0,z),(r,.61,r*1.04),glint,steps,rows,(.19,0,.93))
+        for point in light.v:
+            point.y+=unit*cornea(point.x/unit,473-point.z/unit)
     for h in [0,1,2]:
         controls=[]
         for j in range(11):
             t=j/10;q=pi+pi*t if h!=1 else pi-pi*t
             x,y,z=lid(s,q)
             if h==2:z-=5.15*sin(pi*t);y=surface(x,z)-.93
-            r=(.32+2.18*sin(pi*t*.835)**1.24 if not h else .09+.41*t if h==1 else .3*sin(pi*t))
+            r=(.32+2.18*sin(pi*t*.835)**1.24 if not h else .055+.245*t if h==1 else .3*sin(pi*t))
             controls.append((x,y-1.72,z,r,r*.79))
-        p=stroke(0,['Chestnut lashes','Waterline','Eyelid crease'][h],controls,['351d22','9c5f51','b87765'][h],6,16)
+        p=stroke(0,['Chestnut lashes','Waterline','Eyelid crease'][h],controls,['351d22','d69180','b87765'][h],6,16)
         p.keys['Blink']={j:vec((v.x/unit,socket(v.x/unit,277)-2.9,277-1.5*(abs(v.x/unit)-32)/16+1.6*(1-((abs(v.x/unit)-32)/16)**2)+.64*sin(j%6*pi/3))) for j,v in enumerate(p.v)}
     for i in [0,1,2]:
         x,y,z=lid(s,pi*(1.72+.077*i))
-        lash=stroke(0,'Silk lash',[(x,y-1.24,z,1.15,1.13),(x+3.2*s,y-.53,z+.36,.92,.68),(x+s*(5.72+i*.37),y+.64,z-1.54+i*.31,.02,.02)],'351d22',5,4)
+        lash=stroke(0,'Silk lash',[(x,y-1.24,z,1.15,1.13),(x+3.2*s,y-.53,z+.68,.92,.68),(x+s*(5.72+i*.37),y+.64,z-.81+i*.32,.02,.02)],'351d22',5,4)
         lash.keys['Blink']={j:v+V((0,-unit,(z-277)*unit)) for j,v in enumerate(lash.v)}
     stroke(0,'Soft brow',[(s*x,surface(x,z)-.85,z,r,.62*r) for x,z,r in [(15,245,.21),(23,242,1.25),(33,240.8,1.19),(43,242,.83),(49,244,.04)]],'926557',6,12)
-    wire(0,'Nostril',[(s*x,surface(x,z)-.39,z) for x,z in [(2.7,298.45),(4.1,298.3),(5.5,297.86)]],.35,'d28775',4,4)
+    wire(0,'Nostril',[(s*x,surface(x,z)-.39,z) for x,z in [(2.7,298.24),(4.1,298.16),(5.5,297.85)]],.28,'d28775',4,4)
     # Rolled helix, warm concha, antihelix
     ear=Part(0,'Bell ear');rings=[]
     contours=[(61,269),(69,266),(77,264),(91,263),(105,263),(116,263),(111,269),(99,279),(87,289),(73,297),(62,302),(58,291)]
@@ -691,6 +719,23 @@ def high_mesh(o,k):
     sub=h.modifiers.new('Porcelain smoothing','SUBSURF');sub.levels=2;sub.render_levels=2;sub.uv_smooth='NONE'
     select(h);bpy.ops.object.modifier_apply(modifier=sub.name)
     me=h.data
+    if k==1:
+        # Vary the iris fibres on the dense surface for the colour bake only.
+        # The corneal glints and sclera keep their own finish.
+        tint=me.color_attributes['Tint'].data
+        finish=me.color_attributes['Finish'].data
+        for v in me.vertices:
+            if finish[v.index].color[0]>.186:continue
+            u=(abs(v.co.x/unit)-iris_x)/iris_rx
+            w=(473-v.co.z/unit-iris_z)/iris_rz
+            r=sqrt(u*u+w*w)
+            if r<.45:continue
+            angle=atan2(w,u)
+            fibres=.17*sin(31*angle+2.8*r)+.12*sin(46*angle-2.2*r)+.09*cos(19*angle)
+            depth=G(r-.695,.224)*(.38+.62*G(w-.27,.61))
+            col=tint[v.index].color
+            for ch in range(3):col[ch]*=1+fibres*depth
+            tint[v.index].color=col
     if k in (0,2,3):
         verts=me.vertices
         xyz=np.empty(len(verts)*3,'f');nor=xyz.copy()
@@ -895,7 +940,7 @@ def setup():
     refs=bpy.data.collections.new('05 | Fitting • orthographic only')
     scene.collection.children.link(refs);refs.hide_render=True
     from math import pi
-    for nm,z in [('Crown',151),('Brow',241),('Canthus',275.3),('Tip',294.3),('Smile',311.5),('Chin',339.4)]:
+    for nm,z in [('Crown',151),('Brow',241),('Canthus',275.3),('Tip',293.8),('Smile',311.5),('Chin',339.4)]:
         v=bpy.data.objects.new(nm,None);refs.objects.link(v)
         v.empty_display_type='PLAIN_AXES';v.empty_display_size=.009
         v.location=(0,0,(473-z)*unit);v.show_name=True;v.hide_render=True
@@ -923,7 +968,7 @@ def setup():
         tr=ma.node_tree;tr.nodes.active=next(n for n in tr.nodes if n.label=='Albedo')
     scene.camera=cameras[0];scene.render.resolution_x=1310;scene.render.resolution_y=1800;scene.cycles.samples=48
     scene.render.filepath='//Front.png'
-    scene['Asset']='Muguet | Silk • portrait 02'
+    scene['Asset']=f'Muguet | Peridot • portrait {edition:02d}'
     scene['Low triangles']=sum(len(f.vertices)-2 for o in low for f in o.data.polygons)
     scene['Sculpt triangles']=sum(len(f.vertices)-2 for o in high for f in o.data.polygons)
     assert scene['Low triangles']==38420 and all(len(f.vertices)==4 for o in low for f in o.data.polygons)
@@ -956,9 +1001,36 @@ def export():
     prefix=str(out).encode()
     neutral=b'Muguet'.ljust(len(prefix),b'_')
     if prefix in data:f.write_bytes(data.replace(prefix,neutral))
-def portrait():
+def limestone():
+    mat=bpy.data.materials.new('Sculpt • limestone')
+    mat.diffuse_color=(.44,.42,.39,1)
+    mat.roughness=.79
+    return mat
+
+def portrait_sheet(sculpt):
     for i,nm in enumerate(['Front','ThreeQuarter','Profile']):
         render(i,nm,1800 if final else 800,32 if final else 8)
+    ink=bpy.data.materials.new('Graphite');ink.diffuse_color=(.016,.02,.024,1)
+    for o in low:
+        o.hide_render=False;o.data.materials[0]=sculpt;o.data.materials.append(ink)
+        wm=o.modifiers.new('Quad cage','WIREFRAME');wm.use_replace=False;wm.use_even_offset=False
+        wm.material_offset=1;wm.thickness=.00052;wm.offset=1;wm.use_boundary=True
+    render(0,'Topology',2000 if final else 800,14)
+    # Use only the four current renders for the first preview.
+    if sys.platform=='win32':
+        shell=shutil.which('pwsh') or shutil.which('powershell')
+        script=Path(__file__).with_name('MuguetSheet.ps1')
+        if shell and script.is_file():
+            version='.'.join(map(str,bpy.app.version[:2]))
+            subprocess.run([shell,'-NoProfile','-NonInteractive','-File',str(script),
+                            '-Directory',str(out),'-Edition',str(edition),
+                            '-Triangles',str(scene['Low triangles']),'-Materials',str(len(mats)),
+                            '-Blender',version],check=True,creationflags=subprocess.CREATE_NO_WINDOW)
+            print('PREVIEW',out/'Muguet.png',flush=True)
+        else:
+            print('Sheet skipped: MuguetSheet.ps1 and PowerShell are required.',flush=True)
+
+def additional_views(sculpt):
     # Keep the saved orthographic right camera intact when generating extra views.
     cam=cameras[2]
     prev=cam.matrix_world.copy();scale=cam.data.ortho_scale
@@ -976,33 +1048,38 @@ def portrait():
     for o in low:
         if o.data.shape_keys:
             for kb in list(o.data.shape_keys.key_blocks)[1:]:kb.value=0
-    sculpt=bpy.data.materials.new('Sculpt • limestone');sculpt.diffuse_color=(.44,.42,.39,1)
-    sculpt.roughness=.79
     for o,h in zip(low,high):
         h.data.materials[0]=sculpt;o.hide_render=True
     clay.hide_render=False
     render(1,'Sculpt',1400 if final else 640,20)
     clay.hide_render=True
-    ink=bpy.data.materials.new('Graphite');ink.diffuse_color=(.016,.02,.024,1)
-    for o in low:
-        o.hide_render=False;o.data.materials[0]=sculpt;o.data.materials.append(ink)
-        wm=o.modifiers.new('Quad cage','WIREFRAME');wm.use_replace=False;wm.use_even_offset=False
-        wm.material_offset=1;wm.thickness=.00052;wm.offset=1;wm.use_boundary=True
-    render(0,'Topology',2000 if final else 800,14)
+def load_portrait():
+    global scene,game,studio,paths,clay,low,high,cameras,mats
+    bpy.ops.wm.open_mainfile(filepath=str(out/'Muguet.blend'))
+    scene=bpy.context.scene
+    game,studio,paths,clay=sorted(scene.collection.children,key=lambda c:c.name)[:4]
+    low=sorted(game.objects,key=lambda o:o.name)
+    high=sorted(clay.objects,key=lambda o:o.name)
+    cameras=[bpy.data.objects[n] for n in ('Front','Oblique','Profile')]
+    mats=[o.data.materials[0] for o in low]
+
+def configure_device():
+    if '--optix' in args:
+        cycles=bpy.context.preferences.addons['cycles'].preferences
+        devices=[dev for dev in cycles.get_devices_for_type('OPTIX') if dev.type=='OPTIX']
+        if devices:
+            cycles.compute_device_type='OPTIX'
+            for dev in cycles.devices:dev.use=dev.type=='OPTIX'
+            scene.cycles.device='GPU'
+            print('Rendering on',devices[0].name,flush=True)
+
 setup()
+configure_device()
+portrait_sheet(limestone())
+# Reopen to remove the temporary wireframe materials and modifiers.
+load_portrait()
+configure_device()
+additional_views(limestone())
+# The FBX exporter edits shader sockets, so it runs on the saved source.
+load_portrait()
 export()
-bpy.ops.wm.open_mainfile(filepath=str(out/'Muguet.blend'))
-scene=bpy.context.scene
-game,studio,paths,clay=sorted(scene.collection.children,key=lambda c:c.name)[:4]
-low=sorted(game.objects,key=lambda o:o.name)
-high=sorted(clay.objects,key=lambda o:o.name)
-cameras=[bpy.data.objects[n] for n in ('Front','Oblique','Profile')]
-if '--optix' in args:
-    cycles=bpy.context.preferences.addons['cycles'].preferences
-    devices=[dev for dev in cycles.get_devices_for_type('OPTIX') if dev.type=='OPTIX']
-    if devices:
-        cycles.compute_device_type='OPTIX'
-        for dev in cycles.devices:dev.use=dev.type=='OPTIX'
-        scene.cycles.device='GPU'
-        print('Rendering on',devices[0].name,flush=True)
-portrait()
