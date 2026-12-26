@@ -30,6 +30,32 @@
     bank+=edge*_IslandLight*.24;
     return lerp(blue,bank,smoothstep(.39,.68,shelf)) + float3(.068,.008,.028)*_Dusk;
  }
+ // A broad bank at the base of the high deck. Only sky pixels pay for
+ // this projection. Its fixed height gives parallax between the islands.
+ float _SkyClock;
+ float3 Overhead(float3 sky,float3 n,float weight){
+    float2 wind=float2(1.32,.39)*_SkyClock;
+    float2 hit=_WorldSpaceCameraPos.xz+n.xz*((109-_WorldSpaceCameraPos.y)/max(.054,n.y));
+    float2 p=(hit+wind)/108;
+    float2 bend=float2(CloudLayer(p*1.76),CloudLayer(p*1.76+21.31))-.5;
+    p+=.44*bend;
+    float2 axis=normalize(_IslandSun.xz+float2(.001,0));
+    float base=CloudLayer(p);
+    float top=CloudLayer(p*2.34+5.7);
+    float billows=CloudLayer(p*5.3+.82*bend);
+    float small=CloudLayer(p*12.9+top);
+    float edge=CloudLayer(p*28.3+billows);
+    float f=.51*base+.24*top+.147*billows+.068*small+.035*edge;
+    float ahead=.51*CloudLayer(p+.13*axis)+.24*CloudLayer(p*2.34+5.7+.28*axis);
+    float sun=saturate(dot(n,_IslandSun));
+    float rim=saturate((.51*base+.24*top-ahead)*6+.2);
+    float cover=smoothstep(.426,.566,f);
+    float3 shade=lerp(float3(.48,.63,.76),float3(.63,.50,.67),_Dusk);
+    float3 light=lerp(float3(1,.97,.91),float3(1,.76,.63),_Dusk);
+    float3 cloud=lerp(shade,light,saturate(.35+rim*.61+.56*(billows-.5)+.33*(small-.5)-1.3*(f-.52)));
+    cloud+=light*(.18+.71*pow(sun,12))*(1-cover)*(.46+rim);
+    return lerp(sky,cloud,weight*cover*(.94-.42*pow(sun,160)));
+ }
  float3 ValleySky(float3 n){
    float t=saturate(n.y*1.66);
    float3 col=lerp(lerp(float3(.83,.844,.758),float3(.103,.485,.686),pow(t,.6)),
@@ -60,6 +86,9 @@
    }
    sky=lerp(sky,ceiling,_IslandPresence);
    sky=lerp(sky,ClearAir(n),smoothstep(50,111,_WorldSpaceCameraPos.y)*(1-_IslandPresence));
+   float above=smoothstep(.036,.17,n.y)*(1-smoothstep(25,76,_WorldSpaceCameraPos.y));
+   above*=(1-.87*_IslandPresence)*(1-_WaterView);
+   UNITY_BRANCH if(above>.001)sky=Overhead(sky,n,above);
    return sky;
  }
 #endif

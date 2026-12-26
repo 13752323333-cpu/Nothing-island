@@ -62,7 +62,7 @@ public sealed class CloudSea : MonoBehaviour {
         return volume;
     }
     public void SetHeight(float height,float clock){
-        strength=Mathf.SmoothStep(0,1,Mathf.InverseLerp(49,102,height));
+        strength=Mathf.SmoothStep(0,1,Mathf.InverseLerp(25,76,height));
         if(strength<.001f){enabled=false;return;}
         if(!eye)eye=GetComponent<Camera>();
         if(!air){

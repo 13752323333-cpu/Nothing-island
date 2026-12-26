@@ -323,20 +323,20 @@ public sealed class SkyIslands {
     // Wrap two independent ridgelines around the navigation space. Each
     // samples a circle in noise space, so the last strip joins the first.
     void Ridge(int layer){
-        const int segments=528,rows=4;
+        const int segments=840,rows=9;
         var grid=new Vector3[segments,rows+1];
         for(int i=0;i<segments;i++){
             var dir=Circle(i*Tau/segments);
             float Noise(float f)=>Mathf.PerlinNoise(38+layer*7+dir.x*f,51+layer*19+dir.z*f);
             float mass=Mathf.Clamp01(.54f*Noise(3)+.9f*Noise(8)+.33f*Noise(23)-.47f);
-            float ridge=.77f*Mathf.Pow(mass,1.23f)+.21f*Noise(47)+.058f*Noise(132);
+            float ridge=.77f*Mathf.Pow(mass,1.23f)+.19f*Noise(32)+.058f*Noise(79)+.021f*Noise(146);
             float height=layer==0?-6+211*ridge:55+286*ridge;
             float radius=(layer==0?552:745)+90*Noise(5)-46*Noise(27);
             for(int j=0;j<=rows;j++){
                 float t=j/(float)rows;
                 float drift=(1-t)*(.027f*Noise(11)+.013f*Mathf.Sin(i*.21f));
-                float r=radius-(1-t)*(74+42*Noise(17+j));
-                float y=Mathf.Lerp(-135,height,t)+Mathf.Sin(Mathf.PI*t)*34*(Noise(37+j)-.5f);
+                float r=radius-(1-t)*(91+51*Noise(15+j*.29f));
+                float y=Mathf.Lerp(-135,height,t)+Mathf.Sin(Mathf.PI*t)*47*(Noise(32+j*.41f)-.5f);
                 grid[i,j]=Circle(i*Tau/segments+drift)*r+Up*y;
             }
         }

@@ -81,7 +81,10 @@ Shader "Kongling/CloudSea" {
     float z=LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture,uv));
     float4 base=tex2D(_MainTex,i.uv),fog=tex2D(_Mist,i.uv);
     float3 ray=normalize(direction(uv));
-    float3 c=lerp(base.rgb,ClearAir(ray),smoothstep(168,585,z)*.998);
+    // Let the valley renderer own the sky and terrain below cloud base.
+    // Earlier double extinction erased the next island on a climb.
+    float high=smoothstep(65,122,_Eye.y);
+    float3 c=lerp(base.rgb,ClearAir(ray),high*smoothstep(254,726,z));
     float2 az=ray.xz/max(.01,length(ray.xz));
     float haze=pow(saturate(dot(ray,Morning)),8);
     float shaft=dot(az,float2(.914,-.408))/(.46+abs(ray.y-.233));

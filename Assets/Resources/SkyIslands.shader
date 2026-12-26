@@ -79,8 +79,13 @@ Shader "Kongling/SkyIslands" {
         float3 rock=lerp(float3(.127,.274,.357),float3(.33,.48,.563),distant);
         float3 mountain=lerp(rock,float3(.71,.843,.883),snow);
         float nl=saturate(dot(n,L));
-        mountain*=.75+.51*nl*_IslandLight;
-        float opacity=smoothstep(-86,53,p.y)*lerp(.58,.44,distant);
+        float stoneBand=tex2D(_TrunkMask,q*.012).b;
+        float folds=tex2D(_ForestLitter,q*.024).r;
+        float relief=.72+.38*stoneBand+.22*folds;
+        mountain*=lerp(relief,1,snow)*(.79+.43*nl*_IslandLight);
+        float valley=smoothstep(13,147,p.y);
+        mountain+=float3(.078,.12,.14)*(1-valley);
+        float opacity=smoothstep(-36,82,p.y)*lerp(.68,.49,distant);
         opacity*=(1-_IslandPresence)*(1-smoothstep(53,109,_WorldSpaceCameraPos.y));
         return float4(lerp(ValleySky(-V),mountain,opacity*(1-_WaterView)),1);
     }

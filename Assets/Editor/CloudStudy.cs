@@ -32,6 +32,7 @@ public static class CloudStudy {
                     throw new InvalidOperationException("Wind gate mismatch "+k);
             }
             var world=new Meadow();
+            CrossingCheck.Run(world);
             var hero=new Spirit(world);
             var sea=eye.gameObject.AddComponent<CloudSea>();
             using var garden=new WindGarden();
@@ -43,7 +44,7 @@ public static class CloudStudy {
                 eye.transform.SetPositionAndRotation(camera,rotation);
                 hero.Put(pos,yaw,27,1,time,-100);
                 world.Step(time,eye.transform,pos,0,-1);
-                sea.SetHeight(pos.y,time);
+                sea.SetHeight(camera.y,time);
                 garden.Step(time,pos,yaw,27);
                 var rt=RenderTexture.GetTemporary(w,h,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Linear);
                 var tex=new Texture2D(w,h,TextureFormat.RGB24,false,true);
@@ -57,6 +58,10 @@ public static class CloudStudy {
                     RenderTexture.ReleaseTemporary(rt);UnityEngine.Object.DestroyImmediate(tex);
                 }
             }
+            // Between islands at low altitude, before volumetric traversal.
+            Shot("channel",new Vector3(23,15,84),-17,-24,19);
+            Shot("redwoods",new Vector3(66,22,-52),130,6,19);
+            Shot("birch",new Vector3(-77,29,68),-53,10,19);
             Shot("first",CloudFlight.Arrival,0,5,9);
             Shot("gate",new Vector3(1,211,8),4,3,12);
             Shot("wings",new Vector3(-59,225,110),36,9,7);

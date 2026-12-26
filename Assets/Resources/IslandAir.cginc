@@ -1,6 +1,6 @@
 #ifndef KONG_ISLAND_AIR
 #define KONG_ISLAND_AIR
-float _IslandPresence,_IslandNumber,_MistDistance;
+float _IslandPresence,_IslandNumber,_MistDistance,_LocalRadius;
 float3 _IslandSky,_IslandMist,_IslandLight,_IslandSun,_Traveller,_TeaLamp,_IslandOrigin;
 sampler2D _WoodlandGaps;
 float4 _PorchA,_PorchB;
@@ -16,6 +16,12 @@ float IslandShadow(float3 p){
     float2 projected=p.xz-p.y*_IslandSun.xz/max(.27,_IslandSun.y);
     return tex2D(_WoodlandGaps,projected*.053).a;
 }
+// Only the length of the sight line inside the local forest can fill with
+// dense mist. Beyond its rim, keep the neighbouring island's own colours.
+float LocalMist(float3 p){
+    float distanceToRim=length(p.xz-_IslandOrigin.xz)-_LocalRadius;
+    return _IslandPresence*(1-.78*smoothstep(1,21,distanceToRim));
+}
 // One atmospheric path for the hanging gardens, crowns and ground.
 // Local mist takes over near the forest. Keep the first 18 metres clear.
 float3 FlightAir(float3 c,float3 p,float d){
@@ -23,12 +29,12 @@ float3 FlightAir(float3 c,float3 p,float d){
     float light=pow(saturate(dot(dir,_IslandSun)),5);
     float3 air=lerp(float3(.185,.436,.526),float3(.528,.708,.754),smoothstep(-.82,.21,dir.y));
     air+=_IslandLight*(.19*light+.035);
-    float extinction=1-exp(-max(0,d-18)*.00372);
+    float extinction=1-exp(-max(0,d-18)*lerp(.00242,.0041,smoothstep(150,435,d)));
     float low=smoothstep(6,77,-p.y)*smoothstep(22,98,d);
-    return lerp(c,air,saturate(max(extinction,low))*(1-_IslandPresence));
+    return lerp(c,air,saturate(max(extinction,low))*(1-LocalMist(p)));
 }
 float3 IslandAir(float3 c,float3 p,float d){
-    float m=_IslandPresence;
+    float m=LocalMist(p);
     if(m<.001)return c;
     float3 local=p-_IslandOrigin;
     float gap=IslandShadow(p);

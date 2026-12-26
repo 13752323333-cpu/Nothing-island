@@ -243,7 +243,7 @@ Shader "Kongling/OldElder" {
         }
         c=FlightAir(c,i.world,d);
         // From a different island these crowns are distant silhouettes.
-        if(_IslandNumber>.5)c=lerp(c,_IslandMist*.88,_IslandPresence*smoothstep(42,110,d));
+        if(_IslandNumber>.5)c=lerp(c,_IslandMist*.88,LocalMist(i.world)*smoothstep(42,110,d));
         return float4(lerp(c,MistLayer(c,i.world,d),_GroveMix),1);
     }
     ENDCG

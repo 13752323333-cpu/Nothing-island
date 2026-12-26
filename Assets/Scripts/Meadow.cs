@@ -120,6 +120,11 @@ public sealed class Meadow {
                     contact.Read("FieldFar",p,t,c);
                     foreach(var a in chart.props)if(a.isle<0&&a.n=="Field1")a.n="FieldFar";
                 }
+                if(name.Length==5 && name.StartsWith("Rock",StringComparison.Ordinal)){
+                    int id=name[4]-'0';
+                    if(id>=0 && id<chart.islands.Length)
+                        IslandCliffs.Shape(id,chart.islands[id].s,ref p,ref c,ref t);
+                }
                 var depth=pools.Shape(name,p,c,t);
                 contact.Read(name,p,t,c);
                 mesh.vertices=p;mesh.colors32=c;mesh.triangles=t;mesh.RecalculateBounds();
@@ -262,7 +267,9 @@ public sealed class Meadow {
     public Transform Panel(bool dark) => Make("Mist",quad,dark?shadow:glow);
     public void Step(float t,Transform cam,Vector3 p,int mask,int onIsland) {
         int visible=IslandWeather.Nearby(chart,p,onIsland);
-        detail.Tick(p,visible);
+        detail.Tick(p,visible,cam.position);
+        Shader.SetGlobalFloat("_SkyClock",t);
+        Shader.SetGlobalFloat("_LocalRadius",visible<0?0:chart.islands[visible].s);
         Shader.SetGlobalFloat("_Dusk",.5f-.5f*Mathf.Cos(t*.021f));
         float presence=IslandWeather.Set(chart,p,visible);
         // Opening composition only controls nearby animals.

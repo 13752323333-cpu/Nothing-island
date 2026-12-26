@@ -292,8 +292,17 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
     }
     #endif
     if(_Finish==2){
-        float3 cliff=i.col*(float3(.36,.46,.55)+.56*_IslandLight*saturate(dot(geo,sun))*SHADOW_ATTENUATION(i));
-        c=lerp(FlightAir(cliff,i.world,d),c,_IslandPresence);
+        float3 face=abs(geo);
+        float2 plane=(face.y>max(face.x,face.z))?i.world.xz:
+            (face.x>face.z?i.world.zy:i.world.xy);
+        float wear=tex2D(_TrunkMask,plane*.072).b;
+        float grain=tex2D(_ForestLitter,plane*.29).r;
+        float planeLight=saturate(dot(geo,sun))*SHADOW_ATTENUATION(i);
+        float3 cliff=i.col*(float3(.44,.53,.64)+.79*_IslandLight*planeLight);
+        cliff*=.71+.47*wear+.28*grain;
+        float wetRock=smoothstep(.45,.84,wear)*smoothstep(.06,.72,geo.y);
+        cliff=lerp(cliff,float3(.135,.303,.159)*(.68+.89*planeLight),.52*wetRock);
+        c=lerp(FlightAir(cliff,i.world,d),c,LocalMist(i.world));
     }
     if(_Kind!=4 && _Kind!=5 && _IslandNumber!=0)c=IslandAir(c,i.world,d);
     #endif
