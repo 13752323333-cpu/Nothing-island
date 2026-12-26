@@ -99,6 +99,7 @@ public sealed class Meadow {
     readonly Mesh quad;
     readonly Material glow,shadow;
     readonly WoodLife life;
+    internal IslandSound Sound {get=>life.Sound; set=>life.Sound=value;}
     GroveLighting grove;
     readonly IslandDetail detail;
     int shownSeeds=-1;
@@ -190,8 +191,8 @@ public sealed class Meadow {
     public void CheckGardens(){
         foreach(var garden in gardens)garden.Validate();
     }
-    public Vector3 GardenCenter(int index)=>gardens[index].Center;
 #endif
+    public Vector3 GardenCenter(int index)=>gardens[index].Center;
     public readonly MeadowWake wake=new MeadowWake();
     public readonly IslandPools pools;
     internal readonly BranchFlight canopy=new BranchFlight();
@@ -448,8 +449,8 @@ public sealed class Meadow {
         sky.Follow(p);
         int visible=IslandWeather.Nearby(chart,p,onIsland);
         detail.Tick(p,visible,cam.position);
-        beacons.Step(t,p,wake);
-        wild.Step(cam,p,wake,t);
+        beacons.Step(t,p,wake,Sound);
+        wild.Step(cam,p,wake,t,Sound);
         Shader.SetGlobalFloat("_SkyClock",t);
         Shader.SetGlobalFloat("_Dusk",.5f-.5f*Mathf.Cos(t*.021f));
         float presence=IslandWeather.Set(chart,p,visible);
@@ -475,7 +476,10 @@ public sealed class Meadow {
         // movement state changes; never allow a flight to trigger a story.
         float wildlife=onIsland<0?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(14,6,p.y-chart.islands[onIsland].Floor(p)));
         life.Tick(t,cam,p,presence*wildlife,onIsland,vista);
-        foreach(var m in mills)m.localRotation=Quaternion.Euler(0,m.position.x<0?-12:0,t*13);
+        foreach(var m in mills){
+            m.localRotation=Quaternion.Euler(0,m.position.x<0?-12:0,t*13);
+            if((m.position-p).sqrMagnitude<400)Sound?.Play(IslandSound.Fx.Axle,m.position,.087f,24,6.92f,.78f);
+        }
         int idx=0;
         foreach(var a in cloudOrigins){
             clouds[idx++].position=a.P+Vector3.right*(5*Mathf.Sin(.031f*t+a.z));
@@ -498,6 +502,10 @@ public sealed class Meadow {
             var velocity=new Vector3(radius*Mathf.Cos(angle),3.4f*Mathf.Cos(2*angle),-radius*Mathf.Sin(angle));
             birds[i].root.SetPositionAndRotation(q,Quaternion.LookRotation(velocity)*Quaternion.Euler(0,0,9+8*Mathf.Sin(t+i)));
             birds[i].Pose(t+i*.419f,0,0,(q-cam.position).sqrMagnitude);
+            if((q-p).sqrMagnitude<900){
+                Sound?.Play(IslandSound.Fx.Swift,q,.2f,35,7.5f);
+                if((q-p).sqrMagnitude<56)Sound?.Play(IslandSound.Fx.Flap,q,.18f,13,1.42f);
+            }
         }
         bool falling=onIsland==1||onIsland==3;
         if(falling!=petalsVisible){

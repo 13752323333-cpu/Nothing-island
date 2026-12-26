@@ -114,6 +114,7 @@ public sealed partial class IslandGame {
         bool done=v.Step(id,pressed,Input.GetKey(KeyCode.E),still,dt,current,other,offset,turned);
         if(v.Active && v.Chapter>=0)landTarget=id;
         if(v.Pulse || (!wasReply && v.Reply && v.Chapter<0)){
+            AnswerWitness(id);
             bell.PlayOneShot(meadow.stories.DoorKnock,.64f);pulseTime=Time.time;
         }
         if(pressed && !done && v.Active){
@@ -134,6 +135,7 @@ public sealed partial class IslandGame {
         var manner=quietVictory?RainStory.Manner.Listen:RainStory.Manner.Bell;
         bool battle=(island==TideMoment.Ship || island==TideMoment.Whale) && id==ShoreVisit.Heart(island);
         if(!rain.Help(island,id,light,battle?manner:RainStory.Manner.Unknown))return;
+        if(id!=BreezeTrial.Site(island))AnswerWitness(id);
         flareAt=kin.Sites[id];flareAge=0;flareIsle=island;sunrise=false;
         Ring();unchecked{calls++;}
         self.Cue(SpiritGestures.Gesture.Wonder);

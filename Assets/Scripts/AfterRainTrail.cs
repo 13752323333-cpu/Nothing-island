@@ -149,6 +149,7 @@ public sealed partial class IslandGame {
         int step=dew.story[i];
         if(dew.Finished(i))return;
         int grant=dew.Advance(i,step,i==6?dew.NextPage:-1);
+        LetterSound(i,step);
         dew.Adventure();
         if(step==0 && dew.active<0)dew.Call(i);
         if(i==5 && step==2)deep.WelcomeAnswer();

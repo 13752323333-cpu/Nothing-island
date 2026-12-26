@@ -155,13 +155,14 @@ public sealed partial class IslandGame {
             int gift=dew.Water();
             if(gift<0){Say(dew.harvest==3?"花开了，风会帮忙照顾它。":"再过 "+CeilToInt(60-dew.waterAge)+" 秒来浇水吧");return;}
             dew.Save();craft.Layout(dew);
+            CloseSound(IslandSound.Fx.Ripple,.3f);
             Say((dew.harvest==3?"花开了":"新芽长高了")+"    ·    雨露 +"+gift);
             self.Cue(SpiritGestures.Gesture.Bow);Ring();
         }else if(type==11){OpenDew(0);chapter=6;readingAlbum=true;}
         else if(type==7)OpenDew(0);
         else if(type==3 || type==8){
             rest=!rest;Say(rest?"坐下来听风    ·    移动起身":"和风说一声再见");
-        }else if(type==2){Ring();Say("一缕风从竹管里钻过去了。");}
+        }else if(type==2){CloseSound(IslandSound.Fx.Bamboo,.28f);Ring();Say("一缕风从竹管里钻过去了。");}
         else{plotChoice=plot;OpenDew(1);}
     }
     int NearestPlot(){
@@ -175,6 +176,7 @@ public sealed partial class IslandGame {
     void PetFriend(){
         if((buddy.position-p).sqrMagnitude>16){Say("等它靠近一些吧。");return;}
         patAge=2.6f;
+        CloseSound(Companion(dew.active),.29f);petIn=11;
         self.Cue(SpiritGestures.Gesture.Bow);
         int grant=dew.Befriend();
         string name=DewLedger.Animals[dew.active];
@@ -279,7 +281,7 @@ public sealed partial class IslandGame {
         droplet.SetPositionAndRotation(g.at,Quaternion.Euler(0,clock*110,0));
         droplet.localScale=Vector3.one*(1.41f+.22f*Sin(clock*4));
         if(play && Within(g)){
-            int gift=dew.Gather();Ring();
+            int gift=dew.Gather();Ring();CloseSound(IslandSound.Fx.Drops,.25f);
             Say(DewLedger.Events[vistaId]+(gift>0?"    ·    雨露 +"+gift:"    ·    光滴 "+dew.gathered+" / 3"));
             if(gift>0 && tracking==WeatherTrail)tracking=-1;
             dew.Save();

@@ -173,7 +173,7 @@ internal sealed partial class TrailShelters {
         }
         if(closest!=null && closest.reply<0)closest.reply=t+.52f+.053f*distance;
     }
-    public void Step(int id,Vector3 player,float t,float dt){
+    public void Step(int id,Vector3 player,float t,float dt,float volume=1){
         bool arrived=active!=id;
         active=id;
         float calm=Shader.GetGlobalFloat("_GroveCalm");
@@ -185,6 +185,7 @@ internal sealed partial class TrailShelters {
             float d=(m.root.position-player).sqrMagnitude;
             if(arrived){m.next=t+3.7f+Mathf.Abs(Mathf.Sin(m.phase))*6;m.age=30;}
             if(d>900){m.near=false;m.reply=-1;continue;}
+            m.sound.volume=(id==2?.092f:.23f)*(1-.81f*calm)*volume;
             float phase=t*1.43f+m.phase;
             float wind=(.5f+.5f*Mathf.Sin(phase*.47f))*(1-.84f*calm);
             if(dt>0){
@@ -196,7 +197,6 @@ internal sealed partial class TrailShelters {
                 if(answer)m.reply=-1;
                 if(d<256 && (answer || (m.reply<0 && (approach || (t>m.next && wind>.62f))))){
                     m.age=0;m.next=t+8+6*Mathf.Abs(Mathf.Sin(phase));
-                    m.sound.volume=(id==2?.092f:.23f)*(1-.81f*calm);
                     m.sound.Play();
                 }
             }

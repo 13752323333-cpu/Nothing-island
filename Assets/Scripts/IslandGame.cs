@@ -47,7 +47,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     string address="127.0.0.1",localAddress="",toast="";
     GUIStyle text,field;
     Texture2D panel;
-    AudioSource bell,air,bg;
+    AudioSource bell;
     QuietGrove forestLife;
     AudioClip chime;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -71,7 +71,9 @@ public sealed partial class IslandGame : MonoBehaviour {
 #endif
         if(Application.isPlaying){
             enabled=false;
-            gameObject.AddComponent<TravelerEntrance>().Show(this);
+            var entrance=gameObject.AddComponent<TravelerEntrance>();
+            entrance.Show(this);
+            OpeningSound(entrance);
             return;
         }
         BeginJourney(PlayerPrefs.GetInt(TravelerRig.Preference,0)==1);
@@ -118,23 +120,16 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
     void Sound(){
         narrator=new IslandNarrator(gameObject,true);
-        bell=gameObject.AddComponent<AudioSource>();air=gameObject.AddComponent<AudioSource>();
-        var rng=new System.Random(111);
-        float[] a=new float[22050*5];float b=0;
-        for(int i=0;i<a.Length;i++){
-            b=.971f*b+.029f*((float)rng.NextDouble()*2-1);
-            a[i]=b*Mathf.Sin(i*Mathf.PI/a.Length);
-        }
-        var wind=AudioClip.Create("Meadow air",a.Length,1,22050,false);wind.SetData(a,0);
-        air.clip=wind;air.loop=true;air.Play();
-        a=new float[44100];
+        bell=gameObject.AddComponent<AudioSource>();
+        bell.playOnAwake=false;bell.priority=40;
+        sound??=new IslandSound(transform);
+        meadow.Sound=sound;
+        var a=new float[44100];
         for(int i=0;i<a.Length;i++){
             float t=i/22050f;
             a[i]=Mathf.Min(t*72,1)*Mathf.Exp(-3.5f*t)*(.51f*Mathf.Sin(3028*t)+.13f*Mathf.Sin(8154*t)*Mathf.Exp(-5*t));
         }
         chime=AudioClip.Create("Wind bell",a.Length,1,22050,false);chime.SetData(a,0);
-        var music=Resources.Load<AudioClip>("Breeze");
-        if(music!=null){bg=gameObject.AddComponent<AudioSource>();bg.loop=true;bg.clip=music;bg.volume=.38f;bg.Play();}
     }
     void Ring(){bell.PlayOneShot(chime,.46f);pulseTime=Time.time;}
     void Say(string s){toast=s;toastStart=Time.time;toastEnd=Time.time+3.2f;}
@@ -273,6 +268,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             if(deep.Active && deep.TouchStory(p)){
                 if(deep.Isle==TideMoment.Shell || deep.Isle==TideMoment.Ship ||
                    deep.Isle==TideMoment.Pearl || deep.Isle==TideMoment.Whale){Ring();unchecked{calls++;}}
+                TouchTide();
                 TideChanged(true);
                 if(deep.Story.Reading)narrator.Listen(TideMoment.LetterText);
                 return;
@@ -282,18 +278,24 @@ public sealed partial class IslandGame : MonoBehaviour {
             if(CanTakeName() && narrator.TakeName())return;
             if(CanCallWind && narrator.Call())return;
             string memory=ride.Active?null:memories.Listen(p,clock);
-            if(memory!=null)narrator.Listen(memory);
+            if(memory!=null){memories.Resonate(sound);narrator.Listen(memory);}
             if(deep.Active){
                 var reply=deep.Call(p,clock);
                 if(reply!=null){
+                    deep.AnswerSound(sound,p);
                     Say(reply);
                     if(memory==null)narrator.Listen(WindStory.Detail(WindStory.Sea+deep.Isle,p,meadow,deep));
                 }else if(memory==null)Say("顺着石道寻找遗迹，沿着双排灯光进入洞穴");
-            }else if(swimming)reefs.Play(p,clock);
+            }else if(swimming){
+                reefs.Play(p,clock);
+                CloseSound(IslandSound.Fx.Bubbles,.16f,.94f);
+            }
             else if(aloft && !ride.Active && meadow.sky.Ring(p,clock)){
+                CloseSound(IslandSound.Fx.String,.27f,.82f+.056f*(SkyIslands.Nearby(p)-SkyIslands.HighGardens));
                 Say(SkyIslands.Name(SkyIslands.Nearby(p))+"    ·    风过花庭");
             }else if(aloft && winds.havens.Play(p,clock)){
                 int island=CloudHavens.Nearby(p);
+                CloseSound(island==2?IslandSound.Fx.Drops:IslandSound.Fx.String,.29f,.93f+.08f*island);
                 Say(CloudHavens.Names[island]+"    ·    回响");
                 if(memory==null)narrator.Listen(WindLines.Shrine[island]);
             }
@@ -357,7 +359,10 @@ public sealed partial class IslandGame : MonoBehaviour {
             trial!=null?GroundForFlight(p)+9:CloudFlight.Ceiling);
         else p=motor.Glide(velocity,dt,rise,sink,ref grounded,ref up,rest);
         RespectCoast(prior);
-        if(FlightRules.Free(rain) && flight.Cross(prior,p,dt)){Ring();Say("风弦共鸣    ·    顺风加速");FlightMark(p);}
+        if(FlightRules.Free(rain) && flight.Cross(prior,p,dt)){
+            sound.Play(IslandSound.Fx.String,p,.38f,28,.35f,1,true);
+            Ring();Say("风弦共鸣    ·    顺风加速");FlightMark(p);
+        }
         var folded=CloudFlight.Fold(p);
         if(folded!=p){
             prior+=folded-p;
@@ -531,7 +536,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         view.farClipPlane=deep.Active?325:ritual.Performing && RainFinale.Overhead(ritual.PageAge)?1160*IslandRelief.Reach:1160;
         resident=current>=0 && current!=HiddenCove.Index && (grounded || p.y-meadow.chart.Floor(p,out _)<16)?current:-1;
         meadow.wake.Tick(clock,dt,p,together,other);
-        forestLife.Step(dt,p,rest&&grounded&&travelSpeed<.12f,grounded&&!swimming,resident==0,other,guestLow);
+        forestLife.Step(dt,p,rest&&grounded&&travelSpeed<.12f,grounded&&!swimming,resident==0,other,guestLow,ambientVolume);
         meadow.Step(clock,view.transform,p,mask,resident);
         cove.Step(clock);
         reefs.Step(clock,p,view.transform,resident,together?(Vector3?)other:null);
@@ -543,7 +548,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         sea.SetRainSky(RainFinale.Weather(ritual));
         winds.Step(clock,p,face,travelSpeed,paired,other,otherFace,paired?room.Friend.speed:0);
         memories.Step(p,clock,!ride.Active && !menu && !study.Showing && passage.Cover<.01f,view);
-        meadow.stories.Step(resident,p,clock,menu || journalOpen || dewOpen || trial!=null?0:dt,narrator.Delivered,ritual,rain.Mask);
+        meadow.stories.Step(resident,p,clock,menu || journalOpen || dewOpen || trial!=null?0:dt,narrator.Delivered,ritual,rain.Mask,ambientVolume);
         mirrors.Step(resident,trialStage!=null && trialStage.WaterSet?trialStage.Pond:p,face,travelSpeed,mode,clock,dt);
         int shore=current==HiddenCove.Index && p.y<HiddenCove.Floor(p)+16?current:resident;
         RainStep(dewOpen?0:dt,shore);
@@ -556,10 +561,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             rest=rest,swimming=swimming,riding=ride.Seated,together=together,seeds=Count()
         };
         narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),menu || journalOpen || dewOpen || study.Showing || trial!=null,passage.Cover>.05f,quiet,RainVoice);
-        float hush=RainFinale.Hush(ritual);
-        air.pitch=1+.32f*self.leafBrush;
-        air.volume=((swimming?.064f:grounded||gliding?.116f:.32f)+.16f*self.leafBrush)*(1-.84f*forestLife.Calm)*narrator.Mix*(1-.99f*hush)*ambientVolume;
-        if(bg)bg.volume=.38f*(1-.43f*forestLife.Calm)*narrator.Mix*(1-hush)*ambientVolume;
+        ListenToWorld(dt,shore,cloud,dive,together,guestLow);
     }
     bool takingPhoto;
     System.Collections.IEnumerator Photo(){
@@ -571,6 +573,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             string path=System.IO.Path.GetFullPath(System.IO.Path.Combine(folder,"Kongling-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".png"));
             var frame=ScreenCapture.CaptureScreenshotAsTexture();
             try{System.IO.File.WriteAllBytes(path,frame.EncodeToPNG());}finally{Destroy(frame);}
+            CloseSound(IslandSound.Fx.Shutter,.218f);
             Debug.Log("Kongling photo "+path);Say("已拍照    ·    Photos");
         }catch(Exception ex){ Debug.LogWarning(ex.Message);Say("无法保存照片，请检查磁盘空间和权限"); }
         finally{takingPhoto=false;}
@@ -871,7 +874,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(panel)Destroy(panel);
         if(chime)Destroy(chime);
         meadow?.canopy.Dispose();
-        if(air && air.clip)Destroy(air.clip);
+        sound?.Dispose();
         rainSound?.Dispose();shadows?.Dispose();kin?.Dispose();motes?.Dispose();rainBell?.Dispose();
         meadow?.stories.threshold.Dispose();
         narrator?.Dispose();

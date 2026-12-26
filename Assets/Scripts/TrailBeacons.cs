@@ -60,13 +60,18 @@ internal sealed class TrailBeacons : System.IDisposable {
         for(int j=0;j<4;j++)if((sites[region*4+j]-player).sqrMagnitude<81)return Lines[j];
         return null;
     }
-    internal void Step(float t,Vector3 player,MeadowWake wake){
+    internal void Step(float t,Vector3 player,MeadowWake wake,IslandSound sound=null){
         paint.SetFloat("_T",t);
         for(int i=0;i<Count;i++){
             var q=sites[i];
             bool near=(q-wake.Nearest(q,player,out _)).sqrMagnitude<81;
             if(near && !within[i]){
                 wakeAt[i]=t;
+                var voice=(i%4) switch {
+                    0=>IslandSound.Fx.Axle,1=>IslandSound.Fx.String,
+                    2=>IslandSound.Fx.Chimes,_=>IslandSound.Fx.Clock
+                };
+                sound?.Play(voice,q+Y*1.6f,.204f,19,.6f);
                 block.SetVector(Call,new Vector4(q.x,1,q.z,t));
                 rims[i].SetPropertyBlock(block);
             }

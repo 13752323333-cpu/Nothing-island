@@ -332,7 +332,7 @@ public sealed partial class IslandGame {
             float t=ritual.PageAge;
             if(dt>0 && rainSound.Cross(RainFinale.Bronze,t))rainBell.Pulse();
         }
-        rainSound?.Step(ritual,dt==0,meadow.stories.DoorKnock,meadow.stories.BronzeVoice,chime,rain.Ending);
+        rainSound?.Step(ritual,dt==0,meadow.stories.DoorKnock,meadow.stories.BronzeVoice,chime,rain.Ending,ambientVolume);
         ShoreStep(dt,shore);
         int bank=ritual.AtWindow?ritual.VisitIsland:shore;
         if(trialStage!=null && trialStage.WaterSet)bank=-1;

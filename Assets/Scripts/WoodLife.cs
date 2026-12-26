@@ -19,6 +19,7 @@ public sealed class WoodLife {
     readonly List<Animal> animals=new List<Animal>();
     readonly List<Place> colonies=new List<Place>();
     readonly Chart chart;
+    internal IslandSound Sound {get;set;}
     readonly MeadowWake wake;
     readonly IslandPools pools;
     readonly Vector4[] flecks=new Vector4[48];
@@ -204,6 +205,10 @@ public sealed class WoodLife {
         var v=new Vector3(-Mathf.Sin(phase)*r,1.23f*Mathf.Cos(phase*2),Mathf.Cos(phase)*r*.74f);
         a.body.root.SetPositionAndRotation(q,Quaternion.LookRotation(v)*Quaternion.Euler(0,0,19+13*Mathf.Sin(phase)));
         a.body.Pose(t+a.phase,0,a.alert,(q-eye).sqrMagnitude);
+        if(Sound!=null && (q-p).sqrMagnitude<26*26){
+            Sound.Play(IslandSound.Fx.Swift,q,.153f,29,6.72f,1/a.size);
+            if(a.alert>.1f)Sound.Play(IslandSound.Fx.Flap,q,.107f,15,2.32f,1.26f/a.size);
+        }
     }
     bool Support(Vector3 point,int isle,out Vector3 ground,out Vector3 normal){
         bool west=isle==HiddenCove.Index;
@@ -248,6 +253,7 @@ public sealed class WoodLife {
             float phase=t+a.phase;
             var away=(delta.normalized+Vector3.Cross(path,Vector3.up)*Mathf.Sign(Mathf.Sin(a.phase+1))*.67f).normalized;
             float leap=0;
+            bool airborne=a.hop<1;
             var last=a.foot;
             Vector3 direction;
             if(a.kind==0){
@@ -297,6 +303,18 @@ public sealed class WoodLife {
             var tilt=Quaternion.FromToRotation(Vector3.up,Vector3.Lerp(a.normal,Vector3.up,leap).normalized);
             var turn=Quaternion.Euler(0,a.yaw,0);
             a.body.root.SetPositionAndRotation(a.foot+Vector3.up*(leap*.59f+.009f),tilt*turn);
+            if(Sound!=null && (a.foot-p).sqrMagnitude<169){
+                var lake=pools.At(a.foot);
+                bool wet=lake!=null && a.foot.y<=lake.level+.03f;
+                if(a.kind==0){
+                    if(airborne && a.hop>=1)Sound.Play(wet?IslandSound.Fx.Ripple:IslandSound.Fx.Grass,a.foot,.12f,11,.45f,1.37f);
+                    if(a.hop>=1 && !spring)Sound.Play(IslandSound.Fx.Frog,a.foot,.15f,16,8.7f);
+                }else if((last-a.foot).sqrMagnitude>.0000001f){
+                    if(a.kind==1 && spring)Sound.Play(IslandSound.Fx.Nose,a.foot,.15f,8,2.4f);
+                    Sound.Play(wet?IslandSound.Fx.Ripple:IslandSound.Fx.Leaves,a.foot,
+                        a.kind==2?.026f:.068f,a.kind==2?6:9,a.kind==2?3.3f:.92f,1.38f);
+                }
+            }
             a.body.Pose(phase,leap,a.alert,(a.foot-eye).sqrMagnitude);
         }
     }

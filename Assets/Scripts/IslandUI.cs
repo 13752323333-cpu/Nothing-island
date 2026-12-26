@@ -39,6 +39,7 @@ public sealed partial class IslandGame {
         quiet=PlayerPrefs.GetInt("isle.quiet",0)!=0;
         masterVolume=Mathf.Clamp01(PlayerPrefs.GetFloat("isle.vol.master",1));
         ambientVolume=Mathf.Clamp01(PlayerPrefs.GetFloat("isle.vol.ambient",1));
+        musicVolume=Mathf.Clamp01(PlayerPrefs.GetFloat("isle.vol.music",ambientVolume));
         mouseSensitivity=Mathf.Clamp(PlayerPrefs.GetFloat("isle.sens",1),.4f,2.2f);
         invertY=PlayerPrefs.GetInt("isle.inverty",0)!=0;
         aaLevel=PlayerPrefs.GetInt("isle.aa",4);
@@ -50,6 +51,7 @@ public sealed partial class IslandGame {
         PlayerPrefs.SetInt("isle.quiet",quiet?1:0);
         PlayerPrefs.SetFloat("isle.vol.master",masterVolume);
         PlayerPrefs.SetFloat("isle.vol.ambient",ambientVolume);
+        PlayerPrefs.SetFloat("isle.vol.music",musicVolume);
         PlayerPrefs.SetFloat("isle.sens",mouseSensitivity);
         PlayerPrefs.SetInt("isle.inverty",invertY?1:0);
         PlayerPrefs.SetInt("isle.aa",aaLevel);
@@ -57,6 +59,8 @@ public sealed partial class IslandGame {
     }
     void ApplyAudioSettings(){
         AudioListener.volume=quiet?0:masterVolume;
+        if(bell)bell.volume=ambientVolume;
+        deep.EffectsVolume=ambientVolume;
     }
     void PlayUiTone(float volume=.14f,float pitch=1.18f){
         if(!bell || !chime || quiet)return;
@@ -523,13 +527,16 @@ public sealed partial class IslandGame {
     }
     void DrawMenuSettings(float x,float y,float w,float a){
         bool dirty=false;
-        if(SliderRow(101,new Rect(x,y,w,36),"主音量",quiet?0:masterVolume,0,1,quiet?"静音":Mathf.RoundToInt(masterVolume*100)+"%",a,out float nextMaster)){
+        if(SliderRow(101,new Rect(x,y,w,30),"主音量",quiet?0:masterVolume,0,1,quiet?"静音":Mathf.RoundToInt(masterVolume*100)+"%",a,out float nextMaster)){
             masterVolume=nextMaster;quiet=masterVolume<.005f;ApplyAudioSettings();dirty=true;
         }
-        if(SliderRow(102,new Rect(x,y+42,w,36),"风声与音乐",ambientVolume,0,1,Mathf.RoundToInt(ambientVolume*100)+"%",a,out float nextAmb)){
-            ambientVolume=nextAmb;dirty=true;
+        if(SliderRow(102,new Rect(x,y+32,w,30),"环境与动作声",ambientVolume,0,1,Mathf.RoundToInt(ambientVolume*100)+"%",a,out float nextAmb)){
+            ambientVolume=nextAmb;ApplyAudioSettings();dirty=true;
         }
-        if(SliderRow(103,new Rect(x,y+84,w,36),"镜头灵敏度",mouseSensitivity,.4f,2.2f,mouseSensitivity.ToString("0.0")+"x",a,out float nextSens)){
+        if(SliderRow(104,new Rect(x,y+64,w,30),"岛屿配乐",musicVolume,0,1,Mathf.RoundToInt(musicVolume*100)+"%",a,out float nextMusic)){
+            musicVolume=nextMusic;dirty=true;
+        }
+        if(SliderRow(103,new Rect(x,y+96,w,30),"镜头灵敏度",mouseSensitivity,.4f,2.2f,mouseSensitivity.ToString("0.0")+"x",a,out float nextSens)){
             mouseSensitivity=nextSens;dirty=true;
         }
         Hairline(x,y+132,w);
@@ -560,7 +567,7 @@ public sealed partial class IslandGame {
             compass=!compass;
         }
         if(ActionButton(new Rect(x+bw+14,y+250,bw,38),"恢复默认设置",false,false,a,15)){
-            quiet=false;masterVolume=1;ambientVolume=1;mouseSensitivity=1;invertY=false;aaLevel=4;
+            quiet=false;masterVolume=1;ambientVolume=musicVolume=1;mouseSensitivity=1;invertY=false;aaLevel=4;
             ApplyAudioSettings();QualitySettings.antiAliasing=aaLevel;dirty=true;
         }
         if(dirty)SavePreferences();

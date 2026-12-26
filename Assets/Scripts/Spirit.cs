@@ -14,6 +14,7 @@ public sealed class Spirit {
     internal TravelerRig CostumeRig=>rig;
     float lastPose=-100,lastHeading,sitPhase,handPhase,bank,skimPhase;
     float wingPhase,launchAge,impactAge,launchY,flightPhase,hopPhase;
+    internal float WingPhase=>wingPhase;
     float smile,curiosity,focus;
     bool airborne;
     internal float leafBrush;

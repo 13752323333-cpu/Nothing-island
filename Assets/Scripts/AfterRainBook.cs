@@ -76,11 +76,13 @@ public sealed partial class IslandGame {
                 if(!OnDeck){GoTerrace();break;}
                 if(!Pay(12+pieceChoice))break;
                 int reward=dew.Arrange(plotChoice,pieceChoice,pieceTurn);
+                CloseSound(IslandSound.Fx.Bark,.38f,.81f);
                 dew.Save();TryLayout();
                 Notice((pieceChoice==0?"已收起":"已摆放"+DewLedger.Furniture[pieceChoice])+(reward>0?"    雨露 +"+reward:""));
                 break;
             case 2:
                 if(dew.Call(petChoice)){
+                    CloseSound(Companion(petChoice),.38f);
                     dew.Save();
                     Notice(dew.active<0?"它在家里等你。":DewLedger.Animals[petChoice]+" 来到你身边了。");
                 }
@@ -92,6 +94,7 @@ public sealed partial class IslandGame {
             case 4:
                 if(!Pay(styleChoice) || !dew.Wear(styleChoice))break;
                 if(jewelOnly)TurnJewel();
+                CloseSound(styleChoice<6?IslandSound.Fx.Keys:IslandSound.Fx.Cloth,.31f);
                 showEquipped=dew.worn[styleChoice/3]<0;
                 dew.Save();Notice((showEquipped?"已取下 ":"已穿戴 ")+DewLedger.Clothes[styleChoice]);break;
         }

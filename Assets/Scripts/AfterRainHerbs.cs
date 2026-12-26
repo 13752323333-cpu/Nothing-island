@@ -38,6 +38,7 @@ public sealed partial class IslandGame {
             if(confirmBuy!=rouge){confirmBuy=rouge;return;}
         }
         if(!dew.ApplyMakeup(rouge))return;
+        CloseSound(IslandSound.Fx.Ceramic,.31f,1.15f);
         previewFlower=false;confirmBuy=-1;dew.Save();
         Notice(dew.makeup==0?"已停用花露，配方会保留。":"已启用"+DewLedger.Rouge[rouge]+"，以后可随时使用。");
     }
@@ -70,6 +71,7 @@ public sealed partial class IslandGame {
             if(goal.act==DewAct.Offer && Within(goal)){
                 int reward=dew.Deliver(goal.shore);
                 if(reward>0){
+                    CloseSound(IslandSound.Fx.Paper,.21f);
                     dew.Save();Ring();self.Cue(SpiritGestures.Gesture.Bow);
                     Say((dew.orders==127?"收到了七岛花信":DewLedger.Replies[goal.shore])+"   雨露 +"+reward);
                 }
@@ -91,6 +93,8 @@ public sealed partial class IslandGame {
         if(!dew.Pick(patch)){
             Say(cooldown>0?CeilToInt(cooldown)+" 秒后可再采摘":DewLedger.Herbs[type]+" 已装满");return;
         }
+        sound.Reply(IslandSound.Fx.Chop,grove.At(slot),.32f,14);
+        sound.Reply(IslandSound.Fx.Leaves,grove.At(slot),.2f,14);
         dew.Save();self.Cue(SpiritGestures.Gesture.CatchLight);Ring();
         Say(DewLedger.Herbs[type]+" +1    ·    "+(first?"外环初采    雨露 +3":"共 "+dew.herbs[type]+" 株    ·    U 花草笺"));
     }

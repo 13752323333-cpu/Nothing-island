@@ -84,6 +84,18 @@ internal sealed class BranchFlight {
     float stuck,hold;
     Vector3 carry;
     internal float Brush {get;private set;}
+    internal bool NearestBough(Vector3 target,out Vector3 point){
+        point=default;
+        if(!cells.TryGetValue(Cell(target),out var indices))return false;
+        float best=8*8;
+        foreach(int i in indices){
+            var delta=limbs[i].From(target);
+            if(delta.sqrMagnitude>=best)continue;
+            best=delta.sqrMagnitude;
+            point=target-delta;
+        }
+        return best<8*8;
+    }
     readonly Collider[] support=new Collider[6];
     internal bool OnLimb(Vector3 feet){
         // Test the lower hemisphere, including side contacts on sloping bark.

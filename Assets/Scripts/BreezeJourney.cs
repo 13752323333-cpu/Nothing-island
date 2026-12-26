@@ -91,6 +91,16 @@ public sealed partial class IslandGame {
             if(Input.GetMouseButtonDown(1))move=Move.Use;
         }
         trial.Tick(dt,move,steer,Input.GetKey(KeyCode.F),p,pick);
+        if(trial.Sound!=Cue.None && trial.Sound!=Cue.Call && trial.Sound!=Cue.Answer){
+            var action=trial.Island switch {
+                0=>IslandSound.Fx.Leaves,1=>IslandSound.Fx.Ceramic,
+                2=>trial.Sound==Cue.Throw?IslandSound.Fx.Swoop:IslandSound.Fx.Ripple,
+                3=>IslandSound.Fx.Cloth,4=>IslandSound.Fx.Bark,
+                5=>trial.Sound==Cue.Finish?IslandSound.Fx.Whales:IslandSound.Fx.String,
+                _=>IslandSound.Fx.Clock
+            };
+            CloseSound(action,trial.Sound==Cue.Finish?.27f:.17f);
+        }
         switch(trial.Sound){
             case Cue.Miss:bell.PlayOneShot(meadow.stories.DoorKnock,.28f);break;
             case Cue.Turn:PlayUiTone(.11f,1.12f);break;

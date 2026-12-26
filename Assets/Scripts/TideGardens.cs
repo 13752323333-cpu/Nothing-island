@@ -15,11 +15,12 @@ public sealed class TideGardens : IDisposable {
     static readonly Vector3 x=Vector3.right,y=Vector3.up,z=Vector3.forward;
     const float Tau=2*Mathf.PI;
     readonly IslandPools pools;
+    readonly Meadow owner;
     readonly Bed[] beds;
     TideLens lens;
 
     public TideGardens(Meadow world){
-        pools=world.pools;beds=new Bed[pools.all.Count];
+        owner=world;pools=world.pools;beds=new Bed[pools.all.Count];
     }
     public string Caption(Vector3 p){
         var lake=pools.At(p);
@@ -45,7 +46,7 @@ public sealed class TideGardens : IDisposable {
             if(beds[i]==null)continue;
             var go=beds[i].root.gameObject;
             if(near!=go.activeSelf)go.SetActive(near);
-            if(near)beds[i].Swim(t,p,guest);
+            if(near)beds[i].Swim(t,p,owner.Sound,guest);
         }
     }
     public void Dispose(){
@@ -333,7 +334,7 @@ public sealed class TideGardens : IDisposable {
         public void Chime(Vector3 p,float t){
             bell=t;mat.SetVector("_Echo",new Vector4(p.x,p.y,p.z,t));
         }
-        public void Swim(float t,Vector3 p,Vector3? guest){
+        public void Swim(float t,Vector3 p,IslandSound audio,Vector3? guest){
             mat.SetFloat("_T",t);
             float dt=t-lastTime;
             bool jump=dt<=0||dt>.4f;
@@ -375,6 +376,8 @@ public sealed class TideGardens : IDisposable {
                 q=courses[j].Follow(t,q,p,guest,Rad(phase),size*(bellFish?.81f:.643f),
                     l.shallow?0:size*.17f,true);
                 var v=q-prior[j];prior[j]=q;
+                if(!jump && diving && (q-p).sqrMagnitude<2.3f && v.sqrMagnitude>.00006f)
+                    audio?.Play(IslandSound.Fx.Shoal,q,.11f,11,1.8f,1.26f);
                 var fish=shoal[j];fish.position=q;
                 if(bellFish)continue;
                 if(jump)v=Rad(a+Tau*.25f);

@@ -18,7 +18,9 @@ public sealed partial class IslandGame {
         if(Input.GetKeyDown(KeyCode.F) && duel.Rest<=0)self.Cue(SpiritGestures.Gesture.Stretch);
         var state=duel.Step(dt,p,view.transform.forward,Input.GetKey(KeyCode.E),
             Input.GetKeyDown(KeyCode.F),Input.GetKey(KeyCode.B));
-        if(duel.Shot){bell.PlayOneShot(chime,.25f);pulseTime=Time.time;}
+        if(duel.Shot){bell.PlayOneShot(chime,.25f);pulseTime=Time.time;CloseSound(IslandSound.Fx.Swoop,.15f,1.36f);}
+        if(duel.Parried)CloseSound(IslandSound.Fx.String,.23f,1.31f);
+        if(duel.Hurt>0 && duel.Hurt>=.35f)sound.Play(IslandSound.Fx.Bark,p,.19f,14,.94f,.67f);
         if(duel.Parried){Ring();self.Cue(SpiritGestures.Gesture.CatchLight);}
         if(duel.Hit)bell.PlayOneShot(meadow.stories.BronzeVoice,.16f);
         if(state==InkDuel.End.Playing)return false;

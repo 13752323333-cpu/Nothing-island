@@ -3,5 +3,6 @@
 *.blend binary
 *.png binary
 *.wav binary
+*.ogg binary
 *.glb binary
 /Assets/Resources/Isles.json -text

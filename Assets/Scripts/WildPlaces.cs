@@ -52,7 +52,7 @@ internal sealed partial class WildPlaces : System.IDisposable {
         internal int model;
         internal bool close,seen,inside,showing,crowned;
         internal float blessed=-100;
-        internal float response,turn,since=-100;
+        internal float response,turn,since=-100,voiceAt=-100;
         internal bool Large=>stop.feature==Feature.Refuge;
         internal string Name=>Large?Refuges[stop.island]:Names[(int)stop.feature];
     }
@@ -122,7 +122,7 @@ internal sealed partial class WildPlaces : System.IDisposable {
         }
         return null;
     }
-    internal void Step(Transform cam,Vector3 feet,MeadowWake wake,float t){
+    internal void Step(Transform cam,Vector3 feet,MeadowWake wake,float t,IslandSound audio=null){
         if(!lens || lens.transform!=cam){
             if(lens)lens.field=null;
             if(!cam.TryGetComponent(out lens))lens=cam.gameObject.AddComponent<BriarLens>();
@@ -152,6 +152,10 @@ internal sealed partial class WildPlaces : System.IDisposable {
             bool inside=dist<reach*reach;
             if(inside && !s.inside){
                 s.seen=true;s.since=t;
+            }
+            if(audio!=null && inside && t>=s.voiceAt){
+                SiteSound(audio,s);
+                s.voiceAt=t+audio.Range(6.4f,12.1f);
             }
             s.inside=inside;
             Breathe(s,t,d);

@@ -83,7 +83,7 @@ public sealed partial class DeepSea {
         voicePhase+=dt;
         if(!voice){voicePhase%=6;return;}
         if(voicePhase>=6){
-            voicePhase=0;answered=false;voice.volume=.62f;voice.Play();
+            voicePhase=0;answered=false;voice.Play();
         }
         if(!Story.Echoing){
             if(answer.isPlaying)answer.Stop();
@@ -91,6 +91,7 @@ public sealed partial class DeepSea {
         }else if(!answered && voicePhase>=1.15f && voicePhase<4){
             answer.time=voicePhase-1.15f;answer.Play();answered=true;
         }
-        answer.volume=.37f*Mathf.Clamp01((13-Story.Distance)*.25f);
+        voice.volume=.62f*EffectsVolume;
+        answer.volume=.37f*EffectsVolume*Mathf.Clamp01((13-Story.Distance)*.25f);
     }
 }

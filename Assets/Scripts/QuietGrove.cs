@@ -7,6 +7,7 @@ public sealed class QuietGrove {
     readonly List<Vector3> trees=new List<Vector3>();
     readonly List<Twig> twigs=new List<Twig>();
     readonly AudioSource hollow;
+    readonly IslandSound sound;
     readonly Transform deadwood;
     readonly AudioClip knock;
     float still,delay,cooldown;
@@ -20,6 +21,7 @@ public sealed class QuietGrove {
         public float progress;
     }
     public QuietGrove(Meadow world){
+        sound=world.Sound;
         deadwood=new GameObject("Grove | windfall").transform;
         foreach(var t in world.chart.props)
             if((t.n=="Elder"||t.n=="Fir") && t.isle==0)trees.Add(t.P);
@@ -80,7 +82,7 @@ public sealed class QuietGrove {
         Leave();
         if(Application.isPlaying && knock)Object.Destroy(knock);
     }
-    public void Step(float dt,Vector3 feet,bool sitting,bool onFoot,bool here,Vector3 guest=default,bool visitor=false){
+    public void Step(float dt,Vector3 feet,bool sitting,bool onFoot,bool here,Vector3 guest=default,bool visitor=false,float volume=1){
         if(!here){
             if(deadwood.gameObject.activeSelf || delay>0)Leave();
             return;
@@ -89,11 +91,11 @@ public sealed class QuietGrove {
         still=Mathf.MoveTowards(still,sitting?1:0,dt/(sitting?4.25f:2.15f));
         Calm=Mathf.SmoothStep(0,1,still);
         Shader.SetGlobalFloat(Wind,Calm);
+        hollow.volume=.19f*volume;
         cooldown=Mathf.Max(0,cooldown-dt);
         if(delay>0 && (delay-=dt)<=0){
             hollow.transform.position=reply;
             hollow.pitch=.93f+.035f*(call%4);
-            hollow.volume=.19f;
             if(Application.isPlaying)hollow.Play();
             cooldown=1.04f;
 #if UNITY_EDITOR
@@ -106,6 +108,7 @@ public sealed class QuietGrove {
                 bool Contact(Vector3 p)=>(p-t.b).sqrMagnitude<=2.25f &&
                     (Touches(p,t.a,t.b)||Touches(p,t.b,t.c)||Touches(p,t.b,t.d));
                 if(!(onFoot && Contact(feet)) && !(visitor && Contact(guest)))continue;
+                sound?.Play(IslandSound.Fx.Twig,t.b,.165f,14,.46f);
                 t.shoot.gameObject.SetActive(true);
             }
             t.progress=Mathf.Min(1,t.progress+dt/1.56f);

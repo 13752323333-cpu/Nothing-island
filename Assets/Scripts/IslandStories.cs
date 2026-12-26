@@ -208,13 +208,14 @@ internal sealed class IslandStories {
         var clip=AudioClip.Create(bronze?"Bronze":"Knock",samples.Length,1,rate,false);
         clip.SetData(samples,0);source.clip=clip;source.volume=bronze?.31f:.55f;return source;
     }
-    public void Step(int isle,Vector3 p,float t,float dt,bool delivered=false,RainRitual act=null,int mask=0){
+    public void Step(int isle,Vector3 p,float t,float dt,bool delivered=false,RainRitual act=null,int mask=0,float volume=1){
         bool scripted=act!=null && act.Talking;
         if(!scripted && isle>=0 && dt>0 && Input.GetKeyDown(KeyCode.E))shelters.Call(isle,p,t);
-        shelters.Step(isle,p,t,dt);
+        shelters.Step(isle,p,t,dt,volume);
+        chime.volume=.31f*volume;
+        knock.volume=.55f*volume*(1-.79f*Shader.GetGlobalFloat("_GroveCalm"));
         if(isle!=last){untilKnock=.82f;untilBell=1.74f;hits=0;last=isle;}
         if(isle==0){
-            knock.volume=.55f*(1-.79f*Shader.GetGlobalFloat("_GroveCalm"));
             float d=Vector3.Distance(p,spots[0]);
             if((delivered || act!=null && act.Bloom) && warmth<1){
                 if(!lilies)lilies=LilyOfTheValley();

@@ -87,6 +87,7 @@ public sealed partial class DeepSea {
     Color Glaze=>Color.Lerp(tile,green,.47f);
     void SeaGardens(ForestMesh m,ForestMesh bed){
         windowCount=0;
+        gardenBells.Clear();
         for(int i=0;i<GardenCount;i++){
             var q=Garden(i);
             var front=GardenFront(i);
@@ -155,6 +156,7 @@ public sealed partial class DeepSea {
         m.SeaRing(at-Y*r,X,Z,1.07f*r,.084f*r,SeaBronze,5,18,4);
         var pearl=at-Y*r*1.16f;
         guideLights.Add(pearl);
+        gardenBells.Add(pearl);
         m.Oval(pearl,new Vector3(.47f,.72f,.47f)*r,light,17,9,5);
         m.FlushInlay(detail);
     }

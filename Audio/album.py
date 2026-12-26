@@ -1,0 +1,49 @@
+"""Build a portable listening room from the same mastered clips Unity uses."""
+from pathlib import Path
+import json, subprocess as sp, wave, shutil, sys
+from imageio_ffmpeg import get_ffmpeg_exe
+
+ff=get_ffmpeg_exe()
+bank=Path('Assets/Resources/Sound')
+dest=Path(sys.argv[1] if len(sys.argv)>1 else 'Build/IslandSound')
+dest.mkdir(parents=True,exist_ok=True)
+groups=[
+('七座岛','雾杉岛 白桦岛 榕树岛 樱雨岛 红杉岛 枯海岛 藏潮岛','听得见吗 半封秋天 榕根系两岸 松开手的那刻 等你一起走 月下的另一面 藏在苇间','Fir Birch Banyan Cherry Redwood Mirage Cove'),
+('七片海','候潮海 回声阶海 双生海沟 落英海 长灯海 镜渊 深苇海','第一次屏息 纸背的字 两股暖流 钥匙落下 留灯的人 同一片月光 门外的世界','Tide0 Tide1 Tide2 Tide3 Tide4 Tide5 Tide6'),
+('云海','听风台 绯花屿 落泉岛 星轨庭 自由飞行','解开风绳 花瓣圆舞 等一场雨 遥远的引力 随云鳐远行','Wind Petal Spring Orbit Drift'),
+('悬空花园','低空一庭 低空二庭 低空三庭 低空四庭 低空五庭 低空六庭 低空七庭','谷上微风 废水道的倒影 翎羽 白石上的影子 蜜色黄昏 常春藤 云边的泉眼','G0 G1 G2 G3 G4 G5 G6'),
+('高空花庭','晨露庭 金穗庭 碧波庭 晚霞庭 星砂庭 紫藤庭 月白庭','日光落进玻璃 飞过麦浪 水平线之外 晚风的指尖 远方来信 一夜紫藤 回声里的家','G7 G8 G9 G10 G11 G12 G13'),
+('外围小岛','外围岛01 外围岛02 外围岛03 外围岛04 外围岛05 外围岛06 外围岛07 外围岛08 外围岛09 外围岛10 外围岛11 外围岛12 外围岛13 外围岛14 外围岛15 外围岛16 外围岛17 外围岛18','第一束光 顺流 没有寄出的画 山脊上的信号 青苔绒毯 静静靠岸 风筝与山 留在指尖 穿云 天边的灯 折纸船 逆光的花 落日余温 夜航图 心事沉入海底 一枚月牙 快到家了 重逢之前','Rim0 Rim1 Rim2 Rim3 Rim4 Rim5 Rim6 Rim7 Rim8 Rim9 Rim10 Rim11 Rim12 Rim13 Rim14 Rim15 Rim16 Rim17'),
+('环境声','树林 湖畔 浅溪 叠瀑 深海 高空 夜色 雨幕','林梢的风 水拍石岸 白桦溪流 落水飞沫 水下暗流 高空气流 草虫 叶上雨','Boughs Lapping Brook Cascade Abyss Thermal Crickets Shower')]
+effects=dict(zip('Finch Frog Swift Flap Nose Fawn Hare Owl Fox Bee Whales Shoal Wings Ripple Splash Bubbles Leaves Grass Bark Rock Litter Paper Axle Cloth Keys Drops Clock Ceramic Fire String Quill Swoop Chop'.split(),
+                 '蓝尾雀 苔蛙 雨燕 振翅 刺猬 幼鹿 小兔 月眼鸮 赤尾狐 蜜蜂 鲸鸣 鱼群 大翼 涟漪 入水 气泡 拂叶 草地 木板 石面 落叶 翻页 木轴 衣料 钥匙 水滴 钟机 瓷器 火苗 拨弦 书写 掠风 采摘'.split()))
+effects.update(Stroke='水下划动',Oar='船桨',Shutter='相机快门',Drum='小雷鼓',Twig='枯枝',Thunder='远雷',
+               Soil='泥土小径',Rigging='帆索',Bamboo='竹风铃',Chimes='铜风铃',Hoof='鹿蹄')
+def render(source):
+    name=source.stem
+    wav=dest/(name+'.wav')
+    mp3=dest/(name+'.mp3')
+    if not wav.exists() or wav.stat().st_mtime<source.stat().st_mtime:
+        if source.suffix=='.wav':shutil.copy2(source,wav)
+        else:sp.run([ff,'-loglevel','error','-y','-i',str(source),'-c:a','pcm_s16le',str(wav)],check=True)
+    with wave.open(str(wav)) as a:
+        seconds=a.getnframes()/a.getframerate()
+    if not mp3.exists() or mp3.stat().st_mtime<wav.stat().st_mtime:
+        sp.run([ff,'-loglevel','error','-y','-i',str(wav),'-c:a','libmp3lame','-q:a','2',str(mp3)],check=True)
+    result=sp.check_output([ff,'-loglevel','error','-i',str(mp3),'-ar','8000','-ac','1','-f','s16le','-'])
+    assert abs(len(result)/16000-seconds)<.08,(name,seconds)
+    return seconds
+tracks=[]
+for g,(title,places,names,ids) in enumerate(groups):
+    for i,(place,name,asset) in enumerate(zip(places.split(),names.split(),ids.split(),strict=True)):
+        seconds=render(bank/('World' if g==len(groups)-1 else 'Score')/(asset+'.ogg'))
+        tracks.append([g,place,name,asset,seconds])
+    print('group',g,len(tracks),flush=True)
+for key,name in effects.items():
+    for i,f in enumerate(sorted((bank/'Foley').glob(key+'[0-9]*.wav'))):
+        tracks.append([len(groups),name,'第 '+str(i+1)+' 种',f.stem,render(f)])
+assert len(tracks)==len({t[3] for t in tracks})==len(list(bank.rglob('*.ogg')))+len(list(bank.rglob('*.wav')))
+print(len(tracks),'clips')
+template=Path(__file__).with_name('album.html').read_text(encoding='utf8')
+data=json.dumps(dict(names=[g[0] for g in groups]+['近声'],tracks=tracks),ensure_ascii=False)
+(dest/'index.html').write_text(template.replace('/*DATA*/null',data),encoding='utf8')

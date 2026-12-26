@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>空灵岛 · 听见群岛</title>
+<style>
+:root{color-scheme:light;--ink:#184238;--sub:#556f63;--line:#bbc8b9;--paper:#f7f6ee;--gold:#96682d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+button,a{color:inherit;font:inherit;cursor:pointer}
+button{border:0;background:none;padding:0}
+button:hover,a:hover{color:var(--gold)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #c98028;outline-offset:2px}
+a{padding:8px 6px;text-underline-offset:4px;font-size:12px;letter-spacing:1px}
+main{width:min(1040px,92vw);margin:auto;padding:38px 0 125px}
+header{display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--line);font-size:13px;letter-spacing:3px}
+header span{letter-spacing:1px;color:var(--sub);font-variant-numeric:tabular-nums}
+header b{font-family:serif;font-weight:500;font-size:22px}
+section{display:flex;justify-content:space-between;align-items:center;min-height:210px;position:relative;padding:40px 0;overflow:hidden}
+section div{z-index:1}
+small{color:var(--gold);letter-spacing:3px}
+h1{font:500 clamp(30px,4vw,49px)/1.23 "Noto Serif SC",SimSun,serif;letter-spacing:3px;margin:12px 0}
+p{margin:0;color:var(--sub);letter-spacing:2px;font-size:14px}
+section svg{width:46%;position:absolute;right:0;color:var(--ink)}
+nav{display:flex;gap:6px 24px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:5px}
+nav button{padding:11px 0 9px;color:var(--sub);border-bottom:3px solid transparent}
+nav button[aria-current]{border-bottom-color:currentColor;color:var(--ink);font-weight:bold}
+article{display:flex;align-items:center;gap:5px;border-bottom:1px solid #e0e3d8;padding:0 7px}
+article button{display:grid;grid-template-columns:3.3em 9em 1fr min-content;align-items:center;text-align:left;flex:1;padding:15px 0;gap:8px}
+article button span:first-child,article time,footer time{color:var(--sub);font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
+article time{margin-right:1.2em}
+article strong{font-weight:500}
+article button[aria-current]{color:var(--gold)}
+article:has([aria-current]){background:#f2ecdd}
+footer{position:fixed;bottom:0;left:0;right:0;box-shadow:0 -2px 24px #162f2610;background:#173c35;color:#f9f7ee;z-index:2}
+aside{width:min(1040px,92vw);min-height:88px;display:flex;gap:16px;align-items:center;margin:auto;padding:10px 0}
+aside>div{width:24%;min-width:160px}aside span{display:block;font-size:12px;color:#b9ccbb;letter-spacing:1px}
+aside button{font-size:18px;min-width:36px;height:44px}
+aside button:hover{color:#efce94}
+#toggle{width:46px;height:46px;border-radius:50%;border:1px solid currentColor;flex-shrink:0}
+aside time{color:#ced9d1;min-width:34px}
+input{accent-color:#ecce95;cursor:pointer;min-width:40px;flex:1}
+#notice{color:#f6d395}
+@media(max-width:680px){
+ main{padding-top:18px;padding-bottom:140px}
+ header span{font-size:11px;letter-spacing:0}
+ section{min-height:170px;padding:24px 0}section svg{opacity:.26;width:65%;right:-8%}
+ nav{gap:0 16px;font-size:14px}
+ article{gap:0;padding:0 4px}article button{grid-template-columns:2.2em auto 3.5em;gap:0}
+ article button span:first-child{grid-row:1/3}article strong{grid-column:2;grid-row:2;font-size:15px}
+ article button span:nth-child(2){font-size:12px;color:var(--sub)}article time{grid-row:1/3;grid-column:3;margin-right:8px}
+ article a{font-size:11px;padding:7px 4px}
+ aside{flex-wrap:wrap;gap:4px 9px}aside>div{width:calc(100% - 150px);min-width:110px}
+ aside button{min-width:31px}
+}
+</style>
+<main>
+<header><b>空灵岛</b><span id="count"></span></header>
+<section>
+<div><small id="where"></small><h1 id="title"></h1><p id="note"></p></div>
+<svg viewBox="0 0 440 210" fill="none" aria-hidden="true">
+<circle cx="309" cy="85" r="50" fill="#e9ce97"/>
+<path d="M0 151Q75 126 110 135T205 120T375 115L440 140V159H0" fill="#d8e0d2"/>
+<path d="M28 158Q128 150 180 128T274 136T414 156" fill="#91ac9a"/>
+<path d="M57 155Q126 139 172 145Q225 159 276 149Q331 135 413 155Q303 155 258 167Q182 175 57 155" fill="#326050"/>
+<g fill="#264e43"><path id="pine" d="M128 157V140L113 141L121 130L114 130L123 117L117 117L126 102L123 102L130 81L137 102L134 102L144 117L138 117L147 130L141 130L149 141L132 140V157Z"/>
+<use href="#pine" transform="translate(44 46) scale(.68)"/><use href="#pine" transform="translate(84 60) scale(.61)"/>
+<use href="#pine" transform="translate(252 63) scale(.57)"/><use href="#pine" transform="translate(227 84) scale(.44)"/></g>
+<g stroke="currentColor" stroke-linecap="round"><path d="M201 66Q208 65 213 71Q218 61 225 60M221 81Q226 80 229 83Q232 76 239 76M263 38Q268 37 271 41Q274 34 278 34"/>
+<path opacity=".58" d="M76 166H154M291 169H384M211 177H335M95 183H235M161 194H201M273 186H286M8 159H65"/></g>
+</svg>
+</section>
+<nav aria-label="分组"></nav>
+<div id="list"></div>
+</main>
+<footer>
+<aside>
+<div aria-live="polite"><span id="now"></span><b id="song"></b><span id="notice"></span></div>
+<button id="prev" aria-label="上一首">Ⅰ◀</button><button id="toggle" aria-label="播放">▶</button><button id="next" aria-label="下一首">▶Ⅰ</button>
+<time id="clock">0:00</time><input id="seek" aria-label="播放进度" type="range" min="0" max="1" step=".01" value="0"><time id="end"></time>
+</aside>
+</footer>
+<audio preload="metadata"></audio>
+<script>
+const {names,tracks}=/*DATA*/null;
+const find=s=>document.querySelector(s),player=find('audio'),list=find('#list'),nav=find('nav'),seek=find('#seek');
+const format=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+const notes=['从第一阵松风，到芦苇后的归途','潜入水下，听一封未寄出的信','风绳松开，云就托住了你','泉水从庭边落进雾里','绕行一周，星光还在这里','从正东向北，沿着岛链绕行一周','风、水、林梢和虫鸣','动物、脚步与手边的物件'];
+let active=0,group=-1;
+const music=tracks.filter(t=>t[0]<names.length-2);
+find('#count').textContent=music.length+' 首配乐 · '+format(Math.round(music.reduce((s,t)=>s+t[4],0)))+'　'+(tracks.length-music.length)+' 段音效';
+function mark(){
+ list.querySelectorAll('button').forEach(b=>{
+  const yes=Number(b.dataset.id)===active;
+  if(yes)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');
+  b.firstChild.textContent=yes?(player.paused?'▶':'Ⅱ'):b.dataset.number;
+ });
+ const t=find('#toggle');
+ t.textContent=player.paused?'▶':'Ⅱ';
+ t.setAttribute('aria-label',player.paused?'播放':'暂停');
+}
+function show(g){
+ group=g;
+ [...nav.children].forEach((b,n)=>{if(n===group)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});
+ let count=0;list.replaceChildren();
+ tracks.forEach(([area,place,name,file,length],i)=>{
+  if(area!==g)return;
+  const item=document.createElement('article'),b=document.createElement('button');
+  b.dataset.id=i;b.dataset.number=String(++count).padStart(2,'0');
+  for(const [tag,value] of [['span',''],['span',place],['strong',name],['time',length<3?length.toFixed(1)+' s':format(length)]]){
+   const el=document.createElement(tag);el.textContent=value;b.append(el);
+  }
+  b.onclick=()=>i===active?toggle():choose(i,true);
+  item.append(b);
+  for(const ext of ['wav','mp3']){
+   const a=document.createElement('a');a.href=file+'.'+ext;
+   a.download=place+' · '+name+'.'+ext;a.textContent=ext.toUpperCase();
+   a.setAttribute('aria-label','下载 '+place+' '+name+' '+a.textContent);
+   item.append(a);
+  }
+  list.append(item);
+ });
+ find('#where').textContent='第 '+(g+1)+' 章　/　'+count+' 段';
+ find('#title').textContent=names[g];find('#note').textContent=notes[g];
+ mark();
+}
+function choose(i,start){
+ active=(i+tracks.length)%tracks.length;
+ const [g,place,name,file,length]=tracks[active];
+ if(group!==g)show(g);
+ player.src=file+'.wav';seek.max=length;seek.value=0;
+ find('#notice').textContent='';find('#now').textContent=place;find('#song').textContent=name;
+ find('#clock').textContent='0:00';find('#end').textContent=format(length);
+ mark();if(start)play();
+}
+function play(){
+ player.play().catch(e=>{if(e.name!=='AbortError')find('#notice').textContent='无法播放，请检查音频文件。'});
+}
+function toggle(){if(player.paused)play();else player.pause()}
+names.forEach((name,i)=>{
+ const button=document.createElement('button');button.textContent=name;button.onclick=()=>show(i);nav.append(button);
+});
+player.onplay=player.onpause=mark;
+player.onended=()=>{if(active+1<music.length)choose(active+1,true);else mark()};
+player.ontimeupdate=()=>{seek.value=player.currentTime;find('#clock').textContent=format(player.currentTime)};
+seek.oninput=()=>{if(player.readyState)player.currentTime=Number(seek.value)};
+find('#prev').onclick=()=>choose(active-1,true);
+find('#next').onclick=()=>choose(active+1,true);
+find('#toggle').onclick=toggle;
+choose(0,false);
+</script>
+</html>

@@ -132,11 +132,10 @@ internal static class RainFinale {
     }
 }
 
-// Foley only. Reuse the old door and bronze recordings; the shower is
-// filtered noise with short, sparse impacts, made once per game.
+// The shower follows the finale clock, including pauses, independently
+// of the deliberate silence before the first drops.
 internal sealed class RainSound : System.IDisposable {
     readonly AudioSource door,bronze,hiss;
-    readonly AudioClip shower;
     float previous=-1;
     bool paused;
     public RainSound(GameObject host){
@@ -147,27 +146,17 @@ internal sealed class RainSound : System.IDisposable {
         }
         door=Make();bronze=Make();hiss=Make();
         bronze.pitch=.57f;
-        var rng=new System.Random(7607);
-        const int hz=22050;
-        var data=new float[hz*5];
-        float low=0,mid=0,drop=0;
-        for(int j=0;j<data.Length;j++){
-            float v=(float)rng.NextDouble()*2-1;
-            low+=.065f*(v-low);mid+=.59f*(v-mid);
-            drop*=.975f;
-            if(rng.NextDouble()<.0017)drop=.09f+.46f*(float)rng.NextDouble();
-            data[j]=(mid-low)*(.145f+drop)*Min(1,Min(j,data.Length-j)/420f);
-        }
-        shower=AudioClip.Create("第一场雨",data.Length,1,hz,false);
-        shower.SetData(data,0);hiss.clip=shower;hiss.loop=true;
+        hiss.clip=Resources.Load<AudioClip>("Sound/World/Shower");
+        hiss.loop=true;hiss.volume=0;
     }
     public bool Cross(float at,float t)=>previous<at && t>=at;
-    public void Step(RainRitual act,bool pause,AudioClip wood,AudioClip metal,AudioClip bell,int ending){
+    public void Step(RainRitual act,bool pause,AudioClip wood,AudioClip metal,AudioClip bell,int ending,float volume){
         if(!act.Performing){
             if(previous>=0){door.Stop();bronze.Stop();hiss.Stop();previous=-1;}
             paused=false;
             return;
         }
+        door.volume=bronze.volume=volume;
         if(pause!=paused){
             paused=pause;
             if(pause){door.Pause();bronze.Pause();hiss.Pause();}
@@ -181,10 +170,10 @@ internal sealed class RainSound : System.IDisposable {
         if(Cross(RainFinale.Drop,t))door.PlayOneShot(bell,.29f);
         if(ending==2 && Cross(RainFinale.Drop+.38f,t))door.PlayOneShot(bell,.17f);
         if(Cross(RainFinale.Shower,t))hiss.Play();
-        hiss.volume=.59f*(RainFinale.Ease(t,17.45f,18.68f)-RainFinale.Ease(t,20.4f,RainFinale.Duration));
+        hiss.volume=.48f*volume*(RainFinale.Ease(t,RainFinale.Shower,18.68f)-RainFinale.Ease(t,20.4f,RainFinale.Duration));
         previous=t;
     }
     public void Dispose(){
-        Object.Destroy(door);Object.Destroy(bronze);Object.Destroy(hiss);Object.Destroy(shower);
+        Object.Destroy(door);Object.Destroy(bronze);Object.Destroy(hiss);
     }
 }
