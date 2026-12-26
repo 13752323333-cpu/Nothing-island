@@ -130,17 +130,18 @@ public sealed partial class DeepSea {
             m.SongWhale();
         }
     }
+    float SchoolSpeed=>isle==0?.13f:isle==1?.36f:isle==5?.097f:.22f;
     Vector3 SwimPath(int j,float t,Vector3 p){
         if(j>=26){
             float u=(j-26)/12f;
             return Route(u)+new Vector3(2.79f*Sin(8*u+t*.62f),3.12f+1.39f*Cos(j*2+t),1.3f*Sin(t+j));
         }
-        float time=t*(isle==0?.13f:isle==1?.36f:isle==5?.097f:.22f);
+        float time=t*SchoolSpeed;
         if(j>=10){
             float u=time+j*2.31f;
             float x=(j%2==0?-1:1)*(29+15*Cos(u));
             float z=46*Sin(u)+9;
-            return new Vector3(x,Mathf.Max(Ground(x,z)+5,-23+7*Cos(2*u+j)),z);
+            return AboveGardens(new Vector3(x,Mathf.Max(Ground(x,z)+5,-23+7*Cos(2*u+j)),z));
         }
         int k=isle==2?j/2:j;
         float a=time+k*2.4f;

@@ -6,13 +6,13 @@ public sealed partial class DeepSea {
     float StoryMargin=>isle==TideMoment.Whale?18:isle==TideMoment.Ship?10:7.8f;
     readonly WaterGrass blades=new WaterGrass();
     internal float Resistance(Vector3 feet)=>blades.Resistance(feet-Origin);
-    void Grow(){
+    void Grow(ForestMesh bed){
         for(int part=0;part<8;part++){
             var m=new ForestMesh(7238+isle*167+part).InCurrent(blades);
             for(int j=0;j<86;j++){
                 var d=Rad((part+m.Range(0,1))*Tau/8);
                 var q=d*m.Range(10,89);
-                if(OverDeck(q))continue;
+                if(OverDeck(q) || InGarden(q,1))continue;
                 if(Mathf.Abs(q.z+26)<15 && Mathf.Abs(q.x)<StoryMargin)continue;
                 if(Mathf.Abs(q.x)<6.75f && q.z> -49 && q.z<19)continue;
                 if(q.z>=17 && q.z<73 && Mathf.Abs(q.x-Channel((q.z-18)/54))<CaveRadius+8)continue;
@@ -35,6 +35,7 @@ public sealed partial class DeepSea {
                 float x=(j%2==0?1:-1)*m.Range(5.1f,14.7f);
                 float z=-43+(part+m.Range(0,1))*7.51f;
                 if(Mathf.Abs(z+26)<15 && Mathf.Abs(x)<StoryMargin)continue;
+                if(InGarden(new Vector3(x,0,z),1))continue;
                 Patch(m,Bottom(x,z)-Y*.23f,m.Range(1.26f,3.96f));
             }
             // Clonal runners break up the edges of open sand. Use a separate
@@ -45,6 +46,7 @@ public sealed partial class DeepSea {
                 float side=(part%2==0?1:-1);
                 float x=side*shoots.Range(3.8f,19.2f);
                 if(Mathf.Abs(z+26)<15 && Mathf.Abs(x)<StoryMargin)continue;
+                if(InGarden(new Vector3(x,0,z)))continue;
                 float scale=shoots.Range(.21f,.79f);
                 for(int stem=0;stem<6;stem++){
                     float phase=stem*2.4f+z;
@@ -55,6 +57,7 @@ public sealed partial class DeepSea {
                         Frond(m,b-Y*.09f,Rad(k*2.4f+phase),h*(1-k*.14f),.052f*h,tint,.34f);
                 }
             }
+            Thickets(m,bed,part);
             Add(m,"潮间林 "+part,true);
         }
         var dust=new ForestMesh(973+isle);

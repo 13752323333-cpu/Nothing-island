@@ -54,6 +54,7 @@ public static class DeepCheck {
             }
             for(int i=0;i<DeepSea.Names.Length;i++){
                 sea.Open(i);
+                sea.CheckGardens(motor);
                 var b=sea.Ruin;float t=18+i*1.14f;
                 sea.Step(t,b);
                 Shot("Memory"+i,sea.Encounter+new Vector3(-1,0,-5),sea.Encounter,t,4);

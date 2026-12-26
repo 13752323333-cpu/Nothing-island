@@ -73,13 +73,15 @@ public sealed partial class DeepSea : IDisposable {
             Sanctuary(ruin,rock);
             Harbors(ruin,rock);
             LandingSite(ruin,rock);
+            SeaGardens(ruin,rock);
+            Grow(rock);
             rock.LightPools(guideLights);
             ruin.LightPools(guideLights);
             rock.SolidSkin(0,ForestMesh.Skin.Seabed);
             ruin.SolidSkin(0,ForestMesh.Skin.Seabed);
             Add(rock,"海床与洞窟",true);
             Add(ruin,Sites[isle],true);
-            Grow();Populate();
+            Populate();
             var fittings=BuildStory();
             BindMotion();
             BakeLight(rock,ruin,fittings);
@@ -116,7 +118,7 @@ public sealed partial class DeepSea : IDisposable {
         answering=DockAt(p);
         if(answering>=0)return DockName(answering)+"    ·    "+Neighbors[isle];
         string place=Nearby(p);
-        if(place==null)return null;
+        if(place==null)return GardenReply(p);
         lit[isle]|=place==Sites[isle]?1:2;
         return place+"    ·    回响  "+Count+" / 2";
     }

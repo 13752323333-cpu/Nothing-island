@@ -164,6 +164,9 @@ public sealed partial class DeepSea {
             var tangent=Vector3.Cross(outward,Y);
             var q=outward*m.Range(71,81);
             float r=m.Range(3.7f,6.2f);
+            // Keep the whole bank and its loose talus together. Leave both
+            // ends of the spring court free even on the shortest radius.
+            if(InGarden(q,2.44f*r))q=outward*84;
             for(int j=-1;j<=1;j++){
                 var foot=q+tangent*(j*r*m.Range(.82f,1.34f));
                 var b=Bottom(foot.x,foot.z);
