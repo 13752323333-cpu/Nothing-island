@@ -1,0 +1,76 @@
+"""Copy the portable figures or build the private handoff archive from a fixed list.
+
+Run after verify_travelers.py. Source photos, caches, and unrelated files in
+the output folders never enter either set of deliverables.
+"""
+import argparse
+from pathlib import Path
+from shutil import copyfile
+from zipfile import ZipFile, ZIP_STORED
+
+NAMES = ('Muguet', 'Rowan')
+
+
+def check_file(path):
+    if not path.is_file() or path.stat().st_size < 1000:
+        raise ValueError(f'Missing or incomplete deliverable {path}')
+    if path.suffix not in ('.fbx', '.glb'):
+        return
+    b = path.read_bytes()
+    if path.suffix == '.fbx':
+        if not b.startswith(b'Kaydara FBX Binary') or b.count(b'\x89PNG\r\n\x1a\n') != 11:
+            raise ValueError(f'Expected a self-contained FBX in {path}')
+    elif not b.startswith(b'glTF') or int.from_bytes(b[8:12], 'little') != len(b):
+        raise ValueError(f'Invalid GLB in {path}')
+    lowered = b.lower().replace(b'\\', b'/')
+    for text in (b':/users/', b'/home/', b'appdata/', b'file://', b'reference.png'):
+        if text in lowered:
+            raise ValueError(f'Local file reference in {path}')
+
+
+def distribute(root, target):
+    models = [root / n / (n+'-Full.fbx') for n in NAMES]
+    for model in models:
+        check_file(model)
+    target.mkdir(exist_ok=True, parents=True)
+    for model in models:
+        result = target / model.name
+        copyfile(model, result)
+        if result.read_bytes() != model.read_bytes():
+            raise ValueError(f'Different data in {result}')
+        print(result.name, result.stat().st_size, 'bytes')
+
+
+def archive(root):
+    paths = [root / n for n in ('Travelers.png','Viewer.html','Travelers.blend','Turn.mp4','Turn.blend')]
+    for name in NAMES:
+        paths.extend(root / name / (name+s) for s in (
+            '-Full.blend','-Full.fbx','-Full.glb','-Views.png','-Portrait.png'))
+        paths.extend(root / name / (n+'.png') for n in ('Costume','Feet','FootSide','Hand'))
+    for path in paths:
+        check_file(path)
+    target = root / 'Travelers.zip'
+    # All images and packed Blender files are already compressed.
+    with ZipFile(target,'w',compression=ZIP_STORED) as z:
+        z.write(Path(__file__).with_name('Travelers.md'),'Travelers.md')
+        for path in paths:
+            z.write(path,path.relative_to(root).as_posix())
+    with ZipFile(target) as z:
+        bad = z.testzip()
+        if bad or len(z.namelist()) != 1 + len(paths):
+            raise ValueError(f'Invalid ZIP member {bad}')
+        print(target.name, len(z.namelist()), 'files, CRC verified')
+
+
+if __name__ == '__main__':
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('root',type=Path,nargs='?',default=Path('Build/Travelers'))
+    p.add_argument('--players', type=Path, metavar='DESTINATION')
+    p.add_argument('--zip', action='store_true')
+    opts = p.parse_args()
+    if not (opts.players or opts.zip):
+        p.error('Pass --players, --zip, or both')
+    if opts.players:
+        distribute(opts.root,opts.players)
+    if opts.zip:
+        archive(opts.root)

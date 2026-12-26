@@ -1,6 +1,6 @@
 # 铃兰精灵 · Muguet
 
-这是一套独立的半身肖像资产。游戏运行时仍使用已绑定的 Petal 全身模型。
+这是一套独立的半身肖像资产。[铃兰与花楸的全身模型](Travelers.md)沿用了第十四版的面部和表情。Unity 开场可选用这两套全身模型。
 
 在 Kongling 根目录使用 Blender 5.3 的命令行生成完整工作文件、FBX、PBR 通道和相机渲染。脚本会新建场景并写入输出目录，应在独立的 Blender 进程运行。
 
@@ -139,7 +139,7 @@ blender -b --factory-startup --python-exit-code 1 -P Blender/verify_muguet.py --
 
 刘海发根和发顶用交叠的发片衔接，脸颊下方的发束沿颈侧弯向辫子。铃兰以花梗为轴心缩至原大的 90%，向后移动 7.2 个画板像素。花瓣边缘向外翻卷，叶面有中央叶脉。眼线上缘与睫毛共用棕灰底色。笑口、舌头和上齿同步加宽 6.5%，口腔内壁从上方阴影渐变为下方暖粉。
 
-运行时的 Petal 和半身肖像分开维护。将肖像导入引擎时可按需要另作细节层级，生成器不再锁定第七版的面数。
+半身肖像与全身模型分别导出。将肖像导入引擎时可按需要另作细节层级，生成器不再锁定第七版的面数。
 
 ## 第七版的原画对照
 
@@ -163,11 +163,11 @@ blender -b --factory-startup --python-exit-code 1 -P Blender/muguet_motion.py --
 
 ## 游戏里的全身动作
 
-Unity 使用 Petal 全身骨架，运动层位于 `Assets/Scripts/SpiritGestures.cs`。静止约一秒后，侧耳、接光、舒展、逐叶、仰望和低头致意依次触发。脚本可调用 `spirit.Cue(SpiritGestures.Gesture.CatchLight)`，请求在下一次适合的静止时机执行。多个请求保留最近一次。动作由各端本地播放，未修改联机协议。
+Unity 的两套全身模型各有 48 根骨骼，姿势与表情由 `Assets/Scripts/Spirit.cs` 和 `Assets/Scripts/SpiritGestures.cs` 驱动。静止约一秒后，侧耳、接光、舒展、逐叶、仰望和低头致意依次触发。脚本可调用 `spirit.Cue(SpiritGestures.Gesture.CatchLight)`，请求在下一次适合的静止时机执行。多个请求保留最近一次。待机动作由各端本地播放。联机时同步形象和跃起状态。
 
-加速时手臂向后，减速时伸手稳住身体。持续移动时交替掠草和侧看，飞行时随转向与升降调整双臂和翼面。原有摇铃、游泳与坐姿优先，坐定后会缓缓闭目。落脚位置、碰撞和位移仍由原有控制器负责。
+加速时手臂向后，减速时伸手稳住身体。持续移动时交替掠草和侧看，飞行时随转向与升降调整双臂和翼面。原有摇铃、游泳与坐姿优先，坐定后会缓缓闭目。贴地移动时双脚保持前后错开，脚尖自然下垂。碰撞和位移仍由原有控制器负责。
 
-在 Unity 编辑器中使用 `Kongling/Verify spirit gestures` 检查六种独立姿势、自动待机、伸展被打断、起降、挥手、坐下及传送。原有 `Kongling/Player/Render Three Views` 仍可复测步幅和衣物弹簧。
+在 Unity 编辑器中使用 `Kongling/Verify spirit gestures` 检查六种独立姿势、自动待机、伸展被打断、起降、挥手、坐下及传送。`Kongling/Player/Render Three Views` 可查看两套模型的表情、贴地漂浮、伸手、飞行和坐姿。
 
 ## 第六版的相机和轮廓
 

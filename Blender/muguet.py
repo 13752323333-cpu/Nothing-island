@@ -1505,7 +1505,7 @@ def high_mesh(o,k):
             o.data.vertices[i].co=o.data.shape_keys.key_blocks[0].data[i].co
         o.data.update()
     return h
-def prepare_sculpt():
+def prepare_sculpt(checkpoint=True):
     portrait_quads=set()
     links={}
     for i,f in enumerate(head.fs):
@@ -1527,7 +1527,7 @@ def prepare_sculpt():
     select(low[0])
     scene.camera=cameras[0]
     bpy.context.preferences.filepaths.save_version=0
-    bpy.ops.wm.save_as_mainfile(filepath=str(out/'Atelier.blend'),compress=True)
+    if checkpoint:bpy.ops.wm.save_as_mainfile(filepath=str(out/'Atelier.blend'),compress=True)
     return sculpt
 
 # Bake directly in Blender, with the high surfaces and their matching UVs.
@@ -1567,7 +1567,7 @@ def detail_normal(tr,k,base=None):
     tr.links.new(amount,relief.inputs['Height'])
     if base:tr.links.new(base,relief.inputs['Normal'])
     return relief.outputs[0]
-def bake():
+def bake(mantle_size=2048,checkpoint=True):
     clay.hide_viewport=False;clay.hide_render=False
     maps=out/'Maps';maps.mkdir(exist_ok=True)
     scene.render.bake.use_clear=True
@@ -1579,7 +1579,7 @@ def bake():
     for o in low:o.hide_render=True
     for k,(o,h) in enumerate(zip(low,high)):
         prefix=names[k]
-        sz=([2048,1024,2048,2048] if final else [512]*4)[k]
+        sz=([2048,1024,2048,mantle_size] if final else [512]*4)[k]
         print('BAKE',prefix,sz,flush=True)
         orig=mats[k]
         ma=orig.copy();tr=ma.node_tree
@@ -1724,7 +1724,7 @@ def bake():
     for o in low:o.hide_render=False
     scene.cycles.max_bounces=8
     select(low[0])
-    bpy.ops.wm.save_as_mainfile(filepath=str(out/'Muguet.blend'),compress=True)
+    if checkpoint:bpy.ops.wm.save_as_mainfile(filepath=str(out/'Muguet.blend'),compress=True)
 def camera_backgrounds():
     # Use separate front, oblique and right crops, all registered on the same
     # plate rows. They never become part of the FBX or the render.
