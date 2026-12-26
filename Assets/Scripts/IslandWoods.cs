@@ -34,13 +34,14 @@ internal sealed partial class IslandWoods {
     }
     // Five small R8 fields shared across the whole floor, one tile per island.
     public void BakeContact(Chart map,Vector3[] landmarks){
-        const int n=256;
+        const int n=512;
+        const float metres=224*IslandRelief.Reach;
         var mask=new byte[6*n*n];
         void Stamp(int id,Vector3 point,float size){
-            var p=(point-map.islands[id].P)*(n/224f);
+            var p=(point-map.islands[id].P)*(n/metres);
             int x0=(id-1)%3*n,z0=(id-1)/3*n;
             float cx=n*.5f+p.x,cz=n*.5f+p.z;
-            float r=size*(n/224f);
+            float r=size*(n/metres);
             int span=Mathf.CeilToInt(1.7f*r);
             for(int y=Mathf.Max(0,(int)cz-span);y<=Mathf.Min(n-1,(int)cz+span);y++)
             for(int x=Mathf.Max(0,(int)cx-span);x<=Mathf.Min(n-1,(int)cx+span);x++){
@@ -63,6 +64,7 @@ internal sealed partial class IslandWoods {
             name="Under the roots",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
         atlas.LoadRawTextureData(mask);atlas.Apply(false,true);
         Shader.SetGlobalTexture("_ForestOcclusion",atlas);
+        Shader.SetGlobalFloat("_ForestUV",1/metres);
     }
     // Thin after drawing all variants so trees outside the paths keep
     // their original forms. No removed prop reaches rendering or physics.
@@ -102,7 +104,7 @@ internal sealed partial class IslandWoods {
         }
         // Retain the sculpted old growth and fill the gaps with much taller firs.
         for(int j=0;j<148;j++){
-            float d=9+(chart.islands[0].s-14)*(float)rng.NextDouble();
+            float d=9+(chart.islands[0].s/IslandRelief.Reach-14)*(float)rng.NextDouble();
             var q=Rad(j*2.39996f)*d;
             if(Mathf.Abs(q.x)<3 || new Vector2(q.x,q.z+13).magnitude<12 || new Vector2(q.x,q.z-25).magnitude<12 ||
                new Vector2(q.x-17,q.z+19).magnitude<9 || new Vector2(q.x-19,q.z+43).magnitude<11)continue;
@@ -117,6 +119,7 @@ internal sealed partial class IslandWoods {
                 s=.81f+(float)rng.NextDouble()*.51f,h=.84f+(float)rng.NextDouble()*.54f};
             props.Add(fir);variants.Add(fir,rng.Next(3));
         }
+        GrowFoothills(chart,props);
         chart.props=props.ToArray();
         for(int j=0;j<Models;j++){
             int i=j<3?0:1+(j-3)/Forms;

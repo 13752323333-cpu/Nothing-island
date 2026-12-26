@@ -6,7 +6,9 @@ using static UnityEngine.Mathf;
 // Explore just the part of that surface the traveller needs, one shore at a
 // time. A search never moves the player's collider, even for a test step.
 internal sealed class WalkRoute {
-    const int Side=192, Count=Side*Side, Mask=1<<IslandContact.Layer;
+    // The longest headland is 219 m from its centre. Keep the original
+    // 1.3 m cells and the same capsule precision all the way out to the lip.
+    const int Side=352, Count=Side*Side, Mask=1<<IslandContact.Layer;
     const float Cell=1.3f;
     static readonly Vector3 Y=Vector3.up;
     static readonly int[] Step={1,1+Side,Side,Side-1,-1,-1-Side,-Side,1-Side};
@@ -45,6 +47,10 @@ internal sealed class WalkRoute {
         if(lake!=null && hit.point.y<lake.level+.12f)q.y=lake.level+.025f;
         else{
             if(hit.normal.y<.724f || hit.point.y<h-1.2f)return false;
+            // A ray through the top of a loose boulder can return a gentle
+            // normal even though its leading face is taller than a step.
+            // The bridge is part of Floor(), the cove's jetty is separate.
+            if(island!=HiddenCove.Index && lake==null && hit.point.y>h+.24f)return false;
             q=hit.point;
         }
         return !Physics.CheckCapsule(q+Y*.817f,q+Y*1.42f,.59f,Mask,QueryTriggerInteraction.Ignore);
@@ -144,7 +150,7 @@ internal sealed class WalkRoute {
     }
     void Search(int budget){
         while(front>0 && budget-->0){
-            if(++processed>4096){front=0;return;}
+            if(++processed>12288){front=0;return;}
             int a=Pop();
             ref var current=ref map[a];
             if(Flat(current.foot-goal)<=1.3f){Finish(a);return;}
@@ -153,7 +159,8 @@ internal sealed class WalkRoute {
                 ref var other=ref map[b];
                 if(other.status==-serial || !Stand(b))continue;
                 var delta=other.foot-current.foot;
-                float cost=current.cost+delta.magnitude+Abs(delta.y)*.36f;
+                float pitch=Abs(delta.y)/Max(.01f,Flat(delta));
+                float cost=current.cost+delta.magnitude+Abs(delta.y)*(.36f+1.7f*SmoothStep(0,1,pitch));
                 if(other.status==serial && cost>=other.cost || !Link(a,b,dir))continue;
                 Push(b,cost,a);
             }
@@ -171,7 +178,12 @@ internal sealed class WalkRoute {
         }
         bool changed=!mostRecent || Flat(target-goal)>.17f;
         if(!changed && Ready){
-            while(cursor+1<path.Count && Flat(p-path[cursor])<.38f)cursor++;
+            while(cursor+1<path.Count && Flat(p-path[cursor])<.38f){
+                // Turning early at a sharp bend can cut through the foot of
+                // a wayside lantern even when both planned legs were clear.
+                if(Flat(p-path[cursor])>.19f && !Clear(p,path[cursor+1]-Y))break;
+                cursor++;
+            }
             var start=cursor==0?source:path[cursor-1];
             var edge=path[cursor]-start;edge.y=0;
             var nearest=start+edge*Clamp01(Vector3.Dot(p-start,edge)/Max(.001f,edge.sqrMagnitude));

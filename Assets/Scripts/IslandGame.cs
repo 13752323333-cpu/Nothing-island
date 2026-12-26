@@ -510,7 +510,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         StudyCamera(dt,ref eye,ref focus);
         view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(focus-eye));
         trialStage?.Show(view);
-        view.farClipPlane=deep.Active?325:1160;
+        view.farClipPlane=deep.Active?325:ritual.Performing && RainFinale.Overhead(ritual.PageAge)?1160*IslandRelief.Reach:1160;
         resident=current>=0 && current!=HiddenCove.Index && (grounded || p.y-meadow.chart.Floor(p,out _)<16)?current:-1;
         meadow.wake.Tick(clock,dt,p,together,other);
         forestLife.Step(dt,p,rest&&grounded&&travelSpeed<.12f,grounded&&!swimming,resident==0,other,guestLow);
@@ -645,14 +645,25 @@ public sealed partial class IslandGame : MonoBehaviour {
                 var q=Pin(p)+direction/edge;
                 Label(new Rect(q.x-41,q.y-12,82,24),"R 回岛",14,alpha);
             }
+            bool high=p.y>282;
             for(int i=0;i<CloudFlight.Harps.Length;i++){
+                if(high && i<CloudFlight.UpperStart || !high && i>CloudFlight.UpperStart)continue;
                 var q=Pin(CloudFlight.Nearest(CloudFlight.Harps[i],p));
                 if(q.x>7 && q.x<493 && q.y>48 && q.y<422){
                     Disc(q,5,new Color(.8f,.98f,1));Disc(q,3,new Color(.21f,.5f,.66f));
                     Label(new Rect(q.x-19,q.y+3,38,19),Mathf.RoundToInt(CloudFlight.Harps[i].y).ToString(),12,.91f*alpha);
                 }
             }
-            for(int i=0;i<CloudHavens.Names.Length;i++){
+            if(high){
+                for(int i=SkyIslands.HighGardens;i<SkyIslands.Ledges.Length;i++){
+                    var q=Pin(SkyIslands.Ledges[i]);
+                    if(q.x<21 || q.x>479 || q.y<66 || q.y>399)continue;
+                    Disc(q,8,new Color(.19f,.48f,.46f));
+                    Disc(q,4,UiCeladon);
+                    Label(new Rect(q.x-39,q.y+5,78,23),SkyIslands.Ledges[i].y+" m",12,alpha);
+                }
+            }
+            for(int i=0;!high && i<CloudHavens.Names.Length;i++){
                 Vector2 q=Pin(CloudHavens.Center(i,p));
                 if(q.y<56 || q.y>412)continue;
                 Disc(q,CloudHavens.Radius[i]*.56f,new Color(.23f,.51f,.44f));
@@ -823,6 +834,7 @@ public sealed partial class IslandGame : MonoBehaviour {
 #endif
     void OnDestroy(){
         meadow?.wake.Clear();
+        meadow?.beacons.Dispose();
         StopTrial();
         if(panel)Destroy(panel);
         if(chime)Destroy(chime);

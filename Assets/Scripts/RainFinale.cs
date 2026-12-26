@@ -113,8 +113,8 @@ internal static class RainFinale {
             lens=53-6*k;
         }else if(t<Return){
             float k=InverseLerp(Wide,Return,t);
-            position=Vector3.Lerp(new Vector3(-77,650,-260),new Vector3(-128,598,-296),k);
-            target=new Vector3(-18,87,-16);
+            position=Vector3.Lerp(new Vector3(-77,650,-260),new Vector3(-128,598,-296),k)*IslandRelief.Reach;
+            target=new Vector3(-18,87,-16)*IslandRelief.Reach;
             lens=Max(58-4*k,2*Rad2Deg*Atan(.75f/Max(.65f,aspect)));
         }else{
             float k=Ease(t,Return,20.4f);

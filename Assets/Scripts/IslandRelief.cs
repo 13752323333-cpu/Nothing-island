@@ -6,10 +6,13 @@ using static UnityEngine.Mathf;
 internal sealed class IslandRelief {
     // Horizontal metres only. Keep the old bridge, ponds and porches at
     // their authored scale. Leave the same proportion of open air between shores.
-    internal const float Scale=1.32f;
+    internal const float CoreScale=1.32f, Reach=2, Scale=CoreScale*Reach;
     internal float SourceRadius=>radius;
     const float GroveCore=60, GroveBand=16;
-    float Extra=>radius*(Scale-1);
+    float Extra=>radius*(CoreScale-1);
+    // All 155 old-growth pivots fit inside 102 m. Preserve the baked
+    // height/shadow atlas, and keep the seed and spring clearings intact.
+    float Shoulder=>id==0?102:radius*CoreScale*.747f;
     internal Vector4 GroveSpread=>new Vector4(GroveCore,Extra/(GroveBand+Extra),Extra,0);
 
     // The first island has an authored height map and root shadow mask.
@@ -68,7 +71,7 @@ internal sealed class IslandRelief {
                 case 4:r=.14f*Sin(2*a-.54f)+.096f*Cos(3*a)+scallop;break;
                 default:r=.142f*Cos(2*a)-.078f*Sin(4*a)+scallop;break;
             }
-            rim[j]=radius*(id==0?1:Scale)*(1+Clamp(r,id==0?0:-.173f,id==0?.061f:.203f));
+            rim[j]=radius*(id==0?1:CoreScale)*(1+Clamp(r,id==0?0:-.173f,id==0?.061f:.203f));
         }
         rim[Sectors]=rim[0];
         maxRim=Max(rim)+.021f;
@@ -141,7 +144,11 @@ internal sealed class IslandRelief {
         u-=(int)u;v-=(int)v;
         return Lerp(Lerp(lift[i],lift[i+1],u),Lerp(lift[i+Pitch],lift[i+Pitch+1],u),v);
     }
-    public float Coast(float x,float z){
+    // World-space shoulders are modelled at metre scale. Only the mapping
+    // of the original perimeter changes, never the scale of a prop.
+    public float Foothills(float x,float z)=>FarTrails.Height(id,x,z,Shoulder,radius*Scale);
+    public float Coast(float x,float z)=>Reach*CoreCoast(x,z);
+    float CoreCoast(float x,float z){
         float edge=Rim(x,z);
         return id==0?Spread(edge):edge;
     }
@@ -152,6 +159,13 @@ internal sealed class IslandRelief {
         return Lerp(rim[i],rim[i+1],f-i);
     }
     public bool Source(ref float x,ref float z,ref float distance){
+        if(distance>Shoulder){
+            if(distance>Reach*(maxRim+(id==0?Extra:0)))return false;
+            float edge=CoreCoast(x,z);
+            if(distance>edge*Reach+.02f)return false;
+            float inner=Shoulder+(distance-Shoulder)*((edge-Shoulder)/(edge*Reach-Shoulder));
+            x*=inner/distance;z*=inner/distance;distance=inner;
+        }
         if(id==0 && distance>GroveCore){
             float r0=Unspread(distance);
             x*=r0/distance;z*=r0/distance;distance=r0;
@@ -176,6 +190,14 @@ internal sealed class IslandRelief {
             float d=Sqrt(p.x*p.x+p.z*p.z);
             float factor=Spread(d)/d;
             p.x*=factor;p.z*=factor;
+        }
+        float inner=p.x*p.x+p.z*p.z;
+        if(inner>Shoulder*Shoulder){
+            inner=Sqrt(inner);
+            float edge=CoreCoast(p.x,p.z);
+            float d=Shoulder+(inner-Shoulder)*((edge*Reach-Shoulder)/(edge-Shoulder));
+            p.x*=d/inner;p.z*=d/inner;
+            p.y+=Foothills(p.x,p.z);
         }
         return p;
     }

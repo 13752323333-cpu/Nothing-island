@@ -13,7 +13,7 @@ public sealed partial class HiddenCove : IDisposable {
     public static Vector3 Spawn=>Center+new Vector3(0,2,-18);
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
     const float Tau=2*PI;
-    const int Sides=144;
+    const int Sides=288;
     readonly Transform root,close;
     readonly MeshRenderer dense,distant;
     readonly Material paint;
@@ -22,13 +22,14 @@ public sealed partial class HiddenCove : IDisposable {
         Bark=C(0x664a40),Wood=C(0x9c6949),Brass=C(0xda9845),Gold=C(0xffdf84);
     static float Ramp(float l,float h,float v)=>SmoothStep(0,1,InverseLerp(l,h,v));
     static float Hill(float x,float z)=>Exp(-x*x-z*z);
-    public static float Coast(float a)=>Size+4.8f*Sin(a)+5.1f*Cos(a*3+.77f)
-        +3.1f*Sin(5*a-.91f)+1.48f*Cos(9*a)+.84f*Sin(14*a);
+    public static float Coast(float a)=>Size+IslandRelief.Reach*(4.8f*Sin(a)+5.1f*Cos(a*3+.77f)
+        +3.1f*Sin(5*a-.91f)+1.48f*Cos(9*a)+.84f*Sin(14*a));
     public static float Floor(Vector3 p)=>Center.y+Height(p.x-Center.x,p.z-Center.z);
     public static bool Above(Vector3 p){
         var v=p-Center;
         float d=v.x*v.x+v.z*v.z;
-        if(d>(Size+16)*(Size+16))return false;
+        const float limit=Size+16*IslandRelief.Reach;
+        if(d>limit*limit)return false;
         float rim=Coast(Atan2(v.z,v.x))+.12f;
         return d<=rim*rim;
     }
@@ -41,7 +42,7 @@ public sealed partial class HiddenCove : IDisposable {
             +6*Hill((x+28)/10,(z+7)/14)+5*Hill((x-33)/10,(z+4)/12);
         float folds=PerlinNoise(x*.12f+37,z*.12f+18)-.5f;
         h+=Ramp(16,29,r)*(valley+2.1f*folds+.77f*Sin(x*.34f+z*.24f));
-        return h+Ramp(12,16,r)*IslandRelief.Humus(x,z,Index)
+        return h+Ramp(12,16,r)*IslandRelief.Humus(x,z,Index)+FarTrails.Height(Index,x,z,48,Size)
             +Ramp(22,40,r)*(2.5f*Sin(.24f*z+.5f)+1.62f*Cos(x*.42f)+2.3f*Sin(Atan2(z,x)));
     }
     static Vector3 Ground(Vector3 v)=>new Vector3(v.x,Height(v.x,v.z),v.z);
@@ -137,7 +138,8 @@ public sealed partial class HiddenCove : IDisposable {
         paint.SetFloat("_T",t);
         Vector3 p=Shader.GetGlobalVector("_Traveller");
         float d=(p-Center).sqrMagnitude;
-        bool near=d<(close.gameObject.activeSelf?119*119:109*109);
+        float around=Size+(close.gameObject.activeSelf?54:44);
+        bool near=d<around*around;
         bool middle=d<(dense.enabled?224*224:210*210);
         if(dense.enabled!=middle){dense.enabled=middle;distant.enabled=!middle;}
         if(close.gameObject.activeSelf!=near)close.gameObject.SetActive(near);

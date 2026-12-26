@@ -28,7 +28,7 @@ internal static class ForestFloor {
             var q=direction*d;
             float x=q.x,z=q.z;
             land.relief.Source(ref x,ref z,ref d);
-            q.y=land.Terrain(x,z,d)+land.relief.Rise(x,z);
+            q.y=land.Terrain(x,z,d)+land.relief.Rise(x,z)+land.relief.Foothills(q.x,q.z);
             return q;
         }
         Grid(rim,extent,outlier?1.15f:.68f,Ground,out points,out faces);

@@ -22,9 +22,9 @@ public sealed partial class HiddenCove {
         }
     }
     static void Willows(ForestMesh m,ForestMesh fine,ForestMesh far){
-        for(int i=0;i<35;i++){
+        for(int i=0;i<68;i++){
             float a=i*2.39996f+.24f;
-            float r=i<11?m.Range(21,29):Coast(a)*m.Range(.67f,.93f);
+            float r=i<11?m.Range(21,29):i<35?Coast(a)/IslandRelief.Reach*m.Range(.67f,.93f):Coast(a)*m.Range(.54f,.93f);
             var foot=Ground(Rad(a)*r);
             if((foot.z<0&&Abs(foot.x)<12) || (foot.z>8&&Abs(foot.x)<14))continue;
             if(foot.x>8&&foot.z<0&&Abs(foot.z+.76f*foot.x)<5.5f)continue;

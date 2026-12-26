@@ -5,7 +5,7 @@ using UnityEngine;
 internal sealed class ShoreMap {
     internal const float PixelsPerMetre=.74f/IslandRelief.Scale;
     internal static Vector2 Pin(Vector3 q)=>new Vector2(249+q.x*PixelsPerMetre,277-q.z*PixelsPerMetre);
-    const int N=160;
+    const int N=256;
     readonly Texture2D[] tiles=new Texture2D[HiddenCove.Index+1];
     public void Draw(Place land,int id,Vector2 center,bool selected){
         bool secret=id==HiddenCove.Index;
@@ -21,11 +21,21 @@ internal sealed class ShoreMap {
                 float h=secret?HiddenCove.Height(x,z):land.Floor(land.P+new Vector3(x,0,z))-land.y;
                 float contour=Mathf.Floor(h/3.2f);
                 Color c=Color.Lerp(low,low*1.79f,Mathf.InverseLerp(-2,6,contour));
+                float trail=FarTrails.Distance(id,secret?HiddenCove.Size:land.s,x,z);
+                if(trail<4.6f)c=Color.Lerp(c,new Color(.78f,.74f,.45f),Mathf.Clamp01(1.26f-trail*.27f)*.78f);
                 if(inset<1.53f)c=new Color(.55f,.75f,.71f,.93f);
                 colors[j*N+i]=c;
             }
-            var tile=new Texture2D(N,N,TextureFormat.RGBA32,false){name="Island outline "+id,wrapMode=TextureWrapMode.Clamp};
-            tile.SetPixels32(colors);tile.Apply(false,true);tiles[id]=tile;
+            for(int arm=0;arm<FarTrails.Spokes;arm++){
+                var q=FarTrails.Instrument(id,secret?HiddenCove.Size:land.s,arm);
+                int x=Mathf.RoundToInt((q.x/span+1)*N*.5f),z=Mathf.RoundToInt((q.z/span+1)*N*.5f);
+                for(int v=-8;v<=8;v++)for(int u=-8;u<=8;u++){
+                    int d=Mathf.Abs(u)+Mathf.Abs(v);
+                    if(d<=8)colors[(z+v)*N+x+u]=d<6?new Color32(255,227,139,255):new Color32(37,66,62,255);
+                }
+            }
+            var tile=new Texture2D(N,N,TextureFormat.RGBA32,true){name="Island outline "+id,wrapMode=TextureWrapMode.Clamp};
+            tile.SetPixels32(colors);tile.Apply(true,true);tiles[id]=tile;
         }
         float r=span*PixelsPerMetre;
         var rect=new Rect(center.x-r,center.y-r,r*2,r*2);

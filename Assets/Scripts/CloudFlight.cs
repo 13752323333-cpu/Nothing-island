@@ -3,19 +3,27 @@ using UnityEngine;
 // The sky repeats continuously in both directions. The weather tile divides
 // the wrap distance, so crossing a seam does not change the light or wind.
 public sealed class CloudFlight {
-    public const float Ceiling=340, HalfSpan=1536, Tile=768, Radius=13;
+    public const float Ceiling=480, HalfSpan=3072, Tile=768, Radius=13;
     public static readonly Vector3 Arrival=new Vector3(0,211,-43);
+    public const int UpperStart=10;
     // Waypoints are free-standing harps, not checkpoints. Fly in either direction.
     public static readonly Vector3[] Harps={
         new Vector3(0,212,54),new Vector3(7,212,205),
         new Vector3(132,237,307),new Vector3(310,255,252),
         new Vector3(301,208,34),new Vector3(183,184,-154),
         new Vector3(8,207,-293),new Vector3(-215,239,-224),
-        new Vector3(-293,204,-22),new Vector3(-213,221,178)
+        new Vector3(-293,204,-22),new Vector3(-213,221,178),
+        // A second circuit climbs above the cloud sheet to seven gardens.
+        new Vector3(-49,309,142),new Vector3(134,346,248),
+        new Vector3(268,389,69),new Vector3(186,430,-159),
+        new Vector3(-33,456,-286),new Vector3(-241,408,-182),
+        new Vector3(-274,358,74)
     };
     public static Vector3 Normal(int i){
         if(i==0)return Vector3.forward;
-        return (Harps[(i+1)%Harps.Length]-Harps[(i+Harps.Length-1)%Harps.Length]).normalized;
+        int first=i<UpperStart?0:UpperStart;
+        int n=i<UpperStart?UpperStart:Harps.Length-first;
+        return (Harps[first+(i-first+1)%n]-Harps[first+(i-first+n-1)%n]).normalized;
     }
     public static Vector3 Nearest(Vector3 q,Vector3 p,float repeat=Tile){
         q.x+=repeat*Mathf.Round((p.x-q.x)/repeat);

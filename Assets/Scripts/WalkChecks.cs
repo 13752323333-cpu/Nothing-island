@@ -8,6 +8,7 @@ internal static class WalkChecks {
         if(!ok)throw new System.InvalidOperationException("Walk: "+message);
     }
     internal static void Check(Meadow world,SpiritMotor motor){
+        FarTrailChecks.Check(world.chart,motor);
         var route=new WalkRoute();
         var sites=new Vector3[9];
         for(int i=0;i<=HiddenCove.Index;i++){
@@ -33,6 +34,8 @@ internal static class WalkChecks {
                     }
                     Assert(false,"stuck on "+i+"/"+label+" at "+p+" heading for "+route.Aim);
                 }
+                FarTrailChecks.Circuit(world,i,firstGame,(at,label)=>Go(at,2.52f,label));
+                p=motor.Reset(home);grounded=true;up=0;
                 for(int k=0;k<2;k++){
                     int id=(k==0)==firstGame?site:heart;
                     Go(sites[id],2.4f,id.ToString());

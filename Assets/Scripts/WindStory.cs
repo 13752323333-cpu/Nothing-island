@@ -48,6 +48,8 @@ internal sealed class WindStory {
             string nearby=deep.Nearby(p);
             return nearby==null?null:nearby==DeepSea.Sites[i]?WindLines.Ruin[i]:WindLines.Cave[i];
         }
+        string instrument=meadow.beacons.Nearby(place,p);
+        if(instrument!=null)return instrument;
         if(place==HiddenCove.Index)return (p-HiddenCove.Center).sqrMagnitude<144?WindLines.Landmark[place]:null;
         if((p-meadow.stories.spots[place]).sqrMagnitude<81)return WindLines.Landmark[place];
         return (p-TrailShelters.Site(meadow.chart,place)).sqrMagnitude<42?WindLines.Shelter[place]:null;

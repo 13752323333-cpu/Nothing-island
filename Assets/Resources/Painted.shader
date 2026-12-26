@@ -3,7 +3,7 @@ Shader "Kongling/Painted" {
  SubShader { Tags { "RenderType"="Opaque" }
  CGINCLUDE
  #include "UnityCG.cginc"
- float _Kind, _Breeze, _GroveCalm;
+ float _Kind, _Breeze, _GroveCalm, _ForestUV;
  float _Finish;
  float4 _LandOrigin;
  #include "LeafPaint.cginc"
@@ -238,7 +238,7 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
     UNITY_BRANCH if(_Finish==1 && _LandOrigin.w>0){
         float2 local=i.world.xz-_LandOrigin.xz;
         float2 tile=float2(fmod(_LandOrigin.w-1,3),floor((_LandOrigin.w-1)/3));
-        float2 st=(tile+clamp(local/224+.5,.002,.998))/float2(3,2);
+        float2 st=(tile+clamp(local*_ForestUV+.5,.001,.999))/float2(3,2);
         float ao=tex2D(_ForestOcclusion,st).r;
         float3 litter=tex2D(_ForestLitter,i.world.xz*.201).rgb;
         float grit=tex2D(_ForestLitter,i.world.zx*.614).r;

@@ -17,7 +17,7 @@ using System.IO.Compression;
         if(relief!=null){
             if(!relief.Source(ref a,ref b,ref d))return -100;
         }else if(d>s)return -100;
-        float h=y+Terrain(a,b,d)+(relief?.Rise(a,b)??0);
+        float h=y+Terrain(a,b,d)+(relief?.Rise(a,b)??0)+(relief?.Foothills(p.x-x,p.z-z)??0);
         if(x==0 && z==0){
             float v=Mathf.Abs(a),w=Mathf.Abs(b+13);
             if(v<8.35f&&w<9.35f)h=Mathf.Max(-.697f,h);
@@ -191,6 +191,7 @@ public sealed class Meadow {
     public readonly IslandPools pools;
     internal readonly BranchFlight canopy=new BranchFlight();
     internal readonly IslandWoods trees;
+    internal readonly TrailBeacons beacons;
     internal readonly IslandStories stories;
     readonly List<Place> cloudOrigins=new List<Place>();
     // Blender packs little-endian XYZ and RGBA into one 16-byte record.
@@ -353,6 +354,7 @@ public sealed class Meadow {
         }
         life=new WoodLife(this);
         new SkyIslands();
+        beacons=new TrailBeacons(chart);
         Physics.SyncTransforms();
         stories=new IslandStories(this);
         gardens=new WaterGarden[chart.islands.Length];
@@ -428,6 +430,7 @@ public sealed class Meadow {
     public void Step(float t,Transform cam,Vector3 p,int mask,int onIsland) {
         int visible=IslandWeather.Nearby(chart,p,onIsland);
         detail.Tick(p,visible,cam.position);
+        beacons.Step(t,p,wake);
         Shader.SetGlobalFloat("_SkyClock",t);
         Shader.SetGlobalFloat("_Dusk",.5f-.5f*Mathf.Cos(t*.021f));
         float presence=IslandWeather.Set(chart,p,visible);

@@ -39,6 +39,8 @@ internal sealed class IslandPaths {
         };
         readonly List<Lane> clearings=new List<Lane>(20);
         readonly Vector3 origin;
+        readonly float extent;
+        readonly int region;
         readonly Vector3[] anchors=new Vector3[RainStory.Sites];
         public Vector3 this[int i]=>anchors[i];
         public readonly float Facing;
@@ -47,14 +49,14 @@ internal sealed class IslandPaths {
         public float DriftCost(int i)=>i==0?1.8f:i==ridge?.65f:.11f;
 
         public Trail(int id,Vector3 center,float radius,Vector3 home){
-            origin=center;
+            origin=center;extent=radius;region=id;
             Facing=Mathf.Atan2(arrival[id].x,arrival[id].z)*Mathf.Rad2Deg;
             if(id==TideMoment.Ship)ridge=6;
             clearings.Add(new Lane(home,home,6.5f));
             for(int i=0;i<anchors.Length;i++){
                 float angle=-Mathf.PI*.5f+(i-1)*Mathf.PI*.25f+.16f*id;
                 var q=i==0?home+arrival[id]:
-                    center+ForestMesh.Rad(angle)*(radius*(i%2==1?.69f:.442f));
+                    center+ForestMesh.Rad(angle)*(radius/IslandRelief.Reach*(i%2==1?.69f:.442f));
                 // Stay on the shoulder of the banyan ridge and below the
                 // cove's waterfall. Straight up either face requires lift.
                 if(i==ridge)q=center+new Vector3(-42.28f,0,18.84f);
@@ -65,12 +67,17 @@ internal sealed class IslandPaths {
                 clearings.Add(new Lane(q,q,6.35f));
             }
             clearings.Add(new Lane(anchors[anchors.Length-1],center,3.25f));
+            for(int i=0;i<FarTrails.Spokes;i++){
+                var cross=center+FarTrails.Point(id,radius,i);
+                clearings.Add(new Lane(cross,center+FarTrails.Instrument(id,radius,i),4.27f));
+            }
         }
 
         public bool Contains(Vector3 point,float margin=0){
             var p=new Vector2(point.x,point.z);
             foreach(var lane in clearings)if(lane.Contains(p,margin))return true;
-            return false;
+            var q=point-origin;
+            return FarTrails.Distance(region,extent,q.x,q.z)<3.82f+margin;
         }
         // The worn strip is much narrower than the camera clearance. Keep it
         // continuous through bends and carry the old winding path across it.
@@ -81,7 +88,8 @@ internal sealed class IslandPaths {
             var local=point-origin;
             float winding=Mathf.Abs(local.x-1.47f*Mathf.Sin(local.z*.32f));
             float noise=Mathf.PerlinNoise(.37f*point.x+21,.37f*point.z+17)-.5f;
-            float width=Mathf.Min(Mathf.Sqrt(d),winding+.19f)+.76f*noise;
+            float outer=FarTrails.Distance(region,extent,local.x,local.z);
+            float width=Mathf.Min(Mathf.Sqrt(d),Mathf.Min(winding+.19f,outer))+.76f*noise;
             return Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.68f,.24f,width));
         }
     }

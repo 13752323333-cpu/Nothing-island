@@ -294,7 +294,7 @@ public sealed class SkyIslands {
             float path=.56f+.84f*(1-Mathf.Exp(-5*t));
             float width=.33f+.06f*Mathf.Sin(seed+t*12)+.14f*fall;
             float warp=.033f*Mathf.Sin(x*15+seed)+.019f*Mathf.Sin(x*29+t*7)+.19f*Mathf.Sin(6*t+seed)*fall;
-            float depth=(p.y+58)*fall*fall;
+            float depth=Mathf.Min(p.y+58,122)*fall*fall;
             return p+new Vector3(r*(width*u+.068f*Mathf.Sin(t*8+seed)*fall),.092f-depth,
                 -r*(path+warp*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.06f,.3f,t))-.055f*u*u));
         }
@@ -344,7 +344,7 @@ public sealed class SkyIslands {
             float mass=Mathf.Clamp01(.54f*Noise(3)+.9f*Noise(8)+.33f*Noise(23)-.47f);
             float ridge=.77f*Mathf.Pow(mass,1.23f)+.19f*Noise(32)+.058f*Noise(79)+.021f*Noise(146);
             float height=layer==0?-6+211*ridge:55+286*ridge;
-            float radius=(layer==0?552:745)+90*Noise(5)-46*Noise(27);
+            float radius=(layer==0?552:745)*IslandRelief.Reach+90*Noise(5)-46*Noise(27);
             for(int j=0;j<=rows;j++){
                 float t=j/(float)rows;
                 float drift=(1-t)*(.027f*Noise(11)+.013f*Mathf.Sin(i*.21f));
@@ -378,9 +378,24 @@ public sealed class SkyIslands {
         }
         points.Clear();colors.Clear();uv.Clear();indices.Clear();
     }
-    internal static readonly Vector3[] Ledges={new Vector3(-54,37,100),new Vector3(59,30,117),new Vector3(-82,62,-35),
-            new Vector3(115,51,-3),new Vector3(-61,79,220),new Vector3(43,46,-139),new Vector3(225,65,32)};
-    internal static readonly float[] Radii={16,21,13,17,25,14,19};
+    internal const int HighGardens=7;
+    internal static readonly float[] Radii={16,21,13,17,25,14,19,22,18,25,20,23,21,26};
+    internal static readonly Vector3[] Ledges=Gardens();
+    static Vector3[] Gardens(){
+        // Raise the low keels clear of the new wooded ridges. Upper gardens
+        // sit beside each harp's flight line, leaving the hoop unobstructed.
+        var ledges=new Vector3[Radii.Length];
+        ledges[0]=new Vector3(-54,63,100);ledges[1]=new Vector3(59,77,117);
+        ledges[2]=new Vector3(-82,62,-35);ledges[3]=new Vector3(115,73,-3);
+        ledges[4]=new Vector3(-61,79,220);ledges[5]=new Vector3(43,72,-139);
+        ledges[6]=new Vector3(225,65,32);
+        for(int i=HighGardens;i<ledges.Length;i++){
+            int gate=CloudFlight.UpperStart+i-HighGardens;
+            var side=Vector3.Cross(Up,CloudFlight.Normal(gate)).normalized;
+            ledges[i]=CloudFlight.Harps[gate]+side*(Radii[i]+23)-Up*21;
+        }
+        return ledges;
+    }
     public SkyIslands(){
         var ledges=Ledges;
         var radii=Radii;
