@@ -49,7 +49,6 @@ internal sealed class IslandStories {
         chime=Sound(bell,true);
         Cherry(spots[3]);
         lamplight=Hollow(spots[4]);
-        Understory();
         world.trees.BakeContact(world.chart,spots);
         shelters=new TrailShelters(m);
     }
@@ -192,29 +191,6 @@ internal sealed class IslandStories {
             steam[i].gameObject.SetActive(false);
         }
         return lamp;
-    }
-    void Understory(){
-        // Fallen birch leaves and fern rosettes are batched per island.
-        for(int id=1;id<=4;id++){
-            var m=new ForestMesh(950+id);
-            var origin=world.chart.islands[id];
-            for(int k=0;k<(id==1?1250:id==2?270:id==4?195:0);k++){
-                float d=m.Range(1,origin.s*.83f);
-                var q=Ground(id,d*Mathf.Sin(2.4f*k),d*Mathf.Cos(2.4f*k));
-                if(world.pools.At(q)!=null||Mathf.Abs(q.y-origin.y)>3.7f)continue;
-                var dir=Rad(k*.94f);var w=Vector3.Cross(Vector3.up,dir);
-                if(id!=4){
-                    var leaf=q+Vector3.up*.032f;
-                    m.Quad(leaf-dir*.14f,leaf+w*.062f,leaf+dir*.13f,leaf-w*.064f,
-                        Color.Lerp(C(0x916138),C(0xeabe68),m.Range(0,1)),1);
-                }else for(int f=0;f<8;f++){
-                    dir=Rad(f*.7854f+k);w=Vector3.Cross(Vector3.up,dir);
-                    var mid=q+dir*.42f+Vector3.up*.69f;
-                    m.Quad(q,mid+w*.134f,q+dir*.96f+Vector3.up*.51f,mid-w*.134f,C(0x4b743a),1);
-                }
-            }
-            if(id!=3)m.Place("Understory "+id,mat,Vector3.zero,false);
-        }
     }
     static AudioSource Sound(Transform anchor,bool bronze){
         var source=anchor.gameObject.AddComponent<AudioSource>();

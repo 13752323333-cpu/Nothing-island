@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using static ForestMesh;
@@ -10,8 +11,9 @@ internal sealed class WildGarden {
     readonly Material material;
     readonly Tile[] tiles=new Tile[Span*Span];
     readonly ForestMesh brush=new ForestMesh(0);
-    readonly System.Collections.Generic.Dictionary<MeshCollider,bool> onField=
-        new System.Collections.Generic.Dictionary<MeshCollider,bool>();
+    readonly Dictionary<MeshCollider,bool> onField=new Dictionary<MeshCollider,bool>();
+    readonly Dictionary<Vector3Int,List<Vector3>> colonies=new Dictionary<Vector3Int,List<Vector3>>();
+    List<Vector3> planting;
     sealed class Tile {
         public Mesh mesh;
         public MeshRenderer view;
@@ -20,10 +22,26 @@ internal sealed class WildGarden {
     int island=-1,cx,cz;
     bool pending;
     int sowX,sowZ,slice;
+    // Keep the old radial distribution, but store only planting sites.
+    // Fronds and litter now share the near-field budget and player response.
+    void Scatter(int id,int count){
+        var random=new System.Random(950+id);
+        var land=world.chart.islands[id];
+        for(int k=0;k<count;k++){
+            float d=Mathf.Lerp(1,land.s*.83f,(float)random.NextDouble());
+            var q=land.P+new Vector3(Mathf.Sin(2.4f*k),0,Mathf.Cos(2.4f*k))*d;
+            q.y=land.Floor(q);
+            if(world.pools.At(q)!=null || Mathf.Abs(q.y-land.y)>3.7f)continue;
+            var key=new Vector3Int(Mathf.FloorToInt(q.x/Width),id,Mathf.FloorToInt(q.z/Width));
+            if(!colonies.TryGetValue(key,out var sites))colonies[key]=sites=new List<Vector3>();
+            sites.Add(q);
+        }
+    }
     public WildGarden(Meadow m){
         world=m;
         brush.ReserveVerge();
         material=new Material(Resources.Load<Shader>("Wilding"));
+        Scatter(1,1250);Scatter(2,270);Scatter(4,195);
         for(int k=0;k<tiles.Length;k++){
             var g=new GameObject("Woodland verge");
             var mesh=new Mesh{name="Ground flora"};
@@ -93,8 +111,9 @@ internal sealed class WildGarden {
             }
             if(!pending)return;
             var next=tiles[Wrap(sowX)*Span+Wrap(sowZ)];
+            if(slice==0)colonies.TryGetValue(new Vector3Int(sowX,id,sowZ),out planting);
             do {
-                if(brush.Sow(world,id,sowX*Width,sowZ*Width,next.mesh,onField,slice++)){
+                if(brush.Sow(world,id,sowX*Width,sowZ*Width,next.mesh,onField,planting,slice++)){
                     next.id=id;next.x=sowX;next.z=sowZ;
                     next.view.enabled=next.mesh.vertexCount!=0;
                     slice=0;break;
@@ -198,7 +217,29 @@ internal sealed partial class ForestMesh {
             }
         }
     }
-    public bool Sow(Meadow world,int id,int x,int z,Mesh mesh,System.Collections.Generic.Dictionary<MeshCollider,bool> onField,int slice){
+    void Understory(RaycastHit hit,int id,float wear){
+        var n=hit.normal;
+        var p=hit.point;
+        float phase=p.x*1.68f+p.z*2.4f;
+        if(id==4){
+            // Keep a low fringe on the shoulder of a path. The fronds have a
+            // common pinned base, arched stems and individual pairs of pinnae.
+            if(wear>.62f)return;
+            float scale=(.69f+.22f*Mathf.Sin(phase*3.1f))*(1-wear*.76f);
+            var c=Color.Lerp(C(0x527638),C(0x8cb743),.54f+.38f*Mathf.Sin(phase));
+            for(int j=0;j<7;j++){
+                float size=scale*(.88f+.22f*Mathf.Cos(phase+j*1.7f));
+                Frond(p-n*.018f,size,phase+j*2.4f,c*(.85f+.06f*j));
+            }
+        }else{
+            var d=Vector3.ProjectOnPlane(Rad(phase),n).normalized;
+            var c=Color.Lerp(C(0x916138),C(0xeabe68),.5f+.5f*Mathf.Cos(phase));
+            float size=.17f+.062f*Mathf.Sin(phase*2.3f);
+            Lance(p+n*.007f-d*(size*.45f),d*size+n*.009f,
+                  Vector3.Cross(n,d)*(size*.27f),c,.014f,0,-1);
+        }
+    }
+    public bool Sow(Meadow world,int id,int x,int z,Mesh mesh,Dictionary<MeshCollider,bool> onField,List<Vector3> sites,int slice){
         if(slice==0){
             p.Clear();normals.Clear();colors.Clear();grain.Clear();uv.Clear();ids.Clear();
             state=unchecked((uint)(91627+x*918731+z*39619+id*157));
@@ -279,6 +320,12 @@ internal sealed partial class ForestMesh {
         int row=slice-clumpSlices;
         if(row<0)return false;
         if(row==0)state=unchecked((uint)(75217+x*31249+z*176629+id*3011));
+        // Seven full fronds need up to 3,066 indices. Leave space for a whole
+        // rosette so a tile never cuts the last one in half.
+        if(sites!=null){
+            for(int i=row;i<sites.Count && ids.Count<46600;i+=rows)
+                if(Trace(sites[i],out var hit))Understory(hit,id,trail.Wear(hit.point));
+        }
         for(int k=row*rows;k<(row+1)*rows && ids.Count<49950;k++){
             // A modular permutation distributes a full tile's budget evenly.
             int j=(k*167)%484;
