@@ -8,19 +8,21 @@ Shader "Kongling/Undersea" {
     #include "UnityCG.cginc"
     #include "MarineWater.cginc"
     #include "SongWhale.cginc"
+    #include "Kiln.cginc"
     #include "Contact.cginc"
-    sampler2D _MarineDepth;
+    sampler2D _MarineDepth,_InkSheet;
     float4 _Mist,_Lamp,_Petal,_Echo,_SeaSun,_Atlas;
     float4 _Memory,_MemoryColor,_Fires[4],_RuinBeam,_CaveBeam;
     float4 _RainScar;
     float3 _Origin,_Diver,_Ruin,_Core;
-    float _T,_Lit;
-    struct io{float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float kind:TEXCOORD2;float4 c:COLOR;float warm:TEXCOORD3;float3 skin:TEXCOORD4;};
+    float _T,_Lit,_Calf;
+    float4 _Song;
+    struct io{float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float kind:TEXCOORD2;float4 c:COLOR;float warm:TEXCOORD3;float3 skin:TEXCOORD4;float2 ink:TEXCOORD5;};
     io vert(appdata_full v){
         io o;
         float k=v.texcoord.x;
-        float3 a=v.vertex.xyz;o.skin=a;
-        if(k>23.5 && k<25.5)a=SongWhaleStroke(a,_T);
+        float3 a=v.vertex.xyz;o.skin=a;o.ink=v.texcoord1.xy;
+        if(k>23.5 && k<25.5)a=SongWhaleStroke(a,_T*(1.+.33*_Calf)+1.61*_Calf);
         float swim=_T*2.61+unity_ObjectToWorld._m03*.71;
         if(abs(k-11)<.2)a.x+=.29*saturate(-a.y*.34)*sin(swim+a.y*1.56);
         if(abs(k-12)<.2)a.y+=.27*abs(a.x)*sin(swim-abs(a.x)*.92);
@@ -336,7 +338,15 @@ Shader "Kongling/Undersea" {
             float freckle=noise(uvHide)+.45*noise(uvHide*5.7);
             float shimmer=.5+.5*sin(_T*1.94-i.skin.z*3.15);
             c+=diffuse*(.36+.19*freckle)+float3(.006,.063,.124)*rim*(.44+freckle);
-            if(k>24.5)c+=float3(.22,.87,1.28)*(.5+.47*shimmer);
+            float travel=saturate((1.77-i.skin.z)/3.15);
+            float front=1.-smoothstep(.024,.39,abs(_Song.x-1.15*travel));
+            float ringing=lerp(.27,.66,_Song.y);
+            float reply=_Song.z;
+            float call=front*ringing+reply*(.68+.21*shimmer);
+            float3 tide=lerp(float3(.14,.74,.95),float3(1.,.557,.114),reply);
+            c+=tide*call*.21*pow(saturate(1.-abs(i.skin.y-.297)),8.);
+            c+=_Calf*(float3(.036,.18,.27)+.39*rim*float3(.42,.91,1.));
+            if(k>24.5)c+=tide*(.28+.34*shimmer+1.43*call+.42*_Song.w);
         }
         // Story glass, the shell lining and the revealed pearl keep their
         // own response, followed by the same optical path as the seabed.
@@ -352,7 +362,16 @@ Shader "Kongling/Undersea" {
             c=diffuse*(.11+.16*nl*shadow+1.09*_Memory.w)+rim*.26+caustic*shadow*.06;
             c+=direct*shadow*sheen*.59+nacre*(.074+.14*rim);
         }
-        if(_Memory.w>0)c+=_MemoryColor.rgb*exp(-distance(i.p,_Memory.xyz)*.55)*_Memory.w*.64;
+        UNITY_BRANCH if(k>25.5){
+            bool paperInk=abs(k-38.)<.2;
+            float3 art=Kiln(paperInk?32.:k,albedo,i.skin,n,v,L,float3(.65,.88,1.),_T,_Memory.w,d);
+            if(paperInk){
+                float bleed=tex2Dlod(_InkSheet,float4(i.ink,0,0)).a;
+                art=lerp(art,float3(.169,.083,.078),smoothstep(.05,.69,bleed));
+            }
+            c=art*art*(.78+.22*shadow)+caustic*shadow*albedo*.19;
+        }
+        if(_Memory.w>0)c+=_MemoryColor.rgb*exp(-distance(i.p,_Memory.xyz)*.55)*_Memory.w*(k>25.5?.23:.64);
         if(abs(k-4)<.2)c+=diffuse*.56*(.93+.07*sin(.81*_T+q.y));
         if(abs(k-17)<.2){
             float glass=pow(saturate(dot(v,n)),2);
@@ -407,7 +426,7 @@ Shader "Kongling/Undersea" {
             if(_RainScar.w<0){
                 float stain=.5+.5*sin(i.p.y*1.9+sin(i.p.z*1.77)+i.p.x*1.57-_T*.71);
                 float gray=dot(c,float3(.26,.62,.12));
-                c=lerp(c,gray*float3(.56,.36,.82),area*(.36+.29*stain));
+                c=lerp(c,gray*float3(.56,.36,.82),area*(.36+.29*stain)*(k>23.5?.39:1.));
             }else{
                 float front=radiusToStory-(2-_RainScar.w)*18;
                 c+=lumen*area*(.068+exp(-front*front*.28)*.82*saturate((_RainScar.w-1)*5));
@@ -421,6 +440,7 @@ Shader "Kongling/Undersea" {
                 *warmLight*(1-beacon);
         if(abs(k-17)<.2 || abs(k-16)<.2 || abs(k-18)<.2 || abs(k-4)<.2 || abs(k-20)<.2 || abs(k-23)<.2)
             result+=c*float3(.29,.055,.012)*fade;
+        if(k>25.5)result=lerp(result,c*float3(.92,.85,.83),(1-smoothstep(4,18,d))*.63);
         return float4(sqrt(max(0,result)),1);
     }
     ENDCG

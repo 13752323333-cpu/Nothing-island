@@ -238,10 +238,10 @@ internal sealed class WindMotes : System.IDisposable {
     void TraceScene(ShoreKin kin,ShoreVisit scene,Vector3 player,float t){
         Vector3 p=kin.Sites[scene.Site];
         if(scene.Chapter==3){
-            var flower=p+Y*(3.86f-scene.Progress*2.65f);
+            var flower=kin.Falling;
             for(int i=0;i<21;i++){
                 var v=Rad(i*2.4f+t)*(.22f+.13f*Sin(i*1.6f));
-                Dot(flower+v+Y*v.sqrMagnitude,.168f,C(0xff9aa7));
+                Dot(flower+v+Y*(v.sqrMagnitude+.23f*Sin(t*3+i)),.059f,C(0xffb297),.54f);
             }
             return;
         }
@@ -429,6 +429,7 @@ internal sealed class WindMotes : System.IDisposable {
         mesh.SetIndices(ids,0,count*6,MeshTopology.Triangles,0,false);
         mesh.bounds=above?new Bounds(Y*151,Vector3.one*1400):new Bounds(p,Vector3.one*190);
     }
+    internal void Show(bool value){if(root.activeSelf!=value)root.SetActive(value);}
     public void Dispose(){
         Shader.SetGlobalVector(Track,Vector4.zero);
         Object.Destroy(root);Object.Destroy(mesh);Object.Destroy(mat);

@@ -18,6 +18,7 @@ public sealed class TideMoment {
     public float Rise {get;private set;}
     public bool Released {get;private set;}
     public bool Reading {get;private set;}
+    internal bool Answered {get;private set;}
     public bool Echoing=>Id==Whale && Distance<13;
     public int Days {get;private set;}
     public bool Revealed {get;private set;}
@@ -70,6 +71,7 @@ public sealed class TideMoment {
             case Letter:Reading=!Reading;Revealed=true;break;
             case Door:door=!door;break;
             case Bubbles:Released=true;break;
+            case Ship:case Pearl:Answered=true;break;
         }
         return true;
     }
@@ -82,7 +84,7 @@ public sealed class TideMoment {
             if(!InReach)return null;
             switch(Id){
                 case Shell:return Opening>.9f?"它终于愿意靠近了。":"别惊动它，安静地陪它一会儿。";
-                case Letter:return Reading?"E  收好这封信":"E  打开漂流瓶";
+                case Letter:return Reading?"E  收好这封信":"E  借着瓶光读信";
                 case Ship:return "海水漫过了船舱，灯却还亮着。";
                 case Bubbles:return "E  松开旧钥匙";
                 case Pearl:return "第 "+(Days+1)+" 天    ·    明天，它会再亮一点。";

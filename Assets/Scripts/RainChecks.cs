@@ -376,6 +376,7 @@ internal static class RainChecks {
                 Require(legacy.CanDive(i)==complete,"legacy sea");
             }
         }
+        RelicChecks.Gestures();
         ShoreVisit.Check();BreezeChecks.Run();CheckFlight();CheckVoices();CheckKey();CheckShadows();CheckAfterRain();CheckWindows();
         Require(!new RainStory(false,-1).Clear && !new RainStory(false,128).Healed,"invalid snapshot");
         foreach(bool together in new[]{false,true}){
@@ -416,7 +417,9 @@ internal static class RainChecks {
             Require(act.Holding,"catch loop");
             act.Tick(.06f,start+Vector3.right*8,false,false);
             Require(act.Raising && !act.Holding,"release and retry");
-            for(int i=0;i<=21 && act.Raising;i++)act.Tick(.05f,start+Vector3.up*(.5f*i),false,false);
+            for(int i=0;i<=20;i++)act.Tick(.05f,start+Vector3.up*(.5f*i),false,false);
+            Require(act.Raising && act.Holding,"keep rider on ascending dais");
+            act.Tick(.05f,RainRitual.Knot(start),false,false);
             int knocks=act.Toll?1:0;
             for(int k=0;k<116;k++){
                 act.Tick(.02f,start,false,false);

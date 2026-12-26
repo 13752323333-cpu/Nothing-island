@@ -1,14 +1,103 @@
 Shader "Kongling/ShoreKin" {
     SubShader {
         Tags { "Queue"="Geometry+10" "RenderType"="Opaque" }
+        CGINCLUDE
+        #include "UnityCG.cginc"
+        float _WindTime,_Ease,_Sing,_Lift,_Study;
+        float4 _Floor;
+        // All moving parts use the same pose in the colour and shadow passes.
+        float3 Pose(float3 p,float k,float motion){
+            float sway=sin(_WindTime*(1.1+_Ease)+p.y*2+p.z);
+            if(k==2){
+                p.x+=.059*sway*p.y;
+                p.y-=.16*(1-_Ease)*saturate(p.y);
+            }
+            if(k==4){
+                p.xz*=1+_Ease*.34+.066*sway+.36*_Study;
+                p.y-=.76*_Study;
+                p.y+=_Ease*_Ease*.74+.062*sin(4.7*p.x+_WindTime*1.27+p.z);
+            }
+            if(k>4.5 && k<7.5){
+                float a=_WindTime;
+                float ear=smoothstep(1.29,1.98,p.y);
+                float twitch=pow(saturate(sin(a*1.36+p.x*2.7)),15);
+                float side=p.x<0?-1:1;
+                p.x+=side*ear*(.018*sway+.111*twitch);
+                p.z+=ear*(.041*sway+.117*twitch);
+                if(k>5.5){
+                    float blink=1-smoothstep(.024,.135,abs(frac(a*.248)-.47)*4.03);
+                    p.y=lerp(p.y,1.066,blink*.91);
+                }
+                p.y+=.016*sin(a*3.82)*smoothstep(.11,.85,p.y);
+                p.z+=.025*sin(a*2.63)*smoothstep(.52,.97,p.y);
+            }
+            if(motion>.5 && motion<2.5){
+                bool bell=motion>1.5;
+                float y=bell?2.035:2.153;
+                float pendulum=sin(_WindTime*(bell?2.715:1.643)+.37);
+                float angle=pendulum*((bell?.053:.029)+.067*_Ease);
+                float2 along=p.xy-float2(0,y);
+                float si=sin(angle),co=cos(angle);
+                p.xy=float2(co*along.x-si*along.y,si*along.x+co*along.y+y);
+                if(bell)p.x+=.041*sin(_WindTime*3.79+p.z)*smoothstep(.0,1.,1.4-p.y);
+            }
+            if(k>25.5 && p.y<.348){
+                float floor=lerp(lerp(_Floor.x,_Floor.y,step(0,p.x)),
+                                 lerp(_Floor.z,_Floor.w,step(0,p.x)),step(0,p.z));
+                p.y+=floor*(1.-smoothstep(.017,.348,p.y));
+            }
+            if(abs(motion-3.)<.2){
+                float bend=.047*sin(_WindTime*1.54+p.y-.6)*p.y;
+                p.x+=bend*saturate(p.y);
+                p.z-=.114*(1.-_Ease)*smoothstep(.04,1.82,p.y);
+                p.y-=.084*(1.-_Ease)*smoothstep(.04,1.56,p.y);
+            }
+            if(motion>3.5){
+                // Feather roots remain on the shoulder as the tips lift.
+                float t=_WindTime;
+                float chirp=saturate(_Sing);
+                if(abs(motion-5.)<.2){
+                    float s=p.x<0?-1.:1.;
+                    float flap=.5+.5*sin(16.7*t+.48*p.z);
+                    float reach=1.-smoothstep(-.79,.18,p.z);
+                    float spread=(.089+.44*_Lift+.29*chirp)*(.21+.79*flap);
+                    p.x+=s*reach*spread;
+                    p.y+=reach*((flap-.42)*(.22+1.21*_Lift)+chirp*.23);
+                }
+                if(abs(motion-6.)<.2){
+                    float end=smoothstep(.39,1.68,-p.z);
+                    p.x+=.137*end*sin(4.13*t+p.z);
+                    p.y+=end*(.106*sin(5.38*t+p.z)+.163*chirp);
+                }
+                if(abs(motion-7.)<.2){
+                    float blink=1.-smoothstep(.02,.126,abs(frac(t*.293)-.43)*3.4);
+                    p.y=lerp(p.y,1.057,.94*blink);
+                }
+                if(motion>7.5){
+                    float amount=motion>8.5?-.082:.031;
+                    p.y+=amount*chirp*smoothstep(.584,.822,p.z);
+                }
+                float head=smoothstep(.68,.922,p.y);
+                p.y+=head*(.028*sin(t*3.28)+chirp*.064);
+                p.z+=head*(.022*sin(t*3.17)+chirp*.019);
+                p.x+=head*.049*sin(t*1.66);
+            }
+            return p;
+        }
+        ENDCG
         Pass {
+            Tags { "LightMode"="ForwardBase" }
             Cull Off
             CGPROGRAM
-            #pragma target 3.0
+            #pragma target 3.5
             #pragma vertex vert
             #pragma fragment frag
-            #include "UnityCG.cginc"
-            float _WindTime,_Ease;
+            #pragma multi_compile_fwdbase
+            #include "AutoLight.cginc"
+            #include "Kiln.cginc"
+            float3 _IslandSun,_IslandLight;
+            float _Words;
+            sampler2D _InkSheet;
             float3 _Tint;
             struct v2f {
                 float4 pos:SV_POSITION;
@@ -16,39 +105,22 @@ Shader "Kongling/ShoreKin" {
                 float3 n:TEXCOORD1;
                 float3 p:TEXCOORD2;
                 float k:TEXCOORD3;
+                float2 ink:TEXCOORD4;
+                SHADOW_COORDS(5)
                 float3 c:COLOR;
             };
             v2f vert(appdata_full v){
                 v2f o;
                 float k=v.texcoord.x;
-                float3 p=v.vertex.xyz;
-                float sway=sin(_WindTime*(1.1+_Ease)+p.y*2+p.z);
-                if(k==2){
-                    p.x+=.059*sway*p.y;
-                    p.y-=.16*(1-_Ease)*saturate(p.y);
-                }
-                if(k==4){
-                    p.xz*=1+_Ease*.45+.048*sway;
-                    p.y+=_Ease*_Ease*.74;
-                }
-                if(k>4.5){
-                    float a=_WindTime;
-                    float ear=smoothstep(1.29,1.98,p.y);
-                    float twitch=pow(saturate(sin(a*1.36+p.x*2.7)),15);
-                    float side=p.x<0?-1:1;
-                    p.x+=side*ear*(.018*sway+.111*twitch);
-                    p.z+=ear*(.041*sway+.117*twitch);
-                    if(k>5.5){
-                        float blink=1-smoothstep(.024,.135,abs(frac(a*.248)-.47)*4.03);
-                        p.y=lerp(p.y,1.066,blink*.91);
-                    }
-                    p.y+=.016*sin(a*3.82)*smoothstep(.11,.85,p.y);
-                    p.z+=.025*sin(a*2.63)*smoothstep(.52,.97,p.y);
-                }
+                float3 p=Pose(v.vertex.xyz,k,v.texcoord.y);
+                o.local=k<25.5?p:v.vertex.xyz;
+                o.ink=v.texcoord1.xy;
                 o.pos=UnityObjectToClipPos(p);
                 o.p=mul(unity_ObjectToWorld,float4(p,1)).xyz;
                 o.n=UnityObjectToWorldNormal(v.normal);
-                o.local=p;o.k=k;o.c=v.color.rgb;
+                o.k=k;o.c=v.color.rgb;
+                v.vertex.xyz=p;
+                TRANSFER_SHADOW(o);
                 return o;
             }
             float4 frag(v2f i):SV_Target{
@@ -68,13 +140,59 @@ Shader "Kongling/ShoreKin" {
                     c+=i.c*(.147+.12*light+.036*tufts)*(1-lift);
                     c+=float3(.23,.171,.093)*rim;
                     c*=.71+.29*smoothstep(.0,.405,i.local.y);
+                }else if(i.k>25.5){
+                    float3 sun=normalize(_IslandSun+.0001);
+                    bool mark=abs(i.k-38.)<.2;
+                    c=Kiln(mark?31.:i.k,i.c,i.local,n,normalize(eye),sun,_IslandLight,_WindTime,_Ease,length(eye));
+                    if(mark){
+                        float ink=tex2Dlod(_InkSheet,float4(i.ink,0,0)).a;
+                        c=lerp(c,float3(1.,.792,.437)+.24*_Ease,smoothstep(.034,.61,ink)*_Words);
+                    }
+                    float shadow=(1.-lift)*.46;
+                    c=lerp(c,c*float3(.55,.6,.91)+float3(.043,.017,.079),shadow);
+                    c+=_Tint*rim*.13;
                 }else if(i.k>6.5)c=float3(1.,.983,.886);
                 else if(i.k>3.5 && i.k<4.5){
-                    clip(i.local.y+wave*.086+.16-_Ease*3.7);
-                    c=float3(.052,.031,.09)+float3(.24,.09,.35)*(rim+.16*wave)+_Ease*.49*_Tint;
+                    float turn=i.c.x;
+                    float hem=abs(i.c.y-.5)*2.;
+                    float feather=sin(71.*hem+turn*38.+.74*_WindTime);
+                    float thread=sin(31.*turn+hem*4.+1.23*_WindTime);
+                    float unbind=i.local.y+wave*.103+.21-_Ease*3.25;
+                    clip(min(unbind,1.128-hem+.089*feather+.086*thread));
+                    c=lerp(float3(.037,.013,.071),float3(.163,.041,.214),.53+.32*wave+.11*feather);
+                    c+=float3(.17,.13,.362)*(.61*rim+.19*thread+.086*feather);
+                    c+=float3(.68,.267,.348)*smoothstep(.64,.88,hem)*(.38+.36*thread);
+                    if(i.c.z<.52)c+=float3(.212,.097,.307)*(1.+thread*.16);
+                    c+=_Ease*.49*_Tint+float3(.96,.476,.287)*(1.-smoothstep(.0,.107,unbind));
                 }
+                float ao=smoothstep(-.025,.25,i.local.y);
+                float glow=abs(i.k-34.)<1.4||abs(i.k-3.)<.2?1.:0.;
+                c*=lerp((.81+.19*ao)*(.77+.23*SHADOW_ATTENUATION(i)),1.,glow);
                 float haze=smoothstep(17,69,length(eye));
                 return float4(lerp(c,float3(.13,.24,.29),haze*.81),1);
+            }
+            ENDCG
+        }
+        Pass {
+            Tags { "LightMode"="ShadowCaster" }
+            Cull Off
+            ZWrite On
+            CGPROGRAM
+            #pragma target 3.5
+            #pragma vertex cast
+            #pragma fragment depth
+            #pragma multi_compile_shadowcaster
+            struct Shade { V2F_SHADOW_CASTER; float tendril:TEXCOORD2; };
+            Shade cast(appdata_full v){
+                Shade o;
+                v.vertex.xyz=Pose(v.vertex.xyz,v.texcoord.x,v.texcoord.y);
+                o.tendril=v.texcoord.x==4?v.vertex.y+.16-_Ease*3.7:1;
+                TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
+                return o;
+            }
+            float4 depth(Shade i):SV_Target{
+                clip(i.tendril);
+                SHADOW_CASTER_FRAGMENT(i)
             }
             ENDCG
         }

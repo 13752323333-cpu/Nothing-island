@@ -194,7 +194,7 @@ internal sealed class RainStory {
             case TideMoment.Ship:return Lit?"灯已经亮了。背朝它游出十米":"E  为没回来的船摇一次铃";
             case TideMoment.Bubbles:return m.Released?"看着钥匙升起，留在这片海里就好":"E  松手，让旧钥匙浮向光";
             case TideMoment.Pearl:return !Promise?"E  和珍珠约好再见":!Away?"先游出十米，给明天留一点地方":"回到珍珠身边，赴一次约";
-            case TideMoment.Whale:return echo?"E  趁回声还在，接上这一拍":"靠近鲸，等它的歌声传回来";
+            case TideMoment.Whale:return echo?"E  七颗星转金了，接上这一拍":"等鲸背的星从蓝转金，接住回声";
             default:return !m.DoorOpen?(closing?"让门轻轻合上":"E  轻轻推开半掩的门"):
                 !sawInside?"等门打开，留在门外":"E  替它把门掩好";
         }

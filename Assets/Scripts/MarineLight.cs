@@ -31,7 +31,7 @@ public sealed partial class DeepSea {
         new Vector4(-.39f,2.44f,1.53f,.43f), new Vector4(.64f,1.68f,.66f,.68f),
         new Vector4(-.19f,0,.77f,.62f)
     };
-    void BakeLight(ForestMesh bed,ForestMesh ruin){
+    void BakeLight(ForestMesh bed,ForestMesh ruin,ForestMesh fittings){
         var air=IslandWeather.SunDirection(isle);
         var sun=air/1.333f;
         sun.y=Mathf.Sqrt(1-sun.x*sun.x-sun.z*sun.z);
@@ -40,6 +40,9 @@ public sealed partial class DeepSea {
         var slope=new Vector2(sun.x,sun.z)/sun.y;
         bed.ProjectSea(heights,MapSize,Span,slope);
         ruin.ProjectSea(heights,MapSize,Span,slope);
+        // Static eaves, petals, ribs and the folded parasol cast shadows
+        // without requiring any of those fine details to be colliders.
+        fittings?.ProjectSea(heights,MapSize,Span,slope,anchor,true);
         // The cave pearl must have a roof. The open-water arrival must
         // see the sky. Check the same data that is handed to the GPU.
         float Overhead(Vector3 p){
@@ -67,18 +70,20 @@ public sealed partial class DeepSea {
 }
 
 internal sealed partial class ForestMesh {
-    public void ProjectSea(Vector2[] pixels,int width,float span,Vector2 shear){
+    public void ProjectSea(Vector2[] pixels,int width,float span,Vector2 shear,Vector3 offset=default,bool visible=false){
+        var triangles=visible?ids:hard;
         float scale=width/span;
         var coords=new Vector3[p.Count];
         for(int layer=0;layer<2;layer++){
             for(int j=0;j<p.Count;j++){
-                Vector3 v=p[j];
+                Vector3 v=p[j]+offset;
                 float d=layer==0?v.y+40:0;
                 coords[j]=new Vector3((v.x-d*shear.x)*scale+width*.5f-.5f,
                     (v.z-d*shear.y)*scale+width*.5f-.5f,v.y);
             }
-            for(int j=0;j<hard.Count;j+=3){
-                Vector3 a=coords[hard[j]],b=coords[hard[j+1]],c=coords[hard[j+2]];
+            for(int j=0;j<triangles.Count;j+=3){
+                if(visible && uv[triangles[j]].x==3)continue;
+                Vector3 a=coords[triangles[j]],b=coords[triangles[j+1]],c=coords[triangles[j+2]];
                 int x0=Mathf.Max(0,Mathf.CeilToInt(Mathf.Min(a.x,Mathf.Min(b.x,c.x))));
                 int x1=Mathf.Min(width-1,Mathf.FloorToInt(Mathf.Max(a.x,Mathf.Max(b.x,c.x))));
                 int y0=Mathf.Max(0,Mathf.CeilToInt(Mathf.Min(a.y,Mathf.Min(b.y,c.y))));

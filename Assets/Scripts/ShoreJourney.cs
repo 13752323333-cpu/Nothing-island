@@ -220,7 +220,7 @@ public sealed partial class IslandGame {
                 arrival=island;firstWords=island==0?6.3f:2.3f;
                 reminder=26;
             }
-            if(dt>0 && transfer<0 && shore==island && !ritual.Talking && !visitShore.Active){
+            if(dt>0 && transfer<0 && shore==island && !study.Showing && !ritual.Talking && !visitShore.Active){
                 reminder-=dt;
                 if(firstWords>0 && (firstWords-=dt)<=0)
                     narrator.Listen(rain.CanDive(island)?ShoreVoice.Below[island]:ShoreVoice.Welcome(island,rain.FirstLight,rain.KeyReply));
@@ -231,8 +231,9 @@ public sealed partial class IslandGame {
                 }
             }
         }
-        if(trial==null)ListenForFeng(dt);
-        kin.Animate(windClock,dt,rain,visitShore,p);
+        if(trial==null && !study.Showing)ListenForFeng(dt);
+        kin.Inspect(study.Showing && study.Close);
+        kin.Animate(windClock,dt,rain,visitShore,p,self);
         float fog=0;
         if(island>=0){
             if(!rain.Free(island))fog=1-.235f*rain.MainSteps(island)-.012f*(rain.Helped(island)-rain.MainSteps(island));
@@ -249,6 +250,8 @@ public sealed partial class IslandGame {
         if(deep.Active && path && !deep.Story.InReach &&
             (p-deep.Encounter).sqrMagnitude>11*11)dest+=Vector3.back*7+Vector3.up*4;
         shadows?.Show(duel,p);
+        motes.Show(!study.Showing);
+        if(study.Showing)return;
         motes.Draw(meadow,kin,rain,p,view.transform,windClock,dt,fog,path,dest,
             !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise,visitShore,duel,ritual,rest,answerAge,self,footpath);
     }

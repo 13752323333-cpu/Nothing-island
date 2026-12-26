@@ -71,12 +71,21 @@ public sealed partial class DeepSea : IDisposable {
             var ruin=new ForestMesh(913+isle);
             Sanctuary(ruin,rock);
             Harbors(ruin,rock);
+            if(isle==TideMoment.Shell || isle==TideMoment.Pearl)rock.FootShade(Bottom(0,-26),3.57f);
+            if(isle==TideMoment.Ship)rock.FootShade(Bottom(-1,-26),6.81f);
+            if(isle==TideMoment.Door){
+                rock.FootShade(Bottom(-1.91f,-26),1.73f);
+                rock.FootShade(Bottom(1.91f,-26),1.73f);
+                rock.FootShade(Bottom(.19f,-21.75f),2.3f);
+            }
             rock.LightPools(guideLights);
             ruin.LightPools(guideLights);
             Add(rock,"海床与洞窟",true);
             Add(ruin,Sites[isle],true);
-            BakeLight(rock,ruin);
-            Grow();Populate();BuildStory();SpawnNeighbors();
+            Grow();Populate();
+            var fittings=BuildStory();
+            BakeLight(rock,ruin,fittings);
+            SpawnNeighbors();
             mat.SetVector("_Ruin",Ruin);mat.SetVector("_Core",Pearl);
         }
         isle=index;
@@ -139,6 +148,8 @@ public sealed partial class DeepSea : IDisposable {
             foreach(var mesh in used)Free(mesh);
             Free(root.gameObject);
         }
+        Free(glass);glass=null;
+        Free(letterInk);letterInk=null;
         Free(whaleCall);whaleCall=null;voice=answer=null;
         Free(lightMap);Free(mat);built=-1;
     }

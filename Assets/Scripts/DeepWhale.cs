@@ -4,10 +4,51 @@ using UnityEngine;
 // gain, so moving out of the whale's company silences only the reflection.
 public sealed partial class DeepSea {
     bool answered;
+    float joining=-1;
+    Transform companion;
+    internal bool Duet=>Active && Isle==TideMoment.Whale && joining>=0;
+    internal void WelcomeAnswer(){
+        if(!Active || Isle!=TideMoment.Whale || Duet)return;
+        joining=0;
+        companion.gameObject.SetActive(true);
+    }
+    void FollowSong(float t,float dt){
+        // One luminous line runs from the eye to the tail in the one-beat
+        // delay. All seven lights change colour together on the answer.
+        mat.SetVector("_Song",new Vector4(voicePhase,Story.Echoing?1:0,EchoWindow?1:0,Duet?1:0));
+        if(!Duet)return;
+        var adult=animals[0];
+        joining=Mathf.Min(8,joining+dt);
+        float f=Mathf.SmoothStep(0,1,Mathf.Clamp01(joining/5.2f));
+        float wave=t*.72f;
+        Vector3 beside=-adult.right*(5.19f+.88f*Sin(wave*.47f))-adult.forward*(1.11f+1.78f*Sin(wave));
+        beside+=Y*(2.077f+1.037f*Sin(wave*1.78f));
+        var approach=-adult.forward*14+Y*7.36f-adult.right*4.4f;
+        var pos=adult.localPosition+beside+approach*(1-f);
+        // Use the same current as its parent. Ease through the tight turns.
+        var heading=Quaternion.LookRotation(adult.forward+adult.right*(.42f*(1-f))+
+            Y*(.183f*Mathf.Cos(wave*1.78f)-.27f*(1-f)));
+        if(joining<=dt){
+            companion.localPosition=pos;
+            companion.localRotation=heading;
+        }else{
+            float factor=1-Mathf.Exp(-2.98f*dt);
+            companion.localPosition=Vector3.Lerp(companion.localPosition,pos,factor);
+            companion.localRotation=Quaternion.Slerp(companion.localRotation,heading,factor);
+        }
+        companion.localScale=Vector3.one*Mathf.SmoothStep(.008f,.914f,joining/1.31f);
+    }
     // Visual and silent play use the same response window as the second voice.
     internal bool EchoWindow=>Active && Isle==TideMoment.Whale && Story.Echoing &&
         voicePhase>=1.15f && voicePhase<4;
     void MakeVoice(){
+        // Clone the mesh before attaching the adult's audio emitter.
+        companion=Object.Instantiate(animals[0],root);
+        companion.name="晚到一拍";
+        var milk=new MaterialPropertyBlock();
+        milk.SetFloat("_Calf",1);
+        companion.GetComponent<Renderer>().SetPropertyBlock(milk);
+        companion.gameObject.SetActive(false);
         if(!Application.isPlaying)return;
         const int rate=22050;
         var data=new float[rate*3];

@@ -254,7 +254,7 @@ internal sealed class RainRitual {
             float fraction=Holding?Mathf.InverseLerp(0,10.5f,delta.y):0;
             GripOffset=Vector3.MoveTowards(GripOffset,Holding?offset:Vector3.zero,dt*22);
             Pull=Mathf.MoveTowards(Pull,fraction,dt*2);
-            if(Holding && delta.y>=9.95f && Pull>=.94f){
+            if(Holding && delta.y>=10.489f && Pull>=.998f){
                 Pull=1;Begin(Act.Listen);Toll=true;
             }
             return;

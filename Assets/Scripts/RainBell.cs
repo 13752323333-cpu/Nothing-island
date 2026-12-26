@@ -87,7 +87,7 @@ internal sealed partial class RainBell : System.IDisposable {
     static void Show(Transform t,bool value){if(t.gameObject.activeSelf!=value)t.gameObject.SetActive(value);}
     public void Pulse()=>throb=1;
     public void Release()=>glow=1;
-    public void Step(Vector3 p,DeepSea sea,int island,Vector3 pool,RainStory story,RainRitual act,float dt,Vector3 door=default){
+    public void Step(Vector3 p,DeepSea sea,int island,Vector3 pool,RainStory story,RainRitual act,float dt,Vector3 door=default,bool study=false){
         time+=dt;glow=Max(0,glow-dt*.24f);throb=Max(0,throb-dt*.58f);
         bool high=p.y>105;
         Show(tower,high);
@@ -140,7 +140,7 @@ internal sealed partial class RainBell : System.IDisposable {
         else if(act.WindowAtHome)window.Home(story.Windows.Last,door,act.PageAge,dt);
         else if(pane)window.Show(island,pool,p,act,dt);
         else window?.Hide();
-        Show(veil,wet && !act.AtWindow);
+        Show(veil,wet && !act.AtWindow && !study);
         if(!wet)return;
         int id=dive?sea.Isle:island;
         bool clear=story.Free(id);
@@ -150,7 +150,7 @@ internal sealed partial class RainBell : System.IDisposable {
         water.SetFloat("_Near",dive?SmoothStep(0,1,InverseLerp(14,5,(p-center).magnitude)):0);
         water.SetFloat("_RainTime",time);water.SetFloat("_Down",clear?1:0);
         water.SetColor("_Dew",C(Pigment(id)));water.SetFloat("_Strike",glow);
-        if(dive)sea.WaterMaterial.SetVector("_RainScar",new Vector4(center.x,center.y,center.z,clear?1+glow:-1));
+        if(dive)sea.WaterMaterial.SetVector("_RainScar",new Vector4(center.x,center.y,center.z,study?0:clear?1+glow:-1));
     }
     public void Dispose(){
         void Free(Object o){

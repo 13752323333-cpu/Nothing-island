@@ -1,0 +1,140 @@
+#if UNITY_EDITOR
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+// Recreate the player's two framing choices and check the live materials.
+// The scene is temporary. No player preferences or packaged stills are used.
+internal static class RelicChecks {
+    static void Check(bool ok,string what){
+        if(!ok)throw new InvalidOperationException("Story relics / "+what);
+    }
+    internal static void Gestures(){
+        var lens=new RelicLens();
+        lens.Turn(8,true,165,0,.12f,.5f);
+        Check(lens.Showing && lens.Close && lens.Reverse,"inspect back");
+        lens.Leave();
+        lens.Turn(15,false,0,0,0,.02f);
+        Check(lens.Showing && !lens.Close && !lens.Reverse,"release resets both angles");
+        lens.Leave();
+        Check(!lens.Showing,"exit");
+        foreach(int id in new[]{TideMoment.Ship,TideMoment.Pearl}){
+            var item=new TideMoment(id);
+            item.Advance(.1f,10,0,false);
+            Check(!item.Touch() && !item.Answered,"distant prop "+id);
+            item.Advance(.1f,2,0,false);
+            Check(item.Touch() && item.Answered,"wake prop "+id);
+        }
+        var flower=new ShoreVisit();
+        Check(!flower.Step(7,true,true,true,.08f,3),"wait for petal");
+        bool held=false;
+        for(int i=0;i<65 && !held;i++)held=flower.Step(7,false,true,true,.05f,3);
+        Check(held && flower.PetalAge>2,"hold to catch");
+        flower.Reset();
+        Check(flower.PetalAge==0,"release petal");
+    }
+
+    [MenuItem("Kongling/Check and Photograph Story Relics")]
+    internal static void Capture(){
+        Check(!EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling,"run in edit mode");
+        Gestures();
+        var prior=SceneManager.GetActiveScene();
+        // Command-line startup can leave Unity on an untitled scene, where
+        // opening an additive preview is forbidden. Preserve interactive work.
+        if(Application.isBatchMode && string.IsNullOrEmpty(prior.path))
+            prior=EditorSceneManager.OpenScene("Assets/Scenes/Meadow.unity");
+        Check(!string.IsNullOrEmpty(prior.path),"save the open scene before photographing");
+        var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive);
+        bool original=ShaderUtil.allowAsyncCompilation;
+        var active=RenderTexture.active;
+        const int w=1440,h=810;
+        var target=RenderTexture.GetTemporary(w,h,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Linear,4);
+        var image=new Texture2D(w,h,TextureFormat.RGB24,false,true);
+        try{
+            ShaderUtil.allowAsyncCompilation=false;
+            SceneManager.SetActiveScene(scene);
+            var world=new Meadow();
+            using var cove=new HiddenCove(world.pools,world.canopy);
+            using var tide=new DeepSea(false);
+            using var reefs=new TideGardens(world);
+            using var kin=new ShoreKin();
+            var eye=new GameObject("细看").AddComponent<Camera>();
+            eye.enabled=false;eye.targetTexture=target;
+            eye.farClipPlane=325;eye.nearClipPlane=.066f;
+            eye.clearFlags=CameraClearFlags.Skybox;
+            string path=Path.GetFullPath("Build/Photos/StoryRelics");
+            Directory.CreateDirectory(path);
+            int count=0;
+            void Look(string tag,Vector3 player,int resident,float time,RelicView wide,RelicView close,bool back=false){
+                var lens=new RelicLens();
+                for(int frame=0;frame<(back?3:2);frame++){
+                    lens.Turn(1,frame==1,frame==2?180:0,0,0,1);
+                    kin.Inspect(frame==1);
+                    Vector3 at=default,focus=default;
+                    lens.Place(wide,close,w/(float)h,1,ref at,ref focus,out float fov);
+                    Check(float.IsFinite(fov) && float.IsFinite((at-focus).sqrMagnitude) &&
+                        (at-focus).sqrMagnitude>.19f && fov<88,"blocked view "+tag+"."+frame);
+                    eye.fieldOfView=fov;
+                    eye.transform.SetPositionAndRotation(at,Quaternion.LookRotation(focus-at));
+                    world.Step(time,eye.transform,player,0,resident);
+                    reefs.Step(time,player,eye.transform,resident);
+                    eye.Render();RenderTexture.active=target;
+                    image.ReadPixels(new Rect(0,0,w,h),0,0);
+                    image.Apply(false);
+                    File.WriteAllBytes(Path.Combine(path,tag+"_"+frame+".png"),image.EncodeToPNG());
+                    count++;
+                }
+            }
+            for(int island=0;island<7;island++){
+                float time=12.6f;
+                var story=new RainStory(false,(1<<island)-1);
+                int id=ShoreVisit.Heart(island);
+                kin.Bind(world,island,story);
+                var player=kin.Sites[id]+kin.Front(id)*2;
+                var visit=new ShoreVisit();
+                for(int k=0;k<30;k++)kin.Animate(time,.033f,story,visit,player);
+                Look("shore"+island,player,island==HiddenCove.Index?-1:island,time,kin.Study(id,false),kin.Study(id,true));
+                kin.Bind(world,-1,story);
+                tide.Open(island);
+                tide.Step(time,DeepSea.Arrival(island));
+                void FloatNear(int frames){
+                    for(int k=0;k<frames;k++){
+                        time+=.045f;
+                        player=tide.Encounter-Vector3.up*.71f-Vector3.forward*(island==5?7:3.4f);
+                        tide.Step(time,player);
+                    }
+                }
+                FloatNear(2);
+                Look("sea"+island,player,-1,time,tide.Study(false),tide.Study(true));
+                if(island==TideMoment.Whale){
+                    Check(!tide.EchoWindow && !tide.Duet,"no early echo");
+                    FloatNear(32);
+                    Check(tide.EchoWindow,"missing reply beat");
+                }
+                if(island!=TideMoment.Shell)Check(tide.TouchStory(player),"cannot touch "+island);
+                FloatNear(island==0?154:island==5?133:47);
+                if(island==TideMoment.Whale)Check(tide.Duet,"second whale");
+                if(island==TideMoment.Shell)Check(tide.Story.Opening>.97f,"hinge");
+                if(island==TideMoment.Door)Check(tide.Story.Opening>.97f,"open door");
+                Look("reply"+island,player,-1,time,tide.Study(false),tide.Study(true),island==1);
+                tide.Close();
+            }
+            foreach(string key in new[]{"TideGlass","Undersea","ShoreKin"}){
+                var shader=Resources.Load<Shader>(key);
+                Check(shader && shader.isSupported && !ShaderUtil.ShaderHasError(shader),"shader "+key);
+            }
+            Debug.Log("Story relics passed / "+count+" frames / "+path);
+        }finally{
+            ShaderUtil.allowAsyncCompilation=original;
+            RenderTexture.active=active;
+            RenderTexture.ReleaseTemporary(target);
+            UnityEngine.Object.DestroyImmediate(image);
+            SceneManager.SetActiveScene(prior);
+            EditorSceneManager.CloseScene(scene,true);
+        }
+    }
+}
+#endif

@@ -6,10 +6,14 @@ using static ForestMesh;
 public sealed partial class DeepSea {
     static readonly Color oak=C(0x864d36),teak=C(0xc88752),bronze=C(0xd09852),gold=C(0xffce71);
     Vector3 anchor,lastVisitor;
-    Transform moving,detail;
+    Transform moving,detail,unfolded;
+    float unroll;
     Transform[] foam;
     AudioSource voice,answer;
     AudioClip whaleCall;
+    Font letterInk;
+    Material glass;
+    float reply;
     float previousTime,voicePhase;
     public TideMoment Story {get;private set;}
     public Vector3 Encounter=>isle==TideMoment.Whale?animals[0].position:
@@ -17,10 +21,11 @@ public sealed partial class DeepSea {
         Origin+anchor+Y*(isle==2?3.48f:isle==6?2.1f:isle==0?1.27f:2.41f);
     public bool TouchStory(Vector3 player){
         if(!Active || !Story.InReach || Vector3.Distance(Encounter,player+Y)>14)return false;
+        if(EchoWindow)WelcomeAnswer();
         return Story.Touch();
     }
-    void BuildStory(){
-        moving=detail=null;foam=null;
+    ForestMesh BuildStory(){
+        moving=detail=unfolded=null;foam=null;
         anchor=Bottom(isle==2?-1:0,-26);
         // The path rises towards the spring. Rest each prop on its own bed.
         var m=new ForestMesh(1160+isle);
@@ -28,23 +33,38 @@ public sealed partial class DeepSea {
         var b=new ForestMesh(1780+isle);
         switch(isle){
             case TideMoment.Shell:
-                Shell(m,false);Shell(a,true);
-                b.Oval(Vector3.zero,Vector3.one*.49f,C(0xffe5be),15,20,12);
+                RelicWork.Scallop(m,false);RelicWork.Scallop(a,true);
+                b.Oval(Vector3.zero,Vector3.one*.49f,C(0xffe5be),RelicWork.Moon,32,20);
                 break;
-            case TideMoment.Letter:Bottle(a,b);break;
+            case TideMoment.Letter:
+                letterInk=RelicWork.Hand();
+                var skin=new ForestMesh(1335);
+                RelicWork.Letter(a,b,m,skin,letterInk);
+                mat.SetTexture("_InkSheet",letterInk.material.mainTexture);
+                moving=Add(a,"潮息");
+                var bottle=AddGlass(skin,false);
+                bottle.SetParent(moving,false);
+                unfolded=Add(m,"蜡印里 · 那半行字");
+                break;
             case TideMoment.Ship:Wreck(m,a);break;
-            case TideMoment.Bubbles:Key(a,b);break;
-            case TideMoment.Pearl:Cradle(m,a,b);break;
-            case TideMoment.Whale:MakeVoice();return;
+            case TideMoment.Bubbles:
+                RelicWork.CrescentKey(a,b);
+                RelicWork.LastDrop(m);
+                unfolded=Add(m,"追着钥匙的墨雨");
+                break;
+            case TideMoment.Pearl:RelicWork.MoonWell(m,a,b);break;
+            case TideMoment.Whale:MakeVoice();return null;
             case TideMoment.Door:Door(m,a,b);break;
         }
         if(isle!=TideMoment.Letter && isle!=TideMoment.Bubbles){
             var solid=Add(m,TideMoment.Titles[isle],isle==TideMoment.Ship || isle==TideMoment.Door);
             solid.localPosition=anchor;
         }
-        moving=Add(a,"潮息");moving.localPosition=anchor;
+        if(!moving)moving=Add(a,"潮息");
+        moving.localPosition=anchor;
         if(isle!=TideMoment.Ship){
-            detail=Add(b,"余光");detail.localPosition=anchor;
+            detail=isle==TideMoment.Bubbles?AddGlass(b,true):Add(b,"余光");
+            detail.localPosition=anchor;
         }
         if(isle==TideMoment.Bubbles){
             foam=new Transform[21];
@@ -54,47 +74,14 @@ public sealed partial class DeepSea {
                 foam[j].gameObject.SetActive(false);
             }
         }
+        return isle==TideMoment.Letter || isle==TideMoment.Bubbles?null:m;
     }
-    void Shell(ForestMesh m,bool lid){
-        // Both valves meet along the fluted lip. The upper valve pivots
-        // from the hinge on the far side, facing the swimmer from the south.
-        Vector3 Lip(float f,float u){
-            float a=(u-.5f)*2.68f;
-            float r=f*(3.61f+.11f*Cos(u*Tau*13));
-            float curve=Sin(f*Mathf.PI)*(.78f+.12f*Cos(u*Tau*13));
-            return new Vector3(r*Sin(a)*.79f,curve*(lid?1:-1),-r*Cos(a));
-        }
-        for(int j=0;j<52;j++)for(int k=0;k<9;k++){
-            float u=j/52f,v=(j+1)/52f;
-            var p=Lip(k/9f,u);var q=Lip(k/9f,v);
-            var r=Lip((k+1)/9f,v);var s=Lip((k+1)/9f,u);
-            var offset=lid?Vector3.zero:Y*1.18f+Z*1.65f;
-            Color tint=Color.Lerp(C(0x428c94),C(0xffe3cb),k/9f);
-            m.Quad(p+offset,q+offset,r+offset,s+offset,tint,14);
-            if(k==8)m.Tube(r+offset,s+offset,.054f,.054f,gold,5,14,false);
-            if(j%4==0)m.Tube(p+offset,s+offset,.027f,.021f,C(0xf6ccb5),5,14,false);
-        }
-        if(!lid)m.Oval(Vector3.zero,new Vector3(2.77f,.52f,2.23f),stone,0,15,7);
-    }
-    void Bottle(ForestMesh glass,ForestMesh scroll){
-        // Blown glass, a cork and a rolled page with its last line unfinished.
-        glass.Tube(-Y*1.41f,Y*.78f,.75f,.75f,C(0x85e7ce),24,13,false);
-        glass.Tube(Y*.78f,Y*1.16f,.75f,.29f,C(0x85e7ce),24,13,false);
-        glass.Tube(Y*1.16f,Y*1.82f,.29f,.29f,C(0x98fce0),18,13,false);
-        glass.Tube(Y*1.67f,Y*2.07f,.23f,.27f,teak,12,2,false);
-        glass.Hoop(-Y*1.35f,X,Z,.73f,.045f,green,14);
-        glass.Hoop(Y*1.76f,X,Z,.32f,.065f,light,14);
-        for(int j=0;j<4;j++)glass.Hoop(Y*(1.21f+j*.069f),X,Z,.329f,.045f,bronze,2);
-        glass.Oval(-Z*.4f+Y*1.32f,new Vector3(.15f,.19f,.07f),C(0xbb4837),14);
-        for(int j=0;j<3;j++)glass.Hoop(Y*(.53f*j-.74f),X,Z,.74f,.016f,C(0xb7fff9),14);
-        var paper=C(0xffdfa7);
-        scroll.Tube(-Y*1.04f,Y*1.03f,.36f,.36f,paper,24,14,false);
-        scroll.Hoop(Y*1.027f,X,Z,.24f,.034f,oak,14);
-        scroll.Hoop(Vector3.zero,X,Z,.37f,.04f,C(0xd63738),14);
-        for(int k=0;k<6;k++){
-            var p=-X*.21f+Y*(.78f-.21f*k)-Z*.36f;
-            scroll.Tube(p,p+X*(k==5?.18f:.39f),.012f,.012f,oak,5,2,false);
-        }
+    Transform AddGlass(ForestMesh shell,bool bubble){
+        glass=new Material(Resources.Load<Shader>("TideGlass"));
+        glass.SetColor("_Mist",mist);glass.SetFloat("_Bubble",bubble?1:0);
+        var lens=Add(shell,bubble?"气泡":"琉璃瓶身");
+        lens.GetComponent<Renderer>().sharedMaterial=glass;
+        return lens;
     }
     void Wreck(ForestMesh m,ForestMesh lamp){
         // Open ribs, staggered planks, a broken mast and a lamp inside
@@ -140,55 +127,20 @@ public sealed partial class DeepSea {
             var a=top-Y*(2-.17f*i)+X*(i*.66f-1.88f);
             m.Quad(a,a+X*.58f,a+X*.66f-Y*m.Range(1,2.9f)+Z*.64f,a-Y*m.Range(.5f,2.74f)+Z*.61f,C(0xc1b99b),3);
         }
-        m.Tube(Y*5.5f,Y*4.42f,.048f,.051f,bronze,6,2,false);
-        lamp.Oval(Vector3.zero,new Vector3(.43f,.71f,.43f),C(0xffb035),15,12,8);
-        lamp.Tube(Y*.65f,Y*1.05f,.81f,.17f,bronze,9,5,false);
-        lamp.Tube(-Y*.78f,-Y*.66f,.63f,.63f,bronze,9,5,false);
-        for(int j=0;j<6;j++){
-            var q=Rad(j*Tau/6)*.56f;
-            lamp.Tube(q-Y*.71f,q+Y*.71f,.041f,.041f,bronze,5,5,false);
-        }
-    }
-    void Key(ForestMesh key,ForestMesh bubble){
-        key.Hoop(Y*.54f,X,Y,.48f,.108f,bronze,5);
-        key.Hoop(Y*.54f,X,Y,.31f,.043f,gold,14);
-        key.Tube(Y*.1f,-Y*1.52f,.117f,.124f,bronze,9,5,false);
-        key.Box(-Y*1.2f+X*.26f,new Vector3(.51f,.19f,.19f),bronze,5,false);
-        key.Box(-Y*1.41f+X*.38f,new Vector3(.23f,.32f,.19f),gold,14,false);
-        key.Oval(Y*.54f,Vector3.one*.132f,light,15);
-        bubble.Oval(Vector3.zero,Vector3.one,C(0xbdfff6),13,11,8);
-        bubble.Oval(new Vector3(-.37f,.51f,-.73f),Vector3.one*.15f,Color.white,14,6,4);
-    }
-    void Cradle(ForestMesh m,ForestMesh pearl,ForestMesh orbit){
-        m.Tube(-Y,Y*.65f,2.46f,1.81f,stone,16,2,false);
-        m.Hoop(Y*.63f,X,Z,1.79f,.091f,bronze,5);
-        for(int j=0;j<13;j++){
-            var d=Rad(j*Tau/13);
-            var w=Vector3.Cross(d,Y)*.46f;
-            var v=Y*1.21f+d*1.37f;
-            m.Quad(Y*.44f,v-w,v+Y*(j%2==1?1.33f:.77f)+d*.51f,v+w,Color.Lerp(bud,green,.45f),14);
-        }
-        pearl.Oval(Vector3.zero,Vector3.one*1.03f,C(0xffedac),15,32,20);
-        for(int j=0;j<28;j++){
-            var q=Rad(j*2.39996f)*(1.3f+j*.033f)+Y*.7f*Sin(j*2.3f);
-            orbit.Oval(q,Vector3.one*(j%5==0?.072f:.037f),light,4,6,4);
-        }
+        m.Tube(Y*5.5f,Y*4.84f,.048f,.051f,bronze,7,RelicWork.Copper,false);
+        RelicWork.Lantern(lamp,Vector3.zero,1);
     }
     void Door(ForestMesh m,ForestMesh door,ForestMesh fireflies){
-        var basePoint=-Y*.41f;
-        for(int j=-1;j<=1;j+=2){
-            m.Box(basePoint+X*j*1.91f+Y*2.85f,new Vector3(.42f,5.7f,.68f),oak,2);
-            m.Box(X*j*1.91f+Y*.42f,new Vector3(.76f,1.1f,.91f),stone,2);
-        }
-        m.Box(Y*5.25f,new Vector3(4.84f,.42f,.81f),teak,2);
-        m.Hoop(Y*5.87f,X,Y,.71f,.16f,bronze,5);
-        for(int j=0;j<7;j++)door.Box(X*(.24f+j*.475f)+Y*2.51f,new Vector3(.46f,4.97f,.25f),
-            Color.Lerp(oak,teak,.5f+.41f*Cos(j*2.43f)),2,false);
-        for(int j=0;j<3;j++)door.Box(X*1.68f+Y*(.63f+j*1.88f)-Z*.16f,new Vector3(3.26f,.19f,.15f),bronze,5,false);
-        door.Hoop(X*2.89f+Y*2.14f-Z*.36f,X,Y,.21f,.05f,gold,14);
-        for(int i=0;i<117;i++){
-            var q=X*(i%2==0?1:-1)*m.Range(2.56f,7.14f)+Z*m.Range(-3,4);
-            Frond(m,q-Y*.33f,Rad(i*2.4f),m.Range(3.8f,9.21f),m.Range(.22f,.52f),green,.23f);
+        RelicWork.ReedGate(m,door);
+        RelicWork.RainShelter(m,Bottom(.19f,-21.75f)-anchor);
+        for(int i=0;i<94;i++){
+            float x=(i%2==0?1:-1)*m.Range(2.85f,8.64f);
+            float z=m.Range(-3.42f,4);
+            var q=Bottom(x,z-26)-anchor;
+            float fringe=Mathf.InverseLerp(2.85f,6.52f,Mathf.Abs(x));
+            float h=m.Range(.86f,2.16f)+fringe*m.Range(1.87f,4.16f);
+            Frond(m,q-Y*.156f,Rad(i*2.4f),h,m.Range(.119f,.269f),Color.Lerp(green,light,.13f*i%1),.38f);
+            if(i%7==0)Coral(m,q,new Vector3(m.Range(-.32f,.32f),m.Range(.411f,.781f),.16f),.087f,3);
         }
         for(int i=0;i<45;i++){
             var q=Rad(i*2.4f)*fireflies.Range(.14f,2.41f)+Y*fireflies.Range(.3f,4.4f);
@@ -197,7 +149,9 @@ public sealed partial class DeepSea {
     }
     void ResetStory(){
         Story=new TideMoment(isle);
-        previousTime=-100;voicePhase=6;answered=false;
+        unroll=reply=0;
+        previousTime=-100;voicePhase=6;answered=false;joining=-1;
+        if(isle==TideMoment.Whale)companion.gameObject.SetActive(false);
         if(foam!=null)foreach(var f in foam)f.gameObject.SetActive(false);
         PositionStory(0);
     }
@@ -206,12 +160,15 @@ public sealed partial class DeepSea {
         float speed=previousTime<0||dt<=0?0:Vector3.Distance(p,lastVisitor)/dt;
         lastVisitor=p;previousTime=t;
         Story.Advance(dt,Vector3.Distance(p+Y,Encounter),speed,saveProgress && Application.isPlaying);
-        if(isle==TideMoment.Whale)Sing(dt);
+        if(Story.Answered)reply=Mathf.MoveTowards(reply,1,dt*.84f);
+        if(isle==TideMoment.Letter)unroll=Mathf.MoveTowards(unroll,Story.Reading?1:0,dt*1.55f);
+        if(isle==TideMoment.Whale){Sing(dt);FollowSong(t,dt);}
         PositionStory(t);
     }
     void PositionStory(float t){
         Vector3 glow=anchor+Y*2.41f;
         float level=0;
+        if(glass)glass.SetFloat("_T",t);
         switch(isle){
             case TideMoment.Shell:
                 moving.localPosition=anchor+Z*1.65f+Y*1.18f;
@@ -221,20 +178,32 @@ public sealed partial class DeepSea {
                 level=Story.Opening*.8f;
                 break;
             case TideMoment.Letter:
-                moving.localPosition=glow+Y*.24f*Sin(t);
-                moving.localRotation=Quaternion.Euler(4,13*Sin(t*.42f),-24+6*Sin(t*.86f));
+                float open=Mathf.SmoothStep(0,1,unroll);
+                moving.localPosition=glow+Y*.24f*Sin(t)-X*(.69f*open);
+                moving.localRotation=Quaternion.Euler(4,13*Sin(t*.42f),-24+6*Sin(t*.86f)+17*open);
                 detail.localPosition=moving.localPosition+moving.localRotation*(-Y*.24f);
-                detail.localRotation=moving.localRotation;level=.28f;
+                detail.localRotation=moving.localRotation;
+                unfolded.gameObject.SetActive(open>.001f);
+                unfolded.localPosition=moving.localPosition+X*.58f+Y*.19f-Z*.65f;
+                unfolded.localRotation=Quaternion.Euler(6,14*Sin(t*.52f),4*Sin(t*.61f));
+                unfolded.localScale=new Vector3(.01f+open,.14f+.86f*open,open);
+                level=.28f+.31f*open;
                 break;
             case TideMoment.Ship:
-                moving.localPosition=glow=anchor+Y*3.48f;
-                moving.localRotation=Quaternion.Euler(0,0,3*Sin(.97f*t));level=.91f+.074f*Sin(t*3.29f);break;
+                glow=anchor+Y*3.48f;
+                moving.localRotation=Quaternion.Euler(0,0,2.8f*Sin(.97f*t)+8*Sin(8*reply)*(1-reply));
+                moving.localPosition=glow+Y*1.379f-moving.localRotation*(Y*1.379f);
+                level=.14f+.83f*reply+.064f*Sin(t*3.29f);break;
             case TideMoment.Bubbles:
                 float f=Story.Rise;
                 float h=Mathf.SmoothStep(0,1,f);
                 glow=Vector3.Lerp(glow,new Vector3(anchor.x,-.55f,anchor.z),h)+X*.87f*Sin(f*10);
                 moving.localPosition=glow;moving.localRotation=Quaternion.Euler(0,240*f,27+11*Sin(t));
                 moving.localScale=Vector3.one*(1-S(.88f,1,f));level=.45f*(1-f);
+                float chase=S(.017f,.16f,f)*(1-S(.953f,1,f));
+                unfolded.gameObject.SetActive(chase>0);
+                unfolded.localPosition=glow+X*(.943f*Sin(f*18)*chase)-Y*(1.632f+.349f*Sin(f*26))-Z*.52f;
+                unfolded.localScale=Vector3.one*chase;
                 for(int j=0;j<foam.Length;j++){
                     var b=foam[j];
                     bool live=f>j*.007f && f<.99f;
@@ -246,9 +215,13 @@ public sealed partial class DeepSea {
                 }
                 break;
             case TideMoment.Pearl:
-                moving.localPosition=detail.localPosition=glow+Y*(.29f+.22f*Sin(t*.75f));
-                detail.localRotation=Quaternion.Euler(0,t*13,0);
-                level=Story.Radiance;detail.localScale=Vector3.one*(.7f+level*.65f);break;
+                float wake=Mathf.SmoothStep(0,1,reply);
+                moving.localPosition=detail.localPosition=glow+Y*(.345f+.113f*Sin(t*.75f)+.186f*wake);
+                moving.localScale=Vector3.one*(.98f+.039f*Sin(t*1.32f)+.068f*wake);
+                detail.localRotation=Quaternion.Euler(3*Sin(t*.42f),21*Sin(t*.37f),
+                    (Story.Days%7+wake)*(360f/7)+12*Sin(t*.49f));
+                level=Story.Radiance+.34f*wake;
+                detail.localScale=Vector3.one*(1+.15f*Sin(Mathf.PI*reply));break;
             case TideMoment.Door:
                 moving.localPosition=anchor-X*1.69f;
                 moving.localRotation=Quaternion.Euler(0,-29-61*Story.Opening,0);

@@ -92,8 +92,13 @@ internal static class BreezeChecks {
             }
             Listen();Step(Move.Right);Check(trial.Hearing && trial.Score==0,"gentle retry");
             Listen();Step(Move.Left);Step(Move.Right);Step(Move.Middle);
+            Check(trial.Lit==1 && trial.Hearing && trial.Sound==BreezeTrial.Cue.Answer,"last response before pattern");
+            Step();
+            Check(trial.Sound==BreezeTrial.Cue.None && trial.LastCue==BreezeTrial.Cue.Answer &&
+                trial.Pulse>0,"visible pulse, no duplicate sound");
             Listen();Step(Move.Undo);Listen();
             foreach(int k in new[]{1,0,2,1})Step(pick:k);
+            Check(trial.Lit==1 && trial.Sound==BreezeTrial.Cue.Answer,"final response");
             Passed(4);
 
             trial=new BreezeTrial(5);

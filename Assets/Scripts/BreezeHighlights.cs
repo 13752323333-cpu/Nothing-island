@@ -8,12 +8,14 @@ internal sealed partial class BreezeStage {
         float pulse=game.Pulse;
         Vector3 mark=Vector3.zero;
         void Scatter(Vector3 at,float progress,float radius,Color tint,int n){
+            if(progress<=0)return;
             float u=1-progress;
             for(int i=0;i<n;i++){
                 float a=i*2.4f;
-                var q=at+Ray(a)*radius*(.12f+u)*(.81f+.19f*Sin(i*71))+
+                float spread=.23f+.17f*Cos(a*5.21f)+u*(.78f+.24f*Sin(i*71));
+                var q=at+Ray(a+u*.32f)*radius*spread+
                     P(0,.24f-u*u,.12f+u*.31f*Sin(2*a))*radius;
-                v.Dot(q,radius*.123f,tint,progress,1);
+                v.Dot(q,radius*(.073f+.037f*Sin(i*6.91f)),tint,progress*(.49f+.391f*Sin(PI*u)),1);
             }
         }
         switch(game.Island){
@@ -62,7 +64,7 @@ internal sealed partial class BreezeStage {
                         if(u>=0)v.Dot((Vector3)game.Ember(u)-Z*.47f,.152f-j*.012f,Gold,.91f-j*.09f);
                     }
                 }
-                if(pulse>0 && (game.Sound==BreezeTrial.Cue.Spark || game.Done))
+                if(pulse>0 && game.LastCue==BreezeTrial.Cue.Spark)
                     Scatter(mark,pulse,.731f,Gold,20);
                 break;
             case 3:

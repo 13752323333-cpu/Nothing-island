@@ -127,8 +127,10 @@ public sealed partial class IslandGame {
         }
         q=Spring(id);name=NameOf(id)+" · 深潭";return true;
     }
+    float secondKnock;
     void TideChanged(bool press){
         if(!deep.Active || ritual.AtKey || passage.Returning)return;
+        if(deep.Isle==TideMoment.Whale && rain.Free(deep.Isle))deep.WelcomeAnswer();
         if(!press && ritual.BeginKey(deep.Story)){
             velocity=Vector3.zero;up=travelSpeed=0;
             bell.PlayOneShot(meadow.stories.DoorKnock,.54f);pulseTime=Time.time;
@@ -136,6 +138,10 @@ public sealed partial class IslandGame {
             return;
         }
         if(!rain.Observe(deep.Story,press,deep.EchoWindow))return;
+        if(deep.Isle==TideMoment.Whale){
+            bell.PlayOneShot(meadow.stories.DoorKnock,.37f);
+            secondKnock=.65f;
+        }
         lastSea=returningLight=deep.Isle;
         PlayerPrefs.SetInt("isle.rain.last",lastSea);
         PlayerPrefs.Save();
@@ -298,6 +304,10 @@ public sealed partial class IslandGame {
                 offered=true;traceTime=9;
                 if(rain.Count==0 && shore==0 && rain.Helped(0)==0)narrator.Listen(RainLines.Thread[0]);
             }
+            if(secondKnock>0){
+                if(!deep.Active || deep.Isle!=TideMoment.Whale)secondKnock=0;
+                else if((secondKnock-=dt)<=0)bell.PlayOneShot(meadow.stories.DoorKnock,.277f);
+            }
             if(deep.Active && passage.Cover<.05f)TideChanged(false);
         }
         if(ritual.Performing){
@@ -309,7 +319,7 @@ public sealed partial class IslandGame {
         ShoreStep(dt,shore);
         int bank=ritual.AtWindow?ritual.VisitIsland:shore;
         if(trialStage!=null && trialStage.WaterSet)bank=-1;
-        rainBell.Step(p,deep,bank,bank>=0?Spring(bank):default,rain,ritual,dt,meadow.stories.spots[0]);
+        rainBell.Step(p,deep,bank,bank>=0?Spring(bank):default,rain,ritual,dt,meadow.stories.spots[0],study.Showing);
     }
     string RainVoice=>!ritual.Talking?null:ritual.Speaker=="风"?ritual.Words:"";
     string RainPrompt(){

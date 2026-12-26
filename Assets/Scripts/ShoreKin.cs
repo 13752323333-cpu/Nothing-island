@@ -5,7 +5,7 @@ using Object=UnityEngine.Object;
 
 // A single nine-mesh set follows the occupied shore. The mesh's first UV
 // tags soft parts, luminous cores and the knots of ink for the vertex shader.
-internal sealed class ShoreKin : System.IDisposable {
+internal sealed partial class ShoreKin : System.IDisposable {
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
     static readonly Color Milk=C(0xffedcf),Mahogany=C(0x683a32),Night=C(0x21132d),
         Honey=C(0xffbc54),Stem=C(0x47896c),Jade=C(0x9dcc72),Flame=C(0xfff1a0);
@@ -13,38 +13,64 @@ internal sealed class ShoreKin : System.IDisposable {
     readonly Transform[] models=new Transform[9];
     readonly Renderer[] skins=new Renderer[9];
     readonly float[] bloom=new float[9];
+    readonly Vector4[] footing=new Vector4[9];
+    readonly Transform petal;
+    float trill,catchTime;
+    internal Vector3 Falling=>petal.position;
+    internal void Inspect(bool close)=>ink.SetFloat("_Study",close?1:0);
     readonly Transform[] returned=new Transform[7];
     public Vector3 Heart=>Island<0?Vector3.zero:Sites[ShoreVisit.Heart(Island)];
     readonly Material ink;
+    readonly Font script;
     readonly MaterialPropertyBlock props=new MaterialPropertyBlock();
     public int Island {get;private set;}=-1;
     public readonly Vector3[] Sites=new Vector3[9];
     public ShoreKin(){
         ink=new Material(Resources.Load<Shader>("ShoreKin"));
+        script=RelicWork.Hand();
+        script.RequestCharactersInTexture(RelicWork.SeatLine+RelicWork.BellLine,96,FontStyle.Normal);
+        ink.SetTexture("_InkSheet",script.material.mainTexture);
         for(int i=0;i<9;i++){
             var m=new ForestMesh(345+i,ForestMesh.Detail.Close);
             int kind=i/3;
             if(i==0)ShoreHare.Build(m,false);
-            else if(i%3==0)Animal(m,kind);
-            else if(i%3==1)Plant(m,kind);
-            else Relic(m,kind);
-            // Loose ends of the seven knots wind up around each witness.
-            for(int j=0;j<3;j++){
-                Vector3 Tendril(float t)=>Rad(2.09f*j+t*3.8f)*(.46f+.34f*Sin(t*3.8f)+.06f*j)+Y*(t*(i%3==0?.94f:1.67f)-.04f);
-                for(int k=0;k<13;k++){
-                    float u=k/13f;
-                    var a=Tendril(u);
-                    m.Tube(a,Tendril((k+1)/13f),.093f*(1-u),.093f*(1-(k+1)/13f),Night,5,4,false);
-                    if(k%4==1)m.Tube(a,a+Y*.26f+Rad(j*2+k)*.18f,.061f,.002f,Night,5,4,false);
-                }
-            }
+            else if(i==3)RelicWork.AzureFinch(m);
+            else if(i==6)Animal(m,kind);
+            else if(i%3==1)RelicWork.Plant(m,kind);
+            else if(kind==2)RelicWork.LandingSeat(m,script);
+            else RelicWork.FerryPost(m,kind==1,script);
+            RelicWork.InkSilk(m,i);
             models[i]=m.Place("逆雨 · "+ShoreVoice.Name(i),ink,Vector3.zero,false);
             skins[i]=models[i].GetComponent<Renderer>();
-            skins[i].shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            skins[i].shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
             var mesh=models[i].GetComponent<MeshFilter>().sharedMesh;
             var b=mesh.bounds;b.Expand(2);mesh.bounds=b;
             models[i].gameObject.SetActive(false);
         }
+        var loose=new ForestMesh(4085);
+        RelicWork.LoosePetal(loose);
+        petal=loose.Place("星瓣花 · 落在掌心",ink,Vector3.zero,false);
+        props.Clear();props.SetFloat("_Ease",1);
+        petal.GetComponent<Renderer>().SetPropertyBlock(props);
+        petal.gameObject.SetActive(false);
+    }
+    void AnimatePetal(float t,float dt,RainStory story,ShoreVisit visit,Vector3 player,Spirit actor){
+        bool picking=Island==3 && visit.Active && visit.Chapter==3;
+        if(picking)catchTime=.54f;
+        else catchTime=Island==3 && story.Restored(3,7)?Max(0,catchTime-dt):0;
+        if(petal.gameObject.activeSelf!=(catchTime>0))petal.gameObject.SetActive(catchTime>0);
+        if(catchTime<=0)return;
+        var start=Sites[7]+Y*1.64f;
+        var hand=actor!=null?actor.Palm(1)+Y*.086f:player+Y*1.29f;
+        float f=picking?visit.Progress:1;
+        float drift=SmoothStep(0,1,Max(f,Clamp01(visit.PetalAge*1.47f)));
+        var arc=Vector3.Lerp(start,hand,drift);
+        float reach=Sin(drift*PI)*.817f+(1-f)*drift*(1.64f+.082f*Sin(3.4f*t));
+        arc+=Y*reach+Rad(4*t)*(.213f*reach);
+        float mix=picking?1:1-Exp(-dt*23);
+        petal.position=Vector3.Lerp(petal.position,arc,mix);
+        petal.rotation=Quaternion.Euler(16+28*Sin(3.4f*t)*(1-f),t*128,18*Sin(6.1f*t));
+        petal.localScale=Vector3.one*(.86f-.35f*f)*SmoothStep(0,1,catchTime*4.3f);
     }
     static void Animal(ForestMesh m,int n){
         bool bird=n==1,deer=n==2;
@@ -88,77 +114,6 @@ internal sealed class ShoreKin : System.IDisposable {
         }
         if(!bird)m.Oval(Y*y-Z*(deer?.652f:.52f),Vector3.one*.14f,Milk,2);
         m.Oval(Y*y+Z*.604f,Vector3.one*.076f,Flame,3);
-    }
-    static void Plant(ForestMesh m,int n){
-        for(int j=0;j<13;j++){
-            var d=Rad(j*2.4f);
-            var s=Vector3.Cross(d,Y);
-            float tall=m.Range(.56f,1.12f);
-            Vector3 Curve(float t)=>Y*(Sin(t*2.12f)*tall*(n==1?1.24f:.57f))+d*t*(.7f+.28f*tall);
-            for(int k=0;k<8;k++){
-                float t=k*.125f;
-                Vector3 Edge(float u,int sign)=>Curve(u)+s*(sign*Sin(PI*u)*(n==1?.021f:.136f))-Y*(.077f*Sin(PI*u));
-                for(int a=-1;a<=1;a+=2){
-                    var p=Curve(t);var q=Curve(t+.125f);
-                    m.Quad(p,Edge(t,a),Edge(t+.125f,a),q,a==1?Jade:Stem,2);
-                    if(n==1 && k>=2){
-                        var tip=q+s*(a*.213f*Sin(PI*t))+d*.15f;
-                        m.Quad(p,q,tip,Vector3.Lerp(p,tip,.55f)-Y*.049f,k>5?Jade:Stem,2);
-                    }
-                }
-            }
-        }
-        for(int j=0;j<(n==2?1:5);j++){
-            var d=Rad(j*2.4f);
-            var high=Y*(1.61f-j*.153f)+d*(.085f+.098f*j);
-            var blossom=n==0?high+d*.22f-Y*.19f:high;
-            m.Tube(-Y*.15f,high,.048f,.023f,Stem,8,1,false);
-            if(n==0)m.Tube(high,blossom,.024f,.017f,Stem,8,1,false);
-            m.Oval(blossom,Vector3.one*(n==2?.185f:.102f),Flame,3);
-            for(int k=0;k<(n==2?13:7);k++){
-                var ray=Rad(k*2.4f);var cross=Vector3.Cross(ray,Y);
-                var axis=n==0?-Y:Y;
-                float size=n==2?(k%2==0?.49f:.39f):.186f;
-                var mid=blossom+(ray*.68f+axis*.29f)*size;
-                var tip=blossom+(ray*(n==0?.96f:1.15f)+axis*(n==0?1.29f:.83f))*size;
-                m.Quad(blossom-axis*(size*.6f),mid-cross*(.41f*size),tip,mid+cross*(.41f*size),k%2==0?Milk:Honey,2);
-            }
-        }
-    }
-    static void Relic(ForestMesh m,int n){
-        void Rod(Vector3 a,Vector3 b,float r,Color c,int k=1)=>m.Tube(a,b,r,r,c,9,k,false);
-        if(n==2){
-            m.Box(Y*.58f,new Vector3(1.14f,.1f,.95f),Mahogany,1,false);
-            for(int s=-1;s<=1;s+=2){
-                for(int i=-1;i<=1;i+=2){
-                    var p=X*.46f*s+Z*.38f*i;
-                    Rod(p-Y*.16f,p+Y*(i<0?1.62f:.57f),.059f,Mahogany);
-                }
-                Rod(X*.46f*s+Y*.24f-Z*.38f,X*.46f*s+Y*.24f+Z*.38f,.04f,Honey);
-            }
-            for(int i=-2;i<=2;i++)Rod(X*.154f*i-Z*.38f+Y*.55f,X*.154f*i-Z*.38f+Y*1.53f,.031f,Honey);
-            m.Box(Y*1.53f-Z*.38f,new Vector3(1.08f,.18f,.13f),Mahogany,1,false);
-            m.Oval(Y*.66f,new Vector3(.37f,.044f,.33f),Milk,1);
-            m.Oval(Y*.72f,Vector3.one*.08f,Flame,3);
-            return;
-        }
-        Rod(-X*.51f-Y*.22f,-X*.51f+Y*2.16f,.077f,Mahogany);
-        Rod(Y*2-X*.69f,Y*2+X*.35f,.056f,Mahogany);
-        Rod(-X*.51f+Y*1.54f,Y*2-X*.12f,.043f,Honey);
-        Rod(Y*2,Y*1.61f,.019f,Honey);
-        m.Tube(Y*1.53f,Y*1.75f,.48f,.063f,Honey,16,1,false);
-        for(int j=0;j<8;j++){
-            var off=Rad(Tau*j/8)*.32f;
-            if(n==0)Rod(off+Y*.73f,off+Y*1.53f,.027f,Mahogany);
-            else{
-                var a=off+Y*1.27f;var b=off+Y*(.54f+.046f*j);
-                Rod(a,off+Y*1.57f,.013f,Honey);
-                Rod(a,b,.055f,j%2==0?Honey:Stem,2);
-                m.Oval(b,.061f*Vector3.one,Milk,3);
-            }
-        }
-        if(n==0)m.Tube(Y*.63f,Y*.75f,.24f,.42f,Honey,12,1,false);
-        m.Oval(Y*1.1f,new Vector3(.26f,.412f,.26f)*(n==0?1:.48f),Flame,3);
     }
 
     // Sample the actual baked collision surface after all roots and structures
@@ -222,7 +177,7 @@ internal sealed class ShoreKin : System.IDisposable {
         }
         switch(island){
             case 0:
-                Animal(m,0);
+                ShoreHare.Build(m,false);
                 m.Oval(Y*.18f+Z*.87f,Vector3.one*.14f,Flame,3);
                 break;
             case 1:
@@ -279,7 +234,7 @@ internal sealed class ShoreKin : System.IDisposable {
                 break;
         }
         var tr=m.Place("雨后 · "+RainLines.ReturnTitles[island],ink,Vector3.zero,false);
-        props.SetFloat("_Ease",1);
+        props.Clear();props.SetFloat("_Ease",1);
         tr.GetComponent<Renderer>().SetPropertyBlock(props);
         return tr;
     }
@@ -287,6 +242,7 @@ internal sealed class ShoreKin : System.IDisposable {
         if(i==Island)return;
         if(Island>=0 && returned[Island])returned[Island].gameObject.SetActive(false);
         Island=i;
+        petal.gameObject.SetActive(false);trill=catchTime=0;
         if(i>=0)Physics.SyncTransforms();
         for(int j=0;j<9;j++){
             models[j].gameObject.SetActive(i>=0);
@@ -294,7 +250,14 @@ internal sealed class ShoreKin : System.IDisposable {
             Sites[j]=Locate(world,i,j,Sites);
             models[j].localScale=Vector3.one;
             bloom[j]=story.Restored(i,j)?1:0;
-            models[j].SetPositionAndRotation(Sites[j],Quaternion.Euler(0,j==0 && i==0?-95:180-45*j-i*12,0));
+            float facing=j==0 && i==0?-95:180-45*j-i*12;
+            if(j%3!=0){
+                var start=i==HiddenCove.Index?HiddenCove.Spawn:world.chart.Home(i);
+                var sight=Sites[j]-start;sight.y=0;
+                if(sight.sqrMagnitude>.001f)facing=Atan2(sight.x,sight.z)*Rad2Deg;
+            }
+            models[j].SetPositionAndRotation(Sites[j],Quaternion.Euler(0,facing,0));
+            if(j%3==2)footing[j]=Footing(j);
         }
         if(i<0 || !story.Free(i))return;
         if(!returned[i])returned[i]=BuildReturn(i);
@@ -318,6 +281,19 @@ internal sealed class ShoreKin : System.IDisposable {
         tr.localScale=Vector3.one*(i==0?.54f:1);
         tr.gameObject.SetActive(true);
     }
+    Vector4 Footing(int site){
+        float Foot(float x,float z){
+            var foot=models[site].TransformPoint(new Vector3(x,0,z));
+            var height=IslandContact.Surface(foot,.862f);
+            return height<foot.y-1.22f?0:Clamp(height-foot.y,-.93f,.279f);
+        }
+        if(site==2 || site==5)return Vector4.one*Foot(site==2?-.742f:-.823f,.063f);
+        return new Vector4(Foot(-.544f,-.497f),Foot(.544f,-.497f),Foot(-.544f,.497f),Foot(.544f,.497f));
+    }
+    internal Vector3 Front(int site)=>models[site].forward*(site%3==0?1:-1);
+    internal Vector3 Subject(int site)=>models[site].position+Y*(site switch{
+        0=>.98f, 2=>1.29f, 3=>.973f, 4=>.84f, 5=>1.254f, 6=>1.25f, 7=>1.31f, 8=>1.07f, _=>1
+    });
     public int Nearest(RainStory story,Vector3 feet,float radius){
         int best=-1;
         if(!story.Open(Island))return best;
@@ -329,14 +305,20 @@ internal sealed class ShoreKin : System.IDisposable {
         }
         return best;
     }
-    public void Animate(float t,float dt,RainStory story,ShoreVisit visit,Vector3 player){
+    public void Animate(float t,float dt,RainStory story,ShoreVisit visit,Vector3 player,Spirit actor=null){
         if(Island<0)return;
         ink.SetColor("_Tint",C(RainBell.Pigment(Island)));
         ink.SetFloat("_WindTime",t);
+        AnimatePetal(t,dt,story,visit,player,actor);
+        trill=visit.Chapter==5 && visit.Pulse?1:Max(0,trill-dt*3.1f);
         for(int i=0;i<9;i++){
             float f=story.Restored(Island,i)?1:story.Free(Island)?.72f:i==visit.Site?.24f+visit.Progress*.44f:0;
             bloom[i]=MoveTowards(bloom[i],f,dt*1.37f);
+            props.SetVector("_Floor",footing[i]);
+            props.SetFloat("_Sing",i==3?Sin(trill*PI):0);
+            props.SetFloat("_Lift",i==3?bloom[i]:0);
             props.SetFloat("_Ease",bloom[i]);
+            props.SetFloat("_Words",Island==1 && i==8 || i==5?1:0);
             skins[i].SetPropertyBlock(props);
             if(i%3==0){
                 Vector3 dir=player-Sites[i];dir.y=0;
@@ -366,13 +348,18 @@ internal sealed class ShoreKin : System.IDisposable {
     }
     public void Dispose(){
         // Inactive shore objects may already be gone during scene teardown.
+        void Free(Object obj){
+            if(!obj)return;
+            if(Application.isPlaying)Object.Destroy(obj);else Object.DestroyImmediate(obj);
+        }
         void Release(Transform tr){
             if(!tr)return;
-            if(tr.TryGetComponent<MeshFilter>(out var mesh))Object.Destroy(mesh.sharedMesh);
-            Object.Destroy(tr.gameObject);
+            if(tr.TryGetComponent<MeshFilter>(out var mesh))Free(mesh.sharedMesh);
+            Free(tr.gameObject);
         }
+        Release(petal);
         foreach(var tr in models)Release(tr);
         foreach(var tr in returned)Release(tr);
-        Object.Destroy(ink);
+        Free(script);Free(ink);
     }
 }

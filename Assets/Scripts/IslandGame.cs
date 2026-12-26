@@ -404,7 +404,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             }
             if(trial==null && Input.GetKeyDown(KeyCode.H) && !journalOpen)hidden=!hidden;
             if(!takingPhoto&&Input.GetKeyDown(KeyCode.F8))StartCoroutine(Photo());
-            Travel(dt);
+            if(!StudyInput(dt))Travel(dt);
         }else if(ride.Active)FollowRay(dt);
         bool hopping=!grounded && !swimming && !deep.Active && !FlightRules.Free(rain);
         int mode=ride.Seated?RayVoyage.FirstMode+ride.Index:rest?2:hopping?0:!grounded?1:opening>.35f||Time.time-pulseTime<1?3:0;
@@ -483,6 +483,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             RainFinale.Compose(ritual,p,view.aspect,ref eye,ref focus,ref lens);
             view.fieldOfView=lens;
         }
+        StudyCamera(dt,ref eye,ref focus);
         view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(focus-eye));
         trialStage?.Show(view);
         view.farClipPlane=deep.Active?325:1160;
@@ -499,7 +500,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         sea.SetHeight(eye.y,clock);
         sea.SetRainSky(RainFinale.Weather(ritual));
         winds.Step(clock,p,face,travelSpeed,paired,other,otherFace,paired?room.Friend.speed:0);
-        memories.Step(p,clock,!ride.Active && !menu && passage.Cover<.01f,view);
+        memories.Step(p,clock,!ride.Active && !menu && !study.Showing && passage.Cover<.01f,view);
         meadow.stories.Step(resident,p,clock,menu || journalOpen || trial!=null?0:dt,narrator.Delivered,ritual,rain.Mask);
         mirrors.Step(resident,trialStage!=null && trialStage.WaterSet?trialStage.Pond:p,face,travelSpeed,mode,clock,dt);
         int shore=current==HiddenCove.Index && p.y<HiddenCove.Floor(p)+16?current:resident;
@@ -511,7 +512,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             moving=ride.Seated || travelSpeed>.45f || Mathf.Abs(up)>.7f,
             rest=rest,swimming=swimming,riding=ride.Seated,together=together,seeds=Count()
         };
-        narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),menu || journalOpen || trial!=null,passage.Cover>.05f,quiet,RainVoice);
+        narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),menu || journalOpen || study.Showing || trial!=null,passage.Cover>.05f,quiet,RainVoice);
         float hush=RainFinale.Hush(ritual);
         air.pitch=1+.32f*self.leafBrush;
         air.volume=((swimming?.064f:grounded?.116f:.32f)+.16f*self.leafBrush)*(1-.84f*forestLife.Calm)*narrator.Mix*(1-.99f*hush)*ambientVolume;
@@ -685,6 +686,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         // Shader fallback for devices without image effects.
         if(passage.Cover>.001f && !covered)
             GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.035f,.19f,.245f,passage.Cover),0,0);
+        if(!menu && study.Showing){StudyCard(w,h);return;}
         if(!menu && transfer>=0){DrawCross(w,h);return;}
         if(!menu && trial!=null){DrawTrial(w,h);return;}
         if(!menu && ritual.Talking){
@@ -694,6 +696,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(!hidden && menuAnim<.95f && journalAnim<.95f){
             DrawHudTopLeft(w,h);
             DrawHudTopRight(w);
+            StudyBadge(w);
             if(!duel.Active)DrawTopBanners(w,h);
             float subtitleBottom=h-76;
             if(deep.Active && !journalOpen){

@@ -33,6 +33,7 @@ internal sealed partial class BreezeTrial {
     public bool Done {get;private set;}
     public float FinishAge {get;private set;}
     public Cue Sound {get;private set;}
+    public Cue LastCue {get;private set;}
     public float Pulse {get;private set;}
     public float Miss {get;private set;}
     public int Score {get;private set;}
@@ -72,7 +73,7 @@ internal sealed partial class BreezeTrial {
             Gates[i].y=Max(q.y,ground)+(i%2==0?1.68f:1.84f);
         }
     }
-    void Chime(Cue cue){Sound=cue;Pulse=1;}
+    void Chime(Cue cue){LastCue=Sound=cue;Pulse=1;}
     void Bump(){Miss=1;Chime(Cue.Miss);}
     void Finish(){
         Done=true;FinishAge=0;Chime(Cue.Finish);
@@ -210,8 +211,9 @@ internal sealed partial class BreezeTrial {
     public bool Hearing {get;private set;}
     public int Lit {get;private set;}=-1;
     float nextCall;
-    void Sing(){
-        Beat=0;Hearing=true;nextCall=.57f;Lit=-1;
+    void Sing(bool afterReply=false){
+        Beat=0;Hearing=true;nextCall=afterReply?.93f:.57f;
+        if(!afterReply)Lit=-1;
     }
     void Listen(float dt,Move move,int pick){
         if(move==Move.Undo){Sing();return;}
@@ -228,8 +230,11 @@ internal sealed partial class BreezeTrial {
         if(press<0)return;
         Lit=press;
         if(notes[Beat]!=press){Bump();Sing();return;}
-        Beat++;Chime(Cue.Answer);
-        if(Beat==Length){Earn();if(!Done)Sing();}
+        Beat++;
+        // The last bell belongs to the player, even on the frame that
+        // starts the next pattern or finishes the game.
+        if(Beat==Length){Earn();if(!Done)Sing(true);}
+        Chime(Cue.Answer);
     }
 
     // A single unbroken line makes the whale. Only an edge, never a
