@@ -41,6 +41,16 @@ Shader "Kongling/SkyIslands" {
     io o;
     v.vertex=Terrace(v);
     o.pos=UnityObjectToClipPos(v.vertex);
+    // Painted horizon only. An extended island can now lie beyond either
+    // ridge. Reserve the last depth values before sky for the two ranges.
+    if(abs(v.texcoord.x-3)<.1){
+        float z=lerp(.00000048,.00000019,step(.5,v.color.r));
+        #if defined(UNITY_REVERSED_Z)
+        o.pos.z=z*o.pos.w;
+        #else
+        o.pos.z=(1-2*z)*o.pos.w;
+        #endif
+    }
     o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
     o.n=UnityObjectToWorldNormal(v.normal);o.c=v.color;o.kind=v.texcoord.x;
     TRANSFER_SHADOW(o);
@@ -96,7 +106,9 @@ Shader "Kongling/SkyIslands" {
         mountain+=float3(.078,.12,.14)*(1-valley);
         float opacity=smoothstep(-36,82,p.y)*lerp(.68,.49,distant);
         opacity*=(1-_IslandPresence)*(1-smoothstep(53,109,_WorldSpaceCameraPos.y));
-        return float4(lerp(ValleySky(-V),mountain,opacity*(1-_WaterView)),1);
+        opacity*=smoothstep(58,196,d)*(1-_WaterView);
+        clip(opacity-.0005);
+        return float4(lerp(ValleySky(-V),mountain,opacity),1);
     }
     if(abs(k-4)<.1 || abs(k-7)<.1){
         float veins=1-smoothstep(.018,.11,abs(sin(q.x*2.48+q.y*.55+weather*4.1+m.g)));
@@ -146,14 +158,14 @@ Shader "Kongling/SkyIslands" {
  #pragma fragment depthFrag
  #pragma target 3.0
  #pragma multi_compile_shadowcaster
- struct caster {V2F_SHADOW_CASTER;};
+ struct caster {V2F_SHADOW_CASTER; float kind:TEXCOORD1;};
  caster depthVert(appdata_full v){
-    caster o;
+    caster o;o.kind=v.texcoord.x;
     v.vertex=Terrace(v);
     TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
     return o;
  }
- float4 depthFrag(caster i):SV_Target{SHADOW_CASTER_FRAGMENT(i)}
+ float4 depthFrag(caster i):SV_Target{clip(abs(i.kind-3)-.1);SHADOW_CASTER_FRAGMENT(i)}
  ENDCG
  }
  } }

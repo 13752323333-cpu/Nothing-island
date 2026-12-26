@@ -5,6 +5,17 @@ Shader "Kongling/RainPaper" {
     CGINCLUDE
     #include "UnityCG.cginc"
     float _TimeAtWater;
+    float4 _Visitor;
+    // A window behind the visitor must never fill the near plane when the
+    // camera orbits. Evaluate its centre as a unit in both colour and depth.
+    void sight(){
+        if(_Visitor.w<.5)return;
+        float3 v=_Visitor.xyz-_WorldSpaceCameraPos;
+        float3 w=unity_ObjectToWorld._m03_m13_m23-_WorldSpaceCameraPos;
+        float along=saturate(dot(w,v)/max(.01,dot(v,v)));
+        clip(length(w)-1.24);
+        clip(length(w-along*v)-(.67+.79*along));
+    }
     // Only move the pinned pieces. Do this in the depth pass too, otherwise
     // moving ears, fins and fingers leave holes against the cloud layer.
     void play(inout appdata_full v){
@@ -69,6 +80,7 @@ Shader "Kongling/RainPaper" {
                 lerp(hash(i+float2(0,1)),hash(i+1),u.x),u.y);
         }
         float4 frag(io i):SV_Target{
+            sight();
             float3 view=_WorldSpaceCameraPos-i.world;
             float d=length(view);
             view/=max(.001,d);
@@ -131,7 +143,7 @@ Shader "Kongling/RainPaper" {
             TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
             return o;
         }
-        float4 frag(v2f i):SV_Target{ SHADOW_CASTER_FRAGMENT(i) }
+        float4 frag(v2f i):SV_Target{ sight(); SHADOW_CASTER_FRAGMENT(i) }
         ENDCG
     }
  }

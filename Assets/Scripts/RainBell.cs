@@ -6,7 +6,10 @@ internal sealed partial class ForestMesh {
     public void RainDrop(Vector3 center,Vector3 size,Color tint,int kind){
         int begin=p.Count;
         Oval(center,size,tint,kind,5,3);
-        for(int i=begin;i<p.Count;i++)grain[i]=new Vector2(center.y,0);
+        for(int i=begin;i<p.Count;i++){
+            uv[i]=new Vector2(kind,center.x);
+            grain[i]=new Vector2(center.y,center.z);
+        }
     }
 }
 
@@ -87,7 +90,7 @@ internal sealed partial class RainBell : System.IDisposable {
     static void Show(Transform t,bool value){if(t.gameObject.activeSelf!=value)t.gameObject.SetActive(value);}
     public void Pulse()=>throb=1;
     public void Release()=>glow=1;
-    public void Step(Vector3 p,DeepSea sea,int island,Vector3 pool,RainStory story,RainRitual act,float dt,Vector3 door=default,bool study=false){
+    public void Step(Vector3 p,DeepSea sea,int island,Vector3 pool,RainStory story,RainRitual act,float dt,Vector3 door=default,bool study=false,Vector3? partner=null){
         time+=dt;glow=Max(0,glow-dt*.24f);throb=Max(0,throb-dt*.58f);
         bool high=p.y>105;
         Show(tower,high);
@@ -138,7 +141,7 @@ internal sealed partial class RainBell : System.IDisposable {
         if((pane || recall || act.WindowAtHome) && window==null)window=new RainWindow();
         if(recall)window.Recall(story.Windows.Last,p,act.PageAge,dt);
         else if(act.WindowAtHome)window.Home(story.Windows.Last,door,act.PageAge,dt);
-        else if(pane)window.Show(island,pool,p,act,dt);
+        else if(pane)window.Show(island,pool,p,act,dt,partner);
         else window?.Hide();
         Show(veil,wet && !act.AtWindow && !study);
         if(!wet)return;
@@ -147,6 +150,9 @@ internal sealed partial class RainBell : System.IDisposable {
         var center=dive?sea.Encounter:pool;
         veil.position=center;
         veil.localScale=Vector3.one*(dive?1:.67f);
+        water.SetVector("_Visitor",new Vector4(p.x,p.y+1.24f,p.z,1));
+        water.SetVector("_VisitorB",partner.HasValue?(Vector4)(partner.Value+Y*1.24f):Vector4.zero);
+        water.SetFloat("_Paired",partner.HasValue?1:0);
         water.SetFloat("_Near",dive?SmoothStep(0,1,InverseLerp(14,5,(p-center).magnitude)):0);
         water.SetFloat("_RainTime",time);water.SetFloat("_Down",clear?1:0);
         water.SetColor("_Dew",C(Pigment(id)));water.SetFloat("_Strike",glow);

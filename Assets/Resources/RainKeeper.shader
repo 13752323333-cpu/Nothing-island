@@ -6,6 +6,14 @@ Shader "Kongling/RainKeeper" {
         #include "UnityCG.cginc"
         float _RainTime,_RainMask,_Down,_Strike,_LaneClock,_BellWave,_Knocker,_Near;
         float3 _Dew;
+        float4 _Visitor,_VisitorB;
+        float _Paired;
+        float2 divert(float3 center,float3 actor){
+            float3 d=center-actor;
+            float edge=length(d.xz);
+            return (d.xz+float2(.0001,0))/max(.0001,edge)*
+                max(0,1.16-edge)*(1-smoothstep(.99,1.88,abs(d.y)));
+        }
         struct io{
             float4 pos:SV_POSITION;
             float3 p:TEXCOORD0;
@@ -19,6 +27,7 @@ Shader "Kongling/RainKeeper" {
             float3 p=v.vertex.xyz;
             float k=v.texcoord.x;
             float restored=0;
+            float3 center=p;
             if(k>3.5 && k<10.5)
                 restored=fmod(floor(_RainMask/exp2(k-4)),2);
             if(k>10.5 && k<12.5){
@@ -28,15 +37,27 @@ Shader "Kongling/RainKeeper" {
                 float phase=frac(k<11.5?_LaneClock*.26:_RainTime*rate);
                 float lane=v.texcoord1.x;
                 float laneShift=(phase-step(scale,lane+(k<11.5?14:0)+phase*scale))*scale;
+                center=float3(v.texcoord.y,lane+laneShift,v.texcoord1.y);
                 p.y+=laneShift;
-                p.x+=sin(_RainTime*1.5+p.y*.76+p.z)*.29;
-                p.z+=.23*cos(_RainTime+lane+p.x);
+                float2 drift=float2(.29*sin(_RainTime*1.5+center.y*.76+center.z),
+                                    .23*cos(_RainTime+lane+center.x));
+                center.xz+=drift;
+                p.xz+=drift;
+
             }else if(k>12.5){
                 float u=_RainTime*.48;
                 p.xz=mul(float2x2(cos(u),-sin(u),sin(u),cos(u)),p.xz);
                 p.y+=.26*sin(_RainTime+p.z);
+                center=p;
             }
             o.local=p;o.p=mul(unity_ObjectToWorld,float4(p,1)).xyz;
+            if(k>11.5){
+                float3 w=mul(unity_ObjectToWorld,float4(center,1)).xyz;
+                float2 delta=divert(w,_Visitor.xyz);
+                w.xz+=delta;
+                if(_Paired>.5)delta+=divert(w,_VisitorB.xyz);
+                o.p.xz+=delta;
+            }
             o.n=UnityObjectToWorldNormal(v.normal);
             o.pos=mul(UNITY_MATRIX_VP,float4(o.p,1));
             o.type=float2(k,restored);o.ink=v.color.rgb;
@@ -44,7 +65,15 @@ Shader "Kongling/RainKeeper" {
         }
         void visibility(io i,float d){
             if(i.type.x>12.5)clip(.48-_Down);
-            if(i.type.x>10.5)clip(d-.9);
+            if(i.type.x>10.5){
+                clip(d-1.48);
+                if(i.type.x>11.5){
+                    float3 v=_Visitor.xyz-_WorldSpaceCameraPos;
+                    float3 w=i.p-_WorldSpaceCameraPos;
+                    float along=saturate(dot(w,v)/max(.01,dot(v,v)));
+                    clip(length(w-along*v)-(.18+.84*along));
+                }
+            }
             if(i.type.x>11.5 && _Near>.01){
                 // Open the screen-facing half as the swimmer comes close.
                 // The same cut belongs in the camera depth pass.

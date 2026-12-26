@@ -14,8 +14,68 @@ internal sealed partial class ForestMesh {
     }
 }
 
-// A single, two-sided paper theatre on the currently visited spring. No
-// colliders or second camera. Even the small props have depth during the turn.
+// The spring is open to swimmers even when the frame hangs above it.
+// Either traveller can deflect the pendant without moving the other.
+// A light travelling charm hangs from an invisible thread of water. The
+// vertical swim path stays open. Contacts transfer motion to the charm only.
+internal struct HangingCharm {
+    Vector2 offset,velocity,side;
+    static Vector2 Plane(Vector3 v)=>new Vector2(v.x,v.z);
+    static Vector2 Across(Vector2 v)=>new Vector2(-v.y,v.x);
+    static float Clearance(float y)=>1.87f*SmoothStep(0,1,InverseLerp(-1.68f,-.62f,y))*
+        SmoothStep(0,1,InverseLerp(3.94f,2.72f,y));
+
+    // Project onto the outside of two disks. Projecting first against one
+    // then the other alone can trap the glass between the two visitors.
+    static Vector2 Outside(Vector2 q,Vector2 a,float ra,Vector2 b,float rb,Vector2 fallback){
+        var da=q-a;
+        if(da.sqrMagnitude<ra*ra)
+            q=a+ra*(da.sqrMagnitude>.00001f?da.normalized:fallback);
+        var db=q-b;
+        if(db.sqrMagnitude>=rb*rb)return q;
+        q=b+rb*(db.sqrMagnitude>.00001f?db.normalized:fallback);
+        if((q-a).sqrMagnitude>=ra*ra)return q;
+        var axis=b-a;
+        float span=axis.magnitude;
+        if(span<=Abs(ra-rb)+.0001f || span>=ra+rb)
+            return a+ra*(span>.0001f?-axis/span:fallback);
+        axis/=span;
+        float x=.5f*(span+(ra*ra-rb*rb)/span);
+        var hinge=a+axis*x;
+        var dy=Across(axis)*Sqrt(Max(0,ra*ra-x*x));
+        return Vector2.Dot(q-hinge+fallback*.0001f,dy)>=0?hinge+dy:hinge-dy;
+    }
+    public Vector3 Move(Vector3 anchor,Vector3 feet,Vector3? other,float dt,out float lean){
+        var a=Plane(feet-anchor);
+        float ra=Clearance(anchor.y-feet.y);
+        var b=other.HasValue?Plane(other.Value-anchor):Vector2.zero;
+        float rb=other.HasValue?Clearance(anchor.y-other.Value.y):0;
+        // Pick one side on approach and keep it on the way out. Deciding
+        // anew every frame makes a head-on encounter flicker between sides.
+        float wa=ra*SmoothStep(0,1,InverseLerp(4.35f,.32f,a.magnitude));
+        float wb=rb*SmoothStep(0,1,InverseLerp(4.35f,.32f,b.magnitude));
+        var near=wa>=wb?a:b;
+        if(wa+wb==0 && offset.sqrMagnitude<.002f)side=default;
+        if(side==default && wa+wb>0)
+            side=near.sqrMagnitude>.25f?Across(near).normalized:Vector2.right;
+        Vector2 desired=side*(1.13f*Max(wa,wb));
+        float h=Clamp(dt,0,.12f);
+        while(h>0){
+            float step=Min(h,1f/90);
+            float k=wa+wb>.001f?12:4.9f;
+            velocity+=((desired-offset)*(k*k)-velocity*(1.48f*k))*step;
+            offset+=velocity*step;
+            h-=step;
+        }
+        var contact=Outside(offset,a,ra,b,rb,side);
+        var normal=(contact-offset).normalized;
+        velocity-=normal*Min(0,Vector2.Dot(velocity,normal));
+        offset=contact;
+        lean=Clamp(-4*velocity.x+6*offset.x,-23,23);
+        return anchor+new Vector3(offset.x,Min(.67f,.07f*offset.sqrMagnitude),offset.y);
+    }
+}
+
 internal sealed class RainWindow : System.IDisposable {
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
     static readonly Color Gold=C(0xe9b461),Teal=C(0x215953),Ink=C(0x372534),
@@ -24,8 +84,10 @@ internal sealed class RainWindow : System.IDisposable {
     readonly Material paper=new Material(Resources.Load<Shader>("RainPaper"));
     Transform root;
     int island=-1;
+    HangingCharm charm;
     float age;
     void Clear(){
+        charm=default;
         if(!root)return;
         root.gameObject.SetActive(false);
         IslandResources.Free(root.GetComponent<MeshFilter>().sharedMesh);IslandResources.Free(root.gameObject);
@@ -43,7 +105,7 @@ internal sealed class RainWindow : System.IDisposable {
         // The moonship carries a lantern off its bowsprit at Z +2.17.
         // Keep even a north-facing camera on the near side of that light.
         var at=pool+Y*3.14f-(id==5?Z*1.85f:Vector3.zero);
-        if(reading)at.y=Max(at.y,p.y+2.72f);
+        if(reading)at.y=Max(at.y,p.y+3.07f);
         return at;
     }
     public static void Frame(Vector3 pool,Vector3 p,RainRitual ritual,float aspect,
@@ -56,6 +118,7 @@ internal sealed class RainWindow : System.IDisposable {
         focus=center-Y*(.158f*4.38f*Tan(lens*Deg2Rad*.5f));
     }
     public void Hide(){
+        charm=default;
         if(root && root.gameObject.activeSelf)root.gameObject.SetActive(false);
     }
     void Bind(int id,float dt){
@@ -68,6 +131,7 @@ internal sealed class RainWindow : System.IDisposable {
         }
         if(!root.gameObject.activeSelf)root.gameObject.SetActive(true);
         age+=dt;
+        paper.SetVector("_Visitor",Vector4.zero);
         paper.SetFloat("_TimeAtWater",age);
     }
     public void Recall(int last,Vector3 p,float elapsed,float dt){
@@ -89,7 +153,7 @@ internal sealed class RainWindow : System.IDisposable {
         root.localScale=Vector3.one*.392f;
         paper.SetFloat("_Listening",.33f);
     }
-    public void Show(int id,Vector3 pool,Vector3 p,RainRitual ritual,float dt){
+    public void Show(int id,Vector3 pool,Vector3 p,RainRitual ritual,float dt,Vector3? partner=null){
         Bind(id,dt);
         float facing=0,turn=0;
         var center=Centre(pool,id,p,ritual.AtWindow);
@@ -101,7 +165,13 @@ internal sealed class RainWindow : System.IDisposable {
         }else facing=12*Sin(age*.74f)+age*8;
         float size=.527f;
         var at=center+Y*(ritual.AtWindow?.018f:.089f)*Sin(age*1.64f);
-        root.SetPositionAndRotation(at,Quaternion.Euler(0,facing,1.25f*Sin(age*.85f)));
+        float lean=0;
+        if(ritual.AtWindow)charm=default;
+        else{
+            at=charm.Move(at,p,partner,dt,out lean);
+            paper.SetVector("_Visitor",new Vector4(p.x,p.y+1.32f,p.z,1));
+        }
+        root.SetPositionAndRotation(at,Quaternion.Euler(0,facing,lean+1.25f*Sin(age*.85f)));
         root.localScale=Vector3.one*size;
         paper.SetFloat("_Listening",ritual.AtWindow?.34f+.51f*Sin(PI*turn):0);
     }
