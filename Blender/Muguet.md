@@ -163,7 +163,7 @@ blender -b --factory-startup --python-exit-code 1 -P Blender/muguet_motion.py --
 
 ## 游戏里的全身动作
 
-Unity 的两套全身模型各有 48 根骨骼，姿势与表情由 `Assets/Scripts/Spirit.cs` 和 `Assets/Scripts/SpiritGestures.cs` 驱动。静止约一秒后，侧耳、接光、舒展、逐叶、仰望和低头致意依次触发。脚本可调用 `spirit.Cue(SpiritGestures.Gesture.CatchLight)`，请求在下一次适合的静止时机执行。多个请求保留最近一次。待机动作由各端本地播放。联机时同步形象和跃起状态。
+Unity 的两套全身模型各有 66 根骨骼，姿势与表情由 `Assets/Scripts/Spirit.cs` 和 `Assets/Scripts/SpiritGestures.cs` 驱动。静止约一秒后，侧耳、接光、舒展、逐叶、仰望和低头致意依次触发。脚本可调用 `spirit.Cue(SpiritGestures.Gesture.CatchLight)`，请求在下一次适合的静止时机执行。多个请求保留最近一次。待机动作由各端本地播放。联机时同步形象和跃起状态。
 
 加速时手臂向后，减速时伸手稳住身体。持续移动时交替掠草和侧看，飞行时随转向与升降调整双臂和翼面。原有摇铃、游泳与坐姿优先，坐定后会缓缓闭目。贴地移动时双脚保持前后错开，脚尖自然下垂。碰撞和位移仍由原有控制器负责。
 

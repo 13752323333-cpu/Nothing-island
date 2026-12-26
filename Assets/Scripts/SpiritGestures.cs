@@ -5,14 +5,19 @@ using UnityEngine;
 public sealed class SpiritGestures {
     public enum Gesture { Listen, CatchLight, Stretch, DriftLeaf, Wonder, Bow }
     public struct Arm {
-        public float lift,fold,spread,palm,roll;
-        public void Add(float w,float a,float b,float c,float d,float e){
+        public float lift,fold,spread,palm,roll,turn,open,across;
+        // Rotate the palm about the forearm, uncurl the fingers and draw
+        // the forearm across the chest independently of the elbow bend.
+        public void Add(float w,float a,float b,float c,float d,float e,
+                        float supinate=0,float unfurl=0,float inward=0){
             lift+=a*w;fold+=b*w;spread+=c*w;palm+=d*w;roll+=e*w;
+            turn+=supinate*w;open+=unfurl*w;across+=inward*w;
         }
     }
     public struct Pose {
         public Arm left,right;
         public float yaw,pitch,lean,close,smile,focus,attention,wing,curiosity;
+        public float twist,bend,sway;
     }
     float still,weight,velocity,effort,updraft;
     float seatedTime,flightTime,groundTime;
@@ -32,55 +37,76 @@ public sealed class SpiritGestures {
     static float Lag(float value,float target,float dt,float rate) =>
         Mathf.Lerp(target,value,Mathf.Exp(-dt*rate));
 
-    static void Act(ref Pose pose,Gesture gesture,float t,float strength){
-        // Let the eyes lead and the hands settle last.
-        float see=strength*Hold(t,.10f,.68f,2.46f,3.24f);
-        float body=strength*Hold(t,.22f,1.15f,2.18f,3.26f);
-        float hand=strength*Hold(t,.43f,1.27f,2.32f,3.49f);
-        float trail=strength*Hold(t,.61f,1.59f,2.47f,3.62f);
-        float beat=Mathf.Sin(t*5.4f);
+    void Act(ref Pose pose,Gesture gesture,float t,float strength){
+        // Eyes, rib cage, elbow and wrist arrive on successive beats.
+        // The first hand has already begun to settle when the second opens.
+        float see=strength*Hold(t,.08f,.72f,2.4f,3.28f);
+        float body=strength*Hold(t,.18f,1.22f,2.21f,3.48f);
+        float hand=strength*Hold(t,.36f,1.39f,2.39f,3.63f);
+        float trail=strength*Hold(t,.58f,1.65f,2.54f,3.81f);
+        float lift=strength*Hold(t,.31f,.89f,1.02f,1.72f);
+        float fall=strength*Hold(t,2.25f,2.91f,3.02f,3.83f);
+        float ripple=Mathf.Sin((t-1.34f)*3.45f);
+        float turn=alternate?.82f:1;
         pose.attention=see;
         switch(gesture){
         case Gesture.Listen:
-            pose.focus=-see;pose.yaw=-15*see;pose.lean=10*body;pose.pitch=4*body;
-            pose.left.Add(hand,26,105,22,-8,20);
-            pose.right.Add(body,-8,4,6,7,-3);
-            pose.wing=-8*body;
+            pose.focus=-.87f*see;pose.yaw=-13*see;pose.lean=7.5f*body;pose.pitch=3*body;
+            pose.twist=-6*body;pose.bend=3*body;pose.sway=body;
+            pose.left.Add(hand,60,106,10,-8,6,26,1);
+            pose.left.Add(lift,0,-16,8,-8,0);
+            pose.left.Add(trail,3,2,-3,6,6,6,0,12);
+            pose.right.Add(body,-9,7,5,4,-3);
+            pose.wing=-6*body;
             break;
         case Gesture.CatchLight:
-            pose.focus=see;pose.yaw=10*see;pose.pitch=7*see-13*trail;
-            pose.lean=-5*body;pose.smile=trail;
-            pose.right.Add(hand,50,56,20,0,0);
-            pose.right.Add(trail,0,-7,0,-21+4*beat,16);
-            pose.left.Add(trail,29,36,4,-12,-8);
+            pose.focus=.81f*see;pose.yaw=9*see;pose.pitch=6*see-14*trail;
+            pose.lean=-4*body;pose.smile=trail;
+            pose.twist=6*body;pose.bend=3*trail;pose.sway=-body;
+            pose.right.Add(hand,59,42,4,-13,4,68,.74f);
+            pose.right.Add(trail,0,-5,-3,4+3*ripple,6,22,.24f,37);
+            pose.left.Add(trail,40,47,1,-13,0,67,.53f,38);
+            pose.right.Add(lift,-6,15,8,-11,0);
             break;
         case Gesture.Stretch:
-            pose.pitch=11*body;pose.lean=5*hand;pose.wing=13*body;
-            pose.close=strength*Hold(t,.8f,1.03f,1.97f,2.28f);
-            pose.left.Add(body,36,7,79,-9,15);
-            pose.right.Add(hand,41,6,85,-12,22);
+            pose.pitch=9*body;pose.lean=6*hand;pose.wing=8*body;
+            pose.bend=-5*body;pose.sway=.82f*body;pose.twist=4*trail;
+            pose.close=strength*Hold(t,.76f,1.12f,1.99f,2.43f);
+            pose.left.Add(body,21,10,62,-4,13,18,.88f);
+            pose.right.Add(hand,26,8,alternate?87:98,-6,16,23,1);
+            pose.right.Add(trail,-3,4,3,4,-10,16);
+            pose.left.Add(lift,9,4,0,-11,-18);
+            pose.right.Add(fall,6,8,0,-9,11);
             break;
         case Gesture.DriftLeaf:
-            pose.focus=-see+1.54f*trail;pose.yaw=-17*see+27*trail;
-            pose.lean=6*body-11*trail;pose.pitch=6*body-10*trail;
-            pose.left.Add(body,27,22,49,3,0);
-            pose.left.Add(trail,4,9,-6,-16,24*beat);
-            pose.right.Add(hand,-9,4,12,6,4);
+            pose.focus=-see+1.61f*trail;pose.yaw=-15*see+24*trail;
+            pose.lean=5*body-10*trail;pose.pitch=7*body-10*trail;
+            pose.twist=-7*body+12*trail;pose.sway=body-1.66f*trail;
+            pose.left.Add(body,36,29,45,-5,10,29,.78f);
+            pose.left.Add(trail,15,3,-26,-7,11*ripple,17,.22f,18);
+            pose.right.Add(hand,-9,4,10,5,4);
             break;
         case Gesture.Wonder:
-            pose.pitch=14*body;pose.smile=hand;pose.lean=-4*trail;
-            pose.left.Add(hand,39,46,14,-16,-13);
-            pose.right.Add(trail,40,49,14,-28,10);
-            pose.wing=8*hand;
+            pose.pitch=11*body;pose.smile=hand;pose.lean=-4*trail;
+            pose.bend=-3*body;pose.twist=-3*body;pose.sway=-.45f*hand;
+            pose.left.Add(hand,42,74,4,-6,-6,37,.48f,48);
+            pose.right.Add(trail,35,73,2,-9,3,43,.7f,47);
+            pose.left.Add(lift,4,-11,9,-12,0);
+            pose.wing=6*hand;
             break;
         case Gesture.Bow:
-            pose.pitch=-16*body+4*trail;pose.lean=-4*body;pose.smile=trail;
-            pose.close=strength*Hold(t,.68f,.92f,1.98f,2.19f);
-            pose.right.Add(hand,36,84,5,-16,8);
-            pose.left.Add(body,-12,6,11,6,8);
-            pose.wing=-10*body;
+            pose.pitch=-11*body+4*trail;pose.lean=-3*body;pose.smile=trail;
+            pose.bend=11*body;pose.twist=-4*body;pose.sway=-.52f*body;
+            pose.close=strength*Hold(t,.64f,.97f,2.03f,2.44f);
+            pose.right.Add(hand,46,81,3,-10,1,-13,.56f,55);
+            pose.left.Add(body,-8,4,10,3,3,9,.43f);
+            pose.wing=-8*body;
             break;
         }
+        pose.left.Add(fall,0,4,4,-4,-4);
+        pose.right.Add(fall,0,3,3,-3,-2);
+        pose.sway*=turn;
+        pose.lean*=turn;
     }
 
     public Pose Step(float dt,bool cut,float speed,float vertical,float bank,float skimWeight,float lift,
@@ -94,7 +120,7 @@ public sealed class SpiritGestures {
         bool calm=speed<.075f && lift<.03f && free>.985f && Mathf.Abs(bank)<.16f;
         // Fade the old phrase on an interruption. Short stops never restart it.
         if(!calm||queued||still>5.6f){
-            weight=Mathf.Max(0,weight-3.35f*dt);
+            weight=Mathf.Max(0,weight-2.5f*dt);
             wasStill=false;
         }
         if(calm && weight<=0 && !wasStill){
@@ -132,7 +158,9 @@ public sealed class SpiritGestures {
         float skim=skimSpeed*Hold(groundTime,.85f,1.77f,2.89f,3.98f);
         float glance=skimSpeed*Hold(groundTime,3.98f,4.6f,5.04f,5.9f);
         p.curiosity+=.27f*glance;p.smile+=.14f*skim;
-        p.left.Add(skim,5,7,35,8,-18);
+        p.left.Add(skim,8,5,19,5,-9,13,.73f);
+        p.twist+=2.7f*skim+2.3f*corner;
+        p.bend+=1.9f*push-2.7f*brake;
         p.focus+=glance-.64f*skim;p.yaw+=10*glance-6*skim;p.pitch-=4*skim;
         float coast=fly*Hold(flightTime,.44f,1.52f,3.7f,5.2f);
         p.wing+=3*coast;
@@ -141,18 +169,19 @@ public sealed class SpiritGestures {
             float outside=Mathf.Max(0,-s*corner),inside=Mathf.Max(0,s*corner);
             float feather=fly*Mathf.Sin(time*2.22f+.84f*s);
             Arm arm=i==0?p.left:p.right;
-            arm.Add(push,-14,6,7,-12,0);
-            arm.Add(brake,18,14,14,9,9);
-            arm.Add(outside,8,3,20,0,-15);
-            arm.Add(inside,-9,10,-3,0,9);
-            arm.Add(coast,5+s*5,-4,25,-9,0);
-            arm.Add(feather,1,2,3,7,9);
-            arm.Add(fly*updraft,-10,0,6,5,0);
+            arm.Add(push,-9,5,5,-7,3,6,.55f);
+            arm.Add(brake,12,11,9,6,6,12,.3f);
+            arm.Add(outside,7,3,14,-4,-10,9,.77f);
+            arm.Add(inside,-6,6,-4,0,7);
+            arm.Add(coast,4+s*4,-3,12+s*3,-6,1,8,.58f);
+            arm.Add(feather,1,1,2,4,5);
+            arm.Add(fly*updraft,-6,0,4,3,0);
             if(i==0)p.left=arm;else p.right=arm;
         }
         seatedTime=sit>.5f?Mathf.Repeat(seatedTime+dt,10):0;
         float drowse=sit*Hold(seatedTime,2,3.5f,6.1f,7.8f);
-        p.close=Mathf.Max(p.close,drowse);p.pitch-=8*drowse;p.lean+=6*drowse;
+        p.close=Mathf.Max(p.close,drowse);p.pitch-=7*drowse;p.lean+=7*drowse;
+        p.bend+=4*drowse;p.twist-=3*drowse;
         return p;
     }
 }

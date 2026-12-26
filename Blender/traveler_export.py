@@ -15,9 +15,10 @@ def export(path,compress=None,glb=False):
     group = next(c for c in scene.collection.children if c.name.startswith('01 |'))
     meshes = sorted((o for o in group.objects if o.type=='MESH'),key=lambda o:o.name)
     rig = next(o for o in group.objects if o.type=='ARMATURE')
-    assert len(meshes)==5 and len(rig.data.bones)==48
+    assert len(meshes)==7 and len(rig.data.bones)==66
     # Armatures and shape keys are exported on the original control surfaces.
     # Shader edits below apply only to this disposable copy of the scene.
+    processed = set()
     for o in meshes:
         for kb in o.data.shape_keys.key_blocks[1:] if o.data.shape_keys else ():
             kb.value = 0
@@ -25,6 +26,9 @@ def export(path,compress=None,glb=False):
             if mod.type!='ARMATURE':
                 o.modifiers.remove(mod)
         for ma in o.data.materials:
+            if ma in processed:
+                continue
+            processed.add(ma)
             tr = ma.node_tree
             bs = tr.nodes.get('Principled BSDF')
             albedo = next((n for n in tr.nodes if n.label=='Albedo'),None)
@@ -40,7 +44,7 @@ def export(path,compress=None,glb=False):
                 for link in list(bs.inputs[pin].links):
                     tr.links.remove(link)
             if normal:
-                bs.inputs['Roughness'].default_value = (.49,.24,.33,.59)[meshes.index(o)]
+                bs.inputs['Roughness'].default_value = (.49,.24,.33,.59)[min(3,meshes.index(o))]
             for n in tr.nodes:
                 if n.type!='TEX_IMAGE' or not n.image:
                     continue

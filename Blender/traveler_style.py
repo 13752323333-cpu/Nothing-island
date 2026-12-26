@@ -7,6 +7,7 @@ import numpy as np
 
 import muguet as m
 from muguet import B, Part, unit, G, lin, mix, ease_span, vec
+from traveler_wings import socket
 from traveler_body import design, side, GOLD, CLOTH, THREAD, torso_weights
 
 def textile(name, grid, colour, finish=CLOTH, closed=True, weights=None, thickness=0.):
@@ -305,8 +306,9 @@ def petal_layers():
     def cup(t,a):
         r = 51+53*t+4*sin(pi*t)
         d = 39+44*t
-        z = 510+162*t-9*t*cos(a)+5*t**6*cos(13*a)
-        return V((r*sin(a),632-d*cos(a)+8*t,z))
+        z = 510+162*t-9*t*cos(a)+5*t**6*cos(13*a)+31*t*t*max(0.,-cos(a))**2
+        sway = 2.8*max(0.,-cos(a))*G(z-636,42)
+        return V((r*sin(a),632-d*cos(a)+8*t+sway,z))
     base = [[cup(i/10,tau*j/78) for j in range(78)] for i in range(11)]
     textile('Corolla • core',base,'e7e2cc',(.63,0,.055),
             weights=petal_weights,thickness=1.2)
@@ -319,6 +321,7 @@ def petal_layers():
             phase = 1.73*j+level*.94
             start_z = start+8*cos(phase)+4.5*sin(a)
             drop = length-15*cos(a)+5.7*sin(phase)-6*level*.24
+            drop += (52-8*level)*max(0.,-cos(a))**1.53
             def path(t,v):
                 bulge = sin(pi*t)
                 edge = abs(v)
@@ -335,6 +338,7 @@ def petal_layers():
                 r -= 11.6*G(z-555,46)*(.86+.14*cos(a))
                 x = r*sin(b)
                 y = 632+12*t*t+8.6*t*max(0,-cos(b))-(r*.79+2.2*t)*cos(b)
+                y += 2.8*max(0.,-cos(b))*G(z-636,42)
                 return V((x,y,z))
             blade('Corolla • '+str(level+1),path,colours[(j+level)%3],
                   petal_weights,rows=13,cols=9,thickness=1.02)
@@ -353,7 +357,7 @@ def petal_layers():
         a = (j+.48)*tau/10
         phase = 2.74*j+.85
         z0 = 436+12*sin(phase)+12*cos(3*a)
-        end = 636-13*cos(a)+14*cos(phase)
+        end = 636-13*cos(a)+14*cos(phase)+23*max(0.,-cos(a))**2
         def sepal(t,u):
             z = z0+(end-z0)*t
             flared = ease_span((z-480)/99)
@@ -397,6 +401,15 @@ def heart():
                                 (546,59,587,676),(572,68,582,683)])
         w,front,back = [np.interp(z,table[:,0],table[:,i]) for i in (1,2,3)]
         return V(((w+dist)*sin(a),(front+back)/2-((back-front)/2+dist)*cos(a),z))
+    # Two softly scalloped lines trace the lip of the flower. They belong to
+    # the fitted top so the detail leaves the avatar with that item.
+    for i,r in enumerate((1.15,.67)):
+        def garland(t):
+            a = tau*t
+            z = 380+4.5*(1+cos(10*a))+i*4.2+5.2*cos(a)
+            return point(a,z,3.3)
+        trim(garland,r,'e0bb78' if i else 'fff0c6',steps=120,n=5,
+             weights=lambda p:torso_weights(p.z),label='Lily • piping')
     tint = ('edd5b0','fffcf3','fff8de','ead095')
     for j in range(10):
         a = j*tau/10
@@ -426,16 +439,21 @@ def heart():
 
 
 def tailor(body):
+    start = len(B[3])
     if body.male:
         sprout()
+        mid = len(B[3])
     else:
         heart()
+        mid = len(B[3])
         petal_layers()
+    for i,part in enumerate(B[3][start:],start):
+        part.wardrobe = 1 if i<mid else 2
     # The wings leave the back through a pair of small pearl-coloured bases.
     for s in (-1,1):
-        y,z = (669,413) if body.male else (666,413)
+        y,z = socket(body.male)-2,413
         for dx,dy,rz,col in ((0,0,15,'c7b07c'),(0,3,12,'fff9dc')):
-            foot = m.orb(3,'Wing hinge',(s*(21+dx),y+dy,z),(5.2,4.6,rz),col,12,8,(.34,.19,.065))
+            foot = m.orb(3,'Wing hinge',(s*(21+dx),y+dy,z),(5.2,8.7,rz),col,12,8,(.34,.19,.065))
             foot.follows = {'Chest':1}
             foot.finished = True
 
@@ -496,9 +514,17 @@ def sprout():
     for r,y,c in ((10.7,582.5,'ba8c43'),(9.2,580.4,'f6d88a'),(7.7,578,'eaa83b')):
         m.orb(3,'Sap',(0,y,412),(r,3.5,.82*r),c,16,10,(.23,.42,.154))
     m.orb(3,'Sunlit',(-2,574.67,409.5),(2.3,.49,1.13),'fff8d7',10,5,(.18,.01,.92))
-    for j in range(3):
-        y = (581.,580.5,581.)[j]
-        m.orb(3,'Stamen',(0,y,433+15*j),(1.74,2.25,2.4),'caa859',8,6,THREAD)
+    # Crossed cords and two small rows of dull-gold eyelets sit just
+    # above the fitted panel. Keep them clear of the free hem below.
+    for s in (-1,1):
+        for j in range(4):
+            z = 425+12*j
+            y = (579.,577.9,577.4,578.)[j]
+            m.orb(3,'Eyelet',(s*10,y,z),(2.1,2.6,2.1),'b18e4f',8,6,THREAD)
+            if j<3:
+                trim(lambda t:(s*10*(1-2*t),y-1.1-(2.6+.72*s)*sin(pi*t),z+12*t),
+                     1.36,'d4af6c' if s==1 else 'b79156',steps=9,n=6,
+                     weights=lambda p:torso_weights(p.z),label='Seedling • ties')
 
 
 

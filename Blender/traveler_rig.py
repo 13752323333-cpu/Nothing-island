@@ -73,7 +73,7 @@ def bind(body,tag):
         bone('UpperArm'+t,'Clavicle'+t,shoulder,elbow)
         bone('Forearm'+t,'UpperArm'+t,elbow,wrist)
         bone('Hand'+t,'Forearm'+t,wrist,hand_point(s,1,0,710))
-        hip,knee,ankle = (s*41,637,622),(s*52,622,830),(s*62,637,1050)
+        hip,knee,ankle = (s*41,637,622),(s*52,622,830),(s*62,635,1075)
         bone('Thigh'+t,'Hips',hip,knee)
         bone('Shin'+t,'Thigh'+t,knee,ankle)
         bone('Foot'+t,'Shin'+t,ankle,foot_point(s,0,578,1091))
@@ -99,6 +99,7 @@ def translate(rig):
     offset = V((0,0,(SOLE-473)*unit))
     shift = Matrix.Translation(offset)
     rig.data.transform(shift)
+    rig.data.update_tag()
     for o in m.low:
         o.data.transform(shift,shape_keys=True)
         o.data.update()
@@ -107,15 +108,17 @@ def translate(rig):
             if not o.name.startswith('Section'):
                 o.location += offset
     bpy.context.view_layer.update()
+    # Hair curves are expressed in portrait coordinates. Use the actual
+    # rest bone tail as the attachment frame, even if Blender has not yet
+    # evaluated the new armature location after lifting the rig.
+    head = rig.data.bones['Head']
+    attach = head.matrix_local @ Matrix.Translation((0, head.length, 0))
     for o in m.scene.objects:
         if o.type != 'CURVES':
             continue
-        o.location += offset
-        world = o.matrix_world.copy()
-        world.translation = o.location.copy()
         o.parent = rig
         o.parent_type = 'BONE'
         o.parent_bone = 'Head'
-        bpy.context.view_layer.update()
-        o.matrix_world = world
+        o.matrix_parent_inverse = attach.inverted()
+        o.matrix_basis = shift
     bpy.context.view_layer.update()

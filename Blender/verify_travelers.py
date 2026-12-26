@@ -34,13 +34,131 @@ def moving_parts(rig,step):
         turn(rig,'Foot'+suffix,'X',-11*step)
         turn(rig,'Forewing'+suffix,'Z',s*18*step)
         turn(rig,'Hindwing'+suffix,'Z',s*18*step)
+        for k,digit in enumerate(('Index','Middle','Ring','Little')):
+            # Exercise a relaxed palm, the start of a grip, and release.
+            curl = (5.+k)*step
+            for joint,factor in (('',.64),('Mid',1.36),('Tip',.68)):
+                bone=rig.pose.bones[digit+joint+suffix]
+                axes=bone.bone.matrix_local.to_3x3()
+                bend=Matrix.Rotation(math.radians(curl*factor),3,(.53,s*.848,0.))
+                bone.rotation_quaternion=(axes.inverted() @ bend @ axes).to_quaternion()
+        turn(rig,'ThumbTip'+suffix,'X',3*step)
+        for k,digit in enumerate(('Hallux','Second','Third','Fourth','Fifth')):
+            turn(rig,digit+suffix,'X',(1.+.21*k)*step)
+    bpy.context.view_layer.update()
+
+
+def check_triangulation(xyz,faces):
+    # The FBX and GLB importers may select different diagonals. Test the
+    # two fixed splits and both length choices, as well as Blender's tessellation.
+    v = np.array(faces)
+    a = np.sum((xyz[v[:,0]]-xyz[v[:,2]])**2,axis=1)
+    b = np.sum((xyz[v[:,1]]-xyz[v[:,3]])**2,axis=1)
+    for policy,flip in (('first',np.zeros(len(v),bool)),('second',np.ones(len(v),bool)),
+                        ('short',a>b),('long',a<=b)):
+        rows = np.where(flip[:,None],np.roll(v,1,axis=1),v)
+        triangles = rows[:,[0,1,2,0,2,3]].reshape(-1,3)
+        assert_no_hits(xyz,triangles,triangles,policy)
+
+
+def assert_no_hits(xyz,triangles,welded,pose):
+    tree = BVHTree.FromPolygons(xyz.tolist(),triangles.tolist(),all_triangles=True)
+    pairs = np.asarray(tree.overlap(tree),dtype=int).reshape(-1,2)
+    i,j = pairs[pairs[:,0]<pairs[:,1]].T
+    share = np.any(welded[i,:,None]==welded[j,None,:],axis=(1,2))
+    assert share.all(), ('Intersecting triangles',pose,i[~share][:3],j[~share][:3])
+
+
+def verify_limbs(path):
+    """Check the post-import, post-skinning vertices sampled by TravelerAnatomy."""
+    with path.open('rb') as stream:
+        assert stream.read(4)==b'KLI1'
+        count,n = np.fromfile(stream,'<i4',2)
+        assert 0<count<1_000_000 and 0<n<6_000_000 and n%3==0
+        faces = np.fromfile(stream,'<i4',n).reshape(-1,3)
+        assert faces.min()>=0 and faces.max()<count
+        limb = np.fromfile(stream,'?',count)
+        tags = set()
+        for index in range(196):
+            size = int.from_bytes(stream.read(4),'little')
+            assert 0<size<80
+            tag = stream.read(size).decode('ascii')
+            assert tag not in tags
+            tags.add(tag)
+            xyz = np.fromfile(stream,'<f4',3*count).reshape(count,3)*1000
+            assert np.isfinite(xyz).all()
+            if index==0:
+                # Weld only for adjacency tests. Preserve the actual sampled
+                # triangles, excluding separate nail beds embedded in the skin.
+                assert tag=='RestBones'
+                keys,ids = np.unique(np.rint(xyz*100),axis=0,return_inverse=True)
+                surface = ids.reshape(-1)[faces]
+                parent = np.arange(len(keys))
+                def root(a):
+                    while a!=parent[a]:
+                        parent[a] = parent[parent[a]]
+                        a = parent[a]
+                    return a
+                for a,b,c in surface:
+                    first = root(a)
+                    parent[root(b)] = parent[root(c)] = first
+                sets = np.array([root(i) for i in range(len(parent))])
+                body = np.bincount(sets).argmax()
+                assert (sets==body).sum()==9130, 'Lost body seam'
+                use = (sets[surface[:,0]]==body) & np.any(limb[faces],axis=1)
+                triangles,welded = faces[use],surface[use]
+                assert len(triangles)>11000
+            assert_no_hits(xyz,triangles,welded,(path.stem,tag))
+        assert not stream.read(1)
+        print(path.stem,len(triangles),'hand and foot triangles,',len(tags),'Unity poses verified',flush=True)
+
+
+def verify_pointed_feet(rig,body,faces):
+    # Keep the real-time linear blend and the studio dual-quaternion
+    # deformation within the same heel silhouette at the flight extremes.
+    skin = next(mod for mod in body.modifiers if mod.type=='ARMATURE')
+    original = skin.use_deform_preserve_volume
+    def sample():
+        bpy.context.view_layer.update()
+        graph = bpy.context.evaluated_depsgraph_get()
+        return coordinates(body.evaluated_get(graph).data.vertices)*1000
+    rest = sample()
+    mask = rest[:,2]<150
+    widest = 0.
+    for dq in (False,True):
+        skin.use_deform_preserve_volume = dq
+        for angle in (36,54,60):
+            for suffix in ('.L','.R'):
+                turn(rig,'Foot'+suffix,'X',angle)
+                turn(rig,'Toes'+suffix,'X',5)
+            pose = sample()
+            for s in (-1,1):
+                leg = mask & (rest[:,0]*s>0)
+                heel = leg & (rest[:,1]>25) & (rest[:,2]<70)
+                ball = leg & (rest[:,1]<-75) & (rest[:,2]<35)
+                tibia = leg & (rest[:,2]>118)
+                protrude = pose[heel,1].max()-pose[tibia,1].max()
+                reach = (pose[heel,1].max()-pose[tibia,1].min())/np.ptp(pose[tibia,1])
+                point = rest[ball,2].min()-pose[ball,2].min()
+                # A single-frame spike at the back of the heel is easy to
+                # miss in front views. Compare it with the unposed shin.
+                assert 16<protrude<41 and 1.3<reach<1.89 and point>50,(dq,angle,protrude,reach,point)
+                widest = max(widest,reach)
+            bvh = BVHTree.FromPolygons(pose.tolist(),faces)
+            hits = [(i,j) for i,j in bvh.overlap(bvh) if i<j and set(faces[i]).isdisjoint(faces[j])]
+            assert not hits, ('Pointed foot intersection',angle,dq,hits[:3])
+    for suffix in ('.L','.R'):
+        turn(rig,'Foot'+suffix,'X',0)
+        turn(rig,'Toes'+suffix,'X',0)
+    print('Pointed heels: 36, 54, 60 degrees, linear and dual quaternion bends verified, peak ratio',round(float(widest),3),flush=True)
+    skin.use_deform_preserve_volume = original
     bpy.context.view_layer.update()
 
 
 def test_deformation(meshes,rig):
     # Inspect the actual continuous neck-to-toes topology. Deliberate overlaps
     # of flower petals, clothing hems, nails and wing sockets are excluded.
-    face,eyes,hair,body,wings = meshes
+    face,eyes,hair,body,wings,top,bottom = meshes
     core = body.data.attributes['Dressed surface'].data
     faces = [tuple(p.vertices) for p in body.data.polygons if core[p.vertices[0]].value>.5]
     edges = Counter(tuple(sorted((u,v))) for f in faces for u,v in zip(f,f[1:]+f[:1]))
@@ -60,6 +178,7 @@ def test_deformation(meshes,rig):
         connected.update(neighbors)
     assert len(ids)==len(connected), 'Disconnected body parts'
     coords = coordinates(body.data.vertices)
+    check_triangulation(coords*1000,faces)
     assert abs(coords[ids,2].min())<1e-5
     for sign in (-1,1):
         side = coords[ids]
@@ -69,6 +188,7 @@ def test_deformation(meshes,rig):
         for mod in o.modifiers:
             if mod.type!='ARMATURE':
                 mod.show_viewport=False
+    verify_pointed_feet(rig,body,faces)
     hair_bvh = BVHTree.FromPolygons((coordinates(hair.data.vertices)*1000).tolist(),
                                      [tuple(p.vertices) for p in hair.data.polygons])
     wing_faces = [tuple(p.vertices) for p in wings.data.polygons]
@@ -95,13 +215,14 @@ def test_deformation(meshes,rig):
 def inventory(objects,gltf=False):
     meshes = sorted([o for o in objects if o.type=='MESH'],key=lambda o:o.name)
     rigs = [o for o in objects if o.type=='ARMATURE']
-    assert len(rigs)==1 and len(meshes)==5, [o.name for o in objects]
+    assert len(rigs)==1 and len(meshes)==7, [o.name for o in objects]
     rig = rigs[0]
-    assert len(rig.data.bones)==48
+    assert len(rig.data.bones)==66
     bones = set(rig.data.bones.keys())
     for suffix in ('.L','.R'):
         for name in ('Foot','Toes','Hand','Index','Middle','Ring','Little','Thumb','Hallux','Second',
-                     'Third','Fourth','Fifth','Forewing','Hindwing','Petal'):
+                     'Third','Fourth','Fifth','Forewing','Hindwing','Petal','ThumbTip',
+                     'IndexMid','IndexTip','MiddleMid','MiddleTip','RingMid','RingTip','LittleMid','LittleTip'):
             assert name+suffix in bones
     slots = {ma.name for obj in meshes for ma in obj.data.materials}
     assert len(slots)==6,slots
@@ -131,10 +252,16 @@ def inventory(objects,gltf=False):
                 keys.append(key.name)
         if obj==meshes[3]:
             for suffix in ('.L','.R'):
-                for part in ('Hand','Foot','Thumb','Little','Hallux','Fifth','Thigh','Shin','Forearm','Petal'):
+                for part in ('Hand','Foot','Thumb','Little','Hallux','Fifth','Thigh','Shin','Forearm'):
                     assert count[part+suffix]>25, (part,suffix)
         if obj==meshes[4]:
             assert len(count)==4
+        if obj==meshes[5]:
+            assert count['Chest']>25, count
+        if obj==meshes[6]:
+            assert count['Hips']>25, count
+            for suffix in ('.L','.R'):
+                assert max(count['Thigh'+suffix],count['Petal'+suffix])>25, count
         mat = mesh.materials[0]
         bs = next(n for n in mat.node_tree.nodes if n.type=='BSDF_PRINCIPLED')
         if obj in (meshes[2],meshes[4]):
@@ -150,7 +277,7 @@ def inventory(objects,gltf=False):
 
 
 def controls(meshes,rig):
-    face,eyes,hair,body,wings = meshes
+    face,eyes,hair,body,wings,top,bottom = meshes
     for ob in meshes:
         for m in ob.modifiers:
             if m.type!='ARMATURE':
@@ -178,6 +305,12 @@ def controls(meshes,rig):
         for s in sliders:
             s.value = 0
         assert np.allclose(position(ob),start,atol=2.e-6)
+    for garment in (top,bottom):
+        start = position(garment)
+        turn(rig,'Hips','X',6)
+        assert (np.linalg.norm(position(garment)-start,axis=1)>.001).sum()>100, garment.name
+        turn(rig,'Hips','X',0)
+        assert np.allclose(position(garment),start,atol=2.e-6)
     start = position(body)
     moving_parts(rig,.91)
     assert (np.linalg.norm(position(body)-start,axis=1)>.01).sum()>500
@@ -190,8 +323,8 @@ def read_glb(path,summary):
     assert data[:4]==b'glTF' and int.from_bytes(data[8:12],'little')==len(data)
     assert not any(t in data.lower().replace(b'\\',b'/') for t in (b':/users/',b'appdata/',b'/home/'))
     info = json.loads(data[20:20+int.from_bytes(data[12:16],'little')])
-    assert len(info['meshes'])==5 and len(info['images'])==9
-    assert len(info['skins'])==1 and len(info['skins'][0]['joints'])==48
+    assert len(info['meshes'])==7 and len(info['images'])==9
+    assert len(info['skins'])==1 and len(info['skins'][0]['joints'])==66
     assert all('uri' not in item for item in info['images']+info['buffers'])
     for mesh in info['meshes']:
         for p in mesh['primitives']:
@@ -225,7 +358,12 @@ def verify(path):
     meshes,rig,summary = inventory(models.objects)
     assert sum(r[1]*2 for r in summary.values())==scene['Low triangles']
     assert scene['Portrait strands']>140
-    assert all(ob.parent_bone=='Head' for ob in scene.objects if ob.type=='CURVES')
+    # At rest the portrait fibres already carry the same translation as
+    # the scalp. A stale parent inverse adds the sole offset a second time.
+    fibres = [ob for ob in scene.objects if ob.type=='CURVES']
+    assert fibres and all(ob.parent_bone=='Head' for ob in fibres)
+    for ob in fibres:
+        assert (ob.matrix_world.translation-ob.matrix_basis.translation).length < 1.e-5, ob.name
     # Both toes and heels need some breathing room in the close-up.
     camera = scene.objects['Feet']
     n = camera.matrix_world.inverted()
@@ -267,6 +405,72 @@ def verify(path):
         read_glb(path.with_suffix('.glb'),summary)
 
 
+def verify_game(asset,folder):
+    # Read the FBXs back independently. Compare the actual cages, including
+    # vertex order, polygon winding, UV seams, skeleton and digit weights.
+    slots = ('Face','Iris','Hair','Body','Wings','Top','Bottom')
+    def load(path):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.import_scene.fbx(filepath=str(path.resolve()),use_image_search=False)
+        parts = [o for o in bpy.context.scene.objects if o.type=='MESH']
+        rig, = [o for o in bpy.context.scene.objects if o.type=='ARMATURE']
+        joints = {b.name:(b.parent.name if b.parent else None,np.array(rig.matrix_world @ b.matrix_local))
+                  for b in rig.data.bones}
+        assert len(joints)==66
+        return joints,parts
+
+    def surface(obj):
+        mesh = obj.data
+        indices = np.empty(len(mesh.loops),dtype=np.int32)
+        mesh.loops.foreach_get('vertex_index',indices)
+        ends = np.empty(len(mesh.polygons),dtype=np.int32)
+        mesh.polygons.foreach_get('loop_total',ends)
+        uv = np.empty(len(mesh.loops)*2,dtype=np.float32)
+        mesh.uv_layers.active.data.foreach_get('uv',uv)
+        return (coordinates(mesh.vertices).copy(),np.array(obj.matrix_world),indices,ends,uv)
+
+    def digits(obj):
+        names = [g.name for g in obj.vertex_groups]
+        keys = ('Hand','Thumb','Index','Middle','Ring','Little','Foot','Toes','Hallux','Second','Third','Fourth','Fifth')
+        return {(v.index,names[g.group]):g.weight for v in obj.data.vertices
+                for g in v.groups if names[g.group].startswith(keys) and g.weight>0}
+
+    joints,full = load(asset)
+    assert len(full)==len(slots)
+    full.sort(key=lambda o:o.name)
+    master = {s:surface(o) for s,o in zip(slots,full)}
+    weights = digits(full[3])
+    assert len(weights)>4000
+    name = asset.name.split('-')[0]
+    total = 0
+    for f,members in [('Figure',slots[:5]),('Top',slots[5:6]),('Bottom',slots[6:])]:
+        bind,parts = load(folder/name/(f+'.fbx'))
+        assert joints.keys()==bind.keys() and sorted(o.name for o in parts)==sorted(members)
+        for key,(parent,matrix) in joints.items():
+            assert parent==bind[key][0] and np.allclose(matrix,bind[key][1],atol=2e-6),(name,f,key)
+        for o in parts:
+            a,b = master[o.name],surface(o)
+            assert all(np.array_equal(a[i],b[i]) for i in (2,3)),(name,o.name,'faces')
+            for i,label in ((0,'vertices'),(1,'matrix'),(4,'UV')):
+                assert np.allclose(a[i],b[i],rtol=0,atol=2.e-6),(name,o.name,label)
+            total += len(b[0])
+            if o.name=='Body':
+                live = digits(o)
+                assert weights.keys()==live.keys()
+                assert max(abs(w-live[k]) for k,w in weights.items())<.00001
+    raw = asset.with_suffix('.glb').read_bytes()
+    size = int.from_bytes(raw[12:16],'little')
+    meta = json.loads(raw[20:20+size])
+    for part,ma in zip(('Face','Iris','Hair','Body','Wing'),meta['materials']):
+        index = ma['pbrMetallicRoughness']['baseColorTexture']['index']
+        image = meta['images'][meta['textures'][index]['source']]
+        view = meta['bufferViews'][image['bufferView']]
+        start = 28+size+view.get('byteOffset',0)
+        assert raw[start:start+view['byteLength']]==(folder/name/(part+'.png')).read_bytes(),(name,part)
+    print(name,'Unity split matches full model:',total,'vertices,',len(weights),
+          'hand and foot weights, all faces, UVs, 66 bind poses and 5 original GLB maps',flush=True)
+
+
 def verify_studio(path):
     from traveler_studio import check_pose
     bpy.ops.wm.open_mainfile(filepath=str(path.resolve()))
@@ -279,7 +483,7 @@ def verify_studio(path):
             continue
         arm = next(o for o in c.objects if o.type=='ARMATURE')
         figures = sorted((o for o in c.objects if o.type=='MESH'),key=lambda o:o.name)
-        assert len(figures)==5 and all(o.parent==arm for o in figures)
+        assert len(figures)==7 and all(o.parent==arm for o in figures)
         assert figures[0].data.shape_keys.key_blocks['Open smile'].value>.7
         duo.append((arm,figures))
     assert len(duo)==2
@@ -301,7 +505,7 @@ def verify_turn(path):
     waves = []
     for rig in rigs:
         meshes = sorted((o for o in rig.children if o.type=='MESH'),key=lambda o:o.name)
-        assert len(meshes)==5
+        assert len(meshes)==7
         vertices = np.vstack([coordinates(o.data.vertices) for o in meshes])
         keys = [o.data.shape_keys.key_blocks for o in meshes[:2]]
         waves.append((vertices,keys))
@@ -336,10 +540,19 @@ def verify_turn(path):
 
 
 if __name__=='__main__':
-    for arg in sys.argv[sys.argv.index('--')+1:]:
-        if Path(arg).name=='Travelers.blend':
+    args = sys.argv[sys.argv.index('--')+1:]
+    games = [Path(arg.split('=',1)[1]) for arg in args if arg.startswith('--game=')]
+    models = [Path(arg) for arg in args if arg.endswith('-Full.fbx')]
+    if games or models:
+        assert len(games)==1 and models, 'Supply --game=... and one or more -Full.fbx files'
+        for model in models:
+            verify_game(model,games[0])
+    for arg in args:
+        if Path(arg).suffix=='.limbs':
+            verify_limbs(Path(arg))
+        elif Path(arg).name=='Travelers.blend':
             verify_studio(Path(arg))
         elif Path(arg).name=='Turn.blend':
             verify_turn(Path(arg))
-        elif not arg.startswith('--'):
+        elif not arg.startswith('--') and not arg.endswith('-Full.fbx'):
             verify(Path(arg))

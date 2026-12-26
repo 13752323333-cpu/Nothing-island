@@ -15,8 +15,11 @@ import muguet as m
 from traveler_body import Body, SOLE as GROUND, design, scale_body, torso_weights
 from muguet import vec, unit, lin, args, scene, out, final, B
 from traveler_style import tailor
+from traveler_portrait import refine
 from traveler_rig import bind, assign, translate
 from traveler_wings import Wings
+import traveler_wardrobe as wardrobe
+import traveler_drape as drape
 
 male = '--male' in args
 draft = '--draft' in args
@@ -37,6 +40,7 @@ def sculpt():
     else:
         from traveler_style import silver_breeze
         silver_breeze()
+    refine(male)
     first = len(B[3])
     body = Body(male)
     tailor(body)
@@ -50,12 +54,15 @@ def sculpt():
     m.game.name = '01 | '+name+' • Character'
     m.studio.name = '02 | Studio'
     m.build()
+    body.detail_guides()
+    wardrobe.fit(body)
     assign(body)
     m.low = m.finish_mesh()
     m.low[0].name = '01 | Face'
-    m.low[3].name = '04 | Dressed body'
+    m.low[3].name = '04 | Body'
     if not draft:
         m.high = m.prepare_sculpt(checkpoint=False)
+        body.polish(m.high[3].data)
         m.bake(mantle_size=4096,checkpoint=False)
     skin_finish()
     m.prepare_pose()
@@ -71,14 +78,16 @@ def sculpt():
     m.low[3].modifiers[-1].uv_smooth = 'NONE'
     wings = Wings(male,not draft)
     m.low.append(wings.obj)
+    m.low.extend(wardrobe.split(m.low[3]))
     rig = bind(body, tag)
     translate(rig)
+    drape.bind(m.low,rig,male)
     return rig
 
 
 def skin_finish():
-    # Only exposed skin scatters. The skin mask and the textile share one
-    # continuous surface and stay together when the rig is posed.
+    # A single baked atlas can serve the connected base and both independent
+    # garment slots. Only the skin on the base receives subsurface scattering.
     tr = m.mats[3].node_tree
     bs = tr.nodes.get('Principled BSDF')
     skin = m.node(tr,'Attribute',-716,-2160)
@@ -153,17 +162,17 @@ def studio():
         c.location = world(target)+3*V((sin(theta)*cos(phi),-cos(theta)*cos(phi),sin(phi)))
         c.rotation_euler = (world(target)-c.location).to_track_quat('-Z','Y').to_euler()
         cameras[label] = (c,ratio)
-    h = 864 if male else 820
-    cz = 509 if male else 488
+    h = GROUND-46
+    cz = (GROUND+119)*.5
     view('FullFront',0,2,(0,632,cz),h,728/h)
-    view('FullTurn',22,2.6,(0,858,cz-7),h,756/h)
-    view('FullProfile',90,1,(0,773,cz-3),h,630/h)
+    view('FullTurn',22,2.6,(0,831,cz+5),h,756/h)
+    view('FullProfile',90,1,(0,773,cz-3),h,695/h)
     view('FullBack',180,2,(0,632,cz),h,728/h)
-    view('FullRear',144,3,(0,841,cz-9),h,756/h)
-    view('Feet',32,19,scale_body((0,611,1055)),142 if male else 133,1.67)
-    view('FootSide',89,6,scale_body((66,609,1060)),88,1.55)
-    view('Hand',51,11,scale_body((193,607,680),True),117,.93)
-    view('Costume',26,6,scale_body((0,632,565)),322,1.1)
+    view('FullRear',144,3,(0,818,cz+1),h,756/h)
+    view('Feet',32,19,scale_body((0,599,1075)),151 if male else 143,1.67)
+    view('FootSide',89,6,scale_body((62,606,1076)),105,1.55)
+    view('Hand',51,11,scale_body((193,607,686),True),168,1.06)
+    view('Costume',26,6,scale_body((0,632,565)),439,1.08)
     cameras['Portrait'] = (m.cameras[1],.728)
     cameras['HeadFront'] = (m.cameras[0],.728)
     cameras['HeadSide'] = (m.cameras[2],.728)
@@ -192,6 +201,7 @@ def configure(cameras):
     scene.cycles.samples = 48
     scene.render.filepath = '//FullTurn.png'
     scene.render.image_settings.color_mode = 'RGB'
+    scene['Design sole'] = GROUND
     scene['Asset'] = name+' | full character'
     scene['Low triangles'] = sum(len(p.vertices)-2 for o in m.low for p in o.data.polygons)
     print('FULL FIGURE', name, scene['Low triangles'], flush=True)
@@ -230,9 +240,11 @@ def review(cameras):
     if '--views' in args:
         views = args[args.index('--views')+1].split(',')
     for label in views:
-        scene.camera,ratio = cameras[label]
-        m.low[4].hide_render = label.startswith(('Study','Head','Portrait'))
-        if label.startswith('Full'):
+        foundation = label.startswith('Base')
+        scene.camera,ratio = cameras[label.replace('Base','Full')]
+        m.low[4].hide_render = foundation or label.startswith(('Study','Head','Portrait'))
+        m.low[5].hide_render = m.low[6].hide_render = foundation
+        if label.startswith(('Full','Base')):
             h = 2472 if final else 1240
         elif label in ('Feet','Hand','FootSide'):
             h = 1056 if final else 592
@@ -246,7 +258,7 @@ def review(cameras):
         scene.render.filepath = str(out/(label+'.png'))
         bpy.ops.render.render(write_still=True)
     smile.value = glance.value = 0
-    m.low[4].hide_render = False
+    m.low[4].hide_render = m.low[5].hide_render = m.low[6].hide_render = False
 
 
 if __name__ == '__main__':

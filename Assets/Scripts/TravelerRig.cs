@@ -11,12 +11,14 @@ using UnityEngine.Rendering;
 [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 internal sealed class TravelerRig {
     public const string Preference="isle.traveler.rowan";
-    const float Scale=1.49f;
+    public readonly TravelerWardrobe wardrobe;
     public readonly Transform model;
     public readonly Vector3 hip;
     public readonly Joint head,chest,neck;
     public readonly Side[] sides;
-    readonly SkinnedMeshRenderer face,eyes;
+    readonly SkinnedMeshRenderer face,eyes,hair,skinBase;
+    readonly int hairLift,bowLift;
+    float lifted;
     readonly int eyelid,cornea,smile,brow,right,left;
     static readonly Material[][] paints=new Material[2][];
 
@@ -29,30 +31,43 @@ internal sealed class TravelerRig {
             basis=Quaternion.Inverse(root.rotation)*t.parent.rotation;
             inverse=Quaternion.Inverse(basis);
         }
-        public void Rotate(Quaternion q,float step=360){
+        public void Rotate(Quaternion q)=>bone.localRotation=inverse*q*basis*rest;
+        public void Follow(Quaternion q,float dt,float rate,float speed){
             var target=inverse*q*basis*rest;
-            bone.localRotation=step>=360?target:Quaternion.RotateTowards(bone.localRotation,target,step);
+            if(dt>=1){bone.localRotation=target;return;}
+            var from=bone.localRotation;
+            var eased=Quaternion.Slerp(from,target,1-Mathf.Exp(-dt*rate));
+            bone.localRotation=Quaternion.RotateTowards(from,eased,dt*speed);
         }
     }
     internal sealed class Side {
-        public readonly Joint thigh,calf,foot,toes,arm,forearm,palm,forewing,hindwing,petal;
-        public readonly Joint[] fingers;
+        public readonly Joint thigh,calf,foot,toes,clavicle,arm,forearm,palm,forewing,hindwing,petal;
+        public readonly Vector3 forearmAxis,handAxis;
+        public readonly Joint[] fingers,knuckles,tips,digits;
         readonly Vector3 toePad,heelPad,handCentre;
         public float extension=1;
-        public Vector3 Tip=>toes.bone.TransformPoint(toePad);
+        public Vector3 Tip=>digits[0].bone.TransformPoint(toePad);
         public Vector3 Heel=>foot.bone.TransformPoint(heelPad);
         public Vector3 Hand=>palm.bone.TransformPoint(handCentre);
         public Side(Transform model,Dictionary<string,Transform> bones,int index){
             string suffix=index==0?".L":".R";
             Joint Bone(string name)=>new Joint(model,bones[name+suffix]);
             thigh=Bone("Thigh");calf=Bone("Shin");foot=Bone("Foot");toes=Bone("Toes");
+            clavicle=Bone("Clavicle");
             arm=Bone("UpperArm");forearm=Bone("Forearm");palm=Bone("Hand");
             forewing=Bone("Forewing");hindwing=Bone("Hindwing");petal=Bone("Petal");
             fingers=new[]{Bone("Index"),Bone("Middle"),Bone("Ring"),Bone("Little"),Bone("Thumb")};
-            var toe=model.InverseTransformPoint(toes.bone.position);
+            knuckles=new[]{Bone("IndexMid"),Bone("MiddleMid"),Bone("RingMid"),Bone("LittleMid")};
+            tips=new[]{Bone("IndexTip"),Bone("MiddleTip"),Bone("RingTip"),Bone("LittleTip"),Bone("ThumbTip")};
+            digits=new[]{Bone("Hallux"),Bone("Second"),Bone("Third"),Bone("Fourth"),Bone("Fifth")};
+            // Turn around the rest limb itself so the wrist stays on its arc.
+            Vector3 Axis(Joint a,Joint b)=>model.InverseTransformDirection(a.bone.position-b.bone.position).normalized;
+            forearmAxis=Axis(forearm,palm);
+            handAxis=Axis(palm,fingers[1]);
+            var toe=model.InverseTransformPoint(digits[0].bone.position);
             var heel=model.InverseTransformPoint(foot.bone.position);
-            toePad=toes.bone.InverseTransformPoint(model.TransformPoint(new Vector3(toe.x,0,toe.z+.042f)));
-            heelPad=foot.bone.InverseTransformPoint(model.TransformPoint(new Vector3(heel.x,0,heel.z-.042f)));
+            toePad=digits[0].bone.InverseTransformPoint(model.TransformPoint(new Vector3(toe.x,0,toe.z+.024f)));
+            heelPad=foot.bone.InverseTransformPoint(model.TransformPoint(new Vector3(heel.x,0,heel.z-.031f)));
             handCentre=palm.bone.InverseTransformPoint(Vector3.Lerp(palm.bone.position,fingers[1].bone.position,.83f));
         }
     }
@@ -91,7 +106,8 @@ internal sealed class TravelerRig {
         if(!prefab)throw new InvalidOperationException("Missing "+path+"Figure");
         model=UnityEngine.Object.Instantiate(prefab,anchor,false).transform;
         model.name=name;
-        model.localScale=Vector3.one*Scale;
+        // Fit both longer rest poses into the island controller and the entrance frame.
+        model.localScale=Vector3.one*(male?1.187f:1.153f);
         var bones=new Dictionary<string,Transform>();
         foreach(var t in model.GetComponentsInChildren<Transform>(true)){
             t.gameObject.layer=anchor.parent.gameObject.layer;
@@ -102,8 +118,8 @@ internal sealed class TravelerRig {
             switch(skin.name){
             case "Face": face=skin;skin.sharedMaterial=palette[0];break;
             case "Iris": eyes=skin;skin.sharedMaterial=palette[1];break;
-            case "Hair": skin.sharedMaterial=palette[2];break;
-            case "Body": skin.sharedMaterial=palette[3];break;
+            case "Hair": hair=skin;skin.sharedMaterial=palette[2];break;
+            case "Body": skinBase=skin;skin.sharedMaterial=palette[3];break;
             case "Wings": skin.sharedMaterials=new[]{palette[4],palette[5]};break;
             default: throw new InvalidOperationException("Unexpected character mesh "+skin.name);
             }
@@ -112,6 +128,7 @@ internal sealed class TravelerRig {
             skin.receiveShadows=false;
             skin.localBounds=new Bounds(skin.localBounds.center,Vector3.one*2.9f);
         }
+        wardrobe=new TravelerWardrobe(path,skinBase,palette[3]);
         hip=anchor.InverseTransformPoint(bones["Hips"].position);
         head=new Joint(model,bones["Head"]);
         neck=new Joint(model,bones["Neck"]);
@@ -125,6 +142,18 @@ internal sealed class TravelerRig {
         eyelid=Key(face,"Blink");cornea=Key(eyes,"Blink");
         smile=Key(face,"Open smile");brow=Key(face,"Curious");
         right=Key(eyes,"Side glance");left=Key(eyes,"Other glance");
+        hairLift=male?-1:hair.sharedMesh.GetBlendShapeIndex("Gather locks");
+        bowLift=male?-1:skinBase.sharedMesh.GetBlendShapeIndex("Gather locks");
+    }
+
+    public void GatherHair(float amount,float dt){
+        if(hairLift<0 || bowLift<0)return;
+        // Get clear before the raised elbow arrives. Drape more slowly
+        // when the arm drops. The ribbon and plait share one envelope.
+        float w=100*Mathf.Clamp01(amount);
+        lifted=dt>=1?w:Mathf.Lerp(lifted,w,1-Mathf.Exp(-dt*(w>lifted?31:7)));
+        hair.SetBlendShapeWeight(hairLift,lifted);
+        skinBase.SetBlendShapeWeight(bowLift,lifted);
     }
 
     public void Expression(float close,float happy,float curiosity,float glance){

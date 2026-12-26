@@ -9,6 +9,10 @@ import muguet as m
 from muguet import vec, lin, G
 from traveler_body import side
 
+def socket(male):
+    return 676 if male else 673
+
+
 LENGTH_STEPS = 56
 WIDTH_STEPS = 16
 
@@ -34,9 +38,7 @@ def point(s, upper, t, v):
     arch = (1.-v*v)*f
     crease = 2.8*G(v-.106*sin(t*tau),.23)*f
     x = 21+spread+13*arch+crease+3.84*f*sin(tau*t+.51*v)
-    y = 666+advance-7*arch-crease-.031*lane
-    if '--male' in m.args:
-        y += 3*(1-t)
+    y = 666+(socket('--male' in m.args)-666)*(1-t)+advance-7*arch-crease-.031*lane
     z += 3.3*arch*sin(t*tau)+2.1*f*v*sin(4*tau*t)
     return V((s*x,y,z))
 

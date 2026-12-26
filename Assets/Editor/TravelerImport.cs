@@ -36,7 +36,9 @@ internal sealed class TravelerImport : AssetPostprocessor {
         tex.filterMode=FilterMode.Trilinear;
         tex.anisoLevel=4;
         tex.mipmapEnabled=true;
-        tex.maxTextureSize=2048;
+        // Keep the full fabric atlas for piping, cuffs and the removable
+        // surfaces. All three renderers still share a single GPU texture.
+        tex.maxTextureSize=map=="Body"?4096:2048;
         tex.mipMapBias=-.18f;
         tex.textureCompression=TextureImporterCompression.CompressedHQ;
     }

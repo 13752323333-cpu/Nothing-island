@@ -11,15 +11,19 @@ from zipfile import ZipFile, ZIP_STORED
 NAMES = ('Muguet', 'Rowan')
 
 
-def check_file(path):
+def check_file(path, game=False):
     if not path.is_file() or path.stat().st_size < 1000:
         raise ValueError(f'Missing or incomplete deliverable {path}')
+    if path.suffix=='.png':
+        with path.open('rb') as source:
+            if source.read(8)!=b'\x89PNG\r\n\x1a\n':
+                raise ValueError(f'Invalid PNG in {path}')
     if path.suffix not in ('.fbx', '.glb'):
         return
     b = path.read_bytes()
     if path.suffix == '.fbx':
-        if not b.startswith(b'Kaydara FBX Binary') or b.count(b'\x89PNG\r\n\x1a\n') != 11:
-            raise ValueError(f'Expected a self-contained FBX in {path}')
+        if not b.startswith(b'Kaydara FBX Binary') or b.count(b'\x89PNG\r\n\x1a\n') != (0 if game else 11):
+            raise ValueError(f'Unexpected embedded texture count or invalid FBX in {path}')
     elif not b.startswith(b'glTF') or int.from_bytes(b[8:12], 'little') != len(b):
         raise ValueError(f'Invalid GLB in {path}')
     lowered = b.lower().replace(b'\\', b'/')
@@ -41,25 +45,43 @@ def distribute(root, target):
         print(result.name, result.stat().st_size, 'bytes')
 
 
-def archive(root, motion=False):
-    paths = [root / n for n in ('Travelers.png','Viewer.html','Travelers.blend','Turn.mp4','Turn.blend')]
+def archive(root, motion=False, game=None, client=False):
+    paths = [root / n for n in ('Travelers.png','Comparison.png','Foundation.png','Details.png',
+                                 'Viewer.html','Travelers.blend','Turn.mp4','Turn.blend')]
+    if client:
+        paths.extend(root / f for f in ('Game.png','GameDetail.png','Entrance.mp4'))
+        for name in NAMES:
+            paths.extend(root / 'Game' / name / (key+'.png') for key in (
+                'Selection','OnIsland','Portrait','Skim','Knuckles','Ground','Arch'))
     if motion:
-        paths.append(root / 'Glide.mp4')
+        paths.extend(root / n for n in ('Glide.mp4','Gestures.mp4','Details.mp4','Motion.png',
+                                         'Flight.png','Player.png','Wardrobe.png'))
     for name in NAMES:
         paths.extend(root / name / (name+s) for s in (
-            '-Full.blend','-Full.fbx','-Full.glb','-Views.png','-Portrait.png'))
+            '-Full.blend','-Full.fbx','-Full.glb','-Views.png','-Portrait.png','-Foundation.png'))
         paths.extend(root / name / (n+'.png') for n in ('Costume','Feet','FootSide','Hand'))
+        for aspect in ('Palm','Dorsal','Instep','Arch','Sole','FootTurn'):
+            paths.extend(root / name / (aspect+suffix+'.png') for suffix in ('','Wire'))
+    game_files = []
+    if game:
+        for name in NAMES:
+            parts = ['Figure.fbx','Top.fbx','Bottom.fbx','Face.png','Iris.png','Hair.png','Body.png','Wing.png']
+            game_files.extend(game / name / part for part in parts)
     for path in paths:
         check_file(path)
+    for path in game_files:
+        check_file(path,game=True)
     target = root / 'Travelers.zip'
     # All images and packed Blender files are already compressed.
     with ZipFile(target,'w',compression=ZIP_STORED) as z:
         z.write(Path(__file__).with_name('Travelers.md'),'Travelers.md')
         for path in paths:
             z.write(path,path.relative_to(root).as_posix())
+        for path in game_files:
+            z.write(path,'Unity/Travelers/'+path.relative_to(game).as_posix())
     with ZipFile(target) as z:
         bad = z.testzip()
-        if bad or len(z.namelist()) != 1 + len(paths):
+        if bad or len(z.namelist()) != 1 + len(paths) + len(game_files):
             raise ValueError(f'Invalid ZIP member {bad}')
         print(target.name, len(z.namelist()), 'files, CRC verified')
 
@@ -69,11 +91,15 @@ if __name__ == '__main__':
     p.add_argument('root',type=Path,nargs='?',default=Path('Build/Travelers'))
     p.add_argument('--players', type=Path, metavar='DESTINATION')
     p.add_argument('--zip', action='store_true')
-    p.add_argument('--motion', action='store_true', help='Add the Unity hover sequence to the ZIP')
+    p.add_argument('--game', type=Path, metavar='TRAVELERS', help='Include separate Unity FBXs and maps in ZIP')
+    p.add_argument('--client', action='store_true', help='Include the two Windows capture sheets, original frames and selection clip')
+    p.add_argument('--motion', action='store_true', help='Include the Unity gesture, glide and flight studies')
     opts = p.parse_args()
     if not (opts.players or opts.zip):
         p.error('Pass --players, --zip, or both')
+    if opts.game and not opts.zip:
+        p.error('--game requires --zip')
     if opts.players:
         distribute(opts.root,opts.players)
     if opts.zip:
-        archive(opts.root, opts.motion)
+        archive(opts.root, opts.motion, opts.game, opts.client)

@@ -7,7 +7,9 @@ import bpy
 
 
 def encode(folder, output):
-    frames = [folder / f'Glide{i:04d}.png' for i in range(1, 433)]
+    prefix, count = next((label,n) for label,n in (('Gesture',1152),('Detail',384),('Glide',432))
+                         if (folder / (label+'0001.png')).exists())
+    frames = [folder / f'{prefix}{i:04d}.png' for i in range(1, count+1)]
     for path in frames:
         with path.open('rb') as src:
             header = src.read(24)
@@ -27,7 +29,7 @@ def encode(folder, output):
     scene.view_settings.view_transform = 'Standard'
     scene.sequencer_colorspace_settings.name = 'sRGB'
     editor = scene.sequence_editor_create()
-    strip = editor.strips.new_image('Unity • Hover', str(frames[0]), 1, 1)
+    strip = editor.strips.new_image('Unity • '+prefix, str(frames[0]), 1, 1)
     for path in frames[1:]:
         strip.elements.append(path.name)
     strip.frame_final_duration = len(frames)

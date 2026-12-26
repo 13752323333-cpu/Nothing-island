@@ -14,7 +14,8 @@ public static class TravelerChecks {
         if(!Resources.Load<Texture2D>("Travelers/Glade"))throw new FileNotFoundException("Travelers/Glade");
         foreach(string name in new[]{"Muguet","Rowan"}){
             string folder="Travelers/"+name+"/";
-            if(!Resources.Load<GameObject>(folder+"Figure"))throw new FileNotFoundException(folder+"Figure.fbx");
+            foreach(string part in new[]{"Figure","Top","Bottom"})
+                if(!Resources.Load<GameObject>(folder+part))throw new FileNotFoundException(folder+part+".fbx");
             foreach(string paint in new[]{"Face","Iris","Hair","Body","Wing"}){
                 var map=Resources.Load<Texture2D>(folder+paint);
                 if(!map)throw new FileNotFoundException(folder+paint);
@@ -27,25 +28,129 @@ public static class TravelerChecks {
         RequireResources();
         foreach(string name in new[]{"Muguet","Rowan"}){
             string folder="Travelers/"+name+"/";
-            var prefab=Resources.Load<GameObject>(folder+"Figure");
-            if(!prefab)throw new InvalidDataException(name);
-            var skins=prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            if(skins.Length!=5 || skins.Any(s=>s.bones.Length!=48 || s.bones.Any(b=>!b)))
+            var skins=new[]{"Figure","Top","Bottom"}.SelectMany(part=>
+                Resources.Load<GameObject>(folder+part).GetComponentsInChildren<SkinnedMeshRenderer>(true)).ToArray();
+            if(skins.Length!=7 || skins.Any(s=>s.bones.Length!=66 || s.bones.Any(b=>!b)))
                 throw new InvalidDataException("Incomplete skeleton "+name);
             int count=0;
             foreach(var r in skins){
                 var mesh=r.sharedMesh;
                 for(int i=0;i<mesh.subMeshCount;i++)count+=(int)mesh.GetIndexCount(i)/3;
             }
-            if(count!=(name=="Muguet"?197356:165994))throw new InvalidDataException("Geometry "+name+" "+count);
+            if(count!=(name=="Muguet"?228724:183738))throw new InvalidDataException("Geometry "+name+" "+count);
+            if(name=="Muguet")
+                foreach(string part in new[]{"Body","Hair"})
+                    if(skins.Single(s=>s.name==part).sharedMesh.GetBlendShapeIndex("Gather locks")<0)
+                        throw new InvalidDataException("Missing collar motion "+part);
             if(skins.Single(s=>s.name=="Wings").sharedMesh.subMeshCount!=2)
                 throw new InvalidDataException("Missing wing veins");
             foreach(string paint in new[]{"Face","Iris","Hair","Body","Wing"}){
                 var map=Resources.Load<Texture2D>(folder+paint);
-                if(!map || map.width<1024)throw new InvalidDataException(folder+paint);
+                if(!map || map.width<(paint=="Body"?4096:1024))throw new InvalidDataException(folder+paint);
             }
-            Debug.Log(name+" verified. "+count+" triangles, 48 bones, 5 textures.");
+            var top=skins.Single(s=>s.name=="Top");
+            var bottom=skins.Single(s=>s.name=="Bottom");
+            if(skins.Single(s=>s.name=="Body").sharedMesh.GetBlendShapeIndex("Seated hips")<0 ||
+               (name=="Rowan" && bottom.sharedMesh.GetBlendShapeIndex("Seated hips")<0) ||
+               top.sharedMesh.GetBlendShapeIndex("Lap fold")<0 || (name=="Muguet" &&
+               (bottom.sharedMesh.GetBlendShapeIndex("Half fold")<0 || bottom.sharedMesh.GetBlendShapeIndex("Lap fold")<0)))
+                throw new InvalidDataException("Missing seated drape "+name);
+            Debug.Log(name+" verified. "+count+" triangles, 66 bones, 5 textures, 2 replaceable garments.");
         }
+    }
+
+    // A second instance must reuse all seven meshes and their material slots,
+    // but never inherit the preview's pose, wardrobe visibility or joints.
+    static void VerifySharedModel(Spirit actor){
+        var peer=new Spirit(null,true,actor.Male);
+        try{
+            var current=actor.root.GetComponentsInChildren<SkinnedMeshRenderer>().ToDictionary(s=>s.name);
+            var copy=peer.root.GetComponentsInChildren<SkinnedMeshRenderer>();
+            if(copy.Length!=7 || current.Count!=copy.Length)throw new InvalidDataException("Traveler parts");
+            var skeleton=copy.Single(s=>s.name=="Body").bones;
+            foreach(var part in copy){
+                var reference=current[part.name];
+                if(!part.enabled || part.sharedMesh!=reference.sharedMesh ||
+                   !part.sharedMaterials.SequenceEqual(reference.sharedMaterials) ||
+                   part.transform.localScale!=reference.transform.localScale ||
+                   part.transform.parent.localScale!=reference.transform.parent.localScale ||
+                   !part.bones.Select(b=>b.name).SequenceEqual(reference.bones.Select(b=>b.name)) ||
+                   part.bones.Any(b=>!skeleton.Contains(b) || b.IsChildOf(actor.root)))
+                    throw new InvalidDataException("Traveler instance mismatch "+part.name);
+            }
+            peer.Wardrobe.SetVisible(TravelerSlot.Top,false);
+            peer.Wardrobe.SetVisible(TravelerSlot.Bottom,false);
+            if(!current["Top"].enabled || !current["Bottom"].enabled)
+                throw new InvalidDataException("Shared wardrobe visibility");
+        }finally{UnityEngine.Object.DestroyImmediate(peer.root.gameObject);}
+    }
+
+    static void VerifyWardrobe(Spirit actor){
+        var all=actor.root.GetComponentsInChildren<SkinnedMeshRenderer>();
+        var body=all.Single(s=>s.name=="Body");
+        var rest=body.bones.ToDictionary(t=>t.name);
+        var wardrobe=actor.Wardrobe;
+        string path=actor.Male?"Travelers/Rowan/":"Travelers/Muguet/";
+        string other=actor.Male?"Travelers/Muguet/":"Travelers/Rowan/";
+        int nodes=actor.root.GetComponentsInChildren<Transform>(true).Length;
+        foreach(var slot in new[]{TravelerSlot.Top,TravelerSlot.Bottom}){
+            var opposite=slot==TravelerSlot.Top?TravelerSlot.Bottom:TravelerSlot.Top;
+            var item=all.Single(s=>s.name==slot.ToString());
+            var kept=all.Single(s=>s.name==opposite.ToString());
+            var original=item.sharedMesh;
+            var otherMesh=kept.sharedMesh;
+            var model=body.sharedMesh;
+            void Binding(){
+                if(!body.enabled || body.sharedMesh!=model || !kept.enabled || kept.sharedMesh!=otherMesh ||
+                   item.rootBone!=body.rootBone || item.bones.Length!=rest.Count ||
+                   item.bones.Any(b=>b!=rest[b.name]) || item.sharedMaterial!=body.sharedMaterial ||
+                   actor.root.GetComponentsInChildren<Transform>(true).Length!=nodes)
+                    throw new InvalidDataException("Garment binding "+path+slot);
+            }
+            Binding();
+            wardrobe.SetVisible(slot,false);
+            if(wardrobe.Visible(slot) || item.enabled)throw new InvalidDataException("Hide "+slot);
+            Binding();
+            if(wardrobe.TryEquip(slot,Resources.Load<GameObject>(other+slot)) ||
+               wardrobe.TryEquip(slot,Resources.Load<GameObject>(path+opposite)) ||
+               item.sharedMesh!=original || item.enabled)throw new InvalidDataException("Unsafe garment swap");
+            var change=UnityEngine.Object.Instantiate(Resources.Load<GameObject>(path+slot));
+            var copy=UnityEngine.Object.Instantiate(original);
+            var cloth=new Material(body.sharedMaterial);
+            try{
+                change.GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh=copy;
+                if(!wardrobe.TryEquip(slot,change,cloth) || !item.enabled ||
+                   item.sharedMesh!=copy || item.sharedMaterial!=cloth)
+                    throw new InvalidDataException("Replacement "+slot);
+                wardrobe.Restore(slot);
+                if(item.sharedMesh!=original || !item.enabled)throw new InvalidDataException("Restore "+slot);
+                Binding();
+            }finally{
+                UnityEngine.Object.DestroyImmediate(change);
+                UnityEngine.Object.DestroyImmediate(copy);
+                UnityEngine.Object.DestroyImmediate(cloth);
+            }
+        }
+        // Switch the top at rest and keep the current lap correction.
+        var shirt=all.Single(s=>s.name=="Top");
+        var hem=all.Single(s=>s.name=="Bottom");
+        float Fold(SkinnedMeshRenderer cloth,string key="Lap fold")=>
+            cloth.GetBlendShapeWeight(cloth.sharedMesh.GetBlendShapeIndex(key));
+        float mid=0;
+        for(int i=0;i<100;i++){
+            actor.Put(Vector3.zero,0,0,i>=12?2:0,i/60f,0);
+            if(!actor.Male)mid=Mathf.Max(mid,Fold(hem,"Half fold"));
+        }
+        wardrobe.Restore(TravelerSlot.Top);
+        wardrobe.Restore(TravelerSlot.Bottom);
+        string lap=actor.Male?"Seated hips":"Lap fold";
+        if(Fold(shirt)<99 || Fold(hem,lap)<99 || Fold(body,"Seated hips")<99 || (!actor.Male && mid<85))
+            throw new InvalidDataException("Drape lost on seated swap");
+        for(int i=100;i<156;i++)actor.Put(Vector3.zero,0,0,0,i/60f,0);
+        if(Fold(shirt)>.01f || Fold(hem,lap)>.01f || Fold(body,"Seated hips")>.01f ||
+           (!actor.Male && Fold(hem,"Half fold")>.01f))
+            throw new InvalidDataException("Drape retained after rising");
+        Debug.Log(path+"independent slots, live bones, replacement, rollback and restore verified");
     }
 
     static void TestHover(Spirit actor,int hz,float speed){
@@ -79,9 +184,41 @@ public static class TravelerChecks {
         Debug.Log($"Hover {hz} Hz at {speed} m/s, sole clearance {min:F3}..{max:F3}, speed deviation {travel:F3}");
     }
 
+    static void TestFlight(Spirit actor,int hz){
+        // Measure along the body axes, so leaning into a turn cannot
+        // disguise crossed knees or a pair of feet spreading sideways.
+        var glide=actor.root.Find("Glide");
+        var bones=glide.GetComponentsInChildren<Transform>().Where(t=>
+            t.name.StartsWith("Shin.") || t.name.StartsWith("Foot.") || t.name.StartsWith("Toes."))
+            .ToDictionary(t=>t.name);
+        Vector3 Separation(string joint)=>glide.InverseTransformPoint(bones[joint+".R"].position)
+                                        -glide.InverseTransformPoint(bones[joint+".L"].position);
+        float min=1,max=0,front=1,furthest=0;
+        Vector3 p=Vector3.zero;
+        for(int i=0;i<=hz*10;i++){
+            float t=(float)i/hz;
+            float speed=Mathf.Clamp((t-1)*3.7f,0,12)*Mathf.Clamp01((9-t)*.5f);
+            float yaw=70*Mathf.Sin(1.7f*t);
+            p+=Quaternion.Euler(0,yaw,0)*Vector3.forward*(speed/hz);
+            p.y=Mathf.Clamp(t-2,0,1)*Mathf.Clamp(8-t,0,1)*2;
+            actor.Put(p,yaw,speed,p.y>0?1:0,t,0);
+            var knee=Separation("Shin");
+            var ankle=Separation("Foot");
+            var toes=Separation("Toes");
+            float lead=ankle.z*(actor.Male?-1:1);
+            if(!(knee.x>.09f && knee.x<.155f && ankle.x>.055f && ankle.x<.127f &&
+                 toes.x>.04f && toes.x<.125f && lead>.085f && lead<.24f))
+                throw new InvalidDataException($"Flight at {t:F3}s, knee {knee:F3}, ankle {ankle:F3}, toes {toes:F3}");
+            min=Mathf.Min(min,ankle.x);max=Mathf.Max(max,ankle.x);front=Mathf.Min(front,lead);
+            furthest=Mathf.Max(furthest,lead);
+        }
+        Debug.Log($"Flight {hz} Hz, ankle spacing {min:F3}..{max:F3} m, lead {front:F3}..{furthest:F3} m");
+    }
+
     public static void VerifyMotion(Spirit actor){
         foreach(int hz in new[]{30,60,120}){
             TestHover(actor,hz,0);TestHover(actor,hz,3.7f);TestHover(actor,hz,6.1f);TestHover(actor,hz,8.65f);
+            TestFlight(actor,hz);
         }
         var skins=actor.root.GetComponentsInChildren<SkinnedMeshRenderer>();
         var eyes=skins.Single(r=>r.name=="Iris");
@@ -126,15 +263,47 @@ public static class TravelerChecks {
         SpiritGestureChecks.Verify(actor);
     }
 
+    static void VerifySwim(bool male){
+        var actor=new Spirit(male,LumenShots.PreviewWater(0));
+        try{
+            var bones=actor.root.GetComponentsInChildren<Transform>().ToDictionary(t=>t.name);
+            var glide=bones["Glide"];
+            var hair=actor.root.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r=>r.name=="Hair");
+            var dress=actor.root.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r=>r.name=="Body");
+            float highest=0,lowest=1,highestReach=0;
+            float Locks(SkinnedMeshRenderer skin)=>skin.GetBlendShapeWeight(skin.sharedMesh.GetBlendShapeIndex("Gather locks"));
+            for(int i=0;i<=420;i++){
+                float t=i/60f;
+                float depth=2*Mathf.Clamp01(t-1)*Mathf.Clamp01(6-t);
+                var p=new Vector3(0,-depth,0);
+                actor.Put(p,0,depth*1.5f,0,t,0);
+                var ankle=glide.InverseTransformPoint(bones["Foot.R"].position)
+                         -glide.InverseTransformPoint(bones["Foot.L"].position);
+                if(!(ankle.x>.054f && ankle.x<.127f && ankle.z*(male?-1:1)>.04f))
+                    throw new InvalidDataException("Swimming leg line "+ankle.ToString("F3"));
+                highest=Mathf.Max(highest,ankle.x);lowest=Mathf.Min(lowest,ankle.x);
+                highestReach=Mathf.Max(highestReach,bones["Hand.L"].position.z);
+                if(!male && (Mathf.Abs(Locks(hair)-Locks(dress))>.01f ||
+                    (i>135 && i<290 && Locks(hair)<96) || (i==420 && Locks(hair)>2)))
+                    throw new InvalidDataException("Loose ribbon at frame "+i);
+            }
+            if(highestReach<.32f)throw new InvalidDataException("Swimming arm reach "+highestReach);
+            Debug.Log($"Swimming, ankle spacing {lowest:F3}..{highest:F3} m, reach {highestReach:F3} m");
+        }finally{UnityEngine.Object.DestroyImmediate(actor.root.gameObject);}
+    }
+
     [MenuItem("Kongling/Player/Verify both hovering travelers")]
     public static void Run(){
         VerifyAssets();
         foreach(bool male in new[]{false,true}){
+            VerifySwim(male);
             var actor=new Spirit(male);
             try{
+                VerifySharedModel(actor);
+                VerifyWardrobe(actor);
                 VerifyMotion(actor);
                 actor.SetAppearance(!male);actor.Put(Vector3.zero,0,0,0,1,0);
-                if(actor.Male==male || actor.root.GetComponentsInChildren<SkinnedMeshRenderer>().Length!=5)
+                if(actor.Male==male || actor.root.GetComponentsInChildren<SkinnedMeshRenderer>().Length!=7)
                     throw new InvalidDataException("Traveler switch");
             }finally{UnityEngine.Object.DestroyImmediate(actor.root.gameObject);}
         }

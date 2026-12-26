@@ -146,7 +146,7 @@ def ease_span(t):
     t=min(1,max(0,t))
     return t*t*(3-2*t)
 
-def row(x,tab):
+def sample_profile(x,tab):
     return tuple(float(np.interp(x,*[list(q) for q in (list(zip(*tab))[0],a)])) for a in list(zip(*tab))[1:])
 def interp(controls,t):
     x=min(.999999,max(t,0))*(len(controls)-1)
@@ -170,7 +170,7 @@ profile=[(160,5,621,637,644),(170,34,593,638,675),(190,56,572,639,693),
 (319,45,558.6,609,646),(326,36.4,561,604,634),(332,29.08,563.6,597,620),
 (338,18.7,566.1,588,608),(342,10.0,569,579,589),(343.6,2,573,577,581)]
 def surface(x,z):
-    w,d,mid,back=row(z,profile);ab=abs(x)
+    w,d,mid,back=sample_profile(z,profile);ab=abs(x)
     y=d+(mid-d)*(1-sqrt(max(0,1-min(.9999,ab/w)**2)))**1.13
     y+=8.62*G(ab-51,12.8)*G(z-273,14.5)+10.1*G(ab-33,18)*G(z-272,15)-1.24*G(ab-32,21)*G(z-296.1,13.2)
     y-=1.66*G(ab-29,19)*G(z-249,8)
@@ -200,7 +200,7 @@ grid={};holes=[(-12,-4,10,18),(4,12,10,18),(-4,4,25,33)]
 def skip(j,i,v=False):
     return any(a<j<b and u<i<l for a,b,u,l in holes)
 for i,z in enumerate(zs):
-    w,d,mid,back=row(z,profile)
+    w,d,mid,back=sample_profile(z,profile)
     for j in range(-20,40):
         if skip(j,i):continue
         if j<=20:
@@ -1419,6 +1419,18 @@ def unwrap(o,portrait_quads):
             if field and f.verts[0][field].z>.5:
                 for lp in f.loops:lp[uv].uv*=2.26
         bmesh.update_edit_mesh(me)
+    if o==low[3]:
+        # The wrists and ankles are complete seam loops. Give the small
+        # digits and nail plates more atlas space without splitting islands.
+        import bmesh
+        bm=bmesh.from_edit_mesh(me);uv=bm.loops.layers.uv.active
+        scale=bm.verts.layers.float.get('Detail scale')
+        if scale:
+            for f in bm.faces:
+                factor=min(v[scale] for v in f.verts)
+                if factor>1:
+                    for lp in f.loops:lp[uv].uv*=factor
+            bmesh.update_edit_mesh(me)
     bpy.ops.uv.select_all(action='SELECT')
     bpy.ops.uv.pack_islands(rotate=True,margin_method='FRACTION',margin=.0025,shape_method='AABB')
     bpy.ops.object.mode_set(mode='OBJECT')

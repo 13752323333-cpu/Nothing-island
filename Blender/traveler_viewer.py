@@ -88,11 +88,64 @@ def encode(path,pose=None):
         return [*chunk(raw),typ]
 
     info = dict(parts=[],eyes=0,triangles=0)
+    skin = model['skins'][0]
+    order = [model['nodes'][i]['name'] for i in skin['joints']]
+    assert len(order)==66
     if pose:
-        order = [model['nodes'][i]['name'] for i in model['skins'][0]['joints']]
-        assert set(pose)==set(order) and len(order)==48
+        assert set(pose)==set(order)
         info['bones'] = [x for key in order for x in pose[key]]
-    for mesh in model['meshes']:
+
+    # Derive close-up centres from the joints in the GLB rather than pixel
+    # coordinates. Index only the requested limb, using its original vertices.
+    binds = model['accessors'][skin['inverseBindMatrices']]
+    matrices = read(binds['bufferView'])
+    def joint(name):
+        i = order.index(name)
+        m = struct.unpack_from('<16f',matrices,binds.get('byteOffset',0)+64*i)
+        return [-sum(m[4*k+j]*m[12+j] for j in range(3)) for k in range(3)]
+    def focus(first,last,fraction):
+        return [a+(b-a)*fraction for a,b in zip(joint(first),joint(last))]
+    info['focus'] = {}
+    for label,bone,end,reach in (('hand','Hand.L','MiddleTip.L',.53),('foot','Foot.R','Third.R',.398)):
+        center = focus(bone,end,reach)
+        if label=='foot':
+            center[1] -= .011
+        else:
+            center[0] -= .006
+            center[2] += .009
+        info['focus'][label] = [center]
+        if pose:
+            from mathutils import Quaternion,Vector
+            x,y,z,w,i,j,k,l = pose[bone]
+            q = Quaternion((w,x,y,z))
+            delta = Quaternion((l,i,j,k)) @ q.conjugated()
+            moved = q @ Vector(center) + Vector((delta.x,delta.y,delta.z))*2
+            info['focus'][label].extend((list(moved),[-x,-y,-z,w]))
+
+    def cutaways(primitive):
+        # Include enough forearm or shin to keep the crop outside the camera.
+        # Split along triangle boundaries. The GLB remains intact.
+        joints = model['accessors'][primitive['attributes']['JOINTS_0']]
+        fmt = '<4'+TYPES[joints['componentType']]
+        weights = read(joints['bufferView'])[joints.get('byteOffset',0):]
+        names = [order[indices[0]] for indices in struct.iter_unpack(fmt,weights)]
+        indices = model['accessors'][primitive['indices']]
+        kind = indices['componentType']
+        fmt = '<3'+TYPES[kind]
+        triangles = read(indices['bufferView'])[indices.get('byteOffset',0):]
+        result = {}
+        for key,side,roots in [
+            ('hand','.L',('Forearm','Hand','Index','Middle','Ring','Little','Thumb')),
+            ('foot','.R',('Shin','Foot','Toes','Hallux','Second','Third','Fourth','Fifth'))]:
+            member = [n.endswith(side) and n.startswith(roots) for n in names]
+            ids = [struct.pack(fmt,a,b,c) for a,b,c in struct.iter_unpack(fmt,triangles)
+                   if member[a] and member[b] and member[c]]
+            assert len(ids)>2400
+            result[key] = [*chunk(b''.join(ids)),kind]
+        return result
+    pictures = {}
+    slots = {n['mesh']:n['name'][:2] for n in model['nodes'] if 'mesh' in n}
+    for mesh_id,mesh in enumerate(model['meshes']):
         for p in mesh['primitives']:
             index = p['material']
             mat = model['materials'][index]
@@ -102,18 +155,25 @@ def encode(path,pose=None):
                 info['eyes'] = .5*(bounds['min'][1]+bounds['max'][1])
             info['triangles'] += model['accessors'][p['indices']]['count']//3
             fields = [attribute(p['attributes'][field]) for field in ('POSITION','NORMAL','TEXCOORD_0')]
-            for target in p.get('targets',[]):
-                fields.extend(attribute(target[s]) for s in ('POSITION','NORMAL'))
-            part = dict(kind=index,attrs=fields,indices=attribute(p['indices']))
+            if index in (0,1):
+                for target in p.get('targets',[]):
+                    fields.extend(attribute(target[s]) for s in ('POSITION','NORMAL'))
+            part = dict(kind=index,slot=slots[mesh_id],attrs=fields,indices=attribute(p['indices']))
+            if slots[mesh_id]=='04':
+                part['details'] = cutaways(p)
             if pose:
                 part['skin'] = [attribute(p['attributes'][s]) for s in ('JOINTS_0','WEIGHTS_0')]
             if 'baseColorTexture' in pbr:
                 texture = model['textures'][pbr['baseColorTexture']['index']]
                 image = model['images'][texture['source']]
                 assert image['mimeType']=='image/png'
-                part['image'] = chunk(read(image['bufferView']))
+                view = image['bufferView']
+                if view not in pictures:
+                    pictures[view] = chunk(read(view))
+                part['image'] = pictures[view]
             info['parts'].append(part)
-    assert [p['kind'] for p in info['parts']]==list(range(6))
+    assert [p['kind'] for p in info['parts']]==[0,1,2,3,4,5,3,3]
+    assert [p['slot'] for p in info['parts']]==['01','02','03','04','05','05','06','07']
     assert model['meshes'][0]['extras']['targetNames']==['Blink','Open smile']
     assert model['meshes'][1]['extras']['targetNames']==['Blink','Side glance']
     encoded = base64.b64encode(zlib.compress(buffer,5)).decode('ascii')

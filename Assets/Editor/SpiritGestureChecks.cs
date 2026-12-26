@@ -7,7 +7,10 @@ public static class SpiritGestureChecks {
     public static void Verify(Spirit actor,Action<string,Spirit> capture=null){
         var bones=actor.root.GetComponentsInChildren<Transform>(true);
         Transform Bone(string name)=>Array.Find(bones,x=>x.name==name)??throw new InvalidDataException(name);
-        var moving=Array.ConvertAll(new[]{"Glide","Head","UpperArm.L","UpperArm.R","Forearm.L","Forearm.R","Hand.L","Hand.R","Forewing.L","Forewing.R"},Bone);
+        var moving=Array.ConvertAll(new[]{"Glide","Head","UpperArm.L","UpperArm.R","Forearm.L","Forearm.R","Hand.L","Hand.R",
+            "IndexMid.L","MiddleTip.R","RingMid.R","LittleTip.L","ThumbTip.R","Hallux.L","Fifth.R",
+            "Forewing.L","Forewing.R","Chest","Neck","Clavicle.L","Clavicle.R","Index.L","Index.R","Little.L","Little.R",
+            "Thigh.L","Thigh.R","Shin.L","Shin.R","Foot.L","Foot.R","Toes.L","Toes.R"},Bone);
         var last=new Quaternion[moving.Length];
         float worst=0;string where="";
         int frames=0;

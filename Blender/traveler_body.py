@@ -7,6 +7,7 @@ from math import cos, sin, pi, tau, sqrt, radians
 from collections import Counter
 
 from mathutils import Vector as V
+import numpy as np
 import muguet as m
 from muguet import G, ease_span, lin, mix, unit
 
@@ -32,15 +33,32 @@ def design(v):
 
 
 def scale_body(p, arm=False):
-    """Map a full-scale maquette into the portrait, about 3.6 heads tall."""
+    """Shape the fitted skin, ornaments and skeleton in the same coordinates."""
     x, y, z = p
     if arm:
-        shorten = max(0.,z-437)
-        z -= .191*shorten
-        x -= (1 if x>0 else -1)*.077*shorten
+        reach = max(0.,z-437)
+        z -= .043*reach
+        x -= (1 if x>0 else -1)*.046*reach
     a = ease_span((z-320)/64)
-    k = 1-(.208 if BOY else .266)*a
-    return V((x*k,632+(y-632)*k,z-(.284 if BOY else .336)*max(0,z-342)))
+    k = 1-(.093 if BOY else .142)*a
+    # Retain the shoulder hinges and the game's foot plane. Let the torso
+    # meet the hips slightly higher, leaving a longer arc down to the ankle.
+    neck = G(z-349,24)
+    torso = G(z-519,78)
+    limb = ease_span((z-656)/121)
+    width = 1-(.039 if BOY else .092)*neck
+    if not arm:
+        width -= (.057 if BOY else .083)*torso
+        width -= (.024 if BOY else .052)*G(z-686,86)
+        width -= (.018 if BOY else .041)*limb
+        y -= 3.4*G(z-463,69)-2.6*G(z-606,69)
+        z -= 5.5*ease_span((z-440)/178)*(1-ease_span((z-650)/420))
+    # Use the same length map for the joints, body and removable garments.
+    # The head retains its original portrait scale.
+    z -= (.024 if BOY else .053)*max(0,z-342)
+    if not arm:
+        z += (.059 if BOY else .084)*max(0,z-649)
+    return V((x*k*width,632+(y-632)*k*(1-.053*neck),z))
 
 
 SOLE = scale_body((0,632,GROUND)).z
@@ -82,12 +100,40 @@ def leg_weights(z, s):
         return blend('Hips', 'Thigh' + tag, (z - 557) / 155)
     if z < 970:
         return blend('Thigh' + tag, 'Shin' + tag, (z - 788) / 84)
-    return blend('Shin' + tag, 'Foot' + tag, (z - 1033) / 43)
+    return {'Shin'+tag:1.}
+
+
+def ankle_weights(s, rear, height):
+    # Measure the smoothed instep and heel in the fitted rest pose. Keep the
+    # heel pad moving as a rounded unit even when the toes point straight down.
+    # The front of the ankle unfolds earlier than the Achilles insertion.
+    if height>=92:
+        return {'Shin'+side(s):1.}
+    instep = ease_span((76-height-.44*rear)/68)
+    pad = (.635-.0032*(height-24))*ease_span((90-height-.08*rear)/68)
+    amount = mix(instep,pad,ease_span((rear+30)/52))
+    amount = mix(1.,amount,ease_span((rear+36)/12))
+    suffix = side(s)
+    if amount < .0001:
+        return {'Shin'+suffix:1.}
+    if amount > .9999:
+        return {'Foot'+suffix:1.}
+    return {'Shin'+suffix:1-amount,'Foot'+suffix:amount}
+
+
+def radius_at(t,profile):
+    for (u,a),(v,b) in zip(profile,profile[1:]):
+        if t<=v:
+            return mix(a,b,(t-u)/(v-u))
+    return profile[-1][1]
 
 
 def hand_point(s, u, v, z):
     # Palm plane is oblique to the leg. Positive v is the back of the hand.
-    return V((s * (PALM[0] + .53*u + .848*v), PALM[1] + .848*u - .53*v, z))
+    entry = 1.-ease_span((z-667)/35)
+    if BOY:
+        u *= 1.+.043*ease_span((z-668)/22)
+    return V((s*(PALM[0]-7.65*entry+.53*u+.848*v), PALM[1]+2.93*entry+.848*u-.53*v,z))
 
 
 def foot_point(s, x, y, z):
@@ -120,10 +166,14 @@ def split_roots(part, across, top, bottom, dividers, create):
 class Body:
     def __init__(self, male):
         self.male = male
-        self.base = m.Part(3, 'Traveler • continuous dressed body')
+        self.base = m.Part(3, 'Traveler • continuous foundation')
         self.base.influences = []
         self.base.skin = []
         self.arms = set()
+        self.detail = set()
+        self.guides = {}
+        self.panels = {1:[],2:[]}
+        self.lining = lin('82ac9b' if male else 'aed6c1')
         self.joints = {}
         self.shell = lin('fff9e2' if male else 'fffaea')
         self.sage = lin('95aa82')
@@ -158,6 +208,22 @@ class Body:
     def divide(self, a, b, f, weights):
         p = self.point(a).lerp(self.point(b), f)
         return self.flesh(p, weights, .22, .93)
+
+    def soften(self, boundary, strength, steps=2):
+        # Round the webs by relaxing their rings within the connected skin.
+        # Preserve the positions of the first free phalanx and the nail beds.
+        adjacent = {i:set() for i in boundary}
+        for face in self.base.fs:
+            for j,i in enumerate(face):
+                if i in adjacent:
+                    adjacent[i].update((face[j-1],face[(j+1)%4]))
+        for _ in range(steps):
+            blend = {}
+            for i,neighbours in adjacent.items():
+                centre = sum((self.base.v[k] for k in sorted(neighbours)),V())/len(neighbours)
+                blend[i] = self.base.v[i].lerp(centre,strength)
+            for i,value in blend.items():
+                self.base.v[i]=value
 
     def construct(self):
         # The uppermost rows match the underside of the original portrait.
@@ -197,15 +263,13 @@ class Body:
                 if abs(x) > 38 and 4 <= i <= 9:
                     weights = blend('Chest', 'Clavicle'+side(s), (abs(x)-38)/32)
                 p = (x,y,zz)
-                pearl = ease_span((zz-362+10*cos(5*a))/48)
-                sheen = 1.-.13*(1-cos(7*a-.008*z))*.5
+                # The opaque, sleeveless base layer stays on the body when
+                # either garment is swapped, including at the arm openings.
+                pearl = ease_span((zz-366+3*cos(4*a))/18)
                 shade = .98-.417*G(z-333,20)
-                col = mix(self.tone*shade,self.shell*sheen,pearl)
-                if self.male:
-                    pearl = ease_span((zz-358-38*max(f,0.)**9)/19)
-                    col = mix(self.tone*shade,self.shell*sheen,pearl)
-                    if z>=572:
-                        col = self.sage*(.97+.055*cos(7*a+.032*z))
+                woven = self.lining*(.92+.061*cos(8*a+.004*z))
+                woven = mix(woven,lin('e3edcf'),.62*G(z-385,7))
+                col = mix(self.tone*shade,woven,pearl)
                 idx = self.vertex(p,col,weights,(.51+.13*pearl,0,.065),1.-pearl)
                 r.append(idx)
             if grid:
@@ -215,6 +279,10 @@ class Body:
                         continue
                     k = (j+1)%48
                     self.base.fs.append((prev[j],prev[k],r[k],r[j]))
+                    if 5<=i<=14:
+                        self.panels[1].append(self.base.fs[-1])
+                    if self.male and i>=14:
+                        self.panels[2].append(self.base.fs[-1])
                 self.base.seams.append((prev[24],r[24]))
             grid.append(r)
         self.cap(grid[0], (0,627,304), self.tone, {'Head':1})
@@ -224,7 +292,7 @@ class Body:
         for j in range(1,8):
             t = j/8
             crotch.append(self.vertex((0,638.5+58.5*cos(pi*t),624+28*sin(pi*t)**.88),
-                                      (self.sage if self.male else self.shell)*.77,
+                                      self.lining*.87,
                                       {'Hips':.56,'Thigh.L':.22,'Thigh.R':.22}))
         for s in (1,-1):
             armhole = ([grid[5][s*j] for j in range(8,16)] +
@@ -264,14 +332,14 @@ class Body:
                  (157,619,617,16.3,16,4), (163,616,636,14.5,14,4),
                  (168,613,650,13,12.3,3), (171,611,661,12.7,11.9,3),
                  (174,610,668,13.6,12.1,3)]
-        if self.male:
-            rows[2:4] = [(94,633,434,24.7,27.,15),(100,633,447,26,27.4,10),
-                         (103,633,455,26.1,27,9),(104,633,458,25.6,26.6,9),
-                         (104,633,458.6,22.4,23.1,9),(106,633,463,22.1,23.,9)]
         for i,(cx,cy,z,w,d,tilt) in enumerate(rows):
             ring = []
+            slim = (.071 if self.male else .125)*ease_span((z-410)/57)
+            slim *= 1.-.67*ease_span((z-610)/58)
+            w *= 1-slim
+            d *= 1-.79*slim
             for j in range(24):
-                a = tau*(j-4)/24
+                a = tau*(j-4-2.34*ease_span((z-593)/73))/24
                 px = cx + 13*ease_span((z-535)/131)
                 inner = max(0.,-cos(a))**2
                 armpit = (12.4,11.9,5.3,1.77)[i]*inner if i<4 else 0.
@@ -279,131 +347,246 @@ class Body:
                 p = (s*(px + w*cos(a)+armpit), cy+d*sin(a),
                      z-tilt*cos(a)-under + sin(a)*G(z-555,19)*1.9)
                 weights = arm_weights(p[2],s)
-                if self.male and z<=458.6:
-                    edge = ease_span((z-446)/9)
-                    colour = mix(self.shell,lin('c9d7a6'),edge)*(.98+.047*sin(5*a))
-                    ring.append(self.vertex(p,colour,weights))
-                else:
-                    ring.append(self.flesh(p,weights,.18*G(z-556,18)+.13*G(z-662,14),1.-.09*G(i,2)))
+                ring.append(self.flesh(p,weights,.18*G(z-556,18)+.13*G(z-662,14),1.-.09*G(i,2)))
             self.bridge(rim, ring)
+            if self.male and z<=475:
+                self.panels[1].extend(self.base.fs[-len(ring):])
             if i == len(rows)-1:
                 self.seam(ring)
             rim = ring
-        self.hand(s, rim)
+        first = len(self.base.v)
+        self.hand(s,rim)
+        self.detail.update(rim)
+        self.detail.update(range(first,len(self.base.v)))
+        for i in [*rim,*range(first,len(self.base.v))]:
+            x,y,z=self.point(i)
+            ref=hand_point(s,0,0,z)
+            dx,dy=s*(x-ref.x),y-ref.y
+            self.guides[i]=(.53*dx+.848*dy,.848*dx-.53*dy,z)
+
+    def detail_guides(self):
+        mesh = self.base.o.data
+        palm = mesh.attributes.new('Palm guide','FLOAT_VECTOR','POINT')
+        for i,point in self.guides.items():
+            palm.data[i].vector = point
+        size = mesh.attributes.new('Detail scale','FLOAT','POINT')
+        for i in self.detail:
+            size.data[i].value=1.68
+        for part in m.B[3]:
+            if part.name not in ('Pearl nail','Petal nail'):
+                continue
+            mesh = part.o.data
+            size = mesh.attributes.new('Detail scale','FLOAT','POINT')
+            size.data.foreach_set('value',np.full(len(mesh.vertices),2.35,dtype='f'))
+
+    @staticmethod
+    def polish(mesh):
+        # Follow the hand through the sculpt subdivision. This keeps the
+        # curved palm folds continuous even across UV seams and left/right.
+        guide = mesh.attributes['Palm guide']
+        tint = mesh.color_attributes['Tint']
+        raw = np.empty((len(mesh.vertices),3),'f')
+        guide.data.foreach_get('vector',raw.ravel())
+        mask = (raw[:,2]>673)&(raw[:,2]<708)&(np.abs(raw[:,0])<19.3)
+        for index in np.flatnonzero(mask):
+            i=int(index)
+            x,y,z=map(float,raw[i])
+            if y<-2.6:
+                thumb = G(x+2+.03*(z-674)**2,1.09)*G(z-686,12.2)
+                palm = G(z-695.2+.29*x+.005*x*x,.82)*G(x+1,12.6)
+                heart = G(z-699.7-.161*x+.007*x*x,.63)*G(x-5,12.4)
+                wrist = G(z-675+.004*x*x,.86)*G(x,9.83)
+                fold = min(1.,.78*thumb+.83*palm+.68*heart+.39*wrist)
+                flush = G(x+9.35,5)*G(z-685,8)+G(x-12,4.7)*G(z-689,11)
+                glow = G(z-704,5.8)*G(x,17)
+                fade = ease_span((-y-2.6)/2.87)
+                tint_factor = (.28*fold+.24*flush+.13*glow)*fade
+                depth = .13*fold*fade
+            else:
+                streak = G(x-.19*(z-682)+2.64,1.4)+G(x+.17*(z-681)-2.62,1.51)
+                tint_factor = .066*G(z-697,12)*streak*ease_span(y/4)
+                depth = 0.
+            if tint_factor>1.e-4:
+                colour = tint.data[i].color
+                for k,channel in enumerate((.263,.88,.848)):
+                    colour[k] *= 1.-channel*tint_factor
+                tint.data[i].color=colour
+                if depth:
+                    v=mesh.vertices[i]
+                    v.co-=v.normal*(unit*depth)
+        mesh.update()
+
+    def nail(self, name, surface, follow, toe=False):
+        # A rounded rectangular bed rides the actual last phalanx. The rim
+        # sinks back into the skin, leaving no floating bead at the tip.
+        part = m.Part(3,name)
+        part.follows = {follow:1.}
+        part.shell = .21
+        grid = []
+        for t in (0.,.064,.16,.32,.55,.74,.85,.92,1.):
+            row = []
+            for j in range(9):
+                s = (j-4)/4
+                u = s*(.96+.04*sin(pi*t))
+                q = t+(.11-.19*t)*s*s
+                edge = ease_span((abs(s)-.69)/.31)+ease_span((.13-t)/.13)+ease_span((t-.87)/.13)
+                rise = .205+.134*(1-s*s)-.337*min(1.,edge)
+                if toe:
+                    rise = .96*rise-.074*min(1.,edge)
+                tint = mix(lin('e69b8b' if self.male else 'f0ab9f'),lin('ffdfd4'),.29+.47*t)
+                tint = mix(tint,lin('fff3df'),.68*ease_span((q-.827)/.123))
+                tint = mix(tint,lin('ffead8'),.44*G(q-.151,.12)*G(s,.62))
+                tint *= 1.-.155*edge
+                row.append(part.pt(surface(u,q,rise),tint,(.368,.012,.062)))
+            grid.append(row)
+        part.strip(grid,False)
 
     def hand(self, s, rim):
         label = 'Hand'+side(s)
         w = {label:1.}
-        rows = [(676,14.7,10.9,-1), (685,17.4,10.4,-.8), (696,18,8.5,.2),
-                (704,18.8,7.5,1.8), (711,18.7,6.7,2.4)]
+        # Knuckle and pad rows above and below the thumb socket remain a
+        # single continuous quad patch. The two hands mirror in design space.
+        rows = [(674,13.37,10.15,-.55), (679.5,15.2,9.88,-.66),(685,16.43,9.61,-.53),
+                (690,16.86,9.26,-.36),(695,17.6,8.56,.24),
+                (698.7,17.92,7.81,.53),(700.2,18.04,7.74,.81),
+                (701.75,18.2,7.67,1.07),(703.3,18.46,7.44,1.34),
+                (706,18.75,7.21,1.85),(708.6,18.82,6.84,2.12),(711,18.64,6.31,2.28)]
         grid = []
         for n,(z,rx,ry,cx) in enumerate(rows):
             ring = []
             for j in range(24):
-                if n == 1 and j > 20:
+                if 1<=n<=3 and j>20:
                     ring.append(None)
                     continue
                 if j <= 8 or 12 <= j <= 20:
                     t = (j-4)/4 if j<=8 else (16-j)/4
                     u = t*rx
-                    v = (1 if j<=8 else -1) * ry*sqrt(1-.61*t*t)
+                    v = (1 if j<=8 else -1)*ry*sqrt(1-.59*t*t)
                 else:
                     a = pi*(j-8 if j <= 12 else j-20)/4
                     h = 1 if j<=12 else -1
-                    u = h*(rx+sin(a)*rx*.14)
-                    v = h*ry*cos(a)*.6245
+                    u = h*(rx+sin(a)*rx*(.14-.126*ease_span((z-696)/15)))
+                    v = h*ry*cos(a)*.634
                 u += cx
-                zz = z - 1.8 + 4*(u/22)**2 + .09*u
-                if n == 0:
-                    # Rotate into the palm gradually instead of creasing the wrist.
-                    pos = hand_point(s,u,v,zz)
-                    pos = self.point(rim[j]).lerp(pos,.73)
+                ridge = max(G(u-q,3.35) for q in (-12.1,-2.35,7.22,16.58))
+                zz = z - 1.55 + (1.22*G(u+13,6)-3.02*G(u-16,7))*ease_span((z-688)/23)
+                crease = 0.
+                if v<0:
+                    # Thenar and hypothenar pads frame the central hollow.
+                    pad = 2.34*G(u+10.6,6)*G(z-687,10.8)+1.63*G(u-12,5.65)*G(z-690,12)
+                    hollow = 1.26*G(u-1,7.8)*G(z-692,10.5)
+                    arc = .39*G(z-700.2-.121*u,.92)+.31*G(z-696+.162*u,1.02)
+                    arc += .36*G(u+6-.015*(z-686)**2,2)*G(z-687,12)
+                    crease = arc*ease_span((abs(v)-3)/3.)
+                    v += hollow-pad+.48*crease-.75*ridge*G(z-707.5,3.5)
                 else:
-                    pos = hand_point(s,u,v,zz)
-                ring.append(self.flesh(pos, arm_weights(z,s), .092+.19*G(z-710,6)))
+                    v += (.48+.61*G(z-706.5,4.3))*ridge*ease_span((z-681)/20)
+                    v -= .34*G(z-677,2.4)
+                pos = hand_point(s,u,v,zz)
+                if n == 0:
+                    pos = self.point(rim[j]).lerp(pos,.79)
+                flush = .084+.255*ridge*G(z-708,5)+.094*G(z-684,6)
+                ring.append(self.flesh(pos,arm_weights(z,s),flush+.38*crease,1.-.31*crease))
             for j in range(24):
-                if n in (1,2) and j>=20:
+                if 1<=n<=4 and j>=20:
                     continue
                 k = (j+1)%24
                 self.base.fs.append((rim[j],rim[k],ring[k],ring[j]))
             self.base.seams.append((rim[12],ring[12]))
             grid.append(ring)
             rim = ring
-        thumb = (grid[0][20:]+[grid[0][0],grid[1][0],grid[2][0]]+
-                 grid[2][23:19:-1]+[grid[1][20]])
+        thumb = (grid[0][20:]+[r[0] for r in grid[:5]]+
+                 grid[4][23:19:-1]+[r[20] for r in grid[3:0:-1]])
+        socket = set(thumb)
         self.seam(thumb)
-        thumb_rows = [(-24.3,-2.6,690,7.1), (-27.9,-4.8,694.3,6.1), (-30,-6.6,699.4,5.8),
-                      (-31.4,-8.6,703.7,5.5), (-32.5,-10.1,708,5),(-32.9,-10.5,711,3.9),
-                      (-33,-10.9,712.4,2.4)]
-        bone = 'Thumb'+side(s)
-        self.joints[bone] = (label, hand_point(s,-15,-4,687), hand_point(s,-33,-11,713))
-        for i,(u,v,z,r) in enumerate(thumb_rows):
+        # The thumb sweeps out of the palm and turns towards the index.
+        def thumb_point(t):
+            return V((-27.76-15.35*t+4.22*t*t,-2.77-9.5*t+3.14*t*t,689.44+27.94*t-1.23*sin(pi*t)))
+        def thumb_surface(t,a,extra=0.):
+            tangent = (thumb_point(t+.01)-thumb_point(t-.01)).normalized()
+            radial = tangent.cross(V((0,1,0))).normalized()
+            back = radial.cross(tangent).normalized()
+            r = thumb_radius(t)
+            p = thumb_point(t)+radial*((r+extra)*cos(a))+back*((.914*r+extra)*sin(a))
+            return hand_point(s,*p)
+        def thumb_radius(t):
+            return radius_at(t,((0.,6.92),(.22,6.24),(.36,5.93),(.453,5.64),(.51,5.95),
+                               (.59,5.76),(.71,5.36),(.81,5.12),(.88,4.66),(.95,3.5),(.984,2.12),(1.,0)))
+        bone,tip = 'Thumb'+side(s),'ThumbTip'+side(s)
+        joint = hand_point(s,*thumb_point(.47))
+        self.joints[bone] = (label,hand_point(s,-15,-4,687),joint)
+        self.joints[tip] = (bone,joint,hand_point(s,*thumb_point(1)))
+        for t in (0.,.15,.26,.36,.433,.47,.51,.57,.67,.76,.84,.88,.92,.95,.984):
             ring = []
-            start = V(thumb_rows[max(i-1,0)][:3])
-            end = V(thumb_rows[min(i+1,len(thumb_rows)-1)][:3])
-            tangent = (end-start).normalized()
-            front = tangent.cross(V((0,1,0))).normalized()
-            lateral = front.cross(tangent).normalized()
-            for j in range(12):
-                a = tau*(j-2)/12
-                # The thumb exits through the u-negative side of the palm.
-                point = V((u,v,z))+front*(r*cos(a))+lateral*(r*.895*sin(a))
-                p = hand_point(s,*point)
-                ring.append(self.flesh(p,blend(label,bone,(i+1)/3),.18+.24*G(i-6,2)))
+            weights = blend(label,bone,.4+t*3.8) if t<.28 else blend(bone,tip,(t-.34)/.25)
+            for j in range(16):
+                a = tau*(j-2)/16
+                crease = G(t-.47,.029)*max(0.,-sin(a))**2
+                p = thumb_surface(t,a,-.34*crease)
+                ring.append(self.flesh(p,weights,.16+.22*t*t+.19*crease,1.-.2*crease))
             self.bridge(thumb,ring)
+            if t==0.:
+                socket.update(ring)
             thumb = ring
-        self.cap(thumb,hand_point(s,-33,-11,713.2),lin('ffbba7'),{bone:1})
-        nail = m.orb(3,'Pearl nail',(0,632,473),(2.8,.84,3.05),'ffddc8',8,4,(.37,0,.05))
-        for j,p in enumerate(nail.v):
-            x,y,dz = p/unit
-            nail.v[j] = m.vec(hand_point(s,-35.2+.65*x-.19*dz,-8.23+.75*x-.25*dz+y,707.6+dz))
-        nail.follows = {bone:1}
+        self.soften(socket,.44,3)
+        self.cap(thumb,hand_point(s,*thumb_point(1.)),lin('ffbcae'),{tip:1})
+        self.nail('Pearl nail',lambda u,t,r:thumb_surface(.61+.34*t,1.115+.631*u,r),tip)
         top = rim[:9]
         bottom = rim[20:11:-1]
         ends = {0:[rim[0]]+rim[23:19:-1], 4:rim[8:13]}
         roots = split_roots(self.base,4,top,bottom,ends,lambda a,b,t:self.divide(a,b,t,w))
+        webs = set(r for root in roots for r in root)
         for k,root in enumerate(roots):
             self.seam(root)
-            u0 = (-12.,-2.45,7.2,16.65)[k]
-            length = (33.,37.,34.,26.)[k]
-            z0 = (710.3,709.7,710.5,713.7)[k]
-            spread = (-5.75,-1.9,1.68,5.5)[k]
-            rad = (4.91,4.98,4.55,3.79)[k]
-            bone = FINGERS[k]+side(s)
+            u0 = (-11.92,-2.44,7.2,16.67)[k]
+            length = (38.86,43.53,40.09,30.34)[k]*(1.01 if self.male else 1.)
+            z0 = (710.1,709.55,709.2,706.66)[k]
+            spread = (-5.93,-1.18,4.65,10.17)[k]
+            rad = (4.2,4.31,4.02,3.5)[k]*(1.034 if self.male else 1.)
+            section = ((0.,1.05),(.12,.992),(.25,.94),(.395,.925),(.464,.998),
+                       (.55,.93),(.66,.841),(.734,.875),(.81,.818),(.88,.819),
+                       (.92,.757),(.956,.621),(.986,.374),(1.,0.))
             def centre(t):
-                return u0+spread*(t**.84), .4-6.85*t*t-.5*k, z0+length*t
-            self.joints[bone] = (label, hand_point(s,*centre(0)), hand_point(s,*centre(1)))
-            for t,scale in ((.11,.98),(.27,.95),(.43,.89),(.52,.98),(.61,.92),(.77,.86),
-                            (.87,.85),(.94,.74),(.985,.44)):
+                flex = (-.37,.11,.25,.66)[k]*sin(pi*t)
+                return u0+spread*(t**.936)+flex,.31-(4.47+.5*k)*t*t-.44*k,z0+length*t
+            bone,middle,tip = [FINGERS[k]+joint+side(s) for joint in ('','Mid','Tip')]
+            for child,parent,a,b in ((bone,label,0,.463),(middle,bone,.463,.738),(tip,middle,.738,1.)):
+                self.joints[child] = (parent,hand_point(s,*centre(a)),hand_point(s,*centre(b)))
+            def finger(t,a,rise=0.):
                 u,v,z = centre(t)
+                cc = cos(a)
+                r = rad*radius_at(t,section)
+                crease = (G(t-.456,.023)+.82*G(t-.735,.021))*max(0.,-cc)**2
+                pad = .49*G(t-.879,.092)*max(0.,-cc)
+                knuckle = .31*G(t-.45,.07)+.17*G(t-.723,.043)
+                dep = .954*r+pad-.39*crease+knuckle*max(0.,cc)
+                return hand_point(s,u+(r+rise)*sin(a),v+(dep+rise)*cc,z+.17*r*cc*t)
+            for t in (.082,.152,.264,.355,.402,.432,.456,.486,.525,.578,.656,.703,
+                      .735,.765,.81,.868,.906,.936,.956,.973,.986):
                 ring = []
+                if t<.31:
+                    weights = blend(label,bone,.16+t*4.2)
+                elif t<.602:
+                    weights = blend(bone,middle,(t-.35)/.226)
+                else:
+                    weights = blend(middle,tip,(t-.644)/.177)
                 for j in range(12):
                     a = tau*(j-1)/12
-                    r = rad*scale
-                    pos = hand_point(s,u+r*sin(a),v+r*cos(a),z+.36*r*cos(a)*t)
-                    ring.append(self.flesh(pos,blend(label,bone,t*4),.14+.28*t**3+.06*G(t-.52,.11)))
+                    line = (G(t-.456,.021)+.77*G(t-.735,.018))*(.58-.42*cos(a))
+                    pink = .126+.44*t**3+.22*G(t-.46,.09)+.36*line
+                    ring.append(self.flesh(finger(t,a),weights,pink,1.-.17*line))
                 self.bridge(root,ring)
                 root = ring
-            self.cap(root,hand_point(s,*centre(1.006)),lin('ffc1ab'),{bone:1})
-            # A low, rounded plate follows the slope of the distal phalanx.
-            u,v,z = centre(.876)
-            plate = m.orb(3, 'Pearl nail', (0,632,473),(rad*.59, .69, length*.088),
-                          'ffdfcc',8,4,(.37,0,.05))
-            for j,p in enumerate(plate.v):
-                x,y,dz = p/unit
-                plate.v[j] = m.vec(hand_point(s,u+x,v+rad*.78+y-.36*dz,z+dz+.31*y))
-            plate.follows = {bone:1.}
+            self.cap(root,hand_point(s,*centre(1.)),lin('ffc5b3'),{tip:1})
+            self.nail('Pearl nail',lambda u,t,r:finger(.767+.191*t,.719*u,r),tip)
+        self.soften(webs,.356,3)
 
     def leg(self, s, rim):
+        start = len(self.base.v)
         self.seam(rim)
         rows = [(41,637,652,39.7,52), (42.3,637,666,40,50)]
         rows += [(43.3,636,681,39,46),(45,634,710,36,40), (47,631,743,33,36),
                  (48,628,772,30,32)]
-        if self.male:
-            rows[2:5] = [(45,636,680,41.2,49),(47.7,635,708,41.5,46),
-                         (48.2,633,722,40.,44),(48.3,632,730,39.,42.8),
-                         (48.4,632,733,38.7,42.5),(48.4,632,735,36.7,40.3),
-                         (48.4,632,735.5,32.2,34.8),(48.4,632,743,32.6,35)]
         rows += [(49.7,626,795,27,28.5), (50.4,623,807,25.8,27),
                  (51,622,818,25.3,27), (51.6,621,827,25,26.5),
                  (52,622,837,24.6,25.5), (52.4,625,850,24.3,24.5),
@@ -415,50 +598,70 @@ class Body:
                  (62,637,1052,17.2,20.7)]
         for i,(cx,cy,z,w,d) in enumerate(rows):
             ring = []
+            taper = (.052 if self.male else .09)*G(z-807,110)
+            w *= 1-taper
+            d *= 1-.77*taper
             for j in range(32):
                 a = tau*(j-4)/32
                 f = cos(a)
-                ankle = G(z-1045-4*sin(a),7) * sin(a)**6
+                ankle = G(z-1040-4*sin(a),6.3)*sin(a)**6
                 tibia = G(z-914,76)*G(sin(a)-.1,.33)*max(0.,f)
                 patella = G(z-828,15)*max(0.,f)**6
-                muscle = 1.66*sin(a)*G(z-908+21*sin(a),30)
-                x = cx+(w+1.95*ankle+muscle)*sin(a)
-                y = cy-(d+tibia+1.85*patella)*f
+                muscle = 1.37*sin(a)*G(z-906+21*sin(a),35)
+                x = cx+(w+3.05*ankle+muscle)*sin(a)
+                x += 1.14*G(z-665,23)*max(0.,-sin(a))**3
+                achilles = 1.4*G(z-1025,23)*G(sin(a),.31)*max(0.,-f)
+                y = cy-(d+tibia+1.85*patella)*f+achilles
                 zz = z - 4*sin(a)*G(z-674,44)
                 weights = leg_weights(z,s)
+                if z<705 and x<15.:
+                    # Match the shared upper seam. The two leg hinges
+                    # diverge gradually along the inner thigh.
+                    reach = ease_span(x/15.)
+                    bend = mix(.44,weights.get('Thigh'+side(s),0),reach)
+                    weights = {'Hips':1-bend,'Thigh'+side(s):bend*(.5+.5*reach),
+                               'Thigh'+side(-s):bend*(.5-.5*reach)}
                 pos = (s*x,y,zz)
-                exposed = ease_span((z-675)/58)
-                blush = .44*G(z-826,24)*max(0.,f)**2+.22*ankle+.065*G(z-1020,36)
+                exposed = ease_span((z-691)/17)
+                blush = .32*G(z-826,25)*max(0.,f)**2+.424*ankle+.081*G(z-1020,36)
                 shade = .998-.069*max(0.,-sin(a))-.06*G(z-858,17)
                 skin = mix(self.tone,lin(SALMON),blush)
-                col = mix(self.shell,skin,exposed)*shade
-                if self.male and z<743:
-                    exposed = 0.
-                    cuff = ease_span((z-722)/7)
-                    folds = (1.23*sin(8*a+.016*z)+.43*cos(5*a))*G(z-707,31)*(.7+.3*sin(a))
-                    pos = V(pos)+V((s*folds*sin(a),-folds*cos(a),cuff*(1.86*cos(4*a)+1.2*sin(a))))
-                    col = mix(self.sage,lin('bbce95'),cuff)*(.94+.064*folds+.04*sin(6*a))
+                cloth = mix(self.lining,lin('e3edcf'),.55*G(z-681,8))
+                col = mix(cloth,skin,exposed)*shade
                 ring.append(self.vertex(pos,col,weights,(.625-.13*exposed,0,.063),exposed))
             self.bridge(rim,ring)
+            if self.male and z<=743:
+                self.panels[2].extend(self.base.fs[-len(ring):])
             if i == len(rows)-1:
                 self.seam(ring)
             rim = ring
+        first = len(self.base.v)
         self.foot(s,rim)
+        # Run the same weight field over the leg, transition loops and foot
+        # after rounding the ankle. Leave the forefoot and five digits intact.
+        flex = {'Shin'+side(s),'Foot'+side(s)}
+        rear_axis = scale_body((0,FOOT[1],GROUND)).y
+        for j in range(start,len(self.base.v)):
+            if flex.issuperset(self.base.influences[j]):
+                _,y,z = scale_body(self.point(j))
+                self.base.influences[j] = ankle_weights(s,y-rear_axis,SOLE-z)
+        self.detail.update(rim)
+        self.detail.update(range(first,len(self.base.v)))
 
     def foot(self, s, ankle):
         label = 'Foot'+side(s)
         w = {label:1}
         # Transverse stations from the heel to the five toe roots.
         # centre X, Y, top, sole height, medial width, lateral width
-        rows = [(1,676,1081,1091,5,6), (1,673,1072,1098,11,12),
-                (1,668,1066,1102,15,16), (1,662,1062,1104.1,17.5,18),
-                (1,654,1056,1105,19,19), (1,646,1054,1105,19,19.4),
-                (1,637,1051,1104.5,19.2,20), (1,627,1052,1103,19.7,21),
-                (.6,618,1054,1101.6,20,22.5), (0,609,1058,1100,20.5,23.7),
-                (0,602,1061,1101,21.5,24), (-.5,593,1066,1103.4,24,25),
-                (-1,584,1071,1104.6,26,27.5), (-1,575,1076,1105,28.5,29),
-                (-.7,569,1080,1104.3,29.4,29), (0,564,1082,1102.5,28.9,28.5),
-                (0,559,1083,1101,27.6,27.6)]
+        rows = [(1,674,1082,1090,5.1,6), (1,671.5,1074,1097,11,12),
+                (1,667.5,1066,1102.1,14.7,15.5), (1,662,1061,1104.4,17.2,17.8),
+                (1,654,1056,1105,18.8,19), (1,646,1054,1105,18.8,19.4),
+                (1,637,1051,1104.75,18.9,20), (1,627,1052,1103,19.3,20.7),
+                (.6,618,1055,1100.5,19.2,21.5), (0,609,1060,1099.3,19.5,23),
+                (0,602,1065,1100.7,21.2,24), (-.5,593,1070,1103.4,24,25.3),
+                (-1,584,1075.5,1104.74,26.6,27.5), (-1,575,1080,1105,28.8,29.6),
+                (-.7,569,1083.3,1104.5,29.6,29.4), (0,564,1086.5,1102.9,29.1,28.5),
+                (0,559,1088.1,1101.57,27.6,27.6)]
         grid = []
         for i,(cx,y,top,bottom,inside,outside) in enumerate(rows):
             r = []
@@ -482,13 +685,20 @@ class Body:
                     u = mix(u,(.932+.09*sin(edge))*(1 if u>0 else -1),q)
                 x = cx + u*(outside if u>0 else inside)
                 yy = y+q*(2.75*u+4.5*u*u)
-                arch = 6.85*G(y-605,22)*max(0.,-u)**.82*(1-v)
+                arch = 7.6*G(y-605,23)*max(0.,-u)**.84*(1-v)
+                arch -= 2.58*G(y-610,22)*max(0.,u)*(1-v)
+                tendon = max(G(x-q,2.61) for q in (-14,-5,3,11,18))
+                arch += .79*G(y-584,18)*tendon*max(0.,v)
                 if v<0:
                     v = -(1-(1-abs(v))**1.56)
                 z = (bottom+top)/2 - (bottom-top)*v/2-arch
-                z += (1.2*u+.65)*q*max(0.,v)
-                rose = .07+.26*G(y-669,16)+.24*G(y-569,17)+.16*max(0.,-v)
-                r.append(self.flesh(foot_point(s,x,yy,z),w,rose))
+                z += (1.82*u+.48)*q*max(0.,v)
+                pad = G(y-656,18)+G(y-576,13)
+                rose = .064+.42*G(y-671,14)+.24*G(y-569,17)+(.11+.47*pad)*max(0.,-v)
+                # Roll the ball of the foot across several stations, so the
+                # forefoot and web already follow as each toe starts to curl.
+                load = blend(label,'Toes'+side(s),(593-y)/28)
+                r.append(self.flesh(foot_point(s,x,yy,min(GROUND,z)),load,rose,1.-.057*q*G(y-562,3)))
             if grid:
                 last = grid[-1]
                 for j in range(28):
@@ -499,7 +709,7 @@ class Body:
                 for j in (7,21):
                     self.base.seams.append((last[j],r[j]))
             grid.append(r)
-        self.cap(grid[0],foot_point(s,1,676.9,1086),lin('fdb7a4'),w)
+        self.cap(grid[0],foot_point(s,1,675.1,1086),lin('fdb7a4'),w)
         hole = ([grid[9][j] for j in range(5)] + [grid[i][5] for i in range(9,3,-1)]
                 +[grid[3][j] for j in range(5,-5,-1)] + [grid[i][-5] for i in range(3,9)]
                 + [grid[9][j] for j in range(-5,0)])
@@ -512,43 +722,52 @@ class Body:
             t = tau*(j-4)/32
             p.z += .78+1.6*max(0.,cos(t))
             p.x += s*.68*sin(t)
-            intermediate.append(self.flesh(p,blend('Shin'+side(s),label,.77),.13))
+            intermediate.append(self.flesh(p,w,.15))
         self.bridge(ankle,intermediate)
         self.bridge(intermediate,hole)
+        self.soften([*ankle,*intermediate,*hole],.32,3)
         rim = grid[-1]
         top = rim[-5:] + rim[:6]
         bottom = rim[19:8:-1]
         ends = {0:rim[23:18:-1], 5:rim[5:10]}
-        roots = split_roots(self.base,5,top,bottom,ends,lambda a,b,t:self.divide(a,b,t,w))
+        pad = {'Toes'+side(s):1.}
+        roots = split_roots(self.base,5,top,bottom,ends,lambda a,b,t:self.divide(a,b,t,pad))
+        webs = set(r for root in roots for r in root)
         for k,root in enumerate(roots):
             self.seam(root)
             x0 = (-19.6,-7.05,3.9,13.95,22.55)[k]
-            y0 = (559.,558.7,559.6,561.8,564.6)[k]
-            z0 = (1094.6,1095.4,1095.7,1096.3,1096.8)[k]
-            length = (23.9,23.6,21.2,18.5,14.3)[k]
-            spread = (-2.55,-1.18,.22,1.29,2.)[k]
-            rx = (7.1,5.42,5.06,4.63,4.07)[k]
-            rz = (9.51,8.6,8.33,7.63,7.)[k]
+            y0 = (558.93,558.53,559.1,560.8,562.55)[k]
+            z0 = (1095.6,1096.21,1096.55,1096.97,1097.36)[k]
+            length = (25.2,23.38,20.1,17.31,13.88)[k]
+            spread = (-.98,-.36,.35,.97,1.57)[k]
+            rx = (7.02,5.34,5.02,4.64,4.09)[k]
+            rz = (6.94,5.93,5.53,5.04,4.5)[k]
+            section = ((0.,1.),(.14,.946),(.26,.946),(.38,1.004),(.54,.964),(.68,1.),
+                       (.79,.979),(.88,.864),(.94,.684),(.975,.455),(.992,.261),(1.,0.))
             def centre(t):
-                return x0+spread*t, y0-length*t, z0+.74*t+1.37*sin(pi*t)-.57*sin(2*pi*t)
+                return (x0+spread*t,y0-length*t,
+                        z0+1.04*t+.96*sin(pi*t)-.82*sin(2*pi*t)-.49*G(t-.95,.12))
+            def digit(t,a,extra=0.):
+                x,y,z = centre(t)
+                scale = radius_at(t,section)
+                r = rx*scale+extra
+                curve = cos(a)
+                pulp = .95*G(t-.745,.15)*max(0.,-curve)
+                crease = .41*G(t-.445,.042)*abs(curve)
+                height = rz*scale+extra+pulp-crease
+                return foot_point(s,x+r*sin(a),y,min(GROUND,z-height*curve))
             bone = TOES[k]+side(s)
             self.joints[bone] = ('Toes'+side(s),foot_point(s,*centre(0)),foot_point(s,*centre(1)))
-            for t,scale in ((.15,.94),(.29,.93),(.45,1),(.62,.95),(.76,.96),(.87,.88),(.95,.68),(.99,.36)):
-                x,y,z = centre(t)
+            for t in (.104,.181,.26,.332,.398,.445,.493,.552,.655,.739,
+                      .819,.88,.924,.954,.975,.992):
                 ring = []
                 for j in range(12):
                     a = tau*(j-1)/12
-                    pos = foot_point(s,x+rx*scale*sin(a),y,min(GROUND,z-rz*scale*cos(a)))
-                    tint = .15+.34*t*t+.15*max(0.,-cos(a))
-                    ring.append(self.flesh(pos,blend('Toes'+side(s),bone,t*2.65),tint))
+                    fold = G(t-.445,.037)*cos(a)**2
+                    tint = .173+.358*t*t+.294*max(0.,-cos(a))+.211*fold
+                    ring.append(self.flesh(digit(t,a),blend('Toes'+side(s),bone,t*2.75),tint,1.-.153*fold))
                 self.bridge(root,ring)
                 root = ring
-            self.cap(root,foot_point(s,*centre(1.009)),lin('ffb6a1'),{bone:1})
-            # Nails have a convex top and fade to the pink cuticle at the root.
-            x,y,z = centre(.735)
-            plate = m.orb(3,'Petal nail',(0,632,473),(rx*.665,length*.175,1.32),
-                          'ffd1bc',10,5,(.355,0,.047))
-            for j,p in enumerate(plate.v):
-                u,v,dz = p/unit
-                plate.v[j] = m.vec(foot_point(s,x+u,y+v,z-rz*.833-dz+.23*u*u/rx-.067*v))
-            plate.follows = {bone:1}
+            self.cap(root,foot_point(s,*centre(1.)),lin('ffbeaa'),{bone:1})
+            self.nail('Petal nail',lambda u,t,r:digit(.545+.375*t,.663*u,r),bone,True)
+        self.soften(webs,.358,3)

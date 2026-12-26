@@ -79,7 +79,16 @@ Shader "Kongling/Traveler" {
                 if(_Surface==0.){
                     paint+=float3(.036,.025,.033)*pastel;
                     paint*=lerp(float3(.83,.73,.74),float3(1,1,1),smoothstep(.15,.56,luma));
+                    float warm=smoothstep(.39,.67,luma)*saturate((paint.r-paint.g)*5.);
+                    paint=lerp(paint,float3(.986,.876,.814),.24*warm);
                 }
+            }
+            if(_Surface==1.){
+                // Keep the flecks bright, easing only the green mid-tones.
+                float leaf=saturate((paint.g-paint.b)*4.);
+                float value=dot(paint,float3(.26,.65,.09));
+                paint=lerp(paint,value*float3(1.14,1.06,.91),.28*leaf);
+                paint+=.038*leaf*(1.-value);
             }
             // Rose water warms the existing skin colours without drawing
             // marks or relying on the shape of either traveler's UV map.
@@ -87,9 +96,12 @@ Shader "Kongling/Traveler" {
                 float skin=smoothstep(.15,.64,paint.r)*saturate((paint.r-paint.g)*5.);
                 paint=lerp(paint,float3(1.,.56,.62),skin*.16);
             }
-            // Keep catchlights and expression lines legible in forest shadow.
-            float weight=_Surface==0.?.23:_Surface==1.?.13:_Surface==2.?.51:_Surface==4.?.60:.69;
-            paint=LumenLight(paint,LinearToGammaSpace(base),n,view,i.world,weight);
+            // Retain the portrait key in deep shade. The face, hands and
+            // feet share a small shadow budget so the skin stays continuous.
+            float weight=_Surface==0.?.10:_Surface==1.?.06:_Surface==2.?.19:_Surface==4.?.36:.18;
+            float3 scene=LumenLight(paint,LinearToGammaSpace(base),n,view,i.world,weight);
+            float shade=_Surface==1.?.02:_Surface==2.?.058:_Surface>=4.?.16:.043;
+            paint=max(scene,paint-shade*(1.+1.5*saturate(_WaterView)));
             #ifndef UNITY_COLORSPACE_GAMMA
                 paint=GammaToLinearSpace(paint);
             #endif

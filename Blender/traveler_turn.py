@@ -16,7 +16,7 @@ import traveler_studio as studio
 from verify_muguet import coordinates
 
 FRAMES = 192
-HEIGHT = 1.421
+HEIGHT = 1.726
 WIDTH = HEIGHT*16./9.
 
 
@@ -73,7 +73,7 @@ def scene_for_turn(root, gpu):
         arm,mesh = studio.guest(scene,path,man)
         rotate(arm,mesh,man)
     # Subpixel flyaways belong to the still camera. The turn shows the
-    # character's 3D hair locks, with all five skinned objects visible.
+    # character's 3D hair locks, with all seven skinned objects visible.
     for o in scene.objects:
         if o.type=='CURVES':
             o.hide_render = True
@@ -83,7 +83,7 @@ def scene_for_turn(root, gpu):
     data.sensor_fit = 'VERTICAL'
     data.ortho_scale = HEIGHT
     data.clip_start = .01
-    scene.camera = studio.stage(scene,'Review',data,(0,-4.,.845),(0,0,.603))
+    scene.camera = studio.stage(scene,'Review',data,(0,-4.,.977),(0,0,.757))
     scene.frame_set(1)
     bpy.context.view_layer.update()
     assert len([im for im in bpy.data.images if im.packed_file])==46

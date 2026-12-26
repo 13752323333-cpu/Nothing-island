@@ -146,9 +146,9 @@ blender -b --factory-startup --python-exit-code 1 --python Blender/generate.py
 
 启动 Unity 版后先选择形象。点选铃兰或花楸，按「进入空灵岛」确认。也可以用左右方向键、A / D 或 Tab 切换，按回车或空格确认。游戏记住上次选择，进入岛后可在 Esc 菜单随时切换。两个形象共用旅程进度。
 
-`Blender/Player/Muguet-Full.fbx` 和 `Rowan-Full.fbx` 是两位精灵的赤足全身模型。每人有 48 根骨骼和两对透明叶翼。铃兰穿着与身体一体的分层花瓣，花楸穿短衫和短裤。生成、导出、离线查看器和转台见 [Travelers.md](Blender/Travelers.md)。第十四版铃兰半身肖像及其动画另见 [Muguet.md](Blender/Muguet.md)。
+`Blender/Player/Muguet-Full.fbx` 和 `Rowan-Full.fbx` 是两位精灵的赤足全身模型。每人有 66 根骨骼和两对透明叶翼。手指分节弯曲，脚趾逐根跟随前脚掌。铃兰的花瓣上衣与分层裙、花楸的短衫与短裤都能独立替换，身体保留不透明的浅色打底。生成、导出、离线查看器和转台见 [Travelers.md](Blender/Travelers.md)。第十四版铃兰半身肖像及其动画另见 [Muguet.md](Blender/Muguet.md)。
 
-Unity 读取 `Assets/Resources/Travelers` 中的骨骼模型与贴图。静止时角色低悬，随呼吸轻轻起伏，偶尔侧耳、接光或舒展。地面移动时脚尖下垂、腿部保持前后错开。起步和转身会带动眼神、眉毛和嘴角。选择 **Kongling → Player → Verify both hovering travelers** 可验证模型、动作与表情。选择 **Render Three Views** 在 `Build/Photos` 生成正侧背、特写、伸手、坐姿与滑行画面。
+Unity 读取 `Assets/Resources/Travelers` 中的骨骼模型与贴图。静止时角色低悬，随呼吸轻轻起伏，偶尔侧耳、接光或舒展。地面移动时脚尖下垂、腿部保持前后错开。起步和转身会带动眼神、眉毛和嘴角。选择 **Kongling → Player → Verify both hovering travelers** 可验证模型、动作与表情。选择 **Render Three Views** 在 `Build/Photos` 生成正侧背、表情、手脚和换装近景。**Sample hands and feet** 采集 Unity 蒙皮结果，可用 Blender 脚本复查指缝和趾根的三角面相交。
 
 ### 旧版 Petal 资产
 

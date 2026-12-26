@@ -17,7 +17,8 @@ footer{border-top:1px solid var(--rule);background:#0d1e22aa;flex-wrap:wrap}
 h1{font-family:"Songti SC",STSong,"SimSun",serif;letter-spacing:.17em;font-weight:600;font-size:23px;line-height:1.15;margin:0}
 small{font-size:10px;display:block;letter-spacing:.25em;color:var(--sub);margin-top:4px}
 button{display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-height:39px;padding:6px 15px;border:0;border-radius:999px;background:none;color:#dfebe3;font:inherit;white-space:nowrap;cursor:pointer}
-button:hover{background:#f6ffe917}
+button:disabled{opacity:.42;cursor:default}
+button:not(:disabled):hover{background:#f6ffe917}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 button[aria-pressed="true"]{background:#eff3da;color:#183637;font-weight:600}
 .cluster{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
@@ -37,9 +38,11 @@ canvas:active{cursor:grabbing}
 .hint{color:var(--sub);font-size:12px;letter-spacing:.05em}
 #note{position:absolute;inset:auto 0 5px;text-align:center;pointer-events:none;text-shadow:0 1px 3px #092123}
 main.detail #note{display:none}
-@media(max-width:1100px){header,footer{gap:9px;padding:13px 2%}button{font-size:14px;padding:6px 11px}#info{font-size:12px;gap:.5em}#info strong{font-size:14px}small{letter-spacing:.14em}}
+@media(max-width:1300px){header,footer{gap:9px;padding:13px 2%}button{font-size:14px;padding:6px 11px}#info{font-size:12px;gap:.5em}#info strong{font-size:14px}small{letter-spacing:.14em}}
+@media(max-width:1090px){footer{justify-content:center}#features{flex-basis:100%;justify-content:center}}
 @media(max-width:865px){header,footer{justify-content:center}header{flex-wrap:wrap;justify-content:space-between}#info{justify-content:center;flex-basis:100%}.brand svg{height:34px}.brand{gap:7px}h1{font-size:20px}.cluster{justify-content:center}footer{padding-block:11px}.hint{font-size:11px}#tri{display:none}}
 @media(max-width:585px){main{min-height:575px}.brand svg{height:25px;width:26px}h1{font-size:18px}small{display:none}footer,header{gap:7px;padding:9px 6px}button{padding:5px 10px;font-size:13px}#note{display:none}#info strong{font-size:13px}#camera{flex-basis:100%;order:-1}#features button{gap:5px;padding-inline:9px}#features{gap:1px}#features button svg{width:14px;height:14px}}
+@media(max-width:505px){#features button svg{display:none}#features button{padding-inline:7px}}
 @media(max-width:420px){.brand svg{display:none}h1{font-size:16px}button{padding-inline:8px}#toggles{gap:1px}footer{row-gap:6px}#features{flex-basis:100%}header{justify-content:center}}
 @media(pointer:coarse){button{min-height:44px}}
 </style>
@@ -69,6 +72,8 @@ main.detail #note{display:none}
     <button data-view="side">侧面</button><button data-view="back">背面</button>
     <button id="close" aria-pressed="false">面部</button>
     <button id="outfit" aria-pressed="false">衣饰</button>
+    <button id="hand" aria-pressed="false">手部</button>
+    <button id="foot" aria-pressed="false">足部</button>
   </div>
   <div class="cluster choice" id="expression" role="group" aria-label="表情">
     <button data-face="rest" aria-pressed="false">自然</button>
@@ -77,6 +82,8 @@ main.detail #note{display:none}
   </div>
   <div class="cluster" id="features" role="group" aria-label="显示选项">
     <button id="hover" aria-pressed="false" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10L10 3 18 10M5 12L10 8 15 12M4 17Q10 15 16 17"/></svg>悬浮</button>
+    <button id="upper" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3Q10 8 13 3L18 6 16 10 14 9V17H6V9L4 10 2 6Z"/></svg>上装</button>
+    <button id="lower" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3H15L17 17H11L10 10 9 17H3ZM5 6H15"/></svg>下装</button>
     <button id="wings" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 17Q0 2 18 2Q18 18 2 17ZM2 17L15 5M7 12L7 8M10 9L15 9"/></svg>叶翼</button>
     <button id="wire" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1L18 6V15L10 19 2 15V6ZM2 6L10 10 18 6M10 10V19M10 10L10 1M2 15L10 10 18 15"/></svg>网格</button>
     <button id="spin" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 14A8 5 0 1 0 7 14L4 10M7 14L3 16"/></svg>转动</button>
@@ -93,7 +100,7 @@ const el=id=>document.getElementById(id);
 const canvas=el("scene");
 const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,powerPreference:"low-power"});
 const radians=Math.PI/180;
-const ui={cast:2,face:"smile",close:false,outfit:false,wings:true,fullWings:true,
+const ui={cast:2,face:"smile",close:false,outfit:false,hand:false,foot:false,upper:true,lower:true,wings:true,fullWings:true,
           hover:false,wire:false,spin:false,zoom:1,yaw:9,pitch:1.6,panX:0,panY:0};
 let pending=0, program, uniforms, ready=false, lastFrame=0;
 function shader(type, source) {
@@ -116,10 +123,12 @@ function prepareShaders(){
     'layout(location=6) in vec3 dn1;',
     'layout(location=7) in vec4 joint;',
     'layout(location=8) in vec4 weight;',
-    'uniform vec4 bones[96];',
+    'uniform vec4 bones[132];',
     'uniform bool hovering;',
     'uniform vec2 blend, magnify, rotation, pan;',
     'uniform vec3 origin;',
+    'uniform vec4 unpose;',
+    'uniform bool handView;',
     'out vec3 N;',
     'out vec2 st;',
     'vec3 turn(vec3 v,vec4 q){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}',
@@ -147,8 +156,9 @@ function prepareShaders(){
     '  vec3 p=vertex+dp0*blend.x+dp1*blend.y;',
     '  vec3 n=normal+dn0*blend.x+dn1*blend.y;',
     '  if(hovering)pose(p,n);',
-    '  p=orbit(p-origin);',
-    '  N=orbit(n);',
+    '  p=orbit(turn(p-origin,unpose));',
+    '  N=orbit(turn(n,unpose));',
+    '  if(handView){p.xy=-p.xy;N.xy=-N.xy;}',
     '  st=uv;',
     '  gl_Position=vec4((p.xy+pan)*magnify,-p.z,1.0);',
     '}'
@@ -161,7 +171,7 @@ function prepareShaders(){
     'void main(){',
     '  if(pass==2){ pixel=vec4(.06,.11,.13,.66); return; }',
     '  vec4 ink=texture(pigment,st);',
-    '  if(surface==2 && ink.a<.23)discard;',
+    '  if(surface==2 && ink.a<.24)discard;',
     '  vec3 n=normalize(N);',
     '  if(n.z<0.0)n=-n;',
     '  vec3 key=normalize(vec3(-.45,.69,.61));',
@@ -177,17 +187,30 @@ function prepareShaders(){
     '  float rim=pow(max(0.,dot(n,normalize(vec3(.73,.46,.08)))),7.);',
     '  float halo=dot(n,normalize(vec3(-.24,.35,.9)));',
     '  float spec=pow(max(0.,halo),surface==1?120.:32.);',
-    '  if(surface==2){color+=vec3(.18,.185,.196)*(.5*spec+edge+.51*rim+.21);}',
+    '  if(surface==2){',
+    '    float pearl=smoothstep(.24,.61,dot(base,vec3(.26,.65,.09)));',
+    '    color*=1.+pearl*(.065+.19*k);',
+    '    color+=vec3(.232,.23,.224)*(.8*spec+edge+.58*rim+.2);',
+    '  }',
     '  else{color+=vec3(1.,.96,.9)*((surface==1 ? .084 : .024)*spec+.11*rim+.04*edge);}',
     '  if(surface==4){color=base*(.72+.48*k)+vec3(.17)*edge;}',
-    '  float alpha=(surface==4 && pass==0)?clamp(ink.a*1.12,.16,.67):1.;',
+    '  float alpha=(surface==4 && pass==0)?clamp(ink.a*1.16,.17,.68):1.;',
     '  vec3 display=pow(max(color,vec3(0.)),vec3(1./2.2));',
     '  if(surface==0 || surface==3){',
     '    float luma = dot(display,vec3(.27,.65,.08));',
     '    float pastel = smoothstep(.23,.71,luma);',
-    '    display = mix(display,vec3(luma),pastel*(surface==0 ? .195 : .107));',
+    '    display = mix(display,vec3(luma),pastel*(surface==0 ? .19 : .10));',
     '    display = (display-.42)*(.94-.095*pastel)+.444;',
-    '    if(surface==0)display+=vec3(.036,.025,.033)*pastel;',
+    '    if(surface==0){',
+    '      display+=vec3(.036,.025,.033)*pastel;',
+    '      display*=mix(vec3(.83,.73,.74),vec3(1),smoothstep(.15,.56,luma));',
+    '      float warm=smoothstep(.39,.67,luma)*clamp((display.r-display.g)*5.,0.,1.);',
+    '      display=mix(display,vec3(.986,.876,.814),.24*warm);',
+    '    }',
+    '  }else if(surface==1){',
+    '    float leaf=clamp((display.g-display.b)*4.,0.,1.);',
+    '    float value=dot(display,vec3(.26,.65,.09));',
+    '    display=mix(display,value*vec3(1.14,1.06,.91),.28*leaf)+.038*leaf*(1.-value);',
     '  }',
     '  pixel=vec4(display,alpha);',
     '}'
@@ -198,7 +221,7 @@ function prepareShaders(){
   if (!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   uniforms={};
-  for (const field of ["blend","magnify","rotation","pan","origin","pigment","surface","pass","hovering","bones"]){
+  for (const field of ["blend","magnify","rotation","pan","origin","pigment","surface","pass","hovering","bones","handView","unpose"]){
     uniforms[field]=gl.getUniformLocation(program,field);
   }
   gl.uniform1i(uniforms.pigment,0);
@@ -221,6 +244,7 @@ async function unpack(model,id){
   for (let i=0;i<text.length;i++) raw[i]=text.charCodeAt(i);
   const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate"));
   const buffer=await new Response(stream).arrayBuffer();
+  const textures=new Map();
   for(const p of model.parts){
     p.vao=gl.createVertexArray();
     gl.bindVertexArray(p.vao);
@@ -235,23 +259,28 @@ async function unpack(model,id){
       gl.enableVertexAttribArray(7+j);
       gl.vertexAttribPointer(7+j,4,type,false,0,0);
     });
-    const [start,length,type]=p.indices;
-    const ArrayType=type===gl.UNSIGNED_INT?Uint32Array:Uint16Array;
-    const source=new ArrayType(buffer,start,length/ArrayType.BYTES_PER_ELEMENT);
-    p.count=source.length;
-    p.elements=sendBuffer(gl.ELEMENT_ARRAY_BUFFER,source);
-    const lines=new ArrayType(2*p.count);
-    for(let i=0,j=0;i<source.length;i+=3){
-      const a=source[i],b=source[i+1],c=source[i+2];
-      lines[j++]=a;lines[j++]=b;lines[j++]=b;lines[j++]=c;lines[j++]=c;lines[j++]=a;
+    function geometry([start,length,type]){
+      const ArrayType=type===gl.UNSIGNED_INT?Uint32Array:Uint16Array;
+      const source=new ArrayType(buffer,start,length/ArrayType.BYTES_PER_ELEMENT);
+      const elements=sendBuffer(gl.ELEMENT_ARRAY_BUFFER,source);
+      const lines=new ArrayType(2*source.length);
+      for(let i=0,j=0;i<source.length;i+=3){
+        const a=source[i],b=source[i+1],c=source[i+2];
+        lines[j++]=a;lines[j++]=b;lines[j++]=b;lines[j++]=c;lines[j++]=c;lines[j++]=a;
+      }
+      return {elements,edges:sendBuffer(gl.ELEMENT_ARRAY_BUFFER,lines),count:source.length,type};
     }
-    p.edges=sendBuffer(gl.ELEMENT_ARRAY_BUFFER,lines);
+    p.full=geometry(p.indices);
+    if(p.details)for(const key of ["hand","foot"])p[key]=geometry(p.details[key]);
     gl.bindVertexArray(null);
     if(p.image){
+      const key=p.image[0];
+      if(textures.has(key)){p.texture=textures.get(key);continue;}
       const png=new Uint8Array(buffer,...p.image);
       const im=await createImageBitmap(new Blob([png],{type:"image/png"}),
                  {premultiplyAlpha:"none",colorSpaceConversion:"none"});
       p.texture=gl.createTexture();
+      textures.set(key,p.texture);
       gl.bindTexture(gl.TEXTURE_2D,p.texture);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.SRGB8_ALPHA8,gl.RGBA,gl.UNSIGNED_BYTE,im);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
@@ -273,35 +302,48 @@ function choose(selector,attr,key){
 function sync(){
   choose("[data-cast]","cast",ui.cast);
   choose("[data-face]","face",ui.face);
-  for(const option of ["close","outfit","hover","wings","wire","spin"])el(option).setAttribute("aria-pressed",String(ui[option]));
-  document.querySelector("main").classList.toggle("detail",ui.close||ui.outfit||ui.zoom>1.04);
+  for(const option of ["close","outfit","hand","foot","hover","upper","lower","wings","wire","spin"])el(option).setAttribute("aria-pressed",String(ui[option]));
+  const limb=ui.hand||ui.foot;
+  const views=ui.hand?["手背","斜面","侧面","掌心"]:ui.foot?["足背","斜面","足弓","足底"]:["正面","斜面","侧面","背面"];
+  document.querySelectorAll("[data-view]").forEach((button,i)=>{button.textContent=views[i]});
+  for(const button of document.querySelectorAll("#features button:not(#spin,#wire,#hover),[data-face]")){
+    button.disabled=limb;
+  }
+  document.querySelector("main").classList.toggle("detail",ui.close||ui.outfit||limb||ui.zoom>1.04);
   el("name").textContent=["MUGUET","ROWAN","MUGUET  &  ROWAN"][ui.cast];
   el("tri").textContent=ui.cast===2?"":models[ui.cast].triangles.toLocaleString("en-US")+" TRIS";
   schedule();
 }
 function draw(model,sign,shiftX,shiftY,xSize,ySize){
-  const az=ui.yaw*radians*sign;
+  const key=ui.hand?"hand":ui.foot?"foot":"full";
+  const region=model.focus[key];
+  const az=(ui.hand?-58-ui.yaw:ui.foot?-ui.yaw:ui.yaw*sign)*radians;
   const elevation=ui.pitch*radians;
   gl.uniform2f(uniforms.pan,shiftX+ui.panX/xSize,shiftY+ui.panY/ySize);
   gl.uniform2f(uniforms.magnify,xSize,ySize);
   gl.uniform2f(uniforms.rotation,az,elevation);
   gl.uniform1i(uniforms.hovering,ui.hover);
   if(ui.hover)gl.uniform4fv(uniforms.bones,model.bones);
-  const focusY=ui.close ? model.eyes+.034 : ui.outfit ? (model===models[1] ? .58 : .54) : (ui.hover ? .555 : .584);
-  gl.uniform3f(uniforms.origin,0,focusY,(ui.close||ui.outfit||!ui.wings) ? 0 : -.251);
+  const focusY=ui.close ? model.eyes+.041 : ui.outfit ? (model===models[1] ? .865 : .846) : (ui.hover ? .732 : .755);
+  gl.uniform1i(uniforms.handView,ui.hand);
+  gl.uniform4fv(uniforms.unpose,region&&ui.hover?region[2]:[0,0,0,1]);
+  if(region)gl.uniform3fv(uniforms.origin,region[+ui.hover]);
+  else gl.uniform3f(uniforms.origin,0,focusY,(ui.close||ui.outfit||!ui.wings) ? 0 : -.251);
   function part(p,pass){
     const blink=ui.face==="blink"?1:0;
     const happy=ui.face==="smile" ? (model===models[1] ? .87 : 1) : 0;
     const glance=p.kind===1 ? .64*Math.max(0,Math.min(1,-3*Math.sin(az)*Math.cos(az))) : 0;
-    gl.uniform2f(uniforms.blend,blink,p.kind===0?happy:glance);
+    gl.uniform2f(uniforms.blend,p.kind<2?blink:0,p.kind===0?happy:glance);
     gl.uniform1i(uniforms.surface,p.kind);
     gl.uniform1i(uniforms.pass,pass);
     gl.bindVertexArray(p.vao);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,pass===2?p.edges:p.elements);
+    const geometry=p[key];
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,pass===2?geometry.edges:geometry.elements);
     gl.bindTexture(gl.TEXTURE_2D,p.texture||model.parts[0].texture);
-    gl.drawElements(pass===2?gl.LINES:gl.TRIANGLES,pass===2?p.count*2:p.count,p.indices[2],0);
+    gl.drawElements(pass===2?gl.LINES:gl.TRIANGLES,pass===2?geometry.count*2:geometry.count,geometry.type,0);
   }
-  const shown=model.parts.filter(p=>ui.wings||p.kind<4);
+  const shown=model.parts.filter(p=>p[key]&&(ui.wings||p.slot!=="05")&&
+      (ui.upper||p.slot!=="06")&&(ui.lower||p.slot!=="07"));
   if(ui.wire){
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1,1);
@@ -312,7 +354,7 @@ function draw(model,sign,shiftX,shiftY,xSize,ySize){
   gl.disable(gl.POLYGON_OFFSET_FILL);
   gl.enable(gl.BLEND);gl.depthMask(false);
   if(ui.wire)shown.forEach(p=>part(p,2));
-  else if(ui.wings)part(model.parts[4],0);
+  else if(ui.wings&&!region)part(model.parts[4],0);
   gl.depthMask(true);gl.disable(gl.BLEND);
 }
 function render(now){
@@ -330,9 +372,9 @@ function render(now){
   const aspect=w/h;
   const dual=ui.cast===2;
   const stacked=dual && aspect<.9;
-  const width=ui.close ? .533 : ui.outfit ? .60 : ui.wings ? 1.20 : .81;
+  const width=ui.hand ? .135 : ui.foot ? .252 : ui.close ? .533 : ui.outfit ? .688 : ui.wings ? 1.20 : .81;
   const tiltMargin=ui.wings ? .19*Math.min(1,Math.abs(ui.pitch)/27) : 0;
-  const height=ui.close ? .514 : ui.outfit ? .492 : 1.39+tiltMargin;
+  const height=ui.hand ? .188 : ui.foot ? .254 : ui.close ? .561 : ui.outfit ? .735 : 1.724+tiltMargin;
   const yScale=2*ui.zoom/Math.max(height*(stacked?2:1),(dual&&!stacked?2:1)*width/aspect);
   const xScale=yScale/aspect;
   if(dual){
@@ -360,7 +402,7 @@ function stop(){
 function rotate(dx,dy){
   stop();
   ui.yaw=(ui.yaw-dx*.41)%360;
-  ui.pitch=Math.min(65,Math.max(-60,ui.pitch+dy*.3));
+  ui.pitch=Math.min(ui.foot?90:65,Math.max(ui.foot?-90:-60,ui.pitch+dy*.3));
   schedule();
 }
 function zoom(factor){
@@ -377,12 +419,13 @@ function move(dx,dy){
 }
 function detail(key){
   stop();
-  if(!ui.close&&!ui.outfit)ui.fullWings=ui.wings;
+  const wasLimb=ui.hand||ui.foot;
+  if(!ui.close&&!ui.outfit&&!wasLimb)ui.fullWings=ui.wings;
   const enable=!ui[key];
-  ui.close=key==="close"&&enable;
-  ui.outfit=key==="outfit"&&enable;
+  for(const name of ["close","outfit","hand","foot"])ui[name]=key===name&&enable;
+  if(ui.hand||ui.foot||wasLimb)ui.yaw=ui.foot?26:0;
   ui.wings=enable?false:ui.fullWings;
-  resetFrame(); ui.pitch=enable?0:1.6;
+  resetFrame(); ui.pitch=ui.foot?32:enable?0:1.6;
   sync();
 }
 for(const b of document.querySelectorAll("[data-cast]")){
@@ -394,13 +437,15 @@ for(const b of document.querySelectorAll("[data-face]")){
 for(const b of document.querySelectorAll("[data-view]")){
   b.onclick=()=>{
     stop(); ui.yaw=({front:0,turn:22,side:90,back:180})[b.dataset.view];
-    ui.pitch=0;resetFrame();sync();
+    ui.pitch=ui.foot ? (ui.yaw===180?-90:ui.yaw<45?38:4) : 0;
+    if(ui.foot&&ui.pitch===-90)ui.yaw=0;
+    resetFrame();sync();
   };
 }
-for(const key of ["wings","spin","wire","hover"]){
+for(const key of ["upper","lower","wings","spin","wire","hover"]){
   el(key).onclick=()=>{ui[key]=!ui[key];lastFrame=performance.now();sync()};
 }
-for(const key of ["close","outfit"])el(key).onclick=()=>detail(key);
+for(const key of ["close","outfit","hand","foot"])el(key).onclick=()=>detail(key);
 const touches=new Map();
 const dist=()=>{const [a,b]=[...touches.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
 canvas.addEventListener("pointerdown",e=>{

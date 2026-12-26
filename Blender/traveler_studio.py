@@ -65,7 +65,7 @@ def wire(path, draft, gpu):
             obj.hide_render = True
     clay,_ = material('Porcelain',(.472,.458,.425))
     ink,_ = material('Ink',(.009,.011,.013))
-    for i,ob in enumerate(mesh[:4]):
+    for i,ob in enumerate(mesh[:4]+mesh[5:]):
         ob.data.materials.clear()
         ob.data.materials.append(clay)
         ob.data.materials.append(ink)
@@ -76,12 +76,19 @@ def wire(path, draft, gpu):
         cage.use_replace = False
         cage.use_even_offset = False
         cage.material_offset = 1
-        cage.thickness = (.00051,.00036,.000375,.00049)[i]
+        cage.thickness = (.00051,.00036,.000375,.00049)[min(i,3)]
         cage.offset = 1.
         cage.use_boundary = True
     mesh[0].data.shape_keys.key_blocks['Open smile'].value = .87 if path.stem.startswith('Rowan') else 1.
     renderer(scene,gpu,476 if draft else 928,820 if draft else 1600,5 if draft else 21)
     scene.render.filepath = str(path.parent/'StudyWire.png')
+    bpy.ops.render.render(write_still=True)
+    mesh[0].data.shape_keys.key_blocks['Open smile'].value = 0.
+    mesh[5].hide_render = mesh[6].hide_render = True
+    scene.camera = scene.objects['FullFront']
+    height = 1240 if draft else 2472
+    renderer(scene,gpu,int(height*.69)//2*2,height,5 if draft else 24)
+    scene.render.filepath = str(path.parent/'BaseWire.png')
     bpy.ops.render.render(write_still=True)
     (path.parent/'Triangles.txt').write_text(str(scene['Low triangles']),encoding='ascii')
 
@@ -107,7 +114,7 @@ def guest(scene, path, man):
     rig = next(o for o in items if o.type=='ARMATURE')
     body = sorted([o for o in items if o.type=='MESH'],key=lambda o:o.name)
     direction = -1 if man else 1
-    rig.location = (.361,.032,.158) if man else (-.361,-.032,.246)
+    rig.location = (.486,.032,.154) if man else (-.486,-.032,.232)
     rig.rotation_euler.z = radians(direction*(18 if man else 16))
     pose(rig,'Chest',x=1.5,y=direction*2.4)
     pose(rig,'Head',x=-1.7 if man else 1.,y=direction*4.9,z=direction*(-7.5 if man else -9.2))
@@ -118,17 +125,36 @@ def guest(scene, path, man):
         wing = -5. if inside else -2.
         pose(rig,'Forewing'+suffix,y=-side*(8.5 if man else 7),z=side*wing)
         pose(rig,'Hindwing'+suffix,y=side*.8,z=side*wing)
-        pose(rig,'UpperArm'+suffix,x=-10 if inside else 5,
-             y=-side*((27 if inside else 8) if man else (21 if inside else 24)))
-        pose(rig,'Forearm'+suffix,x=-21 if inside else -17,y=-side*(4 if inside else 1.))
-        pose(rig,'Hand'+suffix,x=3 if inside else 5,y=-side*(13 if inside else 5))
-        for digit in ('Index','Middle','Ring','Little'):
-            pose(rig,digit+suffix,y=side*4.)
+        pose(rig,'Clavicle'+suffix,y=-side*(2. if inside else .5))
+        pose(rig,'UpperArm'+suffix,x=-14 if inside else 7,
+             y=-side*((21 if inside else 10) if man else (16 if inside else 22)))
+        pose(rig,'Forearm'+suffix,x=-26 if inside else -14,y=-side*(6 if inside else 2.),
+             z=side*(17 if inside else 3))
+        pose(rig,'Hand'+suffix,x=6,y=-side*(29 if inside else 14),
+             z=side*(11 if inside else -5))
+        # Curl about the oblique palm plane, letting the last two fingers
+        # trail. Leave the inner hand slightly more open than the outer.
+        def bend(digit,curl,spread=0):
+            item=rig.pose.bones[digit+suffix]
+            axes=item.bone.matrix_local.to_3x3()
+            roll=Matrix.Rotation(radians(curl),3,(.53,side*.848,0))
+            tilt=Matrix.Rotation(radians(spread),3,(.848,-side*.53,0))
+            item.rotation_mode='QUATERNION'
+            item.rotation_quaternion=(axes.inverted() @ tilt @ roll @ axes).to_quaternion()
+        close = .57 if inside else .88
+        for i,digit in enumerate(('Index','Middle','Ring','Little')):
+            bend(digit,close*(4.+1.25*i),close*(5.34,1.1,-4.33,-10.9)[i])
+            bend(digit+'Mid',close*(6.+1.48*i))
+            bend(digit+'Tip',close*(3.4+.85*i))
+        bend('Thumb',-2.35,close*13.5)
+        bend('ThumbTip',3.3)
         lift = inside
-        pose(rig,'Thigh'+suffix,x=(-17 if man else -13) if lift else 7,y=side*(.8 if inside else -4))
-        pose(rig,'Shin'+suffix,x=14 if lift else (32 if man else 45))
-        pose(rig,'Foot'+suffix,x=39 if lift else (19 if man else 6))
-        pose(rig,'Toes'+suffix,x=8 if lift else -4)
+        pose(rig,'Thigh'+suffix,x=(-11 if man else -10) if lift else 2,y=side*(3.55 if lift else 4.85))
+        pose(rig,'Shin'+suffix,x=12 if lift else (34 if man else 38),y=side*(1.3 if lift else 2.95))
+        pose(rig,'Foot'+suffix,x=47 if lift else 35,z=-side*6)
+        pose(rig,'Toes'+suffix,x=5 if lift else 3)
+        for j,digit in enumerate(('Hallux','Second','Third','Fourth','Fifth')):
+            pose(rig,digit+suffix,x=(1.3+.28*j)*(1.45 if lift else .84))
         pose(rig,'Petal'+suffix,x=-13 if lift else 8)
     bpy.context.view_layer.update()
     return rig,body
@@ -173,7 +199,7 @@ def stage(scene, name, data, p, target=None):
     return o
 
 
-def light(scene, name, p, colour, power, size, target=(0,0,.87)):
+def light(scene, name, p, colour, power, size, target=(0,0,1.13)):
     d = bpy.data.lights.new(name,'AREA')
     d.shape = 'DISK'
     d.energy = power
@@ -201,10 +227,10 @@ def clearing(scene):
     scene.world = world
     world.use_nodes = True
     world.node_tree.nodes['Background'].inputs[0].default_value = (.124,.145,.165,1)
-    light(scene,'Softbox • pearl',(-.81,-1.14,1.96),(1.,.855,.738),49,1.03)
-    light(scene,'Lily fill',(1.06,-.86,1.25),(.857,.937,1.),17,1.25)
-    light(scene,'Canopy',(-.9,.72,2.14),(.74,.945,1.),47,.85)
-    light(scene,'Dawn',(1.07,.81,1.61),(1.,.82,.611),33,.54)
+    light(scene,'Softbox • pearl',(-.81,-1.14,2.21),(1.,.855,.738),49,1.03)
+    light(scene,'Lily fill',(1.06,-.86,1.48),(.857,.937,1.),17,1.25)
+    light(scene,'Canopy',(-.9,.72,2.46),(.74,.945,1.),47,.85)
+    light(scene,'Dawn',(1.07,.81,1.91),(1.,.82,.611),33,.54)
     light(scene,'Petal bounce',(-.04,-.94,.409),(1.,.792,.627),5.,1.06)
     # A seamless cyclorama. The radial colour and soft pools of light are
     # expressed in world units so the editable camera can move freely.
@@ -213,7 +239,7 @@ def clearing(scene):
     pos = shader(tr,'NewGeometry',-1350,10)
     dist = shader(tr,'VectorMath',-1110,20)
     dist.operation = 'DISTANCE'
-    dist.inputs[1].default_value = (0,1.56,1.04)
+    dist.inputs[1].default_value = (0,1.56,1.31)
     tr.links.new(pos.outputs['Position'],dist.inputs[0])
     scale = shader(tr,'Math',-885,26)
     scale.operation = 'MULTIPLY'
@@ -275,8 +301,8 @@ def pollen(scene):
         for _ in range(52 if not section else 37):
             x = rng.uniform(-1.09,1.09)
             y = rng.uniform(.73,1.31)
-            z = rng.uniform(.13,1.38)
-            if .14<abs(x)<.52 and .8<z<1.34:
+            z = rng.uniform(.13,1.82)
+            if .27<abs(x)<.64 and 1.2<z<1.79:
                 continue
             r = .007+.028*rng.random()**3
             i = len(points)
@@ -301,15 +327,15 @@ def duo(root, paths, draft, gpu):
     data = bpy.data.cameras.new('Duet')
     data.type = 'ORTHO'
     data.sensor_fit = 'VERTICAL'
-    data.ortho_scale = 1.502
+    data.ortho_scale = 1.864
     data.clip_start = .01
-    scene.camera = stage(scene,'Duet',data,(0,-4,.974),(0,0,.731))
+    scene.camera = stage(scene,'Duet',data,(0,-4,1.137),(0,0,.926))
     for area in bpy.context.screen.areas:
         if area.type=='VIEW_3D':
             sp = area.spaces.active
             sp.region_3d.view_perspective = 'CAMERA'
             sp.region_3d.view_camera_zoom = 7
-            sp.region_3d.view_location = (0,0,.71)
+            sp.region_3d.view_location = (0,0,.92)
             sp.region_3d.view_distance = 2.52
             sp.overlay.show_overlays = False
             sp.shading.color_type = 'TEXTURE'
