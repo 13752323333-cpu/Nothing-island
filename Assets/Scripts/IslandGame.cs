@@ -530,7 +530,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         forestLife.Step(dt,p,rest&&grounded&&travelSpeed<.12f,grounded&&!swimming,resident==0,other,guestLow);
         meadow.Step(clock,view.transform,p,mask,resident);
         cove.Step(clock);
-        reefs.Step(clock,p,view.transform,resident);
+        reefs.Step(clock,p,view.transform,resident,together?(Vector3?)other:null);
         if(!springMist && passage.Cover>0)springMist=view.gameObject.AddComponent<SpringMist>();
         covered=springMist && springMist.Show(passage.Cover,clock);
 

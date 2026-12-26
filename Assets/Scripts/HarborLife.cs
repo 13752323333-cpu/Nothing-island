@@ -204,8 +204,14 @@ public sealed partial class DeepSea {
                 (local+Y-pose).normalized,.76f*near);
             look.y=Mathf.Clamp(look.y,-.23f,.23f);
             var actor=residents[i];
-            actor.localPosition=pose;
-            actor.localRotation=Quaternion.LookRotation(look.sqrMagnitude>.015f?look:-Z)*Quaternion.Euler(pitch,0,5*Sin(phase));
+            var offset=Y*(isle==0?.3f:0)-Z*(isle==2?.76f:isle==3?.36f:0);
+            var facing=Quaternion.LookRotation(look.sqrMagnitude>.015f?look:-Z)*Quaternion.Euler(pitch,0,5*Sin(phase));
+            float elapsed=t-previousTime;
+            actor.localRotation=elapsed<0 || elapsed>.32f?facing:
+                Quaternion.RotateTowards(actor.localRotation,facing,elapsed*214);
+            var shift=actor.rotation*offset*scale;
+            actor.position=berths[i].Follow(t,Origin+pose+shift,Origin+local,partner,
+                X*side,DockRadius[isle]*scale,isle==0?.198f:.32f,isle==0)-shift;
             actor.localScale=Vector3.one*scale;
             portFin[i].localRotation=Quaternion.Euler(0,0,flap);
             starboardFin[i].localRotation=Quaternion.Euler(0,0,-flap);

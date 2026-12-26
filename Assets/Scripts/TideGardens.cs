@@ -30,7 +30,7 @@ public sealed class TideGardens : IDisposable {
         int index=lake==null?-1:pools.all.IndexOf(lake);
         if(index>=0)beds[index]?.Chime(p,t);
     }
-    public void Step(float t,Vector3 p,Transform cam,int resident){
+    public void Step(float t,Vector3 p,Transform cam,int resident,Vector3? guest=null){
         Pool here=pools.At(cam.position);
         bool wet=here!=null && cam.position.y<here.level;
         if(wet){
@@ -45,7 +45,7 @@ public sealed class TideGardens : IDisposable {
             if(beds[i]==null)continue;
             var go=beds[i].root.gameObject;
             if(near!=go.activeSelf)go.SetActive(near);
-            if(near)beds[i].Swim(t,p);
+            if(near)beds[i].Swim(t,p,guest);
         }
     }
     public void Dispose(){
@@ -63,6 +63,8 @@ public sealed class TideGardens : IDisposable {
         readonly Vector3[] prior;
         readonly Vector3 focus;
         readonly Transform relic;
+        readonly SwimCourse[] courses;
+        readonly WaterBody fitting;
         float bell=-100,lastTime=-100,attention,still;
         Vector3 last;
         Vector3 At(float angle,float radius){
@@ -94,10 +96,15 @@ public sealed class TideGardens : IDisposable {
             }
             root=m.Place("水庭 · "+IslandWoods.Themes[id],mat,Vector3.zero,!l.shallow);
             if(!l.shallow){
-                relic=moving.Place(Titles[id],mat,focus,false);
+                // The clock hands and brass orbits have open gaps. Keep
+                // their real contours; the drifting petals remain yielding.
+                if(id!=3)moving.SolidSkin(0,ForestMesh.Skin.Structure,.017f);
+                relic=moving.Place(Titles[id],mat,focus,id!=3);
                 relic.SetParent(root,true);
+                if(id!=3)fitting=new WaterBody(relic,WaterBody.Gauge(root),2.49f,IslandContact.MovingLayer);
             }
             shoal=new Transform[l.shallow?6:16];prior=new Vector3[shoal.Length];
+            courses=new SwimCourse[shoal.Length];
             for(int j=0;j<shoal.Length;j++){
                 bool lantern=!l.shallow && id==5 && j>=10;
                 int sample=lantern?10:j%2;
@@ -288,7 +295,7 @@ public sealed class TideGardens : IDisposable {
                 m.StemArc(a-x*1.12f+y*2,a+y*2.27f,a+x*1.12f+y*2,.112f,.112f,metal,8,0);
                 for(int j=0;j<35;j++){
                     var b=y*(.32f+1.51f*j/35)+Rad(j*2.4f)*(.17f+.53f*j/35);
-                    mobile.Oval(b,new Vector3(.118f,.034f,.062f),j%5==0?glow:bud,2,7,4);
+                    mobile.Oval(b,new Vector3(.118f,.034f,.062f),j%5==0?glow:bud,3,7,4);
                 }
             }else if(id==4){
                 for(int k=-1;k<=1;k+=2){
@@ -326,7 +333,7 @@ public sealed class TideGardens : IDisposable {
         public void Chime(Vector3 p,float t){
             bell=t;mat.SetVector("_Echo",new Vector4(p.x,p.y,p.z,t));
         }
-        public void Swim(float t,Vector3 p){
+        public void Swim(float t,Vector3 p,Vector3? guest){
             mat.SetFloat("_T",t);
             float dt=t-lastTime;
             bool jump=dt<=0||dt>.4f;
@@ -340,6 +347,8 @@ public sealed class TideGardens : IDisposable {
                 relic.rotation=Quaternion.Euler(0,id==1?0:turn,id==1?turn:0);
                 relic.position=focus+y*(id==1?1.42f:.077f*Mathf.Sin(1.38f*t)+(id==0||id==3?.57f*attention:0));
                 if(id==2)relic.localScale=new Vector3(1-.55f*attention,1,1);
+                fitting?.Float(p,guest,jump?-1:dt,1.32f,id==0?.29f:0);
+                if(fitting!=null)Physics.SyncTransforms();
             }
             for(int j=0;j<shoal.Length;j++){
                 float phase=j*2.4f+t*(.29f+.03f*(j%3));
@@ -356,17 +365,18 @@ public sealed class TideGardens : IDisposable {
                     if(id==5 && j==0)dest=new Vector3(2*l.x-p.x,p.y+1.17f,2*l.z-p.z);
                     if(id==5 && j>=10)q.y+=.24f*Mathf.Sin(phase*4);
                     q=Vector3.Lerp(q,dest,attention);
-                    Vector3 away=q-p;away.y=0;
-                    if(diving && away.sqrMagnitude<.74f && q.y<p.y+2)
-                        q+=away.normalized*(.86f-away.magnitude);
                     float r=l.Radius(q.x,q.z);
                     if(r>.66f){q.x=l.x+(q.x-l.x)*.66f/r;q.z=l.z+(q.z-l.z)*.66f/r;}
                     float floor=Floor(new Vector3(q.x,l.level,q.z)).y;
                     q.y=Mathf.Min(l.level-.29f,Mathf.Max(q.y,floor+.29f));
                 }
+                float size=shoal[j].localScale.x;
+                bool bellFish=id==5 && !l.shallow && j>=10;
+                q=courses[j].Follow(t,q,p,guest,Rad(phase),size*(bellFish?.81f:.643f),
+                    l.shallow?0:size*.17f,true);
                 var v=q-prior[j];prior[j]=q;
                 var fish=shoal[j];fish.position=q;
-                if(id==5 && !l.shallow && j>=10)continue;
+                if(bellFish)continue;
                 if(jump)v=Rad(a+Tau*.25f);
                 if(v.sqrMagnitude>.0000001f){
                     var rot=Quaternion.LookRotation(v);

@@ -90,6 +90,8 @@ public sealed partial class DeepSea : IDisposable {
         root.gameObject.SetActive(true);
         ResetStory();
         echo=-100;answering=-1;
+        Array.Clear(routes,0,routes.Length);
+        Array.Clear(berths,0,berths.Length);
         VisitNeighbors(0,Arrival(isle)-Origin);
         mat.SetVector("_Echo",new Vector4(0,0,0,echo));
         Physics.SyncTransforms();

@@ -160,11 +160,15 @@ public sealed partial class DeepSea {
         q.y=Mathf.Max(q.y,Ground(q.x,q.z)+3.31f);
         return q;
     }
+    readonly SwimCourse[] routes=new SwimCourse[38],berths=new SwimCourse[4];
+    // Ranges include the tail stroke, spreading wings and trailing tentacles.
+    static readonly float[] FinRadius={2.56f,1.51f,1.94f,2.94f,2.31f,0,1.51f};
+    static readonly float[] DockRadius={1.19f,1.14f,2.36f,1.67f,1.31f,1.32f,1.73f};
+    static readonly float[] FinOffset={0,-.23f,.13f,-.94f,.1f,0,-.28f};
     void School(float t,Vector3 p){
         var camera=Camera.main;
-        var eye=camera?camera.transform.position-Origin:p;
-        Vector3 sight=p+Y-eye;
-        float length2=Mathf.Max(.001f,sight.sqrMagnitude);
+        Vector3? eye=camera?(Vector3?)camera.transform.position:null;
+        float elapsed=previousTime<0?1:t-previousTime;
         for(int j=0;j<animals.Length;j++){
             var a=SwimPath(j,t,p);
             var delta=SwimPath(j,t+.13f,p)-a;
@@ -175,21 +179,17 @@ public sealed partial class DeepSea {
                 adultBody.Swim(t,Origin+a,Quaternion.LookRotation(delta),Origin+p,partner);
                 continue;
             }
-            {
-                // Steer around the whole third-person sightline, including
-                // the space behind the swimmer when the camera orbits.
-                var closest=eye+sight*Mathf.Clamp01(Vector3.Dot(a-eye,sight)/length2);
-                Vector3 away=a-closest;
-                float d=away.magnitude;
-                float margin=1.46f+animals[j].localScale.x*(isle==3?3.2f:1.94f);
-                if(d<margin){
-                    var axis=d>.01f?away/d:Rad(j);
-                    a+=axis*(margin-d)*.89f;
-                    a.y=Mathf.Clamp(a.y,Mathf.Min(-2,Ground(a.x,a.z)+1.4f),-1.3f);
-                }
-            }
-            animals[j].localPosition=a;
-            animals[j].localRotation=Quaternion.LookRotation(delta.normalized);
+            bool small=j>=26 || isle==TideMoment.Whale;
+            var actor=animals[j];
+            float scale=actor.localScale.x;
+            var facing=Quaternion.LookRotation(delta.normalized);
+            if(elapsed>=0 && elapsed<=.32f)
+                facing=Quaternion.Slerp(actor.rotation,facing,1-Mathf.Exp(-elapsed*9));
+            var shift=facing*(small?-Z*.11f:isle==0?-Y*1.19f:Z*FinOffset[isle])*scale;
+            float size=(small?.77f:FinRadius[isle])*scale;
+            var center=routes[j].Follow(t,Origin+a+shift,Origin+p,partner,Rad(j*2.4f),
+                size,Mathf.Min(size*.67f,.86f),false,eye);
+            actor.SetPositionAndRotation(center-shift,facing);
         }
     }
 }

@@ -33,9 +33,9 @@ internal sealed class WaterBody {
         var pill=part.gameObject.AddComponent<CapsuleCollider>();
         pill.direction=axis;pill.center=center;pill.radius=radius;pill.height=height;
     }
-    internal WaterBody(Transform part,CapsuleCollider gauge,float arm){
+    internal WaterBody(Transform part,CapsuleCollider gauge,float arm,int layer=IslandContact.Layer){
         this.part=part;this.gauge=gauge;this.arm=arm;
-        part.gameObject.layer=IslandContact.Layer;
+        part.gameObject.layer=layer;
         hull=part.GetComponents<Collider>();
         var body=part.gameObject.AddComponent<Rigidbody>();
         body.isKinematic=true;body.useGravity=false;

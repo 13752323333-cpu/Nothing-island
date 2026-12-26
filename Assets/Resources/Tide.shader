@@ -25,7 +25,13 @@ Shader "Kongling/Tide" {
             if(v.texcoord.y<-.5)p=SwayFrond(p,v.texcoord1.xy,-1-v.texcoord.y,drift);
             else p.xz+=drift;
         }
-        if(abs(k-3)<.2)p+=float3(.146*wave,.21*sin(_T*.82+p.x+p.y*4),.13*cos(_T+p.y));
+        if(abs(k-3)<.2){
+            p+=float3(.146*wave,.21*sin(_T*.82+p.x+p.y*4),.13*cos(_T+p.y));
+            if(_WakeActors>.5){
+                p=LeanAround(p,p.xz,_BrushNow,1,.99);
+                if(_WakeActors>1.5)p=LeanAround(p,p.xz,_BrushGuest,1,.99);
+            }
+        }
         o.p=p;o.pos=mul(UNITY_MATRIX_VP,float4(p,1));o.n=UnityObjectToWorldNormal(v.normal);
         o.kind=k;o.c=v.color;return o;
     }
