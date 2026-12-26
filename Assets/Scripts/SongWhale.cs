@@ -28,6 +28,23 @@ internal sealed partial class ForestMesh {
         float crease=h<0 && t<9?.016f*Pow(Abs(Cos(w*33)),6)*InverseLerp(0,-.46f,h)*InverseLerp(9,6,t):0;
         return new Vector3(w*(v.x-crease),v.z+h*(v.y-crease),2.72f-.362f*t);
     }
+    internal static Vector3 WhaleSection(int i,out float radius){
+        var s=whaleShape[i];
+        radius=Max(s.x,s.y);
+        return new Vector3(0,s.z,2.72f-.362f*i);
+    }
+    internal static Vector3 Flipper(int side,float u,float r){
+        var across=side*Vector3.right;var y=Vector3.up;var z=Vector3.forward;
+        float width=Pow(Max(0,1-u),.55f)*(.667f+.469f*Sin(PI*u));
+        return across*(.79f+1.67f*u)+y*(-.237f-.68f*u-.58f*Sin(PI*u)+.143f*r)+
+            z*(.99f-2.24f*u-width*r+.141f*Sin(u*PI));
+    }
+    internal static Vector3 Fluke(int side,float u,float v){
+        var across=side*Vector3.right;var y=Vector3.up;var z=Vector3.forward;
+        float w=Pow(Max(0,1-u),.48f)*(.69f+.42f*Sin(4*u));
+        return across*(1.77f*u)+y*(.121f+.37f*u*u+.141f*Sin(PI*v)-.076f*v)+
+            z*(-2.86f-.87f*u*u-v*w-.24f*Sin(PI*u));
+    }
     public void SongWhale(){
         const int hide=24,star=25;
         const int slices=65,ribs=96;
@@ -69,16 +86,8 @@ internal sealed partial class ForestMesh {
                 Tube(a,b,.02f,.019f,deep,6,hide,false);
                 Tube(a-y*.037f,b-y*.037f,.007f,.008f,pearl,6,hide,false);
             }
-            Vector3 Fin(float u,float r){
-                float width=Pow(Max(0,1-u),.55f)*(.667f+.469f*Sin(PI*u));
-                return across*(.79f+1.67f*u)+y*(-.237f-.68f*u-.58f*Sin(PI*u)+.143f*r)+
-                    z*(.99f-2.24f*u-width*r+.141f*Sin(u*PI));
-            }
-            Vector3 Tail(float u,float v){
-                float w=Pow(Max(0,1-u),.48f)*(.69f+.42f*Sin(4*u));
-                return across*(1.77f*u)+y*(.121f+.37f*u*u+.141f*Sin(PI*v)-.076f*v)+
-                    z*(-2.86f-.87f*u*u-v*w-.24f*Sin(PI*u));
-            }
+            Vector3 Fin(float u,float r)=>Flipper(side,u,r);
+            Vector3 Tail(float u,float v)=>Fluke(side,u,v);
             for(int j=0;j<24;j++){
                 float a=j/24f,b=(j+1)/24f;
                 for(int k=0;k<7;k++){

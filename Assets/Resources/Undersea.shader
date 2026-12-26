@@ -200,7 +200,7 @@ Shader "Kongling/Undersea" {
             float3 sky=k>8.5?Ceiling(q,-v):float3(.001,.009,.016);
             return float4(sqrt(max(0,WaterPath(sky,q,-v,d))),1);
         }
-        if((k>3.5 && abs(k-5)>.2 && k<9.5)||(k>10.5 && k<12.5)||(k>23.5 && k<25.5)){
+        if((k>3.5 && abs(k-5)>.2 && k<9.5)||(k>10.5 && k<12.5)){
             bool swimmer=abs(k-6)<.22||k>10.5;
             float fade=swimmer?smoothstep(1.67,2.83,d):smoothstep(.73,1.61,d);
             clip(fade-.0001-frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711,.00584)))));

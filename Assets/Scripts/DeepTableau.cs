@@ -170,7 +170,10 @@ public sealed partial class DeepSea {
         if(isle==TideMoment.Bubbles)moving.gameObject.SetActive(true);
         unroll=reply=0;
         previousTime=-100;voicePhase=6;answered=false;joining=-1;
-        if(isle==TideMoment.Whale)companion.gameObject.SetActive(false);
+        if(isle==TideMoment.Whale){
+            companion.gameObject.SetActive(false);
+            adultBody.Reset();
+        }
         if(foam!=null)foreach(var f in foam)f.gameObject.SetActive(false);
         PositionStory(0);
         afloat?.Reset();halo?.Reset();

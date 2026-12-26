@@ -170,8 +170,12 @@ public sealed partial class DeepSea {
             var delta=SwimPath(j,t+.13f,p)-a;
             if(j<26 && isle==0)delta=Z;
             if(delta.sqrMagnitude<.000001f)delta=X;
-            if(isle==5 && j==0)delta.y*=.36f;
-            if(j!=0 || isle!=5){
+            if(isle==5 && j==0){
+                delta.y*=.36f;
+                adultBody.Swim(t,Origin+a,Quaternion.LookRotation(delta),Origin+p,partner);
+                continue;
+            }
+            {
                 // Steer around the whole third-person sightline, including
                 // the space behind the swimmer when the camera orbits.
                 var closest=eye+sight*Mathf.Clamp01(Vector3.Dot(a-eye,sight)/length2);

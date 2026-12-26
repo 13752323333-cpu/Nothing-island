@@ -7,6 +7,10 @@ using UnityEngine.Rendering;
 public sealed class IslandContact {
     public const int Layer=30;
     const int Mask=1<<Layer;
+    // Moving animals and small fittings block a body and the camera, but
+    // are not terrain samples for hovering, planting or slope estimation.
+    internal const int MovingLayer=23;
+    internal const int Obstacles=Mask | (1<<MovingLayer);
     const float EyeRadius=.21f;
     readonly Dictionary<string,Mesh> surfaces=new Dictionary<string,Mesh>();
     readonly Transform root=new GameObject("Island surfaces").transform;
@@ -71,7 +75,7 @@ public sealed class IslandContact {
             ? hit.point.y : -100;
     }
     public static float Reach(Vector3 origin,Vector3 direction,float distance,float radius){
-        return Physics.SphereCast(origin,radius,direction,out var hit,distance,Mask,QueryTriggerInteraction.Ignore)
+        return Physics.SphereCast(origin,radius,direction,out var hit,distance,Obstacles,QueryTriggerInteraction.Ignore)
             ? Mathf.Max(0,hit.distance-.035f):distance;
     }
     public static Vector3 CameraPosition(Vector3 focus,Vector3 back,float zoom,float dt,ref float boom){
@@ -141,7 +145,7 @@ public sealed class SpiritMotor {
             var basePoint=feet+Vector3.up*body.radius;
             var head=feet+Vector3.up*(body.height-body.radius);
             if(!Physics.CapsuleCast(basePoint,head,body.radius-.006f,direction,out var hit,
-                distance+.047f,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore) ||
+                distance+.047f,IslandContact.Obstacles,QueryTriggerInteraction.Ignore) ||
                 Vector3.Dot(direction,hit.normal)>-.002f){
                 Displace(delta);
                 break;
@@ -235,7 +239,7 @@ public sealed class SpiritMotor {
                 // A rounded underside must not push a surface swimmer down
                 // against buoyancy. Keep the tangential motion along its edge.
                 float d=horizontal.magnitude;
-                if(Physics.SphereCast(feet+Vector3.up*1.4f,.515f,horizontal/d,out var hit,d+.065f,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore)){
+                if(Physics.SphereCast(feet+Vector3.up*1.4f,.515f,horizontal/d,out var hit,d+.065f,IslandContact.Obstacles,QueryTriggerInteraction.Ignore)){
                     var n=hit.normal;n.y=0;n.Normalize();
                     horizontal-=n*Mathf.Min(0,Vector3.Dot(horizontal,n));
                 }
