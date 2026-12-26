@@ -9,8 +9,8 @@ using Object=UnityEngine.Object;
 public sealed partial class HiddenCove : IDisposable {
     public const int Index=TideMoment.Door;
     public const string Name="藏潮岛";
-    public const float Size=46;
-    public static readonly Vector3 Center=new Vector3(-207,5,-31);
+    public const float Size=46*IslandRelief.Scale;
+    public static readonly Vector3 Center=new Vector3(-207*IslandRelief.Scale,5,-31*IslandRelief.Scale);
     public static Vector3 Spawn=>Center+new Vector3(0,2,-18);
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
     const float Tau=2*PI;
@@ -29,7 +29,7 @@ public sealed partial class HiddenCove : IDisposable {
     public static bool Above(Vector3 p){
         var v=p-Center;
         float d=v.x*v.x+v.z*v.z;
-        if(d>64*64)return false;
+        if(d>(Size+16)*(Size+16))return false;
         float rim=Coast(Atan2(v.z,v.x))+.12f;
         return d<=rim*rim;
     }
@@ -85,7 +85,7 @@ public sealed partial class HiddenCove : IDisposable {
         Physics.SyncTransforms();
     }
     void Basin(ForestMesh m){
-        const int rows=54;
+        const int rows=70;
         var rim=new Vector3[Sides];
         var prev=new Vector3[Sides];
         var row=new Vector3[Sides];
@@ -114,7 +114,7 @@ public sealed partial class HiddenCove : IDisposable {
             for(int i=0;i<Sides;i++){
                 float a=Tau*i/Sides,f=depth[j]/31;
                 float flute=Sin(11*a+.5f)+.55f*Sin(a*23)+.33f*Sin(a*37);
-                float r=Coast(a)*(1-inset[j]/Size)+Min(1,f*6)*(1-f)*(flute+1.3f*Cos(a*5));
+                float r=Coast(a)*(1-inset[j]/46)+Min(1,f*6)*(1-f)*(flute+1.3f*Cos(a*5));
                 row[i]=Rad(a)*r+Y*(rim[i].y*(1-f)-depth[j]*(1+.112f*flute+.09f*Cos(3*a)));
             }
             for(int i=0;i<Sides;i++){

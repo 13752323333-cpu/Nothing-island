@@ -3,7 +3,9 @@ using UnityEngine;
 // Draw the same outline and elevation that the traveller sees in flight.
 // Textures are built once, only if the local map is opened.
 internal sealed class ShoreMap {
-    const int N=144;
+    internal const float PixelsPerMetre=.74f/IslandRelief.Scale;
+    internal static Vector2 Pin(Vector3 q)=>new Vector2(249+q.x*PixelsPerMetre,277-q.z*PixelsPerMetre);
+    const int N=160;
     readonly Texture2D[] tiles=new Texture2D[HiddenCove.Index+1];
     public void Draw(Place land,int id,Vector2 center,bool selected){
         bool secret=id==HiddenCove.Index;
@@ -25,7 +27,7 @@ internal sealed class ShoreMap {
             var tile=new Texture2D(N,N,TextureFormat.RGBA32,false){name="Island outline "+id,wrapMode=TextureWrapMode.Clamp};
             tile.SetPixels32(colors);tile.Apply(false,true);tiles[id]=tile;
         }
-        float r=span*.83f;
+        float r=span*PixelsPerMetre;
         var rect=new Rect(center.x-r,center.y-r,r*2,r*2);
         GUI.DrawTexture(rect,tiles[id],ScaleMode.StretchToFill,true,0,selected?new Color(1,.86f,.61f):Color.white,0,0);
     }

@@ -33,7 +33,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     bool wide,swimming;
     readonly BreezeRoom room=new BreezeRoom();
     Vector3 p,velocity,other;
-    const float HomePitch=10,HomeZoom=10.25f;
+    const float HomePitch=10,HomeZoom=11.8f;
     float up,yaw,pitch=HomePitch,face,otherFace,clock,toastEnd,pulseTime=-9,zoom=HomeZoom,opening;
     int mask,home,current,resident=-1;
     bool grounded,rest,menu,quiet,hidden,paired;
@@ -250,7 +250,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         }
         yaw=(yaw+Axis(KeyCode.RightArrow,KeyCode.LeftArrow)*dt*91)%360;
         pitch=Mathf.Clamp(pitch+Axis(KeyCode.DownArrow,KeyCode.UpArrow)*dt*60,deep.Active?-62:-23,deep.Active?75:61);
-        zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.64f,3.4f,17);
+        zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.72f,3.4f,21);
         float x=Axis(KeyCode.D,KeyCode.A),z=Axis(KeyCode.W,KeyCode.S);
         bool rise=Input.GetKey(KeyCode.Space);
         bool sink=passage.CanSink(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
@@ -403,9 +403,10 @@ public sealed partial class IslandGame : MonoBehaviour {
         var focus=p+Vector3.up*Mathf.Lerp(ride.Seated?.91f:rest?.98f:1.54f,1.04f,dive);
         focus=Vector3.Lerp(focus,new Vector3(0,2.79f,-13),intro);
         float distance=Mathf.Lerp(zoom+(grounded?0:1.47f)+high*6.5f*(1-sky)+vista*(17+high*42),Mathf.Min(zoom,5.2f),dive);
+        distance=Mathf.Lerp(distance,10.25f,intro);
         if(ride.Seated)distance+=wide?4:1;
-        if(deep.Active)distance=zoom*.81f+vista*9;
-        view.fieldOfView=58+high*6+vista*10+dive*5+sky*Mathf.InverseLerp(31,72,travelSpeed)*12;
+        if(deep.Active)distance=zoom*.9f+vista*9;
+        view.fieldOfView=Mathf.Lerp(62,58,intro)+high*5+vista*9+dive*5+sky*Mathf.InverseLerp(31,72,travelSpeed)*12;
         view.fieldOfView+=Breath*7;
         var back=rot*Vector3.back;
         Vector3 eye=IslandContact.CameraPosition(focus,back,distance,dt,ref boom);
@@ -499,7 +500,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         Box(new Rect(0,0,500,462),.84f);
         Label(new Rect(18,10,464,32),aloft?"云 海     ·     自 由     ·     北 ↑":deep.Active?DeepSea.Names[deep.Isle]+"    ·    "+DeepSea.Themes[deep.Isle]+"    ·    北 ↑":"空 灵 岛     ·     北 ↑",17,.88f);
         Vector2 Pin(Vector3 q)=>aloft?new Vector2(250+(q.x-p.x)*.56f,233-(q.z-p.z)*.56f):
-            new Vector2(249+q.x*.83f,285-q.z*.83f);
+            ShoreMap.Pin(q);
         void Disc(Vector2 center,float r,Color color){
             GUI.DrawTexture(new Rect(center.x-r,center.y-r,2*r,2*r),Texture2D.whiteTexture,
                 ScaleMode.StretchToFill,true,0,color,0,r);
@@ -734,7 +735,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             if(islands.Length!=6||meadow.chart.seeds.Length!=18)throw new Exception("Map data missing");
             for(int i=0;i<6;i++){
                 var a=islands[i];
-                if(Mathf.Abs(a.s*a.s/(old[i]*old[i])-10)>.0001f)throw new Exception("Area "+i);
+                if(Mathf.Abs(a.s*a.s/(old[i]*old[i])-10*IslandRelief.Scale*IslandRelief.Scale)>.0001f)throw new Exception("Area "+i);
                 for(int j=0;j<i;j++)
                     if(Vector2.Distance(new Vector2(a.x,a.z),new Vector2(islands[j].x,islands[j].z))<a.s+islands[j].s)throw new Exception("Overlap "+i);
                 for(int k=0;k<3;k++){
@@ -750,7 +751,7 @@ public sealed partial class IslandGame : MonoBehaviour {
                 if(Mathf.Abs(islands[0].Floor(new Vector3(x,0,-13))-(1.16f+.087f*Mathf.Cos(1.1f*x)-.019f*x*x))>.09f)
                     throw new Exception("Deck contact "+x);
             }
-            Debug.Log("Kongling audit passed: 6 islands, 10x area, 18 seeds, 125 bridge samples, detail on/off.");
+            Debug.Log("Kongling audit passed: 6 expanded islands, 18 seeds, 125 bridge samples, detail on/off.");
         }finally{meadow.CheckDetail(prior,p);}
     }
 #endif

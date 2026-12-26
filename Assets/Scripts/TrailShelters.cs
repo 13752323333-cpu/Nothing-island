@@ -26,7 +26,7 @@ internal sealed partial class TrailShelters {
     readonly Material mat;
     // Two waylights guide a traveller without placing a marker over the view.
     static readonly Vector3[] Guides={
-        P(-5.46f,0,-14.36f),P(-10.52f,0,-19.45f),
+        P(-7.35f,0,-16.62f),P(-10.52f,0,-19.45f),
         P(7.5f,0,-25.5f),P(12,0,-17),
         P(2.8f,0,-29.9f),P(3.1f,0,-19.5f),
         P(-2.6f,0,-22.35f),P(-6.3f,0,-16),

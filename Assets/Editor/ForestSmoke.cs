@@ -80,8 +80,9 @@ public static class ForestSmoke {
             if(clear*3<total*2)throw new InvalidOperationException("Crowded trails on island "+i);
         }
         world.CheckGardens();
+        world.CheckApproaches(motor);
         // Verify that both meshes meet around every deformed coastline.
-        var colliders=UnityEngine.Object.FindObjectsByType<MeshCollider>(FindObjectsSortMode.None);
+        var colliders=UnityEngine.Object.FindObjectsByType<MeshCollider>();
         for(int i=0;i<map.islands.Length;i++){
             var land=map.islands[i];
             var shore=Array.Find(colliders,c=>c.name=="Rock"+i);

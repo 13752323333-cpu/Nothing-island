@@ -176,13 +176,13 @@ public sealed partial class DeepSea {
             float scale=side<0?.82f:.63f;
             float stroke=Sin(phase*5+t*2);
             float flap=23*stroke;
-            float x=(end==0?3.21f:1.96f)+.45f*Sin(phase)-near*.56f;
+            float x=(end==0?4.06f:2.83f)+.45f*Sin(phase)-near*.56f;
             float y=1.97f+.5f*Cos(phase*1.38f)+.31f*side;
-            float z=(end==0?-3.74f:-2.86f)+.65f*Cos(phase);
+            float z=-DeckDepth(end)+.26f+.65f*Cos(phase);
             switch(isle){
                 case 0: // Drum back with the claws.
                     y=.34f+.036f*stroke+.31f*wave*Mathf.Abs(stroke);
-                    z=end==0?-2.49f:-1.83f;
+                    z=-DeckDepth(end)+1.28f;
                     flap=12+stroke*(7+wave*37);break;
                 case 1: y+=1.57f*wave;flap=48*stroke;break;
                 case 2:
@@ -194,10 +194,7 @@ public sealed partial class DeepSea {
                 case 6: x+=wave*.84f;z-=.74f;y+=.41f;pitch=-26+wave*25;flap=36*stroke;break;
             }
             // Stay clear of the two forward bollards and the keepsake stand.
-            if(end==1){
-                if(isle==0)x=Mathf.Clamp(x,1.48f,1.65f);
-                else z=Mathf.Min(z,-3.74f);
-            }
+            if(end==1 && isle!=0)z=Mathf.Min(z,-DeckDepth(end)-.44f);
             var pose=deck+new Vector3(side*x,y,z);
             Vector3 look=Vector3.Lerp(new Vector3(-side*.47f*Cos(phase),0,-1),
                 (local+Y-pose).normalized,.76f*near);

@@ -19,7 +19,10 @@ public sealed partial class DeepSea {
     internal string DockName(int end)=>end==0?Quays[isle].house:Quays[isle].stop;
     readonly Vector3[] decks=new Vector3[2];
     public Vector3 Dock(int end)=>Origin+decks[end];
-    internal Vector3 Relic(int end)=>Dock(end)-Z*(end==0?2.3f:1.25f);
+    // Leave a clear apron between the water, the display and the doorway.
+    static int DeckWidth(int end)=>end==0?9:5;
+    static int DeckDepth(int end)=>end==0?6:4;
+    internal Vector3 Relic(int end)=>Dock(end)-Z*(end==0?3.82f:2.1f);
     internal int DockAt(Vector3 player){
         if(!Active)return -1;
         for(int j=0;j<2;j++)
@@ -28,7 +31,7 @@ public sealed partial class DeepSea {
     }
     bool OverDeck(Vector3 q){
         for(int i=0;i<2;i++)
-            if(Mathf.Abs(q.x-decks[i].x)<(i==0?7.9f:4.3f) && Mathf.Abs(q.z-decks[i].z)<(i==0?5.5f:4.1f))return true;
+            if(Mathf.Abs(q.x-decks[i].x)<DeckWidth(i)+1.3f && Mathf.Abs(q.z-decks[i].z)<DeckDepth(i)+1.5f)return true;
         return false;
     }
     static readonly Color pine=C(0x925736),rim=C(0xffbf6c),bone=C(0xffe9bd),tile=C(0x24516a);
@@ -37,7 +40,7 @@ public sealed partial class DeepSea {
         var sites=Quays[isle];
         for(int j=0;j<2;j++){
             var map=j==0?sites.a:sites.b;
-            int w=j==0?7:3,d=j==0?4:3;
+            int w=DeckWidth(j),d=DeckDepth(j);
             // Follow even the two deep cuts without filling the trench.
             float top=-100;
             for(int x=-w;x<=w;x++)for(int z=-d;z<=d;z++)
@@ -233,14 +236,14 @@ public sealed partial class DeepSea {
             Cable(m,perch+Y*2.49f,p+Y*(height-.54f),-Y*1.7f,.04f,bone,5);
         }
         for(int j=0;j<3;j++){
-            var at=o-Z*(4.3f+j*.72f)-Y*(.28f+j*.28f);
+            var at=o-Z*(DeckDepth(0)+.3f+j*.72f)-Y*(.28f+j*.28f);
             m.Box(at,new Vector3(6-j*.45f,.29f,.77f),pine,2);
             m.Box(at-Z*.39f,new Vector3(6-j*.45f,.059f,.07f),bud,4,false);
         }
     }
     void Tender(ForestMesh m,Vector3 o){
         // Hull made of curved strakes, with two thwarts and a painter.
-        var c=o+X*4.78f+Z*.16f;
+        var c=o+X*(DeckWidth(1)+1.78f)+Z*.16f;
         Vector3 Hull(float t,float h,float side){
             float w=1-t*t;
             return c+Z*t*3.38f+X*side*w*(.28f+.74f*h)+Y*(.43f*t*t+.78f*h);
@@ -261,7 +264,7 @@ public sealed partial class DeepSea {
         }
         for(int s=-1;s<=1;s+=2){
             m.Box(c+Z*s*1.06f+Y*.64f,new Vector3(1.65f,.13f,.57f),pine,2);
-            Cable(m,Hull(s,1,1),o+X*2.48f+Z*s*2.57f+Y,-Y*.54f,.059f,rim,5);
+            Cable(m,Hull(s,1,1),o+X*(DeckWidth(1)-.52f)+Z*s*(DeckDepth(1)-.43f)+Y,-Y*.54f,.059f,rim,5);
         }
     }
     void GlassHouse(ForestMesh m,Vector3 o){

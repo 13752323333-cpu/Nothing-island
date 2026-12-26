@@ -150,8 +150,8 @@ public static class DeepCheck {
             for(int j=1;j<=50;j++){
                 var channel=sea.Passage(j/50f);
                 SwimTo(channel);
-                if(IslandContact.Reach(channel,Vector3.left,6,.51f)<6 ||
-                   IslandContact.Reach(channel,Vector3.right,6,.51f)<6)
+                if(IslandContact.Reach(channel,Vector3.left,8,.51f)<8 ||
+                   IslandContact.Reach(channel,Vector3.right,8,.51f)<8)
                     throw new Exception("Narrow passage "+sea.Isle+" at "+j);
                 if(j==27 && sea.Call(p,16)==null)throw new Exception("Silent pearl");
             }

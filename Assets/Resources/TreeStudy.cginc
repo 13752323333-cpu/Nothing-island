@@ -13,7 +13,7 @@ float3 GroveFloor(float3 p,float3 tint,float d,float shadow){
     float3 fill=float3(.52,.614,.68)+.22*saturate(n.y);
     float3 c;
     if(_Kind==0){
-        float ao=tex2D(_RootContact,p.xz/160+.5).r;
+        float ao=tex2D(_RootContact,GroveUV(p.xz)).r;
         float broad=tex2D(_BarkMask,p.xz/22).b;
         float grain=tex2D(_BarkMask,p.xz/4.7).b;
         float damp=saturate(.42+1.02*(broad-.5)+.29*(grain-.5)+.052*p.y);

@@ -8,7 +8,7 @@ public sealed partial class DeepSea {
         var o=Route(end);
         var front=Z*(2*end-1);
         for(int s=-1;s<=1;s+=2){
-            var jamb=o+X*s*10.8f+front*2;
+            var jamb=o+X*s*(CaveRadius+1.05f)+front*2;
             switch(isle){
                 case 0:
                     for(int j=0;j<5;j++)

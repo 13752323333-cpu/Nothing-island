@@ -14,6 +14,7 @@ Shader "Kongling/OldElder" {
    UNITY_DEFINE_INSTANCED_PROP(float4, _Form)
    UNITY_DEFINE_INSTANCED_PROP(float4, _Seed)
  UNITY_INSTANCING_BUFFER_END(Elders)
+ #include "../GroveSpace.cginc"
  sampler2D _Terrain;
  float _Breeze,_GroveCalm;
  float4 _BrushNow;
@@ -57,7 +58,7 @@ Shader "Kongling/OldElder" {
     }
     float3 p=mul(unity_ObjectToWorld,float4(q,1)).xyz;
     if(seed.w>0 && h<2.42){
-        float delta=tex2Dlod(_Terrain,float4(p.xz/160+.5,0,0)).r-unity_ObjectToWorld._m13;
+        float delta=tex2Dlod(_Terrain,float4(GroveUV(p.xz),0,0)).r-unity_ObjectToWorld._m13;
         p.y+=delta*(1-smoothstep(.72,2.42,h));
     }
     if(abs(v.color.a*255-1)<.1 && h>1.5)

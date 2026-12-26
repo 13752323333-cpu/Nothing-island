@@ -169,20 +169,37 @@ internal sealed class ShoreKin : System.IDisposable {
         float a=-PI*.5f+(i-1)*Tau/8+.16f*island;
         var aim=i==0?spawn+(island==0?X*8.9f+Z*.45f:Z*3.4f+X*5.8f):
             center+Rad(a)*(radius*(i%2==1?.69f:.442f));
+        // A capsule fitting on the spot is not enough. Prefer a clearing
+        // where a turn and a short glide work in several directions.
+        float best=float.NegativeInfinity;
+        Vector3 choice=aim;
         for(int n=0;n<380;n++){
             var q=aim+Rad(n*2.39996f)*(.85f*Sqrt(n));
             if(ShoreVisit.Margin(world.chart,q,island)>-4 || world.pools.At(q)!=null)continue;
             bool bad=false;
-            for(int j=0;j<i;j++)if((q-used[j]).sqrMagnitude<6*6){bad=true;break;}
+            for(int j=0;j<i;j++){
+                var gap=q-used[j];
+                if(gap.x*gap.x+gap.z*gap.z<100){bad=true;break;}
+            }
             if(bad)continue;
             q.y=cove?HiddenCove.Floor(q):world.chart.islands[island].Floor(q);
             if(!Physics.Raycast(q+Y*1.55f,-Y,out var hit,4,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore) ||
                 hit.normal.y<.78f || Abs(hit.point.y-q.y)>1.11f)continue;
             q=hit.point;
-            if(!Physics.CheckCapsule(q+Y*.91f,q+Y*2,.74f,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))return q;
+            if(Physics.CheckCapsule(q+Y*.91f,q+Y*2,.74f,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))continue;
+            float score=0;
+            for(int k=0;k<8;k++){
+                var d=Rad(k*Tau/8);
+                score+=IslandContact.Reach(q+Y*1.42f,d,6,.61f);
+                score+=.55f*IslandContact.Reach(q+Y*1.58f,(d+Y*.22f).normalized,8,.25f);
+            }
+            score-=.11f*n+8*(1-hit.normal.y);
+            if(score>best){choice=q;best=score;}
+            // Even a completely open candidate cannot outscore this one.
+            if(best>=8*(6+.55f*8)-.11f*(n+1))break;
         }
-        aim.y=IslandContact.Surface(aim,8);
-        return aim;
+        if(float.IsNegativeInfinity(best))choice.y=IslandContact.Surface(aim,8);
+        return choice;
     }
     public void Bind(Meadow world,int i,RainStory story){
         if(i==Island)return;

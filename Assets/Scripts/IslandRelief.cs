@@ -4,6 +4,45 @@ using static UnityEngine.Mathf;
 // One field per Blender island, evaluated in its undeformed local coordinates.
 // Shore mapping stays one-to-one along each ray. Ground queries invert it.
 internal sealed class IslandRelief {
+    // Horizontal metres only. Keep the old bridge, ponds and porches at
+    // their authored scale. Leave the same proportion of open air between shores.
+    internal const float Scale=1.32f;
+    internal float SourceRadius=>radius;
+    const float GroveCore=60, GroveBand=16;
+    float Extra=>radius*(Scale-1);
+    internal Vector4 GroveSpread=>new Vector4(GroveCore,Extra/(GroveBand+Extra),Extra,0);
+
+    // The first island has an authored height map and root shadow mask.
+    // Expand the hills between the last pond and the scalloped lip. Keep the
+    // inverse identical in GroveSpace.cginc, the motor and the cooked roots.
+    float Spread(float distance)=>distance+Extra*Clamp01((distance-GroveCore)/GroveBand);
+    float Unspread(float distance)=>distance-Clamp((distance-GroveCore)*GroveSpread.y,0,Extra);
+    internal Vector2 GrovePoint(float x,float z){
+        float d=Sqrt(x*x+z*z);
+        return new Vector2(x,z)*(d>GroveCore?Unspread(d)/d:1);
+    }
+    internal static void SpaceIslands(Chart map){
+        void Translate(Place a,Place origin){
+            a.x+=origin.x*(Scale-1);
+            a.z+=origin.z*(Scale-1);
+        }
+        foreach(var a in map.props){
+            if(a.isle>=0)Translate(a,map.islands[a.isle]);
+            else if(a.n!="Cloud")Translate(a,a);
+        }
+        for(int j=0;j<map.seeds.Length;j++)Translate(map.seeds[j],map.islands[j/3]);
+        foreach(var land in map.islands)Translate(land,land);
+        // Move the two boxed-in seeds to the south bank and the windmill
+        // meadow before the terrain masks and lanes are cut. Keep their IDs.
+        void OnBank(int slot,float x,float z){
+            var seed=map.seeds[slot];
+            seed.x=x;seed.z=z;
+            seed.y=map.islands[0].Floor(seed.P)+1.06f;
+        }
+        OnBank(0,-.6f,-28.5f);
+        OnBank(1,-27.5f,9);
+    }
+
     const int Pitch=161,Half=80,Sectors=512;
     readonly float[] lift=new float[Pitch*Pitch],rim=new float[Sectors+1];
     readonly float radius,start;
@@ -16,7 +55,7 @@ internal sealed class IslandRelief {
         id=index;radius=land.s;
         // The old grove has a baked shadow atlas. Only stretch its grass lip
         // beyond the last mapped tree. Elsewhere sculpt whole coves and points.
-        start=radius*(id==0?.968f:id==5?.732f:.69f);
+        start=id==0?radius*.968f:id==5?radius*.732f:Min(32,radius*.69f);
         for(int j=0;j<Sectors;j++){
             float a=j*(PI*2/Sectors);
             float scallop=.023f*Sin(9*a+id)+.013f*Cos(14*a-id);
@@ -29,7 +68,7 @@ internal sealed class IslandRelief {
                 case 4:r=.14f*Sin(2*a-.54f)+.096f*Cos(3*a)+scallop;break;
                 default:r=.142f*Cos(2*a)-.078f*Sin(4*a)+scallop;break;
             }
-            rim[j]=radius*(1+Clamp(r,id==0?0:-.173f,id==0?.061f:.203f));
+            rim[j]=radius*(id==0?1:Scale)*(1+Clamp(r,id==0?0:-.173f,id==0?.061f:.203f));
         }
         rim[Sectors]=rim[0];
         var hut=TrailShelters.Site(map,id)-land.P;
@@ -93,14 +132,22 @@ internal sealed class IslandRelief {
         return Lerp(Lerp(lift[i],lift[i+1],u),Lerp(lift[i+Pitch],lift[i+Pitch+1],u),v);
     }
     public float Coast(float x,float z){
+        float edge=Rim(x,z);
+        return id==0?Spread(edge):edge;
+    }
+    float Rim(float x,float z){
         float f=Atan2(z,x)*(Sectors/(PI*2));
         if(f<0)f+=Sectors;
         int i=Min((int)f,Sectors-1);
         return Lerp(rim[i],rim[i+1],f-i);
     }
     public bool Source(ref float x,ref float z,ref float distance){
+        if(id==0 && distance>GroveCore){
+            float r0=Unspread(distance);
+            x*=r0/distance;z*=r0/distance;distance=r0;
+        }
         if(distance<=start)return true;
-        float end=Coast(x,z);
+        float end=Rim(x,z);
         if(distance>end+.02f)return false;
         float r=start+(distance-start)*(radius-start)/(end-start);
         x*=r/distance;z*=r/distance;distance=r;
@@ -111,18 +158,25 @@ internal sealed class IslandRelief {
         float d2=p.x*p.x+p.z*p.z;
         if(d2>start*start){
             float d=Sqrt(d2);
-            float s=(start+(d-start)*(Coast(p.x,p.z)-start)/(radius-start))/d;
+            float s=(start+(d-start)*(Rim(p.x,p.z)-start)/(radius-start))/d;
             p.x*=s;p.z*=s;
+        }
+        if(id==0 && d2>GroveCore*GroveCore){
+            float d=Sqrt(p.x*p.x+p.z*p.z);
+            float factor=Spread(d)/d;
+            p.x*=factor;p.z*=factor;
         }
         return p;
     }
     public static void Apply(Chart map){
         for(int i=0;i<map.islands.Length;i++)map.islands[i].relief=new IslandRelief(map,i);
-        foreach(var a in map.props){
-            if(a.isle<0)continue;
-            var land=map.islands[a.isle];
+        void Move(Place a,int index){
+            var land=map.islands[index];
             var q=land.relief.Warp(a.P-land.P)+land.P;
             a.x=q.x;a.y=q.y;a.z=q.z;
         }
+        foreach(var a in map.props)if(a.isle>=0)Move(a,a.isle);
+        for(int j=0;j<map.seeds.Length;j++)Move(map.seeds[j],j/3);
+        foreach(var land in map.islands)land.s*=Scale;
     }
 }

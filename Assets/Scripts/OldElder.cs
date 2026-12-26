@@ -98,6 +98,7 @@ internal sealed class OldElder {
         public Vector4 form,seed;
     }
     public bool Owns(Place a)=>profiles.ContainsKey(a);
+    readonly IslandRelief grove;
     public OldElder(Chart chart,Material field,IslandPools pools){
         ground=new Material(field){name="Grove | fern floor"};
         ground.EnableKeyword("GROVE_STUDY");
@@ -112,6 +113,8 @@ internal sealed class OldElder {
         bark.SetTexture("_Sprigs",sprigs);
         ground.SetTexture("_BarkMask",Texture("BarkMask"));
         ground.SetTexture("_Litter",Texture("Litter"));
+        grove=chart.islands[0].relief;
+        Shader.SetGlobalVector("_GroveSpread",grove.GroveSpread);
         var locations=new Dictionary<Vector2Int,Place>();
         foreach(var a in chart.props)if(a.isle==0&&a.n=="Elder")locations.Add(Key(a.x,a.z),a);
         var packed=Resources.Load<TextAsset>(Dir+"Grove");
@@ -127,7 +130,8 @@ internal sealed class OldElder {
             }
             for(int j=0;j<count;j++)for(int k=j==0?1:0;k<3;k++)trees[j,k]=ReadTree(r,j,k);
             for(int i=0;i<n;i++){
-                var position=Key(r.ReadSingle(),r.ReadSingle());
+                var local=grove.Warp(new Vector3(r.ReadSingle(),0,r.ReadSingle()));
+                var position=Key(local.x,local.z);
                 var record=new Profile{family=r.ReadInt32(),form=Vector(r),seed=Vector(r)};
                 if(locations.TryGetValue(position,out var a)){
                     profiles.Add(a,record);
@@ -328,7 +332,8 @@ internal sealed class OldElder {
             q.z=q.z*form.y*radial+form.w*lean;
             if(h<2.42f){
                 var p=a.P+yaw*(q*a.s);
-                float delta=terrain.GetPixelBilinear(p.x/160+.5f,p.z/160+.5f).r-a.y;
+                var sample=grove.GrovePoint(p.x,p.z);
+                float delta=terrain.GetPixelBilinear(sample.x/160+.5f,sample.y/160+.5f).r-a.y;
                 q.y+=delta*(1-Ramp(h,.72f,2.42f))/a.h;
             }
             pts[i]=q;
@@ -341,7 +346,8 @@ internal sealed class OldElder {
         profiles.Remove(tree);
         int n=rootContact.width;
         var pixels=rootContact.GetPixelData<byte>(0);
-        float cx=(.5f+tree.x/160)*n-.5f,cz=(.5f+tree.z/160)*n-.5f;
+        var sample=grove.GrovePoint(tree.x,tree.z);
+        float cx=(.5f+sample.x/160)*n-.5f,cz=(.5f+sample.y/160)*n-.5f;
         float radius=Mathf.Min(5.1f,4.1f*tree.s)*n/160;
         int span=Mathf.CeilToInt(radius);
         for(int z=Mathf.Max(0,(int)cz-span);z<=Mathf.Min(n-1,(int)cz+span);z++)

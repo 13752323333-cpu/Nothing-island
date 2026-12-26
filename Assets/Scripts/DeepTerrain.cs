@@ -18,7 +18,7 @@ public sealed partial class DeepSea {
         return new Vector3(Channel(t),Bed(z),z);
     }
     // One half-width for the vault, portal rims, lamps and kelp.
-    const float CaveRadius=9.75f;
+    const float CaveRadius=12.25f;
     float Ground(float x,float z){
         float r=Mathf.Sqrt(x*x+z*z);
         float n=Mathf.PerlinNoise(.019f*x+18+isle,22+z*.021f)-.5f;

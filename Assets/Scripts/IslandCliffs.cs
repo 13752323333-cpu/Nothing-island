@@ -10,7 +10,7 @@ internal static class IslandCliffs {
 
     public static void Shape(int id,Place island,ref Vector3[] points,ref Color32[] colors,ref int[] triangles){
         // Seven original strips. Every face has duplicate paint vertices.
-        float radius=island.s;
+        float radius=island.relief.SourceRadius;
         int n=triangles.Length/42;
         if(n<64 || triangles.Length!=n*42)return;
         int rows=Depth.Length;

@@ -32,10 +32,10 @@ internal sealed partial class IslandWoods {
         const int n=256;
         var mask=new byte[6*n*n];
         void Stamp(int id,Vector3 point,float size){
-            var p=(point-map.islands[id].P)*(n/160f);
+            var p=(point-map.islands[id].P)*(n/224f);
             int x0=(id-1)%3*n,z0=(id-1)/3*n;
             float cx=n*.5f+p.x,cz=n*.5f+p.z;
-            float r=size*(n/160f);
+            float r=size*(n/224f);
             int span=Mathf.CeilToInt(1.7f*r);
             for(int y=Mathf.Max(0,(int)cz-span);y<=Mathf.Min(n-1,(int)cz+span);y++)
             for(int x=Mathf.Max(0,(int)cx-span);x<=Mathf.Min(n-1,(int)cx+span);x++){
@@ -71,8 +71,10 @@ internal sealed partial class IslandWoods {
                 return false;
             }
             if(a.isle!=0 || a.n!="Elder" || !grove.Owns(a) || a==grove.reference)return true;
-            // Retain the old trees framing the crossing and the door.
-            if(a.x*a.x+(a.z+6)*(a.z+6)<144 || !paths.Contains(0,a.P,1.9f*a.s))return true;
+            // Preserve the door frame, but leave both ends of the bridge
+            // open for the landing and the following camera.
+            bool abutment=Mathf.Abs(a.x)<10.6f && Mathf.Abs(a.z+13)<3.6f;
+            if(!abutment && (a.x*a.x+(a.z+6)*(a.z+6)<144 || !paths.Contains(0,a.P,1.9f*a.s)))return true;
             grove.ClearRoots(a);
             return false;
         });
@@ -92,7 +94,7 @@ internal sealed partial class IslandWoods {
         }
         // Retain the sculpted old growth and fill the gaps with much taller firs.
         for(int j=0;j<148;j++){
-            float d=9+66*(float)rng.NextDouble();
+            float d=9+(chart.islands[0].s-14)*(float)rng.NextDouble();
             var q=Rad(j*2.39996f)*d;
             if(Mathf.Abs(q.x)<3 || new Vector2(q.x,q.z+13).magnitude<12 || new Vector2(q.x,q.z-25).magnitude<12 ||
                new Vector2(q.x-17,q.z+19).magnitude<9 || new Vector2(q.x-19,q.z+43).magnitude<11)continue;
