@@ -14,6 +14,11 @@ internal static class WindChecks {
             Require(id==i && WindLines.Wander[i].Length>0,"region "+i);
             var path=new WindStory();
             var v=new WindStory.Visit{place=id};
+            if(id==0){
+                string wake=path.Step(v,.6f,false);
+                Require(wake==WindLines.Waking && WindLines.IsThought(wake),"silent awakening");
+                path.Started(wake);path.Finished(wake);
+            }
             for(int j=0;j<12;j++)Require(path.Step(v,.1f,false)==null,"short flyover");
             string line=path.Step(v,.2f,false);
             Require(line==WindLines.Arrival[i],"arrival "+i);
@@ -50,16 +55,27 @@ internal static class WindChecks {
         var route=new WindStory();
         var visit=new WindStory.Visit{moving=true};
         string Next(){
-            for(int i=0;i<140;i++){
+            for(int i=0;i<160;i++){
                 string line=route.Step(visit,.1f,false);
                 if(line!=null)return line;
             }
             throw new InvalidOperationException("No response");
         }
-        void Hear(string line){route.Started(line);route.Finished(line);}
-        Hear(Next()); // first shore
+        void Hear(string line){
+            if(!route.Letter.Delivered)Require(!line.Contains("铃兰"),"premature name");
+            route.Started(line);route.Finished(line);
+        }
+        Require(Next()==WindLines.Waking,"first thought");
+        Hear(WindLines.Waking);
+        Hear(Next()); // Feng asks a question
+        Require(route.CanCall && route.Call() && !route.Call(),"first bell");
+        Hear(WindLines.FirstCall);
+        Require(Next()==WindLines.HeardYou,"wind heard the player");
+        Hear(WindLines.HeardYou);
         Hear(Next()); // how the islands formed
-        Require(!route.Answer(),"premature answer");
+        Require(!route.Answer() && !route.Letter.TakeName(),"premature answer or name");
+        var resumed=new WindStory(false,route.Letter.Snapshot);
+        Require(resumed.Step(visit,2,false)==WindLines.Back,"resuming loses identity mystery");
         for(int j=0;j<600;j++){
             visit.seeds=18;
             string line=route.Step(visit,.1f,false);
@@ -87,7 +103,14 @@ internal static class WindChecks {
             Hear(answer);
         }
         var saved=new FengLetter(false,route.Letter.Snapshot);
-        Require(saved.Delivered && !saved.InEnding && saved.Next==null,"lost reply");
+        Require(saved.Delivered && !saved.InEnding && saved.Next==null && !saved.Named,"lost reply");
+        var unnamed=new WindStory(false,saved.Snapshot);
+        Require(unnamed.Step(new WindStory.Visit(),2,false)==WindLines.UnnamedHome,"forced name");
+        Require(saved.TakeName() && !saved.TakeName(),"accept name once");
+        var named=new WindStory(false,saved.Snapshot);
+        Require(named.Step(new WindStory.Visit(),2,false)==WindLines.Home,"lost name");
+        string legacy=saved.Snapshot.Substring(0,saved.Snapshot.LastIndexOf('|'));
+        Require(new FengLetter(false,legacy).Named,"legacy ending forgot name");
         var shell=new TideMoment(TideMoment.Shell);
         shell.Advance(.1f,2,0,false);
         string before=WindStory.Tide(shell);

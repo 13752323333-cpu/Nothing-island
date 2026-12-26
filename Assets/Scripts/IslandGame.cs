@@ -188,8 +188,19 @@ public sealed class IslandGame : MonoBehaviour {
         bool surface=DeepSea.Depth(p)<2.6f || DeepSea.Region(p)!=deep.Isle;
         if(passage.Ascend(surface,dt))Resurface();
     }
-    bool CanAnswerDoor=>narrator.ReadyToAnswer && resident==0 && !deep.Active && !ride.Active &&
-        passage.Cover<.01f && !Input.GetKey(KeyCode.Tab) && (p-meadow.stories.spots[0]).sqrMagnitude<81;
+    bool OnFirstShore=>resident==0 && !deep.Active && !ride.Active && !swimming &&
+        passage.Cover<.01f && !Input.GetKey(KeyCode.Tab);
+    bool CanAnswerDoor=>narrator.ReadyToAnswer && OnFirstShore && (p-meadow.stories.spots[0]).sqrMagnitude<81;
+    bool CanCallWind=>narrator.CanCall && OnFirstShore && memories.Caption==null;
+    bool CanTakeName(){
+        if(!narrator.CanName || !OnFirstShore || hidden || memories.Opacity>.25f)return false;
+        var root=meadow.stories.LilyRoot;
+        if((p-root).sqrMagnitude>25)return false;
+        var flower=root+new Vector3(-.26f,.74f,-.14f);
+        var at=view.WorldToViewportPoint(flower);
+        return at.z>0 && at.x>.04f && at.x<.96f && at.y>.04f && at.y<.96f &&
+            !Physics.Linecast(view.transform.position,flower,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore);
+    }
     void Travel(float dt){
         if(Input.GetKeyDown(KeyCode.R))Return(home);
         else if(Input.GetKeyDown(KeyCode.C) && !aloft)EnterSky();
@@ -201,6 +212,8 @@ public sealed class IslandGame : MonoBehaviour {
             }
             Ring();unchecked{calls++;}
             if(CanAnswerDoor && narrator.Answer())return;
+            if(CanTakeName() && narrator.TakeName())return;
+            if(CanCallWind && narrator.Call())return;
             string memory=ride.Active?null:memories.Listen(p,clock);
             if(memory!=null)narrator.Listen(memory);
             if(deep.Active){
@@ -447,11 +460,12 @@ public sealed class IslandGame : MonoBehaviour {
     void Box(Rect r,float opacity=.62f){
         GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.053f,.162f,.219f,opacity),0,Mathf.Min(21,r.height*.5f));
     }
-    void Label(Rect r,string s,int size=17,float alpha=1){
+    void Label(Rect r,string s,int size=17,float alpha=1,bool inward=false){
         text.fontSize=size;
         text.normal.textColor=new Color(.05f,.11f,.16f,alpha*.41f);
         GUI.Label(new Rect(r.x,r.y+1,r.width,r.height),s,text);
-        text.normal.textColor=new Color(1,.991f,.925f,alpha);GUI.Label(r,s,text);
+        text.normal.textColor=inward?new Color(.81f,1,.975f,alpha):new Color(1,.991f,.925f,alpha);
+        GUI.Label(r,s,text);
     }
     bool Action(Rect r,string s){
         GUI.backgroundColor=r.Contains(Event.current.mousePosition)?new Color(.89f,.58f,.31f):new Color(.18f,.49f,.53f);
@@ -600,11 +614,12 @@ public sealed class IslandGame : MonoBehaviour {
             string spoken=narrator.Caption;
             if(spoken!=null && !Input.GetKey(KeyCode.Tab) && !(ink>.45f && spoken==memories.Narration) &&
                 !(deep.Active && deep.Story.Reading && spoken==TideMoment.LetterText)){
-                float width=Mathf.Clamp(spoken.Length*20+66,280,986);
+                bool inward=WindLines.IsThought(spoken);
+                float width=Mathf.Clamp(spoken.Length*(inward?22:20)+66,280,986);
                 float height=spoken.Contains("\n")?78:50;
                 var r=new Rect((w-width)*.5f,subtitleBottom-height,width,height);
                 Box(r,.68f*narrator.Opacity);
-                Label(r,spoken,19,narrator.Opacity);
+                Label(r,spoken,inward?21:19,narrator.Opacity,inward);
             }
             if(Time.time<toastEnd){Box(new Rect(w/2-184,107,368,45));Label(new Rect(w/2-184,107,368,45),toast);}
             if(Time.time-pulseTime<1.1f){
@@ -614,9 +629,10 @@ public sealed class IslandGame : MonoBehaviour {
                 GUI.DrawTexture(new Rect(pt.x/scale-r,h-pt.y/scale-r,2*r,2*r),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(1,.94f,.61f,1-dt/1.1f),2,r);
             }
             if(Input.GetKey(KeyCode.Tab))IslandMap(w,h);
-            if(CanAnswerDoor){
+            string prompt=CanAnswerDoor?"E    回应门里的孩子":CanTakeName()?"E    叫自己「铃兰」":CanCallWind?"E    试着回答峰":null;
+            if(prompt!=null){
                 Box(new Rect(w/2-137,h-73,274,45),.65f);
-                Label(new Rect(w/2-137,h-73,274,45),"E    轻轻回一声",18);
+                Label(new Rect(w/2-137,h-73,274,45),prompt,18);
             }else if(Time.timeSinceLevelLoad<32||aloft||rest||swimming||Input.GetKey(KeyCode.Tab)){
                 Box(new Rect(w/2-400,h-73,800,45),.51f);
                 Label(new Rect(w/2-400,h-73,800,45),rest?"F  起身      ·      E  摇铃      ·      H  隐藏界面":
@@ -625,7 +641,7 @@ public sealed class IslandGame : MonoBehaviour {
                 aloft?"WASD  飞行     Q  乘风     G  骑云鳐     空格  上升     Shift  降落     Tab  岛图     R  回岛":
                 deep.Active?(deep.Nearby(p)??DeepSea.Themes[deep.Isle])+"    Q 加速    Shift 下潜    空格 上浮"+(deep.Story.InReach?"":"    E 共鸣")+"    Tab 海图    B 返回":
                 swimming?reefs.Caption(p)+(meadow.pools.At(p)?.shallow==false?"     长按 Shift 进深海    空格 上浮    E 摇铃":"    浅水    空格 飞起    E 摇铃"):
-                "WASD  移动      鼠标  环视      空格  飞起      Shift  下降      C  云海      V  远眺      E  摇铃      F  坐下      R  回岛",16);
+                "WASD  移动      鼠标  环视      空格  飞起      Shift  下降      C  云海      V  远眺      E  回应      F  坐下      R  回岛",16);
             }
         }
         if(!menu)return;

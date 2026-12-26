@@ -12,6 +12,8 @@ internal sealed class IslandStories {
     readonly AudioSource knock,chime;
     readonly MaterialPropertyBlock doorLight=new MaterialPropertyBlock();
     MeshRenderer doorPanel;
+    Transform lilies;
+    internal Vector3 LilyRoot=>spots[0]+P(-.86f,-.06f,-.34f);
     float warmth;
     readonly Transform[] steam=new Transform[4];
     public readonly Vector3[] spots=new Vector3[6];
@@ -72,6 +74,42 @@ internal sealed class IslandStories {
             latch.Tube(Circle(i),Circle(i+1),.018f,.018f,C(0xb9995b),6,2,false);
         }
         return latch.Place("Knocker",mat,at+P(.49f,1.11f,-.05f),false);
+    }
+    // One non-colliding sprig at the threshold. The bells hang from the
+    // arch in decreasing sizes, with six curved tips around each opening.
+    Transform LilyOfTheValley(){
+        var m=new ForestMesh(312);
+        var stem=C(0x91b960);
+        Vector3 Arch(float u)=>P(.21f*u-.74f*u*u,1.82f*u-.87f*u*u*u,-.16f*u);
+        for(int k=0;k<16;k++)m.Tube(Arch(k/16f),Arch((k+1)/16f),.016f-k*.00055f,.0155f-k*.00055f,stem,6,5,false);
+        for(int i=0;i<5;i++){
+            Vector3 dir=Rad(i*2.4f),side=Vector3.Cross(dir,Vector3.up);
+            Vector3 Leaf(float t,float s){
+                float width=.123f*Mathf.Sin(Mathf.PI*t)+.002f;
+                return dir*(.11f*t+.45f*t*t)+side*(width*s)+Vector3.up*
+                    ((1.56f-.11f*i)*t-.89f*t*t+width*.32f*Mathf.Abs(s));
+            }
+            for(int j=0;j<10;j++)for(int s=-1;s<1;s++){
+                float a=j*.1f,b=a+.1f;
+                m.Quad(Leaf(a,s),Leaf(a,s+1),Leaf(b,s+1),Leaf(b,s),Color.Lerp(C(0x276454),C(0x9dc56a),b),5);
+            }
+        }
+        for(int i=0;i<6;i++){
+            var tip=Arch(.46f+i*.106f);
+            var bud=tip+P(-.074f,-.079f,i%2==0?-.11f:.083f);
+            m.StemArc(tip,bud+Vector3.up*.128f,bud,.009f,.006f,stem,5,5);
+            float r=.098f-.007f*i;
+            Vector3 Rim(int j,int ring){
+                float a=2*Mathf.PI*j/24,flare=.5f+.5f*Mathf.Cos(a*6);
+                float w=ring==0?.16f:ring==1?.72f:ring==2?.94f:ring==3?.78f:.8f+.2f*flare;
+                float drop=ring==0?0:ring==1?.31f:ring==2?.82f:ring==3?1.22f:1.28f+.27f*flare;
+                return bud+(Rad(a)*w-Vector3.up*drop)*r;
+            }
+            for(int j=0;j<24;j++)for(int b=0;b<4;b++)
+                m.Quad(Rim(j,b),Rim(j+1,b),Rim(j+1,b+1),Rim(j,b+1),Color.Lerp(C(0xb1dda6),C(0xfff8de),b*.5f),9);
+            m.Oval(bud-Vector3.up*(1.28f*r),Vector3.one*(.27f*r),C(0xffc153),10,7,4);
+        }
+        return m.Place("Bells at the threshold",mat,LilyRoot,false);
     }
     Transform Bell(Vector3 at,out Transform tongue){
         Vector3 link=at+P(1.34f,2.65f,-1.65f);
@@ -205,10 +243,13 @@ internal sealed class IslandStories {
             knock.volume=.55f*(1-.79f*Shader.GetGlobalFloat("_GroveCalm"));
             float d=Vector3.Distance(p,spots[0]);
             if(delivered && warmth<1){
+                if(!lilies)lilies=LilyOfTheValley();
                 warmth=Mathf.MoveTowards(warmth,1,dt*.52f);
+                lilies.localScale=Vector3.one*Mathf.SmoothStep(.01f,1,warmth);
                 doorLight.SetFloat("_Door",1+Mathf.SmoothStep(0,1,warmth)*1.48f);
                 doorPanel.SetPropertyBlock(doorLight);
             }
+            if(lilies)lilies.localRotation=Quaternion.Euler(0,0,2.6f*Mathf.Sin(t*1.7f));
             if(!delivered && d<20 && (untilKnock-=dt)<=0){
                 knock.Play();knockAge=0;hits++;
                 untilKnock=hits%2==0?11.28f:.34f;

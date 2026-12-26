@@ -11,9 +11,12 @@ internal sealed class FengLetter {
     readonly char[] read=new string('0',Keepsakes.StoryCount).ToCharArray();
     int page,links;
     internal int Count {get;private set;}
+    internal bool Fresh=>page==0 && Count==0;
     internal bool Waiting=>page==WindLines.Journey.Length;
     internal bool Delivered=>page>WindLines.Journey.Length;
     internal bool InEnding=>Delivered && page<=WindLines.Journey.Length+WindLines.Ending.Length;
+    internal bool Named {get;private set;}
+    internal bool CanName=>Delivered && !InEnding && !Named;
     internal bool LateNight=>page==5 || page==6;
     // Each pairing works in either direction. All eighteen regions have a
     // counterpart, but the player never needs a particular combination.
@@ -33,7 +36,7 @@ internal sealed class FengLetter {
         string state=snapshot??(remember?PlayerPrefs.GetString(Key,""):"");
         if(state.Length==0)return;
         var parts=state.Split('|');
-        if(parts.Length!=3 || !int.TryParse(parts[0],out int stage) || stage<0 ||
+        if((parts.Length!=3 && parts.Length!=4) || !int.TryParse(parts[0],out int stage) || stage<0 ||
             stage>WindLines.Journey.Length+1+WindLines.Ending.Length ||
             !int.TryParse(parts[1],out int pairs) || pairs<0 || pairs>=1<<Pairs.Length ||
             parts[2].Length!=read.Length)return;
@@ -41,8 +44,11 @@ internal sealed class FengLetter {
         parts[2].CopyTo(0,read,0,read.Length);
         foreach(char c in read)if(c=='1')Count++;
         page=stage;links=pairs;
+        // In the original three-field save, a completed ending already used
+        // the name. An unfinished letter must never reveal it on load.
+        Named=Delivered && !InEnding && (parts.Length==3 || parts[3]=="1");
     }
-    internal string Snapshot=>page+"|"+links+"|"+new string(read);
+    internal string Snapshot=>page+"|"+links+"|"+new string(read)+"|"+(Named?"1":"0");
     void Save(){
         if(!remember)return;
         PlayerPrefs.SetString(Key,Snapshot);
@@ -67,6 +73,10 @@ internal sealed class FengLetter {
     internal bool Answer(){
         if(!Waiting)return false;
         page++;Save();return true;
+    }
+    internal bool TakeName(){
+        if(!CanName)return false;
+        Named=true;Save();return true;
     }
     internal void Finish(string line){
         if(line==null)return;

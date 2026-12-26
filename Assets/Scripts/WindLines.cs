@@ -4,10 +4,25 @@
 [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 #endif
 internal static class WindLines {
+    // The player's words are silent. Only Feng speaks through the wind.
+    internal const string Waking="我记得雨落在手心的感觉。\n可我……叫什么来着？";
+    internal const string FirstCall="我想说「听得见」。\n怎么响起了一声铃？";
+    internal const string HeardYou="听见了！刚才那一声，是你呀。以后这样叫我就好。";
+    internal const string Back="又见面了。上回那段路，我还记得。";
+    internal const string Memory="好奇怪。明明是头一回听，我却知道下一句。";
+    internal const string Reflection="我歪了歪头。水里那张陌生的脸，也跟着歪了歪。";
+    internal const string GoBack="我想回雾杉岛。那扇门里面，是不是还有人在等？";
+    internal const string Reply="我在。";
+    internal const string Realization="原来，我就是她等了那么久的那声回答。";
+    internal const string MyName="铃兰。\n嗯，我叫铃兰。";
+    internal const string Named="铃兰。好，这次我记住了。接下来想去哪儿？我跟着你。";
+    internal static bool IsThought(string line)=>line==Waking || line==FirstCall || line==Memory ||
+        line==Reflection || line==GoBack || line==Reply || line==Realization || line==MyName;
+
     // In the same order as the seven shores, their seas, the four cloud
     // havens, the open sky and the crossings below the clouds.
     internal static readonly string[] Arrival={
-        "铃兰，醒啦？我是峰，住在雾杉岛门缝里的那阵风。",
+        "喂……听得见吗？我叫峰，是住在门缝里的风。你呢？",
         "白桦树认得我。小时候，我总把信藏在它的白衣裳里。",
         "榕树垂下这么多根，像有好多手，舍不得松开。",
         "那年送她走，樱花落得太急。我连她的背影都没看清。",
@@ -29,7 +44,7 @@ internal static class WindLines {
         "岛与岛之间的路看不见。你往前飞，我就在下面托着你。"
     };
     internal static readonly string[] Wander={
-        "你那对白翅膀一动，我就闻见了信纸的味道。",
+        "咦，你翅膀上沾着一点墨。别擦，我帮你吹吹。",
         "我记得她笑起来的样子。可她的声音，得靠树叶帮我想。",
         "我见过一根细细的气根，花了好几个雨季，才碰到泥土。",
         "她走的那天，偷偷往我手里塞了一把花瓣。",
@@ -78,7 +93,7 @@ internal static class WindLines {
         "这只老铃铛，没风也会响。你听，我可没碰它。",
         "别急着抬头。水里那棵樱树，还开着送别那天的花。",
         "灯下还有热气。看来，那个人刚刚才起身。",
-        "从前我一来，湖面就皱了。今天，我想让你好好看看自己。",
+        Reflection,
         "你靠近水的时候，柳条也凑了过来。它很好奇，又装作没在听。"
     };
     internal static readonly string[] Shelter={
@@ -117,24 +132,25 @@ internal static class WindLines {
     // connection. No named island is required before the final reply.
     internal static readonly (int stories,string line)[] Journey={
         (0,"有人没把话说完，潮水就把他手边的东西送来。慢慢地，堆成了空灵岛。"),
-        (1,"真奇怪。以前我只听得见故事的开头。你一靠近，后半句也有了。"),
+        (1,Memory),
         (2,"我也带着一封信。信封上没写地址，只画了一扇歪歪的小门。"),
         (3,"门里住过一个小姑娘。她说我从山顶来，就给我取名叫峰。"),
         (4,"她怕雷。敲两下，问我在吗。我就推一下门环，答她一声。"),
         (5,"搬家前那晚，雨下得很大。她敲了两下。我……我听成了雨。"),
         (6,"好多年后，我在别人的窗台上，认出了她画的门。还是歪的。"),
         (7,"她长大了。她把这封信交给我，说，请送给那晚等在门里的我。"),
-        (8,"过海时，雨洗掉了信末的两个字。天一亮，树根桥上就睡着了你。"),
-        (8,"铃兰，雾杉岛那扇门里，还留着那一晚。去听听吧。")
+        (8,"那晚雨水洇开了最后两个字。你翅膀上的墨，和这封信一个颜色。"),
+        (8,GoBack)
     };
-    internal const string AtDoor="我把信从门缝递进去了。铃兰，这一次，你愿意答她吗？";
+    internal const string AtDoor="信递进去了。听，她又敲了两下。有人在吗？";
     internal const string Reminder="信还在我这儿。想回去的时候，雾杉岛的旧门就在树根桥那头。";
     internal const string Home="早啊，铃兰。昨晚门里的孩子睡得很熟，一次也没被雷吵醒。";
+    internal const string UnnamedHome="早啊。昨晚门里的孩子睡得很熟，一次也没被雷吵醒。";
     internal const string QuietDoor="你听，里面那把椅子，终于挪回饭桌旁了。";
     internal static readonly string[] Ending={
-        "听清了。这一声铃，落在信的最后一行。两个字，我在。",
-        "我找了好久的那句回信，原来长着白翅膀，一路陪着我。",
-        "她从椅子上跳下来了。你听，光着脚，啪嗒啪嗒，跑去吃饭了。",
-        "铃兰，信送到了。接下来想去哪儿？这次，我跟着你。"
+        Reply,
+        "你一出声，信上的墨就慢慢聚回来了。最后一行写着，我在。",
+        Realization,
+        "门边开了一枝小白花。她说，花响起来，声音和你一样。那花叫铃兰。"
     };
 }

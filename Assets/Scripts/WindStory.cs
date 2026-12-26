@@ -52,18 +52,33 @@ internal sealed class WindStory {
     }
 
     internal readonly FengLetter Letter;
-    internal WindStory(bool remember=false){Letter=new FengLetter(remember);}
+    readonly bool firstMorning;
+    internal WindStory(bool remember=false,string snapshot=null){
+        Letter=new FengLetter(remember,snapshot);
+        firstMorning=Letter.Fresh;
+    }
     readonly HashSet<string> heard=new HashSet<string>();
     readonly float[] departed=new float[WindLines.Arrival.Length];
     int place=-1,seeds=-1;
     string detail,pickup;
     float here,near,walking,sitting,silence=10,pickupLife;
-    float time;
+    float time,callUntil;
+    string response;
     bool resurfaced,returning,homeAfterReply;
     internal bool ReadyToAnswer {get;private set;}
+    internal bool CanCall=>firstMorning && place==0 && time<callUntil && Letter.Count==0;
+    internal bool Call(){
+        if(!CanCall)return false;
+        callUntil=0;
+        return true;
+    }
     internal bool Portable(string line)=>line!=null && (line==Letter.Next || line==Letter.Echo);
     internal void Started(string line){heard.Add(line);silence=0;}
     internal void Finished(string line){
+        if(line==WindLines.Arrival[0] && firstMorning)callUntil=time+12;
+        if(line==WindLines.FirstCall)response=WindLines.HeardYou;
+        if(line==WindLines.MyName)response=WindLines.Named;
+        if(line==response)response=null;
         if(line==WindLines.AtDoor)ReadyToAnswer=true;
         Letter.Finish(line);
     }
@@ -92,10 +107,13 @@ internal sealed class WindStory {
             resurfaced=place==v.place+Sea && v.place<Sea;
             homeAfterReply=v.place==0 && Letter.Delivered && !Letter.InEnding;
             place=v.place;here=walking=near=sitting=0;detail=pickup=null;
+            callUntil=0;
+            if(response==WindLines.HeardYou)response=null;
         }
         here+=dt;
         bool door=v.detail==WindLines.Landmark[0];
         string local=door && Letter.Delivered?(homeAfterReply?WindLines.QuietDoor:null):v.detail;
+        if(local==WindLines.Reflection && Letter.Delivered)local=null;
         if(local!=detail){near=0;detail=local;}
         near+=dt;
         sitting=v.rest?sitting+dt:0;
@@ -111,6 +129,9 @@ internal sealed class WindStory {
         if(busy){silence=0;return null;}
         silence+=dt;
         if(Letter.InEnding)return silence>=2.1f?Letter.Next:null;
+        if(response!=null && silence>=1)return response;
+        if(place==0 && firstMorning && Letter.Fresh && New(WindLines.Waking) && here>=.55f)
+            return WindLines.Waking;
         if(here<1.35f || silence<1.4f)return null;
         if(door && Letter.Waiting){
             if(!ReadyToAnswer && near>1 && silence>2)return WindLines.AtDoor;
@@ -125,8 +146,13 @@ internal sealed class WindStory {
             if(New(ray))return ray;
         }
         if(place>=Sea && place<Haven && near>1.1f && New(detail))return detail;
-        string arrival=homeAfterReply?WindLines.Home:WindLines.Arrival[place];
+        string arrival=WindLines.Arrival[place];
+        if(place==0){
+            if(Letter.Delivered)arrival=homeAfterReply?(Letter.Named?WindLines.Home:WindLines.UnnamedHome):null;
+            else if(!firstMorning)arrival=WindLines.Back;
+        }
         if(New(arrival))return arrival;
+        if(CanCall)return null;
         if(silence<2.6f)return null;
         if(near>1.1f && New(detail))return detail;
         if(v.rest){

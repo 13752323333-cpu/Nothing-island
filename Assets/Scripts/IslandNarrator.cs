@@ -11,8 +11,24 @@ internal sealed class IslandNarrator : IDisposable {
     Mode mode=(Mode)Mathf.Clamp(PlayerPrefs.GetInt(Preference,0),0,2);
     readonly WindStory story;
     public bool ReadyToAnswer=>mode!=Mode.Off && story.ReadyToAnswer;
+    public bool CanCall=>mode!=Mode.Off && story.CanCall;
+    public bool CanName=>mode!=Mode.Off && story.Letter.CanName;
     public bool Delivered=>story.Letter.Delivered;
-    public bool Answer()=>ReadyToAnswer && story.Answer();
+    public bool Answer(){
+        if(!ReadyToAnswer || !story.Answer())return false;
+        Listen(WindLines.Reply);
+        return true;
+    }
+    public bool Call(){
+        if(!CanCall || !story.Call())return false;
+        Listen(WindLines.FirstCall);
+        return true;
+    }
+    public bool TakeName(){
+        if(!CanName || !story.Letter.TakeName())return false;
+        Listen(WindLines.MyName);
+        return true;
+    }
     readonly AudioSource voice;
     Task<float[]> synthesis;
     string rendering,requested,waiting;
@@ -77,7 +93,9 @@ internal sealed class IslandNarrator : IDisposable {
         }
         if(waiting==null || Caption!=null)return;
         wait+=dt;
-        if(mode!=Mode.Speech || muted || unavailable || wait>3){StartLine(null);return;}
+        if(WindLines.IsThought(waiting) || mode!=Mode.Speech || muted || unavailable || wait>3){
+            StartLine(null);return;
+        }
         if(synthesis!=null)return;
         string line=rendering=waiting;
         synthesis=Task.Run(()=>IslandVoice.Render(line.Replace('\n',' ')));
@@ -110,7 +128,7 @@ internal sealed class IslandNarrator : IDisposable {
                 if(fade==0)Stop();
             }else{
                 age+=dt;
-                if(age>=length && !voice.isPlaying){story.Finished(Caption);Stop();}
+                if(age>=length && (!voice.clip || !voice.isPlaying)){story.Finished(Caption);Stop();}
             }
         }
         string next=story.Step(visit,dt,crossing || Caption!=null || waiting!=null || requested!=null);
