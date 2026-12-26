@@ -113,25 +113,28 @@ public sealed partial class IslandGame {
         sound.BedAt(Bed.Abyss,under*.255f);
         bool still=page || transfer>=0 || ritual.Performing;
         if(!still){
-            if(sailing)RowBoat();
+            if(sailing){localNoise.Reset();RowBoat(skiff,true);}
             else localNoise.Move(sound,meadow,p,grounded&&!rest&&!ride.Active,swimming,under>.45f,false);
-            if(together)guestNoise.Move(sound,meadow,other,guestLow,false,deep.Active,true);
-            else guestNoise.Reset();
+            if(together && room.Friend.mode!=2)guestNoise.Move(sound,meadow,other,guestLow,false,deep.Active,true);
+            else{
+                guestNoise.Reset();
+                if(together)RowBoat(guestSkiff,false);
+            }
             if(wasUnder!=deep.Active)CloseSound(deep.Active?Fx.Bubbles:Fx.Splash,.38f);
             if(wasRiding!=ride.Seated)CloseSound(Fx.Wings,.24f,.68f);
             if(wasSailing!=sailing)CloseSound(Fx.Axle,.15f);
             if(wasResting!=rest)CloseSound(Fx.Cloth,.16f);
             if(heldRope!=ritual.Holding)CloseSound(Fx.Rigging,.095f,1.2f);
-            if(self.leafBrush>.11f)sound.Play(Fx.Leaves,p,.09f+.25f*self.leafBrush,15,.34f);
+            if(self.leafBrush>.11f)sound.Motion(false,Fx.Leaves,p,.09f+.25f*self.leafBrush,15,.34f);
             if(ride.Seated && (wingIn-=dt)<=0){
                 wingIn=2.16f;
                 CloseSound(Fx.Wings,.155f,.71f);
-            }else if(!ride.Active && self.WingPhase<lastWing && !swimming && !grounded){
+            }else if(!ride.Active && !rest && !sailing && self.WingPhase<lastWing && !swimming && !grounded){
                 CloseSound(Fx.Wings,motor.Wings || aloft?.105f:.048f,1.21f);
             }
             if(together && !guestLow && !deep.Active && !guestNoise.InWater &&
                 room.Friend.mode==1 && !room.Friend.hopping && friend.WingPhase<lastGuestWing)
-                sound.Play(Fx.Wings,other,.075f,16,.34f,1.14f);
+                sound.Motion(true,Fx.Wings,other,.075f,16,.34f,1.14f);
             if(forest && !swimming && (leafIn-=dt)<=0){
                 leafIn=sound.Range(4.6f,10.4f);
                 var gust=p+Quaternion.Euler(0,sound.Range(0,360),0)*new Vector3(0,4,6);
@@ -150,10 +153,10 @@ public sealed partial class IslandGame {
         sound.End(dt,theme,.39f*backing*musicVolume*mix,under);
     }
 
-    void RowBoat(){
-        localNoise.Reset();
-        if(skiff?.Splash is Vector3 blade)sound.Play(Fx.Oar,blade,.24f,18,.72f);
-        sound.Play(Fx.Ripple,p,.097f,14,3.27f,.79f);
+    void RowBoat(DewSkiff boat,bool local){
+        if(boat==null || !boat.hull || !boat.hull.gameObject.activeInHierarchy)return;
+        if(boat.Splash is Vector3 blade)sound.Motion(!local,Fx.Oar,blade,local?.24f:.178f,18,.36f);
+        sound.Play(Fx.Ripple,boat.hull.position,local?.097f:.07f,14,3.27f,.79f);
     }
     void ListenToSky(int cloud){
         skyIn=.22f;
@@ -235,7 +238,18 @@ public sealed partial class IslandGame {
         if(nearest<34)sound.BedAt(Bed.Cascade,.255f*above,lip,35,1.12f);
     }
 
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     sealed class TravelNoise {
+        // Only the surface underfoot determines the step. The flight motor's
+        // wider branch probe includes side contacts, even on nearby stones.
+        static readonly System.Collections.Generic.HashSet<string> Timber=
+            new System.Collections.Generic.HashSet<string>(WildPlaces.Refuges,System.StringComparer.Ordinal){
+                "RootSpan","Laurel","Maple","Cherry","Fir","Elder","Chimes","林间 · Deadwood","林间 · Sapling",
+                "The old banyan","The winter cherry","Aerial roots","Bare limbs over the steps",
+                "Door in the mist","A closing eye","Two cups beneath a redwood","Tea for two",
+                "雾杉 · 树冠小屋","金叶水车","水车轮缘","榕根灯廊","红杉守夜塔","月帆舟",
+                "垂柳与悬根","潭边 · 悬窗","煎茶篷","竹风琴","野蜜房","风巢","回风车","窗边的空椅"
+            };
         Vector3 previous;
         bool valid,foot,wet;
         public bool InWater=>valid && wet;
@@ -254,7 +268,7 @@ public sealed partial class IslandGame {
             }
             float gain=remote?.67f:1;
             if(water!=wet){
-                audio.Play(water?Fx.Splash:Fx.Ripple,at,.31f*gain,19,.24f);
+                audio.Motion(remote,water?Fx.Splash:Fx.Ripple,at,.31f*gain,19,.24f);
                 drips=water?0:3;
                 travelled=0;
             }
@@ -267,14 +281,14 @@ public sealed partial class IslandGame {
                 if(travelled<2.5f)return;
                 travelled=0;
                 if(lake!=null && at.y>=lake.level && at.y-lake.level<.95f){
-                    audio.Play(Fx.Ripple,at,.124f*gain,13,.36f,1.19f);
+                    audio.Motion(remote,Fx.Ripple,at,.124f*gain,13,.36f,1.19f);
                 }else if(Physics.Raycast(at+Vector3.up*.1f,Vector3.down,out var groundHit,1.16f,
                     1<<IslandContact.Layer,QueryTriggerInteraction.Ignore)){
                     string bed=groundHit.collider.name;
                     if(bed.StartsWith("Field",System.StringComparison.Ordinal) || bed==HiddenCove.Name ||
                         IslandGame.GardenAt(at)>=0 || CloudHavens.Nearby(at)>=0){
                         world.chart.Floor(at,out int index);
-                        audio.Play(index==1||index==3?Fx.Litter:Fx.Grass,groundHit.point,
+                        audio.Motion(remote,index==1||index==3?Fx.Litter:Fx.Grass,groundHit.point,
                             .102f*gain*InverseLerp(1.16f,.4f,groundHit.distance),13,.22f,1.13f);
                     }
                 }
@@ -285,8 +299,8 @@ public sealed partial class IslandGame {
             if(!land && travelled<stride)return;
             travelled%=stride;
             if(submerged || water){
-                audio.Play(submerged?Fx.Stroke:Fx.Ripple,at,.22f*gain,17,submerged?.49f:.22f,submerged?.91f:1.13f);
-                if(submerged)audio.Play(Fx.Bubbles,at,.15f*gain,12,2.74f);
+                audio.Motion(remote,submerged?Fx.Stroke:Fx.Ripple,at,.22f*gain,17,submerged?.49f:.22f,submerged?.91f:1.13f);
+                if(submerged)audio.Motion(remote,Fx.Bubbles,at,.15f*gain,12,2.74f);
                 return;
             }
             if(!Physics.Raycast(at+Vector3.up*.3f,Vector3.down,out var hit,.64f,1<<IslandContact.Layer,
@@ -294,7 +308,7 @@ public sealed partial class IslandGame {
             string name=hit.collider.name;
             bool soft=name.StartsWith("Field",System.StringComparison.Ordinal) || name==HiddenCove.Name ||
                 name=="The sky gate and hanging gardens" || IslandGame.GardenAt(at)>=0 || CloudHavens.Nearby(at)>=0;
-            bool wood=world.canopy.OnLimb(at) || name=="RootSpan" || name=="Laurel" || name=="Maple" || name=="Cherry" ||
+            bool wood=Timber.Contains(name) || TrailShelters.IsDeck(name) ||
                 name.Contains("栈桥") || name.Contains("木") ||
                 name.Contains("Tree") || name.Contains("Elder") || name.Contains("Deck") || name.Contains("Porch");
             var kind=wood?Fx.Bark:soft?Fx.Grass:Fx.Rock;
@@ -304,8 +318,12 @@ public sealed partial class IslandGame {
                 if(world.trees.paths.Route(i).Wear(hit.point)>.56f)kind=Fx.Soil;
                 else if(i==1||i==3)kind=Fx.Litter;
             }
-            if(drips>0)audio.Play(Fx.Drops,hit.point,.039f*gain*drips--,11,.2f);
-            audio.Play(kind,hit.point,(land?.24f:.138f)*gain,14,.105f,land?.84f:1);
+            if(drips>0)audio.Motion(remote,Fx.Drops,hit.point,.039f*gain*drips--,11,.2f);
+            audio.Motion(remote,kind,hit.point,(land?.24f:.138f)*gain,14,.105f,land?.84f:1);
         }
     }
+}
+
+internal sealed partial class TrailShelters {
+    internal static bool IsDeck(string name)=>System.Array.IndexOf(Titles,name)>=0;
 }

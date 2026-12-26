@@ -222,7 +222,7 @@ internal sealed partial class WildPlaces {
                 material=k==Cover.Deadwood?Fx.Twig:k==Cover.Grass?Fx.Grass:Fx.Leaves;
             }
         }
-        if(best<1)audio.Play(material,source,(1-.56f*best)*Lerp(.064f,.174f,speed/9),13,.33f);
+        if(best<1)audio.Motion(false,material,source,(1-.56f*best)*Lerp(.064f,.174f,speed/9),13,.33f);
     }
 }
 

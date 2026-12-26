@@ -29,9 +29,12 @@ internal sealed class IslandSound : System.IDisposable {
         internal Vector3 at;
         internal int track=-1;
     }
+    // An animal rustling in the grass must not silence either traveller's
+    // next step. Keep the repetition limit per cause, but vary takes together.
+    enum Cause { World,Player,Guest,Action }
     sealed class SoundSet {
         internal readonly List<AudioClip> clips=new List<AudioClip>();
-        internal float next,nextDirect;
+        internal readonly double[] next=new double[(int)Cause.Action+1];
         internal int last=-1;
     }
     readonly Transform root;
@@ -39,7 +42,9 @@ internal sealed class IslandSound : System.IDisposable {
     readonly SoundSet[] sounds=new SoundSet[System.Enum.GetValues(typeof(Fx)).Length];
     readonly System.Random random=new System.Random(152857);
     int requested=-1,playing=-1;
-    float dwell,elapsed,mix,submerged;
+    // Small frame deltas must still advance cooldowns after a long journey.
+    double elapsed;
+    float dwell,mix,submerged;
     Vector3 ear;
     float environment=1;
     bool paused;
@@ -84,15 +89,19 @@ internal sealed class IslandSound : System.IDisposable {
     // A reply to a button press has its own cooldown. A chime swaying in
     // the wind must never swallow the player's answer to that same bell.
     public void Reply(Fx kind,Vector3 point,float gain,float distance=16,float interval=.12f,float pitch=1){
-        Emit(kind,point,gain,distance,interval,pitch,false,true);
+        Emit(kind,point,gain,distance,interval,pitch,false,Cause.Action);
+    }
+    public void Motion(bool remote,Fx kind,Vector3 point,float gain,float distance,float interval,float pitch=1){
+        Emit(kind,point,gain,distance,interval,pitch,false,remote?Cause.Guest:Cause.Player);
     }
     public void Play(Fx kind,Vector3 point,float gain,float distance=16,float interval=.12f,float pitch=1,bool direct=false){
-        Emit(kind,point,gain,distance,interval,pitch,direct,direct);
+        Emit(kind,point,gain,distance,interval,pitch,direct,direct?Cause.Action:Cause.World);
     }
-    void Emit(Fx kind,Vector3 point,float gain,float distance,float interval,float pitch,bool direct,bool reply){
+    void Emit(Fx kind,Vector3 point,float gain,float distance,float interval,float pitch,bool direct,Cause cause){
         if(environment<.001f || gain<=0 || (!direct && (paused || (point-ear).sqrMagnitude>=distance*distance)))return;
         var set=sounds[(int)kind];
-        if((reply?set.nextDirect:set.next)>elapsed || set.clips.Count==0)return;
+        if(set.next[(int)cause]>elapsed || set.clips.Count==0)return;
+        bool reply=cause==Cause.Action;
         Channel c=null;
         // Reserve two voices for interaction even during a flock fly-by.
         for(int j=reply?0:2;j<effects.Length;j++){
@@ -102,10 +111,9 @@ internal sealed class IslandSound : System.IDisposable {
         int pick=random.Next(set.clips.Count);
         if(pick==set.last && set.clips.Count>1)pick=(pick+1)%set.clips.Count;
         set.last=pick;
-        if(reply)set.nextDirect=elapsed+interval;
-        else set.next=elapsed+interval;
+        set.next[(int)cause]=elapsed+interval;
         var s=c.player;
-        s.priority=reply?64:112;
+        s.priority=reply?64:cause==Cause.World?112:88;
         s.transform.position=point;s.spatialBlend=direct?0:1;
         s.maxDistance=distance;
         s.clip=set.clips[pick];
