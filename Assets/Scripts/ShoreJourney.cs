@@ -14,7 +14,7 @@ public sealed partial class IslandGame {
 
     void StartShores(){
         kin=new ShoreKin();motes=new WindMotes();
-        compass=!rain.Healed;
+        compass=!rain.HomeAnswered;
     }
     void ShellOfMist(){
         if(borderDelay>0)return;
@@ -85,38 +85,57 @@ public sealed partial class IslandGame {
     bool ShoreInput(float dt,bool pressed){
         if(kin.Island<0 || kin.Island!=current || deep.Active || aloft || ride.Active ||
             hidden || passage.Cover>.01f || ritual.Talking){visitShore.Reset();return false;}
+        var v=visitShore;
         int id=kin.Nearest(rain,p,4.25f);
-        bool replying=visitShore.Reply;
+        if(v.Active && v.Site>=0){
+            // The player has to leave the normal pickup radius to light the
+            // way home or make good on a promise. Keep the same witness.
+            float leash=v.SteppingOut?19:v.Chapter==3?7:4.6f;
+            if((p-kin.Sites[v.Site]).sqrMagnitude<=leash*leash)id=v.Site;
+        }
+        if(id<0){v.Reset();return false;}
+        var offset=p-kin.Sites[id];
+        bool wasReply=v.Site==id && v.Reply;
+        bool choosing=v.Choosing;
         bool still=travelSpeed<.51f && Abs(up)<2;
-        bool done=visitShore.Step(id,pressed,Input.GetKey(KeyCode.E),still,dt);
-        if(id<0)return false;
-        if(!replying && visitShore.Reply){
+        var look=Quaternion.Euler(0,yaw,0)*Vector3.forward;
+        bool turned=Vector3.Dot(look,offset)>.02f;
+        bool other=choosing?Input.GetKeyDown(KeyCode.F):Input.GetKey(KeyCode.F);
+        bool done=v.Step(id,pressed,Input.GetKey(KeyCode.E),still,dt,current,other,offset,turned);
+        if(v.Active)landTarget=id;
+        if(v.Pulse || (!wasReply && v.Reply && v.Chapter<0)){
             bell.PlayOneShot(meadow.stories.DoorKnock,.64f);pulseTime=Time.time;
         }
-        if(pressed && !done && visitShore.Active){
+        if(pressed && !done && v.Active){
             self.Cue(id%3==0?SpiritGestures.Gesture.Listen:id%3==1?SpiritGestures.Gesture.CatchLight:SpiritGestures.Gesture.Bow);
-            if(id%3==2 && !replying)Ring();
+            if(id%3==2 && v.Chapter<0 && !wasReply)Ring();
         }
-        if(done && rain.Help(current,id)){
-            flareAt=kin.Sites[id];flareAge=0;flareIsle=current;sunrise=false;
-            Ring();unchecked{calls++;}
-            self.Cue(SpiritGestures.Gesture.Wonder);
-            int count=rain.Helped(current);
-            Say(ShoreVoice.Name(id)+"    ·    "+count+" / 9");
-            string line=ShoreVoice.Heard(current,id);
-            narrator.Listen(line);
-            firstWords=-1;reminder=rain.CanDive(current)?6.7f:24;
-            visitShore.Reset();landTarget=-1;
+        if(done){
+            if(v.Chapter==TideMoment.Ship || v.Chapter==TideMoment.Whale){
+                BeginClash(current,kin.Sites[id]);
+                return true;
+            }
+            GrantShore(current,id,v.Light,false);
+            return true;
         }
-        // Only consume a deliberate contact. The player can walk away at any time.
-        return pressed;
+        return pressed || (v.Active && v.Chapter==6 && Input.GetKeyDown(KeyCode.F));
+    }
+    void GrantShore(int island,int id,int light,bool quietVictory){
+        if(!rain.Help(island,id,light))return;
+        flareAt=kin.Sites[id];flareAge=0;flareIsle=island;sunrise=false;
+        Ring();unchecked{calls++;}
+        self.Cue(SpiritGestures.Gesture.Wonder);
+        Say(ShoreVoice.Name(id)+"    ·    "+rain.Helped(island)+" / 9");
+        string line=quietVictory?(island==2?"你听，墨影里有脚步声。它不过也想借一点灯光回家。":
+            "它一直在学小雀唱歌。你听完了，它就肯把声音还回来。"):ShoreVoice.Heard(island,id,light);
+        narrator.Listen(line);
+        firstWords=-1;reminder=rain.CanDive(island)?6.7f:24;
+        visitShore.Reset();landTarget=-1;
     }
     void PickLight(int i){
         landTarget=-1;
         if(i!=rain.Frontier || i<0)return;
-        // The first witness is near the arrival. Afterwards keep a stable
-        // destination until it is helped, even around a distance tie.
-        landTarget=!rain.Restored(i,0)?0:kin.Nearest(rain,p,500);
+        landTarget=rain.Helped(i)==0?0:kin.Nearest(rain,p,500);
     }
     bool LandAim(out Vector3 point,out string name){
         point=default;name=null;
@@ -130,6 +149,7 @@ public sealed partial class IslandGame {
         if(i<0)return null;
         if(current!=i)return rain.Count>0?"按 C 随峰去"+NameOf(i):"沿着金光，回到雾杉岛";
         if(rain.CanDive(i))return NameOf(i)+"  ·  到潭心长按 Shift 下潜";
+        if(visitShore.Chapter>=0)return "峰   ·   "+visitShore.Title;
         return "岸上  "+rain.Helped(i)+" / 9    ·    寻找"+(landTarget>=0?ShoreVoice.Name(landTarget):"墨雾里的微光");
     }
     void LiftWeather(float fog){
@@ -150,8 +170,10 @@ public sealed partial class IslandGame {
     }
     void Dawn(int island){
         returningLight=-1;flareAge=0;sunrise=true;flareIsle=island;
-        flareAt=p;foundTime=0;traceTime=0;
-        narrator.Listen(ShoreVoice.Rise[island]);
+        // A fast ascent can cut off Feng's line. Carry the disclosure across
+        // the dissolve in print, independently of speech availability.
+        flareAt=p;foundTime=Max(foundTime,6.2f);traceTime=0;
+        narrator.Listen(ShoreVoice.Wake(island,rain.FirstLight));
         self.Cue(SpiritGestures.Gesture.Stretch);
         bell.PlayOneShot(meadow.stories.BronzeVoice,.63f);
         Say(NameOf(island)+"    ·    雨停了");
@@ -171,16 +193,16 @@ public sealed partial class IslandGame {
             kin.Bind(meadow,island,rain);visitShore.Reset();PickLight(island);
         }
         if(island>=0 && returningLight==island && passage.Cover<.17f && dt>0)Dawn(island);
-        if(island>=0 && !rain.Free(island)){
+        if(island>=0 && !rain.Free(island) && !duel.Active){
             if(landTarget<0 && !rain.CanDive(island))PickLight(island);
             if(island!=arrival){
                 arrival=island;firstWords=island==0?6.3f:2.3f;
                 reminder=26;
             }
-            if(dt>0 && transfer<0 && shore==island && !ritual.Talking){
+            if(dt>0 && transfer<0 && shore==island && !ritual.Talking && !visitShore.Active){
                 reminder-=dt;
                 if(firstWords>0 && (firstWords-=dt)<=0)
-                    narrator.Listen(rain.CanDive(island)?ShoreVoice.Below[island]:ShoreVoice.Arrival[island]);
+                    narrator.Listen(rain.CanDive(island)?ShoreVoice.Below[island]:ShoreVoice.Welcome(island,rain.FirstLight));
                 if(reminder<=0 && narrator.Caption==null && !visitShore.Active){
                     reminder=48;
                     if(rain.CanDive(island))narrator.Listen(ShoreVoice.Below[island]);
@@ -198,20 +220,24 @@ public sealed partial class IslandGame {
         }
         Vector3 dest=default;
         bool path=compass && !ritual.Talking && !ride.Active && !Surfacing && !hidden &&
-            !PauseWay && Destination(out dest,out _);
+            !PauseWay && !duel.Active && !visitShore.Active && Destination(out dest,out _);
         if(deep.Active && path && !deep.Story.InReach &&
             (p-deep.Encounter).sqrMagnitude>11*11)dest+=Vector3.back*7+Vector3.up*4;
         if(ritual.GivingVoice && ritual.Stage==RainRitual.Act.Rain && dt>0){
             flareAge=0;flareAt=RainRitual.Bell(p);flareIsle=6;sunrise=true;
         }
+        shadows?.Show(duel,p);
         motes.Draw(meadow,kin,rain,p,view.transform,windClock,dt,fog,path,dest,
-            !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise);
+            !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise,visitShore,duel);
     }
     bool PauseWay=>deep.Active && !rain.Free(deep.Isle) &&
         ((deep.Isle==TideMoment.Pearl && rain.Promise && !rain.Away) ||
         deep.Isle==TideMoment.Ship && rain.Lit || deep.Story.Released);
     void DrawShore(){
         if(deep.Active || aloft || ritual.Talking)return;
+        if(visitShore.ClosingEyes && Input.GetKey(KeyCode.F))
+            GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
+                new Color(.028f,.061f,.105f,visitShore.Progress*.78f),0,0);
         if(visitShore.Site>=0 && visitShore.Active){
             float x=Screen.width/Min(Screen.width/1280f,Screen.height/720f)*.5f-100;
             float y=Screen.height/Min(Screen.width/1280f,Screen.height/720f)-83;

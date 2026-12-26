@@ -1,0 +1,187 @@
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+// All positions and clocks are local to the encounter. Calls from another
+// player, a changed cloud clock or elapsed time in a menu cannot hit anything.
+internal sealed class InkDuel {
+    public const int Bell=7;
+    public enum End { Playing, Cleared, Soothed, Retreat }
+    public sealed class Shade {
+        public Vector3 Position,Lock;
+        public float Next,Flash;
+        public int Hearts,MaxHearts;
+        public bool Charging;
+        public float Warning=>Charging?Clamp01(1-Next/1.12f):0;
+    }
+    public struct Spark {
+        public Vector3 At,Velocity;
+        public float Life;
+        public int Owner;
+        public bool Friendly;
+        public int Power;
+    }
+    public readonly Shade[] Foes={new Shade(),new Shade(),new Shade()};
+    public readonly Spark[] Sparks=new Spark[25];
+    public int Chapter {get;private set;}=-1;
+    public int Count {get;private set;}
+    public int Hearts {get;private set;}
+    public int Target {get;private set;}=-1;
+    public Vector3 Origin {get;private set;}
+    public float Age {get;private set;}
+    public float Guard {get;private set;}
+    public float Rest {get;private set;}
+    public float Grace {get;private set;}
+    public float Peace {get;private set;}
+    public float Fired {get;private set;}
+    public float Hurt {get;private set;}
+    public float Retry {get;private set;}
+    public bool Parried {get;private set;}
+    public bool Shot {get;private set;}
+    public bool Hit {get;private set;}
+    public bool Active=>Chapter>=0;
+    public bool Sky=>Chapter==Bell;
+    public bool Protected=>Sky && (Foes[1].Hearts>0 || Foes[2].Hearts>0);
+    public string Title=>Sky?"缚钟者":Chapter==2?"灯下的影子":"吞歌的鸦群";
+    public string Warning=>Sky?"那是我系的结。先让两侧的墨翼松开，我会和你一起。":
+        Chapter==2?"灯一亮，影子就从灯罩里钻出来了。看它眼里的红光，亮起来就躲开。":
+        "小雀的声音被它们吞下去了。红光快碰到你时，按 F 把声音送回去。";
+    Vector3 right,forward,previous;
+    const float GuardTime=.68f;
+    public void Stop(){
+        Chapter=-1;Target=-1;
+        System.Array.Clear(Sparks,0,Sparks.Length);
+    }
+    public void Begin(int chapter,Vector3 origin,Vector3 player,Vector3 look){
+        Stop();Chapter=chapter;Origin=origin;
+        Age=Guard=Rest=Grace=Peace=Fired=Hurt=Retry=0;
+        Shot=Hit=Parried=false;
+        Hearts=3;Count=chapter==2?2:3;
+        look.y=0;
+        forward=look.sqrMagnitude>.01f?look.normalized:Vector3.forward;
+        right=Vector3.Cross(Vector3.up,forward);
+        previous=player+Vector3.up;
+        for(int i=0;i<Count;i++){
+            var foe=Foes[i];
+            foe.MaxHearts=foe.Hearts=Sky?(i==0?6:2):chapter==2?2:3;
+            foe.Flash=0;foe.Next=2.8f+i*.94f;foe.Charging=false;
+            foe.Position=Perch(i);foe.Lock=previous;
+        }
+    }
+    Vector3 Perch(int i){
+        float t=Age;
+        float x=Count==2?i*2-1:i==0?0:i==1?-1:1;
+        float y=2.15f+.48f*Sin(2*t+2*i);
+        if(Sky){
+            if(i==0)return Origin+forward*3+Vector3.up*(y+1.4f);
+            return Origin+right*(x*(5+Sin(t)))+forward*(1+Cos(t))+Vector3.up*(y+.85f*Cos(t+i));
+        }
+        float span=Chapter==2?3.8f:4.75f;
+        float z=4.2f+1.4f*Cos(.78f*t+2*i);
+        if(Chapter==5){x+=.49f*Sin(t*1.2f+i);y+=1.2f*(1+Sin(t*1.74f+i));}
+        var q=Origin+right*(span*x)+forward*z+Vector3.up*y;
+        float floor=IslandContact.Surface(q,1.35f);
+        q.y=Max(q.y,floor+1.56f);
+        return q;
+    }
+    int Pick(Vector3 chest,Vector3 aim){
+        int result=-1;float rank=-999;
+        for(int j=0;j<Count;j++){
+            if((j==0 && Protected) || Foes[j].Hearts<=0)continue;
+            Vector3 d=Foes[j].Position-chest;
+            float score=Vector3.Dot(aim,d.normalized)-d.magnitude*.019f;
+            if(score>rank){rank=score;result=j;}
+        }
+        return result;
+    }
+    void Emit(Vector3 start,Vector3 v,int owner,bool friendly,int power=1){
+        for(int k=0;k<Sparks.Length;k++){
+            if(Sparks[k].Life>0)continue;
+            Sparks[k]=new Spark{At=start,Velocity=v,Owner=owner,Friendly=friendly,Power=power,Life=4.5f};
+            return;
+        }
+    }
+    void Cast(int i){
+        var foe=Foes[i];
+        Vector3 d=(foe.Lock-foe.Position).normalized;
+        var speed=Sky?8.3f:Chapter==2?5.3f:6.7f;
+        Emit(foe.Position,d*speed,i,false);
+        if(Sky && i==0){
+            Emit(foe.Position,Quaternion.Euler(0,-22,0)*d*speed,i,false);
+            Emit(foe.Position,Quaternion.Euler(0,22,0)*d*speed,i,false);
+        }
+        foe.Next=Sky && !Protected?2.05f:Chapter==2?3.78f:3.37f;
+        foe.Charging=false;
+    }
+    static bool Swept(Vector3 a,Vector3 b){
+        Vector3 d=b-a;
+        float u=Clamp01(-Vector3.Dot(a,d)/Max(.00001f,d.sqrMagnitude));
+        return (a+u*d).sqrMagnitude<.89f*.89f;
+    }
+    void Advance(ref Spark shot,float dt,Vector3 chest,Vector3 aim){
+        if(shot.Life<=0)return;
+        shot.Life-=dt;
+        if(shot.Friendly){
+            if(Foes[shot.Owner].Hearts<=0)shot.Owner=Pick(chest,aim);
+            if(shot.Owner<0){shot.Life=0;return;}
+            var foe=Foes[shot.Owner];
+            shot.Velocity=(foe.Position-shot.At).normalized*29;
+            shot.At=Vector3.MoveTowards(shot.At,foe.Position,dt*29);
+            if((shot.At-foe.Position).sqrMagnitude>.6f)return;
+            shot.Life=0;foe.Hearts=Max(0,foe.Hearts-shot.Power);
+            foe.Flash=.28f;Hit=true;
+            return;
+        }
+        var prior=shot.At;shot.At+=shot.Velocity*dt;
+        if(!Swept(prior-previous,shot.At-chest))return;
+        shot.Life=0;
+        if(Guard>0){
+            int sender=shot.Owner;
+            if((Protected && sender==0) || Foes[sender].Hearts<=0)sender=Pick(chest,aim);
+            if(sender>=0){
+                Parried=true;shot.Friendly=true;shot.Owner=sender;shot.Life=3;
+                shot.Power=Guard>GuardTime-.33f?3:2;
+            }
+        }else if(Grace<=0 && Hearts>0){
+            Hearts--;Grace=1.08f;Hurt=.4f;
+        }
+    }
+    public End Step(float dt,Vector3 p,Vector3 aim,bool ring,bool guard,bool soothe){
+        Shot=Parried=Hit=false;
+        if(!Active || (p-Origin).sqrMagnitude>32*32)return End.Retreat;
+        var chest=p+Vector3.up;
+        // Let a player keep choosing non-violence through a hit or recovery.
+        Peace=MoveTowards(Peace,soothe?1:0,dt*(soothe?.25f:.8f));
+        if(Peace>=1)return End.Soothed;
+        Grace=Max(0,Grace-dt);Hurt=Max(0,Hurt-dt);
+        if(Retry>0){
+            Retry=Max(0,Retry-dt);previous=chest;
+            if(Retry==0){Hearts=3;Grace=2.2f;}
+            return End.Playing;
+        }
+        Age+=dt;Guard=Max(0,Guard-dt);Rest=Max(0,Rest-dt);Fired=Max(0,Fired-dt);
+        if(guard && Rest<=0){Guard=GuardTime;Rest=1.27f;}
+        for(int i=0;i<Count;i++){
+            var foe=Foes[i];
+            if(foe.Hearts<=0)continue;
+            foe.Flash=Max(0,foe.Flash-dt);
+            if(!foe.Charging)foe.Position=Perch(i);
+            if(i==0 && Protected)continue;
+            foe.Next-=dt;
+            if(!foe.Charging && foe.Next<=1.12f){foe.Lock=chest;foe.Charging=true;}
+            if(foe.Next<=0)Cast(i);
+        }
+        Target=Pick(chest,aim);
+        if(ring && Fired<=0 && Target>=0 && !soothe){
+            Emit(chest,aim*29,Target,true);
+            Shot=true;Fired=.77f;
+        }
+        for(int k=0;k<Sparks.Length;k++)Advance(ref Sparks[k],dt,chest,aim);
+        previous=chest;
+        if(Pick(chest,aim)<0)return End.Cleared;
+        if(Hearts==0){
+            Retry=1.6f;Guard=Rest=Fired=0;
+            System.Array.Clear(Sparks,0,Sparks.Length);
+        }
+        return End.Playing;
+    }
+}

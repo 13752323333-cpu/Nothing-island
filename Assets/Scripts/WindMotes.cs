@@ -184,9 +184,76 @@ internal sealed class WindMotes : System.IDisposable {
             Dot(at+q,size,hue,Sin(PI*s));
         }
     }
+    void Clash(InkDuel fight,Vector3 chest){
+        var rose=C(0xff4258);
+        for(int j=0;j<fight.Count;j++){
+            var foe=fight.Foes[j];
+            if(foe.Hearts<=0)continue;
+            var q=foe.Position;
+            if(foe.Flash>0)Dot(q,2.2f,light,foe.Flash*3);
+            if(j==0 && fight.Protected){
+                for(int k=0;k<48;k++){
+                    float a=k*Tau/48+fight.Age;
+                    Dot(q+Rad(a)*2.16f+Y*Sin(3*a+fight.Age),.31f,rose,.92f);
+                }
+            }
+            if(!foe.Charging)continue;
+            for(int k=0;k<20;k++){
+                float a=k*Tau/20;
+                Dot(foe.Lock+Rad(a)*(1.75f-.75f*foe.Warning),.162f,rose,.96f);
+                Dot(Vector3.Lerp(q,foe.Lock,k/20f),.102f,rose,.69f);
+            }
+        }
+        foreach(var bolt in fight.Sparks){
+            if(bolt.Life<=0)continue;
+            var c=bolt.Friendly?pale:rose;
+            Dot(bolt.At,1.12f,c);
+            for(int k=0;k<9;k++)
+                Dot(bolt.At-bolt.Velocity.normalized*(k*.18f),.44f-k*.036f,c,1-k*.09f);
+        }
+        if(fight.Guard>0 || fight.Peace>0 || fight.Hurt>0){
+            for(int j=0;j<87;j++){
+                float y=j/43f-1;
+                var n=Rad(2.4f*j+fight.Age*2.6f)*Sqrt(1-y*y)+Y*y;
+                Dot(chest+n*(1.32f+fight.Peace*3),.185f,fight.Hurt>0?rose:fight.Guard>0?pale:light,.94f);
+            }
+        }
+    }
+    void TraceScene(ShoreKin kin,ShoreVisit scene,Vector3 player,float t){
+        Vector3 p=kin.Sites[scene.Site];
+        if(scene.Chapter==3){
+            var flower=p+Y*(3.86f-scene.Progress*2.65f);
+            for(int i=0;i<21;i++){
+                var v=Rad(i*2.4f+t)*(.22f+.13f*Sin(i*1.6f));
+                Dot(flower+v+Y*v.sqrMagnitude,.168f,C(0xff9aa7));
+            }
+            return;
+        }
+        for(int i=0;i<29;i++){
+            float s=i/29f;
+            float a=Tau*s;
+            if(scene.Chapter==1){
+                Dot(p+Y*(1.68f+.31f*Sin(6*a))+(s-.5f)*Vector3.right*2.17f,.135f,light,scene.Progress);
+            }else if(scene.Chapter==5){
+                float u=Repeat(t*1.04f,1);
+                Dot(p+Rad(a)*(u*1.31f+.46f)+Y*(1.28f+.35f*scene.Beat),.132f,pale,1-u);
+            }else if(scene.Choosing){
+                Dot(p+Rad(a)*.94f+Y*.21f,.093f,light);
+                Dot(p+Rad(.76f)*(.9f+s*2.8f)+Y*(.28f+.11f*Sin(a+t)),.105f,pale);
+            }else if(scene.SteppingOut){
+                float radius=scene.Reply?2.9f:scene.Chapter==2?8:6;
+                Dot(p+Rad(a+t*.46f)*radius+Y*(.96f+.29f*Sin(a*3+t)),.21f,light);
+            }else if(scene.ClosingEyes){
+                Dot(Vector3.Lerp(p+Y,player+Y,s)+Y*Sin(a*.5f),.145f,pale,1-scene.Progress);
+            }
+        }
+    }
     public void Draw(Meadow world,ShoreKin kin,RainStory story,Vector3 p,Transform camera,float t,float dt,
-        float fog,bool guide,Vector3 destination,bool surface,bool speaking,Vector3 flare,int isle,float age,bool wide){
+        float fog,bool guide,Vector3 destination,bool surface,bool speaking,Vector3 flare,int isle,float age,bool wide,
+        ShoreVisit scene=null,InkDuel fight=null){
         count=0;
+        if(fight!=null && fight.Active)Clash(fight,p+Y);
+        else if(scene!=null && scene.Active && scene.Chapter>=0 && kin.Island>=0)TraceScene(kin,scene,p,t);
         if(kin.Island>=0 && fog>.001f)Smoke(kin,story,p,t,fog);
         if(age>=0 && isle>=0)Burst(flare,isle,age,wide);
         if(guide)Thread(p+Y*1.08f,destination,t,world,surface);

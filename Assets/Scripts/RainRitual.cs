@@ -3,7 +3,7 @@ using UnityEngine;
 // Two knocks and an unhurried third beat. The red loop is at the side
 // of the bell so the player can actually fly up through the knot.
 internal sealed class RainRitual {
-    internal enum Act { Wander, Letter, Confess, Lift, Listen, Choice, Rain }
+    internal enum Act { Wander, Letter, Confess, Lift, Listen, Choice, Rain, Home, Wait, Reply }
     public Act Stage {get;private set;}
     readonly RainStory story;
     int line;
@@ -12,6 +12,7 @@ internal sealed class RainRitual {
     public bool Raising=>Stage==Act.Lift;
     public bool Holding {get;private set;}
     public Vector3 GripOffset {get;private set;}
+    public bool Homecoming=>Stage==Act.Home || Stage==Act.Wait || Stage==Act.Reply;
     public bool Open=>Stage==Act.Listen || Stage==Act.Choice || story.Healed;
     public bool GivingVoice {get;private set;}
     public bool Delivered {get;private set;}
@@ -30,6 +31,9 @@ internal sealed class RainRitual {
     public string Speaker{
         get{
             switch(Stage){
+                case Act.Home:return "我";
+                case Act.Wait:return "门的那一边";
+                case Act.Reply:return line==0?"屋里的人":line==1?"我":line==2?"峰":"雨后";
                 case Act.Letter:return line==3?"信纸":line>=4&&line<=6?"我":"峰";
                 case Act.Confess:return "峰";
                 case Act.Rain:return line==0?"我":line==1?"峰":"雨后";
@@ -42,15 +46,25 @@ internal sealed class RainRitual {
         get{
             switch(Stage){
                 case Act.Letter:return RainLines.Letter[line];
-                case Act.Confess:return RainLines.Confession[line];
+                case Act.Confess:return line==0?RainLines.AtBell(story.FirstLight):RainLines.Confession[line];
+                case Act.Home:return line==0?"门环还在。这一次，换我敲门。":"咚。";
+                case Act.Wait:return "咚。　　　咚。";
+                case Act.Reply:
+                    if(line==0)return "咚。　　我在。";
+                    if(line==1)return RainLines.OnTheMat(story.FirstLight);
+                    if(line==2)return story.Ending==1?
+                        "原来有一天，我也可以站在外面，安心等她来开门。":
+                        "上一次，是我们两个人回答她。这一次，她一个人，就把我们两个都接住了。";
+                    return RainLines.After;
                 case Act.Listen:return elapsed<.97f?"咚。":"咚。　　　咚。";
                 case Act.Choice:return "她敲了两下。这次，我听见了。你愿意把铃借给我吗？";
-                case Act.Rain:return line==3?RainLines.After:(story.Ending==1?RainLines.Alone:RainLines.Together)[line];
+                case Act.Rain:return line==3?"风落在门环上。雾杉岛那把椅子，现在还在门边吗？":(story.Ending==1?RainLines.Alone:RainLines.Together)[line];
                 default:return null;
             }
         }
     }
-    public string Prompt=>Stage==Act.Choice?"E   把铃交给峰         F   陪他一起回答":
+    public string Prompt=>Stage==Act.Home?(line==0?"E   敲一下门":"E   再敲一下"):
+        Stage==Act.Wait?"听一听":Stage==Act.Reply && line==3?"E   回到风里":Stage==Act.Choice?"E   把铃交给峰         F   陪他一起回答":
         Stage==Act.Listen?"听一听":Stage==Act.Letter && line==4?"E   回答门里的孩子":
         Stage==Act.Confess && line==2?"E   握住红绳":Stage==Act.Rain && line==3?"E   回到风里":"E   继续";
 
@@ -58,7 +72,11 @@ internal sealed class RainRitual {
         Stage=stage;line=0;elapsed=0;
     }
     public bool Enter(bool delivered,bool atDoor,bool atBell){
-        if(!story.Clear || story.Healed || Stage!=Act.Wander)return false;
+        if(!story.Clear || Stage!=Act.Wander)return false;
+        if(story.Healed){
+            if(!atDoor || story.HomeAnswered)return false;
+            Begin(Act.Home);return true;
+        }
         if(!delivered && atDoor)Begin(Act.Letter);
         else if(delivered && atBell)Begin(Act.Confess);
         else return false;
@@ -90,6 +108,10 @@ internal sealed class RainRitual {
             }
             return;
         }
+        if(Stage==Act.Wait){
+            if(elapsed>=1.35f){Begin(Act.Reply);Toll=true;}
+            return;
+        }
         if(Stage==Act.Listen){
             Toll=elapsed>=.97f && elapsed-dt<.97f;
             if(elapsed>=2.21f)Begin(Act.Choice);
@@ -104,7 +126,12 @@ internal sealed class RainRitual {
         }
         if(!e)return;
         elapsed=0;
-        if(Stage==Act.Letter){
+        if(Stage==Act.Home){
+            Toll=true;
+            if(++line==2)Begin(Act.Wait);
+        }else if(Stage==Act.Reply){
+            if(++line==4){story.FinishHome();Begin(Act.Wander);}
+        }else if(Stage==Act.Letter){
             if(++line==5)Toll=true;
             if(line==RainLines.Letter.Length){Delivered=true;Begin(Act.Wander);}
         }else if(Stage==Act.Confess){

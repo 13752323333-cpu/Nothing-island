@@ -113,7 +113,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     void Say(string s){toast=s;toastEnd=Time.time+3;}
     void Return(int i){
         if(!rain.Open(i))i=rain.Frontier;
-        transfer=-1;visitShore.Reset();pinned=-1;ritual.Cancel();
+        transfer=-1;visitShore.Reset();pinned=-1;ritual.Cancel();duel.Stop();
         deep.Close();passage.Clear();
         ride.End();haven=-1;flight.Reset();aloft=false;
         home=current=i;
@@ -207,11 +207,14 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
     void Travel(float dt){
         if(transfer>=0){CrossInput(dt);return;}
-        if(RainInput(dt))return;
-        if(CrossInput(dt))return;
-        if(Input.GetKeyDown(KeyCode.R))Return(home);
-        else if(Input.GetKeyDown(KeyCode.C) && !aloft)EnterSky();
-        if(Input.GetKeyDown(KeyCode.E)){
+        if(duel.Active){
+            if(PlayClash(dt))return;
+        }else{
+            if(RainInput(dt) || CrossInput(dt))return;
+            if(Input.GetKeyDown(KeyCode.R)){Return(aloft && HomePending?0:home);return;}
+            if(Input.GetKeyDown(KeyCode.C) && !aloft){EnterSky();return;}
+        }
+        if(!duel.Active && Input.GetKeyDown(KeyCode.E)){
             if(deep.Active && deep.TouchStory(p)){
                 if(deep.Isle==TideMoment.Shell || deep.Isle==TideMoment.Ship ||
                    deep.Isle==TideMoment.Pearl || deep.Isle==TideMoment.Whale){Ring();unchecked{calls++;}}
@@ -239,7 +242,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             }
             else if(resident==0&&!aloft)forestLife.Listen(p,view.transform.forward);
         }
-        if(Input.GetKeyDown(KeyCode.F)&&grounded&&!swimming)rest=!rest;
+        if(!duel.Active && Input.GetKeyDown(KeyCode.F)&&grounded&&!swimming)rest=!rest;
         if(Input.GetKeyDown(KeyCode.V)){wide=!wide;opening=0;Say(wide?"远眺    ·    V 返回":"自由视角");}
         if(Input.GetMouseButton(1)||Input.GetMouseButton(0)){
             yaw+=Input.GetAxisRaw("Mouse X")*3.1f;
@@ -252,7 +255,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         bool rise=Input.GetKey(KeyCode.Space);
         bool sink=passage.CanSink(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
         if(deep.Active){Explore(x,z,rise,sink,dt);return;}
-        bool mount=Input.GetKeyDown(KeyCode.G);
+        bool mount=!duel.Active && Input.GetKeyDown(KeyCode.G);
         if(ride.Active && (mount||Input.GetKeyDown(KeyCode.Space)||Input.GetKeyDown(KeyCode.LeftShift)||Input.GetKeyDown(KeyCode.RightShift))){
             ReleaseRay();Say("已离开云鳐    ·    自由飞行");
         }else if(aloft && mount){
@@ -296,7 +299,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(dipped && !swimming && !pool.shallow)
             Say(sealedPool?"潭口还缠着墨丝，跟着金光净化岸上的九处逆雨":reefs.Caption(p)+"    ·    按住 Shift 下潜");
         swimming=dipped;
-        if(passage.Descend(pool,p,!sealedPool&&sink&&!rise,dt)){DiveThrough(pool);return;}
+        if(passage.Descend(pool,p,!duel.Active&&!sealedPool&&sink&&!rise,dt)){DiveThrough(pool);return;}
         if(swimming)rest=false;
         meadow.chart.Floor(p,out current);
         if(HiddenCove.Above(p))current=HiddenCove.Index;
@@ -455,6 +458,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     void ToggleMenu(){
         menu=!menu;
         if(!menu)return;
+        if(visitShore.Chapter<0)visitShore.Reset();
         localAddress="";
         try{foreach(var ip in Dns.GetHostAddresses(Dns.GetHostName()))if(BreezeRoom.Lan(ip)&&!IPAddress.IsLoopback(ip))localAddress+=ip+"  ";}catch(Exception){}
     }
@@ -645,7 +649,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             }
             Vector3 point=default;
             float ink=0;
-            bool showMemory=!Input.GetKey(KeyCode.Tab) && !(deep.Active && deep.Story.InReach) &&
+            bool showMemory=!duel.Active && !visitShore.Active && !Input.GetKey(KeyCode.Tab) && !(deep.Active && deep.Story.InReach) &&
                 memories!=null && memories.ScreenPoint(view,out point);
             if(showMemory){
                 float x=point.x/scale, y=h-point.y/scale;
@@ -677,11 +681,13 @@ public sealed partial class IslandGame : MonoBehaviour {
                 GUI.DrawTexture(new Rect(pt.x/scale-r,h-pt.y/scale-r,2*r,2*r),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(1,.94f,.61f,1-dt/1.1f),2,r);
             }
             if(Input.GetKey(KeyCode.Tab)){DrawJournal(w,h);return;}
+            if(duel.Active){DrawClash(w,h);return;}
             DrawRain(w,h);DrawShore();
             string prompt=RainPrompt()??(CanAnswerDoor?"E    回应门里的孩子":CanTakeName()?"E    叫自己「铃兰」":CanCallWind?"E    试着回答峰":null);
             if(prompt!=null){
-                Box(new Rect(w/2-137,h-73,274,45),.65f);
-                Label(new Rect(w/2-137,h-73,274,45),prompt,18);
+                float width=Mathf.Clamp(prompt.Length*18+42,274,750);
+                var bar=new Rect((w-width)*.5f,h-73,width,45);
+                Box(bar,.72f);Label(bar,prompt,18);
             }else if(Time.timeSinceLevelLoad<32||aloft||rest||swimming||Input.GetKey(KeyCode.Tab)){
                 Box(new Rect(w/2-400,h-73,800,45),.51f);
                 Label(new Rect(w/2-400,h-73,800,45),rest?"F  起身      ·      E  摇铃      ·      H  隐藏界面":
@@ -749,7 +755,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
 #endif
     void OnDestroy(){
-        kin?.Dispose();motes?.Dispose();rainBell?.Dispose();
+        shadows?.Dispose();kin?.Dispose();motes?.Dispose();rainBell?.Dispose();
         narrator?.Dispose();
         if(sea){sea.enabled=false;Destroy(sea);}
         shores.Release();memories?.Dispose();cove?.Dispose();deep.Dispose();reefs?.Dispose();winds?.Dispose();mirrors?.Dispose();forestLife?.Dispose();room.Dispose();

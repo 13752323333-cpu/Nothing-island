@@ -13,6 +13,23 @@ internal sealed class RainStory {
     // Keep the old sea / ending snapshot intact. A finished sea in a legacy
     // non-linear save also restores its shore, even beyond today's frontier.
     public const int Sites=9,FullShore=(1<<Sites)-1;
+    // Keep the first light and the optional return separate from the original
+    // seven-bit save. A player upgrading mid-story never inherits a choice.
+    const string MemoryKey="isle.first-light.1";
+    public int FirstLight {get;private set;}
+    public bool HomeAnswered {get;private set;}
+    public bool CalmBell {get;private set;}
+    public int Memory=>FirstLight|(HomeAnswered?4:0)|(CalmBell?8:0);
+    public void SootheBell(){
+        if(!Clear || CalmBell)return;
+        CalmBell=true;
+        if(remember){PlayerPrefs.SetInt(MemoryKey,Memory);PlayerPrefs.Save();}
+    }
+    public void FinishHome(){
+        if(!Healed || HomeAnswered)return;
+        HomeAnswered=true;
+        if(remember){PlayerPrefs.SetInt(MemoryKey,Memory);PlayerPrefs.Save();}
+    }
     const string ShoreKey="isle.embers.1.";
     readonly int[] shore=new int[7];
     public int Frontier=>Next(0);
@@ -25,11 +42,13 @@ internal sealed class RainStory {
         for(int bits=Shore(i);bits>0;bits&=bits-1)count++;
         return count;
     }
-    public bool Help(int i,int id){
+    public bool Help(int i,int id,int light=0){
         if(i<0 || i!=Frontier || id<0 || id>=Sites || Restored(i,id))return false;
+        if(i==0 && id==0 && (light==1 || light==2))FirstLight=light;
         shore[i]|=1<<id;
         if(remember){
             PlayerPrefs.SetInt(ShoreKey+i,shore[i]);
+            if(i==0 && id==0)PlayerPrefs.SetInt(MemoryKey,Memory);
             PlayerPrefs.Save();
         }
         return true;
@@ -43,7 +62,7 @@ internal sealed class RainStory {
     bool sawInside,closing;
     TideMoment visit;
 
-    public RainStory(bool remember=false,int snapshot=0,int partialShore=0){
+    public RainStory(bool remember=false,int snapshot=0,int partialShore=0,int memory=0){
         this.remember=remember;
         int data=remember?PlayerPrefs.GetInt(Key,0):snapshot;
         if(data<0 || data>383)return;
@@ -54,6 +73,12 @@ internal sealed class RainStory {
         if(first>=0){
             int bits=remember?PlayerPrefs.GetInt(ShoreKey+first,0):partialShore;
             if(bits>=0 && bits<=FullShore)shore[first]=bits;
+        }
+        int saved=remember?PlayerPrefs.GetInt(MemoryKey,0):memory;
+        if(saved>=0 && saved<=14 && (saved&3)<3){
+            if(Restored(0,0))FirstLight=saved&3;
+            HomeAnswered=Healed && (saved&4)!=0;
+            CalmBell=Clear && (saved&8)!=0;
         }
     }
     void Save(){
@@ -152,8 +177,8 @@ internal static class RainLines {
         "第二个声音晚了一拍。原来有人从很远的地方赶来。",
         "有件事我还不想说。你能替我把门带上吗？"
     };
-    // Each discovery carries physical evidence. The order of these lines is
-    // determined by the player's route, never by the numerical island index.
+    // Evidence belongs to a place. Feng's disclosures use the total number
+    // of recovered seas, including saves from the previous free-order journey.
     public static readonly string[] Evidence={
         "贝壳里嵌着一小截红线。线头打了个左手结。",
         "纸背印着一枚铜锈色的圆痕。墨水沿着它往上爬。",
@@ -198,5 +223,14 @@ internal static class RainLines {
         "我在。我们都在。",
         "两滴雨一前一后落进同一片水洼。涟漪碰到一起，又各自走远了。"
     };
+    public static string First(int light)=>light==1?"你把光放在小兔脚边，等它自己走近。":
+        light==2?"你照亮了回家的路，留给小兔自己走。":"我们在雾杉岛等过一只怕雷的小兔。";
+    public static string AtBell(int light)=>light==1?
+        "你把光放在它脚边，自己退了半步。那天，我第一次想，也许我也能把手松开。":
+        light==2?"你给它照出了回家的路，却没替它选方向。我那晚，怎么就忘了问一问她呢？":Confession[0];
+    public static string OnTheMat(int light)=>light==1?
+        "门缝底下亮起一点光。它挨着我的脚，耐心地等。跟那天我放在小兔脚边的一模一样。":
+        light==2?"门缝里滚出一颗光点。又一颗。它们沿着回家的小路，像我那天给小兔留下的光一样。":
+        "门缝里滚出一颗小小的光。它一直亮到我走上树根桥。";
     public const string After="后来，又有一个孩子在雷声里敲了两下。这次，门外很快就响了第三声。";
 }

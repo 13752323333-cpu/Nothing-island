@@ -47,7 +47,12 @@ public sealed partial class IslandGame {
         Label(new Rect(r,y+15,341,34),DeepSea.Names[id]+"   ·   "+TideMoment.Titles[id],20);
         Verse(new Rect(r+18,y+54,305,70),"「"+(rain.Free(id)?RainLines.Whole[id]:RainLines.Stuck[id])+"」",17,true);
         string clue=rain.Free(id)?RainLines.Evidence[id]:"潜入"+NameOf(id)+"的深潭，找到"+TideMoment.Titles[id]+"。";
-        if(!rain.CanDive(id))clue="岸上  "+rain.Helped(id)+" / 9    ·    生灵、草木与旧物\n靠近它们，留意峰的指引。";
+        if(!rain.CanDive(id)){
+            if(current==id && landTarget>=0)
+                clue="↑ ↓  选择岸上的相遇    ·    "+ShoreVoice.Name(landTarget)+"\n"+
+                    (landTarget==ShoreVisit.Heart(id)?"这里藏着一段很深的记忆。":"靠近它，听听峰怎么说。");
+            else clue="岸上  "+rain.Helped(id)+" / 9    ·    生灵、草木与旧物";
+        }else if(id==0 && rain.FirstLight>0)clue=RainLines.First(rain.FirstLight);
         Verse(new Rect(r+22,y+120,297,66),clue,16);
         Hairline(r+25,y+199,291);
         bool last=rain.Healed && reread<0;
@@ -66,7 +71,8 @@ public sealed partial class IslandGame {
             Label(new Rect(w/2-257,170,514,33),DeepSea.Themes[lastSea]+"   ·   "+rain.Count+" / 7",17,1,true);
             Verse(new Rect(w/2-253,199,506,42),RainLines.Whole[lastSea],17);
             Hairline(w/2-201,243,402);
-            Verse(new Rect(w/2-253,245,506,42),RainLines.Evidence[lastSea],15,true);
+            Verse(new Rect(w/2-253,245,506,42),deep.Active?RainLines.Evidence[lastSea]:
+                "峰    "+RainLines.Thread[rain.Count],15,true);
         }
         if(!rain.Healed && (rainAge>12 || deep.Active)){
             Box(new Rect(30,131,226,38),.67f);
@@ -74,11 +80,11 @@ public sealed partial class IslandGame {
         }
         bool guide=compass || ritual.Raising || (rain.Clear && aloft && !rain.Healed);
         if(!guide && traceTime<=0)return;
-        if(!rain.Healed && !ritual.Raising){
+        if((!rain.Healed || HomePending) && !ritual.Raising && !Surfacing){
             Box(new Rect(30,174,302,61),.79f);
             Verse(new Rect(42,175,278,58),Objective(),16,true);
         }
-        if(!guide || ride.Active || !Destination(out var q,out string name))return;
+        if(!guide || ride.Active || visitShore.Active || Surfacing || !Destination(out var q,out string name))return;
         var v=q-p;
         float range=v.magnitude;
         if(range<(ritual.Raising?1.1f:5.2f))return;

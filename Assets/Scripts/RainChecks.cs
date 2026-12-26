@@ -7,6 +7,79 @@ internal static class RainChecks {
     static void Require(bool value,string where){
         if(!value)throw new InvalidOperationException("Rain story: "+where);
     }
+    static void CheckVoices(){
+        var texts=new System.Collections.Generic.HashSet<string>();
+        for(int i=0;i<7;i++)for(int id=0;id<9;id++)
+            Require(texts.Add(ShoreVoice.Heard(i,id)),"distinct encounter "+i+" "+id);
+        var visit=new ShoreVisit();
+        foreach(int light in new[]{1,2}){
+            visit.Reset();
+            bool Act(bool e=false,bool f=false,bool still=true)=>visit.Step(0,e,e,still,.05f,0,f);
+            Act(true);
+            for(int j=0;j<60;j++)Require(!Act(still:false),"moving beside rabbit");
+            for(int j=0;j<60;j++)Require(!Act(),"no automatic choice");
+            Require(visit.Choosing && Act(light==1,light==2) && visit.Light==light,"rabbit choice");
+            var story=new RainStory();
+            story.Help(0,0,light);
+            var saved=new RainStory(false,0,story.Shore(0),story.Memory);
+            Require(saved.FirstLight==light && !saved.Help(0,0,3-light),"first choice saved once");
+            Require(new RainStory(false,0,0,light).FirstLight==0,"unearned lamp");
+            foreach(int ending in new[]{1,2}){
+                var home=new RainStory(false,127|(ending<<7),0,saved.Memory);
+                var act=new RainRitual(home);
+                Require(act.Enter(true,true,false),"optional home");
+                void Tick(float dt,bool e)=>act.Tick(dt,Vector3.zero,e,false);
+                Tick(.8f,true);Require(act.Toll,"first knock");
+                Tick(9,false);Require(!act.Toll,"wait for second");
+                Tick(.8f,true);Require(act.Toll,"second knock");
+                Tick(.54f,true);Require(!act.Toll,"reply cannot be rushed");
+                Tick(.91f,false);Require(act.Toll,"the house answers");
+                Tick(.6f,true);Require(act.Words==RainLines.OnTheMat(light),"remembered light");
+                for(int j=0;j<3;j++)Tick(.6f,true);
+                var restored=new RainStory(false,home.Snapshot,0,home.Memory);
+                Require(!act.Talking && restored.HomeAnswered && restored.Ending==ending && restored.FirstLight==light,"coda");
+            }
+        }
+    }
+    static void CheckShadows(){
+        var fight=new InkDuel();
+        var start=Vector3.up*134;
+        foreach(float dt in new[]{1/120f,1/60f,1/24f,.06f}){
+            foreach(int chapter in new[]{2,5,InkDuel.Bell}){
+                void Begin()=>fight.Begin(chapter,start,start,Vector3.forward);
+                InkDuel.End Step(bool strike=false,bool shield=false,bool peace=false)=>
+                    fight.Step(dt,start,Vector3.forward,strike,shield,peace);
+                Begin();
+                bool bounced=false,restored=false;
+                for(int j=0;j*dt<9 && !bounced;j++){
+                    bool near=false;
+                    foreach(var bolt in fight.Sparks)if(bolt.Life>0 && !bolt.Friendly &&
+                        Vector3.Distance(start+Vector3.up,bolt.At)<2.15f)near=true;
+                    Step(false,near);bounced|=fight.Parried;
+                }
+                Require(bounced,"return projectile");
+                Begin();bool lost=false;
+                for(int j=0;j*dt<23;j++){
+                    Step();lost|=fight.Retry>0;restored|=lost && fight.Hearts==3;
+                }
+                Require(lost && restored,"local recovery");
+                Begin();
+                var result=InkDuel.End.Playing;
+                for(int j=0;j*dt<15 && result==InkDuel.End.Playing;j++){
+                    bool protectedBefore=fight.Protected;
+                    result=Step(true);
+                    if(protectedBefore)Require(fight.Foes[0].Hearts==6,"shield first");
+                }
+                Require(result==InkDuel.End.Cleared,"active resolution");
+                Begin();result=InkDuel.End.Playing;
+                for(int j=0;j*dt<5 && result==InkDuel.End.Playing;j++)result=Step(peace:true);
+                Require(result==InkDuel.End.Soothed && fight.Foes[0].Hearts==fight.Foes[0].MaxHearts,"peaceful resolution");
+                Require(fight.Step(dt,start+Vector3.right*34,Vector3.forward,false,false,false)==InkDuel.End.Retreat,"retreat");
+                fight.Stop();
+            }
+        }
+        Debug.Log("Rain shadows passed: 3 encounters, 4 frame steps, parry, recovery, barriers, both resolutions and retreat.");
+    }
     [MenuItem("Kongling/Check Rain Story")]
     internal static void Run(){
         var sea=new TideMoment[7];
@@ -80,7 +153,7 @@ internal static class RainChecks {
                 Require(legacy.CanDive(i)==complete,"legacy sea");
             }
         }
-        ShoreVisit.Check();
+        ShoreVisit.Check();CheckVoices();CheckShadows();
         Require(!new RainStory(false,-1).Clear && !new RainStory(false,128).Healed,"invalid snapshot");
         foreach(bool together in new[]{false,true}){
             var story=new RainStory(false,127);
