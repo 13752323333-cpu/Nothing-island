@@ -19,7 +19,7 @@ internal sealed partial class RainBell : System.IDisposable {
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
     static readonly Color Verdigris=C(0x327570),Brass=C(0xeeb566),Ink=C(0x28213d),Silk=C(0xb72127);
     const float Tau=2*PI;
-    readonly Transform tower,clapper,knot,veil,second,tether,chasing,shafts;
+    readonly Transform tower,clapper,knot,veil,second,chasing,shafts;
     readonly Material metal,water,spray;
     RainWindow window;
     float time,glow,throb,laneClock;
@@ -30,14 +30,13 @@ internal sealed partial class RainBell : System.IDisposable {
         var body=new ForestMesh(600);
         var bell=new ForestMesh(205,ForestMesh.Detail.Close);
         var rope=new ForestMesh(22);
-        var thread=new ForestMesh(47);
         var drops=new ForestMesh(105);
         var sky=new ForestMesh(79);
         var twin=new ForestMesh(80);
         var filigree=new ForestMesh(71);
         var streams=new ForestMesh(161);
         Cast(body,filigree,sky,streams);
-        Tie(rope,thread,bell,twin);
+        Tie(rope,bell,twin);
         for(int j=0;j<96;j++){
             var d=Rad(Tau*j*.618f);
             var p=d*drops.Range(1.52f,4.8f)+Y*drops.Range(.04f,7);
@@ -51,7 +50,9 @@ internal sealed partial class RainBell : System.IDisposable {
                 drops.Quad(p,q,q+Y*(.26f*Sin(PI*b)),p+Y*(.26f*Sin(PI*a)),Ink,13);
             }
         }
-        tower=body.Place("落泉 · 雨钟",metal,Vector3.zero,false);
+        body.SolidSkin(0,ForestMesh.Skin.Structure,.073f);
+        tower=body.Place("落泉 · 雨钟",metal,Vector3.zero);
+        tower.gameObject.layer=IslandContact.MovingLayer;
         Transform Child(ForestMesh m,string title){
             var t=m.Place(title,metal,Vector3.zero,false);
             t.SetParent(tower,false);
@@ -63,11 +64,11 @@ internal sealed partial class RainBell : System.IDisposable {
         shafts.SetParent(tower,false);
         shafts.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         knot=Child(rope,"左手结");
-        tether=Child(thread,"缠在钟舌上的红绳");
         clapper=Child(bell,"第三声");
         second=Child(twin,"第二滴雨");
         Child(sky,"逆雨");
         MakeDais();
+        Rig(rope);
         veil=drops.Place("没说完的话",water,Vector3.zero,false);
         foreach(var mesh in tower.GetComponentsInChildren<MeshFilter>()){
             var b=mesh.sharedMesh.bounds;b.Expand(mesh.transform==shafts?22:6);mesh.sharedMesh.bounds=b;
@@ -98,29 +99,19 @@ internal sealed partial class RainBell : System.IDisposable {
             tower.position=RainRitual.Bell(act.Performing && RainFinale.Overhead(act.PageAge)?Vector3.zero:p);
             Show(chasing,(p-tower.position).sqrMagnitude<82*82 && !(act.Performing && RainFinale.Overhead(act.PageAge)));
             PositionDais(p,!FlightRules.Free(story) && chasing.gameObject.activeSelf);
-            knot.localPosition=act.GripOffset+new Vector3(0,1.88f+act.Pull*10.5f,-8.8f);
             float size=1-SmoothStep(0,1,act.RainTime*.52f);
-            knot.localScale=Vector3.one*Max(.001f,size);
-            Show(knot,size>.001f);Show(tether,size>.001f);
             Show(second,story.Ending==2);
             float t=act.PageAge;
             float down=act.Performing?RainFinale.Release(t):story.Healed?1:0;
             float drift=act.Performing?1-RainFinale.Ease(t,0,.48f)-down:1-2*down;
             laneClock+=dt*drift;
-            // Rotate around the suspension bolt, not the bottom of the striker.
+            // Rotate about the suspension bolt inside the vault.
             float swing=Sin(time*3.3f)*(throb*15+(story.Healed?4:0));
             if(act.Performing){
                 float since=Max(0,t-RainFinale.Bronze);
                 swing=Sin(since*3.63f+PI*.5f)*34*Exp(-since*.43f)*RainFinale.Ease(t,.91f,RainFinale.Bronze);
             }
-            clapper.localRotation=Quaternion.Euler(0,0,swing);
-            clapper.localPosition=Y*8-clapper.localRotation*(Y*8);
-            second.localRotation=clapper.localRotation;
-            second.localPosition=clapper.localPosition;
-            tether.localPosition=clapper.localPosition;
-            Vector3 end=knot.localPosition-Y*(1.81f*knot.localScale.y)-tether.localPosition;
-            tether.localRotation=Quaternion.LookRotation(end,Y);
-            tether.localScale=new Vector3(knot.localScale.x,knot.localScale.y,end.magnitude);
+            DrawRope(p,partner,dt,size,swing);
             metal.SetFloat("_RainTime",time);metal.SetFloat("_RainMask",story.Mask);
             metal.SetFloat("_Down",down);metal.SetFloat("_Strike",throb);
             metal.SetFloat("_LaneClock",laneClock);
@@ -132,7 +123,7 @@ internal sealed partial class RainBell : System.IDisposable {
             spray.SetFloat("_RainTime",time);
             spray.SetFloat("_Strike",throb);
             spray.SetFloat("_RainMask",story.Mask);
-            spray.SetVector("_Hammer",clapper.localPosition+clapper.localRotation*(Y*.25f));
+            spray.SetVector("_Hammer",clapper.TransformPoint(Y*.25f)-tower.position);
         }
         bool dive=sea.Active;
         bool wet=!high && (dive || (island>=0 && (p-pool).sqrMagnitude<42*42));
@@ -159,7 +150,7 @@ internal sealed partial class RainBell : System.IDisposable {
         if(dive)sea.WaterMaterial.SetVector("_RainScar",new Vector4(center.x,center.y,center.z,study?0:clear?1+glow:-1));
     }
     public void Dispose(){
-        IslandResources.FreeMeshes(tower);
+        IslandResources.FreeMeshes(tower,true);
         IslandResources.FreeMeshes(veil);
         window?.Dispose();
         IslandResources.Free(metal);IslandResources.Free(water);IslandResources.Free(spray);

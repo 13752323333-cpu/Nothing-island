@@ -7,7 +7,13 @@ public sealed partial class IslandGame {
     RainSound rainSound;
     int pinned=-1,lastSea=-1;
     float rainAge,traceTime,foundTime;
-    bool compass,offered;
+    // A garden detour has its own J toggle. Cancelling it or surfacing
+    // restores the previous story guide, including the player's off state.
+    bool storyCompass,gardenCompass,offered;
+    bool compass {
+        get=>deep.Charting?gardenCompass:storyCompass;
+        set{if(deep.Charting)gardenCompass=value;else storyCompass=value;}
+    }
     int reread=-1;
     void BeginRain(){
         rain=new RainStory(true);
@@ -78,6 +84,13 @@ public sealed partial class IslandGame {
         if(ritual.AtKey)return "落英海    ·    "+ritual.Prompt;
         if(ritual.Raising && !duel.Active)return "走上中央的升降台，按住空格提绳";
         if(duel.Active)return duel.Title+"   ·   E 铃光    F 护翼    长按 B 安抚";
+        if(deep.Charting && !PauseWay){
+            var course=deep.Course;
+            string name=deep.GardenName(deep.ChartTarget);
+            if(!course.Ready)return name+"    ·    先游到开阔水域";
+            if(course.Distance<5.2f)return "已到"+name+"    ·    按 E 摇铃";
+            return "海庭    ·    "+name+"    ·    到达后按 E 摇铃";
+        }
         if(deep.Active && rain.Free(deep.Isle))return "按 B 浮出水面，看看岸上";
         if(aloft && HomePending)return "尾声   ·   按 R 回雾杉岛，再敲一次门";
         if(!deep.Active && !aloft && pinned>=0 && pinned!=current && rain.Open(pinned))
@@ -96,6 +109,10 @@ public sealed partial class IslandGame {
     bool Destination(out Vector3 q,out string name){
         q=default;name=null;
         if(ritual.AtKey || duel.Active || ritual.Performing)return false;
+        if(deep.Charting && !PauseWay){
+            q=deep.GardenPin(deep.ChartTarget);name=deep.GardenName(deep.ChartTarget);
+            return true;
+        }
         if(WildWalk){
             var walk=meadow.wild.circuit;
             q=walk.Goal;name=walk.Next.Name;return true;
@@ -105,7 +122,7 @@ public sealed partial class IslandGame {
             q=kin.Heart+Vector3.up;name=RainLines.ReturnTitles[current];return true;
         }
         if(ritual.Raising){
-            q=ritual.Holding?RainRitual.Knot(p)+ritual.GripOffset:RainRitual.Start(p);
+            q=ritual.Holding?RainRitual.Knot(p)+ritual.GripOffset:FlightRules.Boarding(p);
             name=ritual.Holding?"提起红绳":"左手结";return true;
         }
         if(!deep.Active && !aloft && pinned>=0 && pinned!=current && rain.Open(pinned)){
@@ -190,8 +207,11 @@ public sealed partial class IslandGame {
             if(Input.GetKeyDown(KeyCode.RightArrow))StepLetterPage(1);
             if(Input.GetKeyDown(KeyCode.UpArrow))StepShoreTarget(-1);
             if(Input.GetKeyDown(KeyCode.DownArrow))StepShoreTarget(1);
-            for(int i=0;i<7;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i)))
-                SelectJournalIsland(i);
+            if(deep.Active && Input.GetKeyDown(KeyCode.G))ChangeSeaChart();
+            for(int i=0;i<7;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))){
+                if(!deep.Active || !deep.GardenChart)SelectJournalIsland(i);
+                else if(i<DeepSea.GardenCount)TrackGarden(i);
+            }
             if(Input.GetKeyDown(KeyCode.C) && JournalRoute(out _)){
                 journalOpen=false;uiWantCross=true;
             }
@@ -342,7 +362,7 @@ public sealed partial class IslandGame {
     }
     string RainVoice=>!ritual.Talking?null:ritual.Speaker=="风"?ritual.Words:"";
     string RainPrompt(){
-        if(ritual.Raising)return ritual.Holding?"按住空格    升台提绳     Shift    降台":"走进红绳圈，踏上升降台";
+        if(ritual.Raising)return ritual.Holding?"按住空格    升台提绳     Shift    降台":"绕到绳结前，踏上七瓣升台";
         if(ride.Active)return null;
         if(HomePending && aloft)return "R   回雾杉岛，去旧门前敲两下";
         if(ApproachDoor)return "从浅滩飞往旧门，在门前停下    ·    G 对准光路";

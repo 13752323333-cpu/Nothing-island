@@ -37,6 +37,9 @@ internal sealed partial class RainBell {
         Circle(fixedPart,Vector3.zero,8.29f,.041f,OldGold,1,112);
         Circle(fixedPart,Vector3.zero,10.44f,.097f,OldGold,1,112);
         Circle(fixedPart,-Y*.66f,10.35f,.14f,Jade,1,112);
+        // BellStep supplies the walking plane, including a descending
+        // disk. Only the furniture above it should push back on a rider.
+        int railStart=fixedPart.SkinStart;
         for(int j=0;j<28;j++){
             float angle=Tau*j/28;
             var d=Rad(angle);var start=d*10.47f;
@@ -103,17 +106,34 @@ internal sealed partial class RainBell {
             for(int k=0;k<3;k++)Circle(bolts,returnLine-Y*(.176f+.448f*k),.202f+.04f*k,.039f,Brass,1,21);
             bolts.Oval(returnLine-Y*1.19f,new Vector3(.2f,.24f,.2f),OldGold,1,12,7);
         }
-        Transform Part(ForestMesh m,string label,Transform parent){
-            var tr=m.Place(label,metal,Vector3.zero,false);
+        var barStart=disk.SkinStart;
+        Guides(fixedPart,disk);
+        fixedPart.SolidSkin(railStart,ForestMesh.Skin.Structure,.048f);
+        disk.SolidSkin(barStart,ForestMesh.Skin.Structure,.039f);
+        Transform Part(ForestMesh m,string label,Transform parent,bool solid=false){
+            var tr=m.Place(label,metal,Vector3.zero,solid);
+            if(solid)tr.gameObject.layer=IslandContact.MovingLayer;
             tr.SetParent(parent,false);
             return tr;
         }
-        landing=Part(fixedPart,"落泉台 · 七海环廊",tower);
+        landing=Part(fixedPart,"落泉台 · 七海环廊",tower,true);
         landing.localPosition=Z*-8.8f;
-        pan=Part(disk,"七瓣升台",landing);
+        pan=Part(disk,"七瓣升台",landing,true);
         weights=Part(bolts,"压雨砣",landing);
         innerLine=Part(a,"内绳",landing);
         outerLine=Part(b,"外绳",landing);
+        for(int s=-1;s<=1;s+=2){
+            var line=X*(LineX*s)+Z*LineZ;
+            var outside=line+X*(2*s*Sheave);
+            WaterBody.Pill(weights,outside-Y*.738f,.296f,1.544f);
+            WaterBody.Box(innerLine,line+Y*.5f,new Vector3(.078f,1,.078f));
+            WaterBody.Box(outerLine,outside+Y*.5f,new Vector3(.078f,1,.078f));
+        }
+        foreach(var part in new[]{pan,weights,innerLine,outerLine}){
+            part.gameObject.layer=IslandContact.MovingLayer;
+            var body=part.gameObject.AddComponent<Rigidbody>();
+            body.isKinematic=true;body.useGravity=false;
+        }
     }
     void PositionDais(Vector3 p,bool present){
         Show(landing,present);

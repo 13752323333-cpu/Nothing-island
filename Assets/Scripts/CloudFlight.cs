@@ -83,13 +83,29 @@ internal static class FlightRules {
     internal static bool Free(RainStory story)=>story.Clear && story.Healed && story.HomeAnswered;
     internal static bool BellVisit(RainStory story,bool letter)=>
         story.Clear && letter && !story.Healed;
+    // The braid is bolted to the forward edge. Board from the open
+    // half of the disk so the rider never has to cross its crossbar.
+    internal static bool OnPlate(Vector3 flat)=>flat.z<=.43f &&
+        flat.x*flat.x+flat.z*flat.z<=PlateRadius*PlateRadius+.001f;
+    // After a duel the rider may be behind the rig. Route the marker
+    // around the nearest column, then back across the open half of the deck.
+    internal static Vector3 Boarding(Vector3 p){
+        var origin=RainRitual.Start(p);
+        var q=p-origin;
+        if(q.z>.43f && (q.z>1.09f || Mathf.Abs(q.x)>3.43f)){
+            float side=q.x>=0?1:-1;
+            bool outside=Mathf.Abs(q.x)>4.91f;
+            return origin+new Vector3(5.27f*side,0,outside?-1.39f:Mathf.Max(q.z,3.61f));
+        }
+        return origin+Vector3.back*1.15f;
+    }
     // A walkable circular stage with a counterweighted inset. Only the plate
     // can move vertically. Once it leaves the deck the rider stays on it.
     internal static Vector3 BellStep(Vector3 p,Vector3 move,float dt,bool fight,bool holding,bool rise,bool sink){
         var origin=RainRitual.Start(p);
         var offset=p-origin;
         var flat=Vector3.ProjectOnPlane(offset,Vector3.up);
-        bool lift=holding && !fight && flat.sqrMagnitude<=PlateRadius*PlateRadius+.001f;
+        bool lift=holding && !fight && OnPlate(flat);
         if(lift && (offset.y>.001f || rise))flat=Vector3.MoveTowards(flat,Vector3.zero,dt*2.6f);
         else flat=Vector3.ClampMagnitude(flat+Vector3.ProjectOnPlane(move,Vector3.up)*((fight?9:6)*dt),10);
         float target=lift?(rise?RainRitual.Knot(p).y-origin.y:sink?0:offset.y):0;

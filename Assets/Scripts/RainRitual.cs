@@ -251,7 +251,7 @@ internal sealed partial class RainRitual {
             Vector3 delta=p-Start(p);
             if(delta.sqrMagnitude>36*36){Cancel();return;}
             var offset=new Vector3(delta.x,0,delta.z);
-            bool onPlate=offset.sqrMagnitude<=FlightRules.PlateRadius*FlightRules.PlateRadius+.001f;
+            bool onPlate=FlightRules.OnPlate(offset);
             if(Holding && (!onPlate || delta.y< -.1f))Holding=false;
             if(!Holding && onPlate && Mathf.Abs(delta.y)<=.14f){
                 Holding=true;Toll=true;

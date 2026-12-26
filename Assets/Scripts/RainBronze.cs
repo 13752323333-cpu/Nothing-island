@@ -93,6 +93,7 @@ internal sealed partial class RainBell {
     }
     static void Cast(ForestMesh body,ForestMesh relief,ForestMesh sky,ForestMesh streams){
         body.CastBell(Verdigris,Brass);
+        body.Oval(Y*PivotHeight,new Vector3(.311f,.227f,.311f),OldGold,1,18,11);
         void Rim(float y,float radius,float width,Color c)=>
             body.SeaRing(Y*y,X,Z,radius,width,c,1,98,8);
         Rim(10.67f,1.60f,.095f,Brass);
@@ -203,10 +204,12 @@ internal sealed partial class RainBell {
         m.Tube(tip-Y*2.14f,tip-Y*2.5f,.131f,.063f,Brass,8,1,false);
         m.Oval(tip-Y*2.63f,new Vector3(.102f,.172f,.102f),color,4+id,8,6);
     }
-    static void Tie(ForestMesh rope,ForestMesh thread,ForestMesh bell,ForestMesh twin){
-        bell.Tube(Y*10,Y*.29f,.139f,.281f,OldGold,12,1,false);
+    static void Tie(ForestMesh rope,ForestMesh bell,ForestMesh twin){
+        bell.Tube(Y*StrikerArm,Y*.29f,.139f,.281f,OldGold,12,1,false);
         bell.Oval(Y*.25f,new Vector3(.82f,1.12f,.82f),C(0xffdb93),2,20,13);
         twin.Oval(Y*.27f-X*1.38f,new Vector3(.43f,.66f,.43f),C(0x9bf9fa),2,16,8);
+        Stroke(twin,19,u=>Y*Lerp(1.57f,.88f,u)-X*(1.38f*u)+Y*(.245f*Sin(PI*u)),.082f,.045f,OldGold);
+        twin.SeaRing(Y*.84f-X*1.38f,X,Z,.206f,.058f,Brass,1);
         bell.SeaRing(Y*1.37f,X,Z,.36f,.11f,Brass,1);
         for(int i=0;i<12;i++){
             var d=Rad(i*Tau/12);
@@ -220,9 +223,9 @@ internal sealed partial class RainBell {
             bell.SeaRing(Y*y,X,Z,.842f-.113f*(y-.25f)*(y-.25f),.081f,
                 j==2?Brass:Silk,j==2?1:3,48,9);
         }
-        // A single flexible length, separate from the collar at the striker.
-        // Keep its sections circular even as the end moves several metres.
-        thread.Tube(Vector3.zero,Z,.093f,.093f,Silk,10,3,false);
+
+
+
         rope.SeaRing(Vector3.zero,X,Y,1.81f,.102f,Silk,3,96,9);
         for(int j=0;j<3;j++){
             Stroke(rope,288,u=>{
@@ -241,7 +244,7 @@ internal sealed partial class RainBell {
                 return new Vector3(s*(1-Cos(a))*.86f,Sin(a)*(.26f-.25f*Cos(a))-1.88f,
                     .24f*Sin(a)+.13f*Cos(a)*s);
             },.121f,.11f,Silk,3,9);
-            Vector3 Cord(float u)=>Y*(-1.81f-2.36f*u)+X*(s*(.26f+1.22f*Sin(1.94f*u)))+
+            Vector3 Cord(float u)=>Y*(-1.81f-.376f*u+.37f*Sin(PI*u))+X*(s*(.26f+1.36f*Sin(1.74f*u)))+
                 Z*(.32f*Sin(4.38f*u));
             Stroke(rope,27,Cord,.13f,.071f,Silk,3,8);
             var tassel=Cord(1);
@@ -249,8 +252,8 @@ internal sealed partial class RainBell {
             rope.SeaRing(tassel,X,Z,.146f,.039f,OldGold,1,20,6);
             for(int k=0;k<9;k++){
                 var d=Rad(Tau*k/9);
-                Stroke(rope,8,u=>tassel+d*(.043f+.19f*u)+X*(s*.24f*Sin(3*u))-
-                    Y*(.1f+u*(1.04f+.11f*Sin(k))),.049f,.014f,k==0?Brass:Silk,k==0?1:3,5);
+                Stroke(rope,8,u=>tassel+d*(.043f+.098f*u)+X*(s*.105f*Sin(3*u))-
+                    Y*(.105f+u*(.339f+.055f*Sin(k))),.049f,.014f,k==0?Brass:Silk,k==0?1:3,5);
             }
         }
         rope.Oval(-Y*1.82f,new Vector3(.42f,.33f,.34f),Silk,3,16,10);

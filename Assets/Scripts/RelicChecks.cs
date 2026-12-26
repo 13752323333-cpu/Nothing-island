@@ -100,6 +100,51 @@ internal static class RelicChecks {
             Check(route.Ready && Vector3.Distance(route.Sample(home,1000),goal)<2.52f,"unreachable "+island+"/"+j);
         }
     }
+    // Start in front of and behind the rig. Approach the same marker
+    // shown by the game, then test an interrupted ascent and both answers.
+    static void BellDeck(IslandPools pools,DeepSea sea){
+        using var bell=new RainBell();
+        var start=RainRitual.Start(CloudFlight.Arrival);
+        var obj=new GameObject("Bell deck check");
+        try{
+            var motor=new SpiritMotor(obj.transform,pools);
+            int n=0;
+            for(int i=0;i<24;i++){
+                float dt=i%3==0?.05f:i%3==1?1/60f:1/24f;
+                var story=new RainStory(false,127,0,2);
+                var act=new RainRitual(story);
+                var p=motor.Reset(start+ForestMesh.Rad(Mathf.PI*i/12)*6.6f,false);
+                bell.Step(p,sea,-1,default,story,act,dt);
+                Physics.SyncTransforms();
+                Check(act.Enter(true,false,true),"missing bell");
+                for(int k=0;k<8 && !act.Raising;k++)act.Tick(.6f,p,true,false);
+                void Move(bool board,bool rise,bool sink){
+                    var dir=board?FlightRules.Boarding(p)-p:Vector3.zero;
+                    dir.y=0;
+                    var next=FlightRules.BellStep(p,dir.normalized,dt,false,act.Holding,rise,sink);
+                    p=motor.Displace(next-p);
+                    act.Tick(dt,p,false,false);
+                    bell.Step(p,sea,-1,default,story,act,dt);
+                    Physics.SyncTransforms();
+                }
+                for(float t=0;t<6 && !act.Holding;t+=dt)Move(true,false,false);
+                Check(act.Holding,"cannot board from "+i);
+                if(i<6){
+                    for(float t=0;t<.63f;t+=dt)Move(false,true,false);
+                    for(float t=0;t<.91f;t+=dt)Move(false,false,true);
+                    Check(Mathf.Abs(p.y-start.y)<.05f,"plate will not come down");
+                    for(float t=0;t<3 && act.Raising;t+=dt)Move(false,true,false);
+                    Check(act.Stage==RainRitual.Act.Listen && Vector3.Distance(p,RainRitual.Knot(p))<.09f,
+                        "interrupted ascent "+i);
+                    act.Tick(2.3f,p,false,false);
+                    act.Tick(.5f,p,i%2==0,i%2!=0);
+                    Check(act.Performing,"missing bell answer");
+                }
+                n++;
+            }
+            Debug.Log($"Rain bell passed / {n} approaches, descent and both answers");
+        }finally{UnityEngine.Object.DestroyImmediate(obj);}
+    }
     [MenuItem("Kongling/Check and Photograph Story Relics")]
     internal static void Capture(){
         Check(!EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling,"run in edit mode");
@@ -219,6 +264,7 @@ internal static class RelicChecks {
                 Look("reply"+island,player,-1,time,tide.Study(false),tide.Study(true),island==1);
                 tide.Close();
             }
+            BellDeck(world.pools,tide);
             var house=world.stories;
             var door=house.spots[0];
             var reader=door+Vector3.back*2.28f;

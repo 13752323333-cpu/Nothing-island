@@ -69,6 +69,29 @@ internal sealed class WaterBody {
             if(!Free(part.position,Quaternion.Slerp(start,goal,(float)j/count),feet,guest))return false;
         return true;
     }
+    // A heavy striker keeps the last safe point of its arc. The bell's
+    // real scalloped lip is the stop, including the inside of the casting.
+    internal void Swing(Quaternion goal,Collider stop,Vector3 feet,Vector3? guest){
+        var from=part.rotation;
+        float travel=arm*Mathf.Deg2Rad*Quaternion.Angle(from,goal);
+        if(travel<.0001f)return;
+        int count=Mathf.Max(1,Mathf.CeilToInt(travel/.058f));
+        var at=part.position;
+        var accepted=from;
+        for(int i=1;i<=count;i++){
+            var q=Quaternion.Slerp(from,goal,(float)i/count);
+            if(!Free(at,q,feet,guest))break;
+            foreach(var c in hull){
+                if(c.enabled && Physics.ComputePenetration(c,at,q,stop,stop.transform.position,
+                    stop.transform.rotation,out _,out _)){
+                    part.rotation=accepted;
+                    return;
+                }
+            }
+            accepted=q;
+        }
+        part.rotation=accepted;
+    }
     // Light objects give way under pressure. Limit the return speed so a
     // released item never snaps straight through the visitor on the way back.
     internal void Float(Vector3 feet,Vector3? guest,float dt,float speed,float give){
