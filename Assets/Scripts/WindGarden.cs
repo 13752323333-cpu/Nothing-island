@@ -34,6 +34,19 @@ public sealed class WindGarden : IDisposable {
             Surface(kind==2?12:9,kind==2?18:14,(u,v)=>where+Vector3.Scale(size,new Vector3(Mathf.Sin(u*Mathf.PI)*Mathf.Cos(v*Tau),
                 Mathf.Cos(u*Mathf.PI),Mathf.Sin(u*Mathf.PI)*Mathf.Sin(v*Tau))),(u,v)=>c,kind);
         }
+        public Mesh Frame(){
+            // Silhouettes seen from either direction need a matching face.
+            // Keep the motes inside the playable opening out of the hull.
+            var mesh=new Mesh { name="Wind harp frame",indexFormat=IndexFormat.UInt32 };
+            mesh.SetVertices(vertices);
+            int n=indices.Count;
+            for(int i=0;i<n;i+=3){
+                indices.Add(indices[i]);indices.Add(indices[i+2]);indices.Add(indices[i+1]);
+            }
+            mesh.SetTriangles(indices,0);
+            indices.RemoveRange(n,n);
+            return mesh;
+        }
         public Mesh Bake(string name){
             var m=new Mesh { name=name,indexFormat=IndexFormat.UInt32 };
             m.SetVertices(vertices);m.SetUVs(0,uv);m.SetColors(colors);m.SetTriangles(indices,0);
@@ -46,7 +59,7 @@ public sealed class WindGarden : IDisposable {
     static readonly Color Pearl=new Color(.995f,.95f,.81f),Gold=new Color(1,.647f,.19f),
         Jade=new Color(.067f,.38f,.50f),Light=new Color(.59f,1,.98f);
     static Vector3 Arc(float a)=>new Vector3(Mathf.Cos(a),Mathf.Sin(a),0);
-    static Mesh Harp(){
+    static Mesh Harp(out Mesh frame){
         var m=new Form();
         // The two tapered branches meet at the foot and unfurl into a lyre.
         for(int j=-1;j<=1;j+=2){
@@ -68,18 +81,27 @@ public sealed class WindGarden : IDisposable {
                     float span=Mathf.Sin(Mathf.PI*u)*1.13f;
                     return mid+span*(tangent*Mathf.Cos(v*Tau)+Vector3.forward*.32f*Mathf.Sin(v*Tau));
                 },(u,v)=>Color.Lerp(k%3==0?Gold:Jade,Pearl,u));
-                m.Jewel(stem-Vector3.forward*1.21f,Vector3.one*.34f,k%2==0?Light:Gold);
+                // Set the stone in a bezel on the actual tapered bow.
+                float depth=.08f+1.12f*Mathf.Sin(a*Mathf.PI);
+                var seat=stem-Vector3.forward*depth;
+                m.Jewel(seat,new Vector3(.43f,.43f,.18f),Gold,0);
+                m.Jewel(seat-Vector3.forward*.13f,Vector3.one*.31f,k%2==0?Light:Gold);
+                m.Cord(4,t=>Vector3.Lerp(stem,normal*12.86f,t),t=>.064f,Gold);
             }
             m.Jewel(Bow(1),Vector3.one*.6f,Gold);
+            m.Cord(20,t=>Bow(1)*(1-t)+Vector3.up*(17.46f*t+.51f*Mathf.Sin(t*Mathf.PI)),t=>.13f+.08f*t,Gold);
             m.Cord(16,t=>Bow(1)+new Vector3(side*3*t,6*t-3*t*t,0),t=>.45f*(1-t),Gold,1);
             for(int f=0;f<3;f++){
-                float x=side*(1.8f+f*2.38f);
-                m.Cord(2,t=>new Vector3(x,-14-5*t+f*.28f,0),t=>.044f,Gold,1);
-                m.Jewel(new Vector3(x,-19+f*.28f,0),new Vector3(.27f,1.43f,.27f),Light);
+                var pin=Bow(.042f+.057f*f);
+                var drop=new Vector3(pin.x,-19+f*.28f,0);
+                m.Jewel(pin,new Vector3(.26f,.25f,.31f),Gold);
+                m.Cord(2,t=>Vector3.Lerp(pin,drop,t),t=>.044f,Gold,1);
+                m.Jewel(drop,new Vector3(.27f,1.43f,.27f),Light);
             }
         }
         m.Jewel(new Vector3(0,-15.64f,0),new Vector3(1.13f,2.56f,1.07f),Gold);
         m.Jewel(new Vector3(0,15.6f,0),new Vector3(.83f,3.17f,.83f),Gold);
+        frame=m.Frame();
         for(int k=0;k<27;k++){
             var p=Arc(k*Tau/27)*11.53f;
             m.Jewel(p,Vector3.one*(k%3==0?.163f:.08f),Pearl);
@@ -174,7 +196,7 @@ public sealed class WindGarden : IDisposable {
     readonly Ribbon[] trails=new Ribbon[4];
     GameObject root;
     public readonly CloudHavens havens=new CloudHavens();
-    Mesh gate,animal,farAnimal;
+    Mesh gate,frame,animal,farAnimal;
     readonly MeshFilter[] rayMeshes=new MeshFilter[RayVoyage.Count];
     Material silk,trace;
     Transform Show(Mesh m,Transform parent){
@@ -204,8 +226,12 @@ public sealed class WindGarden : IDisposable {
         root=new GameObject("风眠云海");
         silk=new Material(Resources.Load<Shader>("WindSilk"));
         trace=new Material(Resources.Load<Shader>("WindTrail"));
-        gate=Harp();animal=Manta(true);farAnimal=Manta(false);
-        for(int i=0;i<gates.Length;i++)gates[i]=Show(gate,root.transform);
+        gate=Harp(out frame);animal=Manta(true);farAnimal=Manta(false);
+        for(int i=0;i<gates.Length;i++){
+            var harp=gates[i]=Show(gate,root.transform);
+            harp.gameObject.layer=IslandContact.Layer;
+            harp.gameObject.AddComponent<MeshCollider>().sharedMesh=frame;
+        }
         for(int i=0;i<school.Length;i++){
             school[i]=Show(farAnimal,root.transform);
             rayMeshes[i]=school[i].GetComponent<MeshFilter>();
@@ -223,12 +249,15 @@ public sealed class WindGarden : IDisposable {
             return;
         }
         if(!root)Create();
-        if(!root.activeSelf)root.SetActive(true);
+        bool sync=!root.activeSelf;
+        if(sync)root.SetActive(true);
         silk.SetFloat("_WindClock",clock);
         silk.SetFloat("_Reveal",Mathf.SmoothStep(0,1,Mathf.InverseLerp(74,115,p.y)));
         for(int i=0;i<gates.Length;i++){
             var center=CloudFlight.Nearest(CloudFlight.Harps[i],p);
+            if(gates[i].position==center)continue;
             gates[i].SetPositionAndRotation(center,Quaternion.LookRotation(CloudFlight.Normal(i)));
+            sync=true;
         }
         for(int i=0;i<school.Length;i++){
             var pose=RayVoyage.Sample(i,clock,p);
@@ -240,6 +269,7 @@ public sealed class WindGarden : IDisposable {
             var target=(pose.center-p).sqrMagnitude<threshold*threshold?animal:farAnimal;
             if(current!=target)rayMeshes[i].sharedMesh=target;
         }
+        if(sync)Physics.SyncTransforms();
         for(int i=0;i<trails.Length;i++){
             var t=trails[i];
             bool own=i<2;
@@ -251,7 +281,7 @@ public sealed class WindGarden : IDisposable {
     }
     public void Dispose(){
         havens.Dispose();
-        IslandResources.Free(root);IslandResources.Free(gate);
+        IslandResources.Free(root);IslandResources.Free(gate);IslandResources.Free(frame);
         IslandResources.Free(animal);IslandResources.Free(farAnimal);
         IslandResources.Free(silk);IslandResources.Free(trace);
     }

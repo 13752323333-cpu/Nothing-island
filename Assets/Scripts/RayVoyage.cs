@@ -24,8 +24,10 @@ public sealed class RayVoyage {
     public static Frame Sample(int i,float clock,Vector3 near){
         int family=i/3,age=i%3;
         float a=clock*(.094f-.011f*family)+family*2.18f-.144f*age;
-        float r=92+family*18+age*10;
-        var origin=family==0?new Vector3(-115,219,103):family==1?new Vector3(218,197,-96):new Vector3(-23,252,-254);
+        // Leave room for the outer calf and the adult's extended fins
+        // between the first two lyres and the flowering island.
+        float r=(family==0?76:92+family*18)+age*10;
+        var origin=family==0?new Vector3(-115,230,107):family==1?new Vector3(218,197,-96):new Vector3(-23,252,-254);
         var pos=origin+new Vector3(Mathf.Sin(a)*r,7*Mathf.Sin(2*a)-age*6,Mathf.Cos(a)*r);
         return new Frame {
             center=CloudFlight.Nearest(pos,near),

@@ -66,6 +66,22 @@ public static class RoostCheck {
                 hero.Put(p,-23,24,1,t,-100);
                 Photo("Isle"+i,p,p+new Vector3(3,5,-8),center,t);
             }
+            // A passing traveller can ride the centre in either direction,
+            // but cannot cross the metal frame, even on a repeated tile.
+            for(int i=0;i<CloudFlight.Harps.Length;i++){
+                var axis=CloudFlight.Normal(i);
+                var turn=Quaternion.LookRotation(axis);
+                foreach(int side in new[]{-1,1}){
+                    var hub=CloudFlight.Harps[i]+Vector3.right*(side<0?CloudFlight.Tile:0);
+                    garden.Step(5,hub,0,22);
+                    var direction=axis*side;
+                    bool Blocked(Vector3 local)=>Physics.SphereCast(hub+turn*local-direction*3,
+                        .51f,direction,out _,6,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore);
+                    if(Blocked(Vector3.zero) || Blocked(Vector3.right*10.6f) ||
+                       !Blocked(up*15.6f) || !Blocked(new Vector3(1.84f,-19,0)))
+                        throw new Exception("Harp opening or fitting "+i+" from "+side);
+                }
+            }
             var trip=new RayVoyage();
             for(int i=-1;i<RayVoyage.Count;i++){
                 float t=6.33f;var p=i<0?CloudFlight.Arrival:RayVoyage.Sample(i,t,Vector3.zero).Seat(false)+up*6;
