@@ -6,6 +6,8 @@ Shader "Kongling/Tide" {
     #pragma vertex vert
     #pragma fragment frag
     #include "UnityCG.cginc"
+    #include "MarineWater.cginc"
+    float3 _IslandSun;
     float _T,_Level,_WaterView;
     float4 _Deep,_GlowTint,_Echo;
     struct io{float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float kind:TEXCOORD2;float4 c:COLOR;};
@@ -30,10 +32,11 @@ Shader "Kongling/Tide" {
         float3 n=normalize(i.n+.00001);
         if(dot(v,n)<0)n=-n;
         float rim=pow(1-saturate(dot(v,n)),3);
-        float2 q=i.p.xz*4+i.p.y*.8;
-        float a=sin(q.x+sin(_T+q.y*.79))+cos(q.y+sin(q.x*.71-_T*.84));
-        float caustics=pow(saturate(1-abs(a)*.76),6);
-        float sun=saturate(.46+.54*dot(n,float3(.45,.81,-.37)));
+        float3 sunRay=WetRay(_IslandSun);
+        float depth=max(0,_Level-i.p.y);
+        float2 hit=i.p.xz+depth*sunRay.xz/sunRay.y;
+        float caustics=FocusedLight(hit*2.83,depth,_T*.71);
+        float sun=saturate(.34+.66*dot(n,sunRay));
         float3 c=i.c.rgb*(.24+.59*sun+caustics*.30)+_Deep.rgb*.11+_GlowTint.rgb*.12*rim;
         if(abs(i.kind-1)<.2)c*=.76+.15*sin(i.p.y*8+i.p.z*7)+.061*sin(i.p.x*27+i.p.z*35);
         if(i.kind>1.5 && i.kind<3.5)c=i.c.rgb*(1.17+.18*sin(_T*2+i.p.z*4.28))+.085;
@@ -41,8 +44,10 @@ Shader "Kongling/Tide" {
         float t=max(0,_T-_Echo.w);
         float r=length(i.p-_Echo.xyz)-t*3.4;
         c+=_GlowTint.rgb*.48*exp(-r*r*2.1-t*.45);
-        c=lerp(c,_Deep.rgb,1-exp(-max(0,d-2)*.091*_WaterView));
-        c=lerp(c,_Deep.rgb,(1-_WaterView)*saturate((_Level-i.p.y)*.29));
+        float path=lerp(min(d,depth/max(.19,v.y)),d,_WaterView);
+        float3 trans=exp(-float3(.198,.069,.048)*path);
+        float3 scatter=lerp(float3(.071,.278,.321),_Deep.rgb,.35);
+        c=sqrt(max(0,c*c*trans+scatter*scatter*(1-trans)));
         return float4(c,1);
     }
     ENDCG

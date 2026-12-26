@@ -28,7 +28,8 @@ public sealed partial class DeepSea {
                 h=-49+13*Cos(.145f*r)+n*16+ridge*2;break;
             case 1: // weathered fault staircases
                 float terrace=3.4f+2*Sin(.089f*z+x*.036f)+n*5;
-                h=-72+Mathf.Floor(terrace)*6+ridge*1.75f;break;
+                float shelf=Mathf.Floor(terrace);
+                h=-72+(shelf+S(.65f,1,terrace-shelf))*6+ridge*1.75f;break;
             case 2: // two deep trenches, divided by a narrow spine
                 float g=(Mathf.Abs(x-10*Sin(z*.071f))-31)/12;
                 h=-37-42*Mathf.Exp(-g*g)+ridge*5+n*19;break;
@@ -42,64 +43,46 @@ public sealed partial class DeepSea {
                 float bowl=Mathf.Sqrt((Mathf.Abs(x)-46)*(Mathf.Abs(x)-46)+z*z);
                 h=-39-41*Mathf.Exp(-bowl*bowl*.0018f)+7*Cos(bowl*.25f)+n*14;break;
         }
-        h=Mathf.Clamp(h+micro*3,-85,-17);
+        // Meandering sand waves perpendicular to the local current.
+        float drift=Sin(.079f*z+isle)+.34f*Cos(x*.18f);
+        float ripple=(.118f+.15f*micro)*Sin(x*1.07f+.52f*z+drift*2.6f+3*n)+.06f*Sin(z*.47f+x*.62f);
+        h=Mathf.Clamp(h+micro*3+ripple,-85,-17);
         float lane=1-S(10,23,Mathf.Abs(x-Channel((z-18)/54)));
         float ramp=Bed(z)+12*(1-S(-56,-5,z));
-        h=Mathf.Lerp(h,ramp+(1-S(-15,-9,z))*micro*2,lane*S(-76,-47,z)*(1-S(75,94,z)));
+        h=Mathf.Lerp(h,ramp+(1-S(-15,-9,z))*(micro*2+ripple),lane*S(-76,-47,z)*(1-S(75,94,z)));
         // Leave a shelf between the descent and the ruin. A camera behind a
         // small swimmer must not land under the uphill side of the path.
-        float shelf=Bed(-26)+12*(1-S(-56,-5,-26));
+        float landing=Bed(-26)+12*(1-S(-56,-5,-26));
         float brush=Mathf.Max(Mathf.Abs(x),Mathf.Abs(z+26)*.81f);
-        h=Mathf.Lerp(shelf+.39f*micro,h,S(9,16,brush));
+        h=Mathf.Lerp(landing+.23f*micro+.11f*n+.32f*ripple,h,S(9,16,brush));
         // A continuous rising bank bounds swimming, even above the tunnel.
         float lip=r+1.6f*Sin(x*.21f)+2*Sin(.19f*z);
         return Mathf.Lerp(h,6+ridge,S(86,Radius,lip));
     }
     Vector3 Bottom(float x,float z)=>new Vector3(x,Ground(x,z),z);
-    void Basin(ForestMesh m){
-        for(int x=-112;x<112;x+=2)for(int z=-112;z<112;z+=2){
-            if(x*x+z*z>112*112)continue;
-            var a=Bottom(x,z);var b=Bottom(x,z+2);var c=Bottom(x+2,z+2);var d=Bottom(x+2,z);
-            Color sand=Color.Lerp(stone,C(0xabcba5),.3f+.17f*Cos(z*.11f)+.1f*Sin(x*.14f));
-            m.Facet(a,b,c,sand,1,true);m.Facet(a,c,d,sand,1,true);
-        }
-        for(int i=0;i<216;i++){
-            var a=Rad(i*2.39996f)*m.Range(21,94);
-            if(Mathf.Abs(a.x-Channel((a.z-18)/54))<19 && a.z> -78)continue;
-            var b=Bottom(a.x,a.z)-Y*3;
-            float h=m.Range(3,19)*(isle==1||isle==5?1.5f:1);
-            float r=m.Range(1.4f,6.7f);
-            var peak=b+Y*h+Rad(i)*m.Range(.1f,3.4f);
-            m.Tube(b,peak,r,r*.74f,stone*m.Range(.62f,1.22f),isle==1?6:9,0,true);
-            m.Tube(peak,peak+Y*(isle==5?8:r*.43f),r*.75f,r*.09f,stone*1.3f,7,0,true);
-        }
-        // Water ceiling and distant scattering shell.
-        m.Oval(Y*-32,new Vector3(187,164,187),Color.white,8,32,20);
-        m.Quad(new Vector3(-127,0,-127),new Vector3(-127,0,127),
-               new Vector3(127,0,127),new Vector3(127,0,-127),Color.white,9);
-    }
-
     // A winding, through-swimmable shell. Inner vault, outer cap and both
     // portal rims have matching solid triangles. The seafloor is continuous.
     void Tunnel(ForestMesh m){
-        const int runs=36,arcs=22;
+        const int runs=54,arcs=32;
         Vector3 V(int k,int j,bool outer){
             float t=k/(float)runs;
             float a=(j/(float)arcs*1.26f-.13f)*Mathf.PI;
             float room=S(.21f,.46f,t)*(1-S(.58f,.8f,t));
-            float r=7+room*4+.5f*Sin(19*t+isle)+.47f*Cos(a*7+k*.6f);
-            float h=10+room*6+Sin(24*t+j)+.52f*Sin(a*5-isle);
-            if(outer){r+=7.6f+1.8f*Cos(k*1.24f+j*.44f);h+=10+3*Sin(j*2+t*14);}
-            return Route(t)+new Vector3(Cos(a)*r,Sin(a)*h,0);
+            float joint=Mathf.PerlinNoise(Cos(a)*3+8+isle,15*t+Sin(a)*2)-.5f;
+            float r=7+room*4+.5f*Sin(19*t+isle)+.47f*Cos(a*7+k*.42f)+joint*1.44f;
+            float h=10+room*6+.76f*Sin(24*t+a*6)+.52f*Sin(a*5-isle)+joint*2;
+            if(outer){r+=7.6f+1.8f*Cos(k*.47f+j*.31f);h+=10+3*Sin(j*.69f+t*14)+joint*3;}
+            float relief=outer?1.94f*Sin(a*3+isle)+.87f*Cos(a*7+isle)+joint*2.1f:0;
+            return Route(t)+new Vector3(Cos(a)*r,Sin(a)*h,relief);
         }
         for(int k=0;k<runs;k++)for(int j=0;j<arcs;j++){
-            var rock=stone*m.Range(.81f,1.13f);
+            var rock=stone*(.95f+.08f*Cos(j*.41f+k*.15f));
             m.Quad(V(k,j,false),V(k+1,j,false),V(k+1,j+1,false),V(k,j+1,false),rock,0,true);
             m.Quad(V(k,j,true),V(k,j+1,true),V(k+1,j+1,true),V(k+1,j,true),rock*1.24f,0,true);
             if(k==0)m.Quad(V(0,j,false),V(0,j+1,false),V(0,j+1,true),V(0,j,true),rock,0,true);
             if(k==runs-1)m.Quad(V(runs,j,false),V(runs,j,true),V(runs,j+1,true),V(runs,j+1,false),rock,0,true);
         }
-        for(int k=0;k<runs;k++){
+        for(int k=0;k<runs;k+=2){
             float t=k/(float)runs;
             for(int side=-1;side<=1;side+=2){
                 var a=Route(t)+X*side*(5.62f+Sin(k*.74f)*.62f);

@@ -10,6 +10,7 @@ internal static class IslandWeather {
     static readonly Vector3[] Sun={
         new Vector3(1.23f,1,.52f),new Vector3(-.88f,.31f,.34f),new Vector3(.41f,.66f,-.58f),
         new Vector3(.27f,.86f,.32f),new Vector3(.76f,.57f,.33f),new Vector3(.27f,.39f,.87f)};
+    public static Vector3 SunDirection(int island)=>island<Sun.Length?Sun[island].normalized:new Vector3(.57f,.79f,-.34f).normalized;
     public static Color Tint(int i)=>C(Haze[i]);
     // Environment and render distance follow geography, even when the
     // locomotion controller no longer considers the traveller grounded.

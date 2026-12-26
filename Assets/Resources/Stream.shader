@@ -8,6 +8,7 @@ Shader "Kongling/Stream" {
  #pragma fragment frag
  #include "UnityCG.cginc"
  #include "GroveLight.cginc"
+ #include "MarineWater.cginc"
  #include "IslandAir.cginc"
  sampler2D _Mirror;
  float _Silver;
@@ -36,6 +37,10 @@ Shader "Kongling/Stream" {
  io vert(appdata_full v) {
     io o;float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
     o.bed=v.texcoord.xy;
+    if(_Kind==10 && _Silver<.01){
+        float h=SeaWaves(p.xz*2.83,_Breeze*.71).x;
+        p.y+=h*.098*smoothstep(.045,.6,o.bed.x)*(1-.71*_GroveCalm);
+    }
     o.p=mul(UNITY_MATRIX_VP,float4(p,1));o.screen=ComputeScreenPos(o.p);o.q=p;o.c=v.color.rgb;return o;
  }
  float4 frag(io i):SV_Target{
@@ -63,8 +68,13 @@ Shader "Kongling/Stream" {
     a=lerp(.5,a,wind);b=lerp(.5,b,wind);sw*=wind;
     float blur=saturate(fwidth(drift.y)*22);
     float small=1-_GroveMix*(.45+.47*blur);
-    float3 N=normalize(float3(((a-.5)*.27+sw*.052)*small,1,(b-.5)*.32*small+rim*.13));
-    float fresnel=.045+.9*pow(1-saturate(abs(dot(N,V))),4.5);
+    float4 gravity=SeaWaves(p.xz*2.83,t*.71);
+    float2 capillary=Capillary(p.xz*2.83,t*.71);
+    float2 slope=(gravity.yz*.28+capillary*.63*fine)*wind;
+    slope+=float2((a-.5)*.092,(b-.5)*.092)*small;
+    float3 N=normalize(float3(-slope.x,1,-slope.y+rim*.13));
+    float mu=saturate(abs(dot(N,V)));
+    float fresnel=WaterFresnel(mu);
     float3 sky=lerp(float3(.28,.62,.68),float3(.76,.91,1),_HighView);
     float3 c=lerp(float3(.016,.191,.249),i.c*1.13,shallow);
     float sparkle=smoothstep(.69,.91,a*.65+b*.35)*fine;
@@ -96,9 +106,15 @@ Shader "Kongling/Stream" {
     sparkle*=lerp(1,.51,_GroveMix);
     float alpha=saturate(.23+.39*(1-shallow)+fresnel*.52+foam*.35+sparkle*.37+abs(rim)*.27);
     alpha=lerp(alpha,max(.48,alpha),_IslandPresence);
+    float pathLength=depth/max(.42,sqrt(saturate(1-(1-mu*mu)/1.777)));
+    float3 trans=exp(-float3(.21,.081,.058)*pathLength);
+    float3 body=lerp(float3(.061,.214,.253),_IslandMist*.47,.37*_IslandPresence);
+    c=sqrt(max(0,c*c*trans+body*body*(1-trans)));
     if(_WaterView>0 && V.y<0){
-        c=lerp(c,lerp(float3(.18,.67,.73),float3(.105,.251,.231),_GroveMix)+float3(.47,.39,.24)*(a*.69+b*.31),_WaterView);
-        alpha=lerp(alpha,.6,_WaterView);
+        float window=smoothstep(-.018,.047,1-1.777*(1-mu*mu));
+        float3 air=lerp(float3(.49,.72,.816),_IslandSky,_IslandPresence*.66);
+        c=lerp(c,lerp(body,air,window)+.08*gravity.w,_WaterView);
+        alpha=lerp(alpha,lerp(.94,.36,window),_WaterView);
     }
     c=lerp(c,float3(.62,.81,.88),smoothstep(65,390,d)*.79);
     c=IslandAir(c,i.q,d);

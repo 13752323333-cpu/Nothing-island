@@ -4,16 +4,10 @@ using UnityEngine;
 [ExecuteAlways,RequireComponent(typeof(Camera))]
 public sealed class TideLens : MonoBehaviour {
     Material lens;
-    public void Show(float clock,float immersion,Color deep,Color light){
+    public void Show(float immersion){
         if(!lens)lens=new Material(Resources.Load<Shader>("TideLens"));
         enabled=true;
-        lens.SetColor("_Deep",deep);lens.SetColor("_Tint",light);
-        lens.SetFloat("_T",clock);lens.SetFloat("_Wet",immersion);
-        var cam=GetComponent<Camera>();
-        float k=Mathf.Tan(cam.fieldOfView*Mathf.Deg2Rad*.5f);
-        lens.SetVector("_Right",transform.right*cam.aspect*k);
-        lens.SetVector("_Up",transform.up*k);
-        lens.SetVector("_Look",transform.forward);
+        lens.SetFloat("_Wet",immersion);
     }
     void OnRenderImage(RenderTexture source,RenderTexture target){
         if(lens && lens.shader.isSupported)Graphics.Blit(source,target,lens);

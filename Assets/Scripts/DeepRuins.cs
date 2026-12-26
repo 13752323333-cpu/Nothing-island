@@ -31,6 +31,7 @@ public sealed partial class DeepSea {
             }
         }
         void Lantern(Vector3 p,float r){
+            RegisterLamp(p,r);
             m.Tube(p-Y*r,p-Y*r*.77f,r,r*.9f,brass,8,5,false);
             m.Tube(p+Y*r*.74f,p+Y*r*1.34f,r*1.32f,r*.16f,stone,8,2,false);
             m.Oval(p,new Vector3(.72f,.97f,.72f)*r,light,4,12,9);

@@ -57,6 +57,7 @@ public static class DeepCheck {
                 var b=sea.Ruin;float t=18+i*1.14f;
                 sea.Step(t,b);
                 Shot("Memory"+i,sea.Encounter+new Vector3(-1,0,-5),sea.Encounter,t,4);
+                Shot("Window"+i,sea.Origin+new Vector3(0,-12,-34),sea.Origin+new Vector3(8,0,-24),t,4);
                 Shot("Gate"+i,b+new Vector3(-2.8f,7.4f,-19),b+new Vector3(.3f,7,0),t,7);
                 Shot("Vista"+i,b+new Vector3(6,20,-30),b+Vector3.up*3,t+2,9);
                 Shot("Cave"+i,sea.Passage(.365f),sea.Pearl,t+3,5);

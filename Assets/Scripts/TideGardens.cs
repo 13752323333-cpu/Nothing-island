@@ -8,10 +8,10 @@ using Object=UnityEngine.Object;
 // bottom, tree roots and the capsule stay authoritative for swimming.
 public sealed class TideGardens : IDisposable {
     public static readonly string[] Titles={"候潮花","昨日时钟","相思枝","送花亭","守夜灯","星镜","苇间潭"};
-    static readonly int[] Deep={0x0a5064,0x235775,0x154844,0x512d62,0x134253,0x181e51,0x0b493c};
-    static readonly int[] Kelp={0x27bea9,0x4bbac0,0x45b78a,0x9878c3,0x189898,0x456cce};
-    static readonly int[] Bloom={0xa6fff4,0xffce6d,0xff7661,0xff99cd,0xffae47,0xc7acff,0x8bffbb};
-    static readonly int[] Heart={0xffe293,0xfff7cc,0xffdda0,0xffeee2,0xfff599,0x7feaff};
+    static readonly int[] Deep={0x0e5264,0x235775,0x174e47,0x2a5261,0x134253,0x183052,0x0b493c,0x1c524a};
+    static readonly int[] Kelp={0x27bea9,0x4bbac0,0x45b78a,0x9878c3,0x189898,0x456cce,0x518457};
+    static readonly int[] Bloom={0xa6fff4,0xffce6d,0xff7661,0xff99cd,0xffae47,0xc7acff,0x8bffbb,0x87b38f};
+    static readonly int[] Heart={0xffe293,0xfff7cc,0xffdda0,0xffeee2,0xfff599,0x7feaff,0xe7d6ac};
     static readonly Vector3 x=Vector3.right,y=Vector3.up,z=Vector3.forward;
     const float Tau=2*Mathf.PI;
     readonly IslandPools pools;
@@ -35,11 +35,12 @@ public sealed class TideGardens : IDisposable {
         bool wet=here!=null && cam.position.y<here.level;
         if(wet){
             if(!lens)lens=cam.gameObject.AddComponent<TideLens>();
-            lens.Show(t,Mathf.Clamp01((here.level-cam.position.y)*2.6f),C(Deep[here.isle]),C(Bloom[here.isle]));
+            lens.Show(Mathf.Clamp01((here.level-cam.position.y)*2.6f));
         }else if(lens)lens.enabled=false;
         for(int i=0;i<beds.Length;i++){
             Pool l=pools.all[i];
-            bool near=resident==l.isle && Mathf.Abs(l.x-p.x)<l.rx+23 && Mathf.Abs(l.z-p.z)<l.rz+23;
+            bool local=resident==l.isle || (l.isle==HiddenCove.Index && HiddenCove.Above(p) && Mathf.Abs(p.y-l.level)<16);
+            bool near=local && Mathf.Abs(l.x-p.x)<l.rx+23 && Mathf.Abs(l.z-p.z)<l.rz+23;
             if(near && beds[i]==null)beds[i]=new Bed(l,i);
             if(beds[i]==null)continue;
             var go=beds[i].root.gameObject;
@@ -191,11 +192,8 @@ public sealed class TideGardens : IDisposable {
             }
         }
         void Fish(ForestMesh m,Color color){
-            m.Oval(Vector3.zero,new Vector3(.092f,.134f,.313f),color,4,11,8);
-            m.Oval(y*.047f+z*.036f,new Vector3(.087f,.1f,.249f),Color.Lerp(color,dark,.6f),4);
+            m.ReefFish(new Vector3(.092f,.134f,.313f),Color.Lerp(color,dark,.42f),Color.Lerp(color,C(0xd7ceae),.61f),12,10);
             for(int k=-1;k<=1;k+=2){
-                m.Facet(-z*.19f,-z*.48f+y*.2f*k,-z*.411f,glow,4);
-                m.Facet(-z*.15f,-z*.46f+y*.17f*k,-z*.37f,color,4);
                 var eye=x*k*.071f+z*.177f+y*.037f;
                 m.Oval(eye,Vector3.one*.029f,C(0x12233c),4,7,4);
                 m.Oval(eye+x*k*.021f+y*.009f,Vector3.one*.009f,Color.white,2,5,3);
@@ -304,6 +302,13 @@ public sealed class TideGardens : IDisposable {
                     m.Hoop(b+y*.71f,x,z,.56f,.026f,bud,2);
                     Star(b-a+y*.412f,.195f);
                 }
+            }else if(id==HiddenCove.Index){
+                for(int j=0;j<18;j++){
+                    float angle=Tau*j/18;
+                    float h=m.Range(.77f,1.82f);
+                    Blade(m,a+Rad(angle)*.54f,angle,h,.092f,leaf,.43f);
+                }
+                Star(y*.91f,.12f);
             }else{
                 var o=a+y*1.49f;
                 m.Hoop(o,x,y,1.32f,.083f,leaf,0,60);

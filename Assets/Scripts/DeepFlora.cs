@@ -7,24 +7,46 @@ public sealed partial class DeepSea {
     void Grow(){
         for(int part=0;part<8;part++){
             var m=new ForestMesh(7238+isle*167+part);
-            for(int j=0;j<104;j++){
+            for(int j=0;j<86;j++){
                 var d=Rad((part+m.Range(0,1))*Tau/8);
                 var q=d*m.Range(10,89);
                 if(Mathf.Abs(q.z+26)<15 && Mathf.Abs(q.x)<StoryMargin)continue;
                 if(Mathf.Abs(q.x)<6.75f && q.z> -49 && q.z<19)continue;
                 if(q.z>=17 && q.z<73 && Mathf.Abs(q.x-Channel((q.z-18)/54))<15)continue;
-                float h=m.Range(1.74f,7.91f);
-                Patch(m,Bottom(q.x,q.z)-Y*.35f,h);
+                float h=m.Range(1.12f,5.58f);
+                var hold=Bottom(q.x,q.z);
+                if(hold.y> -2.2f)continue;
+                // At depth, light-hungry kelp yields to shorter, sparse growth.
+                float size=.39f+.61f*S(-67,-19,hold.y);
+                Patch(m,hold-Y*.19f,h*size);
             }
             for(int j=0;j<8;j++){
                 float t=(part+j/8f)/8f;
-                Patch(m,Route(t)+X*(j%2==0?-1:1)*m.Range(4.1f,5.7f)-Y*.32f,m.Range(1.27f,3.87f));
+                Patch(m,Route(t)+X*(j%2==0?-1:1)*m.Range(4.1f,5.7f)-Y*.32f,m.Range(1.1f,2.43f));
             }
             for(int j=0;j<17;j++){
                 float x=(j%2==0?1:-1)*m.Range(5.1f,14.7f);
                 float z=-43+(part+m.Range(0,1))*7.51f;
                 if(Mathf.Abs(z+26)<15 && Mathf.Abs(x)<StoryMargin)continue;
-                Patch(m,Bottom(x,z)-Y*.23f,m.Range(1.4f,5.3f));
+                Patch(m,Bottom(x,z)-Y*.23f,m.Range(1.26f,3.96f));
+            }
+            // Clonal runners break up the edges of open sand. Use a separate
+            // random stream to keep the sparse vegetation out of the route.
+            var shoots=new ForestMesh(1789+53*part+isle*83);
+            for(int j=0;j<19;j++){
+                float z=shoots.Range(-45,14);
+                float side=(part%2==0?1:-1);
+                float x=side*shoots.Range(3.8f,19.2f);
+                if(Mathf.Abs(z+26)<15 && Mathf.Abs(x)<StoryMargin)continue;
+                float scale=shoots.Range(.21f,.79f);
+                for(int stem=0;stem<6;stem++){
+                    float phase=stem*2.4f+z;
+                    var b=Bottom(x+scale*Sin(phase),z+scale*Cos(phase)*2);
+                    float h=scale*shoots.Range(.55f,1.21f);
+                    var tint=Color.Lerp(green,stone,.26f+Sin(phase)*.21f);
+                    for(int k=0;k<3;k++)
+                        Frond(m,b-Y*.09f,Rad(k*2.4f+phase),h*(1-k*.14f),.052f*h,tint,.34f);
+                }
             }
             Add(m,"潮间林 "+part);
         }
@@ -32,26 +54,18 @@ public sealed partial class DeepSea {
         for(int j=0;j<3880;j++){
             var q=new Vector3(dust.Range(-69,69),dust.Range(-78,-7),dust.Range(-68,88));
             if(j<620)q=Route(j/620f)+X*dust.Range(-5,5)+Y*dust.Range(1,8);
-            float r=dust.Range(.014f,.078f);
+            float r=dust.Range(.009f,.047f);
             dust.Oval(q,new Vector3(r,isle==3?r*.49f:r,isle==3?r*2:r),j%4==0?light:bud,7,4,2);
         }
         Add(dust,"浮光");
     }
     void Frond(ForestMesh m,Vector3 o,Vector3 d,float height,float width,Color c,float curve){
-        var side=Vector3.Cross(d,Y).normalized;
-        var a=o;var b=o;
-        for(int k=1;k<=6;k++){
-            float f=k/6f;
-            var p=o+Y*height*(f-.34f*curve*f*f)+d*height*(f*f*curve+.089f*Sin(5*f));
-            var w=side*(width*Sin(f*3.127f)+.01f);
-            m.Quad(a,b,p+w,p-w,Color.Lerp(green*.31f,c,f),3);
-            a=p-w;b=p+w;
-        }
+        m.Blade(o,d,height,width,c,curve);
     }
     void Coral(ForestMesh m,Vector3 a,Vector3 d,float r,int n){
         var b=a+d;
         m.Tube(a,b,r,r*.72f,Color.Lerp(bud,stone,n*.21f),5,3,false);
-        if(n==0){m.Oval(b,Vector3.one*r*1.43f,light,4,5,3);return;}
+        if(n==0){m.Oval(b,Vector3.one*r*1.21f,Color.Lerp(bud,C(0xe5d1b8),.44f),3,5,3);return;}
         for(int k=-1;k<=1;k+=2)
             Coral(m,b,Quaternion.Euler(m.Range(-25,25),0,k*m.Range(18,46))*d*.75f+Y*d.magnitude*.26f,r*.67f,n-1);
     }
@@ -59,11 +73,16 @@ public sealed partial class DeepSea {
         float a=m.Range(0,Tau);
         var dir=Rad(a);
         Color leaf=Color.Lerp(green,bud,m.Range(.09f,.61f));
-        m.Oval(q,new Vector3(.32f,.21f,.29f)*h,stone*m.Range(.74f,1.49f),0,7,4);
+        m.Oval(q,new Vector3(.29f,.12f,.24f)*h,stone*m.Range(.74f,1.49f),0,7,4);
         if(isle==0){
-            // Clams and a soft spiral of leaf cups.
-            for(int k=0;k<8;k++)Frond(m,q,Rad(k*2.4f+a),h*(k%2==0?.91f:.57f),h*.14f,k%2==0?bud:green,.64f);
-            m.Oval(q+Y*h*.59f,Vector3.one*h*.117f,light,4,8,5);
+            // Fluted clam mantle between ribbons of eelgrass.
+            for(int k=0;k<8;k++)Frond(m,q,Rad(k*2.4f+a),h*(k%2==0?.91f:.57f),h*.069f,k%2==0?leaf:green,.49f);
+            var lip=q+Y*h*.21f;
+            for(int j=0;j<12;j++){
+                float u=j*Tau/12,v=(j+1)*Tau/12;
+                Vector3 Rim(float t)=>lip+(Rad(t)*.185f+Y*(.042f+.034f*Cos(t*6)))*h;
+                m.Quad(lip+Rad(u)*h*.049f,lip+Rad(v)*h*.049f,Rim(v),Rim(u),j%2==0?bud:green,3);
+            }
         }else if(isle==1){
             // Amber ladders. The oldest leaves are closest to the bottom.
             var b=q+Y*h*1.19f;
@@ -71,28 +90,48 @@ public sealed partial class DeepSea {
             for(int k=0;k<13;k++){
                 float f=k/14f;
                 var p=Vector3.Lerp(q,b,f)+Y*.11f*h;
-                var d=dir*(k%2==0?1:-1);var w=Vector3.Cross(d,Y)*h*.086f;
-                var tip=p+(d*(.39f-.22f*f)+Y*.22f)*h;
-                var mid=(p+tip)*.5f;
-                m.Quad(p,mid+w,tip,mid-w,Color.Lerp(green,bud,f),3);
+                var d=dir*(k%2==0?1:-1);
+                Frond(m,p,d,h*(.42f-.19f*f),.057f*h,Color.Lerp(green,bud,f*.63f),.85f);
             }
-            m.Oval(b,new Vector3(.066f,.16f,.066f)*h,bud,4,6,4);
+            m.Oval(b,new Vector3(.046f,.092f,.046f)*h,bud,3,6,4);
         }else if(isle==2){
             Coral(m,q,Y*h*.23f+dir*.22f,h*.064f,3);
             for(int k=0;k<4;k++)Frond(m,q,Rad(a+k*1.57f),h*.43f,h*.053f,green,.9f);
         }else if(isle==3){
-            // Upswept sea fans release drifting luminous petals.
-            var b=q+Y*h*.67f+dir*h*.28f;
-            m.StemArc(q,q+Y*h*.61f,b,h*.06f,h*.023f,green,6,3);
-            for(int k=0;k<9;k++)Frond(m,b,Rad(a+k*Tau/9),h*m.Range(.29f,.47f),h*.102f,
-                Color.Lerp(leaf,bud,m.Range(.42f,1)),1.14f);
-            m.Oval(b+Y*h*.1f,Vector3.one*h*.086f,light,4,7,4);
+            // A thin branched sea fan grows across the current. Alternate
+            // holdfasts carry younger tufts instead of a full colony.
+            if(m.Range(0,1)<.39f){
+                for(int j=0;j<11;j++)
+                    Frond(m,q,Rad(a+j*2.4f),h*m.Range(.23f,.67f),h*.028f,leaf,.65f);
+                return;
+            }
+            var across=Rad(.29f*Sin(q.x*.44f)+.49f*Cos(q.z*.57f));
+            var b=q+Y*h*.23f+dir*h*.09f;
+            var tip=Color.Lerp(bud,C(0xdcb59d),m.Range(.16f,.83f));
+            m.Tube(q-Y*.17f,b,h*.041f,h*.024f,leaf,7,3,false);
+            for(int j=-3;j<=3;j++){
+                float u=j*.33f;
+                var stem=b;
+                float length=h*m.Range(.59f,.91f)*(1-.57f*u*u);
+                for(int k=1;k<=5;k++){
+                    float f=k*.2f;
+                    var node=b+Y*(length*f)+across*(h*(.52f*u*Sin(1.47f*f)+.018f*Sin(k*3+j)))+
+                        dir*(.096f*f*f*h);
+                    var tint=Color.Lerp(leaf,tip,f);
+                    m.Tube(stem,node,h*(.018f-.011f*f),h*(.015f-.012f*f),tint,4,3,false);
+                    if(k>1){
+                        var twig=stem+Y*(h*.14f)+across*(h*((k%2==0?.071f:-.071f)+u*.047f));
+                        m.Tube(stem,twig,.007f*h,.002f*h,tip,4,3,false);
+                    }
+                    stem=node;
+                }
+            }
         }else if(isle==4){
             // Connected pairs of lantern kelp.
             for(int k=0;k<2;k++){
                 var b=q+Y*h*(.81f+k*.38f)+dir*(k-.5f)*h*.48f;
                 m.StemArc(q,b+dir*.44f-Y*h*.6f,b,h*.038f,.034f,green,5,3);
-                m.Oval(b,new Vector3(.102f,.166f,.102f)*h,k==1?bud:leaf,k==1?4:3,8,5);
+                m.Oval(b,new Vector3(.058f,.107f,.058f)*h,k==1?bud:leaf,3,8,5);
                 for(int j=0;j<3;j++)Frond(m,b-Y*h*.23f,Rad(a+j*2.094f),h*.39f,h*.069f,leaf,.59f);
             }
             for(int k=0;k<3;k++)Frond(m,q,Rad(2.1f*k),h*.55f,h*.086f,green,.73f);
@@ -100,12 +139,17 @@ public sealed partial class DeepSea {
             for(int k=0;k<7;k++)
                 Frond(m,q,Rad(a+k*2.4f),h*m.Range(.98f,2.2f),h*.096f,leaf,.24f);
         }else{
-            // A six-point rosette grows a facet along every leaf.
-            for(int k=0;k<6;k++){
-                var d=Rad(a+Tau*k/6);
-                var b=q+(d*.24f+Y*m.Range(.32f,.94f))*h;
-                m.Tube(q,b,h*.069f,h*.089f,leaf,4,3,false);
-                m.Tube(b,b+(Y+d*.42f)*h*.21f,h*.089f,.004f,k%2==0?light:bud,4,4,false);
+            // Dark water glass sponges. Hollow rims catch the skylight.
+            for(int k=0;k<5;k++){
+                var d=Rad(a+Tau*k/5);
+                var b=q+(d*.23f+Y*m.Range(.31f,.81f))*h;
+                float r=h*m.Range(.042f,.088f);
+                for(int j=0;j<8;j++){
+                    var u=Rad(j*Tau/8);var v=Rad((j+1)*Tau/8);
+                    m.Quad(q+r*.76f*u,b+r*u,b+r*v,q+r*.76f*v,leaf,3);
+                    m.Quad(b+r*u,b+r*.74f*u,b+r*.74f*v,b+r*v,bud,3);
+                    m.Quad(b+r*.74f*u,b-Y*r*.86f,b-Y*r*.86f+v*r*.14f,b+r*.74f*v,C(0x203a41),0);
+                }
             }
         }
     }
