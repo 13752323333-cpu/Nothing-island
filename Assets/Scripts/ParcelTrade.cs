@@ -9,8 +9,7 @@ internal static class BuildingTrade {
     // Cottage, teahouse, bridge, paddock, allotment, orchard, lookout, trellis.
     internal static readonly int[] Seller={6,1,2,4,3,0,5,3};
     internal static readonly int[] Price={12,10,9,8,6,6,12,7};
-    internal static readonly int[] First={1,0,3,2,3,1,2,0};
-    internal static readonly int[] Second={2,1,2,0,0,3,1,3};
+
     internal static string Name(int id)=>ParcelLand.Name((Piece)(id+(int)Piece.Cottage));
     internal static string Merchant(int id)=>IslandFolk.Roles[id]+" "+IslandFolk.Names[id];
     internal static string Materials(int id)=>VillageMarket.Cost(id+41);

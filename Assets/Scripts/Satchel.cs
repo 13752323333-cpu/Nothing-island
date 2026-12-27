@@ -6,6 +6,7 @@ internal static class IslandItems {
     internal const int Home=49, Clear=60, Wear=61, Herb=73, Flower=77, Pet=81;
     internal const int Bell=88, Compass=89, Chart=90, Camera=91, Florist=92,
         Memories=93, Trails=94, Ink=95, Erase=96, Paint=97, Tend=98, Follow=99, Breed=100, Port=101;
+    internal const int SeaHerb=102,Last=SeaHerb+DewLedger.SeaKinds-1;
     internal const int TravelPage=1, PlantsPage=2, OutfitPage=3, PetPage=4,
         BuildPage=5, FarmPage=6, PlanPage=7, HomePage=8, ToolPage=9;
     internal static readonly string[] Categories={"随身","旅具","花草","首饰","伙伴","建材","田园","图纸","树屋","工具"};
@@ -21,7 +22,7 @@ internal static class IslandItems {
     internal static readonly Section[][] Pages={
         Array.Empty<Section>(),
         new[]{new Section("随行旅具",Bell,8)},
-        new[]{new Section("花草与花露",Herb,8)},
+        new[]{new Section("花草与花露",Herb,8),new Section("海底草药",SeaHerb,DewLedger.SeaKinds)},
         new[]{new Section("手饰与发饰",Wear,6),new Section("胸针与翼饰",Wear+6,6)},
         new[]{new Section("动物伙伴",Pet,7)},
         new[]{new Section("地形",1,8),new Section("木石",9,8),new Section("构件",17,8)},
@@ -32,8 +33,11 @@ internal static class IslandItems {
     };
     static readonly string[] Tools={"风铃","引路针","风的手记","留影机","花草笺","光种与信物","雨后手记","净墨录",
         "收回","换材质","照料","跟随","繁育","家园岛"};
-    internal static bool Valid(int id)=>id>=1 && id<=Port;
-    internal static bool Stackable(int id)=>id>=Herb && id<Flower;
+    internal static bool Valid(int id)=>id>=1 && id<=Last;
+    internal static bool Marine(int id)=>id>=SeaHerb && id<=Last;
+    internal static bool Stackable(int id)=>id>=Herb && id<Flower || Marine(id);
+    internal static int PlantItem(int type)=>type<DewLedger.Varieties?Herb+type:SeaHerb+type-DewLedger.Varieties;
+    internal static int PlantType(int id)=>Marine(id)?DewLedger.Varieties+id-SeaHerb:id-Herb;
     internal static bool Terrain(int id)=>id>=1 && id<Home;
     internal static bool Garden(int id)=>id>=Home && id<Wear;
     internal static bool Construction(int id)=>Terrain(id) || id>=Erase && id<=Port;
@@ -42,7 +46,7 @@ internal static class IslandItems {
         if(id<Home)return id<25?BuildPage:id<41?FarmPage:PlanPage;
         if(id<Wear)return HomePage;
         if(id<Herb)return OutfitPage;
-        if(id<Pet)return PlantsPage;
+        if(id<Pet || Marine(id))return PlantsPage;
         if(id<Bell)return PetPage;
         return id<Erase?TravelPage:ToolPage;
     }
@@ -51,7 +55,7 @@ internal static class IslandItems {
         if(id<Home)return ParcelLand.Name((Piece)id);
         if(id<Wear)return id==Clear?"收起摆件":DewLedger.Furniture[id-Home+1];
         if(id<Herb)return DewLedger.Clothes[id-Wear];
-        if(id<Flower)return DewLedger.Herbs[id-Herb];
+        if(Stackable(id))return DewLedger.HerbName(PlantType(id));
         if(id<Pet)return DewLedger.Rouge[id-Flower];
         if(id<Bell)return DewLedger.Animals[id-Pet];
         return Tools[id-Bell];
@@ -121,8 +125,8 @@ internal sealed class Satchel {
             else if(Find(id)!=i)cells[i]=default;
             else cells[i].count=1;
         }
-        for(int type=0;type<DewLedger.Varieties;type++){
-            int id=IslandItems.Herb+type,left=Math.Clamp(ledger.Packed(type),0,99);
+        for(int type=0;type<DewLedger.PlantKinds;type++){
+            int id=IslandItems.PlantItem(type),left=Math.Clamp(ledger.Packed(type),0,99);
             // Spend from the back before touching a quick slot.
             for(int i=0;i<Size;i++)if(cells[i].id==id){
                 int kept=Math.Min(left,cells[i].count);
@@ -130,8 +134,8 @@ internal sealed class Satchel {
                 left-=kept;
             }
         }
-        for(int type=0;type<DewLedger.Varieties;type++){
-            int id=IslandItems.Herb+type,left=Math.Clamp(ledger.Packed(type),0,99);
+        for(int type=0;type<DewLedger.PlantKinds;type++){
+            int id=IslandItems.PlantItem(type),left=Math.Clamp(ledger.Packed(type),0,99);
             for(int i=0;i<Size;i++)if(cells[i].id==id)left-=cells[i].count;
             for(int i=0;i<Size && left>0;i++)if(cells[i].id==id){
                 int added=Math.Min(Limit-cells[i].count,left);
@@ -200,7 +204,7 @@ internal sealed class Satchel {
     internal void Tidy(){
         // The nine quick slots stay exactly where their owner put them.
         int next=Hot;
-        for(int id=1;id<=IslandItems.Port;id++){
+        for(int id=1;id<=IslandItems.Last;id++){
             for(int i=next;i<Size;i++)if(cells[i].id==id){
                 if(next>Hot && cells[next-1].id==id)Move(i,next-1);
                 if(cells[i].id==0)continue;

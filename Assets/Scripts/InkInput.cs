@@ -98,6 +98,10 @@ public sealed partial class IslandGame {
     }
     void PlayHands(int slot,bool shot){
         pressedSign=slot<0?0:signs.Request(slot);
+        if(pressedSign>0 && vitals.mana<TravelerVitals.SignCost){
+            Say("法力不足    ·    F3 服药，或使用普通攻击");
+            pressedSign=0;
+        }
         primaryFire=shot && pressedSign==0 && signs.Interval<=0;
         if(!primaryFire && pressedSign==0)return;
         if(duel.Active)return;
@@ -113,7 +117,9 @@ public sealed partial class IslandGame {
         var aim=(ray.position+ray.forward*(InkSearch.Reach+Vector3.Distance(hand,ray.position))-hand).normalized;
         var arts=new InkArts(dew);
         if(!sailing && !ride.Active){rest=false;opening=0;}
+        if(pressedSign>0 && (!arts.Grants(pressedSign) || !vitals.Pay(TravelerVitals.SignCost)))return;
         signs.FreeCast(pressedSign,hand,aim,arts);
+        if(pressedSign==InkSigns.Dew)vitals.Mend();
         if(primaryFire){
             trigger.Fired();
             bell.PlayOneShot(chime,.205f);

@@ -20,11 +20,12 @@ internal static class DewChecks {
         Require(!d.Pick(0) && d.shoots[0]==57 && !d.ApplyMakeup(0) && d.herbs[0]==1,"partial ingredients and reload");
         d.Grow(57);
         Require(d.Pick(0) && d.Pick(1) && !d.ApplyMakeup(0),"no crafting bypass");
-        Require(d.Exchange(VillageMarket.Seller(IslandItems.Flower),IslandItems.Flower,true)==null &&
-            d.ApplyMakeup(0) && d.makeup==1 && d.herbs[0]==0 && d.herbs[1]==1,"first exchange");
-        Require(d.ApplyMakeup(0) && d.makeup==0 && d.ApplyMakeup(0) && d.herbs[0]==0 && !d.ApplyMakeup(3),"reusable and locked");
+        d.dew=VillageMarket.Price(IslandItems.Flower);
+        Require(d.Exchange(VillageMarket.Seller(IslandItems.Flower),IslandItems.Flower,false)==null &&
+            d.ApplyMakeup(0) && d.makeup==1 && d.herbs[0]==2 && d.herbs[1]==1 && d.dew==0,"first exchange");
+        Require(d.ApplyMakeup(0) && d.makeup==0 && d.ApplyMakeup(0) && d.herbs[0]==2 && !d.ApplyMakeup(3),"reusable and locked");
         d=RoundTrip(d);
-        Require(d.Made(0) && d.makeup==1 && d.shoots[0]>0 && d.Deliver(0)==0 && d.herbs[0]==0,"retained cosmetic");
+        Require(d.Made(0) && d.makeup==1 && d.shoots[0]>0 && d.Deliver(0)==0 && d.herbs[0]==2,"retained cosmetic");
         d.herbs[0]=99;Require(!d.Pick(4) && d.shoots[4]==0,"full bag");
         d=RoundTrip(new DewLedger());
         for(int island=0;island<7;island++){

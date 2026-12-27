@@ -145,6 +145,8 @@ public sealed partial class IslandGame {
     void DewHud(float w,float h){
         bool full=FreeToVisit;
         float top=traceReturn || !full || WildWalk || MailRun || deep.Charting?152:96;
+        top+=VitalOffset;
+        diveHudTop=top+(tracking>=0?118:90);
         if(CacheHud(top,full))return;
         var label=new Rect(26,top,224,36);
         if(full){

@@ -36,8 +36,7 @@ public sealed partial class IslandGame {
         if(!CanPackLife && (I.Garden(id) || id>=I.Pet && id<I.Bell ||
             id==I.Trails || id==I.Ink))return "完成主线后开放";
 
-        if(I.Stackable(id) && !CanPackLife && (current<0 || current>=7 || grove.Island!=current || !rain.Open(current)))
-            return "回到岛上寻找花草";
+
         return null;
     }
     bool PackEquippable(int id)=>PackLock(id)==null;
@@ -47,7 +46,7 @@ public sealed partial class IslandGame {
         if(I.Terrain(id))return id>=41?"按图营造":id>=26 && id<=29?"播种":"选用";
         if(I.Garden(id))return OnDeck?"试摆":"去树屋试摆";
         if(id<I.Herb)return OnBody(id)?"取下":"穿戴";
-        if(id<I.Flower)return "追踪采集";
+        if(I.Stackable(id))return "服用一株";
         if(id<I.Pet)return OnBody(id)?"停用":"使用";
         if(id<I.Bell)return OnBody(id)?"送回家":"唤来";
         return id switch{I.Bell=>"摇铃",I.Compass=>compass?"收起光路":"点亮光路",I.Camera=>"拍照",
@@ -60,6 +59,13 @@ public sealed partial class IslandGame {
         string reason=PackLock(id);
         if(reason!=null){PackNote(reason);return;}
 
+        if(I.Stackable(id)){
+            int type=I.PlantType(id);
+            if(!CanTakeMedicine(type)){PackNote("对应状态已满，草药已保留");return;}
+            EndPack();
+            if(dewOpen)CloseDew();
+            TakeMedicine(type);return;
+        }
         bool terrace=dewOpen && dewTab==1 && OnDeck;
         EndPack();
         if(dewOpen)CloseDew();
@@ -95,8 +101,7 @@ public sealed partial class IslandGame {
             styleChoice=style;
             CloseSound(style<6?IslandSound.Fx.Keys:IslandSound.Fx.Cloth,.31f);
             Say((OnBody(id)?"已穿戴 ":"已取下 ")+I.Name(id));
-        }else if(id<I.Flower){
-            TrackHerb(DewLedger.PickTrail+id-I.Herb);return;
+
         }else if(id<I.Pet){
             if(!dew.ApplyMakeup(id-I.Flower))return;
             CloseSound(IslandSound.Fx.Ceramic,.31f,1.15f);

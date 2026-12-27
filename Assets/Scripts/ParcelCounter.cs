@@ -10,13 +10,14 @@ public sealed partial class IslandGame {
     int[] goods;
     bool AtCounter=>TalkingToLocal && dew!=null && villagers.Index==marketWho;
     static string Vendor(int id){
+        if(I.Marine(id))return "潜入海底采集";
         int who=VillageMarket.Seller(id);
         return NameOf(who)+" · "+IslandFolk.Names[who];
     }
-    static string FindGoods(int id)=>Vendor(id)+"   J 兑换";
-    void BuyGoods(int id,bool plants){
+    static string FindGoods(int id)=>I.Marine(id)?"在海床寻找发光的草药":Vendor(id)+"   J 兑换";
+    void BuyGoods(int id){
         if(!tradeOpen || !AtCounter || VillageMarket.Plan(id) && !CanBuyPlan)return;
-        shopNote=dew.Exchange(marketWho,id,plants);
+        shopNote=dew.Exchange(marketWho,id,false);
         if(shopNote!=null){PlayUiTone(.09f,.77f);return;}
         if(VillageMarket.Plan(id)){
             privateLand.plans=dew.drawings&255;previewUntil=0;
@@ -45,10 +46,10 @@ public sealed partial class IslandGame {
         float x=r.x+24,y=r.y+14;
         void Words(float dx,float dy,float width,string line,int size,Color tint)=>
             DrawStyledText(new Rect(x+dx,y+dy,width,31),line,textLeft,size,tint,1);
-        Words(0,0,465,BuildingTrade.Merchant(marketWho)+"    ·    以物换物",22,UiGold);
+        Words(0,0,465,BuildingTrade.Merchant(marketWho)+"    ·    雨露小铺",22,UiGold);
         Words(570,0,199,"雨露    "+dew.dew,18,UiCeladon);
         if(ActionButton(new Rect(x+773,y,118,32),"B   返回",false,false,1,15)){tradeOpen=false;return;}
-        for(int i=0;i<4;i++)Words(222*i,40,219,DewLedger.Herbs[i]+"    "+dew.herbs[i]+" 株",16,UiIvory);
+        Words(0,40,730,"雨露可在净化、寻宝和完成委托后获得。",16,UiCeladon);
         for(int row=0;row<MarketRows;row++){
             int pos=marketPage*MarketRows+row;
             if(pos>=goods.Length)break;
@@ -63,12 +64,10 @@ public sealed partial class IslandGame {
             string blocked=I.Stackable(id)?(dew.herbs[id-I.Herb]>=99?"已满":null):
                 dew.Owns(id)?"已拥有":VillageMarket.Plan(id) && !CanBuyPlan?"通关后在自己的世界兑换":null;
             if(blocked!=null){Words(560,top+13,313,blocked,16,UiMuted);continue;}
-            if(ActionButton(new Rect(x+492,y+top+9,231,39),VillageMarket.Plants(id),false,false,1,15))BuyGoods(id,true);
-            Words(735,top+13,26,"或",15,UiMuted);
-            if(ActionButton(new Rect(x+765,y+top+9,115,39),VillageMarket.Price(id)+" 雨露",false,true,1,16))BuyGoods(id,false);
+            if(ActionButton(new Rect(x+640,y+top+9,240,39),VillageMarket.Cost(id)+"    兑换",false,true,1,16))BuyGoods(id);
         }
-        Words(0,458,888,shopNote??"点击一种价格即可兑换。按 U 追踪草药，靠近采集，完成委托赚雨露。",16,UiGold);
-        Words(0,506,493,"野采草药计入钱袋，换来的草药也能装入背包。",15,UiMuted);
+        Words(0,458,888,shopNote??"选择商品，用雨露兑换。已购买的物品可在背包中查看。",16,UiGold);
+        Words(0,506,493,"按 B 在花草页服用草药，按 U 追踪草药或查看委托。",15,UiMuted);
         if(ActionButton(new Rect(x+540,y+505,114,36),"←  上一页"))Browse(-1);
         Words(688,507,76,(marketPage+1)+"  /  "+MarketPages,17,UiIvory);
         if(ActionButton(new Rect(x+776,y+505,114,36),"下一页  →"))Browse(1);

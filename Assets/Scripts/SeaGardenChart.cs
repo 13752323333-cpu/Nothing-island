@@ -66,6 +66,30 @@ public sealed partial class IslandGame {
             ScaleMode.StretchToFill,true,0,WithAlpha(tint,alpha),0,0);
         GUI.matrix=old;
     }
+    string HarvestPins(ChartRect page,float alpha,bool gardens){
+        void Dot(Vector2 q,float r,Color c)=>GlowDot(page.x+q.x,page.y+q.y,r,WithAlpha(c,alpha));
+        var baseColor=UiMistDeep;
+        string harvestHint=null;
+        if(deep.HasHarvest && dew!=null){
+            for(int i=0;i<DeepSea.HarvestCount;i++){
+                if(!DeepSea.ReadyToGather(dew,deep.Isle,i))continue;
+                var q=deep.HarvestPoint(i);
+                var pin=ChartPoint(q);
+                if(!gardens)pin.y+=4;
+                Dot(pin,5.4f,baseColor);
+                if(i<DewLedger.SeaKinds){
+                    Dot(pin,3.6f,UiCeladon);
+                    Dot(pin+new Vector2(2,-2),1.6f,UiIvory);
+                }else{
+                    Dot(pin,4.7f,UiGold);
+                    Dot(pin,2,baseColor);
+                }
+                if((page.Cursor-pin).sqrMagnitude<8*8)
+                    harvestHint=DeepSea.HarvestName(i)+"    ·    水深 "+Mathf.RoundToInt(DeepSea.Depth(q))+" 米    ·    靠近按 Z";
+            }
+        }
+        return harvestHint;
+    }
     void DrawSeaGardens(float a,ChartRect page){
         var center=ChartPoint(deep.Origin);
         void Dot(Vector2 q,float r,Color c,float opacity=1)=>GlowDot(page.x+q.x,page.y+q.y,r,WithAlpha(c,opacity*a));
@@ -109,6 +133,7 @@ public sealed partial class IslandGame {
             DrawStyledText(new Rect(box.x+4,box.y+24,box.width-8,22),"水深 "+Mathf.RoundToInt(DeepSea.Depth(pin))+" m",text,13,UiIvory,a*.84f);
             if(GUI.Button(box,GUIContent.none,GUIStyle.none) | GUI.Button(hit,GUIContent.none,GUIStyle.none))TrackGarden(i);
         }
+        string harvestHint=HarvestPins(page,a,true);
         if(paired && DeepSea.Region(other)==deep.Isle)Dot(ChartPoint(other),4,Color.cyan);
         Dot(here,6,baseColor);Dot(here,4.1f,UiGold);
         var heading=new Vector2(Mathf.Sin(yaw*Mathf.Deg2Rad),-Mathf.Cos(yaw*Mathf.Deg2Rad));
@@ -117,8 +142,8 @@ public sealed partial class IslandGame {
             PauseWay?"故事进行中    ·    稍后再跟随海庭光路":
             !route.Ready?"先游到开阔水域，光路将自动重算":
             deep.GardenName(deep.ChartTarget)+"   ·   路程 "+Mathf.RoundToInt(route.Distance)+" m    ·    到达后按 E 摇铃";
-        LabelColored(page.Box(8,393,484,28),cue,15,deep.Charting?UiGold:UiIvory,a);
+        LabelColored(page.Box(8,393,484,28),harvestHint??cue,15,deep.Charting?UiGold:UiIvory,a);
         Hairline(page.x+24,page.y+427,452);
-        LabelColored(page.Box(10,433,480,26),"再次选择可取消    ·    探访海庭不计入主线回响",13,UiMuted,a);
+        LabelColored(page.Box(10,433,480,26),"青点 草药    ·    金环 宝箱    ·    游近按 Z    ·    再点海庭取消引航",13,UiMuted,a);
     }
 }

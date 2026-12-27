@@ -5,8 +5,8 @@ using I=IslandItems;
 // Original two-tone enamel drawings. Paint the atlas once in 64-unit
 // coordinates at twice resolution. IMGUI then draws one quad per object.
 internal sealed partial class SatchelArt {
-    internal const int Bag=102,Dew=103,Food=104,Lock=105,Star=106;
-    const int Cols=11,Rows=10,N=128,Width=Cols*N;
+    internal const int Bag=I.Last+1,Dew=Bag+1,Food=Bag+2,Lock=Bag+3,Star=Bag+4;
+    const int Cols=11,Rows=11,N=128,Width=Cols*N;
     const int Ink=0x382c30,Teal=0x235852,Pine=0x338774,Jade=0x71ce9d,
         Pale=0xd4f2c0,White=0xfff7d9,Gold=0xf0ba62,Sun=0xffe293,
         Oak=0xb96e40,Umber=0x754231,Russet=0xb64038,Scarlet=0xec6152,
@@ -205,6 +205,16 @@ internal sealed partial class SatchelArt {
         else if(id<I.Herb)Dress(id-I.Wear);
         else if(id<I.Pet)Bloom(id-I.Herb);
         else if(id<I.Bell)Animal(id-I.Pet,true);
-        else Tool(id);
+        else if(I.Marine(id)){
+            int k=id-I.SeaHerb;
+            int c=DewLedger.SeaColors[k];
+            Trail(Sky,2,13,51,25,55,40,52,51,55);
+            for(int j=-1;j<=1;j++){
+                int x=31+j*(11+k%3*2),y=11+Abs(j)*(6+k%3*3);
+                Leaf(31,51,x,y,5+k%3,j==0?c:Mix(Teal,c));
+                if(k<3)Gem(c,x,y,5,8);else Blossom(x,y,7,c);
+            }
+            Dot(White,48,14,3);Dot(Sky,53,8,2);Gleam(17,42,5);
+        }else Tool(id);
     }
 }

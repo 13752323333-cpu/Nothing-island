@@ -28,14 +28,14 @@ public sealed partial class IslandGame {
             return sum;
         }
         void Validate(Satchel b,DewLedger data){
-            var seen=new bool[I.Port+1];
+            var seen=new bool[I.Last+1];
             foreach(var stack in b.cells){
                 if(stack.id==0){Require(stack.count==0,"empty count");continue;}
                 Require(I.Valid(stack.id) && data.Owns(stack.id),"unowned item");
                 Require(stack.count>0 && stack.count<=(stack.Loose?Satchel.Limit:1),"stack limit");
                 Require(stack.Loose || !seen[stack.id],"duplicate reference");seen[stack.id]=true;
             }
-            for(int i=0;i<4;i++)Require(Total(b,I.Herb+i)==data.Packed(i),"lost or duplicated stock");
+            for(int i=0;i<DewLedger.PlantKinds;i++)Require(Total(b,I.PlantItem(i))==data.Packed(i),"lost or duplicated stock");
         }
         var inherited=DewLedger.Decode("{\"story\":[1],\"chart\":4,\"garden\":[1,2],\"herbs\":[3]}");
         Require(inherited.CanCall(0) && inherited.CanCall(1) && inherited.Owns(I.Home) &&
@@ -52,10 +52,10 @@ public sealed partial class IslandGame {
         }
         for(int id=1;id<=I.Port;id++){
             Require(shops[id] && !fresh.Owns(id) && pack.Find(id)<0 && !pack.Pin(id,0),"no free item "+id);
-            int who=VillageMarket.Seller(id),n=VillageMarket.Count(id),k=VillageMarket.Plant(id);
+            int who=VillageMarket.Seller(id);
             int cost=VillageMarket.Price(id);
             var purse=new DewLedger{dew=cost-1};
-            Require(cost>0 && n>0 && purse.Exchange(who,id,false)!=null && purse.dew==cost-1,"short purse");
+            Require(cost>0 && purse.Exchange(who,id,false)!=null && purse.dew==cost-1,"short purse");
             purse.dew++;
             Require(purse.Exchange((who+1)%7,id,false)!=null && purse.dew==cost,"wrong seller");
             Require(purse.Exchange(who,id,false)==null && purse.dew==0 && purse.Owns(id),"coin route "+id);
@@ -68,16 +68,11 @@ public sealed partial class IslandGame {
                 Require(purse.Exchange(who,id,false)!=null && purse.dew==cost,"full stack");
             }
             var raw=new DewLedger{dew=73};
-            if(VillageMarket.Plan(id))raw.herbs[BuildingTrade.Second[id-41]]=1;
-            for(int j=0;j<n-1;j++)Require(raw.Pick(k+4*j),"gather");
-            Require(raw.Exchange(who,id,true)!=null && raw.herbs[k]==n-1,"short herbs");
-            Require(raw.Pick(k+4*(n-1)) && raw.OpenBag(true).Find(I.Herb+k)<0,"wild purse separate");
-            int beforePayment=raw.dew; // An outer patch awards dew when first harvested.
-            Require(raw.Exchange(who,id,true)==null && raw.herbs[k]==0 && raw.dew==beforePayment &&
-                raw.Owns(id) && raw.bag.Find(id)>=0,"barter "+id);
+            Require(raw.Pick(0) && raw.OpenBag(true).Find(I.Herb)>=0,"harvest goes in the bag");
+            Require(raw.Exchange(who,id,true)!=null && raw.herbs[0]==1 && raw.dew==73,"no payment with medicine");
             Validate(raw.bag,raw);
         }
-        var listed=new bool[I.Port+1];
+        var listed=new bool[I.Last+1];
         for(int page=1;page<I.Pages.Length;page++){
             Require(I.Pages[page].Length<=3,"grid height");
             foreach(var section in I.Pages[page]){
@@ -89,7 +84,7 @@ public sealed partial class IslandGame {
                 }
             }
         }
-        for(int i=1;i<=I.Port;i++)Require(listed[i],"missing catalogue entry");
+        for(int i=1;i<=I.Last;i++)Require(listed[i],"missing catalogue entry");
         for(int id=1;id<49;id++)Require(I.Name(id)==ParcelLand.Name((Piece)id),"piece mapping");
         for(int n=6;n<=9;n++)for(int i=0;i<n;i++){
             var ray=G.Ray(i,n);
@@ -153,15 +148,19 @@ public sealed partial class IslandGame {
         string before=JsonUtility.ToJson(b);
         data=DewLedger.Decode(JsonUtility.ToJson(data));b=data.OpenBag(false);
         Require(JsonUtility.ToJson(b)==before && data.dew==40 && data.drawings==5,"save reload");
-        Require(data.BuyDrawing(BuildingTrade.Seller[1],1,true)==null,"drawing purchase");
+        Require(data.BuyDrawing(BuildingTrade.Seller[1],1,true)!=null,"herbs rejected for drawing");
+        Require(data.BuyDrawing(BuildingTrade.Seller[1],1,false)==null,"drawing purchase");
         int paid=data.dew;
         Require(data.BuyDrawing(BuildingTrade.Seller[1],1,false)!=null && data.dew==paid,"no repeated spend");
         b=data.OpenBag(true);Validate(b,data);
-        Require(data.Exchange(VillageMarket.Seller(I.Flower),I.Flower,true)==null && data.ApplyMakeup(0),"flower trade");
+        Require(data.Exchange(VillageMarket.Seller(I.Flower),I.Flower,true)!=null,"herbs rejected for flower");
+        Require(data.Exchange(VillageMarket.Seller(I.Flower),I.Flower,false)==null && data.ApplyMakeup(0),"flower trade");
         b.Sync(data,true);Validate(b,data);
         int stock=Total(b,I.Herb);
         Require(data.ApplyMakeup(0),"disable");
         b.Sync(data,true);Require(stock==Total(b,I.Herb),"no repeated recipe cost");
+        Require(!data.Pick(0) && data.herbs[0]==99,"full stock kept after buying");
+        data.herbs[0]--;
         Require(data.Pick(0),"harvest");b.Sync(data,true);Validate(b,data);
         data.herbs=new[]{0,0,0,0};
         for(int i=0;i<Satchel.Size;i++)b.cells[i]=new Satchel.Stack(i+1);
@@ -178,7 +177,7 @@ public sealed partial class IslandGame {
             switch(rng.Next(9)){
                 case 0:b.Tidy();break;
                 case 1:b.QuickMove(a);break;
-                case 2:b.Pin(rng.Next(1,I.Port+1),a);break;
+                case 2:b.Pin(rng.Next(1,I.Last+1),a);break;
                 case 3:b.Unpin(a);break;
                 case 4:b.Move(a,c,1);break;
                 case 5:b.Move(a,c,(b.At(a).count+1)/2);break;
@@ -188,7 +187,7 @@ public sealed partial class IslandGame {
             Validate(b,data);
         }
         DewChecks.Run();
-        Debug.Log("SATCHEL "+count+" assertions passed, "+I.Port+" items, 1600 random interactions, old saves, 202 payment routes and reloading.");
+        Debug.Log("SATCHEL "+count+" assertions passed, "+I.Last+" items, 1600 random interactions, old saves, dew-only purchases and reloading.");
     }
 }
 #endif

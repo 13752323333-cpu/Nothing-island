@@ -92,7 +92,7 @@ public sealed partial class IslandGame {
         sound.Reply(IslandSound.Fx.Chop,grove.At(slot),.32f,14);
         sound.Reply(IslandSound.Fx.Leaves,grove.At(slot),.2f,14);
         dew.Save();self.Cue(SpiritGestures.Gesture.CatchLight);Ring();
-        Say(DewLedger.Herbs[type]+" +1"+(first?"    雨露 +3":"")+"    ·    已存入钱袋，找村民按 J 兑换");
+        Say(DewLedger.Herbs[type]+" +1"+(first?"    雨露 +3":"")+"    ·    已放入背包，按 B 服用");
     }
     void HerbPrompt(float top,bool full){
         if(grove.Island<0)return;

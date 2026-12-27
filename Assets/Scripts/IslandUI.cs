@@ -282,7 +282,7 @@ public sealed partial class IslandGame {
         float themeW=flying?96:MeasureWidth(theme,text,13)+18;
         float statW=MeasureWidth(stat,smallLabel,14);
         float cardW=Mathf.Clamp(Mathf.Max(nameW+themeW+46,statW+98),248,332);
-        var card=new Rect(26,22,cardW,66);
+        var card=new Rect(26,22+VitalOffset,cardW,66);
         Card(card,.72f,15,UiBorderSoft);
         DrawStyledText(new Rect(card.x+16,card.y+7,nameW+8,30),region,textLeft,22,UiIvory,1);
         var badge=new Rect(card.x+24+nameW,card.y+11,themeW,22);
@@ -312,7 +312,7 @@ public sealed partial class IslandGame {
             if(!string.IsNullOrEmpty(obj)){
                 float alpha=(compass || traceTime>0)?1:Mathf.Clamp01(objectiveTimer*1.2f);
                 float objW=Mathf.Clamp(MeasureWidth(obj,prose,15)+38,248,332);
-                var objRect=new Rect(26,95,objW,46);
+                var objRect=new Rect(26,95+VitalOffset,objW,46);
                 Card(objRect,.70f*alpha,12,new Color(1,.84f,.50f,.38f));
                 GlowDot(objRect.x+14,objRect.y+23,3.5f,WithAlpha(UiGold,alpha));
                 DrawStyledText(new Rect(objRect.x+24,objRect.y+5,objRect.width-34,36),obj,prose,14,UiCeladon,alpha);

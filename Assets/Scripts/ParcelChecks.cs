@@ -28,11 +28,11 @@ public sealed partial class IslandGame {
         for(int i=0;i<4;i++)ledger.herbs[i]=30;
         for(int i=0;i<8;i++){
             int seller=BuildingTrade.Seller[i],cost=BuildingTrade.Price[i],before=ledger.dew;
-            int a=BuildingTrade.First[i],b=BuildingTrade.Second[i],first=ledger.herbs[a],second=ledger.herbs[b];
             Require(ledger.BuyDrawing((seller+1)%7,i,false)!=null && ledger.dew==before,"seller");
-            Require(ledger.BuyDrawing(seller,i,true)==null && ledger.dew==before &&
-                ledger.herbs[a]==first-2 && ledger.herbs[b]==second-1,"recipe "+i);
-            Require(ledger.BuyDrawing(seller,i,false)!=null && ledger.dew==before,"duplicate");
+            Require(ledger.BuyDrawing(seller,i,true)!=null && ledger.dew==before &&
+                System.Array.TrueForAll(ledger.herbs,n=>n==30),"medicine is not payment");
+            Require(ledger.BuyDrawing(seller,i,false)==null && ledger.dew==before-cost,"pay dew");
+            Require(ledger.BuyDrawing(seller,i,false)!=null && ledger.dew==before-cost,"duplicate");
             var purse=new DewLedger{dew=cost};
             Require(purse.BuyDrawing(seller,i,false)==null && purse.dew==0,"pay only dew");
         }

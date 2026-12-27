@@ -59,9 +59,10 @@ public sealed partial class IslandGame {
         GUI.DrawTexture(rect,wedge.Texture());
     }
     string PackDescribe(int id){
-        if(id==0)return "选分类查看货品。与村民交谈按 J，用草药或雨露兑换。";
+        if(id==0)return "选分类查看货品。与村民交谈按 J，用雨露兑换。";
+        if(I.Stackable(id))return MedicineDescription(id);
         if(!dew.Owns(id))return Vendor(id)+"   对话按 J\n"+VillageMarket.Cost(id)+
-            (I.Page(id)==I.OutfitPage?"\n"+InkArts.Bonus(id-I.Wear):I.Stackable(id)?"\n野采存入钱袋，兑换后入包。":"");
+            (I.Page(id)==I.OutfitPage?"\n"+InkArts.Bonus(id-I.Wear):"");
         if(id<=16)return "可逐格放置或框选铺设。选好后用 C 给已有地块换材质。";
         if(id<=40)return id switch{
             17=>"铺出台阶，接起高低错落的地面。R 改变朝向。",
@@ -90,7 +91,7 @@ public sealed partial class IslandGame {
             return "树冠小屋 · 可重复摆放。\n先选位置试摆，按 R 转向。";
         }
         if(id<I.Herb)return InkArts.Bonus(id-I.Wear)+"\n"+InkArts.Effects[id-I.Wear];
-        if(id<I.Flower)return "已兑换 "+dew.Packed(id-I.Herb)+" 株，合计 "+dew.herbs[id-I.Herb]+" 株\n交委托或兑换物品时，优先使用野采草药。";
+
         if(id<I.Pet)return DewLedger.Scent[id-I.Flower]+"。\n可反复使用。";
         if(id<I.Bell)return DewFriends[id-I.Pet]+"\n"+(OnBody(id)?"正在同行。":"唤来后可以一起旅行。");
         return id switch{
@@ -150,7 +151,7 @@ public sealed partial class IslandGame {
     }
     void ItemBadge(int id,Rect r,bool locked,int cell){
         if(I.Stackable(id)){
-            int n=Satchel.InRange(cell)?Bag.At(cell).count:dew.Packed(id-I.Herb);
+            int n=Satchel.InRange(cell)?Bag.At(cell).count:dew.Packed(I.PlantType(id));
             if(handSource>=0 && handSource==cell)n-=handAmount;
             if(n<=0)return;
             var counter=new Rect(r.xMax-29,r.yMax-20,28,19);
@@ -238,7 +239,7 @@ public sealed partial class IslandGame {
         PackText(frame.Box(971,351,244,116),PackDescribe(id),16,UiCeladon,prose);
         if(id!=0){
             string reason=PackLock(id);
-            if(ActionButton(frame.Box(972,478,241,46),!dew.Owns(id)?"找 "+IslandFolk.Names[VillageMarket.Seller(id)]+" 兑换":reason??PackVerb(id),reason==null,false,1,16,reason==null))
+            if(ActionButton(frame.Box(972,478,241,46),!dew.Owns(id) && !I.Marine(id)?"找 "+IslandFolk.Names[VillageMarket.Seller(id)]+" 兑换":reason??PackVerb(id),reason==null,false,1,16,reason==null))
                 ChooseItem(id);
             if(!wheel && Satchel.InRange(packFocus) && !I.Stackable(id)){
                 if(ActionButton(frame.Box(972,535,241,39),"移回分类",fontSize:15))RemoveShortcut();

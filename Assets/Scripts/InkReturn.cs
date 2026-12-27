@@ -206,6 +206,7 @@ public sealed partial class IslandGame {
         else if(aim.x*aim.x+aim.z*aim.z<.01f)aim=view.transform.forward;
         aim.y=0;
         duel.Begin(chapter,origin,p,aim,new InkArts(dew),host.Mood,dew?.inkRounds??0);
+        vitals.Join(duel);
         duel.Carry(signs);
         witnessLens.Clear();
         if(keepView)return;

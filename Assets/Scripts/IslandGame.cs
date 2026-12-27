@@ -249,7 +249,8 @@ public sealed partial class IslandGame : MonoBehaviour {
         var move=Quaternion.Euler(pitch,yaw,0)*new Vector3(x,0,z);
         if(x*x+z*z>.01f)face=Mathf.LerpAngle(face,Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*7));
         var prior=p;
-        p=DeepSea.Swim(motor,move,rise,sink,Input.GetKey(KeyCode.Q),dt,ref velocity,deep);
+        bool fast=vitals.Accelerate(Input.GetKey(KeyCode.Q) && (move.sqrMagnitude>.01f || rise || sink),dt);
+        p=DeepSea.Swim(motor,move,rise,sink,fast,dt,ref velocity,deep);
         travelSpeed=(p-prior).magnitude/Mathf.Max(.001f,dt);
         // Stop below the wave trough during the short return dissolve.
         bool surface=DeepSea.Depth(p)<2.6f || DeepSea.Region(p)!=deep.Isle;
@@ -310,6 +311,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     void Travel(float dt){
         if(transfer>=0){CrossInput(dt);return;}
         if(journalOpen && SignKeys())return;
+        QuickMedicine();
         ReadHands(dt);
         if(sailing && !journalOpen){
             if(uiWantReturn || Input.GetKeyDown(KeyCode.R)){Return(2);return;}
@@ -366,7 +368,8 @@ public sealed partial class IslandGame : MonoBehaviour {
                 FacePath(dest);opening=0;
             }
         }
-        bool fast=Input.GetKey(KeyCode.Q);
+        bool quick=Input.GetKey(KeyCode.Q) && move.sqrMagnitude>.01f && !swimming;
+        bool fast=trial!=null?quick:vitals.Accelerate(quick,dt);
         // Returning from the sky should keep the same gentle glide over the
         // island. Rising hands control back to free flight after home.
         bool glide=!fly || !rise && !aloft && !swimming && current>=0 &&
@@ -469,6 +472,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         clock+=dt;
         StepVillageTime(dt);
         HandClock(dt);
+        if(HandsFree)vitals.Tick(dt,duel.Active,rest);
         StepUI(Mathf.Min(.1f,Time.unscaledDeltaTime));
         StepCursorCapture();
         bool inventory=PackInput();
@@ -618,6 +622,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         int shore=current==HiddenCove.Index && p.y<HiddenCove.Floor(p)+16?current:resident;
         RainStep(inventory || landscaping || dewOpen || Visiting || TalkingToLocal?0:dt,shore);
         DewStep(dt);
+        StepSeaHarvest();
         if(!inventory)StepWash(dt);
         FinishWatch();
         int cloud=aloft && !ride.Active?CloudHavens.Nearby(p,2):-1;
@@ -705,12 +710,13 @@ public sealed partial class IslandGame : MonoBehaviour {
                 Disc(new Vector2(left,402),5,tint);
                 Label(page.Box(left+8,388,171,28),deep.DockName(j)+"  "+Mathf.RoundToInt(DeepSea.Depth(dock))+" m",14,alpha);
             }
+            string loot=HarvestPins(page,alpha,false);
             var pos=Mark(p);
             Disc(pos,5,new Color(1,.78f,.23f));
             Disc(pos+new Vector2(Mathf.Sin(yaw*Mathf.Deg2Rad),-Mathf.Cos(yaw*Mathf.Deg2Rad))*10,2,Color.white);
             if(paired && DeepSea.Region(other)==deep.Isle)Disc(Mark(other),4,Color.cyan);
             Hairline(page.x+24,page.y+427,452);
-            LabelColored(page.Box(15,433,470,26),"回响 "+deep.Count+" / 2    ·    青线 洞道    ·    数字 水深    ·    R 返回潭口",13,UiMuted,.9f*alpha);
+            LabelColored(page.Box(15,433,470,26),loot??("回响 "+deep.Count+" / 2   ·   青点 草药   ·   金环 宝箱   ·   R 返回潭口"),13,UiMuted,.9f*alpha);
             return;
         }
         void IslandNode(Place land,int id,Vector2 q,string title,float hitRadius){
@@ -834,10 +840,11 @@ public sealed partial class IslandGame : MonoBehaviour {
         }
         if(!hidden && menuAnim<.95f && journalAnim<.95f){
             if(Observe(w,h))return;
+            DrawVitals();
             DrawHudTopLeft(w,h);
             DrawHudTopRight(w);
             DrawParcelBadge(w);
-            if(CanForage)DewHud(w,h);
+            if(CanForage){DewHud(w,h);DrawSeaHarvest();}
             StudyBadge(w);
             if(!duel.Active)DrawTopBanners(w,h);
             float subtitleBottom=h-76;

@@ -24,12 +24,18 @@ public sealed partial class IslandGame {
         if(Input.GetKeyDown(KeyCode.X))LookAtInk(duel.Target>=0?duel.Foes[duel.Target].Position:duel.Origin,true);
         if(Input.GetKeyDown(KeyCode.F) && duel.Rest<=0)self.Cue(SpiritGestures.Gesture.Stretch);
         bool charged=duel.Ready;
+        bool bloom=Input.GetKeyDown(KeyCode.G);
+        if(bloom && charged && vitals.mana<TravelerVitals.BloomCost){
+            bloom=false;Say("释放花术需要 30 法力    ·    F3 服药");
+        }
         var state=duel.Step(dt,p,view.transform.forward,Input.GetKey(KeyCode.E),
-            Input.GetKeyDown(KeyCode.F),Input.GetKey(KeyCode.B),Input.GetKeyDown(KeyCode.G),self.Palm(0),pressedSign,primaryFire);
-        if(duel.UsedSign>0)GestureBeat(duel.UsedSign);
+            Input.GetKeyDown(KeyCode.F),Input.GetKey(KeyCode.B),bloom,self.Palm(0),pressedSign,primaryFire);
+        vitals.Record(duel);
+        if(duel.UsedSign>0){vitals.Pay(TravelerVitals.SignCost);GestureBeat(duel.UsedSign);}
         else if(duel.Shot)PrimaryBeat(duel.Arts.Delay);
         if(!charged && duel.Ready && state==InkDuel.End.Playing)CloseSound(IslandSound.Fx.String,.2f,1.51f);
         if(duel.Blossomed){
+            vitals.Pay(TravelerVitals.BloomCost);
             CloseSound(IslandSound.Fx.String,.41f,1.14f);Ring();
         }
         if(duel.Shot){bell.PlayOneShot(chime,.25f);pulseTime=Time.time;CloseSound(IslandSound.Fx.Swoop,.15f,1.36f);}
