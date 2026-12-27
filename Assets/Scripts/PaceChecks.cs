@@ -60,6 +60,27 @@ public static class PaceChecks {
                     if(!free)Need(Abs(overWater-LowFlight.Height)<.03f,"relative ceiling on water");
                     for(int i=0;i<hz;i++)Step(left*3);
                     Need(Abs(motor.AirHeight(foot)-overWater)<.03f && Abs(foot.y-pond.level-overWater)<.03f,"water clearance");
+                    if(free){
+                        foot=motor.Reset(q,false);
+                        landed=false;climb=0;
+                        for(int i=0;i<4*hz && motor.AirHeight(foot)<10.25f;i++)Step(zero,true);
+                        float level=foot.y,minGap=motor.AirHeight(foot),drift=0;
+                        Need(minGap>=10,"rise into level flight");
+                        for(int i=0;i<14*hz;i++){
+                            Step((i<7*hz?right:left)*6);
+                            minGap=Min(minGap,motor.AirHeight(foot));
+                            drift=Max(drift,Abs(foot.y-level));
+                        }
+                        Need(minGap>8 && minGap<10 && drift<.015f,$"level over ridge {hz} gap {minGap} drift {drift}");
+                        for(int i=0;i<2*hz && motor.AirHeight(foot)>7.8f;i++)Step(zero,false,true);
+                        float resume=motor.AirHeight(foot);
+                        Need(resume>7 && resume<=8,"descend into terrain following");
+                        for(int i=0;i<7*hz;i++){
+                            Step(right*6);
+                            Need(Abs(motor.AirHeight(foot)-resume)<.075f,"resume at current clearance");
+                        }
+                        Debug.Log($"LEVEL {hz} Hz datum={datum} drift={drift:F4} minimum={minGap:F2} resume={resume:F2}");
+                    }
                     Debug.Log($"HOVER {hz} Hz free={free} datum={datum} relief={hi-lo:F3} error={error:F4}");
                 }
             }

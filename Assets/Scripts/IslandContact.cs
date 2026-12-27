@@ -244,8 +244,9 @@ public sealed class SpiritMotor {
     internal Vector3 Feet=>body.transform.position;
     readonly CharacterController body;
     readonly LowFlight low;
+    const float LevelAbove=10f,FollowBelow=8f;
     float hoverHeight,lastFloor;
-    bool holdingHeight,changingHeight;
+    bool holdingHeight,changingHeight,levelFlight;
     readonly IslandPools pools;
     public SpiritMotor(Transform owner,IslandPools water){
         pools=water;
@@ -270,7 +271,7 @@ public sealed class SpiritMotor {
         body.transform.position=land?spawn+Vector3.up*.12f:spawn;
         body.enabled=true;
         if(land)body.Move(Vector3.down*.24f);
-        Gliding=holdingHeight=changingHeight=false;
+        Gliding=holdingHeight=changingHeight=levelFlight=false;
         return body.transform.position;
     }
     // Neutral buoyancy in the submerged cells. The same capsule and scene
@@ -320,7 +321,7 @@ public sealed class SpiritMotor {
     internal Vector3 Glide(Vector3 velocity,float dt,bool rise,bool sink,ref bool grounded,ref float up,bool sit=false){
         // Stepping the capsule up every obstacle is for walking only.
         if(!Gliding){
-            Gliding=true;holdingHeight=changingHeight=false;body.stepOffset=0;branches?.Reset();
+            Gliding=true;holdingHeight=changingHeight=levelFlight=false;body.stepOffset=0;branches?.Reset();
             low.Reset(body.transform.position);
         }
         if(branches!=null && !grounded && !sit)
@@ -349,6 +350,13 @@ public sealed class SpiritMotor {
         var start=body.transform.position;
         float ground=pools.AirFloor(start);
         float height=IslandPools.AirHeight(start.y,ground);
+        // Separate thresholds keep passing ridges from toggling terrain following.
+        // A gap has no ground reference. Keep the mode until there is one again.
+        if(grounded)levelFlight=false;
+        else if(ground>-90){
+            if(height>=LevelAbove)levelFlight=true;
+            else if(height<=FollowBelow)levelFlight=false;
+        }
         if(changingHeight && !rise && !sink)up=0;
         changingHeight=rise || sink;
         if(rise && grounded){grounded=false;up=6*TravelPace.Vertical;}
@@ -374,7 +382,7 @@ public sealed class SpiritMotor {
             if(basin!=null)velocity=basin.SurfaceDrift(feet,velocity,rise);
         }
         float terrain=0;
-        if(grounded || changingHeight || deflect!=0 || ceiling<CloudFlight.Ceiling ||
+        if(grounded || levelFlight || changingHeight || deflect!=0 || ceiling<CloudFlight.Ceiling ||
             (pools.At(start) is { } lakeAtStart && start.y<=lakeAtStart.level+.12f))holdingHeight=false;
         else terrain=FollowTerrain(start,velocity,ground,dt);
         int count=Mathf.Max(1,Mathf.CeilToInt(dt*Mathf.Max(velocity.magnitude,Mathf.Abs(up+deflect+terrain))/.15f));
