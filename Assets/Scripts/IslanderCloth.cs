@@ -34,6 +34,7 @@ internal sealed partial class Islander {
             m.Sweep(t=>foot+Y*Lerp(.431f,RimY+.096f,t)-X*(s*.032f*t)-Z*(t*(s*.038f)),
                 t=>new Vector2(.105f+.024f*Sin(PI*t)-.022f*t,.108f+.03f*Sin(PI*t)),X,dark,Linen,14,21);
         }
+        hemStart=m.Count;
         float folds=female?23:15;
         Vector3 Cut(float u,float t){
             float a=u*Tau;

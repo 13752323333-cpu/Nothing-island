@@ -45,8 +45,15 @@ internal sealed partial class Islander {
             float length=(petal?.166f:.207f)+back*(.5f-.5f*front)+lobes*wave;
             float fold=.012f*Sin(points*a+.64f*t)*t;
             float cut=Sin(1.54f*t);
-            float x=Lerp(.122f,Shoulder+(rain?.193f:.163f),cut)+fold;
-            float z=Lerp(.125f,petal?.277f:.29f,cut)+fold;
+            float x=Lerp(.122f,Shoulder+(rain?.264f:.163f),cut)+fold;
+            if(rain){
+                // The oarsman needs an opening over each elbow. The front
+                // and back skirts can still shed water to their full length.
+                float sides=1-front*front;
+                length-=.112f*sides*sides;
+                x+=.027f*Sin(t*PI);
+            }
+            float z=Lerp(.125f,petal?.277f:rain?.342f:.29f,cut)+fold;
             return V(x*Sin(a),1.807f-.074f*front*front*Max(0,front)-.055f*t-length*t*t,z*front);
         }
         Color Fabric(float u,float t){
@@ -64,7 +71,8 @@ internal sealed partial class Islander {
                 float u=k/102f;
                 var outwards=Rad(Angle(u));
                 var p=Cape(u,1);
-                var tip=p+outwards*(.031f+.026f*Cos(k*29))-Y*(.107f+.054f*Sin(19*k));
+                float side=Abs(outwards.x);
+                var tip=p+outwards*(.031f+.026f*Cos(k*29)+side*.026f)-Y*(.107f+.054f*Sin(19*k)-.037f*side);
                 m.Line(t=>Cape(u,.28f+.72f*t)+outwards*.004f,.005f,.012f,straw*(.95f+.17f*Sin(k*37)),Linen,8,5);
                 m.Curve(p,p-Y*.089f+outwards*.019f,tip,.012f,.004f,straw*(.88f+.23f*Sin(29*k)),Linen,6);
             }
@@ -181,6 +189,19 @@ internal sealed partial class Islander {
             m.Surface(23,6,Strap,smith?hide:indigo,Felt,null,false);
             m.Line(t=>Strap(.86f,t),.003f,.003f,ochre,Linen,20);
             m.Line(t=>Strap(.14f,t),.003f,.003f,ochre,Linen,20);
+            // Continue over the shoulder and cross below the shoulder
+            // blades. Both ends tuck under the waist sash.
+            Vector3 Brace(float w,float t){
+                var start=Strap(w,1);
+                var end=V(s*(-.126f+.056f*(w-.5f)),1.203f,-.161f);
+                var q=Vector3.Lerp(start,end,t);
+                float curve=.08f*Sin(t*PI);
+                q.z-=curve*(s>0?.72f:.504f);
+                return q;
+            }
+            m.Surface(21,6,Brace,smith?hide:indigo,Felt,null,false);
+            m.Line(t=>Brace(.86f,t),.003f,.003f,ochre,Linen,20);
+            m.Line(t=>Brace(.14f,t),.003f,.003f,ochre,Linen,20);
             m.Egg(stud+Z*.023f,V(.016f,.016f,.009f),gold,Gold,14,9);
         }
         if(smith){

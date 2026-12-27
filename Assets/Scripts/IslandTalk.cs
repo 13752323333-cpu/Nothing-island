@@ -37,6 +37,7 @@ public sealed partial class IslandGame {
         }
         bool before=TalkingToLocal;
         villagers.Tick(p,clock,dt,!indoors && TownSquare,room.Paired?(Vector3?)other:null);
+        if(residentTrip>=0 && (!FindingResident || LocalPrompt))residentTrip=-1;
         if(!before && !LocalPrompt){villageClick=Answer.None;return false;}
         if(before && !TalkingToLocal){villageClick=Answer.None;return true;}
         Answer choice=villageClick;villageClick=Answer.None;

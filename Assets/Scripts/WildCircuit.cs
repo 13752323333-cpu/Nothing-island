@@ -124,6 +124,7 @@ public sealed partial class IslandGame {
         }
     }
     void WalkButton(float alpha,ChartRect page){
+        ResidentButton(page,alpha);
         var land=meadow.wild;
         var walk=land.circuit;
         var map=LocalChart(current);

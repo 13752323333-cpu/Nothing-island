@@ -154,9 +154,9 @@ public sealed partial class IslandGame {
     }
     // C takes the player across open water. Never draw a walkable-looking
     // trail out into the sea, or past a witness waiting for a response.
-    bool LocalTrail=>transfer<0 && (visitShore.Site<0 ||
+    bool LocalTrail=>transfer<0 && (FindingResident || visitShore.Site<0 ||
         !visitShore.Active && visitShore.Site!=landTarget && visitShore.Site!=optional) &&
-        (aloft || deep.Active || WildWalk || GuidedSide || (traceReturn && OnHealedShore) || WindPort()<0);
+        (aloft || deep.Active || FindingResident || WildWalk || GuidedSide || (traceReturn && OnHealedShore) || WindPort()<0);
     bool LandAim(out Vector3 point,out string name){
         point=default;name=null;
         if(landTarget<0 || kin.Island!=rain.Frontier || kin.Island<0)return false;
@@ -253,7 +253,7 @@ public sealed partial class IslandGame {
         bool treasure=trail && !path && CacheTrail(out dest);
         path|=treasure;
         if(trial!=null && trial.ForestRun && !trial.Done){path=true;dest=trial.Gates[trial.Gate];}
-        if(path && island>=0 && (!FlightRules.Free(rain) || WildWalk || treasure)){
+        if(path && island>=0 && (!FlightRules.Free(rain) || WildWalk || treasure || FindingResident)){
             footpath.Guide(meadow,island,p,dest);
             if(treasure && !footpath.Ready)path=false;
             if(WildWalk){
@@ -271,7 +271,9 @@ public sealed partial class IslandGame {
         bool insert=TalkingToLocal || study.Showing || ritual.Visiting || ritual.AtLetter || ritual.AtKnocker || ritual.Bloom;
         motes.Show(!insert);
         if(insert)return;
-        motes.Draw(meadow,kin,rain,p,view.transform,windClock,dt,fog,path,dest,
+        // Keep the route calculated while speaking distance is framed.
+        // Only its glowing ribbon would cross the resident's face.
+        motes.Draw(meadow,kin,rain,p,view.transform,windClock,dt,fog,path && !witnessLens.BesideResident,dest,
             !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise,visitShore,duel,ritual,rest,answerAge,self,footpath,deep);
     }
     bool PauseWay=>deep.Active && !rain.Free(deep.Isle) &&

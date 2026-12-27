@@ -83,7 +83,9 @@ internal sealed class VillageMesh {
     internal void Ring(Vector3 at,Vector3 a,Vector3 b,float radius,Color c,int kind=Gold,int steps=28)=>
         Line(t=>at+a*Cos(Tau*t)+b*Sin(Tau*t),radius,radius,c,kind,steps,7);
 
-    internal Transform Place(Transform parent,Vector3 pivot,string name,Material mat){
+    internal int Count=>vertices.Count;
+    internal Transform Place(Transform parent,Vector3 pivot,string name,Material mat,
+            Action<Transform,Mesh,Material> rig=null){
         var t=new GameObject(name).transform;
         t.position=pivot;
         t.SetParent(parent,true);
@@ -92,6 +94,11 @@ internal sealed class VillageMesh {
         if(vertices.Count>65534)mesh.indexFormat=IndexFormat.UInt32;
         mesh.SetVertices(vertices);mesh.SetColors(colors);mesh.SetUVs(0,uv);mesh.SetNormals(normals);
         mesh.SetTriangles(indices,0);
+        if(rig!=null){
+            rig(t,mesh,mat);
+            mesh.UploadMeshData(true);
+            return t;
+        }
         mesh.UploadMeshData(true);
         t.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
         var r=t.gameObject.AddComponent<MeshRenderer>();

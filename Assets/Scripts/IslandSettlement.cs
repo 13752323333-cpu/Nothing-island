@@ -82,6 +82,7 @@ internal sealed partial class IslandFolk : System.IDisposable {
             // Leave both a standing position and a clear medium shot in
             // front of the worker. Preserve an open route back to the path.
             var front=Vector3.Slerp(sight,toPath.normalized,.21f).normalized;
+            float ferryMargin=-1;
             for(int j=0;j<7;j++){
                 float cost=score+j*.43f;
                 if(cost>=best)break;
@@ -111,6 +112,17 @@ internal sealed partial class IslandFolk : System.IDisposable {
                     if(cost>=best)continue;
                 }
                 if(!WorkSite(world,kin,index,p,look,out var place))continue;
+                // The ferryman's paddle needs room to turn between the
+                // pavilion and the steps. Score that clearance once per
+                // candidate, keeping a usable landing even in a tight cove.
+                if(index==2){
+                    if(ferryMargin<0){
+                        var bank=FindWalk(world,kin,index,p,look,place);
+                        ferryMargin=Horizontal(bank.stop,p)>.94f?0:3.57f;
+                    }
+                    cost+=ferryMargin;
+                    if(cost>=best)continue;
+                }
                 best=cost;at=p;forward=look;table=place;
             }
         }
@@ -130,6 +142,7 @@ internal sealed partial class IslandFolk : System.IDisposable {
         if(Actor==null){
             if(!ChooseSite(world,kin,index,out var at,out var direction,out var workplace))return;
             facing[index]=direction;
+            errands[index]=FindWalk(world,kin,index,at,direction,workplace);
             var human=people[index]=new Islander(index,mat);
             human.Stand(at,direction);
             Physics.SyncTransforms();
@@ -139,10 +152,11 @@ internal sealed partial class IslandFolk : System.IDisposable {
             var tr=stalls[index];
             tr.gameObject.SetActive(true);
             var shop=tr.position;
-            Shader.SetGlobalVector(Shop,new Vector4(shop.x,shop.y,shop.z,index==1 || index==6?1.67f:4.17f));
+            Shader.SetGlobalVector(Shop,new Vector4(shop.x,shop.y,shop.z,index==1 || index==6?1.061f:4.17f));
         }
         Actor.root.gameObject.SetActive(true);
         var foot=Actor.Foot;
+        Actor.SoleShadows();
         Shader.SetGlobalVector(Steps,new Vector4(foot.x,foot.y,foot.z,1));
         Physics.SyncTransforms();
     }
@@ -167,13 +181,8 @@ internal sealed partial class IslandFolk : System.IDisposable {
         CanSpeak=available && clear && Distance<3.52f;
         if(Speaking && (!clear || !available || Distance>4.2f))Close();
         if(Speaking)Age+=dt;
-        // Listen to a nearby visitor even if they approached from the back.
-        // Stop turning the tool toward somebody already inside arm's reach.
-        if(!Speaking && Horizontal(visitor,at)>3.39f && (!friend.HasValue || Horizontal(friend.Value,at)>3.39f)){
-            var aim=inSight && (clear || time-saluteAt<3.5f)?Toward(at,visitor):facing[Index];
-            if(aim.sqrMagnitude>.81f && Vector3.Dot(aim,Actor.Forward)<.9997f)
-                Actor.FaceTo(aim,dt);
-        }
+        Routine(visitor,inSight && (clear || time-saluteAt<3.5f),available,dt,friend);
+        Actor.SoleShadows();
         var f=Actor.Forward;
         Shader.SetGlobalVector(Direction,new Vector4(f.x,f.z,Actor.scale,0));
         bool showing=Showing==Page.Craft || Showing==Page.Memory;
@@ -237,9 +246,10 @@ internal sealed partial class Islander {
         basePoint=at;
         Contacts();
         FaceTo(facing,2);
+        Arrive();
     }
     internal void FaceTo(Vector3 facing,float dt){
-        var turn=Quaternion.RotateTowards(root.rotation,Quaternion.LookRotation(facing),dt*156);
+        var turn=Quaternion.RotateTowards(root.rotation,Quaternion.LookRotation(facing),dt*(elder?111:128));
         var step=turn*VillageMesh.V(.157f,0,.038f)*scale;
         float left=IslandContact.Surface(basePoint-step,.48f),right=IslandContact.Surface(basePoint+step,.48f);
         float height=.5f*(left+right);

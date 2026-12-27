@@ -115,11 +115,11 @@ internal sealed partial class Islander {
         }
         if(id==4 || id==6){
             var cloth=id==4?red:indigo;
-            m.Surface(5,48,(u,t)=>H+Y*(.112f+t*.066f+.022f*Sin(Tau*u))+Rad(Tau*u)*(id==4?.26f-.019f*t:.241f-.019f*t)-Z*.012f,
+            m.Surface(5,48,(u,t)=>H+Y*(.112f+t*.066f+.022f*Sin(Tau*u))+Rad(Tau*u)*(id==4?.242f-.032f*t:.232f-.031f*t)-Z*.018f,
                       cloth,Silk);
             for(int i=-1;i<=1;i+=2){
-                var p=H+V(id==4?-.221f:-.209f,.126f,-.084f);
-                m.Sweep(t=>p+V(-.102f*t,-.273f*t,-.17f*t)+V(.037f,.003f,.082f*i)*Sin(PI*t),
+                var p=H+V(id==4?-.219f:-.207f,.124f,-.083f);
+                m.Sweep(t=>p+V(-.107f*t,-.313f*t,-.174f*t)+V(.037f,.003f,.082f*i)*Sin(PI*t),
                     t=>new Vector2(.028f+.014f*t,.006f),X,cloth,Silk);
             }
         }

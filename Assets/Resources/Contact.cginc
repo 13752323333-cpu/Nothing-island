@@ -121,7 +121,7 @@ float2 HomeContact(float3 p){
     }
     return contact;
 }
-float4 _VillageSoles,_VillageAxis,_VillageWork;
+float4 _VillageSoles,_VillageAxis,_VillageWork,_VillageLeft,_VillageRight;
 float4 _SprigA,_SprigB;
 float SprigContact(float3 p,float4 root){
     float3 d=p-root.xyz;
@@ -169,6 +169,14 @@ float FriendShade(float3 p){
     }
     return amount;
 }
+// World anchors are planted by the leg rig. Lighten the contact patch
+// as the heel lifts, without rotating the planted shoe around the body.
+float SoleShade(float3 p,float4 foot){
+    float3 d=p-foot.xyz;
+    float2 shoe=float2(dot(d.xz,_VillageAxis.yx*float2(1,-1)),dot(d.xz,_VillageAxis.xy));
+    shoe*=float2(6.58,4.49);
+    return exp2(-1.65*dot(shoe,shoe))*foot.w*(1.-smoothstep(.09,.25,abs(d.y)));
+}
 float VillageShade(float3 p){
     float3 work=p-_VillageWork.xyz;
     float3 d=p-_VillageSoles.xyz;
@@ -177,12 +185,9 @@ float VillageShade(float3 p){
         amount=.43*exp2(-dot(work,work)*_VillageWork.w*1.86);
     UNITY_BRANCH if(_VillageSoles.w>.5 && dot(d,d)<1.44){
         float2 h=float2(dot(d.xz,_VillageAxis.yx*float2(1,-1)),dot(d.xz,_VillageAxis.xy));
-        float s=h.x<0?-1:1;
-        float2 shoe=h-float2(s*.157,s*.038+.055)*_VillageAxis.z;
-        shoe*=float2(6.58,4.49);
-        float close=exp2(-1.65*dot(shoe,shoe));
+        float contact=max(SoleShade(p,_VillageLeft),SoleShade(p,_VillageRight));
         float wide=exp2(-4.93*dot(h,h));
-        amount=max(amount,(.31*wide+.56*close)*(1-smoothstep(.078,.28,abs(d.y))));
+        amount=max(amount,(.31*wide+.56*contact)*(1-smoothstep(.078,.28,abs(d.y))));
     }
     return amount;
 }

@@ -47,6 +47,7 @@ public sealed partial class IslandGame {
 internal sealed class WitnessLens {
     internal const int FirstChest=100;
     int previous=-1;
+    internal bool BesideResident=>previous>=90 && previous<97 && zoom>.118f;
     float swivel,pitch,zoom,hand;
     Vector3 lead;
     bool decided;

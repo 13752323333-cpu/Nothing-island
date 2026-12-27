@@ -131,10 +131,42 @@ internal sealed partial class IslandFolk {
             for(int tick=0;tick<12;tick++)
                 frame.Sample(focus,back,subject,FlightRules.Close,dt,90+i,0,true,out camera,out _);
             Require(Vector3.Angle(camera,back)<.3f,"manual camera");
+            // Interrupt the walk at its midpoint, then verify the actor
+            // can finish the errand and return to the original work area.
+            var path=village.errands[i];
+            Require(Horizontal(path.stop,path.door)>.9f,"no dry walking room");
+            path.pause=.06f;
+            bool interrupted=false,turned=false,returned=false;
+            float dtWalk=i%2==0?.05f:dt;
+            var observer=path.door+Vector3.forward*15;
+            for(int tick=0;tick*dtWalk<24;tick++){
+                var old=a.Foot;
+                float phase=53+tick*dtWalk;
+                village.Tick(observer,phase,dtWalk,true);
+                Require((a.Foot-old).magnitude<=1.31f*dtWalk,"step jump");
+                var floor=IslandContact.Surface(a.Foot,.63f);
+                Require(Mathf.Abs(a.Foot.y-floor)<.07f,"lost ground");
+                if(!interrupted && Horizontal(a.Foot,path.door)>.514f){
+                    var stop=a.Foot;
+                    var caller=stop+a.Forward*2.27f;
+                    village.Tick(caller,phase,dtWalk,true);
+                    Require(village.Choose(Choice.Next,story),"cannot speak while walking");
+                    for(int n=0;n<18;n++)village.Tick(caller,phase+n*dtWalk,dtWalk,true);
+                    Require(village.Speaking && Horizontal(stop,a.Foot)<.00001f,"walked through greeting");
+                    village.Close();
+                    interrupted=true;
+                }
+                if(path.back)turned=true;
+                else if(turned){
+                    returned=Horizontal(a.Foot,path.door)<.003f;
+                    break;
+                }
+            }
+            Require(interrupted && returned,"did not return");
             village.Bind(world,shore,-1);
             Require(!a.root.gameObject.activeInHierarchy && !village.Speaking,"depart");
         }
-        Debug.Log("Island residents passed. Seven approaches, 63 dialogue frames, 56 body rays, 756 gestures, seven dual views and seven revisits.");
+        Debug.Log("Island residents passed. Seven approaches, 63 dialogue frames, 56 body rays, 756 gestures, seven dual views, seven interrupted walks and seven revisits.");
     }
 }
 #endif

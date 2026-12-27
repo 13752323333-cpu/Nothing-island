@@ -73,6 +73,7 @@ public sealed partial class IslandGame {
         return spot;
     }
     string Objective(){
+        if(FindingResident)return "找"+IslandFolk.Names[current]+"    ·    沿光路走近，按 E 搭话";
         if(MailRun)return MailTask();
         if(WildWalk){
             var walk=meadow.wild.circuit;
@@ -111,6 +112,11 @@ public sealed partial class IslandGame {
     bool Destination(out Vector3 q,out string name){
         q=default;name=null;
         if(ritual.AtKey || duel.Active || ritual.Performing)return false;
+        if(FindingResident){
+            q=villagers.Actor.Foot+Vector3.up;
+            name=IslandFolk.Roles[current]+" · "+IslandFolk.Names[current];
+            return true;
+        }
         if(MailRun){
             if(rimMail.ForDeck){
                 q=meadow.wild.ports.docks[rimMail.Target].Aim(p);
@@ -200,6 +206,9 @@ public sealed partial class IslandGame {
     // teleport the character, collect a souvenir, ring a bell, or advance the narrative.
     bool RainInput(float dt){
         if(journalOpen){
+            if(Input.GetKeyDown(KeyCode.F) && CanLocateResident && !ReadingRim && !ReadingField){
+                SeekResident();return true;
+            }
             if(Input.GetKeyDown(KeyCode.X) && CanReplayTrial){StartTrial(current,true);return true;}
             if(Input.GetKeyDown(KeyCode.L) && CanGuideSide){GuideSide();return true;}
             if(visitShore.Chapter<0)visitShore.Reset();
@@ -388,6 +397,7 @@ public sealed partial class IslandGame {
         if(ritual.Raising)return ritual.Holding?"按住空格    升台提绳     Shift    降台":"绕到绳结前，踏上七瓣升台";
         if(ride.Active)return null;
         if(HomePending && aloft)return "R   回雾杉岛，去旧门前敲两下";
+        if(FindingResident)return NearWindow?"E   听小窗 · "+RainWindows.At(current).title:null;
         if(ApproachDoor)return "从浅滩飞往旧门，在门前停下    ·    G 对准光路";
         if(HomePending && AtOldDoor)return "E   试着敲门";
         if(!rest && NearReturn)return "E   "+RainLines.ReturnTitles[current];

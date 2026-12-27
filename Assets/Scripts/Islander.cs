@@ -31,7 +31,7 @@ internal sealed partial class Islander : System.IDisposable {
         scale=id==2?.969f:id==4?1.031f:id==5?.909f:female?.942f:.991f;
         var body=new VillageMesh();
         Lower(body);
-        root=body.Place(null,Vector3.zero,"岛民 · "+IslandFolk.Names[id],mat);
+        root=body.Place(null,Vector3.zero,"岛民 · "+IslandFolk.Names[id],mat,BindLegs);
         Transform Piece(Transform parent,Vector3 point,string label,System.Action<VillageMesh> draw){
             var part=new VillageMesh();
             draw(part);
@@ -180,10 +180,10 @@ internal sealed partial class Islander : System.IDisposable {
             4=>17+4*Sin(wave*3)*beat,5=>15-37*beat,_=>19+4*Cos(wave)
         };
         float aside=id switch{2=>17*Cos(t*.43f),5=>21-35*beat,3=>22-17*beat,_=>16+7*Sin(.79f*t+id)};
-        float stoop=(elder?5.7f:1.1f)+.78f*breath;
+        float stoop=(elder?5.7f:1.1f)+.78f*breath+3.15f*walk;
         float nod=salute*Sin(callAge*5)*3;
         spine.localRotation=Quaternion.Euler(stoop+work*(down-8)*.157f+nod,attention*yaw*.24f+work*aside*.29f,
-            1.2f*Sin(.79f*wave)+(id==3?-2.32f:0)*gesture);
+            1.2f*Sin(.79f*wave)+lean*.59f+(id==3?-2.32f:0)*gesture);
         head.localPosition=neck+Y*(.0068f*breath);
         head.localRotation=Quaternion.Euler(Lerp(down,pitch,attention)-stoop+
             2.12f*talk*Sin(t*5.94f)+12*near,Lerp(aside,yaw*.74f,attention)+18*near,Sin(t*1.176f)*2.56f-gesture*3.51f);
@@ -201,7 +201,7 @@ internal sealed partial class Islander : System.IDisposable {
         if(id==2 || id==3 || id==5)lift*=.46f;
         lift+=attention*(id switch{0=>14,1=>9,2=>-4,3=>6,4=>-7,5=>5,_=>-6});
         float offer=id switch{0=>9,1=>-4,2=>5,3=>-6,4=>14,5=>-4,_=>-2};
-        upper.localRotation=Quaternion.Euler(-2.4f*breath-gesture*(id==2?2:8),1.6f*Sin(wave*.7f),gesture*2.4f);
+        upper.localRotation=Quaternion.Euler(-2.4f*breath+(id==2?1.2f:4.3f)*roll-gesture*(id==2?2:8),1.6f*Sin(wave*.7f),gesture*2.4f);
         float tilt=id switch{0=>8*Sin(t),1=>-26*beat,2=>-11,3=>-30*beat,4=>7,5=>-14*beat,_=>-13};
         elbow.localRotation=Quaternion.Euler(-lift,offer+gesture*(id==2?3:9)+2.54f*Sin(.83f*wave)+work*tilt,-3);
         // One hand stays on the tool. The other forearm has its own pivot
@@ -213,7 +213,7 @@ internal sealed partial class Islander : System.IDisposable {
         float reach=id switch{0=>31,1=>5,2=>22,3=>7,4=>15,5=>13,_=>30};
         float fan=id switch{0=>-14,1=>6,2=>-24,3=>11,4=>-26,5=>-3,_=>-17};
         float open=1-waveUp;
-        other.localRotation=Quaternion.Euler(-1.74f*breath-gesture*5-waveUp*21,2*Sin(wave)-gesture*4,2*Cos(wave)-waveUp*12);
+        other.localRotation=Quaternion.Euler(-1.74f*breath-11*roll-gesture*5-waveUp*21,2*Sin(wave)-gesture*4,2*Cos(wave)-waveUp*12);
         palm.localRotation=Quaternion.Euler(0,0,waveUp*(15*Sin(callAge*11)-8))*
             Quaternion.Euler(-69*waveUp-open*(rest+gesture*(reach+4*Sin(wave))),0,0)*
             Quaternion.Euler(0,-48*waveUp+open*fan,open*(id==1?13:id==5?6:0));
@@ -223,6 +223,7 @@ internal sealed partial class Islander : System.IDisposable {
     public void Dispose(){
         if(!root)return;
         foreach(var part in root.GetComponentsInChildren<MeshFilter>(true))IslandResources.Free(part.sharedMesh);
+        IslandResources.Free(lowerMesh);
         IslandResources.Free(root.gameObject);
     }
 }
