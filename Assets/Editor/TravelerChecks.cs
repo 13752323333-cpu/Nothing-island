@@ -230,6 +230,29 @@ public static class TravelerChecks {
             furthest=Mathf.Max(furthest,lead);
         }
         Debug.Log($"Flight {hz} Hz, ankle spacing {min:F3}..{max:F3} m, lead {front:F3}..{furthest:F3} m");
+
+        // Hold still in the air. Compare each ankle with its own pose half
+        // a swing ago, independent of the body's movement and wing beat.
+        var left=bones["Foot.L"];
+        var right=bones["Foot.R"];
+        int delay=Mathf.RoundToInt(1.29f*hz);
+        var history=new (Quaternion l,Quaternion r)[delay];
+        float peakL=0,peakR=0,offset=0;
+        for(int i=0;i<6*hz;i++){
+            actor.Put(Vector3.up*2,0,0,1,12f+(float)i/hz,0);
+            ref var old=ref history[i%delay];
+            if(i>=delay){
+                float l=Quaternion.Angle(left.localRotation,old.l);
+                float r=Quaternion.Angle(right.localRotation,old.r);
+                peakL=Mathf.Max(peakL,l);
+                peakR=Mathf.Max(peakR,r);
+                offset=Mathf.Max(offset,Mathf.Abs(l-r));
+            }
+            old=(left.localRotation,right.localRotation);
+        }
+        if(!(peakL>5 && peakL<9 && peakR>5 && peakR<9 && offset>1 && offset<7))
+            throw new InvalidDataException($"Foot swing at {hz} Hz: {peakL:F2}, {peakR:F2}, delta {offset:F2}");
+        Debug.Log($"Foot swing {hz} Hz, L {peakL:F2}, R {peakR:F2} degrees, delta {offset:F2}");
     }
 
     // Track the same face in head space through a turn. Only the authored

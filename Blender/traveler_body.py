@@ -10,6 +10,7 @@ from mathutils import Vector as V
 import numpy as np
 import muguet as m
 from muguet import G, ease_span, lin, mix, unit
+from traveler_game import JAW_WIDTH, JAW_DEPTH
 
 GROUND = 1105
 BOY = '--male' in m.args
@@ -300,14 +301,14 @@ class Body:
             a=tau*j/len(lower)
             c=cos(a)
             end=scale_body(self.point(idx))
-            ray=V((38.4*sin(a),-34.1*c,0))
+            ray=V((JAW_WIDTH*sin(a),-JAW_DEPTH*c,0))
             def cast(q):
                 p=V((0,623,368))+ray*q
                 return field.ray_cast(p,(0,0,-1),108)
             start,normal,face,_=cast(1.)
             assert start is not None and 282<start.z<348
             # Estimate the inward tangent over a fraction of a quad.
-            tangent=(cast(.951)[0]-start)*6.4
+            tangent=(cast(.951)[0]-start)*4.65
             tangent.z=max(-3.,min(tangent.z,(end.z-start.z)*.57))
             first=start+tangent
             last=end+V((-1.35*sin(a),.84*c,-min(11.,(end.z-start.z)*.39)))
@@ -317,7 +318,7 @@ class Body:
                 p=start*u**3+3*first*u*u*t+3*last*u*t*t+end*t**3
                 # Leave the ends anchoring the curve in the same place.
                 centre=ease_span((c-.54)/.44)
-                p.y-=(1.08 if self.male else .76)*centre*ease_span(t/.56)*(1.-ease_span((t-.69)/.47))
+                p.y+=.42*centre*ease_span(t/.56)*(1.-ease_span((t-.69)/.47))
                 if self.male and t>0:
                     # A shallow rise, then a tighter turn into the throat.
                     rise=ease_span(t/.15)*(1.-ease_span((t-.165)/.19))

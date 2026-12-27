@@ -207,6 +207,9 @@ def lips(male):
     oral=sorted(rest)
     assert len(oral)==10*32
     base=boundary(head,oral[:32])
+    head.return_depth=np.full((len(head.v),1),-6.)
+    for i,j in enumerate(oral):
+        head.return_depth[j,0]=i//32-5
     for j,idx in enumerate(base):
         q=tau*(j-4)/32-tau/4
         u,v=cos(q),sin(q)
@@ -223,7 +226,7 @@ def lips(male):
                 # A shallow upper arch meets a single rounded lower arc.
                 # Ease into the corner on both sides of the contact row.
                 z=314.92+(.23 if male else .86)*u**4
-                z+=2.52*v+.19*mid if top else (9.59 if male else 12.07)*v**1.38
+                z+=2.81*v+.11*mid if top else (9.59 if male else 12.07)*v**1.23
             else:
                 z=317.02-arch+.154*v
             # Keep the upper and lower edges together in depth when
@@ -303,7 +306,7 @@ def lips(male):
                 part.col[i]=mix(lin('863c39'),lin('e5827d'),smooth((z-314.94)/5.41)*(.42+.58*G(x,10.42)))
                 part.prop[i]=(.56,0,.15)
             else:
-                p[:]=vec((x*1.22,y-.18,z+(3.58 if male else 2.79)))
+                p[:]=vec((x*1.22,y-3.18,z+(2.88 if male else 2.18)+.003*x*x))
                 part.col[i]=mix(lin('6d2d2b'),lin('f1c0b1'),.57*G(x,7.1))
         for p in part.keys['Lip contact'].values():
             p.z-=m.unit*1.8
@@ -479,6 +482,48 @@ def silhouette(male):
             contact[i]=neutral+V((0,shift*m.unit,0))
 
 
+def taper_jaw(head):
+    """Turn the lower cheek under the ear, leaving the chin pad intact."""
+    for p in head.v:
+        x,y,z=design(p)
+        if y<590. or z<291.:
+            continue
+        start=627.-.89*(z-294.)
+        arc=smooth((y-start)/21.)*smooth((y-590.)/16.)
+        arc*=smooth((673.-y)/24.)*smooth((z-291.)/23.)
+        p.z+=m.unit*6.7*arc
+        p.x*=1.-.102*arc
+
+
+def round_smile(head,male):
+    """Carry the lip seam onto the cheek without a hard edge in profile."""
+    for i,p in enumerate(head.v):
+        x,y,z=design(p)
+        a=abs(x)
+        if a>=34. or y>573. or not 303.<z<341.:
+            continue
+        # A shallow arch across the mouth. The underside rolls in
+        # before the chin, with the same tangent on the two sides.
+        depth=head.return_depth[i]
+        q=z-(315.15 if male else 317.83)
+        u=max(q,0.)
+        plane=(548.06 if male else 547.41)+.146*(q+4.1)
+        plane+=2.87*smooth((q+1.59)/3.17)+.196*u
+        plane+=.0042*x*x+.0108*max(0.,a-13.)**2
+        plane-=.19*G(q+2.78,2.91)*smooth(a/16.)
+        plane+=.57*smooth((q-5.)/5.7)
+        plane+=max(0.,depth)*2.36
+        f=smooth((q+11.)/6.)*smooth((19.2-q)/9.2)*smooth((32.-a)/14.)
+        f*=smooth((572.-y)/9.)*smooth((3.-depth)/2.3)
+        p.y=m.unit*(mix(y,plane,f*.94)-632.)
+        # Keep the outer contact rings on the same curved surface at
+        # rest. A depth step here leaves a bright outline as normals blend.
+        neutral=head.keys['Lip contact'].get(i)
+        if neutral is not None and depth< -2.:
+            blend=smooth((-depth-2.)/3.45)
+            neutral.y=mix(neutral.y,p.y-.36*(neutral.z-p.z),blend)
+
+
 def refine_skin(male):
     head=m.head
     features=set(head.keys['Blink'])|set(head.keys['Lip contact'])
@@ -492,6 +537,8 @@ def refine_skin(male):
     subdivide(head)
     accents(male)
     silhouette(male)
+    taper_jaw(head)
+    round_smile(head,male)
 
 def subdivide(head):
     """Bake one Catmull-Clark step on the connected facial skin only.
@@ -540,6 +587,7 @@ def subdivide(head):
     head.v=list(map(V,base))
     head.col=list(smooth_field(head.col))
     head.prop=list(smooth_field(head.prop))
+    head.return_depth=smooth_field(head.return_depth)[:,0]
     mids={tuple(e):count+i for i,e in enumerate(unique)}
     seams=[]
     for a,b in head.seams:

@@ -10,6 +10,10 @@ import bpy
 from mathutils import Vector
 from mathutils.kdtree import KDTree
 
+# Shared bind-space ellipse where the cervical surface meets the skull.
+JAW_WIDTH = 31.6
+JAW_DEPTH = 31.8
+
 MAPS = ('Face', 'Iris', 'Hair', 'Body', 'Wing')
 NAMES = ('Muguet','Rowan')
 
@@ -153,7 +157,7 @@ def shade_throat(face,body,ground):
     seam=KDTree(144)
     for i in range(144):
         a=tau*i/144
-        start=Vector((38.4*sin(a),-9.-34.1*cos(a),ground-368))*unit
+        start=Vector((JAW_WIDTH*sin(a),-9.-JAW_DEPTH*cos(a),ground-368))*unit
         hit=surface.ray_cast(start,(0,0,1),108*unit)[0]
         assert hit is not None
         seam.insert(hit,i)
@@ -168,8 +172,8 @@ def shade_throat(face,body,ground):
             hit,_,dist=seam.find(p)
             if dist>55.*unit:
                 continue
-            nape=min(1.,max(0.,.5+(hit.y/unit+9.)/68.2))
-            weight=1.-smooth((dist/unit-2.8)/width)
+            nape=min(1.,max(0.,.5+(hit.y/unit+9.)/(2.*JAW_DEPTH)))
+            weight=1.-smooth((dist/unit-4.)/width)
             y=632.+p.y/unit
             z=ground-p.z/unit
             # Diffuse shadow under the helix, spreading down the neck.
@@ -192,6 +196,9 @@ def shade_throat(face,body,ground):
                 weight=max(weight,light*.68*smooth((351.-z)/14.))
             if max(weight,ear,fill)<.003:
                 continue
+            # Meet with the same value on both sides of the seam,
+            # even when the jaw is viewed from below.
+            fill*=smooth((dist/unit-3.4)/8.)
             # Reserve green=1 for Unity's white fallback.
             layer.data[i].color=(fill,ear,nape,weight)
             count+=1
@@ -212,7 +219,7 @@ def studio_throat(face,body,ground):
             if part==body:
                 value+=1.54*fill
             sample.color=(value*.315,value*.144,value*.091,1.)
-            strength.value=.94*join
+            strength.value=join
         tree=mesh.materials[0].node_tree
         bs=tree.nodes['Principled BSDF']
         out=tree.nodes['Material Output']
@@ -245,7 +252,7 @@ def studio_throat(face,body,ground):
         tree.nodes.active=next(n for n in tree.nodes if n.label=='Albedo')
 
 
-def shade_smile(face,ground,male):
+def smile_levels(face,ground,male):
     """Bake a soft value ramp across the three moving oral surfaces.
     Use the open shape to measure depth. The second UV set follows the
     same vertices at contact, during a smile and in a turned pose.
@@ -282,18 +289,18 @@ def shade_smile(face,ground,male):
     assert 64<=len(inner & rim)<90 and 500<len(inner)<700, (len(inner),len(inner & rim))
     levels={}
     def warmth(x,z):
-        height=(z-(315.6 if male else 317.1))/(6.95 if male else 7.35)
-        return max(0.,min(1.,height))*(.32+.68*exp(-(x/11.4)**2))
+        height=(z-(314.2 if male else 315.7))/(9.1 if male else 9.55)
+        return max(0.,min(1.,height))*(.70+.30*exp(-(x/11.4)**2))
     for i in inner:
         x,y,z=local(i)
-        levels[i]=(.66 if i in rim else .97,warmth(x,z))
+        levels[i]=(.66 if i in rim and y<557. else .996,warmth(x,z))
     # Feather the short crease where the upper lip turns away in profile.
     for i in skin:
         x,y,z=local(i)
         if i not in inner and 12.<x<21. and 546.<y<562. and 310.<z<324.:
             line=315.6 if male else 318.3
             falloff=((x-16.1)/1.55)**2+((y-551.9)/5.1)**2+((z-line)/1.24)**2
-            levels[i]=(.68*exp(-falloff),.09)
+            levels[i]=(.34*exp(-falloff),.09)
     surfaces=0
     for piece in pieces:
         x,y,z=local(piece[0])
@@ -305,13 +312,51 @@ def shade_smile(face,ground,male):
             x,y,z=local(i)
             # Reserve [1,2] for the small pool of light on the enamel.
             value=1.+exp(-(x/7.12)**2) if tooth else warmth(x,z)
-            levels[i]=(.965,value)
+            levels[i]=(.993,value)
     assert surfaces==2,surfaces
+    return levels
+
+
+def studio_smile(face,ground,male):
+    """Use the studio fill for the same moving aperture as the island."""
+    from muguet import lin, mix, ease_span
+    colors=face.data.color_attributes['Throat'].data
+    fill=face.data.attributes['Throat light'].data
+    for i,(weight,value) in smile_levels(face,ground,male).items():
+        if value>1.:
+            rgb=mix(lin('77332d'),lin('dc9c89'),value-1.)
+        else:
+            rgb=mix(lin('70272a'),lin('ec8d85'),ease_span((value-.035)/.945))
+        colors[i].color=(*rgb,1.)
+        fill[i].value=weight
+
+
+def shade_smile(face,ground,male):
+    mesh=face.data
+    levels=smile_levels(face,ground,male)
     layer=mesh.uv_layers.new(name='Smile',do_init=False)
     for loop in mesh.loops:
         layer.data[loop.index].uv=levels.get(loop.vertex_index,(0.,0.))
     mesh.uv_layers.active_index=0
-    print('Oral lighting',len(inner),len(levels),flush=True)
+    print('Oral lighting',len(levels),flush=True)
+
+
+def preview_light(face,body,ground,male):
+    """Pack the same bind-space light fields into glTF UV sets for Orbit."""
+    shade_smile(face,ground,male)
+    for obj in (face,body):
+        attrs=obj.data.color_attributes
+        if 'Throat' in attrs:
+            attrs.remove(attrs['Throat'])
+    shade_throat(face,body,ground)
+    for obj in (face,body):
+        mesh=obj.data
+        for name,k in (('Bounce',0),('Nape',2)):
+            layer=mesh.uv_layers.new(name=name,do_init=False)
+            field=mesh.color_attributes['Throat'].data
+            for loop in mesh.loops:
+                layer.data[loop.index].uv=field[loop.vertex_index].color[k:k+2]
+        mesh.uv_layers.active_index=0
 
 
 def export(name,root,dest):

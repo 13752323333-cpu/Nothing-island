@@ -251,6 +251,20 @@ def check_jaw(mesh):
         underside.append((line.min()-base)/unit)
     assert min(underside)<.08 and 2.3<underside[-1]<2.9, underside
     assert np.min(np.diff(underside[1:]))>0 and np.max(np.diff(underside))<.42, underside
+    # Follow the hidden return towards the ears too. The front view and
+    # chin pad alone cannot detect a wide shelf over the side of the neck.
+    floor, spans = [], []
+    for y in nose[1]+np.arange(54.,83.,4.)*unit:
+        use = (a[:,1]>y)!=(b[:,1]>y)
+        start = a[use]
+        d = b[use]-start
+        cut = start + d*((y-start[:,1])/d[:,1])[:,None]
+        height = (cut[:,2]-base)/unit
+        floor.append(height.min())
+        spans.append(np.ptp(cut[height<22.,0])/unit)
+    assert min(np.diff(floor))>.5 and max(np.diff(floor))<4., ('jaw return',floor)
+    assert 15.<floor[-1]<18.5 and .4<spans[-1]/spans[1]<.56, ('jaw taper',spans,floor)
+    assert np.all(np.diff(spans[3:])<0.), ('jaw flare',spans)
     # Sample every 2.8 units below the lower lip, opening out to
     # three-unit intervals above it along the fuller cheek.
     heights = np.r_[np.linspace(2.,16.,6),np.arange(19.,43.1,3.)]
@@ -466,7 +480,10 @@ def inventory(objects,gltf=False):
     for obj in meshes:
         mesh = obj.data
         if '--draft' not in sys.argv:
-            assert len(mesh.uv_layers)==1, (obj.name,len(mesh.uv_layers))
+            expected_uvs=1
+            if gltf and obj in (meshes[0],meshes[3]):
+                expected_uvs=4 if obj==meshes[0] else 3
+            assert len(mesh.uv_layers)==expected_uvs, (obj.name,len(mesh.uv_layers))
         assert all(len(p.vertices)==(3 if gltf else 4) for p in mesh.polygons)
         assert any(mod.type=='ARMATURE' and mod.object==rig for mod in obj.modifiers)
         groups = [g.name for g in obj.vertex_groups]
@@ -564,15 +581,30 @@ def read_glb(path,summary):
     assert len(info['meshes'])==7 and len(info['images'])==9
     assert len(info['skins'])==1 and len(info['skins'][0]['joints'])==66
     assert all('uri' not in item for item in info['images']+info['buffers'])
-    for mesh in info['meshes']:
+    slots={n['mesh']:n['name'][:2] for n in info['nodes'] if 'mesh' in n}
+    for index,mesh in enumerate(info['meshes']):
         for p in mesh['primitives']:
-            assert set(p['attributes'])=={'POSITION','NORMAL','TEXCOORD_0','JOINTS_0','WEIGHTS_0'}
+            expected={'POSITION','NORMAL','TEXCOORD_0','JOINTS_0','WEIGHTS_0'}
+            if slots[index] in ('01','04'):
+                expected.update(('TEXCOORD_1','TEXCOORD_2'))
+            if slots[index]=='01':
+                expected.add('TEXCOORD_3')
+            assert set(p['attributes'])==expected
     assert all(i.get('alphaMode')=='BLEND' for i in info['materials'] if 'hair' in i['name'] or 'membrane' in i['name'])
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(path))
     # Ignore the display-only bone widget that Blender generates on import.
     objects = [o for o in bpy.context.scene.objects if o.type=='ARMATURE' or o.name[:2] in summary]
     meshes,rig,restored = inventory(objects,gltf=True)
+    # Round-trip through the importer to detect missing or swapped
+    # light channels, including the enamel values above one.
+    for part in (meshes[0],meshes[3]):
+        layers=part.data.uv_layers
+        light=np.hstack([coordinates(uv.data,'uv',2) for uv in list(layers)[-2:]])
+        assert light.min()>=0. and light.max()<=1. and light[:,1].max()<.96
+        assert np.count_nonzero(light[:,3]>.9)>60 and (light[:,3]==0).mean()>.8
+    weight,tone=coordinates(meshes[0].data.uv_layers[1].data,'uv',2).T
+    assert np.count_nonzero((weight>.9)&(tone>1.))>300 and (weight==0).mean()>.85
     for name,record in restored.items():
         original = summary[name]
         assert record[1]==2*original[1] and record[2:4]==original[2:4],(name,record,original)

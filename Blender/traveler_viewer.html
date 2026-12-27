@@ -144,6 +144,10 @@ function prepareShaders(){
     'layout(location=6) in vec3 dn1;',
     'layout(location=7) in vec4 joint;',
     'layout(location=8) in vec4 weight;',
+    'layout(location=9) in vec2 smile;',
+    'layout(location=10) in vec2 fillEar;',
+    'layout(location=11) in vec2 neckJoin;',
+    'out vec2 mouth; out vec4 throat;',
     'uniform vec4 bones[132];',
     'uniform bool hovering;',
     'uniform vec2 blend, magnify, rotation, pan;',
@@ -182,12 +186,16 @@ function prepareShaders(){
     '  N=orbit(turn(n,unpose));',
     '  if(handView){p.xy=-p.xy;N.xy=-N.xy;}',
     '  st=uv;',
+    '  mouth=vec2(smile.x,1.-smile.y);',
+    '  throat=vec4(fillEar.x,1.-fillEar.y,neckJoin.x,1.-neckJoin.y);',
+    '  if(throat.g>.96)throat=vec4(0.);',
     '  gl_Position=vec4((p.xy+pan)*magnify,soleClip-p.z,1.0);',
     '}'
   ].join('\n'));
   const fs=shader(gl.FRAGMENT_SHADER,'#version 300 es\n'+[
     'precision highp float;',
     'in vec3 N; in vec2 st; out vec4 pixel;',
+    'in vec2 mouth; in vec4 throat;',
     'uniform sampler2D pigment;',
     'uniform int surface, pass;',
     'void main(){',
@@ -247,6 +255,31 @@ function prepareShaders(){
     '      float occlusion=(1.-smoothstep(.403,.72,luma))*smoothstep(.057,.157,red);',
     '      display+=warm*occlusion*vec3(.206,.109,.067);',
     '    }',
+    '    // A common band of reflected light rounds the join below',
+    '    // the ear. Its mask follows the skinned mouth and neck.',
+    '    float nape=smoothstep(.07,.9,throat.b);',
+    '    vec3 shadeNeck=mix(vec3(.592,.412,.327),vec3(.693,.535,.457),nape);',
+    '    if(surface==0){',
+    '        display+=vec3(.055,.147,.128)*throat.r;',
+    '        shadeNeck+=vec3(.07,.119,.093)*throat.r;',
+    '    }else{',
+    '        shadeNeck+=vec3(.231,.265,.242)*throat.r;',
+    '    }',
+    '    shadeNeck*=.991+.021*k+.013*b;',
+    '    display=mix(display,shadeNeck,throat.a);',
+    '    display*=1.-vec3(.312,.293,.306)*throat.g;',
+    '    // Continuous bounce light across the lip seam, tongue and',
+    '    // inner cheek. UV2 follows the moving surfaces through a smile.',
+    '    if(surface==0 && mouth.x>0.){',
+    '        float t=mouth.y;',
+    '        vec3 inside=mix(vec3(.399,.138,.135),vec3(.875,.51,.49),',
+    '                           smoothstep(.035,.98,t));',
+    '        vec3 enamel=mix(vec3(.416,.155,.137),vec3(.838,.612,.562),clamp(t-1.,0.,1.));',
+    '        // Leave room for half-precision interpolation near the',
+    '        // lightest part of the tongue. Enamel starts above 1.05.',
+    '        vec3 oral=mix(inside,enamel,smoothstep(1.012,1.05,t));',
+    '        display=mix(display,oral,mouth.x);',
+    '    }',
     '  }',
     '  if(surface==1){',
     '    // Preserve the pupil and both glints while bringing the',
@@ -302,6 +335,13 @@ async function unpack(model,id){
       sendBuffer(gl.ARRAY_BUFFER,new Uint8Array(buffer,offset,size));
       gl.enableVertexAttribArray(7+j);
       gl.vertexAttribPointer(7+j,4,type,false,0,0);
+    });
+    [p.smile,...(p.light||[])].forEach((a,j)=>{
+      if(!a)return;
+      const [offset,size,type]=a;
+      sendBuffer(gl.ARRAY_BUFFER,new Uint8Array(buffer,offset,size));
+      gl.enableVertexAttribArray(9+j);
+      gl.vertexAttribPointer(9+j,2,type,false,0,0);
     });
     function geometry([start,length,type]){
       const ArrayType=type===gl.UNSIGNED_INT?Uint32Array:Uint16Array;
@@ -375,6 +415,11 @@ function draw(model,sign,shiftX,shiftY,xSize,ySize){
   gl.uniform1f(uniforms.soleClip,.968*under*under*(3-2*under));
   gl.uniform4fv(uniforms.unpose,region&&ui.hover?region[2]:[0,0,0,1]);
   if(region)gl.uniform3fv(uniforms.origin,region[+ui.hover]);
+  else if(ui.focus && !ui.hover){
+    // Keep the same anatomical landmark centred while the head turns.
+    const jaw=ui.focus==="jaw";
+    gl.uniform3f(uniforms.origin,0,model.eyes-(jaw ? .066 : .057),jaw ? .068 : .121);
+  }
   else gl.uniform3f(uniforms.origin,0,focusY,(ui.close||ui.outfit||!ui.wings) ? 0 : -.251);
   function part(p,pass){
     const blink=ui.face==="blink"?1:0;
@@ -461,6 +506,7 @@ function zoom(factor){
   ui.zoom=Math.max(.62,Math.min(3.9,ui.zoom*factor));sync();
 }
 function resetFrame(){
+  ui.focus=null;
   ui.panX=ui.panY=0;
   ui.zoom=1;
 }
@@ -528,6 +574,11 @@ if(orbit){
   document.title="空灵岛 · 面部与手足 360°";
   document.querySelector("header small").textContent="KONGLING   /   360°";
   Object.assign(ui,{close:true,wings:false,face:"smile",yaw:0,pitch:0,spin:!matchMedia("(prefers-reduced-motion: reduce)").matches});
+  if(location.hash==="#jaw"||location.hash==="#smile"){
+    const jaw=location.hash==="#jaw";
+    Object.assign(ui,{focus:location.hash.slice(1),spin:false,yaw:jaw?72:32,
+      pitch:jaw?-13:-6,zoom:jaw?2.25:3.35});
+  }
   function turnTo(angle){stop();ui.yaw=angle;schedule()}
   el("azimuth").oninput=e=>turnTo(+e.target.value);
   el("previous").onclick=()=>turnTo(ui.yaw-15);

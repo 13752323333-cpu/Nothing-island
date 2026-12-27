@@ -1,4 +1,10 @@
-# 铃兰与花楸 · 第二十一版
+# 铃兰与花楸 · 第二十二版
+
+两人的下颌从下巴底缘向耳下逐渐抬高、收窄，颈部上缘沿新的下颌曲面取样。唇角和下唇改用连续的浅弧，牙齿、舌面和口腔内壁共用一套补光参数。离线转台从 GLB 读取这些参数，转头时能看到和游戏一致的下颌反光和口腔渐变。GLB 的第一组 UV 仍用于贴图，脸部另存一组口腔数据。脸和身体的最后两组 UV 储存颈部过渡参数。Unity 分件继续用顶点颜色传递颈部参数。
+
+飞行时，两只脚保持前后错落。约 2.6 秒轻摆一次，后脚比前脚晚约三分之一秒，动作从小腿传到脚踝和脚尖。加速时摆幅减小，贴地滑行时保留四分之一的幅度。落地、坐下或游泳时自然收回。
+
+第二十一版调整了铃兰的发型和两人的嘴角。
 
 铃兰的外层长发从耳后垂到肩背，侧辫绕过肩头。收翼时，内层发束从两侧翼根之间穿过。花楸沿用原来的短发。两人的上唇和下唇在嘴角平滑衔接，门牙两侧和舌面边缘向口腔内逐渐变暗。导出到 Unity 时，面部的第二组 UV 记录口腔各处的明暗和覆盖范围，第一组 UV 继续用于原有贴图。
 
@@ -9,6 +15,8 @@
 选角、入岛和换装共用同一套角色资源。肩背、腰身和腿部沿用第十九版的比例。铃兰的虹膜偏橄榄绿，花楸的偏嫩叶绿。两人的上下眼睑在外眼角共用一圈顶点，睫毛根部略深，末端过渡到栗棕色。
 
 ## 查看模型
+
+打开 `Orbit.html#jaw` 可从略低的斜侧角度检查两人的下颌。打开 `Orbit.html#smile` 可围绕唇部旋转。两个入口都暂停自动旋转，点击复位可回到完整头像。
 
 在本地生成的 `Overlay.html` 地址末尾加 `#hair` 可直接查看铃兰侧面的发量。`#smile` 打开正面唇形，`#mouth` 打开侧面唇形。比较嘴角和下唇时可切换「原图分辨率」，或用「高清细节」检查模型表面。
 
@@ -67,7 +75,7 @@ wardrobe.Restore(TravelerSlot.Top);
 在 `Kongling` 根目录运行以下 PowerShell 命令。需要 Blender 5.3、Python 和 Windows PowerShell。没有兼容显卡时可去掉 `--optix`。快速试形时用 `--draft --save --skip-render` 代替 `--final --glb`。重新生成会更新指定目录内同名文件。
 
 ```powershell
-$out='Build/Travelers21'
+$out='Build/Travelers22'
 $views='StudyFront,StudyTurn,StudySide,FullTurn,FullFront,FullProfile,FullBack,FullRear,BaseFront,BaseTurn,BaseProfile,BaseBack,Feet,Hand,Costume,FootSide,StudyBack'
 blender -b --factory-startup --python-exit-code 1 -P Blender/travelers.py -- "$out/Muguet" --optix --final --glb --views $views
 blender -b --factory-startup --python-exit-code 1 -P Blender/travelers.py -- "$out/Rowan" --male --optix --final --glb --views $views
@@ -104,7 +112,7 @@ Unity 以同样的正交相机直接渲染初始状态的游戏角色，保留�
 
 ## 游戏验证与录像
 
-上述 `--game=` 校验会重新读入完整 FBX 和三份游戏分件，逐一比对顶点、面、UV、骨骼绑定、手脚权重及五张 GLB 颜色贴图。脸型测试在闭嘴、半笑、默认微笑和全笑四个位置对比 15 个横截面，检查脸颊到下巴的宽度差和弧线。侧面用鼻尖定位，再沿下颌底缘测量 12 个纵截面的高度，检查下巴后方到颈部的走向。默认微笑另外检查 20 个高度上的侧面嘴唇轮廓。从闭唇到全笑等距抽取 21 种状态，在每种状态下测量上唇到下巴的轮廓，检查嘴角转折。校验程序在两边的上下眼睑交会处分别检查连续性，并且对两种三角剖分各采样 101 个眨眼位置。它还会沿正面视线检查转动时的瞳孔、虹膜与眼白的遮挡关系，以及闭眼时是否还露出眼白、虹膜或高光。对每个 Blender 源文件还会分别以线性蒙皮、双四元数蒙皮检查 36°、54°、60° 下的脚跟轮廓、脚尖行程和自相交。在 Unity 编辑模式的 **Kongling → Player** 菜单中继续验证。
+上述 `--game=` 校验会重新读入完整 FBX 和三份游戏分件，逐一比对顶点、面、UV、骨骼绑定、手脚权重及五张 GLB 颜色贴图。脸型测试在闭嘴、半笑、默认微笑和全笑四个位置对比 15 个横截面，检查脸颊到下巴的宽度差和弧线。侧面用鼻尖定位，再沿下颌底缘测量 12 个纵截面的高度，检查下巴后方到颈部的走向。继续向耳下取 8 个截面，检查底缘升高幅度和两侧收窄比例。默认微笑另外检查 20 个高度上的侧面嘴唇轮廓。从闭唇到全笑等距抽取 21 种状态，在每种状态下测量上唇到下巴的轮廓，检查嘴角转折。校验程序在两边的上下眼睑交会处分别检查连续性，并且对两种三角剖分各采样 101 个眨眼位置。它还会沿正面视线检查转动时的瞳孔、虹膜与眼白的遮挡关系，以及闭眼时是否还露出眼白、虹膜或高光。对每个 Blender 源文件还会分别以线性蒙皮、双四元数蒙皮检查 36°、54°、60° 下的脚跟轮廓、脚尖行程和自相交。在 Unity 编辑模式的 **Kongling → Player** 菜单中继续验证。
 
 1. **Verify both hovering travelers** 检查资源、服装替换与恢复、表情、手势中断、游泳和每秒 30、60、120 帧下的漂浮及飞行。转头时逐点比较头部骨骼与表情叠加的预期位置和实际蒙皮结果，检查脸部是否发生额外拉伸。
 2. **Sample hands and feet** 记录每人 196 个 Unity 蒙皮结果，包含绑定姿势、六种待机、转弯、飞行、挥手、坐下、游泳和剧情动作。下方验证命令会在三角面上重建接缝邻接关系，排除有意嵌入的甲面，检测躯干、四肢及手脚连续网格的自相交。
@@ -112,7 +120,7 @@ Unity 以同样的正交相机直接渲染初始状态的游戏角色，保留�
 4. 在完成上述步骤后执行下列命令。打包脚本只读取指定文件，排除缓存、存档和原始参考图。
 
 ```powershell
-$out='Build/Travelers21'
+$out='Build/Travelers22'
 $check=(Get-ChildItem Build/Checks/Limbs-* -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 blender -b --factory-startup --python-exit-code 1 -P Blender/verify_travelers.py -- "$check/Muguet.limbs" "$check/Rowan.limbs"
 $orbit=Get-ChildItem Build/Photos/Orbit-* -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'Foot/Orbit0288.png') } | Sort-Object LastWriteTime -Descending | Select-Object -First 1

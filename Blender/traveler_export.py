@@ -78,6 +78,10 @@ def export(path,compress=None,glb=False):
     print('FBX',target.name,len(data),'bytes,',count,'embedded maps',flush=True)
     assert count == 11, count
     if glb:
+        # The WebGL turntable uses the same mouth and neck lighting
+        # as the two Unity figures. Leave FBX's single PBR atlas intact.
+        from traveler_game import preview_light
+        preview_light(meshes[0],meshes[3],scene['Design sole'],path.stem.startswith('Rowan'))
         for i in (2,4):
             ma = meshes[i].data.materials[0]
             ma.surface_render_method = 'DITHERED' if i==2 else 'BLENDED'

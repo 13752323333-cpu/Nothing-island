@@ -174,6 +174,10 @@ public sealed class Spirit {
         Expression(t,dt,cut,drift,rush,sit,reach,breath,listen,spin,acting);
 
         float locks=Mathf.Max(swim,Mathf.Max(sit,Mathf.Max(reach,lift)));
+        // Time drives the swing even when the character hovers in place.
+        // Ease it out on landing and into the authored swim and seated poses.
+        float pendulum=time*2.43f+.16f*Mathf.Sin(.93f*time);
+        float swing=(lift*(1-.24f*rush)+.25f*skim)*(1-hop);
         float low=float.PositiveInfinity;
         for(int i=0;i<2;i++){
             var a=rig.sides[i];
@@ -189,7 +193,12 @@ public sealed class Spirit {
             // the wind, extend both insteps without locking the knees.
             hipAngle=Mathf.Lerp(hipAngle,(leading?7.8f:3.2f)-8*rush+1.6f*kneeWave,lift)+hop*(leading?19:7);
             knee=Mathf.Lerp(knee,(leading?-14+5*rush:-36.2f+13*rush)-2*wind,lift)-hop*21;
-            ankle=Mathf.Lerp(ankle,(leading?-46:-39)-4*rush-1.7f*breath,lift);
+            ankle=Mathf.Lerp(ankle,(leading?-46:-39)-4*rush-.8f*breath,lift);
+            // The rear foot follows a little later. Flex only in pitch
+            // so neither ankle swings out of the narrow flight silhouette.
+            float phase=pendulum-(leading?0:.84f);
+            knee+=1.15f*swing*Mathf.Sin(phase);
+            ankle+=3.4f*swing*Mathf.Sin(phase-.54f);
             hipAngle=Mathf.Lerp(hipAngle,(i==1?106:101)+(Male?2:0),sit);
             knee=Mathf.Lerp(knee,(i==1?-58:-48)+(Male?1:0),sit)-14*Mathf.Sin(sit*Mathf.PI);
             ankle=Mathf.Lerp(ankle,leading?-39:-32,sit);
@@ -205,7 +214,8 @@ public sealed class Spirit {
             a.thigh.Rotate(seatTurn*Quaternion.AngleAxis(s*thighRoll*gather,Vector3.forward)*Flex(hipAngle));
             a.calf.Rotate(Quaternion.AngleAxis(s*shinRoll,Vector3.forward)*Flex(knee));
             a.foot.Rotate(Flex(ankle)*Quaternion.Euler(0,-s*6*gather,s*3.3f*gather));
-            a.toes.Rotate(Flex(-1.9f+1.04f*breath-1.12f*skim));
+            float toeSwing=.75f*swing*(1-sit)*(1-swim)*Mathf.Sin(phase-.97f);
+            a.toes.Rotate(Flex(-1.9f+1.04f*breath-1.12f*skim+toeSwing));
             // Let the toe pads settle as the ankles ease out of the glide.
             // All toes travel with the forefoot. The small toes relax last.
             for(int j=0;j<a.digits.Length;j++){

@@ -207,8 +207,9 @@ def configure(cameras):
     scene.render.image_settings.color_mode = 'RGB'
     scene['Design sole'] = GROUND
     if not draft:
-        from traveler_game import studio_throat
+        from traveler_game import studio_throat, studio_smile
         studio_throat(m.low[0],m.low[3],GROUND)
+        studio_smile(m.low[0],GROUND,male)
     # Keep lip contact as the basis for morph blending. Show the same
     # open smile as the player's first frame when opening the source.
     m.low[0].data.shape_keys.key_blocks['Open smile'].value = .94
