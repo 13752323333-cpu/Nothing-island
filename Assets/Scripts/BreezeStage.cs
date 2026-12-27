@@ -104,7 +104,7 @@ internal sealed partial class BreezeStage : System.IDisposable {
             case 4:
                 Make("风声亭",Arch);
                 for(int i=0;i<3;i++)pieces[i]=Make("回声",m=>Chime(m,i));
-                Group(lights,4,"听过的声音",m=>Glow(m,Milk));
+
                 focus=Make("余韵",Halo);
                 break;
             case 5:
@@ -265,11 +265,7 @@ internal sealed partial class BreezeStage : System.IDisposable {
                     if(game.Lit==j)focus.Put((Vector2)clapper.tr.localPosition,62*t,2.31f-.47f*ring,.313f);
                 }
                 focus.Visible(game.Lit>=0 && game.Pulse>0);
-                for(int j=0;j<4;j++){
-                    lights[j].Visible(j<game.Length);
-                    lights[j].Put(new Vector2(.37f*(j-(game.Length-1)*.5f),-1.54f),0,.71f);
-                    Light(lights[j],j<game.Beat?1.25f:.23f);
-                }
+                // Phrase progress is threaded onto the nameplate above the bells.
                 break;
             case 5:
                 float rise=SmoothStep(0,1,game.FinishAge*.91f);
@@ -300,6 +296,7 @@ internal sealed partial class BreezeStage : System.IDisposable {
     }
     public void Dispose(){
         if(root)root.SetActive(false);
+        IslandResources.Free(crest);
         radiance.Dispose();
         foreach(var mesh in meshes)IslandResources.Free(mesh);
         IslandResources.Free(root);IslandResources.Free(mat);

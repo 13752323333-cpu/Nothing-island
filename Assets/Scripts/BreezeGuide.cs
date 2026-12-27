@@ -12,34 +12,73 @@ public sealed partial class IslandGame {
             case 0:
                 int distance=RoundToInt((g.Gates[g.Gate]-p).magnitude);
                 return "穿过亮起的花环    ·    还有 "+distance+" 米";
-            case 1:return "把光送到信封。两面带齿的金镜一起转，青镜各自转动。";
+            case 1:return "让光落在信封上。金镜成对转动，青镜单独转动。";
             case 2:return g.ThrowAge>=0?"看，火种飞起来了。":g.Miss>0?"差一点。船在动，往前多留半步。":
                 g.Aligned?"落点正好，按 E 抛出火种！":"移动弧线的落点，提前瞄准小船。光点变亮时抛出。";
             case 3:return g.Miss>0?"墨团会让花篓慢下来。用风推开它！":
                 "接住五朵花，避开带叉的墨团。"+(g.Gust>0?"风正在回旋……":"起风可以把附近的花吸进篓里。");
             case 4:return g.Miss>0?"再听一次。已经完成的一轮会保留。":
-                g.Hearing?"先看亮起的顺序。左 A   中 S   右 D":"轮到你了。按刚才的顺序回应，慢慢来也可以。";
+                g.Hearing?"先听钟声，记住哪几口钟依次亮起。":"轮到你了，按刚才的顺序敲钟。慢慢来也行。";
             case 5:return g.Focus<0?"这儿断了。按空格退一步，换条路。":
                 "从金星出发，到红星收笔。每条线只能走一次，星星可以经过多次。";
             default:return g.Miss>0?"两边都碰到墙了，换个方向。":
-                "两人左右相反，上下同行。让墙挡住一人，带另一人走到门口。";
+                g.Marked(0)?"左边已经到门前了，试试借墙挡住它。":
+                g.Marked(1)?"右边已经到门前了，试试借墙挡住它。":
+                "两人左右相反，上下同行。借墙挡住一人，带另一人走到门口。";
+        }
+    }
+    void TrialPlate(float x){
+        var g=trial;
+        var top=new Rect(x-263,15,526,66);
+        Card(top,.91f,7,UiBorderGold,UiMistDeep);
+        string state=g.Done?"已完成":g.Island switch{
+            0=>"花环   "+g.Score+" / "+g.Goal,
+            1=>"通光   "+g.Score+" / "+g.Goal,
+            2=>"灯火   "+g.Score+" / "+g.Goal,
+            3=>g.Streak>1?g.Streak+" 朵连收":"花瓣   "+g.Score+" / "+g.Goal,
+            4=>(g.Hearing?"听钟":"回声")+"   "+(g.Score+1)+" / 2",
+            5=>"星线   "+g.Score+" / "+g.Goal,
+            _=>"已走 "+g.Moves+" 步"
+        };
+        var seal=new Rect(top.x+13,top.y+11,44,44);
+        var center=seal.center;
+        GlowDot(center.x,center.y,22,WithAlpha(UiGold,.75f));
+        GlowDot(center.x,center.y,20.7f,UiMistDeep);
+        GUI.DrawTexture(seal,trialStage.Crest);
+        DrawStyledText(new Rect(top.x+66,top.y+6,81,27),NameOf(g.Island),textLeft,16,UiIvory,1);
+        DrawStyledText(new Rect(top.x+66,top.y+32,87,24),BreezeTrial.Instrument(g.Island),textLeft,13,UiMuted,1);
+        DrawStyledText(new Rect(x-108,top.y+4,216,33),g.Title,text,23,UiGold,1);
+        DrawStyledText(new Rect(top.xMax-126,top.y+13,115,38),state,text,16,g.Done?UiGold:UiCeladon,1);
+
+        // Thread the little brass ferrules onto a single cord. Empty and
+        // seated pieces have distinct outlines even without colour cues.
+        int count=g.Marks;
+        float step=Min(33,190f/count),y=top.y+47;
+        float half=Max(64,step*(count-1)*.5f+17);
+        if(g.Island==6){
+            Hairline(x-half,y,half-49);
+            Hairline(x-26,y,52);
+            Hairline(x+49,y,half-49);
+        }else Hairline(x-half,y,half*2);
+        DiamondDot(x-half,y,3,UiBorderGold,true);
+        DiamondDot(x+half,y,3,UiBorderGold,true);
+        for(int i=0;i<count;i++){
+            bool filled=g.Marked(i);
+            float u=x+step*(i-(count-1)*.5f);
+            Color ink=g.Island==4 && g.Hearing && !g.Done?UiJade:UiGold;
+            GlowDot(u,y,filled?5.9f:4.2f,filled?ink:WithAlpha(UiMuted,.79f));
+            GlowDot(u,y,filled?4.7f:3.1f,UiMistDeep);
+            if(filled)GlowDot(u,y,3.4f,ink);
+        }
+        if(g.Island==6){
+            DrawStyledText(new Rect(x-49,y-12,23,22),"左",text,13,g.Marked(0)?UiGold:UiMuted,1);
+            DrawStyledText(new Rect(x+26,y-12,23,22),"右",text,13,g.Marked(1)?UiGold:UiMuted,1);
         }
     }
     void DrawTrial(float w,float h){
         var g=trial;
         float x=w*.5f;
-        var top=new Rect(x-281,17,562,65);
-        Card(top,.88f,17,UiBorderGold,UiMistDeep);
-        DrawStyledText(new Rect(top.x+18,top.y+4,125,32),NameOf(g.Island),textLeft,15,UiMuted,1);
-        DrawStyledText(new Rect(x-128,top.y+2,256,34),g.Title,text,22,UiGold,1);
-        string state=g.Done?"已完成":g.Island==6?"第 "+g.Moves+" 步":g.Island==4?"第 "+(g.Score+1)+" 轮":
-            g.Island==3 && g.Streak>1?g.Streak+" 连击":g.Score+" / "+g.Goal;
-        DrawStyledText(new Rect(top.xMax-133,top.y+4,121,32),state,text,15,UiCeladon,1);
-        float step=Min(29,358f/g.Goal);
-        for(int i=0;i<g.Goal;i++){
-            bool bright=g.Done || g.Score>i;
-            GlowDot(x+step*(i-(g.Goal-1)*.5f),top.y+48,bright?5.1f:3.8f,bright?UiGold:WithAlpha(UiMuted,.53f));
-        }
+        TrialPlate(x);
         if(g.ForestRun && !g.Done){
             var destination=view.WorldToViewportPoint(g.Gates[g.Gate]);
             if(destination.z<=0 || destination.x<.03f || destination.x>.97f || destination.y<.05f || destination.y>.95f){
@@ -49,9 +88,10 @@ public sealed partial class IslandGame {
                 DrawStyledText(cue,left?"‹  E 转向花环":"E 转向花环  ›",text,16,UiGold,1);
             }
         }
-        var baseRect=new Rect(x-485,h-116,970,100);
-        Card(baseRect,.91f,18,g.Done?UiBorderGold:UiBorderSoft,UiMistDeep);
-        DrawStyledText(new Rect(x-466,baseRect.y+6,932,35),TrialHint(),text,18,
+        var baseRect=g.Done?new Rect(x-399,h-87,798,61):new Rect(x-470,h-112,940,96);
+        Card(baseRect,.91f,7,g.Done?UiBorderGold:UiBorderSoft,UiMistDeep);
+        float half=g.Done?372:g.CanAsk?331:432;
+        DrawStyledText(new Rect(x-half,baseRect.y+(g.Done?12:6),half*2,36),TrialHint(),text,18,
             g.Done?UiGold:g.Miss>0?new Color(1,.73f,.59f):UiIvory,1);
         if(g.Done)return;
         if(g.CanAsk && ActionButton(new Rect(baseRect.x+16,baseRect.y+8,107,31),"G  看一步",false,false,.94f,14))
@@ -61,7 +101,11 @@ public sealed partial class IslandGame {
         DrawStyledText(skip,"长按 F 请风帮忙",text,14,UiMuted,1);
         if(g.Help>0)ProgressBar(new Rect(skip.x,skip.yMax+3,skip.width,4),g.Help,UiGold,1);
         void Button(float dx,float size,string name,Move move,bool primary=false){
-            if(ActionButton(new Rect(x+dx-size*.5f,baseRect.y+47,size,39),name,primary,false,1,15))trialButton=move;
+            bool bell=g.Island==4 && move!=Move.Undo;
+            int note=move==Move.Left?0:move==Move.Middle?1:2;
+            bool lit=bell && g.Lit==note && g.Pulse>.025f;
+            if(ActionButton(new Rect(x+dx-size*.5f,baseRect.y+47,size,37),name,primary,lit,
+                bell && g.Hearing && !lit ? .69f : 1,15))trialButton=move;
         }
         void HelpText(float center,float width,string words)=>
             DrawStyledText(new Rect(x+center-width*.5f,baseRect.y+49,width,35),words,text,15,UiCeladon,1);

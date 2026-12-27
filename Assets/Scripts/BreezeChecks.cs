@@ -95,7 +95,10 @@ internal static class BreezeChecks {
                 Check(!trial.Hearing,"finite pattern");
             }
             Listen();Step(Move.Right);Check(trial.Hearing && trial.Score==0,"gentle retry");
-            Listen();Step(Move.Left);Step(Move.Right);Step(Move.Middle);
+            Listen();Step(Move.Left);
+            Check(trial.Marks==3 && trial.Marked(0) && !trial.Marked(1),"first reply mark");
+            Step(Move.Right);Step(Move.Middle);
+            Check(trial.Marks==4 && !trial.Marked(0),"new phrase");
             Check(trial.Lit==1 && trial.Hearing && trial.Sound==BreezeTrial.Cue.Answer,"last response before pattern");
             Step();
             Check(trial.Sound==BreezeTrial.Cue.None && trial.LastCue==BreezeTrial.Cue.Answer &&
@@ -115,6 +118,10 @@ internal static class BreezeChecks {
             }
             Passed(5);
 
+            trial=new BreezeTrial(6);
+            foreach(char key in "WDDWWD")Step(key=='W'?Move.Up:Move.Right);
+            Check(trial.Score==1 && !trial.Marked(0) && trial.Marked(1),"right-hand door first");
+            Step(Move.Undo);Check(!trial.Marked(1),"door undone");
             trial=new BreezeTrial(6);
             Step(Move.Up);Check(trial.Left==0 && trial.Right==7,"wall separates pair");
             Step(Move.Undo);Check(trial.Right==3 && trial.Moves==0,"paired undo");

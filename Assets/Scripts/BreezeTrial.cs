@@ -297,6 +297,11 @@ internal sealed partial class BreezeTrial {
     public int Left {get;private set;}
     public int Right {get;private set;}=3;
     public int Moves=>steps.Count;
+    bool AtDoor(bool right)=>right?Right==12:Left==15;
+    // The two end points are independent. Hearing and answering count
+    // actual notes in this phrase, not the number of phrases completed.
+    internal int Marks=>Island==4?Length:Goal;
+    internal bool Marked(int i)=>Done || (Island==6?AtDoor(i>0):i<(Island==4?Beat:Score));
     readonly System.Collections.Generic.Stack<Vector2Int> steps=new System.Collections.Generic.Stack<Vector2Int>();
     public static bool Wall(int cell,bool right)=>(((right?RightWalls:LeftWalls)>>cell)&1)!=0;
     static int Walk(int cell,int x,int y,bool right){
@@ -316,7 +321,7 @@ internal sealed partial class BreezeTrial {
             steps.Push(new Vector2Int(Left,Right));
             Left=a;Right=b;
         }
-        Score=(Left==15?1:0)+(Right==12?1:0);
+        Score=(AtDoor(false)?1:0)+(AtDoor(true)?1:0);
         Chime(Cue.Turn);
         if(Score==2)Finish();
     }
