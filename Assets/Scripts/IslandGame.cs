@@ -447,7 +447,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         float dt=Mathf.Min(Time.deltaTime,.06f);
         clock+=dt;
         StepUI(Mathf.Min(.1f,Time.unscaledDeltaTime));
-        bool lifeInput=VisitInput(dt) || DewInput();
+        bool lifeInput=FolkInput(dt,Visiting) || VisitInput(dt) || DewInput();
         if(!lifeInput && Input.GetKeyDown(KeyCode.Escape)){
             if(journalOpen && !menu){journalOpen=false;PlayUiTone(.11f,.96f);}
             else ToggleMenu();
@@ -555,7 +555,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             RainFinale.Compose(ritual,p,view.aspect,ref eye,ref focus,ref lens);
             view.fieldOfView=lens;
         }
-        StudyCamera(dt,ref eye,ref focus);
+        if(!FolkCamera(ref eye,ref focus))StudyCamera(dt,ref eye,ref focus);
         if(Visiting)VisitCamera(ref eye,ref focus);
         if(dewOpen && dewTab==1 && OnDeck)TerraceView(ref eye,ref focus);
         view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(focus-eye));
@@ -577,11 +577,11 @@ public sealed partial class IslandGame : MonoBehaviour {
         sea.SetHeight(eye.y,clock);
         sea.SetRainSky(RainFinale.Weather(ritual));
         winds.Step(clock,p,face,travelSpeed,paired,other,otherFace,paired?room.Friend.speed:0);
-        memories.Step(p,clock,!Visiting && !ride.Active && !menu && !study.Showing && passage.Cover<.01f,view);
-        meadow.stories.Step(resident,p,clock,Visiting || menu || journalOpen || dewOpen || trial!=null?0:dt,narrator.Delivered,ritual,rain.Mask,ambientVolume);
+        memories.Step(p,clock,!Visiting && !TalkingToLocal && !ride.Active && !menu && !study.Showing && passage.Cover<.01f,view);
+        meadow.stories.Step(resident,p,clock,Visiting || TalkingToLocal || menu || journalOpen || dewOpen || trial!=null?0:dt,narrator.Delivered,ritual,rain.Mask,ambientVolume);
         mirrors.Step(resident,trialStage!=null && trialStage.WaterSet?trialStage.Pond:p,face,travelSpeed,mode,clock,dt);
         int shore=current==HiddenCove.Index && p.y<HiddenCove.Floor(p)+16?current:resident;
-        RainStep(dewOpen || Visiting?0:dt,shore);
+        RainStep(dewOpen || Visiting || TalkingToLocal?0:dt,shore);
         DewStep(dt);
         int cloud=aloft && !ride.Active?CloudHavens.Nearby(p,2):-1;
         int place=WindStory.Place(shore,deep.Isle,aloft,cloud);
@@ -590,7 +590,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             moving=ride.Seated || travelSpeed>.45f || Mathf.Abs(up)>.7f,
             rest=rest,swimming=swimming,riding=ride.Seated,together=together,seeds=Count()
         };
-        narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),Visiting || menu || journalOpen || dewOpen || study.Showing || trial!=null,passage.Cover>.05f,quiet,RainVoice);
+        narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),Visiting || TalkingToLocal || menu || journalOpen || dewOpen || study.Showing || trial!=null,passage.Cover>.05f,quiet,RainVoice);
         ListenToWorld(dt,shore,cloud,dive,together,guestLow);
     }
     bool takingPhoto;
@@ -784,6 +784,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.035f,.19f,.245f,passage.Cover),0,0);
         if(!menu && study.Showing){StudyCard(w,h);return;}
         if(!menu && transfer>=0){DrawCross(w,h);return;}
+        if(!menu && TalkingToLocal){DrawLocal(w,h);return;}
         if(!menu && trial!=null){DrawTrial(w,h);return;}
         if(!menu && ritual.Talking){
             if(journalAnim>.01f)DrawJournal(w,h);else DrawRitual(w,h);
@@ -862,7 +863,7 @@ public sealed partial class IslandGame : MonoBehaviour {
                 DrawClash(w,h);
             }else{
                 DrawShore(w,h);
-                string prompt=RainPrompt()??(CanAnswerDoor?"E   回应门里的孩子":CanTakeName()?"E   叫自己「铃兰」":CanCallWind?"E   试着回答风":null);
+                string prompt=LocalPrompt?villagers.Prompt:RainPrompt()??(CanAnswerDoor?"E   回应门里的孩子":CanTakeName()?"E   叫自己「铃兰」":CanCallWind?"E   试着回答风":null);
                 if(!sailing && !VisitPrompt(w,h,prompt))DrawBottomBar(w,h,prompt);
             }
         }
@@ -904,6 +905,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
 #endif
     void OnDestroy(){
+        villagers?.Dispose();
         Shader.SetGlobalVector("_TravelerLens",Vector4.zero);
         hearths?.Dispose();
         if(hearthPlate)Destroy(hearthPlate);

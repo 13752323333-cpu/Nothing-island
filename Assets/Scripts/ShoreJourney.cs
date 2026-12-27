@@ -264,7 +264,7 @@ public sealed partial class IslandGame {
         if(deep.Active && !deep.Charting && path && !deep.Story.InReach &&
             (p-deep.Encounter).sqrMagnitude>11*11)dest+=Vector3.back*7+Vector3.up*4;
         shadows?.Show(duel,p);
-        bool insert=study.Showing || ritual.Visiting || ritual.AtLetter || ritual.AtKnocker || ritual.Bloom;
+        bool insert=TalkingToLocal || study.Showing || ritual.Visiting || ritual.AtLetter || ritual.AtKnocker || ritual.Bloom;
         motes.Show(!insert);
         if(insert)return;
         motes.Draw(meadow,kin,rain,p,view.transform,windClock,dt,fog,path,dest,

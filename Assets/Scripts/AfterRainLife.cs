@@ -13,7 +13,7 @@ public sealed partial class IslandGame {
     Transform buddy,friendStar,vista,droplet,beacon,keepsake,lamp,visitor,nest;
     bool FreeToVisit=>CanForage && craft.terrace && FlightRules.Free(rain);
     bool DewPlaying=>FreeToVisit && !dewOpen;
-    bool CanForage=>!Visiting && dew!=null && !menu && !journalOpen && CanOpenJournal &&
+    bool CanForage=>!Visiting && !TalkingToLocal && dew!=null && !menu && !journalOpen && CanOpenJournal &&
         !duel.Active && !ritual.Talking && !ritual.Raising && !study.Showing && !ride.Active &&
         !visitShore.Active && passage.Cover<.01f && !Surfacing && !takingPhoto;
     bool OnDeck=>craft!=null && craft.terrace && Abs(p.y-craft.Home.y)<3.6f &&

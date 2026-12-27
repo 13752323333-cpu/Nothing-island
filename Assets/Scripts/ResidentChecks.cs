@@ -1,0 +1,103 @@
+#if UNITY_EDITOR
+using UnityEngine;
+
+internal sealed partial class IslandFolk {
+    // Walk from the same arrival point as a new visitor. A conversation
+    // must remain reachable without granting a quest bit or taking flight.
+    internal static void CheckResidents(Meadow world,SpiritMotor motor){
+        using var shore=new ShoreKin();
+        using var village=new IslandFolk();
+        var route=new WalkRoute();
+        const float dt=1f/30;
+        for(int i=0;i<7;i++){
+            void Require(bool valid,string task){
+                if(!valid)throw new System.InvalidOperationException("Island resident "+i+" / "+task);
+            }
+            var story=new RainStory(false,(1<<i)-1);
+            shore.Bind(world,i,story);
+            village.Bind(world,shore,i);
+            var a=village.Actor;
+            Require(a!=null,"unplaced");
+            Require(i==0 || i==2 || village.stalls[i],"no dry spot for tools");
+            var foot=a.Foot;
+            var lane=world.trees.paths.Route(i);
+            Require(lane.Wear(foot)<.5f && Mathf.Abs(IslandContact.Surface(foot,1)-foot.y)<.064f,"stance");
+            var home=i==HiddenCove.Index?HiddenCove.Spawn:world.chart.Home(i);
+            var guest=foot+a.Forward*2.49f;
+            guest.y=IslandContact.Surface(guest,1.47f);
+            // Guide to the person, not an arbitrary point on one side of
+            // them. The nearest usable gap may be next to the pier stairs.
+            var target=foot+Vector3.up;
+            var p=motor.Reset(home);
+            bool grounded=true;float up=0;
+            route.Hide();
+            for(int tick=0;tick<740 && (p-target).sqrMagnitude>2.34f*2.34f;tick++){
+                route.Guide(world,i,p,target);
+                if(route.Searching)continue;
+                Require(route.Ready,"approach from "+p+" to "+target);
+                var direction=Vector3.ProjectOnPlane(route.Aim-p,Vector3.up).normalized;
+                p=motor.Glide(direction*4.4f,dt,false,false,ref grounded,ref up);
+                village.Tick(p,5+tick*dt,dt,true);
+            }
+            village.Tick(p,31,dt,true);
+            Require(village.CanSpeak,"talk from "+p+" toward "+foot);
+            int record=story.Snapshot;
+            Require(village.Choose(Choice.Next,story),"greeting");
+            string first=village.Line;
+            foreach(var choice in new[]{Choice.Next,Choice.Next,Choice.Guide}){
+                Require(village.Choose(choice,story),"option "+choice);
+                Require(!string.IsNullOrEmpty(village.Line) && village.Line!=first,"empty reply");
+                foreach(float aspect in new[]{1.3333f,1.778f,2.33f}){
+                    Vector3 eye=default,look=default;
+                    village.Frame(aspect,ref eye,ref look,out float lens);
+                    Require(lens<=70 && (eye-a.Face).sqrMagnitude>1.08f &&
+                        !Physics.Linecast(eye,a.Face,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore),"blocked shot");
+                }
+            }
+            Require(story.Snapshot==record && story.MainSteps(i)==0,"dialogue changed the story");
+            village.Tick(home+Vector3.up*10,32,dt,true);
+            Require(!village.Speaking && !village.CanSpeak,"interrupted conversation");
+            var after=new RainStory(false,127);
+            village.Tick(p,33,dt,true);
+            Require(village.Choose(Choice.Next,after) && village.Line!=first,"unchanged after rain");
+            Require(village.Choose(Choice.Leave,after) && !village.Speaking,"end");
+            Physics.SyncTransforms();
+            // Help the two main witnesses in either order, then return after
+            // each ending. The invitation must reflect the actual next step.
+            int personal=1<<ShoreVisit.Heart(i),game=1<<BreezeTrial.Site(i);
+            var a1=new RainStory(false,record,personal);
+            var a2=new RainStory(false,record,game);
+            var both=new RainStory(false,record,personal|game);
+            Require(village.Greeting(a1)!=first && village.Greeting(a2)!=first &&
+                village.Greeting(a1)!=village.Greeting(a2) && village.Greeting(both)!=first,"middle of shore");
+            Require(village.Directions(a1,false,-1)==toyHint[i] && village.Directions(a2,false,-1)==heartHint[i] &&
+                village.Directions(both,false,-1).Contains(TideMoment.Titles[i]),"next shore task");
+            var end=new RainStory(false,255);
+            Require(village.Directions(after,false,-1).Contains("旧门") && village.Directions(after,true,-1).Contains("雨钟")
+                && village.Directions(end,true,-1).Contains("旧门"),"return to the door");
+            end.FinishHome();
+            Require(village.Directions(end,true,-1).Contains("云海"),"flight after epilogue");
+            // Aim directly at the chest from eight directions. Every sweep
+            // must stop at the resident even if the surrounding space is empty.
+            var chest=a.Foot+Vector3.up*1.23f;
+            var body=a.root.GetComponent<CapsuleCollider>();
+            for(int j=0;j<8;j++){
+                var dir=ForestMesh.Rad(j*Mathf.PI/4);
+                Require(body.Raycast(new Ray(chest+dir*1.4f,-dir),out var hit,1.2f) &&
+                        hit.distance<1.09f,"solid body "+j);
+            }
+            p=motor.Reset(guest);
+            village.Tick(p,34,dt,true);
+            Require(village.CanSpeak && shore.Nearest(story,p,4.25f)<0,"front of stall");
+            for(int k=0;k<14;k++){
+                var ahead=Vector3.ProjectOnPlane(foot-p,Vector3.up).normalized;
+                p=motor.Glide(ahead*6,.041f,false,false,ref grounded,ref up);
+                Require(Horizontal(p,foot)>.54f*.54f,"crossed a resident");
+            }
+            village.Bind(world,shore,-1);
+            Require(!a.root.gameObject.activeInHierarchy && !village.Speaking,"depart");
+        }
+        Debug.Log("Island residents passed. Seven approaches, 63 dialogue frames, 56 body rays and seven revisits.");
+    }
+}
+#endif

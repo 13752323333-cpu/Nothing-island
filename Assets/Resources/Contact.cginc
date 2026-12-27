@@ -121,12 +121,15 @@ float2 HomeContact(float3 p){
     }
     return contact;
 }
+float4 _VillageSoles,_VillageAxis,_VillageWork;
 float TrampledGrass(float3 p){
     float3 v=p-_CacheFoot.xyz;
     float bed=(1.-smoothstep(.99,2.12,dot(v.xz,v.xz)))*(1.-smoothstep(1.56,2.41,abs(v.y)));
     float wear=max(max(_CacheFoot.w*bed,max(TrampledAt(p,_LaidStones[0]),TrampledAt(p,_LaidStones[1]))),
                    max(TrampledAt(p,_LaidStones[2]),TrampledAt(p,_LaidStones[3])));
-    return max(wear,HomeContact(p).x);
+    float3 boot=p-_VillageSoles.xyz;
+    float step=max(TrampledAt(p,_VillageWork),_VillageSoles.w*(1.-smoothstep(.16,.72,dot(boot,boot))));
+    return max(step,max(wear,HomeContact(p).x));
 }
 float4 _WitnessGround,_WitnessFrame,_WitnessFeet;
 float WitnessShade(float3 p){
@@ -158,10 +161,27 @@ float FriendShade(float3 p){
     }
     return amount;
 }
+float VillageShade(float3 p){
+    float3 work=p-_VillageWork.xyz;
+    float3 d=p-_VillageSoles.xyz;
+    float amount=0;
+    UNITY_BRANCH if(_VillageWork.w>0. && dot(work,work)<1.96)
+        amount=.43*exp2(-dot(work,work)*_VillageWork.w*1.86);
+    UNITY_BRANCH if(_VillageSoles.w>.5 && dot(d,d)<1.44){
+        float2 h=float2(dot(d.xz,_VillageAxis.yx*float2(1,-1)),dot(d.xz,_VillageAxis.xy));
+        float s=h.x<0?-1:1;
+        float2 shoe=h-float2(s*.157,s*.038+.055)*_VillageAxis.z;
+        shoe*=float2(6.58,4.49);
+        float close=exp2(-1.65*dot(shoe,shoe));
+        float wide=exp2(-4.93*dot(h,h));
+        amount=max(amount,(.31*wide+.56*close)*(1-smoothstep(.078,.28,abs(d.y))));
+    }
+    return amount;
+}
 float ShadeAtFeet(float3 p){
     float a=CacheShadow(p);
     if(_WakeActors>.5)a=max(a,ContactAO(p,_BrushNow,_SoleL,_SoleR));
     if(_WakeActors>1.5)a=max(a,ContactAO(p,_BrushGuest,_GuestL,_GuestR));
-    return 1-max(max(a,HomeContact(p).y),max(WitnessShade(p),FriendShade(p)));
+    return 1-max(max(max(a,VillageShade(p)),HomeContact(p).y),max(WitnessShade(p),FriendShade(p)));
 }
 #endif

@@ -40,6 +40,7 @@ internal static class WalkChecks {
 
     internal static void Check(Meadow world,SpiritMotor motor){
         CheckStones(world);
+        IslandFolk.CheckResidents(world,motor);
         FarTrailChecks.Check(world,motor);
         var route=new WalkRoute();
         var sites=new Vector3[9];
