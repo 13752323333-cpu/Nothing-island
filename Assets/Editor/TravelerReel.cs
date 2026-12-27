@@ -21,6 +21,9 @@ public static class TravelerReel {
     public static void Gestures()=>Record(false,true);
     public static void GestureStills()=>Record(true,true);
 
+    [MenuItem("Kongling/Player/Render idle flight and attack")]
+    public static void Motion()=>Record(false,gestures:true,motion:true);
+
     [MenuItem("Kongling/Player/Render hand and foot sequence")]
     public static void Details()=>Record(false,false,true);
     public static void DetailStills()=>Record(true,false,true);
@@ -33,13 +36,13 @@ public static class TravelerReel {
     public static void Profiles()=>Record(true,profiles:true);
 
     static float Ease(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
-    static void Record(bool stills,bool gestures=false,bool details=false,bool orbits=false,bool profiles=false){
+    static void Record(bool stills,bool gestures=false,bool details=false,bool orbits=false,bool profiles=false,bool motion=false){
         if(EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)
             throw new InvalidOperationException("Stop Play before rendering the travelers.");
         var oldTarget=RenderTexture.active;
         bool async=ShaderUtil.allowAsyncCompilation;
         var scene=EditorSceneManager.NewPreviewScene();
-        var prefix=profiles?"Profiles-":orbits?"Orbit-":details?"Details-":gestures?"Gestures-":"Hover-";
+        var prefix=motion?"Motion-":profiles?"Profiles-":orbits?"Orbit-":details?"Details-":gestures?"Gestures-":"Hover-";
         var folder=Path.GetFullPath("Build/Photos/"+prefix+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
         int width=profiles?1792:details?832:gestures?Width*2:Width;
         int height=profiles?2016:Height;
@@ -74,7 +77,7 @@ public static class TravelerReel {
                 return;
             }
             if(gestures){
-                RecordGestures(scene,cam,pool,backdrop.transform,image,folder,stills);
+                RecordGestures(scene,cam,pool,backdrop.transform,image,folder,stills,motion);
                 return;
             }
             Debug.Log("Hover sequence "+folder);
@@ -122,7 +125,7 @@ public static class TravelerReel {
     // Watch both performances in a shared shot, driven by the very same
     // calls as the gate, the island and its final scene.
     static void RecordGestures(Scene scene,Camera cam,Material pool,Transform backdrop,
-                               Texture2D image,string folder,bool stills){
+                               Texture2D image,string folder,bool stills,bool motion){
         var water=LumenShots.PreviewWater(0);
         var girl=new Spirit(false,water);
         var boy=new Spirit(true,water);
@@ -132,10 +135,12 @@ public static class TravelerReel {
         using var right=new LumenShots.PosePreview(boy.root);
         pool.SetFloat("_Study",1);
         pool.SetVector("_Choice",new Vector4(.52f,.52f,0,0));
-        for(int frame=0;frame<GestureCount;frame++){
+        int fps=motion?48:Rate;
+        int count=motion?18*fps:GestureCount;
+        for(int frame=0;frame<count;frame++){
             if(!Application.isBatchMode && frame%6==0 && EditorUtility.DisplayCancelableProgressBar(
-                "空灵岛","正在渲染双人动作",frame/(float)GestureCount))return;
-            float t=frame/(float)Rate;
+                "空灵岛","正在渲染双人动作",frame/(float)count))return;
+            float t=frame/(float)fps;
             float sit=Ease(28.18f,28.78f,t)-Ease(33.13f,33.81f,t);
             float depth=Ease(41.91f,43.32f,t)-Ease(46.41f,47.91f,t);
             float narrative=t>=34 && t<42?14.5f+t-34:-1;
@@ -144,7 +149,16 @@ public static class TravelerReel {
             float elevation=.989f-.24f*sit+.031f*depth;
             float size=1.224f-.116f*sit+.066f*depth;
             float level=-2.06f*depth;
+            if(motion){
+                level=1.8f*(Ease(4.5f,5.52f,t)-Ease(11.4f,12.5f,t));
+                elevation+=.1f*Ease(6,8,t)-.1f*Ease(10,11.5f,t);
+                gap+=.13f*(Ease(5,6.5f,t)-Ease(11,12.5f,t));
+            }
             void Pose(Spirit actor,int delay){
+                if(motion){
+                    MotionPose(actor,frame,fps,gap,level);
+                    return;
+                }
                 const int step=102;
                 int n=frame-delay;
                 if(n>=0 && n<6*step && n%step==0)
@@ -164,10 +178,25 @@ public static class TravelerReel {
             left.Sample();right.Sample();
             cam.Render();RenderTexture.active=cam.targetTexture;
             image.ReadPixels(new Rect(0,0,Width*2,Height),0,0,false);
-            File.WriteAllBytes(Path.Combine(folder,$"Gesture{frame+1:D4}.png"),image.EncodeToPNG());
+            if(motion)File.WriteAllBytes(Path.Combine(folder,$"Move{frame+1:D4}.jpg"),image.EncodeToJPG(96));
+            else File.WriteAllBytes(Path.Combine(folder,$"Gesture{frame+1:D4}.png"),image.EncodeToPNG());
             if(frame%96==0)Debug.Log("Gesture frame "+(frame+1));
         }
-        Debug.Log("Completed gestures "+folder);
+        Debug.Log((motion?"Completed motion ":"Completed gestures ")+folder);
+    }
+
+    // Keep the camera level with the two roots for a clear view of leg
+    // travel, then turn back to see the supporting hand on each strike.
+    static void MotionPose(Spirit actor,int frame,int fps,float gap,float level){
+        float t=frame/(float)fps;
+        float side=actor.Male?-1:1;
+        float bank=Ease(4.4f,6.4f,t)-Ease(10.25f,12.65f,t);
+        float speed=9*(Ease(7.6f,8.85f,t)-Ease(10.25f,11.65f,t));
+        float turn=12+bank*(actor.Male?44:72)+32*(Ease(12.4f,13.7f,t)-Ease(15.4f,17.4f,t));
+        int beat=frame-13*fps-(actor.Male?fps/4:0);
+        int sign=beat==0 || beat==fps*3/4?0:beat==fps*2?(actor.Male?2:1):beat==fps*3?(actor.Male?4:3):-1;
+        actor.PreviewCast(1f/fps,sign);
+        actor.Put(new Vector3(side*gap,level,0),-side*turn,speed,level>0?1:0,t+4.24f,0);
     }
 
     // Same orthographic sensor, aim and yaw as the first three cameras

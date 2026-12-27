@@ -231,28 +231,82 @@ public static class TravelerChecks {
         }
         Debug.Log($"Flight {hz} Hz, ankle spacing {min:F3}..{max:F3} m, lead {front:F3}..{furthest:F3} m");
 
-        // Hold still in the air. Compare each ankle with its own pose half
-        // a swing ago, independent of the body's movement and wing beat.
+        // Measure travel in the leaning rig, independent of body bob and
+        // forward speed. Both feet should travel even on a fast straight.
         var left=bones["Foot.L"];
         var right=bones["Foot.R"];
-        int delay=Mathf.RoundToInt(1.29f*hz);
-        var history=new (Quaternion l,Quaternion r)[delay];
-        float peakL=0,peakR=0,offset=0;
-        for(int i=0;i<6*hz;i++){
-            actor.Put(Vector3.up*2,0,0,1,12f+(float)i/hz,0);
-            ref var old=ref history[i%delay];
-            if(i>=delay){
-                float l=Quaternion.Angle(left.localRotation,old.l);
-                float r=Quaternion.Angle(right.localRotation,old.r);
-                peakL=Mathf.Max(peakL,l);
-                peakR=Mathf.Max(peakR,r);
-                offset=Mathf.Max(offset,Mathf.Abs(l-r));
+        foreach(float speed in new[]{0f,10f}){
+            int delay=Mathf.RoundToInt(1.29f*hz);
+            var history=new (Quaternion l,Quaternion r)[delay];
+            float peakL=0,peakR=0,offset=0;
+            Vector2 minZ=Vector2.one*10,maxZ=-minZ;
+            for(int i=0;i<6*hz;i++){
+                float time=(float)i/hz;
+                actor.Put(new Vector3(0,2,speed*time),0,speed,1,12+speed+time,0);
+                var z=new Vector2(glide.InverseTransformPoint(left.position).z,glide.InverseTransformPoint(right.position).z);
+                minZ=Vector2.Min(minZ,z);maxZ=Vector2.Max(maxZ,z);
+                ref var old=ref history[i%delay];
+                if(i>=delay){
+                    float l=Quaternion.Angle(left.localRotation,old.l);
+                    float r=Quaternion.Angle(right.localRotation,old.r);
+                    peakL=Mathf.Max(peakL,l);
+                    peakR=Mathf.Max(peakR,r);
+                    offset=Mathf.Max(offset,Mathf.Abs(l-r));
+                }
+                old=(left.localRotation,right.localRotation);
             }
-            old=(left.localRotation,right.localRotation);
+            var range=maxZ-minZ;
+            string result=$"Foot swing {hz} Hz, {speed} m/s, L {peakL:F2}, R {peakR:F2} degrees, delta {offset:F2}, travel {range:F3} m";
+            Debug.Log(result);
+            if(!(peakL>13 && peakL<21 && peakR>13 && peakR<21 && offset>2 && offset<12 &&
+                 range.x>.14f && range.x<.36f && range.y>.14f && range.y<.36f))
+                throw new InvalidDataException(result);
         }
-        if(!(peakL>5 && peakL<9 && peakR>5 && peakR<9 && offset>1 && offset<7))
-            throw new InvalidDataException($"Foot swing at {hz} Hz: {peakL:F2}, {peakR:F2}, delta {offset:F2}");
-        Debug.Log($"Foot swing {hz} Hz, L {peakL:F2}, R {peakR:F2} degrees, delta {offset:F2}");
+    }
+
+    static void TestCast(Spirit actor,int hz){
+        var glide=actor.root.Find("Glide");
+        var bones=glide.GetComponentsInChildren<Transform>().ToDictionary(b=>b.name);
+        Vector3 Hand(string side)=>glide.InverseTransformPoint(bones["Hand."+side].position);
+        float dt=1f/hz;
+        foreach(int sign in new[]{0,3}){
+            // Cast out of a steady glide. Compare the peak of the stroke
+            // and the recovered pose with the starting wrist positions.
+            var origin=Vector3.up*2;
+            Vector3 left=default,right=default;
+            float reach=0,balance=0,rise=0,opening=0;
+            for(int i=-hz;i<=hz;i++){
+                actor.PreviewCast(dt,i==0?sign:-1);
+                actor.Put(origin,0,0,1,34+sign+i*dt,0);
+                if(i==-1){left=Hand("L");right=Hand("R");}
+                if(i<0)continue;
+                if((actor.root.position-origin).sqrMagnitude>1e-9f)throw new InvalidDataException("Cast moved root");
+                reach=Mathf.Max(reach,Hand("L").z-left.z);
+                balance=Mathf.Max(balance,Vector3.Distance(Hand("R"),right));
+                float height=Mathf.Min(Hand("L").y-left.y,Hand("R").y-right.y);
+                if(height>rise){rise=height;opening=Hand("R").x-Hand("L").x;}
+            }
+            float recovery=Mathf.Max(Vector3.Distance(Hand("L"),left),Vector3.Distance(Hand("R"),right));
+            string result=$"Cast {sign} at {hz} Hz, reach {reach:F3}, support {balance:F3}, rise {rise:F3}, opening {opening:F3}, recovery {recovery:F3}";
+            Debug.Log(result);
+            // The normal strike drives one hand forward. Frost sweeps both
+            // hands overhead, so its defining motion is a simultaneous rise.
+            bool stroke=sign==0?reach>.32f && balance>.09f:rise>.36f && opening>.65f;
+            if(!stroke || !(recovery<.32f))throw new InvalidDataException(result);
+        }
+
+        // The bell also requests a greeting after each duel shot. Make
+        // sure it cannot hold the striking hand up between rapid casts.
+        int interval=Mathf.RoundToInt(.48f*hz);
+        int hits=0;
+        for(int i=-hz;i<=2*interval+hz;i++){
+            bool shot=i>=0 && i<=2*interval && i%interval==0;
+            actor.PreviewCast(dt,shot?0:-1,true);
+            actor.Put(Vector3.zero,0,0,i>=0?3:0,44+i*dt,0);
+            if(i>=0 && i%interval==Mathf.RoundToInt(.23f*hz) && Hand("L").z>.32f)hits++;
+        }
+        if(hits!=3 || Hand("L").z>.26f)throw new InvalidDataException($"Duel recovery at {hz} Hz: {hits} strokes, {Hand("L")}");
+        actor.PreviewCast(0);
     }
 
     // Track the same face in head space through a turn. Only the authored
@@ -306,6 +360,7 @@ public static class TravelerChecks {
         foreach(int hz in new[]{30,60,120}){
             TestHover(actor,hz,0);TestHover(actor,hz,3.7f);TestHover(actor,hz,6.1f);TestHover(actor,hz,8.65f);
             TestFlight(actor,hz);
+            TestCast(actor,hz);
         }
         var skins=actor.root.GetComponentsInChildren<SkinnedMeshRenderer>();
         var eyes=skins.Single(r=>r.name=="Iris");

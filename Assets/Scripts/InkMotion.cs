@@ -4,27 +4,70 @@ using static ForestMesh;
 using Ink=WispCanvas.Ink;
 
 internal sealed partial class InkSigns {
-    // Overlay only the arms. Legs, the opposite arm of a normal shot, and
-    // the root continue following walking, flight or swimming.
-    internal void Pose(int hand,ref float lift,ref float fold,ref float spread,ref float palm,
-                       ref float wrist,ref SpiritGestures.Arm fingers){
-        if(Pulse<=0 || hand==1 && Last==0)return;
-        float u=1-Clamp01(Pulse/(Last==0?.48f:.79f));
-        float beat=SmoothStep(0,1,u*5.5f)*(1-SmoothStep(0,1,InverseLerp(.46f,1,u)));
-        float reach=SmoothStep(0,1,InverseLerp(.14f,.57f,u));
-        float angle=Last switch{Frost=>109,Return=>84,Rain=>99,Dew=>47,Lotus=>60,_=>86};
-        float elbow=Last switch{Dew=>67,Lotus=>79,Return=>42,Stars when hand==1=>62,_=>16};
-        float gap=Last switch{Frost=>55,Return=>44,Rain=>35,Dew=>5,Lotus=>1,_=>9};
-        float cup=Last==Dew || Last==Lotus?1:0;
-        float sweep=Last==Return?1:0;
-        lift=Lerp(lift,angle-18*(1-reach)+Sin(u*PI)*6,beat);
-        fold=Lerp(fold,elbow+22*(1-reach),beat);
-        spread=Lerp(spread,gap*(.26f+.74f*reach),beat);
-        palm=Lerp(palm,-18+30*cup,beat);
-        wrist=Lerp(wrist,8+21*sweep*Cos(u*PI),beat);
-        fingers.turn=Lerp(fingers.turn,27+35*cup,beat);
-        fingers.across=Lerp(fingers.across,16*cup+24*(1-reach)*sweep,beat);
-        fingers.open=Lerp(fingers.open,Last==Stars?.53f:Last==Lotus?.38f:1,beat);
+    // One clock for free casts and duels. Fired is the gameplay cooldown
+    // and can outlast the gesture or overlap a different sign.
+    internal readonly struct Stroke {
+        const int Flower=-1;
+        readonly int id;
+        readonly float u,gather,extend,release;
+        internal readonly float weight,fan;
+        internal Stroke(InkSigns signs,InkDuel duel){
+            float pulse=signs?.Pulse??0;
+            float bloom=duel!=null && duel.Active?duel.Bloom:0;
+            if(pulse<=0 && bloom<=0){this=default;return;}
+            int sign=signs?.Last??0;
+            float age=PulseLength(sign)-pulse;
+            bool flower=bloom>0 && (pulse<=0 || .84f-bloom<age);
+            id=flower?Flower:sign;
+            float phase=Clamp01(flower?1-bloom/.84f:age/PulseLength(sign));
+            u=phase;
+            float Ramp(float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,phase));
+            gather=Ramp(0,.12f)-Ramp(.12f,.32f);
+            extend=Ramp(.09f,.34f);
+            release=Ramp(.38f,.85f);
+            weight=Ramp(0,.15f)-Ramp(.49f,1);
+            // Spread around the upright axis. Rolling an arm after it
+            // passes shoulder height pulls the hands back across the face.
+            float arc=id switch{Frost=>36,Flower=>25,Return=>20,Rain=>14,_=>0};
+            fan=arc*weight*extend;
+        }
+        internal void Accent(ref SpiritGestures.Pose pose){
+            if(weight<=0)return;
+            float push=extend-release;
+            float side=id==0?1:id==Stars?.7f:0;
+            float twist=side*(13*push-8*gather-3*release);
+            pose.twist=Lerp(pose.twist,twist,weight);
+            pose.bend=Lerp(pose.bend,5*push-3*gather,weight);
+            pose.yaw=Lerp(pose.yaw,-.8f*twist,weight);
+            pose.pitch=Lerp(pose.pitch,3*push,weight);
+            pose.lean=Lerp(pose.lean,-3*side*push,weight);
+            pose.focus*=1-weight;
+            pose.attention=Lerp(pose.attention,1,weight);
+            pose.wing+=weight*(12*push-5*gather);
+            pose.close=Lerp(pose.close,.13f*push,weight);
+        }
+        internal void Pose(int hand,ref float lift,ref float fold,ref float spread,ref float palm,
+                           ref float wrist,ref SpiritGestures.Arm fingers){
+            if(weight<=0)return;
+            bool brace=id==0 && hand==1;
+            bool cup=id==Dew || id==Lotus;
+            float angle=id switch{Frost=>114,Return=>84,Rain=>99,Dew=>47,Lotus=>60,Flower=>95,_=>86};
+            float elbow=id switch{Dew=>67,Lotus=>79,Return=>42,Stars when hand==1=>62,Flower=>24,_=>14};
+            float gap=id switch{Frost=>6,Return=>21,Rain=>16,Dew=>5,Lotus=>1,Flower=>14,_=>9};
+            // Draw the elbow in, lead with the heel of the hand and let the
+            // wrist turn over after extension. The free arm counterbalances.
+            float reach=extend-.32f*release;
+            lift=Lerp(lift,brace?6-31*reach:angle-32*(1-reach)+5*Sin(u*PI),weight);
+            fold=Lerp(fold,brace?36-18*reach:elbow+28*(1-reach),weight);
+            spread=Lerp(spread,brace?9+21*reach:gap*(.32f+.68f*extend)+12*release,weight);
+            float flick=id==0 || id==Stars?-12+32*extend-35*release:5-22*extend+25*release;
+            palm=Lerp(palm,brace?9:cup?12:flick,weight);
+            wrist=Lerp(wrist,8+8*release+(id==Return?21*Cos(u*PI):0),weight);
+            fingers.turn=Lerp(fingers.turn,brace?8:cup?62:33-17*release,weight);
+            fingers.across=Lerp(fingers.across,cup?16:brace?0:24*(1-extend),weight);
+            float open=brace?.44f:id==Stars?.53f:id==Lotus?.38f:1;
+            fingers.open=Lerp(fingers.open,open*(.42f+.58f*extend),weight);
+        }
     }
 }
 

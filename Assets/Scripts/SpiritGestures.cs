@@ -110,17 +110,17 @@ public sealed class SpiritGestures {
     }
 
     public Pose Step(float dt,bool cut,float speed,float vertical,float bank,float skimWeight,float lift,
-                     float swim,float sit,float greet,float impact,float time){
+                     float swim,float sit,float greet,float impact,float time,bool casting=false){
         Pose p=default;
         if(cut){
             weight=still=velocity=effort=updraft=seatedTime=flightTime=groundTime=0;
             wasStill=false;first=true;velocity=speed;dt=0;next=alternate?4:0;
         }
         float free=(1-swim)*(1-sit)*(1-greet)*(1-impact);
-        bool calm=speed<.075f && lift<.03f && free>.985f && Mathf.Abs(bank)<.16f;
+        bool calm=!casting && speed<.075f && lift<.03f && free>.985f && Mathf.Abs(bank)<.16f;
         // Fade the old phrase on an interruption. Short stops never restart it.
         if(!calm||queued||still>5.6f){
-            weight=Mathf.Max(0,weight-2.5f*dt);
+            weight=Mathf.Max(0,weight-(casting?7:2.5f)*dt);
             wasStill=false;
         }
         if(calm && weight<=0 && !wasStill){
@@ -133,7 +133,20 @@ public sealed class SpiritGestures {
         if(wasStill)weight=Mathf.Min(1,weight+3.5f*dt);
         still+=dt;
         if(wasStill&&!started&&still>=.4f){next=(next+1)%6;started=true;}
-        Act(ref p,action,still,Mathf.SmoothStep(0,1,weight)*free);
+        float quiet=Mathf.SmoothStep(0,1,weight)*free;
+        Act(ref p,action,still,quiet);
+
+        // Between gestures the weight drifts onto one side. The chest
+        // turns first, then the hands float out and settle on the exhale.
+        float rest=quiet*(1-Hold(still,.02f,.58f,3.24f,3.86f));
+        float shift=rest*Mathf.Sin(time*1.37f);
+        float inhale=rest*(.5f+.5f*Mathf.Sin(time*2.13f-.58f));
+        p.sway+=.88f*shift;p.twist+=4*shift;p.lean-=2.3f*shift;
+        p.bend-=1.7f*inhale;p.wing+=5*inhale;
+        p.left.Add(inhale,4,6,6,-5,6,9,.08f);
+        p.right.Add(inhale,2,5,5,-4,3,7,.06f);
+        p.left.Add(shift,5,-2,2,-3,2);
+        p.right.Add(shift,-5,2,-2,3,-2);
 
         // Speed is already filtered by the motor. Compare it to a delayed
         // copy for a bounded push and a separate settling gesture on braking.
@@ -163,7 +176,7 @@ public sealed class SpiritGestures {
         p.bend+=1.9f*push-2.7f*brake;
         p.focus+=glance-.64f*skim;p.yaw+=10*glance-6*skim;p.pitch-=4*skim;
         float coast=fly*Hold(flightTime,.44f,1.52f,3.7f,5.2f);
-        p.wing+=3*coast;
+        p.wing+=6*coast;
         for(int i=0;i<2;i++){
             float s=i*2-1;
             float outside=Mathf.Max(0,-s*corner),inside=Mathf.Max(0,s*corner);
@@ -173,8 +186,8 @@ public sealed class SpiritGestures {
             arm.Add(brake,12,11,9,6,6,12,.3f);
             arm.Add(outside,7,3,14,-4,-10,9,.77f);
             arm.Add(inside,-6,6,-4,0,7);
-            arm.Add(coast,4+s*4,-3,12+s*3,-6,1,8,.58f);
-            arm.Add(feather,1,1,2,4,5);
+            arm.Add(coast,5+s*5,-3,19+s*4,-6,1,8,.58f);
+            arm.Add(feather,5,3,5,6,8);
             arm.Add(fly*updraft,-6,0,4,3,0);
             if(i==0)p.left=arm;else p.right=arm;
         }

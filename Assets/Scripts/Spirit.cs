@@ -47,6 +47,20 @@ public sealed class Spirit {
         lastPose=-100;
     }
     public void Cue(SpiritGestures.Gesture action)=>gestures.Cue(action);
+#if UNITY_EDITOR
+    // Drive the gameplay pulse for the editor reel and rig checks, without
+    // spawning projectiles or requiring a live player or encounter.
+    public void PreviewCast(float dt,int sign=-1,bool duel=false){
+        if(duel && Casting==null){
+            Casting=new InkDuel();
+            Casting.Begin(0,Vector3.zero,Vector3.zero,Vector3.forward);
+        }
+        if(!duel)Casting=null;
+        Signs??=new InkSigns();
+        Signs.Tick(dt);
+        if(sign>=0)Signs.BeginMotion(sign);
+    }
+#endif
     internal Vector3 Palm(int i)=>rig.sides[i].Hand;
     public Vector3 Sole(int i){
         var side=rig.sides[i];
@@ -86,7 +100,9 @@ public sealed class Spirit {
     }
 
     public void Put(Vector3 p,float heading,float speed,int mode,float t,float floor,float rainShot=-1,bool joined=false,bool hopping=false){
-        bool air=mode==1,rest=mode==2,greet=mode==3;
+        // A duel shot also rings the world bell. Its one-second wave
+        // would otherwise lift the hand again during attack recovery.
+        bool air=mode==1,rest=mode==2,greet=mode==3 && Casting?.Active!=true;
         var pool=lakes?.At(p);
         float swim=pool==null?0:Ease(.12f,1.6f,pool.level-p.y);
         float drift=Ease(0,6.1f,speed);
@@ -130,8 +146,11 @@ public sealed class Spirit {
         float skim=Mathf.SmoothStep(0,1,skimPhase)*(1-lift)*(1-swim)*(1-sit)*(1-hop);
         float vertical=dt<.0001f?0:travel.y/dt;
         float time=t+(Male?.83f:0);
-        var acting=gestures.Step(dt,cut,speed,vertical,bank,skim,lift,swim,sit,reach,tuck,time);
+        var cast=rainShot>=0?default:new InkSigns.Stroke(Signs,Casting);
+        float casting=cast.weight;
+        var acting=gestures.Step(dt,cut,speed,vertical,bank,skim,lift,swim,sit,reach,tuck,time,casting>0);
         if(rainShot>=0)acting=RainFinale.Acting(rainShot,joined);
+        cast.Accent(ref acting);
 
         float elapsed=cut?1:dt;
         float tide=time*2.4f;
@@ -140,7 +159,9 @@ public sealed class Spirit {
         float rate=Mathf.Lerp(4.6f+2.85f*skim,12.3f-3.1f*rush,lift)+load*6;
         if(!cut)wingPhase=Mathf.Repeat(wingPhase+dt*Mathf.Lerp(rate,2.41f,sit),2*Mathf.PI);
         float beat=Mathf.Sin(wingPhase+.16f*Mathf.Sin(time*1.65f));
-        float tilt=Mathf.Lerp(-1.4f-8*skim-2.2f*rush+1.1f*breath,-12-26*rush,lift)-7*tuck;
+        float pendulum=time*2.43f+.16f*Mathf.Sin(.93f*time);
+        float tilt=Mathf.Lerp(-1.4f-8*skim-2.2f*rush+1.1f*breath,
+            -12-26*rush+2.6f*Mathf.Sin(pendulum+.8f),lift)-7*tuck;
         tilt=Mathf.Lerp(tilt,-26-36*drift+3.4f*Mathf.Sin(tide),swim);
         tilt=Mathf.Lerp(tilt,-5+1.4f*breath,sit)-6*Mathf.Sin(sit*Mathf.PI);
         root.SetPositionAndRotation(p,Quaternion.Euler(0,heading,0));
@@ -155,7 +176,7 @@ public sealed class Spirit {
         float sway=(.016f*Mathf.Sin(1.61f*time)+.019f*acting.sway)*(1-sit)*(1-lift);
         body.localPosition=rig.hip-body.localRotation*rig.hip+new Vector3(sway,0,0);
         rig.chest.Follow(Quaternion.Euler(acting.bend-1.26f*breath,
-            1.4f*wind+acting.twist+3*swim*Mathf.Sin(tide),-roll*.14f+acting.sway*1.5f),elapsed,17,122);
+            1.4f*wind+acting.twist+3*swim*Mathf.Sin(tide),-roll*.14f+acting.sway*1.5f),elapsed,17+10*casting,122+96*casting);
         float pause=Mathf.Repeat(time,8.6f);
         float listen=(1-rush)*(1-swim)*(Ease(.52f,1.37f,pause)-Ease(2.26f,3.18f,pause)
             +.86f*(Ease(4.2f,5.32f,pause)-Ease(6.35f,7.28f,pause)));
@@ -176,8 +197,7 @@ public sealed class Spirit {
         float locks=Mathf.Max(swim,Mathf.Max(sit,Mathf.Max(reach,lift)));
         // Time drives the swing even when the character hovers in place.
         // Ease it out on landing and into the authored swim and seated poses.
-        float pendulum=time*2.43f+.16f*Mathf.Sin(.93f*time);
-        float swing=(lift*(1-.24f*rush)+.25f*skim)*(1-hop);
+        float swing=(lift*(1-.13f*rush)+.36f*skim)*(1-hop);
         float low=float.PositiveInfinity;
         for(int i=0;i<2;i++){
             var a=rig.sides[i];
@@ -194,11 +214,13 @@ public sealed class Spirit {
             hipAngle=Mathf.Lerp(hipAngle,(leading?7.8f:3.2f)-8*rush+1.6f*kneeWave,lift)+hop*(leading?19:7);
             knee=Mathf.Lerp(knee,(leading?-14+5*rush:-36.2f+13*rush)-2*wind,lift)-hop*21;
             ankle=Mathf.Lerp(ankle,(leading?-46:-39)-4*rush-.8f*breath,lift);
-            // The rear foot follows a little later. Flex only in pitch
-            // so neither ankle swings out of the narrow flight silhouette.
-            float phase=pendulum-(leading?0:.84f);
-            knee+=1.15f*swing*Mathf.Sin(phase);
-            ankle+=3.4f*swing*Mathf.Sin(phase-.54f);
+            // Both thighs swing together. The rear leg follows with a
+            // growing delay through the knee, ankle and tips of the toes.
+            float phase=pendulum-(leading?0:.12f);
+            hipAngle+=5.8f*swing*Mathf.Sin(phase);
+            knee+=(leading?5:6.7f)*swing*Mathf.Sin(phase-(leading?.46f:.62f));
+            float footPhase=phase-(leading?1.02f:1.41f);
+            ankle+=8.8f*swing*Mathf.Sin(footPhase);
             hipAngle=Mathf.Lerp(hipAngle,(i==1?106:101)+(Male?2:0),sit);
             knee=Mathf.Lerp(knee,(i==1?-58:-48)+(Male?1:0),sit)-14*Mathf.Sin(sit*Mathf.PI);
             ankle=Mathf.Lerp(ankle,leading?-39:-32,sit);
@@ -214,7 +236,7 @@ public sealed class Spirit {
             a.thigh.Rotate(seatTurn*Quaternion.AngleAxis(s*thighRoll*gather,Vector3.forward)*Flex(hipAngle));
             a.calf.Rotate(Quaternion.AngleAxis(s*shinRoll,Vector3.forward)*Flex(knee));
             a.foot.Rotate(Flex(ankle)*Quaternion.Euler(0,-s*6*gather,s*3.3f*gather));
-            float toeSwing=.75f*swing*(1-sit)*(1-swim)*Mathf.Sin(phase-.97f);
+            float toeSwing=2.2f*swing*(1-sit)*(1-swim)*Mathf.Sin(footPhase-.42f);
             a.toes.Rotate(Flex(-1.9f+1.04f*breath-1.12f*skim+toeSwing));
             // Let the toe pads settle as the ankles ease out of the glide.
             // All toes travel with the forefoot. The small toes relax last.
@@ -256,21 +278,7 @@ public sealed class Spirit {
             var gesture=i==0?acting.left:acting.right;
             shoulder+=gesture.lift;elbow+=gesture.fold;spread+=gesture.spread;
             palm+=gesture.palm;wrist+=gesture.roll;
-            if(Casting!=null && Casting.Active){
-                // Reach with one open hand on a bell beat, both hands on
-                // a full flower. Keep the swimming and flight cycles below.
-                float castPulse=Ease(.02f,.34f,Casting.Fired);
-                float flower=Ease(.04f,.47f,Casting.Bloom);
-                float stroke=Mathf.Max(i==0?castPulse:0,flower);
-                shoulder=Mathf.Lerp(shoulder,79+12*flower,stroke);
-                elbow=Mathf.Lerp(elbow,19+8*flower,stroke);
-                spread=Mathf.Lerp(spread,7+23*flower,stroke);
-                palm=Mathf.Lerp(palm,-23,stroke);wrist=Mathf.Lerp(wrist,7,stroke);
-                gesture.across*=1-stroke;gesture.open=Mathf.Lerp(gesture.open,1,stroke);
-                gesture.turn=Mathf.Lerp(gesture.turn,37-18*flower,stroke);
-            }
-            if(Signs!=null && Signs.Pulse>0)
-                Signs.Pose(i,ref shoulder,ref elbow,ref spread,ref palm,ref wrist,ref gesture);
+            cast.Pose(i,ref shoulder,ref elbow,ref spread,ref palm,ref wrist,ref gesture);
             locks=Mathf.Max(locks,Ease(4,35,shoulder));
             float invite=i==0?reach:0;
             float cup=s*(gesture.turn+65*invite-8*swim-32*sit);
@@ -279,12 +287,12 @@ public sealed class Spirit {
             // A small clavicle lift leads the elbow. Split palm rotation
             // between the forearm and wrist to keep the hand rounded.
             a.clavicle.Follow(Quaternion.Euler(0,-s*(2*reach+4*high),s*(5*high+.9f*breath)),elapsed,22,103);
-            var arms=Quaternion.AngleAxis(wrap-s*(Male?16:15)*sit,Vector3.up)*Quaternion.AngleAxis(s*spread,Vector3.forward);
-            a.arm.Follow(arms*Flex(shoulder),elapsed,18,320);
+            var arms=Quaternion.AngleAxis(wrap+s*(cast.fan-(Male?16:15)*sit),Vector3.up)*Quaternion.AngleAxis(s*spread,Vector3.forward);
+            a.arm.Follow(arms*Flex(shoulder),elapsed,18+13*casting,320+310*casting);
             var forearm=Quaternion.AngleAxis(-s*((Male?20:19)*sit+gesture.across),Vector3.up)*Flex(elbow);
-            a.forearm.Follow(forearm*Quaternion.AngleAxis(.59f*cup,a.forearmAxis),elapsed,15,356);
+            a.forearm.Follow(forearm*Quaternion.AngleAxis(.59f*cup,a.forearmAxis),elapsed,15+12*casting,356+175*casting);
             var bend=Flex(palm)*Quaternion.AngleAxis(s*wrist,Vector3.forward);
-            a.palm.Follow(bend*Quaternion.AngleAxis(.41f*cup,a.handAxis),elapsed,12,290);
+            a.palm.Follow(bend*Quaternion.AngleAxis(.41f*cup,a.handAxis),elapsed,12+10*casting,290+134*casting);
             float relax=Mathf.Clamp01(1-gesture.open-.88f*invite-.58f*swim);
             float curl=(5.3f+1.84f*breath+2.2f*skim+1.3f*driftArm)*relax;
             float extend=1-relax;
@@ -316,7 +324,7 @@ public sealed class Spirit {
             a.extension=Mathf.Min(clearance,Mathf.MoveTowards(a.extension,1,elapsed*3.7f));
             float fold=12*leafBrush+26*(1-a.extension)+10*sit+17*swim+6*lift;
             float feather=-(acting.wing*.52f)+s*bank*7+1.6f*wind;
-            float flap=(6+3.6f*skim+8*lift-3*sit)*(1-.74f*swim)*beat;
+            float flap=(6+3.6f*skim+12*lift-3*sit)*(1-.74f*swim)*beat;
             a.forewing.Rotate(Quaternion.Euler(4*breath-(14+4*rush)*lift-25*swim,s*(fold+feather+flap-6),s*(-3-4*beat)));
             a.hindwing.Rotate(Quaternion.Euler(-4*breath-6*lift,s*(fold+feather+flap*.71f-4*Mathf.Cos(wingPhase)),s*2));
             a.forewing.bone.localScale=a.hindwing.bone.localScale=Vector3.one*a.extension;
@@ -331,7 +339,7 @@ public sealed class Spirit {
         float floatHeight=.126f+.022f*breath+.009f*beat+.021f*skim-.043f*tuck;
         float seat=floor< -90?.015f:.084f+.006f*breath;
         float offset=lift>=1?0:Mathf.Lerp(floatHeight,seat,sit)-low;
-        offset=Mathf.Lerp(offset,.072f+.036f*Mathf.Sin(time*4),lift);
+        offset=Mathf.Lerp(offset,.082f+.058f*Mathf.Sin(time*4),lift);
         float hold=(1-depart)*Mathf.Clamp(p.y-launchY,0,1.4f);
         body.localPosition+=Vector3.up*(offset-hold);
     }

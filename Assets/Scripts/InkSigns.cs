@@ -43,8 +43,12 @@ internal sealed partial class InkSigns {
         Miss=index;Note=1.65f;Show=Max(Show,2);
         return 0;
     }
+    static float PulseLength(int id)=>id==0?.48f:.79f;
+    internal void BeginMotion(int id){
+        Last=id;Pulse=PulseLength(id);
+    }
     internal void Performed(int id,float delay){
-        Last=id;Pulse=id==0?.48f:.79f;
+        BeginMotion(id);
         Interval=Max(Interval,delay);
         if(id>0)left[id]=duration[id]=equipped.Equipped(id).Seconds;
         Note=0;Miss=-1;
