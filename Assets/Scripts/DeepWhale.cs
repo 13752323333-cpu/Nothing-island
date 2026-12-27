@@ -7,6 +7,8 @@ public sealed partial class DeepSea {
     float joining=-1;
     Transform companion;
     WhaleBody adultBody,calfBody;
+    AudioClip calfCall;
+    Vector3 reflection;
     internal bool Duet=>Active && Isle==TideMoment.Whale && joining>=0;
     internal void WelcomeAnswer(){
         if(!Active || Isle!=TideMoment.Whale || Duet)return;
@@ -40,6 +42,7 @@ public sealed partial class DeepSea {
         }
         companion.localScale=Vector3.one*Mathf.SmoothStep(.008f,.914f,joining/1.31f);
         calfBody.Swim(t,companion.position,companion.rotation,lastVisitor,partner,adultBody);
+        if(answer)answer.transform.position=Vector3.Lerp(reflection,Mouth(true),f);
     }
     // Visual and silent play use the same response window as the second voice.
     internal bool EchoWindow=>Active && Isle==TideMoment.Whale && Story.Echoing &&
@@ -77,21 +80,31 @@ public sealed partial class DeepSea {
         }
         voice=Place(animals[0],"歌声",Vector3.zero);
         answer=Place(root,"回声",new Vector3(-16,altar.y+12,-10));
-        answer.pitch=.96f;
+        reflection=answer.transform.position;
+        calfCall=Resources.Load<AudioClip>("Sound/Foley/Whales1");
     }
     void Sing(float dt){
         voicePhase+=dt;
         if(!voice){voicePhase%=6;return;}
+        voice.transform.position=Mouth(false);
+        if(!Duet)answer.transform.position=reflection;
         if(voicePhase>=6){
+            if(answer.isPlaying)answer.Stop();
             voicePhase=0;answered=false;voice.Play();
         }
         if(!Story.Echoing){
             if(answer.isPlaying)answer.Stop();
             answered=false;
         }else if(!answered && voicePhase>=1.15f && voicePhase<4){
-            answer.time=voicePhase-1.15f;answer.Play();answered=true;
+            // Finish the current echo before the calf takes over. A diver
+            // entering mid-phrase hears only the remaining part of the call.
+            answer.clip=Duet && calfCall?calfCall:whaleCall;
+            answer.pitch=answer.clip==whaleCall?.96f:answer.clip.length/3f;
+            answer.time=(voicePhase-1.15f)*answer.pitch;
+            answer.Play();answered=true;
         }
-        voice.volume=.62f*EffectsVolume;
-        answer.volume=.37f*EffectsVolume*Mathf.Clamp01((13-Story.Distance)*.25f);
+        voice.volume=.174f*EffectsVolume;
+        float response=answer.clip==whaleCall?.104f:.247f;
+        answer.volume=response*EffectsVolume*Mathf.Clamp01((13-Story.Distance)*.25f);
     }
 }

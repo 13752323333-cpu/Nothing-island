@@ -67,6 +67,7 @@ public sealed partial class IslandGame {
         float hush=RainFinale.Hush(ritual);
         float mix=narrator.Mix*(1-hush);
         float gain=ambientVolume*mix*(page?.38f:1)*(1-.68f*forestLife.Calm);
+        deep.EffectsVolume=gain;
         sound.Begin(view.transform.position,dt,gain,page);
         if(heardJournal!=journalOpen || heardDew!=dewOpen || (dewOpen && heardPage!=dewTab))
             CloseSound(Fx.Paper,.15f);
@@ -109,6 +110,9 @@ public sealed partial class IslandGame {
         }
         sound.BedAt(Bed.Abyss,under*.255f);
         bool still=page || transfer>=0 || ritual.Performing;
+        // Keep tracking phases behind a menu. Closing it must not replay
+        // the stroke or tug that happened while the world was quiet.
+        if(deep.Active)deep.ListenToFins(sound,p,still || audibleSea!=deep.Isle);
         if(!still){
             if(sailing){localNoise.Reset();RowBoat(skiff,true);}
             else localNoise.Move(this,p,grounded&&!rest&&!ride.Active,swimming,under>.45f,false);

@@ -23,6 +23,16 @@ effects=dict(zip('Finch Frog Swift Flap Nose Fawn Hare Owl Fox Bee Whales Shoal 
                  '蓝尾雀 苔蛙 雨燕 振翅 刺猬 幼鹿 小兔 月眼鸮 赤尾狐 蜜蜂 鲸鸣 鱼群 大翼 涟漪 入水 气泡 拂叶 草地 木板 石面 落叶 翻页 木轴 衣料 钥匙 水滴 钟机 瓷器 火苗 拨弦 书写 掠风 采摘'.split()))
 effects.update(Stroke='水下划动',Oar='船桨',Shutter='相机快门',Drum='小雷鼓',Twig='枯枝',Thunder='远雷',
                Soil='泥土小径',Rigging='帆索',Bamboo='竹风铃',Chimes='铜风铃',Hoof='鹿蹄')
+effects.update(Mantle='月冠水母收伞',Dart='琥珀蝶鱼转向',Dorsal='双尾海马振鳍',Ray='飞花鳐展翼',
+               Turtle='灯背海龟划水',Fluke='星纹鲸摆尾',Reed='苇叶鱼甩尾')
+near=[
+('林间生灵','Finch Swift Flap Owl Frog Bee Hare Nose Fox Fawn Hoof'),
+('海洋生灵','Mantle Dart Dorsal Ray Turtle Fluke Reed Shoal Whales'),
+('脚步与草木','Grass Leaves Litter Twig Bark Rock Soil Chop'),
+('风雨与行舟','Wings Swoop Thunder Drops Splash Bubbles Stroke Ripple Oar Rigging'),
+('手边的物件','Cloth Paper Quill Keys Shutter Ceramic Clock Axle Fire String Drum Bamboo Chimes')]
+order=[key for _,ids in near for key in ids.split()]
+assert len(order)==len(set(order)) and set(order)==set(effects)
 def render(source):
     name=source.stem
     wav=dest/(name+'.wav')
@@ -43,11 +53,12 @@ for g,(title,places,names,ids) in enumerate(groups):
         seconds=render(bank/('World' if g==len(groups)-1 else 'Score')/(asset+'.ogg'))
         tracks.append([g,place,name,asset,seconds])
     print('group',g,len(tracks),flush=True)
-for key,name in effects.items():
-    for i,f in enumerate(sorted((bank/'Foley').glob(key+'[0-9]*.wav'))):
-        tracks.append([len(groups),name,'第 '+str(i+1)+' 种',f.stem,render(f)])
+for g,(_,ids) in enumerate(near,len(groups)):
+    for key in ids.split():
+        for i,f in enumerate(sorted((bank/'Foley').glob(key+'[0-9]*.wav'))):
+            tracks.append([g,effects[key],'第 '+str(i+1)+' 种',f.stem,render(f)])
 assert len(tracks)==len({t[3] for t in tracks})==len(list(bank.rglob('*.ogg')))+len(list(bank.rglob('*.wav')))
 print(len(tracks),'clips')
 template=Path(__file__).with_name('album.html').read_text(encoding='utf8')
-data=json.dumps(dict(names=[g[0] for g in groups]+['近声'],tracks=tracks),ensure_ascii=False)
+data=json.dumps(dict(names=[g[0] for g in groups+near],tracks=tracks),ensure_ascii=False)
 (dest/'index.html').write_text(template.replace('/*DATA*/null',data),encoding='utf8')

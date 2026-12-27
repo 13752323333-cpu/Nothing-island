@@ -62,6 +62,7 @@ public sealed partial class IslandGame {
             }
         }
         if(deep.Active){
+            if(audibleSea!=deep.Isle){audibleSea=deep.Isle;oldOpening=fishIn=0;flockNear=false;}
             if((fishIn-=dt)<=0){
                 fishIn=.25f;
                 bool near=deep.NearSchool(p,out var at);
@@ -70,7 +71,6 @@ public sealed partial class IslandGame {
                 deep.HarborSound(sound,p);
                 deep.GardenSound(sound,p,travelSpeed);
             }
-            if(audibleSea!=deep.Isle){audibleSea=deep.Isle;oldOpening=0;}
             if(Abs(deep.Story.Opening-oldOpening)>.05f){
                 var fx=deep.Isle==TideMoment.Shell?Fx.Ceramic:Fx.Axle;
                 sound.Play(fx,deep.Encounter,.19f,18,1.58f,.67f);
@@ -279,6 +279,74 @@ internal sealed partial class WildPlaces {
 
 public sealed partial class DeepSea {
     internal float EffectsVolume {get;set;}=1;
+    // Phase at the squeeze of the bell, sweep of the tail or downstroke
+    // of the wing in ReefStroke.cginc. Family 5 is the little guide fish.
+    static readonly (Fx kind,float phase,float gain,float reach,float gap,Vector3 at)[] fins={
+        (Fx.Mantle,1.26f,.076f,10,1.12f,new Vector3(0,-.36f,0)),
+        (Fx.Dart,2.07f,.093f,11,.97f,new Vector3(0,0,-1)),
+        (Fx.Dorsal,1.33f,.061f,10,1.13f,new Vector3(0,.36f,0)),
+        (Fx.Ray,4.24f,.151f,15,1.63f,new Vector3(0,0,-.44f)),
+        (Fx.Turtle,3.48f,.129f,13,1.08f,new Vector3(0,-.12f,.41f)),
+        (Fx.Dart,1.04f,.059f,10,1.16f,new Vector3(0,0,-.5f)),
+        (Fx.Reed,2.48f,.091f,11,.87f,new Vector3(0,0,-1.2f))
+    };
+    readonly float[] lastFin=new float[38];
+    float heardTime=-1;
+    int tautLines;
+    int FirstFry=>isle==TideMoment.Whale?1:26;
+    internal void ListenToFins(IslandSound audio,Vector3 feet,bool reset){
+        float dt=previousTime-heardTime;
+        heardTime=previousTime;
+        bool live=!reset && dt>0 && dt<=.32f;
+        if(isle==TideMoment.Whale && live){
+            TailSound(audio,animals[0],previousTime,dt,false);
+            if(Duet && joining>.6f)TailSound(audio,companion,previousTime*1.33f+1.61f,dt*1.33f,true);
+        }
+        // Remember every stroke even while out of range. A fast school
+        // crossing the camera can sound at most once per family per frame.
+        void Swish(int from,int to,int family){
+            var fin=fins[family];
+            int closest=-1;
+            float best=fin.reach*fin.reach;
+            Vector3 point=default;
+            for(int j=from;j<to;j++){
+                float phase=Repeat(beat[j]*(family==2?3:1)-fin.phase,Tau);
+                bool crossed=phase<lastFin[j];
+                lastFin[j]=phase;
+                if(!live || !crossed || alarm[j]<.035f)continue;
+                var animal=animals[j];
+                if(!animal || !animal.gameObject.activeInHierarchy)continue;
+                var at=animal.TransformPoint(fin.at);
+                float d=(at-feet-Y).sqrMagnitude;
+                if(d<best){best=d;closest=j;point=at;}
+            }
+            if(closest<0)return;
+            float strength=.39f+.61f*alarm[closest];
+            float size=family==5?1:animals[closest].localScale.x/AdultSize[family];
+            audio.Play(fin.kind,point,fin.gain*strength,fin.reach,fin.gap,1.16f-.16f*size);
+        }
+        if(isle!=TideMoment.Whale)Swish(0,FirstFry,isle);
+        Swish(FirstFry,animals.Length,5);
+        int pulled=0;
+        for(int j=0;j<ferryLights.Count;j++){
+            var boat=ferryLights[j];
+            if(boat.speed.sqrMagnitude<.0324f)continue;
+            int bit=1<<j;
+            pulled|=bit;
+            if(!live || (tautLines&bit)!=0)continue;
+            audio.Play(Fx.Rigging,boat.hull.TransformPoint(boat.eye),.113f,13,.73f,.68f);
+            audio.Play(Fx.Ripple,boat.hull.position,.074f,11,.54f,.69f);
+        }
+        tautLines=pulled;
+    }
+    static void TailSound(IslandSound audio,Transform whale,float t,float dt,bool calf){
+        var rest=ForestMesh.Fluke(1,.6f,.52f);
+        // At the fastest part of the downstroke, halfway between the tips.
+        if(Repeat(t*1.93f+rest.z*.67f-PI,Tau)>=dt*1.93f)return;
+        rest.x=0;
+        var at=whale.TransformPoint(WhaleBody.Stroke(rest,t));
+        audio.Play(Fx.Fluke,at,calf?.096f:.165f,calf?15:21,0,calf?1.13f:.88f);
+    }
     internal void ListenToRelic(IslandSound audio){
         if(!moving || !moving.gameObject.activeInHierarchy)return;
         if(isle==TideMoment.Bubbles && Story.Rise>0 && Story.Rise<1)
@@ -327,7 +395,8 @@ public sealed partial class DeepSea {
     internal bool NearSchool(Vector3 point,out Vector3 at){
         float best=16;
         at=default;
-        foreach(var fish in animals){
+        for(int j=FirstFry;j<animals.Length;j++){
+            var fish=animals[j];
             if(!fish || !fish.gameObject.activeInHierarchy)continue;
             float d=(fish.position-point).sqrMagnitude;
             if(d<best){best=d;at=fish.position;}
