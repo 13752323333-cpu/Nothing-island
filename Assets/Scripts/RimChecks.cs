@@ -25,6 +25,7 @@ public static class RimChecks {
         Physics.SyncTransforms();
         Need(chart.rim.Length==RimSurface.Count && chart.outliers.Count==RimSurface.Count,"land count");
         Need(RimLetters.Titles.Length==RimSurface.Count && RimLetters.Text.Length==RimSurface.Count,"missing letters");
+        CheckSpacing(chart);
         var names=new HashSet<string>();
         int patches=0,stops=0,woods=0,probes=0;
         foreach(var r in chart.rim){
@@ -54,6 +55,37 @@ public static class RimChecks {
         Debug.Log($"MAIL habitat {stops} sites, {woods} trees, {patches} clumps and {probes} landing samples");
         foreach(int hz in new[]{30,60,120})Fly(chart,motor,hz);
         Response(world);
+    }
+    static void CheckSpacing(Chart chart){
+        var source=JsonUtility.FromJson<Chart>(Resources.Load<TextAsset>("Isles").text);
+        IslandRelief.SpaceIslands(source);
+        var banks=new List<Vector3>();
+        for(int i=0;i<512;i++){
+            float angle=i*(2*PI/512);
+            var dir=new Vector3(Cos(angle),0,Sin(angle));
+            banks.Add(HiddenCove.Center+dir*HiddenCove.Coast(angle));
+            foreach(var land in chart.islands)banks.Add(land.P+dir*land.relief.Coast(dir.x,dir.z));
+        }
+        float Gap(RimSurface rim,Vector3 center){
+            float gap=float.PositiveInfinity;
+            foreach(var bank in banks){
+                var d=ProjectOnPlane(bank-center,up);
+                gap=Min(gap,d.magnitude-rim.Coast(Atan2(d.z,d.x)));
+            }
+            return gap;
+        }
+        float before=0,after=0,closest=float.PositiveInfinity;
+        int n=0;
+        foreach(var field in source.props){
+            if(field.isle>=0 || field.n!="Field1")continue;
+            var rim=chart.rim[n++];
+            float oldGap=Gap(rim,field.P),newGap=Gap(rim,rim.Center);
+            Need(newGap>=100 && newGap<oldGap,"sea crossing "+rim.index+" "+oldGap+" -> "+newGap);
+            Need(Angle(ProjectOnPlane(field.P,up),ProjectOnPlane(rim.Center,up))<.1f,"bearing "+rim.index);
+            before+=oldGap;after+=newGap;closest=Min(closest,newGap);
+        }
+        Need(n==chart.rim.Length,"source shelves");
+        Debug.Log($"MAIL shore gaps {before/n:F1} -> {after/n:F1} m average, narrowest {closest:F1} m");
     }
     static void Fly(Chart chart,SpiritMotor motor,int hz){
         var letters=new RimLetters();

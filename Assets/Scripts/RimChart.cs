@@ -6,7 +6,7 @@ using static UnityEngine.Mathf;
 // of a letter that has yet to be found.
 public sealed partial class IslandGame {
     static readonly Vector2 RimCenter=new Vector2(250,221);
-    const float RimScale=.139f;
+    const float RimScale=.164f;
     static Vector2 MailPoint(Vector3 q)=>RimCenter+new Vector2(q.x,-q.z)*RimScale;
     static Vector2 MailMarker(Vector3 q)=>RimCenter+Vector2.ClampMagnitude(MailPoint(q)-RimCenter,158);
     void ChangeMailChart(){

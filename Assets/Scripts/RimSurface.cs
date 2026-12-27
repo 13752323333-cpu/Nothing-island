@@ -40,7 +40,25 @@ internal sealed partial class RimSurface {
         landing=lodge+facing*Min(6.67f,radius*.295f);
         trunk.y=a.y-.046f;
     }
+    // Keep the mail route's bearings. Shorten the open water, leaving
+    // room for the closer banks and moving each exported shell as a unit.
+    static void MoveInshore(Chart chart,Place field,Place cliff,Place tree,float radius){
+        var p=field.P;
+        var delta=ProjectOnPlane(p-HiddenCove.Center,up);
+        float gap=delta.magnitude-HiddenCove.Coast(Atan2(delta.z,delta.x));
+        foreach(var land in chart.islands){
+            delta=ProjectOnPlane(p-land.P,up);
+            gap=Min(gap,delta.magnitude-land.relief.Coast(delta.x,delta.z));
+        }
+        gap-=radius;
+        float travel=Max(0,Min(.38f*gap,gap-125));
+        var shift=ProjectOnPlane(p,up).normalized*travel;
+        field.x-=shift.x;field.z-=shift.z;
+        cliff.x-=shift.x;cliff.z-=shift.z;
+        tree.x-=shift.x;tree.z-=shift.z;
+    }
     internal static RimSurface[] Layout(Chart chart){
+        float sourceRadius=chart.islands[1].relief.SourceRadius;
         var list=new List<RimSurface>();
         var fields=chart.outliers;
         foreach(var a in chart.props){
@@ -52,7 +70,8 @@ internal sealed partial class RimSurface {
                 if(b.n=="Laurel")tree=b;
             }
             if(cliff==null || tree==null || list.Count>=Count)throw new System.IO.InvalidDataException("Missing islet shell");
-            var rim=new RimSurface(list.Count,a,cliff,tree,chart.islands[1].relief.SourceRadius);
+            MoveInshore(chart,a,cliff,tree,sourceRadius*a.s);
+            var rim=new RimSurface(list.Count,a,cliff,tree,sourceRadius);
             fields.Add(a);
             rim.Sow();
             list.Add(rim);
