@@ -11,7 +11,7 @@ public sealed partial class IslandGame {
         dew.Save();
         privateLand.plans=dew.drawings&255;
         previewUntil=0;
-        shopNote="已收好「"+BuildingTrade.Name(id)+"」图纸，按空格，选「图纸」即可建造";
+        shopNote="已收好「"+BuildingTrade.Name(id)+"」图纸，长按 B，选「图纸」即可建造";
         CloseSound(IslandSound.Fx.Paper,.22f);
     }
     bool TradeInput(){

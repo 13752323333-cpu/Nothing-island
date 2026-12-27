@@ -341,7 +341,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         yaw=(yaw+Axis(KeyCode.RightArrow,KeyCode.LeftArrow)*dt*91)%360;
         pitch=Mathf.Clamp(pitch+Axis(KeyCode.DownArrow,KeyCode.UpArrow)*dt*60,deep.Active?-62:-23,deep.Active?75:61);
         float x=Axis(KeyCode.D,KeyCode.A),z=Axis(KeyCode.W,KeyCode.S);
-        bool rise=TravelRise;
+        bool rise=RiseKey;
         bool sink=passage.CanSink(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
         if(deep.Active){Explore(x,z,rise,sink,dt);return;}
         Vector3 move=Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(new Vector3(x,0,z),1);

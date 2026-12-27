@@ -67,7 +67,7 @@ public sealed partial class IslandGame {
         input.Cancel();Expect(!input.Read(false,true,true,.02f),"no click through");
         var data=new DewLedger{inkSeed=13};
         int near=InkId.Of(InkId.Shore,0,0),far=InkId.Of(InkId.Shore,0,1);
-        data.StartInk();data.SettleInk(0,1);
+        data.inkLives.Add(new DewLedger.InkFate{key=near,mood=InkMood.Anger});
         data.inkLives.Add(new DewLedger.InkFate{key=far,mood=InkMood.Fear});
         // Construct the ledger exactly as a reloaded pair of stains.
         data=DewLedger.Decode(JsonUtility.ToJson(data));data.StartInk();

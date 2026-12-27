@@ -122,7 +122,7 @@ public sealed partial class IslandGame {
     string TileHint(TileData v){
         string label=ParcelLand.Name(v.kind);
         if(v.Animal)return label+"    "+v.level+" / 3    E "+(v.level<3?"喂食":"抚摸")+
-            (v.turn==1?"    T 回窝":"    T 跟随")+"    空格 选繁育";
+            (v.turn==1?"    T 回窝":"    T 跟随")+"    长按 B 选繁育";
         if(v.Crop || v.Tree){
             if(v.Crop && v.level==0)return label+"    ·    E 浇水";
             if(v.Stage(Site.time)>=3)return label+(v.kind==Piece.Pine?"    ·    已长成":"    ·    E 收获");
@@ -139,7 +139,7 @@ public sealed partial class IslandGame {
         DrawVillageLife(w);
         if(!CanPack || dewOpen)return;
         float top=StudyNearby()<0?67:112;
-        if(ActionButton(new Rect(w-224,top,108,34),AtBellStage?"旅具":"空格  轮盘",false,false,.91f,15))OpenDial();
+        if(ActionButton(new Rect(w-224,top,108,34),"长按 B 轮盘",false,false,.91f,15))OpenDial();
         if(ActionButton(new Rect(w-110,top,86,34),"B  背包",false,false,.91f,15))OpenPack(false);
     }
     void UseParcelBar(int i){
@@ -193,9 +193,9 @@ public sealed partial class IslandGame {
         Center(new Rect(book.x,book.y+12,748,51),"营 造 手 记",23,UiGold);
         string[] notes={
             "动身    G 到家园岛，或在原有岛屿加建。家园岛可挖掘，落脚处会保留。",
-            "移动    WASD 平移，Ctrl / Shift 升降。按住 Alt 可以在空中起第一格。",
+            "移动    WASD 平移，空格 / Shift 升降。按住 Alt 可以在空中起第一格。",
             "图纸    U 查花草，Z 采集，带上雨露。与对应村民交谈时按 J 购买。",
-            "建造    空格选材，B 整理快捷栏。左键放，右键点按收回、拖动环视。",
+            "建造    长按 B 选材，轻按 B 整理。左键放，右键点按收回、拖动环视。",
             "批量    F 选两角铺满长方体。搭配 C 换材质或 X 收回。Z 撤销，Y 重做。",
             "耕作    直接播种，E 浇水。水渠照料四向两格，果树会再次结果。",
             "饲养    E 喂食三次。两只同类成年后，相距六格内用繁育工具。T 跟随。",

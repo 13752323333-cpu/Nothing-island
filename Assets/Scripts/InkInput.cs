@@ -101,8 +101,7 @@ public sealed partial class IslandGame {
         if(!primaryFire && pressedSign==0)return;
         if(duel.Active)return;
         if(CanSeekInk && (primaryFire || InkSigns.Offensive(pressedSign))){
-            // The slow population survey owns affliction rolls. Firing a
-            // hundred shots here only reads the list of existing stains.
+            CheckInkWave();
             FindInk(true);
             if(inkSearch.Aim.Live && CallInk(inkSearch.Aim,true))return;
         }

@@ -141,7 +141,7 @@ public sealed partial class IslandGame {
         PackText(frame.Box(223,101,329,46),packPage==0?"随身物品":I.Categories[packPage],25,UiIvory,textLeft);
         if(packPage==0){
             if(ActionButton(frame.Box(777,102,137,38),"T   整理",false,false,1,16))TidyBag();
-        }else if(ActionButton(frame.Box(756,102,158,38),"空格   切到轮盘",false,false,1,16))OpenPack(true,packPage,packRow);
+        }else if(ActionButton(frame.Box(756,102,158,38),"长按 B  轮盘",false,false,1,16))OpenPack(true,packPage,packRow);
         PackText(frame.Box(222,147,670,31),packPage==0?"拖拽换位    ·    右键拆分    ·    Shift 快移":
             "双击使用    ·    拖至快捷栏或按 1–9 换入",16,UiMuted,textLeft);
         for(int i=0;i<27;i++){
@@ -151,7 +151,7 @@ public sealed partial class IslandGame {
             PackSlot(frame.Slot(cell,packPage),cell,id,packFocus==cell);
         }
         PackRule(frame,224,458,686);
-        PackText(frame.Box(221,477,599,34),"快捷栏    ·    空格打开轮盘",17,UiGold,textLeft);
+        PackText(frame.Box(221,477,599,34),"快捷栏    ·    长按 B 打开轮盘",17,UiGold,textLeft);
         for(int i=0;i<9;i++)PackSlot(frame.Slot(i),i,Bag.At(i).id,packFocus==i);
     }
     void ItemBadge(int id,Rect r,bool locked,int cell){
@@ -280,8 +280,8 @@ public sealed partial class IslandGame {
         PackDetail(frame,wheel);
         bool notice=packTip!=null && Time.unscaledTime<packTipEnd;
         string hint=handSource>=0?"左键放下    ·    右键放一个    ·    Esc 放回原处":
-            wheel?"鼠标指向后点击    ·    按住空格滑选    ·    1–9 使用    ·    A / D 换类":
-            "双击或回车使用    ·    1–9 放入快捷栏    ·    空格 轮盘    ·    B 关闭";
+            wheel?"鼠标指向后点击    ·    按住 B 滑选    ·    1–9 使用    ·    A / D 换类":
+            "双击或回车使用    ·    1–9 放入快捷栏    ·    长按 B 轮盘    ·    轻按 B 关闭";
         Pill(frame.Box(236,655,808,41),.97f,UiMistDeep,UiBorderGold);
         PackText(frame.Box(238,656,804,39),notice?packTip:hint,16,notice?UiGold:UiIvory);
         GUI.enabled=original;
@@ -299,7 +299,7 @@ public sealed partial class IslandGame {
         int currentItem=CurrentTool;
         PackIcon(currentItem,new Rect(x+15,y+14,63,63));
         PackText(new Rect(x+88,y+9,165,36),I.Name(currentItem),20,UiGold,textLeft);
-        if(ActionButton(new Rect(x+83,y+46,132,36),"空格   换物品",false,false,1,15))OpenDial();
+        if(ActionButton(new Rect(x+83,y+46,132,36),"长按 B 换物品",false,false,1,15))OpenDial();
         for(int i=0;i<9;i++){
             var slotBox=new Rect(x+235+72*i,y+10,65,65);
             int id=Bag.At(i).id;
@@ -310,7 +310,7 @@ public sealed partial class IslandGame {
         if(ActionButton(new Rect(x+1041,y+13,125,37),area?"F    框选中":"F    框选",false,area,1,15))AreaMode();
         if(ActionButton(new Rect(x+907,y+57,259,37),"B    整理背包",false,false,1,15))OpenPack(false);
         string help=boxStart.HasValue?"选择另一角确认范围     ·     Esc 取消     ·     最多 512 格":
-            "左键使用    右键轻点收回 / 拖动环视    E 照料    Ctrl / Shift 升降    P 退出";
+            "左键使用    右键轻点收回 / 拖动环视    E 照料    空格 / Shift 升降    P 退出";
         PackText(new Rect(x+204,y+76,700,27),help,14,UiCeladon);
     }
 }

@@ -13,6 +13,15 @@ public sealed partial class IslandGame {
             if(!condition)throw new InvalidOperationException("Backpack: "+why);
             count++;
         }
+        var press=new PackPress();
+        Require(press.Read(false,false,0)==PackKey.None,"flight without B");
+        Require(press.Read(true,true,1)==PackKey.Waiting && press.Read(false,false,1.1f)==PackKey.Tap,"tap B for bag");
+        Require(press.Read(true,true,2)==PackKey.Waiting && press.Read(false,true,2.12f)==PackKey.Waiting,"wait for hold");
+        Require(press.Read(false,true,2.23f)==PackKey.Hold && press.Read(false,true,3)==PackKey.None,"one wheel per hold");
+        Require(press.Read(false,false,4)==PackKey.None,"release cannot open bag");
+        press.Read(true,true,5);press=default;
+        Require(press.Read(false,true,6)==PackKey.None && press.Read(false,false,7)==PackKey.None,"cancel across contexts");
+        Require(press.Read(true,false,8)==PackKey.Tap,"fast tap");
         int Total(Satchel b,int id){
             int sum=0;
             foreach(var s in b.cells)if(s.id==id)sum+=s.count;

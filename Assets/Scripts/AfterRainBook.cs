@@ -236,7 +236,7 @@ public sealed partial class IslandGame {
         }
         Hairline(x+24,y+556,width-48);
         bool notice=dewNotice!=null && Time.unscaledTime<noticeUntil;
-        string keys=live?"空格 选摆件    ↑↓ 换位置    R 旋转    回车 放置":dewTab==5?"↑↓ 选栏目    ←→ 选择    回车 确认    A / D 转身    U 收起":dewTab==6?"1–7 翻页      回车 循墨      M / Esc 收起":dewTab==4?"1–7 翻页    方向键选择    A / D 转动    R 远近    回车 确认    M 收起":"1–7 翻页      方向键选择      回车确认      M / Esc 收起";
+        string keys=live?"长按 B 选摆件    ↑↓ 换位置    R 旋转    回车 放置":dewTab==5?"↑↓ 选栏目    ←→ 选择    回车 确认    A / D 转身    U 收起":dewTab==6?"1–7 翻页      回车 循墨      M / Esc 收起":dewTab==4?"1–7 翻页    方向键选择    A / D 转动    R 远近    回车 确认    M 收起":"1–7 翻页      方向键选择      回车确认      M / Esc 收起";
         if(dewTab==CachePage)keys="↑↓ 换岛     ←→ 选箱     M 收起";
         DewText(x+30,y+567,width-54,notice?dewNotice:keys,15,notice?UiGold:UiMuted);
         if(!live && tracking>=0 && ActionButton(new Rect(x+854,y+565,176,34),"停止指引",fontSize:15)){

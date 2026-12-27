@@ -52,7 +52,7 @@ public sealed partial class IslandGame {
             if(site!=null)plots=new ParcelView(site,meadow.trees.wood,craft,hearths,LeaveFurniture);
             if(returning){
                 Return(home);Say("已离开旅伴的家园");
-            }else if(parcelRoom.Guest && site!=null)Say("已来到岛主的世界    ·    空格 营造    G 去家园岛");
+            }else if(parcelRoom.Guest && site!=null)Say("已来到岛主的世界    ·    长按 B 营造    G 去家园岛");
         }
         if(privateLand!=null && privateLand.dirty && Time.unscaledTime>=writeAt)KeepPlots();
         if(plots==null)return;

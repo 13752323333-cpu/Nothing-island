@@ -30,7 +30,7 @@ internal static class InkChecks {
                 Assert(data.ClearInk(ticket,key,mood)==(j==6?24:6),"clear "+ticket);
                 data=DewLedger.Decode(JsonUtility.ToJson(data));
                 Assert(data.ClearInk(ticket,key,mood)==0 && data.purifications==ticket+1,"duplicate "+ticket);
-                Assert(data.StepAnimal(key)==-1,"protected after reload");
+                Assert(data.StainOf(key)==-1,"protected after reload");
             }
             Assert(data.inkSet==0 && data.inkRounds==cycle+1 && data.dew==31+(cycle+1)*60,"seven moods");
         }
@@ -47,46 +47,61 @@ internal static class InkChecks {
         }
     }
     static void Population(){
+        const long start=1900000000,period=10800;
         int first=0;
+        DewLedger Reload(DewLedger b)=>DewLedger.Decode(JsonUtility.ToJson(b));
         for(int seed=1;seed<=80;seed++){
-            var data=new DewLedger{inkSeed=seed};data.StartInk();
+            var data=new DewLedger{inkSeed=seed};
+            Assert(data.RefreshInk(start) && data.nextInkUtc==start+period,"three hours");
             int seen=0;
             for(int i=0;i<7;i++){
-                int eligible=i==3?5:7;
-                data.SettleInk(i,eligible);data.SettleInk(i,eligible);
                 var mark=data.inkLives[i];
                 int index=mark.key&3;
-                Assert((eligible&(1<<index))!=0,"living slot");
+                Assert(mark.Island==i && (mark.key>>24)==InkId.Shore &&
+                    ShoreKin.LivingAt(i,index*3),"only living shore slots");
                 seen|=1<<mark.mood;
                 if(i==0)first|=1<<index;
             }
-            Assert(seen==127 && data.inkLives.Count==7,"individual island rolls");
+            Assert(seen==127 && data.inkLives.Count==7,"seven islands, seven moods");
+            for(int i=0;i<7;i++){
+                var a=data.inkLives[0];
+                Assert(data.ClearInk(i,a.key,a.mood)==(i==6?24:6),"one reward");
+                data=Reload(data);
+                Assert(!data.RefreshInk(start+i+1) && data.inkLives.Count==6-i && data.StainOf(a.key)<0,"no top up");
+                Assert(data.ClearInk(i,a.key,a.mood)==0,"no double claim");
+            }
+            Assert(data.inkRounds==1 && data.purifications==7 && data.dew==60,"collection independent of refresh");
+            data=Reload(data);
+            Assert(!data.RefreshInk(start-10) && !data.RefreshInk(start+period-1) && data.inkLives.Count==0,"empty until boundary");
+            Assert(data.RefreshInk(start+period) && data.inkLives.Count==7,"exact boundary");
+            Assert(!data.RefreshInk(start+period) && data.nextInkUtc==start+2*period,"one refresh");
+            data=Reload(data);
+            Assert(data.RefreshInk(start+12*period+95) && data.inkLives.Count==7 &&
+                data.nextInkUtc==start+13*period && data.dew==60,"offline skip, no backlog");
         }
         Assert(first==7,"different starting hosts");
-        int x=InkId.Of(InkId.Koi,0,384),y=x+1,z=x+2;
-        var book=new DewLedger{inkSeed=105};book.StartInk();
-        int ta=-1,tb=-1;
-        for(int t=0;t<=660;t++){
-            book.inkTime=t;
-            if(book.StepAnimal(x)>=0 && ta<0)ta=t;
-            if(book.StepAnimal(y)>=0 && tb<0)tb=t;
-            book.StepAnimal(z);
-        }
-        Assert(ta>=0 && tb>=0 && ta!=tb && book.StainOf(z)>=0,"siblings have separate clocks");
-        int left=book.StainOf(x),right=book.StainOf(y);
-        Assert(book.ClearInk(0,x,left)==6 && book.StainOf(y)==right,"only the selected fish");
-        book=DewLedger.Decode(JsonUtility.ToJson(book));
-        for(int t=661;t<780;t++){
-            book.inkTime=t;
-            Assert(book.StepAnimal(x)<0 && book.StepAnimal(y)==right,"cooldown and persistent neighbour");
-        }
-        bool returned=false;
-        for(int t=780;t<=1530;t++){
-            book.inkTime=t;
-            if(book.StepAnimal(x)>=0)returned=true;
-        }
-        Assert(returned && book.StainOf(y)==right && book.dew==6,"can return without duplication");
-        Debug.Log("Ink population passed: 80 seeds, individual timers, unaffected siblings and reload.");
+        var partial=new DewLedger{inkSeed=79,inkSet=63,purifications=6};
+        partial.nextInkUtc=start;
+        partial.RefreshInk(start);
+        var last=partial.inkLives.Find(a=>a.mood==6);
+        Assert(partial.ClearInk(6,last.key,6)==24 && partial.inkRounds==1 &&
+            !partial.RefreshInk(start+1) && partial.inkLives.Count==6,"collection cannot spawn a wave");
+        var empty=Reload(new DewLedger{inkSeed=73,inkTime=99,visitedShores=127,purifications=12,inkSet=6});
+        Assert(empty.RefreshInk(start) && empty.inkLives.Count==0 && empty.inkSet==6 &&
+            !Reload(empty).RefreshInk(start+period-1),"migrate cleared old world");
+        int x=InkId.Of(InkId.Forest,2,14),y=x+1;
+        var old=new DewLedger{inkSeed=105,visitedShores=4};
+        old.inkLives.Add(new DewLedger.InkFate{key=x,mood=3});
+        old.inkLives.Add(new DewLedger.InkFate{key=y,mood=4});
+        old=Reload(old);
+        Assert(old.RefreshInk(start) && old.inkLives.Count==1 && old.StainOf(y)==4,"bound old swarms");
+        var book=new DewLedger{inkSeed=105};
+        Assert(book.RefreshInk(start,x) && book.StainOf(x)>=0 && book.inkLives.Count==7,"local wildlife uses one place");
+        Assert(book.ClearInk(0,x,book.StainOf(x))==6,"clean forest");
+        book=Reload(book);
+        for(int t=1;t<period;t++)
+            Assert(!book.RefreshInk(start+t,y) && book.inkLives.Count==6 && book.StainOf(x)<0 && book.StainOf(y)<0,"no replacement");
+        Debug.Log("Ink population passed: 80 seeds, 3-hour waves, empty saves, migration, exact boundary and offline catch-up.");
     }
     static void Wardrobe(){
         var empty=new InkArts(new DewLedger{worn=new[]{0,3,6,9}});
@@ -149,11 +164,11 @@ internal static class InkChecks {
             var first=new object();
             for(int press=0;press<40;press++){
                 finder.Begin(data,Start,Look,true,default);
-                finder.Shore(0,4);
                 finder.Offer(go.transform,"幼鹿",key,.8f,.74f,first);
                 Assert(!finder.Pick.Live && data.inkLives.Count==0,"seeking cannot stain a clean animal");
             }
-            data.SettleInk(0,4);
+            data.inkLives.Add(new DewLedger.InkFate{key=key,mood=InkMood.Fear});
+            data=DewLedger.Decode(JsonUtility.ToJson(data));
             finder.Begin(data,Start,Look,true,default);
             finder.Offer(go.transform,"幼鹿",key,.8f,.74f,first);
             var deer=finder.Pick;

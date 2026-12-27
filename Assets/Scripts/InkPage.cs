@@ -126,6 +126,19 @@ public sealed partial class IslandGame {
         if(duel.Wild && duel.Age<4)return InkMood.Tell[duel.Mood];
         return "左键净墨    ·    1–4 释放手势    ·    X 转向墨影";
     }
+    string InkCountdown(){
+        long left=dew.nextInkUtc-DewLedger.InkNow;
+        if(left<=0)return "回到野外刷新";
+        return $"距刷新 {left/3600:00}:{left/60%60:00}:{left%60:00}";
+    }
+    string InkDestination(){
+        if(dew.inkLives.Count==0)return "七岛已清净，本轮不会再出现墨影";
+        var mark=dew.inkLives[0];
+        string place=(mark.key>>24) switch{
+            InkId.Forest=>"林间",InkId.Ocean=>"水下",InkId.Pool=>"池边",_=>"岸边"
+        };
+        return "循墨    ·    去"+NameOf(mark.Island)+place+"寻找"+InkMood.Names[mark.mood]+"之墨";
+    }
     void DrawInkPage(float x,float y){
         var resident=wash.Revealed?wash.Host:wash.Area?.Trail??default;
         int count=dew.purifications;
@@ -134,7 +147,7 @@ public sealed partial class IslandGame {
         Color tint=mood>=0?ForestMesh.C(InkMood.Hue[mood]):UiCeladon;
         var page=new Rect(x,y,467,411);
         Card(page,.86f,15,UiBorderSoft,UiMistDeep);
-        DewText(x+23,y+15,256,"净 墨 录    /    第 "+(dew.inkRounds+1)+" 轮",21,UiGold);
+        DewText(x+23,y+15,256,"净 墨 录    /    剩余 "+dew.inkLives.Count+" 只",21,UiGold);
         DewText(x+315,y+16,145,"已净化  "+count+" 次",16,UiCeladon);
         Hairline(x+23,y+61,421);
         for(int i=0;i<7;i++){
@@ -152,14 +165,17 @@ public sealed partial class IslandGame {
             DewText(x+23,y+201,422,"「"+InkMood.Whisper[mood]+"」",15,UiIvory);
             DewText(x+23,y+231,422,InkMood.Tell[mood],15,UiCeladon);
         }else{
-            DewText(x+23,y+167,421,"循着墨丝，去找需要帮助的动物",19,tint);
-            DewText(x+23,y+201,422,"岛上的动物会不时沾上墨，每一只都有自己的心事。",15,UiIvory);
-            DewText(x+23,y+231,422,"沾墨动物靠近会攻击。按 X 循墨，左键净化。",15,UiCeladon);
+            DewText(x+23,y+167,421,dew.inkLives.Count==0?"本轮已清净":"循着墨丝，去找需要帮助的动物",19,tint);
+            DewText(x+23,y+201,422,InkDestination(),15,UiIvory);
+            DewText(x+23,y+231,422,"每 3 小时刷新一次，离线也计时。",15,UiCeladon);
         }
         Hairline(x+23,y+274,421);
         DewText(x+23,y+286,421,"每只  +6 雨露     ·     集齐七种情绪，再得 18 雨露",16,UiGold);
+        DewText(x+23,y+311,421,InkCountdown(),15,UiCeladon);
         string action=wash.Revealed?"去帮"+wash.Host.Name+"净墨":mood>=0?"循墨    ·    寻找"+resident.Name:"循墨    ·    寻找沾墨的动物";
-        if(ActionButton(new Rect(x+24,y+340,419,47),action,true))DewAction();
+        if(dew.inkLives.Count>0){
+            if(ActionButton(new Rect(x+24,y+340,419,47),action,true))DewAction();
+        }else DewText(x+23,y+351,421,"去散散步吧，岛上已经安静下来了。",16,UiIvory);
         x+=496;
         DewText(x,y,500,"精灵的铃光",21,UiGold);
         DewCopy(x,y+42,491,57,"沾墨动物靠近会攻击。X 循墨，按住左键连续普攻。\nTab 再按 Q 装配手势，数字 1–4 释放。",16);

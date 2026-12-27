@@ -39,6 +39,21 @@ public sealed partial class IslandGame {
     bool inkRequest;
     bool CanSeekInk=>FreeToVisit && !landscaping && !sailing && !dewOpen && !passage.Returning &&
         (!deep.Active || !deep.Story.Reading) && transfer<0 && trial==null;
+    void CheckInkWave(){
+        long now=DewLedger.InkNow;
+        if(!dew.InkDue(now))return;
+        int candidate=0;
+        if(!dew.LegacyInk){
+            var survey=new InkSearch();
+            survey.Begin(dew,p,view.transform.forward,false,default);
+            survey.BeginSurvey();
+            SurveyInk(survey);
+            candidate=survey.Candidate;
+        }
+        if(!dew.RefreshInk(now,candidate))return;
+        wash.Leave(Max(1.2f,wash.Delay));
+        dew.Save();
+    }
     void StepWash(float dt){
         if(dew==null || menu || journalOpen || dewOpen || takingPhoto)return;
         if(wash.Fade>0)wash.Fade=Max(0,wash.Fade-dt);
@@ -47,12 +62,12 @@ public sealed partial class IslandGame {
             if(wash.Waiting || wash.Area!=null)wash.Leave(1.2f);
             return;
         }
-        dew.inkTime+=dt;
+        CheckInkWave();
+        if(dew.inkLives.Count==0)return;
         wash.Delay=Max(0,wash.Delay-dt);
         wash.Poll-=dt;
         wash.Watch-=dt;
-        // Keep the original slow stain rolls. Read already stained animals
-        // more often, especially when crossing the alarm radius in flight.
+        // Both passes are read-only. The fast one catches fly-bys.
         if(wash.Poll>0){
             if(wash.Delay>0 || wash.Watch>0 || !CanFaceInk)return;
             wash.Watch=Clamp(2.5f/Max(1,Max(travelSpeed,Abs(up))),.08f,.19f);
@@ -147,6 +162,8 @@ public sealed partial class IslandGame {
     }
     bool SeekInk(){
         if(!CanSeekInk)return false;
+        CheckInkWave();
+        if(dew.inkLives.Count==0){Say("本轮已清净    ·    "+InkCountdown());return true;}
         FindInk(true);
         if(!wash.Revealed || !inkSearch.Present){
             if(!inkSearch.Pick.Live){
@@ -156,7 +173,7 @@ public sealed partial class IslandGame {
                     float gap=Vector3.Distance(trail.Point,p+Vector3.up);
                     string hint=gap<=InkSearch.Reach?"绕开遮挡后按 X":"靠近按 X";
                     Say("循墨    ·    "+trail.Name+"沾上了"+InkMood.Names[trail.Mood]+"之墨    ·    "+RoundToInt(gap)+" m    ·    "+hint);
-                }else Say("附近没有沾墨的动物    ·    去别处走走吧");
+                }else Say(InkDestination());
                 return true;
             }
             wash.Invite(inkSearch.Pick,dew.purifications);
@@ -216,7 +233,8 @@ public sealed partial class IslandGame {
         int gift=dew.ClearInk(ticket,key,duel.Mood);
         dew.Save();
         string reward=gift>0?"雨露 +"+gift:"雨露已满";
-        Say(name+"    ·    "+InkMood.Names[duel.Mood]+"已净化    ·    "+(dew.inkRounds>rounds?"七绪圆满    ·    ":"")+reward);
+        Say(name+"    ·    "+InkMood.Names[duel.Mood]+"已净化    ·    "+(dew.inkRounds>rounds?"七绪圆满    ·    ":"")+reward+
+            (dew.inkLives.Count==0?"    ·    本轮已清净":"    ·    剩余 "+dew.inkLives.Count+" 只"));
         narrator.Listen(InkMood.After[duel.Mood]);
     }
 }

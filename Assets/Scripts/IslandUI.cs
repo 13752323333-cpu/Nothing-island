@@ -439,16 +439,16 @@ public sealed partial class IslandGame {
         HavenKeys={("E","共鸣"),("F","坐下"),("Ctrl","飞起"),("G","骑云鳐")},
         HomeKeys={("R","回雾杉岛寻旧门"),("Tab","手记")},
         BellKeys={("WASD","移动"),("E","靠近红绳"),("空格","提绳"),("R","回岛")},
-        FlightKeys={("Q","乘风"),("Ctrl/Shift","升降"),("G","骑云鳐"),("R","回岛")},
-        ReturnKeys={("Shift/Ctrl","潜浮"),("Tab","海图"),("R","回潭口")},
-        DiveKeys={("Shift/Ctrl","潜浮"),("E","共鸣"),("Tab","海图"),("R","回潭口")},
-        SpringKeys={("长按 Shift","下潜"),("Ctrl","上浮")},
-        SealedKeys={("提示","净化后可下潜"),("Ctrl","上浮")},
-        RiseKeys={("Ctrl","上浮"),("E","摇铃")},
-        LiftKeys={("Ctrl","飞起"),("E","摇铃")},
+        FlightKeys={("Q","乘风"),("空格/Shift","升降"),("G","骑云鳐"),("R","回岛")},
+        ReturnKeys={("Shift/空格","潜浮"),("Tab","海图"),("R","回潭口")},
+        DiveKeys={("Shift/空格","潜浮"),("E","共鸣"),("Tab","海图"),("R","回潭口")},
+        SpringKeys={("长按 Shift","下潜"),("空格","上浮")},
+        SealedKeys={("提示","净化后可下潜"),("空格","上浮")},
+        RiseKeys={("空格","上浮"),("E","摇铃")},
+        LiftKeys={("空格","飞起"),("E","摇铃")},
         HeightKeys={("松开 Ctrl","悬停"),("Shift","下降")},
         FreeKeys={("WASD","移动"),("Ctrl/Shift","起落"),("E","回应"),("Tab","手记")},
-        GlideKeys={("WASD","移动"),("Ctrl/Shift","升降"),("E","互动"),("J","光路")},
+        GlideKeys={("WASD","移动"),("空格/Shift","升降"),("E","互动"),("J","光路")},
         CombatKeys={("左键","普攻"),("1–4","手势"),("G","莲光法术"),("F","护翼反击"),("WASD","闪避"),("X","转向"),("长按 B","静听"),("R","离开")};
     (string key,string label)[] SwimKeys(){
         var pool=meadow.pools.At(p);
@@ -626,9 +626,9 @@ public sealed partial class IslandGame {
             ("F","护翼反击"),("G",duel.Arts.Spell+"   "+duel.Petals+" / "+duel.Arts.Petals)
         }:new[]{
             ("WASD",FlightRules.Free(rain)?"漂浮 / 自由飞行":"低空飞行 / 游泳"),
-            (AtBellStage?"空格 / Shift":"Ctrl / Shift",AtBellStage?"升台 / 降台":FlightRules.Free(rain)?"上升 / 下降与下潜":"升降，松开悬停"),
+            ("空格 / Shift",AtBellStage?"升台 / 降台":FlightRules.Free(rain)?"上升 / 下降与下潜":"升降，松开悬停"),
             ("E / F","互动摇铃 / 坐下护翼"),
-            ("空格 / B","物品轮盘 / 背包")
+            ("B","轻按背包 / 长按轮盘")
         };
         var rightKeys=duel.Active?new[]{
             ("X","面向墨影"),("长按 B",duel.Wild?"静听八秒":"静听四秒"),

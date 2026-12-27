@@ -14,13 +14,16 @@ internal static class InkId {
 internal sealed partial class DewLedger {
     internal const int ClearGift=6,CircleGift=18;
     public int purifications,inkSet,inkRounds,inkSeed,visitedShores;
-    public double inkTime;
+    // The deadline is stored even when inkLives is empty. No per-animal timers.
+    internal const long InkPeriod=3*60*60;
+    internal static long InkNow=>DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+    public long nextInkUtc;
+    public double inkTime; // Legacy saves only.
     [Serializable] internal sealed class InkFate {
         public int key,mood;
-        public double safeUntil;
+        internal int Island=>(key>>20)&15;
     }
-    // Only affected and recently cleansed animals need save space. Their
-    // individual clocks otherwise follow from a permanent key and save seed.
+    // The entire outstanding wave, including islands that aren't currently loaded.
     public List<InkFate> inkLives=new List<InkFate>();
     [NonSerialized] Dictionary<int,InkFate> byAnimal;
     void ValidateInk(){
@@ -28,13 +31,13 @@ internal sealed partial class DewLedger {
         inkSet&=127;if(inkSet==127)inkSet=0;
         visitedShores&=127;
         inkRounds=Mathf.Clamp(inkRounds,0,purifications/7);
-        if(!(inkTime>=0 && inkTime<1e10))inkTime=0;
+        if(nextInkUtc<0 || nextInkUtc>253402300799L)nextInkUtc=0;
         inkLives??=new List<InkFate>();
         byAnimal=new Dictionary<int,InkFate>(inkLives.Count);
         for(int i=inkLives.Count-1;i>=0;i--){
             var a=inkLives[i];
             if(a==null || (a.key>>24)<1 || (a.key>>24)>InkId.Plot ||
-                a.mood < -1 || a.mood>=7 || a.mood<0 && !(a.safeUntil>inkTime && a.safeUntil<=inkTime+300) ||
+                a.mood<0 || a.mood>=7 ||
                 byAnimal.ContainsKey(a.key)){
                 inkLives.RemoveAt(i);continue;
             }
@@ -52,58 +55,63 @@ internal sealed partial class DewLedger {
             return x^(x>>16);
         }
     }
-    int Stain(int key,int mood){
+    void Stain(int key,int mood){
         var animal=new InkFate{key=key,mood=mood};
         inkLives.Add(animal);byAnimal.Add(key,animal);
-        return mood;
-    }
-    // Start each shore with one of its real, living residents. Seven
-    // different first emotions, in a different order for each save.
-    internal void SettleInk(int island,int living){
-        if(living==0 || (visitedShores&(1<<island))!=0)return;
-        int pick=(int)(Roll(island+1)%Count(living));
-        for(int j=0;j<3;j++)if((living&(1<<j))!=0 && pick--==0){
-            int key=InkId.Of(InkId.Shore,island,j);
-            int mood=(int)((Roll(21)%7+island*(1+Roll(22)%6))%7);
-            if(!byAnimal.ContainsKey(key))Stain(key,mood);
-            visitedShores|=1<<island;
-            break;
-        }
     }
     internal int StainOf(int key)=>byAnimal!=null && byAnimal.TryGetValue(key,out var animal)?animal.mood:-1;
-    // Called by the world's slow population tick only. Looking, turning
-    // and casting cannot start an affliction or reroll an emotion.
-    internal int StepAnimal(int key){
-        if(byAnimal.TryGetValue(key,out var animal)){
-            if(animal.mood>=0 || inkTime<animal.safeUntil)return animal.mood;
-            byAnimal.Remove(key);inkLives.Remove(animal);
+    internal bool InkDue(long now)=>nextInkUtc==0 || now>=nextInkUtc;
+    internal bool LegacyInk=>nextInkUtc==0 && (visitedShores!=0 || inkTime>0 || purifications>0 || inkLives.Count>0);
+
+    // Refresh the whole save at once. Missing a boundary replaces the old
+    // wave only once, retaining the original cadence even across long absences.
+    internal bool RefreshInk(long now,int localKey=0){
+        if(!InkDue(now))return false;
+        StartInk();
+        if(LegacyInk){
+            // Never repopulate a cleared old save. Keep at most one existing,
+            // returnable host per island. Old roaming swarms can be unbounded.
+            int kept=0;
+            for(int i=inkLives.Count-1;i>=0;i--){
+                var old=inkLives[i];
+                int bit=1<<old.Island;
+                if(old.Island<7 && (kept&bit)==0 && PersistentHost(old.key)){
+                    kept|=bit;continue;
+                }
+                byAnimal.Remove(old.key);inkLives.RemoveAt(i);
+            }
+            nextInkUtc=now+InkPeriod;
+            return true;
         }
-        int family=key>>24;
-        uint roll=Roll(key);
-        // Stagger the shoals and swarms over longer intervals. No shared
-        // quota or another animal's recovery can hold up this clock.
-        int period=family switch {
-            InkId.Light=>2300+(int)(roll%1301),
-            InkId.Shore=>620+(int)(roll%317),
-            InkId.Forest=>368+(int)(roll%193),
-            InkId.Ocean or InkId.Pool or InkId.Koi=>431+(int)(roll%219),
-            InkId.Buddy=>147+(int)(roll%113),
-            _=>164+(int)(roll%111)
-        };
-        double tick=inkTime+((roll>>9)%(uint)period);
-        int turn=(int)(tick/period);
-        int window=family switch {
-            InkId.Light=>4,InkId.Shore=>8,InkId.Buddy=>36,InkId.Forest or InkId.Ray=>28,_=>18
-        };
-        if(tick-turn*(double)period>=window)return -1;
-        return Stain(key,(int)(Roll(key,turn+1)%7));
+        nextInkUtc=nextInkUtc==0?now+InkPeriod:now+InkPeriod-(now-nextInkUtc)%InkPeriod;
+        inkLives.Clear();byAnimal.Clear();
+        int turn=unchecked((int)(nextInkUtc/InkPeriod));
+        int offset=(int)(Roll(21,turn)%7),stride=1+(int)(Roll(22,turn)%6);
+        for(int isle=0;isle<7;isle++){
+            int mask=0;
+            for(int j=0;j<3;j++)if(ShoreKin.LivingAt(isle,j*3))mask|=1<<j;
+            int pick=(int)(Roll(isle+1,turn)%Count(mask));
+            for(int j=0;j<3;j++)if((mask&(1<<j))!=0 && pick--==0){
+                int key=PersistentHost(localKey) && ((localKey>>20)&15)==isle?
+                    localKey:InkId.Of(InkId.Shore,isle,j);
+                Stain(key,(offset+isle*stride)%7);
+                break;
+            }
+        }
+        return true;
+    }
+    internal static bool PersistentHost(int key){
+        int family=key>>24,slot=key&0xfffff,isle=(key>>20)&15;
+        if(isle>=7)return false;
+        if(family==InkId.Shore)return slot<3 && ShoreKin.LivingAt(isle,slot*3);
+        return family==InkId.Forest || family==InkId.Ocean && slot<512 || family==InkId.Pool;
     }
     internal int ClearInk(int ticket,int key,int mood){
         if(ticket!=purifications || ticket<0 || ticket>=int.MaxValue || mood<0 || mood>=7 ||
             StainOf(key)!=mood)return 0;
         var animal=byAnimal[key];
-        animal.mood=-1;
-        animal.safeUntil=inkTime+120+Roll(key,(int)(inkTime/12)+1)%91;
+        byAnimal.Remove(key);
+        inkLives.Remove(animal);
         purifications++;
         inkSet|=1<<mood;
         int reward=ClearGift,before=dew;

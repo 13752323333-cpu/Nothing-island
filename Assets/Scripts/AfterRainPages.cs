@@ -22,7 +22,7 @@ public sealed partial class IslandGame {
         DewText(x+114,y+157,266,IslandItems.Name(id),22,UiGold);
         string charge=dew.Has(12+pieceChoice)?"可重复摆放":"确认摆放时兑换    "+DewLedger.Cost(12+pieceChoice)+" 雨露";
         DewText(x+114,y+200,277,charge,15,UiCeladon);
-        if(ActionButton(new Rect(x,y+268,402,52),"空格    选择摆件",false,false,1,17))
+        if(ActionButton(new Rect(x,y+268,402,52),"长按 B    选择摆件",false,false,1,17))
             OpenPack(true,IslandItems.HomePage,pieceChoice==0 || pieceChoice>6?1:0);
         if(!live){
             if(ActionButton(new Rect(x,y+356,402,48),"回到树冠小屋",true))DewAction();

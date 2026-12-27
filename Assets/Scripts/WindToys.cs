@@ -41,7 +41,8 @@ internal sealed partial class ShoreKin {
     }
     Mesh plain,elm,screen;
     bool Toy(int site)=>Island>=0 && site==BreezeTrial.Site(Island);
-    bool Living(int site)=>site%3==0 && (!Toy(site) || Island==3);
+    internal static bool LivingAt(int island,int site)=>site%3==0 && (island==3 || site!=BreezeTrial.Site(island));
+    bool Living(int site)=>LivingAt(Island,site);
     void Exchange(int before,int next){
         void Swap(int site,Mesh shape){
             if(!models[site])return;

@@ -53,24 +53,35 @@ internal sealed class InkSearch {
         life=ledger;eye=player+Vector3.up;gaze=forward;manual=focus;prior=current;
         best=float.MinValue;closest=float.MaxValue;range=closeOnly?Alarm:focus?Reach:20;Pick=Trail=Aim=Threat=default;Present=false;
         near=Alarm*Alarm;centered=float.MinValue;
+        bestGap=0;Candidate=0;
         if(Count>0)System.Array.Clear(Nearby,0,Count);
         Count=0;
     }
-    internal void Shore(int island,int living){
-        if(!manual)life.SettleInk(island,living);
-    }
-    int Mood(int key)=>manual?life.StainOf(key):life.StepAnimal(key);
+    // Survey only when establishing a new wave. An accessible wildlife
+    // host may fill its island's place instead of a shore resident.
+    internal int Candidate {get;private set;}
+    float bestGap;
+    internal void BeginSurvey(){Candidate=0;bestGap=32*32;}
     internal void Offer(Transform tr,string name,int key,float height=0,float radius=.5f,object identity=null,Vector3 perch=default){
         if(!tr || !tr.gameObject.activeInHierarchy)return;
         var delta=tr.position+Vector3.up*height-eye;
         if((key>>24)!=InkId.Shore && delta.sqrMagnitude>48*48)return;
-        int mood=Mood(key);
+        if(bestGap>0){
+            float gap=delta.sqrMagnitude;
+            if(gap>10*10 && gap<bestGap && key>>24!=InkId.Shore && DewLedger.PersistentHost(key) &&
+               !Physics.Linecast(eye,eye+delta,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore)){
+                Candidate=key;bestGap=gap;
+            }
+            return;
+        }
+        int mood=life.StainOf(key);
         if(mood>=0)Consider(new InkHost(tr,name,key,height,radius,identity,mood,perch));
     }
     internal void Light(ref InkGlimmer fly,int key,Vector3 point,int frame){
+        if(bestGap>0)return;
         var d=point-eye;
         if(d.sqrMagnitude<1 || d.sqrMagnitude>11*11)return;
-        int mood=Mood(key);
+        int mood=life.StainOf(key);
         if(mood<0)return;
         fly??=new InkGlimmer();fly.Move(point,frame);
         Consider(new InkHost(fly,key,mood));
@@ -142,9 +153,6 @@ internal sealed partial class ShoreKin {
         WildSize.Grip(WildSize.Radius(site==3?3:site==6?1:0)));
     internal void SeekInk(InkSearch search){
         if(Island<0)return;
-        int living=0;
-        for(int i=0;i<9;i+=3)if(Living(i))living|=1<<(i/3);
-        search.Shore(Island,living);
         for(int i=0;i<9;i+=3){
             if(!Living(i))continue;
             var resident=Witness(i);
@@ -223,6 +231,9 @@ public sealed partial class IslandGame {
     void FindInk(bool focus,InkSearch close=null){
         var inkSearch=close??this.inkSearch;
         inkSearch.Begin(dew,p,view.transform.forward,focus,close==null?wash.Host:default,close!=null);
+        if(dew.inkLives.Count>0)SurveyInk(inkSearch);
+    }
+    void SurveyInk(InkSearch inkSearch){
         if(deep.Active)deep.SeekInk(inkSearch);
         else{
             plots?.SeekInk(inkSearch);

@@ -65,6 +65,19 @@ internal static class PackGeometry {
 
 public sealed partial class IslandGame {
     enum PackMode:byte { Shut,Wheel,Bag }
+    enum PackKey:byte { None,Waiting,Tap,Hold }
+    struct PackPress {
+        bool tracking;
+        float started;
+        internal PackKey Read(bool down,bool held,float now){
+            if(down){tracking=true;started=now;}
+            if(!tracking)return PackKey.None;
+            if(held && now-started<.22f)return PackKey.Waiting;
+            tracking=false;
+            return held?PackKey.Hold:PackKey.Tap;
+        }
+    }
+    PackPress packPressB;
     PackMode packMode;
     bool PackShowing=>packMode!=PackMode.Shut;
     int packBlockFrame=-1;
@@ -75,9 +88,7 @@ public sealed partial class IslandGame {
     Vector2 packMouse,packStart,packPressAt;
     string packTip;
     Satchel Bag=>dew.bag;
-    static bool RiseKey=>Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
-    bool TravelRise=>RiseKey || (AtBellStage || trial!=null || visitShore.Active || duel.Active || ride.Active) &&
-        Input.GetKey(KeyCode.Space);
+    static bool RiseKey=>Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
     static bool ShiftKey=>Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
     static int PackNumber(){
         for(int i=0;i<9;i++)if(Input.GetKeyDown(KeyCode.Alpha1+i) || Input.GetKeyDown(KeyCode.Keypad1+i))return i;
@@ -120,7 +131,8 @@ public sealed partial class IslandGame {
         packMode=wheel?PackMode.Wheel:PackMode.Bag;
         PageOfBag(page,row);
         packOpened=Time.unscaledTime;
-        packHeld=wheel && Input.GetKey(KeyCode.Space);
+        packPressB=default;
+        packHeld=wheel && Input.GetKey(KeyCode.B);
         PlayUiTone(.11f,wheel?1.16f:1.04f);
     }
     void OpenDial(){
@@ -132,6 +144,7 @@ public sealed partial class IslandGame {
         }else OpenPack(true);
     }
     void EndPack(){
+        packPressB=default;
         if(!PackShowing)return;
         packMode=PackMode.Shut;packPay=0;packTip=null;
         packBlockFrame=noHuntFrame=Time.frameCount;
@@ -151,19 +164,27 @@ public sealed partial class IslandGame {
             packWaitMouse=Input.GetMouseButton(0) || Input.GetMouseButton(1);
             packBlockFrame=Time.frameCount;return true;
         }
+        if(!Application.isFocused){
+            packPressB=default;packHeld=false;
+            return PackShowing;
+        }
         if(!CanPack){
+            packPressB=default;
             if(!PackShowing)return false;
             EndPack();return true;
         }
-        bool b=Input.GetKeyDown(KeyCode.B),space=Input.GetKeyDown(KeyCode.Space);
+        bool b=Input.GetKeyDown(KeyCode.B);
+        bool wheel=packMode==PackMode.Wheel;
+        var key=packPressB.Read(b && !wheel,Input.GetKey(KeyCode.B),Time.unscaledTime);
+        if(Input.GetKeyDown(KeyCode.Escape)){key=PackKey.None;packPressB=default;}
+        if(key==PackKey.Waiting)return true;
         if(!PackShowing){
-            if(b)OpenPack(false);
-            else if(space && !AtBellStage)OpenDial();
+            if(key==PackKey.Tap)OpenPack(false);
+            else if(key==PackKey.Hold)OpenDial();
             else if(!landscaping && !dewOpen && Input.GetKeyDown(KeyCode.P) && CanLandscape)OpenPack(true,I.BuildPage);
             else return false;
             return true;
         }
-        bool wheel=packMode==PackMode.Wheel;
         bool right=Input.GetMouseButtonDown(1);
         if(Input.GetKeyDown(KeyCode.Escape) || right && wheel){
             if(packPay!=0)packPay=0;
@@ -171,7 +192,7 @@ public sealed partial class IslandGame {
             else EndPack();
             return true;
         }
-        if(b){
+        if(wheel && b || key==PackKey.Tap){
             if(wheel)OpenPack(false);
             else EndPack();
             return true;
@@ -181,7 +202,7 @@ public sealed partial class IslandGame {
             if(enter)ChooseItem(packPay);
             return true;
         }
-        if(space && !wheel){OpenPack(true,packPage,packRow);return true;}
+        if(key==PackKey.Hold && handSource<0){OpenPack(true,packPage,packRow);return true;}
         var pointer=PackPointer();
         bool mouseMoved=(pointer-packMouse).sqrMagnitude>.25f;
         packMouse=pointer;
@@ -217,10 +238,10 @@ public sealed partial class IslandGame {
                 OpenPack(false);return true;
             }
         }
-        bool released=packHeld && !Input.GetKey(KeyCode.Space);
+        bool released=packHeld && !Input.GetKey(KeyCode.B);
         if(released)packHeld=false;
         bool flick=(pointer-packStart).sqrMagnitude>=110*110;
-        if(space || enter || released && packAimed && packFocus>=0 && (flick || Time.unscaledTime-packOpened>=.18f)){
+        if(enter || released && packAimed && packFocus>=0 && (flick || Time.unscaledTime-packOpened>=.18f)){
             if(packFocus>=0)ChooseItem(WheelItem(packFocus));
             else EndPack();
         }

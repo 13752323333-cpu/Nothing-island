@@ -44,7 +44,7 @@ public sealed partial class IslandGame {
         craft.terrace.gameObject.SetActive(true);Physics.SyncTransforms();
         p=motor.Reset(craft.Home-Vector3.forward*3.58f);
         yaw=face=0;opening=0;pitch=11;
-        Say("树冠小屋    ·    空格 选摆件    ·    R 回到雾杉岛");
+        Say("树冠小屋    ·    长按 B 选摆件    ·    R 回到雾杉岛");
     }
     void DisposeDew(){
         if(lotusStamp)Destroy(lotusStamp);
