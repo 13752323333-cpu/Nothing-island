@@ -88,13 +88,27 @@ public sealed partial class IslandGame {
             Test(h.origin.InverseTransformPoint(g.p).z>-.79f,"entry "+g.p);
             Test(folk.CanSpeak && folk.Choose(IslandFolk.Choice.Next,g.rain),"speak inside "+g.p+" "+worker.Foot);
             Test(!g.CanBuyPlan,"early trade");
+            var first=folk.Line;
+            var homeQuestion=folk.Ask;
+            int snapshot=g.rain.Snapshot;
+            foreach(var action in new[]{IslandFolk.Choice.Guide,IslandFolk.Choice.Next,IslandFolk.Choice.Next}){
+                var before=folk.Line;
+                Test(folk.Choose(action,g.rain) && !string.IsNullOrWhiteSpace(folk.Line) && folk.Line!=before &&
+                    folk.Line.Length<=44 && snapshot==g.rain.Snapshot,"visit dialogue "+action);
+            }
+            Test(folk.Showing==IslandFolk.Page.Memory,"shelf story");
             g.rain=new RainStory(false,255,0,4);
+            folk.Close();
+            g.rain.FinishHome();
+            Test(folk.Choose(IslandFolk.Choice.Next,g.rain) && folk.Ask==homeQuestion && folk.Line!=first,
+                "house revisit");
             Test(g.CanBuyPlan && BuildingTrade.Stock(i)>=0,"trade after story");
             g.VisitAddress(i);
             folk.NearResidence(h,g.p);
             Test(!folk.AtResidence && !folk.Speaking,"back to work");
             folk.Tick(g.p,5,.033f,true);
             Test(folk.CanSpeak && folk.Choose(IslandFolk.Choice.Next,g.rain),"talk at work "+g.p+" "+worker.Foot);
+            Test(folk.Ask!=homeQuestion && folk.Line!=first,"workshop story");
             g.VisitAddress(i);
             Test(folk.AtResidence && Vector3.Distance(g.p,street)<.15f,"visit");
             Test(worker.root.GetComponentsInChildren<Collider>().Length==shapes,"duplicate colliders");

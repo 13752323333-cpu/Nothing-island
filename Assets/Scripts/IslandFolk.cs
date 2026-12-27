@@ -66,12 +66,16 @@ internal sealed partial class IslandFolk {
     internal Page Showing {get;private set;}
     internal bool Speaking=>Showing!=Page.Closed;
     internal string Line {get;private set;}
-    internal string Ask=>Showing==Page.Welcome?questions[Index]:Showing==Page.Craft?"再说一点吧":
-        Showing==Page.Directions?questions[Index]:"下回再聊";
+    internal string Ask=>Showing==Page.Welcome?Curiosity:Showing==Page.Craft?"再说一点吧":
+        Showing==Page.Directions?Curiosity:"下回再聊";
     internal float Age {get;private set;}
     // The same visit can have a different meaning after a choice on shore.
     // Read only the existing story flags, including saves made before this cast.
     string Greeting(RainStory story){
+        if(AtResidence){
+            var visit=visits[Index];
+            return (Index==6?story.HomeAnswered:story.Free(Index))?visit.again:visit.hello;
+        }
         if(story.Free(Index)){
             const RainStory.Manner hear=RainStory.Manner.Listen;
             const RainStory.Manner bell=RainStory.Manner.Bell;
@@ -155,9 +159,9 @@ internal sealed partial class IslandFolk {
         }else if(choice==Choice.Guide){
             Showing=Page.Directions;Line=Directions(story,letterComplete,marked);
         }else if(Showing==Page.Welcome || Showing==Page.Directions){
-            Showing=Page.Craft;Line=reply[Index];
+            Showing=Page.Craft;Line=AtResidence?visits[Index].reply:reply[Index];
         }else if(Showing==Page.Craft){
-            Showing=Page.Memory;Line=second[Index];
+            Showing=Page.Memory;Line=AtResidence?visits[Index].last:second[Index];
         }else Close();
         Age=0;
         return true;

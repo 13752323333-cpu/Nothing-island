@@ -41,6 +41,7 @@ internal sealed partial class IslandFolk {
         }
         Actor.MoveHome(errands[Index].door,facing[Index]);
         AtResidence=home;
+        HearthMap.FaceLights(mat,home?address.origin:null);
         CanSpeak=false;waiting=true;
         Physics.SyncTransforms();
     }

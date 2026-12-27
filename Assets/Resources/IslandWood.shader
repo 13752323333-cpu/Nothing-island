@@ -10,6 +10,7 @@ Shader "Kongling/IslandWood" {
  CGINCLUDE
  #include "UnityCG.cginc"
  #include "LeafPaint.cginc"
+ #include "WindowLight.cginc"
  #include "BranchWake.cginc"
  sampler2D _Sprigs;
  float _Breeze,_GroveCalm;
@@ -122,6 +123,14 @@ Shader "Kongling/IslandWood" {
     }
     float diffuse=saturate(dot(n,sun));
     float shadow=SHADOW_ATTENUATION(i);
+    float room=0;
+    UNITY_BRANCH if(_PaperLamp.w>.5){
+        // A thin band at the walls and eaves keeps interior light off the
+        // outer plaster. The timbers in a dry room read as rubbed oak.
+        float edge=min(2.326-i.local.z,min(2.996-abs(i.local.x),i.local.z+2.046));
+        room=saturate(edge*14.)*saturate((3.-i.local.y)*13.)*saturate((i.local.y+.061)*15.);
+        if(i.type<.5)pigment=lerp(pigment,i.rgb*(.74+.55*pore),room*.91);
+    }
     pigment=SilkLeaf(pigment);
     float3 c=pigment*(float3(.46,.51,.56)+.15*n.y+.77*diffuse*shadow*_IslandLight);
     float gloss=pow(saturate(dot(n,H)),lerp(132,6,rough));
@@ -153,6 +162,11 @@ Shader "Kongling/IslandWood" {
         c+=pigment*(.16+.59*facing)*(.47+.53*shadow);
         if(pigment.r-pigment.g>.09 && pigment.b>.33 && _IslandNumber==3)
             c+=float3(.93,.424,.417)*(.302+.281*pore);
+    }
+    UNITY_BRANCH if(room>0){
+        float3 lamp=RoomGlow(i.p,n,_Breeze);
+        float bounce=.125+.065*saturate(i.local.y*.61);
+        c+=room*((.11+1.03*pigment)*lamp+float3(1.,.749,.548)*pigment*bounce);
     }
     if(abs(i.type-9)<.1)c+=pigment*.47;
     if(abs(i.type-10)<.1)c=pigment*(1.46+.11*sin(_Breeze*1.52));

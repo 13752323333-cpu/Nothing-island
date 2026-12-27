@@ -12,6 +12,7 @@ Shader "Kongling/Islanders" {
         #include "UnityCG.cginc"
         #include "AutoLight.cginc"
         #include "LumenAtmosphere.hlsl"
+        #include "WindowLight.cginc"
         float4 _HandLamp;
         struct io {
             float4 pos:SV_POSITION;
@@ -88,6 +89,8 @@ Shader "Kongling/Islanders" {
             float falloff=saturate(1.-radius2*.694);
             float lamp=_HandLamp.w*falloff*falloff*saturate(.38+.73*dot(n,light*rsqrt(.01+radius2)));
             col+=(k==5.?0.:lamp)*float3(.42,.168,.043)*(.29+c);
+            UNITY_BRANCH if(_PaperLamp.w>.5 && k!=5.)
+                col+=RoomGlow(i.world,n,_SkyClock)*(.194+.86*c);
             float haze=saturate(_IslandPresence)*(1.-exp(-max(0.,d-8.)*.028));
             col=lerp(col,_IslandMist,haze);
             return float4(col,1);

@@ -134,9 +134,11 @@ internal sealed partial class HearthMap {
             Box(0,.022f,-.096f,2.62f,.023f,1.56f,roof,false,8);
             for(int i=-1;i<=1;i+=2)Box(0,.037f,i*.674f-.096f,2.418f,.01f,.039f,Brass,false,8);
             if(id==2)MooringLight(m,chart.seeds[id*3],centre,turn);
+            new Cottage(m,id,roof).Furnish();
             YardCraft(m,id,roof);
             Eaves(m,id,roof,lift);
             var t=Build(m,name,centre,turn);
+            RoomLights(t);
             var house=addresses[id]=Add(name,t,9);
             MakeDoors(house,id);
             house.Door(V(0,0,-3.09f),V(0,0,-.724f),"拜访"+IslandFolk.Names[id]);
