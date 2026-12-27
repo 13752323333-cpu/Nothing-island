@@ -167,7 +167,8 @@ internal sealed class CacheField : IDisposable {
             }
             item.Mouth=item.Cave?Above(0,slot==3?6.65f:7.75f):site;
             var ground=new ForestMesh(2059+131*island+slot);
-            if(item.Cave)MountainHollow.Shape(ground,island,slot,(x,z)=>Above(x,z).y-site.y);
+            var lamps=item.Cave?new MaterialPropertyBlock():null;
+            if(item.Cave)MountainHollow.Shape(ground,island,slot,(x,z)=>Above(x,z).y-site.y,lamps);
             MountainHollow.Bed(ground,island,slot);
             var go=root.gameObject;
             go.layer=IslandContact.Layer;
@@ -175,7 +176,9 @@ internal sealed class CacheField : IDisposable {
             item.display=ground.Bake("岩龛与草木");
             go.AddComponent<MeshCollider>().sharedMesh=item.solid;
             go.AddComponent<MeshFilter>().sharedMesh=item.display;
-            go.AddComponent<MeshRenderer>().sharedMaterial=finish;
+            var stone=go.AddComponent<MeshRenderer>();
+            stone.sharedMaterial=finish;
+            if(lamps!=null)stone.SetPropertyBlock(lamps);
             bool fine=slot==2 || slot==4;
             string key="匣 "+island+(fine?" 锦":" 松");
             Transform Piece(string name,Action<ForestMesh> build,Vector3 at,bool solid){
@@ -233,6 +236,25 @@ internal sealed class CacheField : IDisposable {
         }
         return -1;
     }
+    internal int Discover(DewLedger book,Vector3 feet,Camera lens){
+        if(Island<0 || book.seenBoxes[Island]==DewLedger.FullShore)return -1;
+        for(int slot=0;slot<boxes.Length;slot++){
+            int bit=1<<slot;
+            if((book.seenBoxes[Island]&bit)!=0)continue;
+            var at=boxes[slot].Foot;
+            if((at-feet).sqrMagnitude>16*16)continue;
+            var glow=at+Y*1.38f;
+            var v=lens.WorldToViewportPoint(glow);
+            if(v.z<=lens.nearClipPlane || v.x<.02f || v.x>.98f || v.y<.03f || v.y>.97f)continue;
+            // An orbit can look over a ledge which is opaque at head level.
+            // The player and the camera both need a line to the star.
+            if(Physics.Linecast(feet+Y*1.12f,glow,IslandContact.Obstacles,QueryTriggerInteraction.Ignore) ||
+               Physics.Linecast(lens.transform.position,glow,IslandContact.Obstacles,QueryTriggerInteraction.Ignore))continue;
+            book.seenBoxes[Island]|=bit;
+            return slot;
+        }
+        return -1;
+    }
     internal void Tick(DewLedger ledger,float t,float dt,Vector3 feet,Vector3 eye,Vector3? guest){
         if(Island<0)return;
         BedLight(feet);
@@ -253,9 +275,6 @@ internal sealed class CacheField : IDisposable {
             live&=box.angle==0;
             if(live!=box.seal.gameObject.activeSelf)box.seal.gameObject.SetActive(live);
             float distance=(box.Foot-feet).sqrMagnitude;
-            if(live && distance<16*16 && (ledger.seenBoxes[Island]&(1<<i))==0 &&
-               (!Physics.Linecast(feet+Y*1.12f,box.Foot+Y*1.38f,IslandContact.Obstacles,QueryTriggerInteraction.Ignore)))
-                ledger.seenBoxes[Island]|=1<<i;
             bool shine=live && distance<42*42;
             if(shine!=box.glint.gameObject.activeSelf)box.glint.gameObject.SetActive(shine);
             if(!shine)continue;

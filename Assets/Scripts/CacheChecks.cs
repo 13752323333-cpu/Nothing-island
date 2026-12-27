@@ -74,6 +74,9 @@ public static class CacheChecks {
         using var shore=new ShoreKin();
         using var craft=new DewCraft();
         using var field=new CacheField();
+        var lens=new GameObject("Hollow visibility").AddComponent<Camera>();
+        lens.enabled=false;
+        lens.aspect=16f/9f;
         var garden=new HerbGarden();
         var d=new DewLedger();
         var motor=new SpiritMotor(new GameObject("Treasure seeker").transform,world.pools){branches=world.canopy};
@@ -116,6 +119,12 @@ public static class CacheChecks {
                     Need(Vector3.Dot(back-foot,f)>reach-.24f,"return "+key+" stopped at "+back);
                     routes++;
                 }
+                lens.transform.SetPositionAndRotation(pos+Vector3.up*1.36f,Quaternion.LookRotation(f));
+                Need(field.Discover(d,pos,lens)<0,"behind the camera "+key);
+                lens.transform.LookAt(foot+Vector3.up*1.38f);
+                Need(field.Discover(d,pos,lens)==j && field.Discover(d,pos,lens)<0,"first sight "+key);
+                var visited=DewLedger.Decode(JsonUtility.ToJson(d));
+                Need((visited.seenBoxes[i]&(1<<j))!=0 && visited.CacheAvailable(i,j),"seen before claim "+key);
                 d.herbs=new[]{2,2,2,2};
                 Need(d.Unseal(i,j)>0,"payment "+key);
                 field.Open(j);
@@ -146,7 +155,8 @@ public static class CacheChecks {
                 Need(d.CacheAvailable(i,j)==(field.boxes[j].angle==0),"reload "+i+"/"+j);
             field.Bind(world,craft,d,-1);
         }
-        Debug.Log($"Treasure sites passed {routes} round trips, 35 lids, 14 hollows, 84 herbs and seven reloads");
+        UnityEngine.Object.DestroyImmediate(lens.gameObject);
+        Debug.Log($"Treasure sites passed {routes} round trips, 35 sightings and lids, 14 hollows, 84 herbs and seven reloads");
     }
 }
 #endif

@@ -41,9 +41,12 @@ public sealed partial class IslandGame {
             int turn=RoundToInt(DeltaAngle(yaw,Atan2(d.x,d.z)*Rad2Deg));
             string side=Abs(turn)<16?"前方":Abs(turn)>145?"身后":turn>0?"右侧":"左侧";
             first=(dew.Spring(current)?"回春寻珍":("山野寻珍   "+dew.Finds(current)+" / 5"))+"     Y 转向";
+            if(newFind==current*DewLedger.CacheCount+slot && clock-foundAt<2.6f)
+                first="已发现"+DewLedger.CacheTitles[slot]+"    ·    已记入藏宝图";
             next=hint+"   "+side+" "+CeilToInt(d.magnitude)+" 米";
         }
-        var r=new Rect(26,top+43,Max(269,MeasureWidth(next,textLeft,14)+37),67);
+        float width=Max(MeasureWidth(first,textLeft,15),MeasureWidth(next,textLeft,14));
+        var r=new Rect(26,top+43,Max(269,width+37),67);
         Card(r,.85f,10,UiBorderGold);
         LabelColored(new Rect(r.x+15,r.y+4,r.width-26,30),first,15,UiGold,1,textLeft);
         LabelColored(new Rect(r.x+15,r.y+30,r.width-26,28),next,14,UiCeladon,1,textLeft);

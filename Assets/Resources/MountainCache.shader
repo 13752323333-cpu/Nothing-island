@@ -14,6 +14,13 @@ Shader "Kongling/MountainCache" {
    #include "Contact.cginc"
    #include "IslandAir.cginc"
    sampler2D _Loam;
+    float4 _GateA,_GateB,_HeartA,_HeartB,_CaveLight;
+    // Local light from the crystals and caps. Evaluate it on the rock
+    // vertices so no extra pass or moving point lights are needed.
+    float BasinLight(float3 q,float3 source){
+        float3 v=q-source;
+        return rcp(1.+1.3*dot(v,v));
+    }
    struct IO {
        float4 pos:SV_POSITION;
        float3 q:TEXCOORD0;
@@ -22,6 +29,7 @@ Shader "Kongling/MountainCache" {
        float3 tint:COLOR;
        float k:TEXCOORD3;
        SHADOW_COORDS(4)
+        float pools:TEXCOORD5;
    };
    IO vert(appdata_full v){
        IO o;
@@ -31,6 +39,11 @@ Shader "Kongling/MountainCache" {
        o.tint=v.color.rgb;
        o.n=UnityObjectToWorldNormal(v.normal);
        o.k=v.texcoord.x;
+        o.pools=0.;
+        if(_CaveLight.w>.5){
+            o.pools=BasinLight(o.q,_GateA.xyz)+BasinLight(o.q,_GateB.xyz)
+                   +BasinLight(o.q,_HeartA.xyz)+BasinLight(o.q,_HeartB.xyz);
+        }
        TRANSFER_SHADOW(o)
        return o;
    }
@@ -59,7 +72,12 @@ Shader "Kongling/MountainCache" {
            // Exposed rocks, moss, and the steep, thin leaves of the herb bed.
            float tide=sin(5.3*i.p.y+1.15*i.p.x+.74*i.p.z+soil.g*3.8);
            float lichen=smoothstep(.58,.84,soil.b*.62+fine*.27+n.y*.28);
-           if(k<4.5)tint=lerp(tint,tint*float3(.72,1.17,.62),lichen*.82);
+           if(k<4.5){
+               tint=lerp(tint,tint*float3(.72,1.17,.62),lichen*.82);
+               float layer=i.q.y*4.62+.88*i.q.z+soil.r*1.13+.22*sin(i.q.x*1.16);
+               float split=1.-smoothstep(.04,.29,abs(sin(layer)));
+               tint*=1.+detail*(.12*split+.07*(fine-.42));
+           }
            tint*=.86+.19*soil.g+.14*(fine-.35)*detail+.073*tide;
        }
        float3 c=tint*(float3(.46,.53,.59)*(.84+.22*n.y)+_IslandLight*(.21+.69*diffuse)*sun);
@@ -73,8 +91,15 @@ Shader "Kongling/MountainCache" {
            c+=_IslandLight*(.023+metal*.68+enamel*.41)*pow(gloss,36.)*sun;
            c+=tint*(.10+.074*edge);
        }
-       if(abs(k-3.)<.2 || k>6.5)c=tint*(1.08+.16*edge)+float3(.10,.062,.016);
+       if(k>3.5 && k<6.5)c+=_CaveLight.rgb*i.pools*(.21+.19*tint);
        c*=ShadeAtFeet(i.p);
+       if(abs(k-3.)<.2 || abs(k-7.)<.2)c=tint*(1.08+.16*edge)+float3(.10,.062,.016);
+       if(abs(k-8.)<.2)c=tint*(.84+.22*n.y+.25*edge)+float3(.115,.086,.042);
+       if(abs(k-9.)<.2){
+           float flash=pow(saturate(dot(n,h)),24.);
+           float facet=.5+.5*sin(i.q.y*5.6+11.*n.x+6.1*n.z);
+           c=tint*(.62+.34*facet+.23*n.y)+float3(.74,.94,1.)*(.12+.28*edge+.42*flash);
+       }
        float3 fog=IslandAir(FlightAir(c,i.p,d),i.p,d);
        return float4(lerp(c,fog,smoothstep(.9,21.,d)),1.);
    }

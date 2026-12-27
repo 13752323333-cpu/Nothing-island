@@ -8,11 +8,15 @@ internal static class MountainHollow {
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
     static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
     static readonly Color Basalt=C(0x5a6470), Shale=C(0x807668), Moss=C(0x839046), Fern=C(0x386349);
-    internal static void Shape(ForestMesh m,int shore,int slot,System.Func<float,float,float> floor){
+    static readonly int[] Strata={0x596766,0xaa754d,0x697754,0x865b6a,0x964e35,0x4f6084,0x4d706f};
+    static readonly int[] Lichen={0x63854d,0xb98732,0x529847,0xa15271,0xb4662c,0x4d7091,0x388672};
+    internal static void Shape(ForestMesh m,int shore,int slot,System.Func<float,float,float> floor,MaterialPropertyBlock lamps){
         bool vault=slot==4;
-        var stone=Color.Lerp(Basalt,Shale,shore%3*.39f);
+        var stone=Color.Lerp(Basalt,C(Strata[shore]),.62f);
         var gem=CacheArt.Gem(shore);
-        var leaf=Color.Lerp(Fern,Moss,.18f*shore);
+        var leaf=C(Lichen[shore]);
+        int slope=(shore%2==0?1:-1)*(vault?1:-1);
+        float seam=shore*.83f;
         // Keep corresponding joints on both sides of a seam identical.
         const int sections=7, ribs=13;
         var inner=new Vector3[sections,ribs+1];
@@ -34,6 +38,13 @@ internal static class MountainHollow {
                 float xx=x+u*m.Range(1.9f,3.34f);
                 float zz=edge-(lip?m.Range(.45f,1.72f):.42f);
                 float yy=Max(y+.83f,ground+v*(high+m.Range(1.4f,3.3f))+.68f);
+                // Only bend the exterior strata above the walkway. Preserve
+                // the rounded inner shell and the headroom on sloping soil.
+                float rise=Max(0,v);
+                float cap=vault?rise*rise:rise;
+                xx+=cap*slope*(vault?1.44f:.67f);
+                yy+=cap*(vault?1.32f+.96f*Sin(seam+i*.65f):.24f+u*slope*1.25f);
+                zz+=cap*(vault?-.52f:.53f);
                 if(j==0 || j==ribs){
                     y=Min(y,floor(x,edge)-1.05f);
                     yy=floor(xx,zz)-1.42f;
@@ -42,7 +53,7 @@ internal static class MountainHollow {
                 outer[i,j]=V(xx,yy,zz);
             }
         }
-        Color Rock(float light)=>Color.Lerp(stone,C(0x84905e),m.Range(0,.32f))*(light*m.Range(.82f,1.12f));
+        Color Rock(float light)=>Color.Lerp(stone,leaf,m.Range(0,.24f))*(light*m.Range(.82f,1.12f));
         void Face(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color pigment){
             m.SailPanel(a,b,c,d,pigment,4);
         }
@@ -102,10 +113,11 @@ internal static class MountainHollow {
             m.Outcrop(summit-Y*.74f,m.Range(2.22f,3.23f),2.5f,m.Range(1,2.75f),Rock(1.14f),leaf);
         }
         for(int i=0;i<48;i++){
-            var tip=inner[6,4+i%6];
-            tip.x+=m.Range(-.45f,.45f);tip.z+=m.Range(.41f,1.00f);
-            m.BankLeaf(tip+Y*.56f,Z*m.Range(.24f,.84f)-Y*m.Range(.28f,.88f),
-                X*m.Range(.053f,.184f),Color.Lerp(leaf,Moss,m.Range(.12f,.88f)),6);
+            int k=4+i%6;
+            var tip=Vector3.Lerp(inner[6,k],outer[6,k],m.Range(.04f,.41f));
+            tip.x+=m.Range(-.14f,.14f);
+            m.BankLeaf(tip,Z*m.Range(.24f,.84f)-Y*m.Range(.28f,.88f),
+                X*m.Range(.053f,.184f),Color.Lerp(leaf,Moss,m.Range(.03f,.46f)),6);
         }
         // Moss bunches spring from the stone itself. The hanging stems
         // stay at the outer corners, outside the central sightline.
@@ -134,9 +146,87 @@ internal static class MountainHollow {
                 var stem=Y*r*m.Range(1.3f,2.97f)+X*r*sign*.52f;
                 m.Tube(p,p+stem,r*.37f,r*.25f,C(0xd09654),7,0,false);
                 if(vault){
-                    m.Tube(p+stem*.24f,p+stem,r*.81f,r*.68f,CacheArt.Lacquer(shore),6,2,false);
-                    m.Tube(p+stem,p+stem*1.33f,r*.70f,.004f,gem,6,3,false);
-                }else m.Oval(p+stem,V(r,.48f*r,r),gem,3,9,5);
+                    Quartz(m,p,p+stem*1.33f,r*.84f,gem);
+                }else m.Oval(p+stem,V(r,.48f*r,r),gem,8,9,5);
+            }
+        }
+        // Mineral veins and fungi grow from actual rock seams and the
+        // downhill bank, leaving a wide channel between the two markers.
+        for(int side=-1;side<=1;side+=2){
+            for(int k=0;k<4;k++){
+                float z=k==0?inner[6,1].z+1.88f:k==1?inner[6,1].z+.12f:k==2?2.65f:.14f;
+                float x=side*(k<2?1.64f:1.48f);
+                var root=V(x,floor(x,z)-.052f,z);
+                float scale=k==0?1.04f:k==1?.88f:.63f;
+                Bouquet(m,root,side,scale,gem,vault,floor);
+                if(k==0 || k==3){
+                    var lamp=root+Y*(scale*.81f);
+                    string key=k==0?(side<0?"_GateA":"_GateB"):(side<0?"_HeartA":"_HeartB");
+                    lamps.SetVector(key,new Vector4(lamp.x,lamp.y,lamp.z,1));
+                }
+            }
+            for(int i=0;i<5;i++){
+                if((i+shore+side)%3==0)continue;
+                int j=side>0?2:11;
+                var root=Vector3.Lerp(inner[i,j],inner[i,j-side],m.Range(.07f,.81f));
+                var axis=-side*X;
+                float r=m.Range(.084f,.158f);
+                // Embed a flake along the seam, with a dark lower edge. A
+                // small colony grows into the rock instead of hovering over it.
+                var shelf=root+axis*.035f;
+                m.Outcrop(shelf-Y*r*1.45f,r*2.44f,r*3.27f,r*1.77f,stone*.89f,leaf,false);
+                for(int k=-1;k<=1;k++){
+                    var start=shelf+Z*k*r*1.18f;
+                    var end=start+(axis*(1.72f-Abs(k)*.51f)+Y*m.Range(.54f,1.38f)+Z*k*.36f)*r;
+                    if(vault){
+                        Quartz(m,start-Y*r*.59f,end+Y*r*(k==0?1.42f:.54f),r*(k==0?.77f:.52f),gem);
+                    }else{
+                        m.Tube(start-Y*r*.41f,end,r*.39f,r*.26f,Shale,6,4,false);
+                        float cap=r*(k==0?1.2f:.73f);
+                        m.Oval(end,V(cap,.51f*cap,cap*.94f),gem,8,8,4);
+                    }
+                }
+            }
+        }
+        lamps.SetVector("_CaveLight",new Vector4(gem.r,gem.g,gem.b,1));
+    }
+    static void Quartz(ForestMesh m,Vector3 baseAt,Vector3 point,float radius,Color tint){
+        var shaft=point-baseAt;
+        var axis=shaft.normalized;
+        var left=Vector3.Cross(axis,X).normalized;
+        var front=Vector3.Cross(left,axis);
+        var shoulder=baseAt+shaft*.71f;
+        // Different shoulders catch the light along a broken six-sided edge.
+        float phase=baseAt.z+baseAt.x*.43f;
+        Vector3 Corner(int i){
+            float a=i*PI/3+phase;
+            return (front*Cos(a)+left*Sin(a))*radius;
+        }
+        Vector3 Tip(Vector3 u)=>shoulder+u*.91f+axis*Vector3.Dot(u,front)*.43f;
+        for(int i=0;i<6;i++){
+            var a=Corner(i);var b=Corner((i+1)%6);
+            float brightness=.68f+.22f*Sin(i*2.6f+phase);
+            m.Quad(baseAt+a,baseAt+b,Tip(b),Tip(a),Color.Lerp(Shale,tint,.86f)*brightness,9);
+            m.Facet(Tip(a),Tip(b),point,Color.Lerp(tint,Color.white,.36f)*(.47f+brightness*.55f),9);
+            m.Facet(baseAt,baseAt+b,baseAt+a,tint*.43f,9);
+        }
+    }
+    static void Bouquet(ForestMesh m,Vector3 root,int side,float scale,Color light,bool vault,System.Func<float,float,float> floor){
+        var stem=Color.Lerp(C(0x78412e),light,.34f);
+        for(int i=-2;i<=2;i++){
+            float height=scale*(1.29f-.36f*Abs(i))*m.Range(.83f,1.18f);
+            float r=scale*(.19f-.033f*Abs(i));
+            var baseAt=root+Z*(i*.136f*scale)+X*(side*Abs(i)*.073f);
+            baseAt.y=floor(baseAt.x,baseAt.z)-.075f;
+            var dir=(Y+Z*i*.28f+X*side*m.Range(-.16f,.34f)).normalized;
+            var tip=baseAt+dir*height;
+            if(vault){
+                Quartz(m,baseAt,tip,r,light);
+            }else{
+                m.Tube(baseAt,tip,r*.41f,r*.24f,stem,7,0,false);
+                m.Tube(tip-Y*r*.53f,tip,r*.36f,r*1.37f,Color.Lerp(light,Color.white,.54f),9,8,false);
+                m.Tube(tip,tip+Y*r*.57f,r*1.37f,r*.96f,light,9,8,false);
+                m.Tube(tip+Y*r*.57f,tip+Y*r*.87f,r*.96f,.01f,light,9,8,false);
             }
         }
     }

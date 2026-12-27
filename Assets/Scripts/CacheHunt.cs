@@ -7,6 +7,8 @@ public sealed partial class IslandGame {
     const int CachePage=-2;
     int bookIsland,bookBox,unsealing=-1;
     float unsealTime;
+    int newFind=-1;
+    float foundAt;
     bool InCacheCountry=>dew!=null && FlightRules.Free(rain) && !deep.Active && !aloft &&
         !ride.Active && !sailing && current>=0 && current<=HiddenCove.Index && !OnDeck;
     bool Seeking=>InCacheCountry && tracking<0 && !WildWalk && !MailRun &&
@@ -68,6 +70,14 @@ public sealed partial class IslandGame {
     void CacheTick(float dt,bool loose){
         caches.Bind(meadow,craft,dew,FlightRules.Free(rain) && !deep.Active && !aloft?current:-1);
         if(caches.Island>=0)caches.Tick(dew,clock,loose?dt:0,p,view.transform.position,OtherScout);
+        if(loose && ByCaches){
+            int slot=caches.Discover(dew,p,view);
+            if(slot>=0){
+                newFind=current*DewLedger.CacheCount+slot;
+                foundAt=clock;
+                dew.Save();
+            }
+        }
         PickOrUnseal(dt,loose);
     }
     int MissingPatch(int shore,int slot){
