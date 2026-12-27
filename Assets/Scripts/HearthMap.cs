@@ -65,13 +65,14 @@ internal sealed partial class HearthMap : System.IDisposable {
     static readonly string[] shelters={"守苔小屋","白桦装帧屋","听风长廊","绯雨茶亭","木匠小屋","月台栈桥"};
     internal readonly List<House> houses=new List<House>();
     readonly Material wood;
-    internal HearthMap(Meadow world){
+    internal HearthMap(Meadow world,bool residential=true){
         wood=world.trees.wood;
         for(int id=0;id<6;id++)Shelter(world.stories.shelters.Anchor(id),id);
         world.wild.OpenAisles();
         world.wild.VisitBuildings(this);
         RestoreCrafts();
         foreach(var dock in world.wild.ports.docks)Cabin(dock.filter.transform);
+        if(residential)BuildAddresses();
         Physics.SyncTransforms();
         foreach(var h in houses)if(h.wild!=null && !h.wild.Large){
             foreach(var spot in h.items)FitPath(spot,world.canopy);

@@ -15,7 +15,7 @@ internal sealed class ParcelLink : IDisposable {
     readonly Dictionary<Cell,TileData> edits=new Dictionary<Cell,TileData>();
     readonly Dictionary<Cell,TileData> incoming=new Dictionary<Cell,TileData>();
     int session,serial,received,lastRequest,asked,waiting;
-    int parts,got,stock,current,version;
+    int parts,got,stock,current,version,plans;
     byte[][] pages;
     double[] sent;
     bool[] have;
@@ -41,7 +41,7 @@ internal sealed class ParcelLink : IDisposable {
     }
     void Renew(){
         if(session==room.Session)return;
-        session=room.Session;allowed=greeted=false;guest=null;
+        session=room.Session;allowed=greeted=false;guest=null;plans=0;
         serial=received=lastRequest=asked=waiting=0;
         request=response=null;pages=null;have=null;
         nextBurst=nextHello=nextState=accept=0;incoming.Clear();edits.Clear();
@@ -80,7 +80,7 @@ internal sealed class ParcelLink : IDisposable {
         if(!greeted || mine==null)return;
         if(now>=nextState){
             nextState=now+.55;
-            Send(Tag.State,w=>{w.Write(allowed && !mine.locked);w.Write(mine.time);});
+            Send(Tag.State,w=>{w.Write(allowed && !mine.locked);w.Write(mine.time);w.Write((byte)mine.plans);});
         }
         if(now<nextBurst)return;
         nextBurst=now+.05;
@@ -128,8 +128,9 @@ internal sealed class ParcelLink : IDisposable {
                     response=Packet(Tag.Result,w=>{w.Write(id);w.Write(error??"已在房主的世界完成");});
                     room.ParcelOut(response);
                 }
-            }else if(tag==Tag.State && data.Length==18){
-                allowed=r.ReadBoolean();int seconds=r.ReadInt32();
+            }else if(tag==Tag.State && data.Length==19){
+                allowed=r.ReadBoolean();int seconds=r.ReadInt32();plans=r.ReadByte();
+                if(guest!=null)guest.plans=plans;
                 if(guest!=null && seconds>=0)guest.time=Math.Max(guest.time,seconds);
             }else if(tag==Tag.Result && request!=null && r.ReadInt32()==asked){
                 var message=r.ReadString();
@@ -169,7 +170,7 @@ internal sealed class ParcelLink : IDisposable {
             if(n>ParcelLand.Limit || a>ParcelLand.MaxPets || g>ParcelLand.MaxLiving)return;
             site.time=Math.Max(site.time,current);
             foreach(var entry in incoming)site.Set(entry.Key,entry.Value);
-            site.food=stock;site.revision=version;
+            site.food=stock;site.revision=version;site.plans=plans;
             guest=site;received=seq;have=null;incoming.Clear();
         }
         Ack();

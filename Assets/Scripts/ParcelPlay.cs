@@ -43,7 +43,7 @@ public sealed partial class IslandGame {
         }
         if(privateLand==null && !room.Paired && parcelRoom==null)return;
         parcelRoom??=new ParcelLink(room,privateLand,GuestOrder,ParcelNotice);
-        if(privateLand!=null)privateLand.time=ParcelLand.Now;
+        if(privateLand!=null){privateLand.time=ParcelLand.Now;privateLand.plans=dew.drawings&255;}
         parcelRoom.Step(Time.realtimeSinceStartupAsDouble);
         var site=parcelRoom.Guest?parcelRoom.guest:privateLand;
         if(Site!=site){
@@ -109,6 +109,7 @@ public sealed partial class IslandGame {
         if((ParcelLand.Solid(tile) || tile.Tall) && (Touch(p) || room.Paired && Touch(GuestFeet)))return false;
         if(Touch(HiddenCove.Spawn) || Touch(CloudFlight.Arrival) || craft.terrace && Touch(craft.Home))return false;
         for(int i=0;i<6;i++)if(Touch(meadow.chart.Home(i)) || Touch(meadow.stories.spots[i]))return false;
+        if(hearths.InYard(b))return false;
         if(Site.Natural(q).Block)return true;
         return plots.Free(b);
     }

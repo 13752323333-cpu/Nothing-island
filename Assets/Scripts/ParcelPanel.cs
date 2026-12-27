@@ -134,7 +134,14 @@ public sealed partial class IslandGame {
         return null;
     }
     void DrawParcelBadge(float w){
-        if(!CanLandscape || journalAnim>.1f || menuAnim>.1f)return;
+        if(journalAnim>.1f || menuAnim>.1f)return;
+        if(current>=0 && current<7 && hearths!=null && (hearths.addresses[current].center-p).sqrMagnitude<10*10){
+            var yard=hearths.addresses[current];
+            var card=new Rect(w*.5f-147,87,294,34);
+            Pill(card,.9f,UiMistDeep,UiBorderGold);
+            DrawStyledText(card,yard.name,text,16,UiIvory,1);
+        }
+        if(!CanLandscape)return;
         if(ActionButton(new Rect(w-190,StudyNearby()<0?67:112,164,34),parcelRoom.Guest?"P    访友营造":"P    营造家园",false,false,.91f,15))
             OpenParcel();
     }
@@ -167,6 +174,10 @@ public sealed partial class IslandGame {
             if(Button("Z   撤销",90,Site.CanUndo))ParcelUndo(false);
         }
         string hint=Time.unscaledTime<tipEnd?parcelTip:aimText;
+        if(parcelTab==5 && !Site.HasPlan(slot) && !parcelGuide && tool==Make.Place && Time.unscaledTime>=tipEnd){
+            int seller=BuildingTrade.Seller[slot];
+            hint=NameOf(seller)+"    ·    "+BuildingTrade.Hint(slot);
+        }
         if(!string.IsNullOrEmpty(hint) && !parcelGuide){
             float width=Clamp(MeasureWidth(hint,text,16)+60,220,900);
             var toastRect=new Rect(cx-width/2,y-44,width,35);
@@ -186,14 +197,18 @@ public sealed partial class IslandGame {
             bool selected=slot==i && tool!=Make.Erase;
             bool hover=rect.Contains(Event.current.mousePosition);
             Card(rect,1,9,selected?UiGold:UiBorderSoft,selected?new Color(.214f,.375f,.314f):hover?UiMistCard:UiMistDeep);
-            var color=ParcelArt.Tint(item);
+            bool locked=parcelTab==5 && !Site.HasPlan(i);
+            var color=locked?new Color(.52f,.54f,.49f):ParcelArt.Tint(item);
             var chip=new Rect(rect.x+10,rect.y+15,27,27);
             void Swatch(Rect position,Color ink,float curve)=>GUI.DrawTexture(position,Texture2D.whiteTexture,
                 ScaleMode.StretchToFill,true,0,ink,0,curve);
             Swatch(chip,Color.Lerp(color,Color.black,.35f),6);
             chip.height-=5;Swatch(chip,color,6);
             Swatch(new Rect(chip.x+4,chip.y+3,chip.width-8,3),Color.Lerp(color,Color.white,.38f),2);
-            Center(new Rect(rect.x+39,rect.y,86,56),ParcelLand.Name(item),17,selected?UiGold:UiIvory);
+            if(locked){
+                Center(new Rect(rect.x+38,rect.y+5,86,25),ParcelLand.Name(item),16,selected?UiGold:UiIvory);
+                Center(new Rect(rect.x+38,rect.y+28,86,23),"未购入",12,UiMuted);
+            }else Center(new Rect(rect.x+39,rect.y,86,56),ParcelLand.Name(item),17,selected?UiGold:UiIvory);
             Center(new Rect(rect.x+112,rect.y+1,24,21),(i+1).ToString(),12,UiMuted);
             if(GUI.Button(rect,GUIContent.none,GUIStyle.none))PickSlot(parcelTab,i);
         }
@@ -207,14 +222,15 @@ public sealed partial class IslandGame {
         string[] notes={
             "动身    G 到家园岛，或在原有岛屿加建。家园岛可挖掘，落脚处会保留。",
             "移动    WASD 平移，方向键转向。按住 Alt 可以在空中起第一格。",
-            "建造    选图纸，R 转向，点一次落成。每件构件都可以单独收回。",
+            "图纸    U 查花草，Z 采集，带上雨露。与对应村民交谈时按 J 购买。",
+            "建造    已购图纸可反复使用，R 转向。与村民交谈时按 H 去做客。",
             "批量    F 选两角铺满长方体。搭配 C 换材质或 X 收回。Z 撤销，Y 重做。",
             "耕作    直接播种，E 浇水。水渠照料四向两格，果树会再次结果。",
             "饲养    E 喂食三次。两只同类成年后，相距六格内按 B 繁育。T 跟随。",
             "起居    对准门、灯按 E。退出营造后，走到长椅或书案前按 I。",
             "同行    退出营造，Esc 打开双人同行。岛主可在上方开启或收回共建。"
         };
-        for(int j=0;j<notes.Length;j++)DrawStyledText(new Rect(book.x+35,book.y+66+j*33,680,33),notes[j],textLeft,16,UiIvory,1);
+        for(int j=0;j<notes.Length;j++)DrawStyledText(new Rect(book.x+35,book.y+56+j*31,680,31),notes[j],textLeft,16,UiIvory,1);
         if(ActionButton(new Rect(cx-85,book.y+340,170,34),"继续营造",false,true))parcelGuide=false;
     }
 }

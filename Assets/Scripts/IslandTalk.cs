@@ -33,13 +33,20 @@ public sealed partial class IslandGame {
         int shore=current>=0 && current<7 && current==kin.Island && !deep.Active && !aloft?current:-1;
         if(villagers.Index!=shore){
             villageClick=Answer.None;
+            askForVisit=askForTrade=tradeOpen=false;
+            villagers.LeaveAddress();
             villagers.Bind(meadow,kin,shore);
         }
         bool before=TalkingToLocal;
+        if(!before){
+            tradeOpen=false;
+            if(shore>=0 && hearths!=null)villagers.NearResidence(hearths.addresses[shore],p);
+        }
         villagers.Tick(p,clock,dt,!indoors && TownSquare,room.Paired?(Vector3?)other:null);
         if(residentTrip>=0 && (!FindingResident || LocalPrompt))residentTrip=-1;
         if(!before && !LocalPrompt){villageClick=Answer.None;return false;}
-        if(before && !TalkingToLocal){villageClick=Answer.None;return true;}
+        if(before && !TalkingToLocal){tradeOpen=false;villageClick=Answer.None;return true;}
+        if(FolkTradeKeys(shore))return true;
         Answer choice=villageClick;villageClick=Answer.None;
         if(TalkingToLocal && (Input.GetKeyDown(KeyCode.B) || Input.GetKeyDown(KeyCode.Escape)))choice=Answer.Leave;
         else if(TalkingToLocal && Input.GetKeyDown(KeyCode.F))choice=Answer.Guide;
@@ -69,6 +76,7 @@ public sealed partial class IslandGame {
         return true;
     }
     void DrawLocal(float w,float h){
+        if(tradeOpen){DrawTrade(w,h);return;}
         var i=villagers.Index;
         float width=Mathf.Min(887,w-110);
         var rect=new Rect((w-width)*.5f,h-191,width,166);
@@ -78,6 +86,7 @@ public sealed partial class IslandGame {
         var place=NameOf(i)+"   ·   "+IslandFolk.Roles[i];
         DrawStyledText(new Rect(left,rect.y+10,104,34),name,textLeft,24,UiGold,1);
         DrawStyledText(new Rect(left+94,rect.y+13,287,30),place,textLeft,15,UiMuted,1);
+        FolkShopButtons(rect);
         Hairline(left,rect.y+49,width-72);
         DrawStyledText(new Rect(left,rect.y+56,width-72,43),villagers.Line,textLeft,MeasureWidth(villagers.Line,textLeft,20)>width-72?18:20,UiIvory,1);
         var row=rect.yMax-56;

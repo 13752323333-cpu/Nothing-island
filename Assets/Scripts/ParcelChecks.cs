@@ -19,6 +19,23 @@ public sealed partial class IslandGame {
         Require(!FlightRules.Free(new RainStory(false,255)),"answer still pending");
         foreach(int snapshot in new[]{255,383})Require(FlightRules.Free(new RainStory(false,snapshot,0,4)),"old epilogue");
         var world=new ParcelLand{time=111};
+        var ledger=new DewLedger();
+        var denied=world.Plan(new Order(ParcelLand.Centre,K.Cottage),out _);
+        Require(denied!=null,"free blueprint");
+        Require(ledger.BuyDrawing(6,0)!=null && ledger.drawings==0,"no free purchase");
+        ledger.dew=120;
+        Require(ledger.BuyDrawing(6,0)!=null && ledger.dew==120,"missing plants");
+        for(int i=0;i<4;i++)ledger.herbs[i]=30;
+        for(int i=0;i<8;i++){
+            int seller=BuildingTrade.Seller[i],cost=BuildingTrade.Price[i],before=ledger.dew;
+            int a=BuildingTrade.First[i],b=BuildingTrade.Second[i],first=ledger.herbs[a],second=ledger.herbs[b];
+            Require(ledger.BuyDrawing((seller+1)%7,i)!=null && ledger.dew==before,"seller");
+            Require(ledger.BuyDrawing(seller,i)==null && ledger.dew==before-cost &&
+                ledger.herbs[a]==first-2 && ledger.herbs[b]==second-1,"recipe "+i);
+            Require(ledger.BuyDrawing(seller,i)!=null && ledger.dew==before-cost,"duplicate");
+        }
+        world.plans=DewLedger.Decode(JsonUtility.ToJson(ledger)).drawings;
+        Require(world.plans==255 && DewLedger.Decode("{}").drawings==0,"plan saves");
         var c=ParcelLand.Centre;
         string TryPlace(Order cmd){
             var error=world.Plan(cmd,out var change)??world.Check(change,cmd.verb,null);
@@ -88,7 +105,7 @@ public sealed partial class IslandGame {
         game.motor=new SpiritMotor(new GameObject("营造测试 · 行走").transform,game.meadow.pools);
         game.hearths=new HearthMap(game.meadow);game.craft=new DewCraft();game.dew=new DewLedger();
         game.rain=new RainStory(false,255,0,4);
-        world=game.privateLand=new ParcelLand{time=ParcelLand.Now};
+        world=game.privateLand=new ParcelLand{time=ParcelLand.Now,plans=ledger.drawings};
         game.plots=new ParcelView(world,game.meadow.trees.wood,game.craft,game.hearths,game.LeaveFurniture);
         var plot=game.plots;
         int start=game.hearths.houses.Count;

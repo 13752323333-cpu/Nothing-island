@@ -62,6 +62,8 @@ internal sealed partial class ParcelLand {
         if(cmd.verb==Make.Tend || cmd.verb==Make.Follow || cmd.verb==Make.Breed)return Care(cmd,e);
         if(cmd.verb!=Make.Erase && cmd.kind==0)return "先选一件材料";
         if(cmd.kind>=Piece.Cottage && cmd.verb==Make.Place){
+            int plan=(int)cmd.kind-(int)Piece.Cottage;
+            if(!HasPlan(plan))return BuildingTrade.Hint(plan);
             if(a!=b)return "图纸一次搭一座";
             Pattern(cmd,e);
         }else{
