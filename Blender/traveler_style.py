@@ -648,14 +648,15 @@ def occiput(male):
 
 def nape(male):
     """Short, tapered silver underlayers clear of the roots of the wings."""
-    for layer in range(2):
+    # Muguet uses the second layer's face budget for her long mantle.
+    for layer in range(2 if male else 1):
         count = 13 if not layer else 12
         for k in range(count):
             a = (.207+.048*layer)+(pi-.414-.096*layer)*k/(count-1)
             phase = 2.64*k+1.78*layer
             end = 324+11*sin(a)+8.2*sin(phase)-15*layer
             if not male:
-                end -= 7
+                end -= 27
             lock = Part(2,'Nape curl')
             lock.steps = 12
             controls,grid = [],[]

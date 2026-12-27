@@ -220,8 +220,10 @@ def lips(male):
             if posed:
                 # The smile lifts the upper lip slightly. Keep the relaxed
                 # landmarks independent of this second shape.
-                z=315.18-.78*u*u+(2.53*v+.36*mid if top else (9.47 if male else 11.82)*v**1.52)
-                z+=(1.39 if male else 2.34)*smooth((abs(u)-.61)/.39)
+                # A shallow upper arch meets a single rounded lower arc.
+                # Ease into the corner on both sides of the contact row.
+                z=314.92+(.23 if male else .86)*u**4
+                z+=2.52*v+.19*mid if top else (9.59 if male else 12.07)*v**1.38
             else:
                 z=317.02-arch+.154*v
             # Keep the upper and lower edges together in depth when
@@ -250,8 +252,8 @@ def lips(male):
                 # profile, leaving a short, soft crease as the lips meet.
                 if h<5:
                     wrap=G(v,.348)
-                    p.x=mix(p.x,x,.61*wrap)
-                    p.z=mix(p.z,z-.63*(1-t),(.84 if posed else .72)*wrap)
+                    p.x=mix(p.x,x,.46*wrap)
+                    p.z=mix(p.z,z-.25*(1-t),(.54 if posed else .72)*wrap)
                     # Ease the corner around the face in depth. It reads
                     # as a short lip line from the side even when smiling.
                     p.y+=.78*G(v,.67)*(1.-smooth((t-.18)/.82))
@@ -269,10 +271,10 @@ def lips(male):
                 data[i]=vec(p)
         for h,i in enumerate(oral[j::32][6:]):
             # Grade the cavity from the contact line into the unlit wall.
-            head.col[i]=mix(lin('501f26'),lin('de756d'),(.189 if top else .87)-.085*h)
+            head.col[i]=mix(lin('622329'),lin('df766e'),(.15 if top else .966*max(v,0.)**.81)-.085*h)
             head.prop[i]=(.56,0,.27+.175*max(0.,v))
         for h,i in enumerate(oral[j::32][:6]):
-            amount=(.012,.056,.237,.53,.68,.864)[h]
+            amount=(.012,.049,.133,.34,.53,.81)[h]
             colour=lin(('de806e' if male else 'd66563') if top else ('f79581' if male else 'fe7872'))
             if h==4:
                 colour=lin('c97c6e' if top else 'ed9183')
@@ -282,10 +284,10 @@ def lips(male):
             if h<5:
                 blend*=.53 if male else .59
             head.col[i]=mix(mix(head.col[i],lin('ffc4a1'),.39),colour,blend)
-            shade=(.21,.57,.85,.949,.93,.92)[h]*G(v,.194)
+            shade=(.0,.027,.107,.276,.74,.92)[h]*G(v,.29)
             head.col[i]=mix(head.col[i],lin('6d342f'),shade)
             if not top and h==3:
-                head.col[i]+=lin('ffe6bb')*(.21 if male else .58)*G(u+.165,.146)
+                head.col[i]+=lin('ffe6bb')*(.09 if male else .16)*G(u+.165,.22)
     # Keep the front of the tongue low and broad. The moving upper teeth
     # remain just inside the roof of the oral loop during a full smile.
     for part in B[0]:
@@ -297,12 +299,12 @@ def lips(male):
             if lower:
                 # Round the front of the tongue into the bottom of the
                 # aperture. Do not let a bright rim float above the lip.
-                p[:]=vec((x*1.19,y-1.97,z+(3.39 if male else 2.36)))
-                part.col[i]=mix(lin('712f38'),lin('ed8885'),smooth((z-312.4)/7.46)*(.589+.411*G(x,10.42)))
+                p[:]=vec((x*1.195,y-1.48,z+(3.09 if male else 1.64)+.018*x*x))
+                part.col[i]=mix(lin('863c39'),lin('e5827d'),smooth((z-314.94)/5.41)*(.42+.58*G(x,10.42)))
                 part.prop[i]=(.56,0,.15)
             else:
-                p[:]=vec((x*1.23,y-.38,z+(3.76 if male else 3.04)))
-                part.col[i]=mix(lin('864337'),lin('f5c7b6'),.76*G(x,10.7))
+                p[:]=vec((x*1.22,y-.18,z+(3.58 if male else 2.79)))
+                part.col[i]=mix(lin('6d2d2b'),lin('f1c0b1'),.57*G(x,7.1))
         for p in part.keys['Lip contact'].values():
             p.z-=m.unit*1.8
             p.y+=m.unit*.5
@@ -453,9 +455,9 @@ def silhouette(male):
         turn=smooth((y-547.4)/3.12)*smooth((565.45-y)/4.8)
         line=(315.91 if male else 319.12)-(1.59 if male else .95)*smooth((y-551.)/10.)
         corner=G(abs(x)-(16.43 if male else 15.92),2.66)*turn
-        head.col[i]=mix(head.col[i],lin('5f2622'),.975*corner*G(z-line,1.09))
+        head.col[i]=mix(head.col[i],lin('5f2622'),.57*corner*G(z-line,1.24)*smooth((17.51-abs(x))/2.5))
         # Pick up reflected light on the roll just under the contact.
-        head.col[i]+=lin('ffd9b7')*.283*corner*G(z-line-2.45,1.66)
+        head.col[i]+=lin('ffd9b7')*.085*corner*G(z-line-2.45,1.66)
     for label,points in head.keys.items():
         head.keys[label]={i:cheekbone(p) for i,p in points.items()}
 

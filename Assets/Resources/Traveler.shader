@@ -33,11 +33,13 @@ Shader "Kongling/Traveler" {
             float3 normal:TEXCOORD1;
             float3 world:TEXCOORD2;
             half4 throat:TEXCOORD3;
+            half2 smile:TEXCOORD4;
         };
         io vert(appdata_full v){
             io o;
             o.pos=UnityObjectToClipPos(v.vertex);
             o.uv=v.texcoord.xy;
+            o.smile=v.texcoord1.xy;
             // Only the jaw and neck carry this colour set. An absent
             // attribute reads back as white on some platforms.
             o.throat=v.color*step(v.color.g,.96);
@@ -176,6 +178,18 @@ Shader "Kongling/Traveler" {
                 shadeNeck*=.991+.021*key+.013*bounce;
                 paint=lerp(paint,shadeNeck,i.throat.a);
                 paint*=1.-float3(.312,.293,.306)*i.throat.g;
+                // Continuous bounce light across the lip seam, tongue and
+                // inner cheek. UV2 follows the moving surfaces through a smile.
+                if(_Surface==0. && i.smile.x>0.){
+                    float t=i.smile.y;
+                    float3 inside=lerp(float3(.399,.138,.135),float3(.875,.51,.49),
+                                       smoothstep(.035,.98,t));
+                    float3 enamel=lerp(float3(.416,.155,.137),float3(.838,.612,.562),saturate(t-1.));
+                    // Leave room for half-precision interpolation near the
+                    // lightest part of the tongue. Enamel starts above 1.05.
+                    float3 oral=lerp(inside,enamel,smoothstep(1.012,1.05,t));
+                    paint=lerp(paint,oral,i.smile.x);
+                }
             }
             if(_Surface==1.){
                 // Preserve the pupil and both glints while bringing the

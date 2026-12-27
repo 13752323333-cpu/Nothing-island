@@ -245,6 +245,75 @@ def studio_throat(face,body,ground):
         tree.nodes.active=next(n for n in tree.nodes if n.label=='Albedo')
 
 
+def shade_smile(face,ground,male):
+    """Bake a soft value ramp across the three moving oral surfaces.
+    Use the open shape to measure depth. The second UV set follows the
+    same vertices at contact, during a smile and in a turned pose.
+    """
+    from math import exp
+    mesh=face.data
+    opened=mesh.shape_keys.key_blocks['Open smile'].data
+    def local(i):
+        p=opened[i].co/.0015
+        return abs(p.x),632.+p.y,ground-p.z
+
+    # The closed seam on the vermilion bounds the interior. Flood from
+    # the back wall, stopping before the first exterior skin ring.
+    pieces=list(components(face))
+    skin=max(pieces,key=len)
+    neighbors=[[] for _ in mesh.vertices]
+    rim=set()
+    for edge in mesh.edges:
+        a,b=edge.vertices
+        neighbors[a].append(b)
+        neighbors[b].append(a)
+        if edge.use_seam:
+            rim.update((a,b))
+    center=Vector((0,-66,ground-319))
+    back=min(skin,key=lambda i:(opened[i].co/.0015-center).length_squared)
+    inner=set()
+    pending=[back]
+    while pending:
+        i=pending.pop()
+        if i not in inner:
+            inner.add(i)
+            if i not in rim:
+                pending.extend(neighbors[i])
+    assert 64<=len(inner & rim)<90 and 500<len(inner)<700, (len(inner),len(inner & rim))
+    levels={}
+    def warmth(x,z):
+        height=(z-(315.6 if male else 317.1))/(6.95 if male else 7.35)
+        return max(0.,min(1.,height))*(.32+.68*exp(-(x/11.4)**2))
+    for i in inner:
+        x,y,z=local(i)
+        levels[i]=(.66 if i in rim else .97,warmth(x,z))
+    # Feather the short crease where the upper lip turns away in profile.
+    for i in skin:
+        x,y,z=local(i)
+        if i not in inner and 12.<x<21. and 546.<y<562. and 310.<z<324.:
+            line=315.6 if male else 318.3
+            falloff=((x-16.1)/1.55)**2+((y-551.9)/5.1)**2+((z-line)/1.24)**2
+            levels[i]=(.68*exp(-falloff),.09)
+    surfaces=0
+    for piece in pieces:
+        x,y,z=local(piece[0])
+        if piece is skin or x>=14. or not (549.<y<569. and 310.<z<329.):
+            continue
+        surfaces+=1
+        tooth=max(local(i)[2] for i in piece)<318.
+        for i in piece:
+            x,y,z=local(i)
+            # Reserve [1,2] for the small pool of light on the enamel.
+            value=1.+exp(-(x/7.12)**2) if tooth else warmth(x,z)
+            levels[i]=(.965,value)
+    assert surfaces==2,surfaces
+    layer=mesh.uv_layers.new(name='Smile',do_init=False)
+    for loop in mesh.loops:
+        layer.data[loop.index].uv=levels.get(loop.vertex_index,(0.,0.))
+    mesh.uv_layers.active_index=0
+    print('Oral lighting',len(inner),len(levels),flush=True)
+
+
 def export(name,root,dest):
     source = root/name/(name+'-Full.blend')
     target = dest/name
@@ -281,6 +350,7 @@ def export(name,root,dest):
         if fill is not None:
             obj.data.attributes.remove(fill)
     shade_throat(meshes[0],meshes[3],ground)
+    shade_smile(meshes[0],ground,name=='Rowan')
     expressions(meshes[0],meshes[1],ground)
     meshes[0].data.shape_keys.key_blocks['Open smile'].value = default_smile
     if name=='Muguet':

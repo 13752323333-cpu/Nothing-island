@@ -63,7 +63,7 @@ footer{display:flex;gap:20px;align-items:center;justify-content:space-between;pa
 <input type="range" min="0" max="100" step="1" value="50" id="fade" aria-label="比对比例">
 <div class="row"><button class="hold" id="orig">原图</button><button class="hold" id="half">各半</button><button class="hold" id="mesh">模型</button></div>
 </div>
-<div class="control"><div class="row">查看范围</div><div class="group" id="crop" aria-label="查看范围"><button>全头</button><button>脸型</button><button>双眼</button><button>下颚</button><button>唇形</button></div>
+<div class="control"><div class="row">查看范围</div><div class="group" id="crop" aria-label="查看范围"><button>全头</button><button>脸型</button><button>双眼</button><button>下颚</button><button>唇形</button><button>发型</button></div>
 <div class="group" id="expression" aria-label="侧面表情" hidden><button>默认微笑</button><button>闭唇对照</button></div>
 <div class="group" id="density" aria-label="细节分辨率"><button>高清细节</button><button>原图分辨率</button></div></div>
 <div class="control"><b id="info"></b><p id="hint"></p><p>以正面两侧耳尖间距定标，各角度共用一个比例。只平移和等比缩放，保留模型的真实轮廓。</p>
@@ -81,12 +81,13 @@ const guides=[
 ];
 const game=data?.length===13||data?.length===17,rest=data?.length===9||data?.length===17;
 function initialView(){
+ const hair=location.hash==='#hair',smile=location.hash==='#smile';
  const jaw=location.hash==='#jaw',mouth=location.hash==='#mouth',eyes=location.hash==='#eyes';
- return {who:jaw?1:0,angle:mouth||jaw?2:0,mode:mouth||jaw?0:1,
-         crop:jaw?3:mouth?4:eyes?2:1,density:0,expression:0,pair:game?0:1};
+ return {who:jaw?1:0,angle:mouth||jaw||hair?2:0,mode:mouth||jaw||hair||smile?0:1,
+         crop:hair?5:jaw?3:mouth||smile?4:eyes?2:1,density:0,expression:0,pair:game?0:1};
 }
 let state=initialView(),held=false,ready=false;
-const span=()=>[231,145,112,state.angle===2?112:99,54][state.crop];
+const span=()=>[231,145,112,state.angle===2?112:99,54,252][state.crop];
 const mk=()=>{let a=document.createElement('canvas');a.width=c.width;a.height=c.height;return a.getContext('2d',{willReadFrequently:true})};
 const ref=mk(), model=mk(), edge=mk();
 const native=document.createElement('canvas');
@@ -106,8 +107,8 @@ function frame(){
  const a=[0,17,90][angle]*Math.PI/180;
  const dx=angle===2?g.nose:Math.sin(a)*g.depth-(angle===1?16*Math.cos(a):0);
  const w=span(),h=w*c.height/c.width;
- const x=g.x[angle]+[[0,27.5,70],[0,6.5,45],[0,0,34],[0,2,42],[0,0,13.5]][crop][angle];
- const y=g.y+[-25,10,-5,35,34][crop];
+ const x=g.x[angle]+[[0,27.5,70],[0,6.5,45],[0,0,34],[0,2,42],[0,0,13.5],[0,26,65]][crop][angle];
+ const y=g.y+[-25,10,-5,35,34,2][crop];
  const left=x-w*.5,top=y-h*.5;
  const q=k/g.scale;
  const xx=im.width/2+dx*k+(left-g.x[angle])*q,yy=im.height/2+(g.eye-z)*k+(top-g.y)*q;
@@ -192,8 +193,8 @@ function refresh(){
  $('modelName').textContent=$('mesh').textContent=b;
  $('info').textContent=['半透明叠合','左右分界','双色轮廓'][m];
  $('hint').textContent=[
-  '来回拖动，观察眼角、鼻尖、嘴角与下巴的位置变化。',
-  '左边是原图，右边是模型。拖动画面，逐段核对脸部弧度。上下金色标记指示分界位置。',
+  state.crop===5?'拖动查看发顶、耳后和肩背处的发束轮廓。':'来回拖动，观察眼角、鼻尖、嘴角与下巴的位置变化。',
+  '左边是原图，右边是模型。拖动画面，逐段核对轮廓。上下金色标记指示分界位置。',
   '调到各半，原图边缘呈金色，模型边缘呈薄荷绿，重合处接近白色。光照和发丝也会产生边缘。'
  ][m].replaceAll('原图',a).replaceAll('模型',b);
  if(pair===2)$('hint').textContent+='两张渲染共用正交相机，按像素直接叠合。';

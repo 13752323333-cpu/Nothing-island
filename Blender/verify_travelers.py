@@ -707,6 +707,15 @@ def verify_game(asset,folder):
                 assert np.all((mask>.7).sum(axis=0)>8), (name,o.name,'weak jaw shading')
                 assert (mask[:,3]==0).mean()>.82, (name,o.name,'neck mask spread')
             if o.name=='Face':
+                # Only the face uses a second channel for oral bounce.
+                # The original UV map must remain the first layer.
+                assert len(o.data.uv_layers)==2, (name,'missing smile UVs')
+                uv=coordinates(o.data.uv_layers[1].data,'uv',2)
+                mask,tone=uv.T
+                assert 0<=mask.min() and mask.max()<=1 and 0<=tone.min() and tone.max()<=2
+                assert (mask==0).mean()>.85 and (mask>.9).sum()>2000
+                assert ((mask>.9)&(tone>1.)).sum()>300, 'Missing enamel gradient'
+                assert ((mask>.9)&(tone<.2)).sum()>300, 'Missing mouth shadow'
                 smile = o.data.shape_keys.key_blocks['Open smile']
                 assert abs(smile.value-.94)<1.e-5, smile.value
                 check_jaw(o.data)

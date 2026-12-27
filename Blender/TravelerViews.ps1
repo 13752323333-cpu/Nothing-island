@@ -1,7 +1,7 @@
 # Join four independent renders at native pixel size. No rescaling of the model.
 [CmdletBinding()]
 param(
-    [Parameter(Position=0)][string]$Directory = 'Build/Travelers20',
+    [Parameter(Position=0)][string]$Directory = 'Build/Travelers21',
     [ValidateSet('Head','Hand','Foot','Jaw')][string[]]$Part = @('Head','Hand','Foot'),
     [ValidateSet('Muguet','Rowan')][string[]]$Character = @('Muguet','Rowan'),
     [switch]$Draft
@@ -12,6 +12,8 @@ Add-Type -AssemblyName System.Drawing
 $subfolder = if($Draft){'TrialViews'}else{'Views'}
 $base = (Resolve-Path -LiteralPath $Directory).ProviderPath
 $root = Join-Path $base $subfolder
+$stamp = '空灵岛'
+if((Split-Path -Leaf $base) -match '^Travelers(\d+)$'){ $stamp += '    /    '+$Matches[1] }
 if($Draft -and $Part -contains 'Jaw'){throw 'Jaw needs the actual game captures'}
 $names = @{Muguet='铃兰'; Rowan='花楸'}
 $labels = @{
@@ -84,7 +86,7 @@ try {
                     Write-PageText ('0'+($i+1)) $fonts[3] $metal $x ($y+(Measure-PageUnit 6))
                     Write-PageText $caption[$i+1] $fonts[1] $ink ($x+(Measure-PageUnit 102)) $y
                 }
-                Write-PageText '空灵岛    /    20' $fonts[1] $dim ($w-$margin) $y $true
+                Write-PageText $stamp $fonts[1] $dim ($w-$margin) $y $true
                 $canvas.Dispose()
                 $canvas=$null
                 $target=Join-Path $folder ($region+'.png')

@@ -1,4 +1,6 @@
-# 铃兰与花楸 · 第二十版
+# 铃兰与花楸 · 第二十一版
+
+铃兰的外层长发从耳后垂到肩背，侧辫绕过肩头。收翼时，内层发束从两侧翼根之间穿过。花楸沿用原来的短发。两人的上唇和下唇在嘴角平滑衔接，门牙两侧和舌面边缘向口腔内逐渐变暗。导出到 Unity 时，面部的第二组 UV 记录口腔各处的明暗和覆盖范围，第一组 UV 继续用于原有贴图。
 
 第二十版以岛上的角色为基础，放大了眼睑开口与虹膜，重新调整了内外眼角和上眼睑的弧线。脸颊向下颌逐渐收窄。下巴底缘向后微抬，再转入颈部。颈部的上缘沿着角色实际的下颌曲面取样。游戏导出时，脸和颈部沿同一条交界线生成顶点颜色，控制下颌反光和耳根下方的阴影。转头、点头时，明暗过渡随蒙皮一起移动。嘴角的弧线沿着面颊向后收，侧面可见短唇线。两个角色默认张嘴微笑，待机时笑容随呼吸轻微变化，招手、加速和收腿休息各有不同的幅度。
 
@@ -7,6 +9,8 @@
 选角、入岛和换装共用同一套角色资源。肩背、腰身和腿部沿用第十九版的比例。铃兰的虹膜偏橄榄绿，花楸的偏嫩叶绿。两人的上下眼睑在外眼角共用一圈顶点，睫毛根部略深，末端过渡到栗棕色。
 
 ## 查看模型
+
+在本地生成的 `Overlay.html` 地址末尾加 `#hair` 可直接查看铃兰侧面的发量。`#smile` 打开正面唇形，`#mouth` 打开侧面唇形。比较嘴角和下唇时可切换「原图分辨率」，或用「高清细节」检查模型表面。
 
 解压 `FourViews.zip` 后打开 `Views/index.html`。头部、手部和足部各有独立的横向四视图。点击任一格查看原图，滚轮放大，拖动平移，按 Esc 回到整张。点「全身正视」可在同一地面基准上比较两人的站姿。需要连续转动时打开 `Orbit.html`，可以拖动、逐步转动、切换角色和表情。浏览器需要支持 WebGL 2。
 
@@ -63,7 +67,7 @@ wardrobe.Restore(TravelerSlot.Top);
 在 `Kongling` 根目录运行以下 PowerShell 命令。需要 Blender 5.3、Python 和 Windows PowerShell。没有兼容显卡时可去掉 `--optix`。快速试形时用 `--draft --save --skip-render` 代替 `--final --glb`。重新生成会更新指定目录内同名文件。
 
 ```powershell
-$out='Build/Travelers20'
+$out='Build/Travelers21'
 $views='StudyFront,StudyTurn,StudySide,FullTurn,FullFront,FullProfile,FullBack,FullRear,BaseFront,BaseTurn,BaseProfile,BaseBack,Feet,Hand,Costume,FootSide,StudyBack'
 blender -b --factory-startup --python-exit-code 1 -P Blender/travelers.py -- "$out/Muguet" --optix --final --glb --views $views
 blender -b --factory-startup --python-exit-code 1 -P Blender/travelers.py -- "$out/Rowan" --male --optix --final --glb --views $views
@@ -108,7 +112,7 @@ Unity 以同样的正交相机直接渲染初始状态的游戏角色，保留�
 4. 在完成上述步骤后执行下列命令。打包脚本只读取指定文件，排除缓存、存档和原始参考图。
 
 ```powershell
-$out='Build/Travelers20'
+$out='Build/Travelers21'
 $check=(Get-ChildItem Build/Checks/Limbs-* -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 blender -b --factory-startup --python-exit-code 1 -P Blender/verify_travelers.py -- "$check/Muguet.limbs" "$check/Rowan.limbs"
 $orbit=Get-ChildItem Build/Photos/Orbit-* -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'Foot/Orbit0288.png') } | Sort-Object LastWriteTime -Descending | Select-Object -First 1

@@ -3,7 +3,7 @@
 Transform all samples of a feature together, including the closed lid, oral
 contact and moving eyes. The standalone Muguet 14 portrait stays independent.
 """
-from math import cos, sin, tau, pi
+from math import cos, sin, tau, pi, tanh
 from mathutils import Vector as V
 import muguet as m
 from muguet import B, G, ease_span as smooth, lin, mix, vec
@@ -354,6 +354,7 @@ def refine(male):
     hairline(male)
     frame_face(male)
     if not male:
+        falling_silver()
         waves()
 
 
@@ -364,9 +365,13 @@ def frame_face(male):
         if not male and part.name=='Three strand plait':
             for p in part.v:
                 x,y,z = design(p)
-                fold = G(z-326.,29.)
-                p.y -= m.unit*fold*18.7
-                p.z += m.unit*fold*3.22
+                # Thicken the braid around its sloping centre line. It
+                # hangs below the ear before rolling over the shoulder.
+                fold = G(z-333.,42.)
+                axis = 649.-.94*(z-322.)
+                p.y += m.unit*fold*(.42*(y-axis)-8.8+17.8*smooth((z-328)/27))
+                p.z -= m.unit*fold*10.4
+                p.x += m.unit*fold*(x-61.)*.195
         if male and part.name=='Nape curl':
             for p in part.v:
                 x,y,z = design(p)
@@ -434,6 +439,14 @@ def hairline(male):
             low = smooth((z-238)/82)*smooth((y-596)/67)
             col = mix(col,lin('837e87'),.24*low)
             part.col[i] = col*(1.036-.094*G(z-151,19)-(.082 if male else .024)*G(z-213,63))
+    if not male:
+        for part in B[2]:
+            if part.name not in ('Crown • lining','Nape curl','Combed mantle','Crown sweep','Crown accent'):
+                continue
+            for p in part.v:
+                x,y,z=design(p)
+                p.z-=m.unit*(3.1 if part.name=='Crown • lining' else 4.7)*G(z-151,29)*G(y-633,69)
+                p.y-=m.unit*6.3*G(z-227,36)*smooth((y-680)/50)
     # Tapered surface strands break up the broad fringe in the game mesh.
     for s in (-1,1):
         m.ribbon('Crown accent',[(5,591,151,.05,.08),(23,555,168,1.61,.65),
@@ -447,6 +460,81 @@ def hairline(male):
              (8,552,258,.05,.03)],1,1.21,24)
 
 
+def falling_silver():
+    """The outer twelve nape locks run down the back of the head.
+    The inner locks narrow between the wing roots. The temple pair
+    passes in front of the hinges and joins the shoulder waves.
+    """
+    for s in (-1,1):
+        # x, depth, row, half width across the back, half depth.
+        # Stagger the bends so the edge separates into distinct curls.
+        lanes = [
+            [(6,706,191,.3,.3),(9,726,218,16,7),(9,727,253,17,8),
+             (8,726,283,16,9),(6,727,311,12,10),(6,735,336,10,9),
+             (5,755,360,9,10),(5,760,382,8,9),(6,751,403,7,8),
+             (6,737,429,6,6),(7,743,450,4,3),(8,752,457,.1,.1)],
+            [(30,693,196,.3,.3),(36,714,226,18,9),(33,718,251,17,9),
+             (32,719,280,18,9),(23,713,309,16,12),(14,716,333,10,13),
+             (10,734,358,8,12),(9,743,380,7,10),(9,732,408,6,9),
+             (8,718,426,5,7),(10,715,446,3,5),(9,724,465,.1,.1)],
+            [(51,678,206,.2,.2),(57,697,232,17,10),(56,707,260,17,11),
+             (48,703,285,19,12),(38,700,309,15,11),(29,695,333,16,10),
+             (13,702,354,9,11),(9,715,381,7,12),(9,711,401,6,10),
+             (10,696,423,4,7),(9,699,437,.1,.1)],
+            [(47,649,211,.2,.2),(54,668,241,9,12),(60,679,268,13,13),
+             (64,681,296,14,12),(66,676,323,15,12),(72,675,345,13,11),
+             (89,686,370,14,14),(97,689,392,12,13),(93,689,413,9,8),
+             (83,677,434,5,6),(85,675,452,.1,.1)],
+            [(26,705,217,.1,.1),(28,723,245,6,4),(25,730,276,5,3),
+             (22,742,300,3,2.6),(11,757,315,2.6,2.7),(6,753,338,2,2.3),
+             (6,742,353,1.6,1.7),(8,738,361,.12,.1)],
+            [(11,714,209,.1,.1),(15,729,238,5,4),(21,728,274,4,3),
+             (19,726,296,4,3),(13,738,321,3,3),(8,757,342,3,3.2),
+             (6,768,362,2.5,2.8),(5,769,385,2,2.5),(4,760,402,1.5,1.8),
+             (6,750,414,.08,.1)]]
+        for j,points in enumerate(lanes):
+            path=[]
+            for x,y,z,w,d in points:
+                bend=smooth((z-235)/98)
+                y+=s*bend*(3.4*sin(z*.046+j*2.13)+(4 if j==4 else 0))
+                z+=s*bend*(6.2*cos(j*2.31)+3.2*sin(z*.039))
+                path.append((s*x,y,z,w,d))
+            part=m.Part(2,'Long wave')
+            part.steps=12
+            part.influences=[]
+            m.guide(path,part.name)
+            rows=[]
+            for i in range(25):
+                t=i/24
+                x,y,z,w,d=m.flowing(path,t)
+                anchor=V((x,y,z))
+                axis=V((m.flowing(path,t+.001)-m.flowing(path,t-.001))[:3]).normalized()
+                twist=s*(.27*sin(7*t+1.38*j)+.18)*smooth((346-z)/37)
+                across=V((cos(twist),-sin(twist),0))
+                back=axis.cross(across).normalized()
+                across=back.cross(axis)
+                ring=[]
+                carry=smooth((z-266)/(98 if j==3 else 67))
+                for k in range(part.steps):
+                    a=tau*k/part.steps
+                    u=cos(a)
+                    p=anchor+across*(w*u)+back*(d*(sin(a)-.27*u*u))
+                    if j!=3:
+                        # Roll the back locks into the channel between
+                        # the leading edges of the folded wings.
+                        tuck=smooth((p.y+p.z-1016)/36)
+                        limit=3.1+8.6*smooth((p.z-305)/66)
+                        limit-=3.1*G(p.z-407,18)*smooth((p.y-734)/40)
+                        p.x=mix(p.x,limit*tanh(p.x/(1.2*limit)),tuck)
+                    bright=(.945,.81,.81,.953,1.13,1.06)[j]
+                    col=mix(m.satin(t,a,p)*bright,lin('c9c8c4'),.12)
+                    col*=1.-.18*u*u-.09*G(z-312,29)
+                    ring.append(part.pt(p,col,(.345,0,.052)))
+                    part.influences.append({'Head':1-carry,'Chest':carry})
+                rows.append(ring)
+            part.strip(rows)
+
+
 def waves():
     # The long strands split at the nape and end just behind the arms.
     # Leave an open channel down the spine between the two wing sockets.
@@ -457,7 +545,7 @@ def waves():
             ztip = 426+29*sin(phi)+32*u
             width = 10.5+3.7*cos(phi)
             a = 17+48*u
-            b = 50+41*u
+            b = 36+55*u
             path = [
                 (a,681-17*u,244+5*sin(phi),.7,.23),
                 (a+1,705-38*u,266,width*.82,5.4),
@@ -469,6 +557,7 @@ def waves():
                 (b+3+11*cos(phi),666+17*u+5*cos(phi),ztip-27,width*.66,3.85),
                 (b+11+16*cos(phi),670+14*u+8*sin(phi),ztip-10,width*.31,1.8),
                 (b+13+21*cos(phi),671+12*u+11*sin(phi),ztip,.07,.06)]
+            path=[(x,y-7*smooth((z-324)/35)*(1-u)**3,z,w,d) for x,y,z,w,d in path]
             wave(s,path,phi,.95+.087*sin(phi))
         for j in range(3):
             k = j+(.4 if s<0 else -.1)
