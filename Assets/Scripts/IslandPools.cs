@@ -128,6 +128,20 @@ public sealed class IslandPools {
         int i=RimSurface.Near(chart,point,0);
         return i>=0?chart.rim[i].Surface(point):y;
     }
+    // High gardens and harbour decks can be stacked over a lower island.
+    // Sample from the feet down, never from above a roof or a higher ledge.
+    internal float AirFloor(Vector3 feet){
+        if(feet.y>45 && Physics.Raycast(feet+Vector3.up*.08f,Vector3.down,out var hit,
+            feet.y-45+.08f,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore) && hit.normal.y>.45f)
+            return hit.point.y;
+        // RimSurface.Near has a vertical cull for interaction, not for flight.
+        feet.y=Mathf.Min(feet.y,130);
+        return FlightFloor(feet);
+    }
+    internal static float AirHeight(float feet,float ground)=>
+        Mathf.Max(0,feet-(ground>-90?ground:0));
+    internal float AirHeight(Vector3 feet)=>AirHeight(feet.y,AirFloor(feet));
+
     public Pool At(Vector3 p){
         if(p.y< -135){
             int i=DeepSea.Region(p);

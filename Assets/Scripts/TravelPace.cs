@@ -13,10 +13,10 @@ internal static class TravelPace {
     internal static float Ground(bool inWater,bool glide,bool fast)=>
         inWater?Surface:glide && fast?Quick:Walk;
 
-    internal static float Air(float y,float aboveFloor,bool fast,float wind){
+    internal static float Air(float aboveFloor,bool fast,float wind){
         float normal=Lerp(9.12f,17.6f,InverseLerp(4,14,aboveFloor));
-        normal=Lerp(normal,24.8f,InverseLerp(25,90,y));
-        return CloudFlight.TargetSpeed(normal,y,fast,wind);
+        normal=Lerp(normal,24.8f,InverseLerp(25,90,aboveFloor));
+        return CloudFlight.TargetSpeed(normal,aboveFloor,fast,wind);
     }
     // Limit the stopping distance without taking control of steering.
     internal static float Approach(float speed,float gap)=>

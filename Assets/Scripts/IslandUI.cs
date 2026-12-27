@@ -264,13 +264,16 @@ public sealed partial class IslandGame {
         if(rim>=0){region=RimSurface.Names[rim];theme=RimLetters.Crafts[rim%6];}
         // Use the existing badge while the player is choosing an altitude.
         // No recurring warning or extra overlay over a witness's face.
-        bool flying=ShoreHover && motor.Wings && !rest;
-        float height=flying?Mathf.Max(0,p.y-GroundForFlight(p)):0;
-        bool atLimit=flying && height>LowFlight.Height-.075f;
+        bool low=ShoreHover && motor.Wings && !rest;
+        bool free=!motor.Gliding && !grounded && !swimming && !deep.Active && !ride.Active && FlightRules.Free(rain);
+        float floor=low?GroundForFlight(p):(free || aloft)?meadow.pools.AirFloor(p):-100;
+        bool flying=(low || free && !aloft) && floor>-90;
+        float height=IslandPools.AirHeight(p.y,floor);
+        bool atLimit=low && flying && height>LowFlight.Height-.075f;
         if(flying)theme=atLimit?"限高 "+LowFlight.Height+" 米":"离地 "+height.ToString("0.0")+" 米";
         string stat=rim>=0?"远屿来信 "+rimMail.Total+" / "+RimSurface.Count:
             deep.Active?"水深 "+Mathf.RoundToInt(DeepSea.Depth(p))+" m":
-            aloft?"海拔 "+Mathf.RoundToInt(p.y)+" m":
+            aloft?(floor>-90?"离地 "+Mathf.RoundToInt(height)+" 米":"云海"):
             !rain.Healed?"雨声 "+rain.Count+"/7"+(current>=0?"  ·  主线 "+rain.MainSteps(current)+"/2":""):
             "光种 "+Count()+" / 18";
 
@@ -286,7 +289,7 @@ public sealed partial class IslandGame {
         Pill(badge,.78f,new Color(.205f,.339f,.301f,.781f),new Color(.807f,.886f,.748f,.42f));
         DrawStyledText(badge,theme,text,13,atLimit?UiGold:UiCeladon,1);
         Hairline(card.x+16,card.y+41,card.width-32);
-        if(flying){
+        if(flying && low){
             float progress=Mathf.Clamp01(height/LowFlight.Height);
             var level=new Rect(card.x+16,card.y+40,(card.width-32)*progress,2);
             GUI.DrawTexture(level,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,

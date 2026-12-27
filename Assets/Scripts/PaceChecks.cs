@@ -11,9 +11,64 @@ public static class PaceChecks {
     static void Need(bool ok,string label){
         if(!ok)throw new InvalidOperationException("Travel pace "+label);
     }
+    // Fly the same undulating strip at two elevations. Use actual capsule
+    // moves, including a return pass, a landing approach and the island edge.
+    static void RelativeHover(){
+        var chart=new Chart{islands=new Place[6],props=Array.Empty<Place>()};
+        for(int i=0;i<chart.islands.Length;i++)
+            chart.islands[i]=new Place{x=1675+150*i,z=1531,s=36};
+        var isle=chart.islands[2];
+        var pilot=new GameObject("Relative flight");
+        try{
+            foreach(float datum in new[]{2f,33f}){
+                isle.y=datum;
+                var pools=chart.pools=new IslandPools(chart);
+                var motor=new SpiritMotor(pilot.transform,pools);
+                foreach(int hz in new[]{24,60,144})foreach(bool free in new[]{false,true}){
+                    float dt=1f/hz,climb=0;
+                    bool landed=false;
+                    var q=isle.P+left*21+forward*9;
+                    q.y=pools.FlightFloor(q)+.7f;
+                    var foot=motor.Reset(q,false);
+                    void Step(Vector3 velocity,bool rise=false,bool sink=false){
+                        foot=free?motor.Move(velocity,dt,rise,sink,ref landed,ref climb):
+                            motor.Glide(velocity,dt,rise,sink,ref landed,ref climb);
+                    }
+                    for(int j=0;j<hz*.6f;j++)Step(zero,true);
+                    float held=foot.y-pools.FlightFloor(foot);
+                    Need(held>1 && held<4.9f,"partial ascent");
+                    float lo=foot.y,hi=lo,error=0;
+                    for(int i=0;i<14*hz;i++){
+                        Step((i<7*hz?right:left)*6);
+                        lo=Min(lo,foot.y);hi=Max(hi,foot.y);
+                        error=Max(error,Abs(foot.y-pools.FlightFloor(foot)-held));
+                    }
+                    Need(hi-lo>1.3f && error<.075f,$"terrain {hz} {free} {datum} delta {hi-lo} error {error}");
+                    for(int j=0;j<hz/5;j++)Step(zero,false,true);
+                    float lower=foot.y-pools.FlightFloor(foot);
+                    Need(lower<held-.04f,"lowered");
+                    for(int i=0;i<4*hz;i++)Step(left*6);
+                    Need(pools.FlightFloor(foot)<-90,"passed the edge");
+                    float y=foot.y;
+                    for(int i=0;i<hz;i++)Step(left*6);
+                    Need(Abs(y-foot.y)<.025f,"level flight over gap");
+                    var pond=pools.all.Find(lake=>lake.isle==2);
+                    foot=motor.Reset(pond.At(0,0)+up*.7f,false);
+                    landed=false;climb=0;
+                    for(int i=0;i<hz*(free?1:3);i++)Step(zero,true);
+                    float overWater=foot.y-pond.level;
+                    if(!free)Need(Abs(overWater-LowFlight.Height)<.03f,"relative ceiling on water");
+                    for(int i=0;i<hz;i++)Step(left*3);
+                    Need(Abs(motor.AirHeight(foot)-overWater)<.03f && Abs(foot.y-pond.level-overWater)<.03f,"water clearance");
+                    Debug.Log($"HOVER {hz} Hz free={free} datum={datum} relief={hi-lo:F3} error={error:F4}");
+                }
+            }
+        }finally{UnityEngine.Object.DestroyImmediate(pilot);}
+    }
     public static void Run(){
         Need(Application.isBatchMode,"use an isolated test scene");
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+        RelativeHover();
         var map=new Meadow();
         var first=new SpiritMotor(new GameObject("East").transform,map.pools);
         var second=new SpiritMotor(new GameObject("West").transform,map.pools);
@@ -24,8 +79,8 @@ public static class PaceChecks {
         Physics.SyncTransforms();
         Need(TravelPace.Ground(true,true,true)==4.2f && TravelPace.Ground(false,true,false)==4.8f &&
              TravelPace.Ground(false,true,true)==7.1f,"ground and surface");
-        Need(Abs(TravelPace.Air(3,3,false,0)-9.12f)<.01f &&
-             Abs(TravelPace.Air(45,25,false,0)-19.81538f)<.01f,"lower air");
+        Need(Abs(TravelPace.Air(3,false,0)-9.12f)<.01f &&
+             Abs(TravelPace.Air(25,false,0)-17.6f)<.01f,"lower air");
         Need(TravelPace.Approach(27,0)==4.8f && TravelPace.Approach(27,99)==27,"landing");
         foreach(int hz in new[]{30,60,120}){
             float dt=1f/hz;
@@ -36,7 +91,7 @@ public static class PaceChecks {
                 var origin=start+up*(mode==0?0:mode==1?2:mode==2?172:54);
                 var a=first.Reset(origin,ground);
                 var b=second.Reset(origin-forward*6,ground);
-                float rate=mode==2?TravelPace.Air(a.y,100,fast,wind?1:0):TravelPace.Ground(false,mode==1,fast);
+                float rate=mode==2?TravelPace.Air(first.AirHeight(a),fast,wind?1:0):TravelPace.Ground(false,mode==1,fast);
                 var speed=zero;var other=zero;
                 var begin=a;var end=a;var otherBegin=b;
                 float climb=0,dy=0;bool supported=ground;
@@ -51,8 +106,8 @@ public static class PaceChecks {
                         a=first.Glide(speed,dt,false,false,ref ground,ref climb);
                         b=second.Glide(other,dt,false,false,ref supported,ref dy);
                     }else{
-                        flight.Steer(ref speed,input,rate,a.y,ground?29:17,dt);
-                        flight.Steer(ref other,-input,rate,b.y,supported?29:17,dt);
+                        flight.Steer(ref speed,input,rate,first.AirHeight(a),ground?29:17,dt);
+                        flight.Steer(ref other,-input,rate,second.AirHeight(b),supported?29:17,dt);
                         a=first.Move(speed,dt,false,false,ref ground,ref climb);
                         b=second.Move(other,dt,false,false,ref supported,ref dy);
                     }

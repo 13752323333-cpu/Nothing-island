@@ -98,7 +98,7 @@ public static class RimChecks {
         float climb=0,metres=0,dt=1f/hz;
         void Step(Vector3 heading,bool rise,bool drop,float speed){
             var start=q;
-            route.Steer(ref velocity,heading,speed,q.y,ground?29:17,dt);
+            route.Steer(ref velocity,heading,speed,motor.AirHeight(q),ground?29:17,dt);
             motor.pilot=heading;
             q=motor.Move(velocity,dt,rise,drop,ref ground,ref climb);
             Need(!chart.NeedsRescue(q),"rescued in flight");
@@ -113,7 +113,7 @@ public static class RimChecks {
                     var delta=ProjectOnPlane(land-q,up);
                     float d=delta.magnitude;
                     if(d<.38f && velocity.magnitude<.16f)break;
-                    float speed=TravelPace.Approach(TravelPace.Air(q.y,q.y,false,route.boost),d);
+                    float speed=TravelPace.Approach(TravelPace.Air(motor.AirHeight(q),false,route.boost),d);
                     var heading=delta.normalized*Clamp01(d*.76f);
                     Step(heading,false,false,speed);
                 }
@@ -134,8 +134,10 @@ public static class RimChecks {
                 if(d.magnitude<.45f && velocity.magnitude<.12f)break;
                 Step(d.normalized*Clamp01(d.magnitude*.74f),false,false,TravelPace.Walk);
             }
-            for(int k=0;k<hz*20 && q.y<101.7f;k++)Step(zero,true,false,0);
+            for(int k=0;k<hz*20 && q.y<104f;k++)Step(zero,true,false,0);
+            float hold=q.y;
             for(int k=0;k<hz;k++)Step(zero,false,false,0);
+            Need(Abs(q.y-hold)<.02f,"hover after departure "+i);
             Need(q.y>103 && !ground,"depart "+i);
         }
         Need(letters.Mask==RimLetters.Full && letters.Total==n && letters.Nearest(chart.rim,q,true)<0,"full mailbag");

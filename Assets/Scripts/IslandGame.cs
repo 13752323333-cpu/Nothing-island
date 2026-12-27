@@ -371,9 +371,10 @@ public sealed partial class IslandGame : MonoBehaviour {
         // island. Rising hands control back to free flight after home.
         bool glide=!fly || !rise && !aloft && !swimming && current>=0 &&
             (motor.Gliding || grounded && Mathf.Abs(p.y-GroundForFlight(p))<1.7f);
+        float height=glide?0:motor.AirHeight(p);
         float speed=TravelPace.Ground(swimming,glide,fast);
         if(!glide && !grounded && !swimming){
-            speed=TravelPace.Air(p.y,p.y-GroundForFlight(p),fast,flight.boost);
+            speed=TravelPace.Air(height,fast,flight.boost);
         }
         if(aloft && (CloudHavens.Nearby(p,13)>=0 || SkyIslands.Nearby(p,13)>=0)
             && (sink||grounded||!fast)){
@@ -387,7 +388,7 @@ public sealed partial class IslandGame : MonoBehaviour {
                 RimLetters.Range(meadow.chart.rim[rimMail.Target],p);
             speed=TravelPace.Approach(speed,d);
         }
-        if(!glide)flight.Steer(ref velocity,move,speed,p.y,swimming?34:grounded?29:17,dt);
+        if(!glide)flight.Steer(ref velocity,move,speed,height,swimming?34:grounded?29:17,dt);
         else velocity=Vector3.MoveTowards(velocity,move*speed,dt*(swimming?34:41));
         if(move.sqrMagnitude>.01f)face=Mathf.LerpAngle(face,Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*12))%360;
         var prior=p;
@@ -553,8 +554,8 @@ public sealed partial class IslandGame : MonoBehaviour {
         var rot=Quaternion.Euler(angle,yaw,0);
         var focus=p+Vector3.up*Mathf.Lerp(ride.Seated?.91f:rest?.98f:1.54f,1.04f,dive);
         if(Visiting)focus=VisitFocus(focus);
-        focus=lowView.Follow(focus,menu || journalOpen?0:dt,(!FlightRules.Free(rain) || p.y<FlightRules.CoastLimit) &&
-            !deep.Active && !aloft && transfer<0 && !study.Showing && !ritual.Talking);
+        focus=lowView.Follow(focus,menu || journalOpen?0:dt,!deep.Active && !aloft && transfer<0 &&
+            !study.Showing && !ritual.Talking && (!FlightRules.Free(rain) || motor.AirHeight(p)<FlightRules.CoastLimit));
         // Keep the nearest stop, including the old underwater multiplier.
         // Only obstruction avoidance may shorten the player-controlled boom.
         float distance=landscaping?7.35f:FlightRules.Close*(deep.Active?.9f:1);

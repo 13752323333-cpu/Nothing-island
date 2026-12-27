@@ -75,7 +75,7 @@ public static class PortChecks {
             bool ground=false;
             float climb=0;
             void Step(Vector3 dir,bool rise,bool drop,float speed){
-                flight.Steer(ref velocity,dir,speed,p.y,ground?29:17,dt);
+                flight.Steer(ref velocity,dir,speed,motor.AirHeight(p),ground?29:17,dt);
                 motor.pilot=dir;
                 var old=p;
                 p=motor.Move(velocity,dt,rise,drop,ref ground,ref climb);
@@ -86,7 +86,7 @@ public static class PortChecks {
                 for(int j=0;j<hz*19;j++){
                     var d=ProjectOnPlane(goal-p,up);
                     if(d.magnitude<.38f && velocity.magnitude<.14f)break;
-                    float limit=fly?TravelPace.Approach(TravelPace.Air(p.y,p.y,false,flight.boost),d.magnitude):TravelPace.Walk;
+                    float limit=fly?TravelPace.Approach(TravelPace.Air(motor.AirHeight(p),false,flight.boost),d.magnitude):TravelPace.Walk;
                     Step(d.normalized*Clamp01(d.magnitude*.747f),false,false,limit);
                 }
                 Need(ProjectOnPlane(goal-p,up).magnitude<.48f,

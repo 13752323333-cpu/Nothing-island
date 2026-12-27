@@ -244,6 +244,8 @@ public sealed class SpiritMotor {
     internal Vector3 Feet=>body.transform.position;
     readonly CharacterController body;
     readonly LowFlight low;
+    float hoverHeight,lastFloor;
+    bool holdingHeight,changingHeight;
     readonly IslandPools pools;
     public SpiritMotor(Transform owner,IslandPools water){
         pools=water;
@@ -268,7 +270,7 @@ public sealed class SpiritMotor {
         body.transform.position=land?spawn+Vector3.up*.12f:spawn;
         body.enabled=true;
         if(land)body.Move(Vector3.down*.24f);
-        Gliding=false;
+        Gliding=holdingHeight=changingHeight=false;
         return body.transform.position;
     }
     // Neutral buoyancy in the submerged cells. The same capsule and scene
@@ -318,23 +320,44 @@ public sealed class SpiritMotor {
     internal Vector3 Glide(Vector3 velocity,float dt,bool rise,bool sink,ref bool grounded,ref float up,bool sit=false){
         // Stepping the capsule up every obstacle is for walking only.
         if(!Gliding){
-            Gliding=true;body.stepOffset=0;branches?.Reset();
+            Gliding=true;holdingHeight=changingHeight=false;body.stepOffset=0;branches?.Reset();
             low.Reset(body.transform.position);
         }
         if(branches!=null && !grounded && !sit)
             velocity=branches.ThroughLeaves(body.transform.position,velocity,dt);
         return low.Step(velocity,dt,rise,sink,ref grounded,ref up,sit);
     }
+    internal float AirHeight(Vector3 feet)=>pools.AirHeight(feet);
+
+    // Transport a chosen clearance along a continuous surface. On entering
+    // a gap or a different floating island, keep the current world height
+    // and acquire the new reference without pulling the player off course.
+    float FollowTerrain(Vector3 feet,Vector3 velocity,float ground,float dt){
+        if(ground< -90){holdingHeight=false;return 0;}
+        if(!holdingHeight || Mathf.Abs(ground-lastFloor)>3){
+            hoverHeight=Mathf.Max(0,feet.y-ground);
+            holdingHeight=true;
+        }
+        float next=velocity.sqrMagnitude>.0001f?pools.AirFloor(feet+velocity*dt):ground;
+        lastFloor=ground;
+        if(next< -90 || Mathf.Abs(next-ground)>3){holdingHeight=false;return 0;}
+        return Mathf.Clamp((next+hoverHeight-feet.y)/dt,-8,8);
+    }
     public Vector3 Move(Vector3 velocity,float dt,bool rise,bool sink,ref bool grounded,ref float up,float ceiling=CloudFlight.Ceiling){
         if(Gliding){Gliding=false;body.stepOffset=.22f;}
         if(dt<=0)return body.transform.position;
+        var start=body.transform.position;
+        float ground=pools.AirFloor(start);
+        float height=IslandPools.AirHeight(start.y,ground);
+        if(changingHeight && !rise && !sink)up=0;
+        changingHeight=rise || sink;
         if(rise && grounded){grounded=false;up=6*TravelPace.Vertical;}
         bool skimming=!grounded && !sink && branches!=null && Vector3.Dot(pilot,velocity)>1;
         float deflect=0;
         if(branches!=null){
             var origin=body.transform.position;
             var water=pools.At(origin);
-            if(grounded || origin.y>=FlightRules.CoastLimit || (water!=null && origin.y<=water.level+.12f))
+            if(grounded || height>=FlightRules.CoastLimit || (water!=null && origin.y<=water.level+.12f))
                 branches.Reset();
             else{
                 float vertical=rise?Mathf.Max(up,4):sink?Mathf.Min(up,-4):up;
@@ -350,7 +373,11 @@ public sealed class SpiritMotor {
             var basin=pools.At(feet);
             if(basin!=null)velocity=basin.SurfaceDrift(feet,velocity,rise);
         }
-        int count=Mathf.Max(1,Mathf.CeilToInt(dt*Mathf.Max(velocity.magnitude,Mathf.Abs(up+deflect))/.15f));
+        float terrain=0;
+        if(grounded || changingHeight || deflect!=0 || ceiling<CloudFlight.Ceiling ||
+            (pools.At(start) is { } lakeAtStart && start.y<=lakeAtStart.level+.12f))holdingHeight=false;
+        else terrain=FollowTerrain(start,velocity,ground,dt);
+        int count=Mathf.Max(1,Mathf.CeilToInt(dt*Mathf.Max(velocity.magnitude,Mathf.Abs(up+deflect+terrain))/.15f));
         float step=dt/count;
         for(int i=0;i<count;i++){
             var feet=body.transform.position;
@@ -364,8 +391,8 @@ public sealed class SpiritMotor {
                 if(!sink && up<0)up=Mathf.Max(up,(lake.level-.12f-feet.y)*4);
                 grounded=false;
             }else if(!grounded){
-                float climb=Mathf.Lerp(6.8f,13.5f,Mathf.InverseLerp(10,36,feet.y));
-                float high=Mathf.SmoothStep(0,1,Mathf.InverseLerp(49,112,feet.y));
+                float climb=Mathf.Lerp(6.8f,13.5f,Mathf.InverseLerp(10,36,height));
+                float high=Mathf.SmoothStep(0,1,Mathf.InverseLerp(49,112,height));
                 climb=Mathf.Lerp(climb,27,high);
                 float target=rise?climb:sink?-Mathf.Max(9,climb)*(1+.34f*high):0;
                 up=Mathf.MoveTowards(up,target*TravelPace.Vertical,step*(13+high*32));
@@ -376,7 +403,7 @@ public sealed class SpiritMotor {
                 if(room<=.001f && up>0)up=0;
             }
             // Guidance can brake a rise or dive, but must not reverse the key.
-            float vertical=up+deflect;
+            float vertical=up+deflect+terrain;
             if(deflect<0 && rise && up>=0)vertical=Mathf.Max(0,vertical);
             if(deflect>0 && sink && up<=0)vertical=Mathf.Min(0,vertical);
             float dy=grounded?-.055f-velocity.magnitude*step*.72f:Mathf.Min(vertical*step,Mathf.Max(0,ceiling-feet.y));
@@ -391,6 +418,9 @@ public sealed class SpiritMotor {
                 }
             }
             var flags=body.Move(horizontal+Vector3.up*dy);
+            if((flags&(CollisionFlags.Above|CollisionFlags.Below))!=0){
+                holdingHeight=false;terrain=0;
+            }
             if((flags&CollisionFlags.Above)!=0 && up>0)up=0;
             grounded=!rise && (flags&CollisionFlags.Below)!=0;
             if(grounded){

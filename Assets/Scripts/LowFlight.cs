@@ -1,14 +1,14 @@
 using UnityEngine;
 using static UnityEngine.Mathf;
 
-// Chapter flight holds a world-space altitude. Only the island and open water
-// set the ceiling. Roots, props, the player and other colliders cannot raise it.
+// Remember the height of the feet above the island or water, not the
+// world Y at takeoff. Nearby props may lift the capsule but not its set point.
 internal sealed class LowFlight {
     internal const float Height=5;
-    const float Clearance=.64f;
+    const float Clearance=.64f,FollowRate=5.9f;
     readonly CharacterController body;
     readonly IslandPools pools;
-    float datum,hold,pace;
+    float datum,clearance,glideY,pace;
     bool manual,turning;
     internal bool Wings { get; private set; }
 
@@ -18,7 +18,7 @@ internal sealed class LowFlight {
     internal void Reset(Vector3 p){
         datum=pools.FlightFloor(p);
         if(datum< -90)datum=Min(FlightRules.CoastLimit-Height,p.y-Height);
-        hold=p.y;pace=1;manual=turning=Wings=false;
+        clearance=Clamp(p.y-datum,0,Height);glideY=p.y;pace=1;manual=turning=Wings=false;
     }
 
     // Look only a short distance above the soil for steps and roots. A
@@ -32,9 +32,9 @@ internal sealed class LowFlight {
         return soil;
     }
     float Ahead(Vector3 p,float margin)=>Support(p,pools.FlightFloor(p))+margin;
-    float Limit(Vector3 p,float soon){
-        float ground=pools.FlightFloor(p);
-        return ground< -90?FlightRules.CoastLimit:ground+Height+soon;
+    float Limit(Vector3 p,Vector3 velocity,float seconds){
+        float ground=pools.FlightFloor(p+velocity*seconds);
+        return ground< -90?FlightRules.CoastLimit:ground+Height+FollowRate*seconds;
     }
 
     internal Vector3 Step(Vector3 velocity,float dt,bool rise,bool sink,ref bool grounded,ref float up,bool sit){
@@ -52,7 +52,10 @@ internal sealed class LowFlight {
         if(rise)Wings=true;
         else if(wet || grounded)Wings=false;
         if(soil>-90)datum=soil;
-        float cap=Min(FlightRules.CoastLimit,datum+Height);
+        float cap=datum+Height;
+        // Follow ordinary grades immediately. Clamp the contribution of a
+        // single ledge and let the spring take up the remaining difference.
+        float carry=0;
         float target,smooth=.22f;
         if(dive || wet && !rise){
             // Buoyancy is confined to the water. Holding Space can carry us
@@ -78,13 +81,16 @@ internal sealed class LowFlight {
                 if((climb>0 && p.y>ahead+Clearance) || (climb<0 && manual && p.y<ahead+Height))ease=1;
                 pace=Lerp(pace,Max(.52f,ease),1-Exp(-dt*12));
                 velocity*=pace;
-                // Start descending before the edge of a bridge or a long
-                // downslope. A nearly level path should keep the same Y.
+                if((manual || rise || sink) && soil>-90){
+                    float nextSoil=pools.FlightFloor(p+velocity*dt);
+                    if(nextSoil>-90)carry=Clamp(nextSoil-soil,-FollowRate*dt,FollowRate*dt);
+                }
+                // Anticipate only descents steeper than the capsule can follow.
                 if(rise || manual || p.y>cap-1.6f){
-                    cap=Min(cap,Limit(p+velocity*.11f,0));
-                    cap=Min(cap,Limit(p+velocity*.24f,0));
-                    cap=Min(cap,Limit(p+velocity*.38f,.12f));
-                    cap=Min(cap,Limit(p+velocity*.56f,.82f));
+                    cap=Min(cap,Limit(p,velocity,.11f));
+                    cap=Min(cap,Limit(p,velocity,.24f));
+                    cap=Min(cap,Limit(p,velocity,.38f));
+                    cap=Min(cap,Limit(p,velocity,.56f));
                     cap=Max(cap,support+.38f);
                 }
                 low=Max(low,Ahead(p+velocity*.115f,.53f));
@@ -96,24 +102,32 @@ internal sealed class LowFlight {
                 target=rise?cap:Max(low-.3f,p.y-2);
                 smooth=.17f;
             }else{
-                // Latch once on release. Do not integrate a 'gravity' term or
-                // constantly rebase this height on tiny changes of support.
-                if(turning){hold=p.y;up=0;turning=false;}
-                if(!manual && support>-90)hold=Min(hold,support+1.06f);
-                if(!manual || moving && p.y<support+.21f)hold=Max(hold,low);
-                else if(moving)hold=Max(hold,low-.28f);
-                hold=Min(hold,cap);
-                target=hold;
+                if(turning){
+                    clearance=Clamp(p.y-datum,0,Height);
+                    up=0;turning=false;
+                }
+                if(manual){
+                    target=datum+clearance;
+                    // Passing roots cannot permanently raise the set point.
+                    if(moving)target=Max(target,p.y<support+.21f?low:low-.28f);
+                    target=Min(target,cap);
+                }else{
+                    // Walking has its own narrow glide band. Retain the
+                    // step-up clearance until the capsule clears the root.
+                    if(support>-90)glideY=Min(glideY,support+1.06f);
+                    target=glideY=Min(Max(glideY,low),cap);
+                }
                 if(target<p.y)smooth=.35f;
             }
             if(p.y>cap && !sink)smooth=.14f;
         }
-        float speed=dive?3.95f:wet && !rise?2.2f:moving && (!manual || target<p.y)?5.9f:5;
+        float speed=dive?3.95f:wet && !rise?2.2f:moving && (!manual || target<p.y)?FollowRate:5;
         // Slow commanded climbs and dives. Leave automatic clearance
         // and flotation free to follow abrupt terrain changes.
         if(rise || sink && (dive || !wet))speed*=TravelPace.Vertical;
         float y=SmoothDamp(p.y,target,ref up,smooth,speed,dt);
         if(!dive && !wet && !land && y>p.y)y=Min(y,Max(p.y,cap));
+        y+=carry;
         var delta=velocity*dt;
         delta.y=y-p.y;
         int count=Max(1,CeilToInt(delta.magnitude/.14f));
@@ -121,12 +135,12 @@ internal sealed class LowFlight {
         for(int j=0;j<count;j++)flags|=body.Move(delta/count);
         var next=body.transform.position;
         if((flags&CollisionFlags.Above)!=0 && up>0){
-            up=0;hold=Min(hold,next.y);
+            up=0;glideY=Min(glideY,next.y);
         }
         bool supported=(flags&CollisionFlags.Below)!=0 && !wet && !rise;
         if(supported && up<0)up=0;
         grounded=supported && !moving && !dive;
-        if(grounded){manual=turning=Wings=false;hold=next.y;}
+        if(grounded){manual=turning=Wings=false;glideY=next.y;}
         return next;
     }
 }
