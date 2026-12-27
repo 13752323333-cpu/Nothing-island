@@ -192,12 +192,15 @@ internal sealed partial class SkyShoal:IDisposable {
     }
     void Move(Family family,int j,Pass route,Vector3 eye,Vector3 p,Vector3 guest,bool pair,float dt,float t){
         var f=family.fish[j];
-        var start=Orbit(route,j,t);
+        var day=Habits?.Get(InkId.Of(InkId.Koi,0,family.route*128+j),AnimalKind.Koi);
+        float flight=day?.travel??t;
+        var start=Orbit(route,j,flight);
         float w=SmoothStep(0,1,f.response);
         Vector3 goal=w==0?start:Lerp(start,Companion(f,j,t),w);
+        if(day!=null)goal=day.Drift(goal,p,Mathf.Lerp(1.26f,.42f,w));
         var old=f.position;
         if(family.newPass){
-            f.position=start;f.velocity=(Orbit(route,j,t+.02f)-start)*50;
+            f.position=start;f.velocity=(Orbit(route,j,flight+.02f)-start)*(50*(day?.Tempo??1));
         }else if(dt>0){
             // Vary speed before banking. A flyer that changes course never
             // drags an entire shoal sideways in the space of one frame.
@@ -225,13 +228,17 @@ internal sealed partial class SkyShoal:IDisposable {
         var dir=f.velocity.sqrMagnitude<.1f?route.along:f.velocity.normalized;
         if(Abs(dir.y)>.93f)dir=(ProjectOnPlane(dir,up)+route.along*.29f+up*Sign(dir.y)*.7f).normalized;
         float speed=f.velocity.magnitude;
-        float bank=18.21f*Sin(t*.91f+j+route.phase);
-        var turn=Quaternion.LookRotation(dir)*Quaternion.AngleAxis(bank,forward);
+        float bank=18.21f*Sin(flight*.91f+j+route.phase)+(day?.Tilt??0);
+        var turn=Quaternion.LookRotation(dir)*Quaternion.Euler(day?.Nod??0,0,bank);
         var yaw=family.newPass?turn:Quaternion.RotateTowards(f.body.rotation,turn,dt*314);
         f.body.SetPositionAndRotation(f.position,yaw);
         float fade=SmoothStep(.014f,1,InverseLerp(Range,Range-33,Distance(route.home,eye)));
         f.body.localScale=one*(f.scale*fade);
         float wing=.21f+.79f*SmoothStep(0,1,InverseLerp(-.39f,.57f,Sin(.827f*t+j+route.phase)));
+        if(day!=null){
+            wing*=1-.91f*day.Tuck;
+            if(fade>.21f)day.Show(Habits,f.body,.16f,.71f,"云锦鲤");
+        }
         f.flap=Repeat(f.flap+dt*(6.34f+.097f*speed),2*PI);
         f.beat=Repeat(f.beat+dt*(4.19f+.127f*speed),2*PI);
         motion.SetVector(Tail,new Vector4(f.flap,f.beat,wing,w));

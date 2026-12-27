@@ -32,11 +32,12 @@ internal sealed class WhaleBody {
         }
         // The raised dorsal vane, two eyes and embossed markings extend
         // beyond the smooth flank. Retain the small crest along the spine.
-        Add(new Vector3(0,.812f,-.593f),.203f);
-        Add(new Vector3(0,.981f,-.879f),.196f);
-        Add(new Vector3(0,1.039f,-1.109f),.154f);
+        var crest=ForestMesh.WhaleFinBase;
+        Add(crest,.162f);
+        Add(crest+new Vector3(0,.093f,-.166f),.141f);
+        Add(crest+new Vector3(0,.185f,-.281f),.103f);
         for(int side=-1;side<=1;side+=2){
-            Add(new Vector3(side*1.047f,-.111f,1.188f),.198f);
+            Add(ForestMesh.WhaleEye(side),.109f);
             for(int j=0;j<8;j++){
                 float u=(j+.5f)/8;
                 float r=.24f-.068f*u;

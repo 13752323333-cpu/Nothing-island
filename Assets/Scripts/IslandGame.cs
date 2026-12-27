@@ -521,6 +521,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             heard=v.call;
         }
         paired=room.Paired;
+        StepWildlife(dt);
         ParcelStep();
         hearths.Doors(p,together?(Vector3?)other:null,dt,sound,villagers);
         deep.Step(clock,p,together?(Vector3?)other:null);
@@ -591,6 +592,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(Visiting)VisitCamera(ref eye,ref focus);
         if(dewOpen && dewTab==1 && OnDeck)TerraceView(ref eye,ref focus);
         view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(focus-eye));
+        WatchLens(dt);
         Shader.SetGlobalVector("_TravelerLens",eye==followEye && !study.Showing ?
             IslandContact.NearLens(p,eye):Vector4.zero);
         trialStage?.Show(view);
@@ -616,6 +618,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         RainStep(inventory || landscaping || dewOpen || Visiting || TalkingToLocal?0:dt,shore);
         DewStep(dt);
         if(!inventory)StepWash(dt);
+        FinishWatch();
         int cloud=aloft && !ride.Active?CloudHavens.Nearby(p,2):-1;
         int place=WindStory.Place(shore,deep.Isle,aloft,cloud);
         var visit=new WindStory.Visit {
@@ -635,7 +638,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             string folder=System.IO.Path.Combine(Application.isEditor?"Build":Application.persistentDataPath,"Photos");
             System.IO.Directory.CreateDirectory(folder);
             string path=System.IO.Path.GetFullPath(System.IO.Path.Combine(folder,"Kongling-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".png"));
-            var frame=ScreenCapture.CaptureScreenshotAsTexture();
+            var frame=FollowingAnimal?AnimalPhoto():ScreenCapture.CaptureScreenshotAsTexture();
             try{System.IO.File.WriteAllBytes(path,frame.EncodeToPNG());}finally{Destroy(frame);}
             CloseSound(IslandSound.Fx.Shutter,.218f);
             Debug.Log("Kongling photo "+path);Say("已拍照    ·    Photos");
@@ -829,6 +832,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             return;
         }
         if(!hidden && menuAnim<.95f && journalAnim<.95f){
+            if(Observe(w,h))return;
             DrawHudTopLeft(w,h);
             DrawHudTopRight(w);
             DrawParcelBadge(w);
@@ -903,6 +907,7 @@ public sealed partial class IslandGame : MonoBehaviour {
                 HandBar(w,h,true);
             }else{
                 DrawShore(w,h);
+                ObservationHint(w,h);
                 if(wash.Revealed && CanSeekInk)ShowStain(w,h);
                 HandBar(w,h,false);
                 string prompt=LocalPrompt?villagers.Prompt:RainPrompt()??(CanAnswerDoor?"E   回应门里的孩子":CanTakeName()?"E   叫自己「铃兰」":CanCallWind?"E   试着回答风":null);
@@ -953,6 +958,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         EndVillageTime();
         villagers?.Dispose();
         Shader.SetGlobalVector("_TravelerLens",Vector4.zero);
+        Shader.SetGlobalVector(AnimalPortrait,Vector4.zero);
         hearths?.Dispose();
         if(hearthPlate)Destroy(hearthPlate);
         DisposeDew();

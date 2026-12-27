@@ -4,52 +4,56 @@ using static ForestMesh;
 
 internal sealed partial class WoodlandAnimal {
     void Swift(){
-        var pearl=C(0xfaf0da);var teal=C(0x196271);var navy=C(0x233358);var mist=C(0x80b8c7);
-        Limb(Down,V(0,.035f,-.514f),V(0,-.028f,.027f),V(0,.039f,.397f),X,
-            t=>new Vector2(.139f,.145f)*Sqrt(4*t*(1-t))*(.58f+.72f*t),
-            (t,a)=>Color.Lerp(pearl,Color.Lerp(teal,navy,t),SmoothStep(0,1,Sin(a)+.21f)),19,22);
-        var head=V(0,.061f,.284f);
-        Ellipse(head,V(.134f,.138f,.174f),teal,Down,18);
-        Ellipse(head+V(0,-.059f,.032f),V(.128f,.099f,.146f),pearl,Down,16);
-        Bud(Bill,head+Z*.117f,head+Z*.23f,head+Z*.276f-Y*.035f,X,.062f,.043f,C(0xe69943),C(0x563534));
+        var brown=C(0x433a35);var ink=C(0x211f23);var ash=C(0x76685b);
+        var pearl=C(0xc1b39a);var horn=C(0x322c29);
+        // Dark, continuous bullet-shaped spine and a pale throat patch.
+        Loft(Down,0,34,28,(t,a)=>{
+            var body=Color.Lerp(ink,brown,.36f+.49f*Sin(a));
+            float bib=Ramp(.52f,.82f,t)*Ramp(-.16f,-.85f,Sin(a));
+            return Color.Lerp(body,pearl,bib);
+        },Section(-.384f,.019f,0,0),Section(-.297f,.011f,.041f,.035f),
+            Section(-.172f,.012f,.076f,.057f),Section(-.042f,.012f,.107f,.09f),
+            Section(.074f,.009f,.108f,.097f),Section(.131f,.017f,.092f,.083f),
+            Section(.205f,.02f,.083f,.068f),Section(.261f,.011f,.061f,.043f),
+            Section(.288f,.006f,0,0));
+        Bud(Bill,V(0,.008f,.223f),V(0,.012f,.284f),V(0,-.009f,.315f),X,.056f,.018f,horn,ink);
         for(int s=-1;s<=1;s+=2){
-            var side=X*s;
-            Eye(head+V(.103f*s,.021f,.084f),V(.75f*s,.14f,.68f),.032f,.037f,.021f,navy,
-                C(0xb6753b),Down,EyeLid);
-            var at=V(.07f*s,.027f,.113f);
-            int first=m.VertexCount;
-            var wrist=at+V(.517f*s,.074f,.032f);
-            var tip=at+V(1.074f*s,.026f,-.469f);
-            Bud(Down,at-Z*.119f,wrist-Z*.08f,tip,Z,.124f,.043f,teal,mist,17,10);
-            int count=close?11:7;
-            for(int k=0;k<count;k++){
-                float v=k/(float)(count-1);
-                var origin=Vector3.Lerp(at,wrist,v);
-                var end=V(s*(.177f+.97f*v),.014f+.059f*Sin(v*PI),-.299f-.196f*v*v+.17f*Sin(PI*v));
-                var shaft=(origin+end)*.5f+V(.042f*s,.07f,.026f);
-                var feather=Color.Lerp(mist,navy,.37f+.57f*v);
-                Bud(Spine,origin,shaft,end,X,close?.083f:.136f,.021f,pearl,feather,10,8,Wing);
-                if(close){
-                    Stem(origin-Y*.008f,shaft-Y*.01f,end,.008f,.0018f,pearl,Spine,5);
-                    Bud(Down,origin,origin+V(.009f*s,.038f,-.128f),Vector3.Lerp(origin,end,.61f)+Y*.057f,
-                        X,.074f,.02f,teal,mist,8,7,Wing);
-                }
+            Eye(V(.071f*s,.035f,.228f),V(.81f*s,.11f,.535f),.017f,.016f,.008f,ink,
+                C(0x573b29),Down,EyeLid);
+            Vector3 Wrist(float t)=>V(s*(.067f+.91f*t),.047f+.057f*Sin(t*PI),.093f+.071f*Sin(PI*t)-.264f*t*t);
+            // Sickle planform. The narrow outer primaries curve backward.
+            Limb(Down,Wrist(0),V(.653f*s,.129f,.181f),V(1.141f*s,.028f,-.263f),
+                Z,t=>new Vector2(.074f,.025f)*Sqrt(4*t*(1-t))*(1.21f-.799f*t),
+                (t,a)=>Color.Lerp(brown,ink,t),24,12,Wing);
+            int count=close?17:10;
+            for(int j=0;j<count;j++){
+                float u=j/(count-1f);
+                float hand=Ramp(.32f,1,u);
+                var origin=Wrist(.032f+u*.799f);
+                var tip=V(s*(.135f+1.01f*u),.011f+.033f*Sin(PI*u),
+                    -.174f+.109f*Sin(u*PI)-.119f*u*u+.017f*Cos(6*u));
+                var shaft=Vector3.Lerp(origin,tip,.5f)+V(.026f*s,.026f,.015f);
+                var edge=Vector3.Cross(Y,tip-origin).normalized*(close?.056f:.095f)*Lerp(1,.42f,hand);
+                Feather(Spine,Wing,origin,shaft,tip,edge,ash,Color.Lerp(brown,ink,.54f+hand*.3f),10);
+                if(!close)continue;
+                var end=Vector3.Lerp(origin,tip,.655f);
+                Feather(Down,Wing,origin-Z*.021f,Vector3.Lerp(origin,end,.48f)+Y*.031f,
+                    end+Y*.021f,X*.053f,brown,j%3==1?ash:brown,8);
             }
-            m.BindJoint(first,Wing);
-            first=m.VertexCount;
-            for(int j=0;j<4;j++){
-                float t=j/3f;
-                var foot=V(.042f*s,0,-.293f);
-                Bud(Spine,foot,foot+V(.035f*s,.018f,-.357f),V(s*(.048f+.195f*t),.071f,-.573f-.477f*t*t),
-                    X,.059f,.019f,navy,Color.Lerp(mist,pearl,t),11,7,Fork);
+            // The two outer pairs form the fork, with shorter coverts at the centre.
+            for(int j=0;j<5;j++){
+                float t=j/4f;
+                var root=V(.029f*s,.016f,-.192f);
+                var end=V(s*(.012f+.083f*t),.023f,-.403f-.137f*t*t);
+                Feather(Spine,Fork,root,(root+end)*.5f+Y*.017f,end,X*.022f,brown,ink,11);
             }
-            m.BindJoint(first,Fork);
         }
     }
 #if UNITY_EDITOR
     internal static void Validate(Mesh mesh,int kind,bool near){
         var pos=mesh.vertices;var normals=mesh.normals;var data=mesh.uv;
         var faces=mesh.triangles;
+        if(near)WildlifeChecks.Size(kind+7,pos,data);
         int joints=0,shortFaces=0;
         for(int i=0;i<pos.Length;i++){
             if(!float.IsFinite(pos[i].sqrMagnitude) || !float.IsFinite(normals[i].sqrMagnitude) || normals[i].sqrMagnitude<.3f)

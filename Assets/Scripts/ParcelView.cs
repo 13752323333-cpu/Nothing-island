@@ -5,7 +5,7 @@ using static UnityEngine.Mathf;
 using Cell=UnityEngine.Vector3Int;
 
 // Chunk colliders share the same contact layer as paths, stairs and roofs.
-internal sealed class ParcelView : IDisposable {
+internal sealed partial class ParcelView : IDisposable {
     readonly Material timber;
     readonly DewCraft craft;
     readonly HearthMap map;
@@ -68,6 +68,7 @@ internal sealed class ParcelView : IDisposable {
         if(old.Block && v.Block)return;
         if(v.Crop || v.Tree)growth[q]=v.Stage(land.time);else growth.Remove(q);
         if(!v.Block && v.kind!=0)soft[q]=ParcelLand.Shape(q,v);else soft.Remove(q);
+        PenChange(q,old,v);
         if(old.kind==v.kind)return;
         if(pets.Remove(q,out var pet))DewCraft.Release(pet);
         if(v.Animal){
@@ -116,7 +117,8 @@ internal sealed class ParcelView : IDisposable {
         }
         rebuild.Clear();Physics.SyncTransforms();
     }
-    internal void Roam(float clock,Vector3 master,Vector3 eye){
+    internal void Roam(float clock,Vector3 master,Vector3 eye,AnimalDays world=null,bool guest=false){
+        SettlePets(world,guest);
         foreach(var pair in pets){
             Cell q=pair.Key;var tr=pair.Value;var v=land.Get(q);
             int id=(int)v.kind-(int)Piece.Hare;
@@ -126,6 +128,14 @@ internal sealed class ParcelView : IDisposable {
             bool visible=(eye-anchor).sqrMagnitude<108*108;
             if(tr.gameObject.activeSelf!=visible)tr.gameObject.SetActive(visible);
             if(!visible)continue;
+            if(life!=null){
+                var day=minds[q];
+                if(visiting)day.Think(life,-1);
+                else day=life.Get(day.key,(AnimalKind)id);
+                tr.localScale=Vector3.one*(WildSize.Pet(id)*(.55f+.15f*Min(3,(int)v.level)));
+                day.AtHome(life,tr,anchor,follow?1.72f:1.16f,DewLedger.Animals[id],true);
+                continue;
+            }
             float age=clock*.57f+Abs((q.x*43+q.z*73)%173);
             float phase=age+.77f*Sin(age);
             Vector3 path=new Vector3(Sin(phase),0,Cos(phase*1.37f));
@@ -141,7 +151,7 @@ internal sealed class ParcelView : IDisposable {
             else at.y+=.048f+(id==0?.12f:.035f)*Max(0,bob);
             var turn=new Vector3(Cos(phase),0,-1.37f*Sin(phase*1.37f));
             tr.SetPositionAndRotation(at,turn.sqrMagnitude>.001f?Quaternion.LookRotation(turn):tr.rotation);
-            tr.localScale=Vector3.one*((id==1?.616f:.4f)*(.55f+.15f*Min(3,(int)v.level)));
+            tr.localScale=Vector3.one*(WildSize.Pet(id)*(.55f+.15f*Min(3,(int)v.level)));
         }
     }
     internal bool Free(Bounds b){

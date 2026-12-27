@@ -105,7 +105,7 @@ public sealed partial class Meadow {
     internal void SeekFirefly(InkSearch search)=>life.SeekFirefly(search);
     internal void SeekInk(InkSearch search){
         life.SeekInk(search);
-        for(int i=0;i<birds.Length;i++)search.Offer(birds[i]?.root,"雨燕",InkId.Of(InkId.Flight,0,i),0,.44f);
+        for(int i=0;i<birds.Length;i++)search.Offer(birds[i]?.root,"雨燕",InkId.Of(InkId.Flight,0,i),0,.23f);
     }
 }
 public sealed partial class WoodLife : IInkPopulation {
@@ -128,7 +128,9 @@ public sealed partial class WoodLife : IInkPopulation {
         for(int i=0;i<animals.Count;i++){
             var a=animals[i];
             if(a.visible && a.body!=null)
-                search.Offer(a.body.root,InkNames[a.kind],InkId.Of(InkId.Forest,a.isle,i),a.kind==3?0:.19f,.38f,this);
+                search.Offer(a.body.root,InkNames[a.kind],InkId.Of(InkId.Forest,a.isle,i),
+                    WildSize.ForestCentre(a.kind,a.body.root.localScale.x),
+                    WildSize.Grip(WildSize.ForestRadius(a.kind,a.body.root.localScale.x)),this);
         }
     }
 }
@@ -136,7 +138,8 @@ internal sealed partial class ShoreKin {
     static readonly string[] ChickNames={"青羽雏鸟","桃羽雏鸟","蓝羽雏鸟","蓝羽雏鸟","青羽雏鸟","枫羽雏鸟"};
     internal bool CanHost(int site)=>Island>=0 && Living(site);
     internal InkHost Witness(int site)=>new InkHost(models[site],ShoreVoice.Name(site),
-        InkId.Of(InkId.Shore,Island,site/3),site==3?.36f:site==0?.47f:.95f,site==6?.92f:.59f);
+        InkId.Of(InkId.Shore,Island,site/3),WildSize.Centre(site==3?3:site==6?1:0),
+        WildSize.Grip(WildSize.Radius(site==3?3:site==6?1:0)));
     internal void SeekInk(InkSearch search){
         if(Island<0)return;
         int living=0;
@@ -147,13 +150,13 @@ internal sealed partial class ShoreKin {
             var resident=Witness(i);
             search.Offer(resident.Body,resident.Name,resident.Key,resident.Height,resident.Radius);
         }
-        if(HasVisit(0))search.Offer(returned[0],"小雪兔",InkId.Of(InkId.Return,0,0),.22f,.4f);
+        if(HasVisit(0))search.Offer(returned[0],"小雪兔",InkId.Of(InkId.Return,0,0),.099f,.168f);
         // Three chicks share each baked mesh. Reuse their exact perches
         // but give each chick its own saved state, independent of its nest.
         if((Island==3 || Island==5) && HasVisit(Island)){
             for(int i=0;i<3;i++)
                 search.Offer(returned[Island],ChickNames[(Island==3?0:3)+i],
-                    InkId.Of(InkId.Return,Island,i),.21f,.225f,perch:RelicWork.ChickFoot(Island,i));
+                    InkId.Of(InkId.Return,Island,i),.039f,.115f,perch:RelicWork.ChickFoot(Island,i));
         }
     }
 }
@@ -210,7 +213,8 @@ internal sealed partial class SkyShoal : IInkPopulation {
 }
 internal sealed partial class DewCraft {
     internal void SeekInk(InkSearch search){
-        for(int i=0;i<visitors.Length;i++)search.Offer(visitors[i],DewLedger.Animals[i],InkId.Of(InkId.Buddy,0,i),i<3?.26f:0);
+        for(int i=0;i<visitors.Length;i++)search.Offer(visitors[i],DewLedger.Animals[i],InkId.Of(InkId.Buddy,0,i),
+            WildSize.Centre(i),WildSize.Grip(WildSize.Radius(i)));
     }
 }
 public sealed partial class IslandGame {
@@ -221,18 +225,20 @@ public sealed partial class IslandGame {
         inkSearch.Begin(dew,p,view.transform.forward,focus,close==null?wash.Host:default,close!=null);
         if(deep.Active)deep.SeekInk(inkSearch);
         else{
+            plots?.SeekInk(inkSearch);
             if(p.y<95){
                 meadow.SeekInk(inkSearch);
                 kin.SeekInk(inkSearch);
                 reefs.SeekInk(inkSearch);
                 craft.SeekInk(inkSearch);
                 if(returnedTo==3 && keepsake && keepsake.childCount>0)
-                    inkSearch.Offer(keepsake.GetChild(keepsake.childCount-1),"青羽雀",InkId.Of(InkId.Return,3,3),0,.42f);
+                    inkSearch.Offer(keepsake.GetChild(keepsake.childCount-1),"青羽雀",InkId.Of(InkId.Return,3,3),.051f,.138f);
             }
             if(p.y>45)meadow.wild.ports.shoal.SeekInk(inkSearch);
             if(p.y>90)winds.SeekInk(inkSearch);
         }
-        if(buddy && petId>=0)inkSearch.Offer(buddy,DewLedger.Animals[petId],InkId.Of(InkId.Buddy,0,petId),petId<3?.28f:0,.51f);
+        if(buddy && petId>=0)inkSearch.Offer(buddy,DewLedger.Animals[petId],InkId.Of(InkId.Buddy,0,petId),
+            WildSize.Centre(petId),WildSize.Grip(WildSize.Radius(petId)));
         if(vista && (vistaId==2 || vistaId==5))
             for(int i=0;i<vista.childCount;i++)inkSearch.Offer(vista.GetChild(i),vistaId==2?"云鳐":"小鲸",InkId.Of(InkId.Event,vistaId,i),0,1.22f);
         if(!deep.Active && p.y<45)meadow.SeekFirefly(inkSearch);

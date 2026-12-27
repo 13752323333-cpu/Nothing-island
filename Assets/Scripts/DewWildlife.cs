@@ -10,13 +10,13 @@ internal sealed partial class DewCraft {
     public Transform Pet(int id,Transform parent=null){
         var t=Make(DewLedger.Animals[id],parent,m=>{
             switch(id){
-                case 0:ShoreHare.Build(m,false);break;
+                case 0:new WildRabbit(m,true).Build();break;
                 case 1:ShoreKin.YoungDeer(m);break;
                 case 3:RelicWork.AzureFinch(m);break;
                 default:new DewFriends(m).Make(id);break;
             }
-        });
-        t.localScale=Vector3.one*(id==1?.616f:id==5?.48f:id==6?.49f:.4f);
+        },finish:id==6?bell:null);
+        t.localScale=Vector3.one*WildSize.Pet(id);
         if(id<3)t.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
         return t;
     }

@@ -79,7 +79,7 @@ internal sealed partial class ForestMesh {
 
 // Size means semiaxes, in the local frame of the animal. The inexpensive
 // silhouette uses the same curves and pivots with fewer intermediate rings.
-internal abstract class CreatureArt {
+internal abstract partial class CreatureArt {
     protected readonly ForestMesh m;
     protected readonly bool close;
     protected static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;

@@ -37,7 +37,7 @@ public sealed partial class IslandGame {
     readonly InkWash wash=new InkWash();
     int firstGift,waterAtStart;
     bool inkRequest;
-    bool CanSeekInk=>FreeToVisit && !sailing && !dewOpen && !passage.Returning &&
+    bool CanSeekInk=>FreeToVisit && !landscaping && !sailing && !dewOpen && !passage.Returning &&
         (!deep.Active || !deep.Story.Reading) && transfer<0 && trial==null;
     void StepWash(float dt){
         if(dew==null || menu || journalOpen || dewOpen || takingPhoto)return;

@@ -76,6 +76,24 @@ internal sealed class WispCanvas : System.IDisposable {
         var pad=Vector3.one*margin;
         low=Vector3.Min(low,p-pad);high=Vector3.Max(high,p+pad);
     }
+    // Bent blades use the same leaf mask and index buffer as airborne
+    // petals. A zero sprite radius leaves these vertices in world space.
+    internal void Blade(Vector3 root,Vector3 tip,Vector3 across,Color tint,float alpha){
+        if(alpha<=.002f || across.sqrMagnitude<1e-10f)return;
+        int i=total*4;
+        if(i+7>=samples.Length){Dropped+=2;return;}
+        var shape=new Vector4(0,(float)Ink.Leaf,0,1);
+        var bend=Vector3.Lerp(root,tip,.49f)+Vector3.up*(tip.y-root.y)*.21f;
+        var shade=tint*.61f;
+        shade.a=tint.a=Clamp01(alpha);
+        samples[i]=new Sample(root-across,shade,-1,-1,shape);
+        samples[i+1]=new Sample(root+across,shade,1,-1,shape);
+        samples[i+2]=samples[i+5]=new Sample(bend+across,tint,1,0,shape);
+        samples[i+3]=samples[i+4]=new Sample(bend-across,tint,-1,0,shape);
+        samples[i+6]=new Sample(tip+across,tint,1,1,shape);
+        samples[i+7]=new Sample(tip-across,tint,-1,1,shape);
+        Include(bend,(tip-root).magnitude+across.magnitude);total+=2;
+    }
     internal void Mark(Vector3 p,float radius,Color color,float opacity=1,Ink kind=Ink.Glow,
         float angle=0,float aspect=1){
         if(opacity<=.002f || radius<=.0001f)return;

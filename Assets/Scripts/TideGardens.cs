@@ -46,7 +46,7 @@ public sealed partial class TideGardens : IDisposable {
             if(beds[i]==null)continue;
             var go=beds[i].root.gameObject;
             if(near!=go.activeSelf)go.SetActive(near);
-            if(near)beds[i].Swim(t,p,owner.Sound,guest);
+            if(near)beds[i].Swim(t,p,owner.Sound,guest,owner.Habits,i);
         }
     }
     public void Dispose(){
@@ -58,9 +58,12 @@ public sealed partial class TideGardens : IDisposable {
         readonly Pool l;
         readonly int id;
         readonly Color dark,leaf,bud,glow;
-        readonly Material mat;
+        readonly Material mat,moonBell;
         public readonly Transform root;
         readonly Transform[] shoal;
+        readonly Renderer[][] fins;
+        readonly MaterialPropertyBlock stroke=new MaterialPropertyBlock();
+        static readonly int FinBeat=Shader.PropertyToID("_FinBeat");
         readonly Vector3[] prior;
         readonly Vector3 focus;
         readonly Transform relic;
@@ -85,6 +88,7 @@ public sealed partial class TideGardens : IDisposable {
             l=lake;id=l.isle;
             dark=C(Deep[id]);leaf=C(Kelp[id]);bud=C(Bloom[id]);glow=C(Heart[id]);
             mat=new Material(Resources.Load<Shader>("Tide"));
+            if(id==5 && !l.shallow)moonBell=new Material(Resources.Load<Shader>("MoonBell"));
             mat.SetColor("_Deep",dark);mat.SetColor("_GlowTint",bud);mat.SetFloat("_Level",l.level);
             mat.SetVector("_Echo",new Vector4(0,0,0,bell));
             var m=new ForestMesh(6205+317*seed);
@@ -106,18 +110,20 @@ public sealed partial class TideGardens : IDisposable {
             }
             shoal=new Transform[l.shallow?6:16];prior=new Vector3[shoal.Length];
             courses=new SwimCourse[shoal.Length];
+            fins=new Renderer[shoal.Length][];
             for(int j=0;j<shoal.Length;j++){
                 bool lantern=!l.shallow && id==5 && j>=10;
                 int sample=lantern?10:j%2;
-                if(j==sample){
+                if(j!=sample)shoal[j]=Object.Instantiate(shoal[sample]);
+                else if(lantern){
                     var a=new ForestMesh(930+j);
-                    if(lantern)Jelly(a);
-                    else Fish(a,j==0?bud:glow);
-                    shoal[j]=a.Place(lantern?"星水母":"流光鱼",mat,focus,false);
-                }else shoal[j]=Object.Instantiate(shoal[sample]);
+                    new DewFriends(a).Jelly(true);
+                    shoal[j]=a.Place("星水母",moonBell,focus,false);
+                }else shoal[j]=Fish(j==0?bud:glow);
                 shoal[j].SetParent(root,true);
                 float size=l.shallow?Mathf.Clamp(l.depth*1.37f,.17f,.46f):j==0?1.19f:m.Range(.59f,.97f);
-                shoal[j].localScale=Vector3.one*size;
+                shoal[j].localScale=Vector3.one*(lantern?size*.303f:l.shallow?size*.32f:size*.217f);
+                if(!lantern)fins[j]=shoal[j].GetComponentsInChildren<Renderer>();
             }
         }
         void Blade(ForestMesh m,Vector3 origin,float a,float h,float w,Color color,float arch){
@@ -200,24 +206,26 @@ public sealed partial class TideGardens : IDisposable {
                 else m.Oval(q,Vector3.one*s,j%3==0?glow:bud,3,4,2);
             }
         }
-        void Fish(ForestMesh m,Color color){
-            m.ReefFish(new Vector3(.092f,.134f,.313f),Color.Lerp(color,dark,.42f),Color.Lerp(color,C(0xd7ceae),.61f),12,10);
-            for(int k=-1;k<=1;k+=2){
-                var eye=x*k*.071f+z*.177f+y*.037f;
-                m.Oval(eye,Vector3.one*.029f,C(0x12233c),4,7,4);
-                m.Oval(eye+x*k*.021f+y*.009f,Vector3.one*.009f,Color.white,2,5,3);
-                m.Facet(x*k*.075f+z*.08f,x*k*.22f-z*.176f-y*.075f,x*k*.076f-z*.059f,color,4);
-                for(int j=-2;j<=2;j++)
-                    m.Oval(x*k*(.092f-.005f*j*j)+z*.062f*j,Vector3.one*.016f,glow,2,5,3);
+        // The paired templates are shared within a pond. Keep the fins,
+        // tail and corneas in the same motion space as the offshore fry.
+        Transform Fish(Color color){
+            Transform Level(bool near){
+                var fish=ReefAnimal.Make(5,near,color,glow,leaf);
+                var tr=fish.Place(near?"流光鱼":"流光鱼 · 远景",mat,focus,false);
+                var mesh=tr.GetComponent<MeshFilter>().sharedMesh;
+                var bounds=mesh.bounds;bounds.Expand(.24f);mesh.bounds=bounds;
+                return tr;
             }
-            m.Facet(z*.067f+y*.116f,-z*.21f+y*.214f,-z*.165f+y*.1f,color,4);
-        }
-        void Jelly(ForestMesh m){
-            m.Oval(Vector3.zero,new Vector3(.22f,.15f,.22f),bud,2,12);
-            for(int k=0;k<10;k++){
-                var v=Rad(k*Tau/10);
-                m.StemArc(v*.16f,v*.24f-y*.28f,v*.12f-y*m.Range(.36f,.75f),.017f,.004f,glow,5,1);
-            }
+            var detail=Level(true);
+            var distant=Level(false);
+            distant.SetParent(detail,true);
+            var lod=detail.gameObject.AddComponent<LODGroup>();
+            lod.SetLODs(new[]{
+                new LOD(.086f,new Renderer[]{detail.GetComponent<Renderer>()}),
+                new LOD(0,new Renderer[]{distant.GetComponent<Renderer>()})
+            });
+            lod.RecalculateBounds();
+            return detail;
         }
         void Monument(ForestMesh m,ForestMesh mobile,int seed){
             var a=focus;
@@ -334,8 +342,9 @@ public sealed partial class TideGardens : IDisposable {
         public void Chime(Vector3 p,float t){
             bell=t;mat.SetVector("_Echo",new Vector4(p.x,p.y,p.z,t));
         }
-        public void Swim(float t,Vector3 p,IslandSound audio,Vector3? guest){
+        public void Swim(float t,Vector3 p,IslandSound audio,Vector3? guest,AnimalDays habits,int slot){
             mat.SetFloat("_T",t);
+            if(moonBell)moonBell.SetFloat("_WindTime",t);
             float dt=t-lastTime;
             bool jump=dt<=0||dt>.4f;
             bool diving=l.Radius(p.x,p.z)<.89f && p.y<l.level-(l.shallow?-.1f:.58f);
@@ -352,8 +361,11 @@ public sealed partial class TideGardens : IDisposable {
                 if(fitting!=null)Physics.SyncTransforms();
             }
             for(int j=0;j<shoal.Length;j++){
-                float phase=j*2.4f+t*(.29f+.03f*(j%3));
-                float a=id==2?(j/2)*2.4f+t*.33f+(j%2)*(.103f+.22f*(1-attention)):phase;
+                bool jelly=id==5 && !l.shallow && j>=10;
+                var day=habits?.Get(InkId.Of(InkId.Pool,id,slot*64+j),jelly?AnimalKind.Jelly:AnimalKind.Fish);
+                float swim=day?.travel??t;
+                float phase=j*2.4f+swim*(.29f+.03f*(j%3));
+                float a=id==2?(j/2)*2.4f+swim*.33f+(j%2)*(.103f+.22f*(1-attention)):phase;
                 if(id==1)a-=attention*1.88f;
                 var q=At(a,.29f+.044f*(j%6)+.019f*Mathf.Sin(phase*3));
                 q.y-=l.shallow?l.depth*.46f:l.depth*(.38f+.17f*Mathf.Sin(phase*1.43f+j));
@@ -366,31 +378,46 @@ public sealed partial class TideGardens : IDisposable {
                     if(id==5 && j==0)dest=new Vector3(2*l.x-p.x,p.y+1.17f,2*l.z-p.z);
                     if(id==5 && j>=10)q.y+=.24f*Mathf.Sin(phase*4);
                     q=Vector3.Lerp(q,dest,attention);
+                    if(day!=null)q=day.Drift(q,p,.47f-.26f*attention);
                     float r=l.Radius(q.x,q.z);
                     if(r>.66f){q.x=l.x+(q.x-l.x)*.66f/r;q.z=l.z+(q.z-l.z)*.66f/r;}
                     float floor=Floor(new Vector3(q.x,l.level,q.z)).y;
                     q.y=Mathf.Min(l.level-.29f,Mathf.Max(q.y,floor+.29f));
                 }
+                if(l.shallow && day!=null){
+                    float depth=q.y;
+                    q=day.Drift(q,p,.127f);q.y=depth;
+                }
                 float size=shoal[j].localScale.x;
-                bool bellFish=id==5 && !l.shallow && j>=10;
-                q=courses[j].Follow(t,q,p,guest,Rad(phase),size*(bellFish?.81f:.643f),
+                q=courses[j].Follow(t,q,p,guest,Rad(phase),size*(jelly?.81f:.77f),
                     l.shallow?0:size*.17f,true);
                 var v=q-prior[j];prior[j]=q;
                 if(!jump && diving && (q-p).sqrMagnitude<2.3f && v.sqrMagnitude>.00006f)
                     audio?.Play(IslandSound.Fx.Shoal,q,.11f,11,1.8f,1.26f);
                 var fish=shoal[j];fish.position=q;
-                if(bellFish)continue;
+                if(jelly){
+                    if(day!=null){
+                        fish.rotation=Quaternion.Euler(day.Nod,phase*15,day.Tilt);
+                        day.Dress(habits,fish,true);
+                        day.Show(habits,fish,0,size*.69f,"星水母");
+                    }
+                    continue;
+                }
                 if(jump)v=Rad(a+Tau*.25f);
                 if(v.sqrMagnitude>.0000001f){
                     var rot=Quaternion.LookRotation(v);
+                    if(day!=null)rot*=Quaternion.Euler(day.Nod*.47f,0,day.Tilt);
                     fish.rotation=jump?rot:Quaternion.Slerp(fish.rotation,rot,1-Mathf.Exp(-dt*8));
                 }
+                day?.Swim(habits,fish,fish.position-fish.forward*(.105f*size),size*.587f,"流光鱼");
+                stroke.SetVector(FinBeat,new Vector4(7.61f*swim+j*2.43f,day?.Excited??0,j*.037f,size));
+                foreach(var fin in fins[j])fin.SetPropertyBlock(stroke);
             }
             lastTime=t;last=p;
         }
         public void Dispose(){
             IslandResources.FreeMeshes(root,true);
-            IslandResources.Free(mat);
+            IslandResources.Free(moonBell);IslandResources.Free(mat);
         }
     }
 }

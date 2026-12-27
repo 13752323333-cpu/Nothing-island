@@ -19,6 +19,11 @@ internal sealed partial class DewCraft {
             if(!guest)continue;
             if(guest.gameObject.activeSelf!=home)guest.gameObject.SetActive(home);
             if(!home)continue;
+            if(Habits!=null){
+                var day=Habits.Get(InkId.Of(InkId.Buddy,0,i),(AnimalKind)i);
+                day.AtHome(Habits,guest,terrace.TransformPoint(Perches[i]),i<3?.86f:1.12f,DewLedger.Animals[i]);
+                continue;
+            }
             float wave=Sin(t*1.83f+i);
             guest.localPosition=Perches[i]+Y*(i>=3?.19f*wave:.032f*Abs(wave));
             guest.localRotation=Quaternion.Euler(0,180+22*wave+i*9,0);

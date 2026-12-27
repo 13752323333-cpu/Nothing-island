@@ -53,6 +53,7 @@ public sealed partial class IslandGame {
         Shader.SetGlobalVector(FriendGround,Vector4.zero);
         if(dew==null)return;
         if(Application.isPlaying)dew.Save();
+        wildlife=null;
         caches.Dispose();
         fitting?.Dispose();craft.Dispose();landscapes?.Dispose();dew=null;
     }
@@ -225,9 +226,10 @@ public sealed partial class IslandGame {
         if(!buddy.gameObject.activeSelf)return;
         patAge=Max(0,patAge-dt);
         bool pat=patAge>0;
+        var day=wildlife?.Get(InkId.Of(InkId.Buddy,0,petId),(AnimalKind)petId);
         var heading=Quaternion.Euler(0,pat?face:yaw,0);
         bool earth=petId<3 && grounded && !swimming && !deep.Active && !sailing;
-        var target=p+heading*(pat?new Vector3(.68f,0,1.12f):new Vector3(1.39f,0,.58f));
+        var target=p+heading*(pat?new Vector3(.68f,0,1.12f):new Vector3(petId==5?2.38f:1.39f,0,.58f));
         int level=dew.Level(petId);
         if(!pat && level>=2 && tracking>=0 && !dewOpen){
             var goal=TaskGoal(tracking);
@@ -242,6 +244,15 @@ public sealed partial class IslandGame {
                     target=p+along*2.43f+shoulder*1.42f;
                 }
             }
+        }
+        // Returning to a call and guiding a traveller take priority over play.
+        float wander=pat || tracking>=0 && level>=2?0:1-InverseLerp(.21f,3.3f,travelSpeed);
+        if(day!=null && wander>0){
+            var aim=day.Aim(target,p,.79f*wander);
+            var offset=aim-p;
+            if(earth && offset.sqrMagnitude>.01f)
+                aim=p+offset.normalized*IslandContact.Reach(p+Vector3.up*.5f,offset.normalized,offset.magnitude,.19f);
+            target=aim;
         }
         float lift=earth?0:petId==3?.92f:1.28f;
         if(earth){
@@ -264,6 +275,10 @@ public sealed partial class IslandGame {
         pace=MoveTowards(pace,step?Clamp01(walked/Max(.0001f,dt*1.241f)):0,dt*12);
         stride=Repeat(stride+Min(walked*(petId==1?7.4f:9.2f),dt*21),2*PI);
         friendPose.SetVector(PetStrideVector,new Vector4(stride,pace,pat?Clamp01(patAge*4):0,earth?0:1));
+        if(day!=null){
+            friendPose.SetVector(AnimalDay.Pose,day.Shape*(pat?0:.29f+.71f*wander));
+            friendPose.SetFloat(AnimalDay.Clock,day.travel);
+        }
         friendSkin.SetPropertyBlock(friendPose);
         var delta=pat?p-buddy.position:gap.sqrMagnitude>.4f?gap:p-buddy.position;
         delta.y=0;
@@ -274,7 +289,23 @@ public sealed partial class IslandGame {
             basePoint.y=(Abs(ground-p.y)<.86f?ground:target.y)+.021f*pace*Abs(Sin(stride));
         }else basePoint.y=target.y+(earth?(gap.sqrMagnitude>.16f?.17f*Abs(Sin(clock*8)):0):.14f*Sin(clock*3.4f));
         if(pat)basePoint.y+=Abs(Sin(patAge*5))*.21f;
+        if(day!=null && !pat){
+            basePoint.y+=wander*(day.Bounce*.19f-(earth?0:.41f*day.Tuck+.23f*day.taste));
+            if(day.mood==InkMood.Fear || day.mood==InkMood.Blame){
+                var away=Vector3.ProjectOnPlane(basePoint-p,Vector3.up);
+                if(away.sqrMagnitude>.01f)buddy.rotation=Quaternion.LookRotation(away);
+            }
+        }
         buddy.position=basePoint;
+        if(day!=null){
+            float size=WildSize.Radius(petId);
+            var head=basePoint+Vector3.up*WildSize.Centre(petId);
+            var food=(earth?target+Vector3.up*.027f:target)+buddy.forward*WildSize.Nose(petId);
+            var diff=target-basePoint;
+            if(earth)diff.y=0;
+            day.Reach(food,pat || wander<.32f?10:diff.magnitude,earth?size*.36f+.01f:.32f);
+            wildlife.See(day,head,size,DewLedger.Animals[petId],buddy.forward);
+        }
         if(earth)PetContact(buddy,petId,IslandContact.Surface(basePoint,.39f),stride,pace);
         if(level==3){
             if(!friendStar){
@@ -299,6 +330,7 @@ public sealed partial class IslandGame {
             if(vistaId==6)at=HiddenCove.Center+Vector3.up*.19f;
             else at+=Vector3.up*Sin(clock)*.55f;
             vista.SetPositionAndRotation(at,Quaternion.Euler(0,speed*clock,0));
+            VisitAnimals();
         }
         droplet.gameObject.SetActive(here && dew.gathered<3);
         if(!here || dew.gathered>=3)return;
@@ -325,6 +357,10 @@ public sealed partial class IslandGame {
                 keepsake=craft.Piece(kind,craft.root,at);
                 if(i==3)craft.Pet(3,keepsake).localPosition=Vector3.up*2.76f;
             }
+        }
+        if(i==3 && keepsake && wildlife!=null){
+            var finch=wildlife.Get(InkId.Of(InkId.Return,3,3),AnimalKind.Finch);
+            finch.Perch(wildlife,keepsake.GetChild(keepsake.childCount-1),.21f,WildSize.Radius(3),"青羽雀");
         }
         if(dew.Finished(5) && deep.Active && deep.Isle==5)deep.WelcomeAnswer();
         if(!nest && dew.story[0]>=3)nest=craft.Piece(6,craft.terrace,new Vector3(3.21f,0,-.28f));

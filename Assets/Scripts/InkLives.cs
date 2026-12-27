@@ -6,7 +6,7 @@ using UnityEngine;
 // from a pool can change owner, and several siblings can share one route.
 internal static class InkId {
     internal const int Shore=1,Forest=2,Flight=3,Pool=4,Ocean=5,Ray=6,Koi=7,
-        Buddy=8,Return=9,Light=10,Event=11;
+        Buddy=8,Return=9,Light=10,Event=11,Plot=12;
     internal static int Of(int family,int island,int animal)=>(family<<24)|(island<<20)|animal;
     internal static int Firefly(int island,int x,int z)=>Of(Light,island,((x&1023)<<10)|(z&1023));
 }
@@ -33,7 +33,7 @@ internal sealed partial class DewLedger {
         byAnimal=new Dictionary<int,InkFate>(inkLives.Count);
         for(int i=inkLives.Count-1;i>=0;i--){
             var a=inkLives[i];
-            if(a==null || (a.key>>24)<1 || (a.key>>24)>InkId.Event ||
+            if(a==null || (a.key>>24)<1 || (a.key>>24)>InkId.Plot ||
                 a.mood < -1 || a.mood>=7 || a.mood<0 && !(a.safeUntil>inkTime && a.safeUntil<=inkTime+300) ||
                 byAnimal.ContainsKey(a.key)){
                 inkLives.RemoveAt(i);continue;

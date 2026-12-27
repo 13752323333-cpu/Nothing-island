@@ -3,6 +3,20 @@
 #include "YieldingLeaves.cginc"
 
 float4 _BranchWake;
+float4 _AnimalPortrait;
+// Clear the line to the chest only. Keep seed heads behind the subject,
+// floor plants at its feet, and plants on either side of the picture.
+void ClearPortrait(float3 fromEye,float2 pixel){
+    float3 ray=_AnimalPortrait.xyz-_WorldSpaceCameraPos;
+    float t=dot(ray,fromEye)/max(.0001,dot(ray,ray));
+    if(t<=0 || t>=.983)return;
+    float3 side=fromEye-t*ray;
+    float width=max(.012,(.27+.96*t)*_AnimalPortrait.w);
+    float edge=dot(side,side)/(width*width);
+    float fade=1-smoothstep(.69,1.22,edge);
+    fade*=1-smoothstep(.874,.983,t);
+    clip(1.-fade-.00001-frac(52.982*frac(dot(floor(pixel),float2(.06711,.00584)))));
+}
 float2 BranchRoot(float3 basePoint){
     float2 offset=basePoint.z>.5?basePoint.xy:float2(0,0);
     return mul(unity_ObjectToWorld,float4(offset.x,0,offset.y,1)).xz;
@@ -49,6 +63,7 @@ float3 PartLeaves(float3 world){
 // Applying screen-door alpha to a whole crown leaves a stippled face.
 void ClearCanopy(float3 world,float2 pixel){
     float3 v=world-_WorldSpaceCameraPos;
+    UNITY_BRANCH if(_AnimalPortrait.w>0){ClearPortrait(v,pixel);return;}
     UNITY_BRANCH if(dot(v,v)<36 && _WakeActors>.5){
         float3 focus=_BranchWake.w>.5?_BranchWake.xyz:_BrushNow.xyz+float3(0,1.28,0);
         float3 ray=focus-_WorldSpaceCameraPos;

@@ -93,24 +93,31 @@ float3 ReefTone(float3 col,float3 tag,float3 p,float2 ink,float3 dye,float3 n,fl
                 float mask=0.,scale=0.;
                 float2 uv=0.;
                 if(zone>5.5){
-                    mask=smoothstep(-.012,.133,p.y)*smoothstep(1.13,1.32,p.z);
-                    uv=float2(p.x*5.1,(p.z+p.y*.63)*5.);
-                    scale=.77;
+                    mask=smoothstep(-.095,.095,p.y)*smoothstep(1.03,1.27,p.z);
+                    uv=float2((p.x+.33*p.y*sign(p.x))*6.1,(p.z+p.y*.39)*5.53);
+                    scale=.94;
                 }else{
                     mask=smoothstep(-.248,-.077,p.y)*smoothstep(.55,.71,abs(p.x));
-                    uv=float2(abs(p.x)*6.3,p.z*5.78+1.632*sin(2.3*p.x));
-                    scale=.66;
+                    uv=float2(abs(p.x)*8.14,p.z*8.05+1.632*sin(2.3*abs(p.x)));
+                    scale=.87;
                 }
                 float fleck=TurtleMosaic(uv);
-                col=lerp(col,col*lerp(float3(1.26,1.16,.96),float3(.426,.618,.676),fleck)+
-                    float3(.058,.042,.012)*(1.-fleck),mask*scale*detail);
+                float3 plates=col*float3(.38,.454,.29)+float3(.035,.022,.009);
+                float3 border=col*.46+float3(.624,.481,.257);
+                col=lerp(col,lerp(border,plates,fleck),mask*scale*detail);
             }
             if(abs(zone-1.)<.22){
                 float ribs=.5+.5*cos(ink.x*50.27);
                 col+=tint*(.106+.174*rim+.075*ribs);
                 col+=float3(.083,.117,.134)*rim*rim;
             }
-            if(zone<.2 && (abs(species-2)<.2 || species>5.5)){
+            if(zone<.2 && abs(species-2)<.2){
+                // A flat ocellus stays round on the coarse mesh too.
+                float disk=length((p.zy-float2(-.417,.287))*float2(1.,.94));
+                col=lerp(col,float3(.95,.91,.735),1.-smoothstep(.107,.119,disk));
+                col=lerp(col,float3(.016,.019,.036),1.-smoothstep(.081,.092,disk));
+            }
+            if(zone<.2 && (abs(species-2)<.2 || (species>5.5 && species<7.5) || abs(species-11)<.2)){
                 float2 q=p.zy*float2(21,24);
                 q.x+=floor(q.y)*.5;
                 float2 f=frac(q)-.5;

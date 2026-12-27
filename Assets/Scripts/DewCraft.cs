@@ -11,6 +11,7 @@ internal sealed partial class DewCraft : System.IDisposable {
         Tile=C(0x206966),Leaf=C(0x69ba71),Mint=C(0xa3efd1),Gold=C(0xffba3e),
         Rose=C(0xff7795),Ink=C(0x382631),Sea=C(0x3486a5);
     readonly Dictionary<string,Mesh> shapes=new Dictionary<string,Mesh>();
+    readonly Material bell=new Material(Resources.Load<Shader>("MoonBell"));
     readonly Material paint=new Material(Resources.Load<Shader>("ShoreKin"));
     readonly Material wood=new Material(Resources.Load<Shader>("DewWood"));
     readonly Material aurora=new Material(Resources.Load<Shader>("DewLight"));
@@ -23,6 +24,7 @@ internal sealed partial class DewCraft : System.IDisposable {
     }
     public void TimeOfDay(float time){
         if(sprigPaint)sprigPaint.SetFloat("_WindTime",time);
+        bell.SetFloat("_WindTime",time);
         paint.SetFloat("_WindTime",time);aurora.SetFloat("_WeatherTime",time);
         for(int i=0;i<silkWings.Length;i++)if(silkWings[i])silkWings[i].SetFloat("_DewTime",time);
     }
@@ -54,7 +56,7 @@ internal sealed partial class DewCraft : System.IDisposable {
     public void Dispose(){
         Release(root);
         foreach(var shape in shapes.Values)IslandResources.Free(shape);
-        IslandResources.Free(paint);IslandResources.Free(wood);IslandResources.Free(aurora);
+        IslandResources.Free(bell);IslandResources.Free(paint);IslandResources.Free(wood);IslandResources.Free(aurora);
         IslandResources.Free(jewels);
         IslandResources.Free(sprigPaint);HerbGarden.ClearShade();
         foreach(var wing in silkWings)if(wing)IslandResources.Free(wing);

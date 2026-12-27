@@ -6,7 +6,8 @@ public sealed partial class WoodLife {
     sealed class Animal {
         public ForestFriends.Body body;
         public Transform shadow;
-        public Vector3 home,foot,start,goal,normal;
+        public Vector3 home,foot,start,goal,normal,mealPatch;
+        public int mealTurn=-1;
         public float wait,hop,alert,yaw,size;
         public bool visible;
         public int kind,isle;
@@ -176,9 +177,10 @@ public sealed partial class WoodLife {
             a.body=meadow.friends.Spawn(a.kind,a.home);
             if(a.kind!=3)a.shadow=meadow.Panel(true);
         }
-        a.body.root.localScale=Vector3.one*a.size;
+        float scale=WildSize.Forest(a.kind,a.size);
+        a.body.root.localScale=Vector3.one*scale;
         if(a.shadow){
-            a.shadow.localScale=Vector3.one*a.size*1.54f;
+            a.shadow.localScale=Vector3.one*scale*(a.kind==0?.93f:1.49f);
             a.shadow.gameObject.SetActive(true);
         }
         a.body.root.gameObject.SetActive(true);a.visible=true;
@@ -189,7 +191,8 @@ public sealed partial class WoodLife {
         pooled[a.kind].Push((a.body,a.shadow));
         a.body=null;a.shadow=null;a.visible=false;
     }
-    void Wheel(Animal a,Vector3 p,Vector3 eye,float t,float dt){
+    void Wheel(Animal a,Vector3 p,Vector3 eye,float t,float dt,AnimalDay day){
+        t=day?.travel??t;
         // A flock circles its own ridge. A passing traveller widens the
         // circle and lifts the flock before it settles above the nest.
         var visitor=wake.Nearest(a.home,p,out _);
@@ -200,11 +203,13 @@ public sealed partial class WoodLife {
         float r=4.27f+.826f*Mathf.Sin(a.phase)+a.alert*2.77f;
         float height=4.71f+.673f*Mathf.Sin(a.phase)+.616f*Mathf.Sin(phase*2)+4.16f*a.alert;
         var q=a.home+new Vector3(Mathf.Cos(phase)*r,height,Mathf.Sin(phase)*r*.74f);
+        if(day!=null)q=day.Drift(q,p,1.16f);
         float y=a.isle==HiddenCove.Index?HiddenCove.Floor(q):chart.islands[a.isle].Floor(q);
         q.y=Mathf.Max(q.y,y+2.62f);
         var v=new Vector3(-Mathf.Sin(phase)*r,1.23f*Mathf.Cos(phase*2),Mathf.Cos(phase)*r*.74f);
-        a.body.root.SetPositionAndRotation(q,Quaternion.LookRotation(v)*Quaternion.Euler(0,0,19+13*Mathf.Sin(phase)));
-        a.body.Pose(t+a.phase,0,a.alert,(q-eye).sqrMagnitude);
+        a.body.root.SetPositionAndRotation(q,Quaternion.LookRotation(v)*Quaternion.Euler(day?.Nod??0,0,19+13*Mathf.Sin(phase)+(day?.Tilt??0)));
+        a.body.Pose(t+a.phase,0,a.alert,(q-eye).sqrMagnitude,day?.Shape??default);
+        day?.Show(Habits,a.body.root,0,.221f,InkNames[3]);
         if(Sound!=null && (q-p).sqrMagnitude<26*26){
             Sound.Play(IslandSound.Fx.Swift,q,.153f,29,6.72f,1/a.size);
             if(a.alert>.1f)Sound.Play(IslandSound.Fx.Flap,q,.107f,15,2.32f,1.26f/a.size);
@@ -222,10 +227,33 @@ public sealed partial class WoodLife {
         ground=hit.point;normal=hit.normal;
         return true;
     }
+    Vector3 FeedingGround(Animal a,AnimalDay day,Vector3 patch,int isle){
+        if(!day.Hungry || day.mood>=0){a.mealTurn=-1;return patch;}
+        if(a.mealTurn==day.turn)return a.mealPatch;
+        a.mealTurn=day.turn;
+        var start=a.foot;
+        var to=Vector3.ProjectOnPlane(patch-start,Vector3.up);
+        // Leave the leaf where it was found. A slower snail cannot cross
+        // a clearing during a single meal, so pick within a short crawl.
+        float span=a.kind==2?.016f:a.kind==0?.67f:.92f;
+        float margin=a.kind==2?.036f:a.kind==0?.066f:.13f;
+        if(to.sqrMagnitude>.0000001f){
+            float room=IslandContact.Reach(start+Vector3.up*(margin+.083f),to.normalized,span,margin);
+            to=Vector3.ClampMagnitude(to,Mathf.Max(0,room-.006f));
+        }
+        for(int i=0;i<4;i++,to*=.55f){
+            if(!Support(start+to,isle,out var spot,out _) || Mathf.Abs(spot.y-start.y)>.18f)continue;
+            var pool=pools.At(spot);
+            if(a.kind!=0 && pool!=null && spot.y<=pool.level+.013f)continue;
+            return a.mealPatch=spot;
+        }
+        return a.mealPatch=start;
+    }
     void Roam(float t,Vector3 p,int index,float vista,Vector3 eye){
         if(index<0 && HiddenCove.Above(p) && Mathf.Abs(p.y-HiddenCove.Floor(p))<15)index=HiddenCove.Index;
         float dt=Mathf.Clamp(wake.Delta,0,.08f);
-        foreach(var a in animals){
+        for(int slot=0;slot<animals.Count;slot++){
+            var a=animals[slot];
             float range=a.kind==3?52:31;
             if(a.visible)range+=3;
             bool show=a.isle==index && (a.home-p).sqrMagnitude<range*range && (vista<.36f||a.home.z< -7);
@@ -233,16 +261,18 @@ public sealed partial class WoodLife {
                 if(a.visible)Depart(a);
                 continue;
             }
+            var day=Habits?.Get(InkId.Of(InkId.Forest,a.isle,slot),(AnimalKind)((int)AnimalKind.Frog+a.kind));
+            if(day!=null)dt=Habits.Dt;
             if(a.kind==3){
                 if(!a.visible)Arrive(a);
-                Wheel(a,p,eye,t,dt);
+                Wheel(a,p,eye,t,dt,day);
                 continue;
             }
             if(!a.visible){
                 if(!Support(a.home,index,out a.foot,out a.normal))continue;
                 Arrive(a);
                 a.start=a.goal=a.foot;a.wait=Mathf.Repeat(a.phase,2.64f)+.39f;
-                a.hop=1;a.yaw=125+a.phase*24;a.alert=0;
+                a.hop=1;a.yaw=125+a.phase*24;a.alert=0;a.mealTurn=-1;
             }
             var nearest=wake.Nearest(a.foot,p,out var path);
             var delta=a.foot-nearest;
@@ -250,24 +280,27 @@ public sealed partial class WoodLife {
             bool spring=a.alert<.25f && alert>=.25f;
             a.alert=Mathf.MoveTowards(a.alert,alert,dt*(alert>a.alert?5:1.68f));
             delta.y=0;path.y=0;
-            float phase=t+a.phase;
+            float phase=(day?.travel??t)+a.phase;
             var away=(delta.normalized+Vector3.Cross(path,Vector3.up)*Mathf.Sign(Mathf.Sin(a.phase+1))*.67f).normalized;
             float leap=0;
             bool airborne=a.hop<1;
             var last=a.foot;
+            var patch=day?.Aim(a.home,nearest,a.kind==2?.026f:a.kind==0?.56f:.84f)??a.home;
+            if(day!=null)patch=FeedingGround(a,day,patch,index);
             Vector3 direction;
             if(a.kind==0){
-                a.wait-=dt;
-                if(a.hop>=1 && (spring || a.wait<=0)){
+                a.wait-=dt*(day?.Tempo??1);
+                if(day!=null && (day.Hungry && !day.InReach || day.Excited>.3f))a.wait=Mathf.Min(a.wait,.34f);
+                if(a.hop>=1 && (spring || a.wait<=0 && !(day?.InReach??false) && (day?.rest??0)<.74f)){
                     // Sample the landing once. Pausing beside a frog cannot
                     // suspend it halfway up a jump or flip the arc mid-air.
                     a.wait=2.13f+Mathf.Repeat(phase,1.87f);
-                    var target=a.home+ForestMesh.Rad(phase*1.36f)*.73f;
-                    if(alert>.12f && (a.foot-a.home).sqrMagnitude<2.25f)target=a.foot+away*1.52f;
+                    var target=day!=null?patch:a.home+ForestMesh.Rad(phase*1.36f)*.73f;
+                    if((spring || day==null || !day.Hungry) && alert>.12f && (a.foot-a.home).sqrMagnitude<2.25f)target=a.foot+away*.81f;
                     var to=target-a.foot;to.y=0;
                     float reach=IslandContact.Reach(a.foot+Vector3.up*.32f,to.normalized,to.magnitude,.175f);
                     target=a.foot+to.normalized*reach;
-                    if(reach>.21f && Support(target,index,out var dest,out _) && Mathf.Abs(dest.y-a.foot.y)<.65f){
+                    if(reach>.075f && Support(target,index,out var dest,out _) && Mathf.Abs(dest.y-a.foot.y)<.65f){
                         a.start=a.foot;a.goal=dest;a.hop=0;
                     }
                 }
@@ -279,11 +312,16 @@ public sealed partial class WoodLife {
                 bool snail=a.kind==2;
                 float f=t*(snail?.119f:.67f)+a.phase;
                 var target=a.home+new Vector3(Mathf.Sin(f),0,.84f*Mathf.Cos(f))*(snail?.56f:1.12f);
-                float speed=snail?.074f*(1-a.alert):.58f+1.21f*a.alert;
-                if(!snail)target+=away*(1.34f*a.alert);
+                float speed=snail?.007f*(1-a.alert):.41f+.67f*a.alert;
+                if(day!=null){
+                    target=patch;
+                    speed*=day.InReach || day.rest>.66f?0:Mathf.Max(.18f,day.Tempo);
+                }
+                if(!snail && day?.Hungry!=true)target+=away*(.64f*a.alert);
                 direction=target-a.foot;direction.y=0;
                 var step=Vector3.ClampMagnitude(direction,speed*dt);
-                if(step.sqrMagnitude>1e-8f && IslandContact.Reach(a.foot+Vector3.up*.31f,direction.normalized,step.magnitude,.17f)>=step.magnitude*.95f)
+                float margin=snail?.036f:.13f;
+                if(step.sqrMagnitude>1e-12f && IslandContact.Reach(a.foot+Vector3.up*(margin+.083f),direction.normalized,step.magnitude,margin)>=step.magnitude*.95f)
                     a.foot+=step;
             }
             bool supported=Support(a.foot,index,out var floor,out var normal);
@@ -296,13 +334,13 @@ public sealed partial class WoodLife {
             }else if(supported){
                 a.normal=Vector3.Slerp(a.normal,normal,Mathf.Clamp01(dt*13));
                 if(leap==0)a.foot=floor;
-                a.shadow.SetPositionAndRotation(floor+normal*.032f,Quaternion.FromToRotation(Vector3.back,normal));
+                a.shadow.SetPositionAndRotation(floor+normal*.003f,Quaternion.FromToRotation(Vector3.back,normal));
             }
             if(direction.sqrMagnitude>.0001f)
                 a.yaw=Mathf.MoveTowardsAngle(a.yaw,Mathf.Atan2(direction.x,direction.z)*Mathf.Rad2Deg,dt*(a.kind==2?38:389));
             var tilt=Quaternion.FromToRotation(Vector3.up,Vector3.Lerp(a.normal,Vector3.up,leap).normalized);
             var turn=Quaternion.Euler(0,a.yaw,0);
-            a.body.root.SetPositionAndRotation(a.foot+Vector3.up*(leap*.59f+.009f),tilt*turn);
+            a.body.root.SetPositionAndRotation(a.foot+Vector3.up*(leap*.26f+.002f),tilt*turn);
             if(Sound!=null && (a.foot-p).sqrMagnitude<169){
                 var lake=pools.At(a.foot);
                 bool wet=lake!=null && a.foot.y<=lake.level+.03f;
@@ -315,7 +353,15 @@ public sealed partial class WoodLife {
                         a.kind==2?.026f:.068f,a.kind==2?6:9,a.kind==2?3.3f:.92f,1.38f);
                 }
             }
-            a.body.Pose(phase,leap,a.alert,(a.foot-eye).sqrMagnitude);
+            a.body.Pose(phase,leap,a.alert,(a.foot-eye).sqrMagnitude,day?.Shape??default);
+            if(day!=null){
+                float scale=a.body.root.localScale.x;
+                float size=WildSize.ForestRadius(a.kind,scale);
+                if(!day.Hungry)patch=a.foot;
+                var food=patch+turn*Vector3.forward*(size*.86f)+Vector3.up*(size*.17f);
+                day.Reach(food,leap+(patch-a.foot).magnitude,a.kind==2?.009f:a.kind==0?.087f:.062f);
+                Habits.See(day,a.body.root.position+Vector3.up*WildSize.ForestCentre(a.kind,scale),size,InkNames[a.kind],a.body.root.forward);
+            }
         }
     }
     // Deterministic cells belong to the island. Only the visible neighbourhood
@@ -328,6 +374,7 @@ public sealed partial class WoodLife {
         public Vector3 origin,lit;
         public int seen;
         public InkGlimmer link;
+        public AnimalDay day;
         public int x,z,island;
         public float phase,way,rate,blink,glint;
     }
@@ -338,7 +385,7 @@ public sealed partial class WoodLife {
         var pool=pools.At(q);
         return pool==null?floor:Mathf.Max(floor,pool.level);
     }
-    void Fireflies(float t,Vector3 p,int index,float presence){
+    void Fireflies(float t,Vector3 p,int index,float presence,Vector3 eye){
         int frame=Time.frameCount;
         var island=chart.islands[index];
         Vector3 local=p-island.P;
@@ -374,14 +421,31 @@ public sealed partial class WoodLife {
             Color light=glint<-.81f?new Color(.56f,.93f,.91f):new Color(1,.73f+.14f*glint,.26f);
             float lift=airborne?.64f+2.67f*way*way+.34f*Mathf.Sin(drift*1.6f):.092f+.09f*blink;
             q.y=floor+lift;
-            if(!airborne && insect){
+            bool inspect=insect && (eye-q).sqrMagnitude<1.44f;
+            if(!inspect && !airborne && insect){
                 Glow(q,.48f,light,.22f*pulse*fade,1);
                 q.y+=.046f*Mathf.Sin(phase+t);
             }
             if(insect && fade>.17f){
+                if(Habits!=null){
+                    var day=Habits.Light(ref f.day,InkId.Firefly(index,x,z));
+                    var target=day.Drift(q,p,airborne?.54f:.15f);
+                    target.y=Mathf.Max(floor+.064f,Mathf.Lerp(target.y,floor+.116f,Mathf.Max(day.taste,day.Tuck)));
+                    q=Vector3.Lerp(q,target,Mathf.Clamp01((fade-.17f)*4));
+                    pulse*=.94f-.53f*day.Tuck+.19f*day.Excited;
+                    day.FeedOnRoute(q-Vector3.up*.057f,.029f);
+                    var course=Quaternion.Euler(9+day.Nod,phase*24+day.time*12,day.Tilt);
+                    Habits.See(day,q,.012f,"萤火虫",course*Vector3.forward);
+                    if(inspect && (eye-q).sqrMagnitude<.73f){
+                        meadow.friends.Flash(q,course,pulse,airborne?1:.26f,day);
+                        var lightAt=q+course*new Vector3(0,-.0011f,-.0037f);
+                        Glow(lightAt,.012f,light,.31f*pulse,1);
+                    }else inspect=false;
+                }
                 f.lit=q;f.seen=frame;
                 f.link?.Move(q,frame);
             }
+            if(inspect && Habits!=null && f.seen==frame)continue;
             float size=(insect?.235f:.123f)*(.83f+.32f*blink);
             Glow(q,size,light,fade*pulse*(insect?1:.79f),insect?4+.24f*Mathf.Sin(t*23+phase):0);
             if(airborne && insect){
@@ -439,7 +503,7 @@ public sealed partial class WoodLife {
             }
         }
         else if(index>=0 && presence>.001f){
-            Fireflies(t,p,index,presence);
+            Fireflies(t,p,index,presence,cam.position);
             Shafts(t,cam,p,index,presence);
         }
         float aura=!underTrees?Mathf.Lerp(1,.085f,CloudFlight.Sky(p.y)):.13f;

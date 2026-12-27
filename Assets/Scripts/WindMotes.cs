@@ -252,6 +252,12 @@ internal sealed partial class WindMotes : System.IDisposable {
         bool reading=submerged && water.ReadingPage;
         if(submerged)Currents(water,t);
         if(fight==null || !fight.Active)lastDuel=null;
+        if(world.Habits?.portrait!=null && fight?.Active!=true){
+            traceTime=-1;
+            DrawDays(world.Habits,p);
+            brush.Flush();
+            return;
+        }
         DrawWash(fight,t,player);
         if(fight!=null && fight.Active)Clash(fight,p+Y);
         else if(scene!=null && scene.Active && scene.Site>=0 && kin.Island>=0)TraceScene(world,kin,scene,p,t,player);
@@ -313,6 +319,7 @@ internal sealed partial class WindMotes : System.IDisposable {
             Wind(p+Y*1.14f,at,t,dt,speaking,still,resident);
         }
         else traceTime=-1;
+        if(!reading && !finale && fight?.Active!=true && world.Habits!=null)DrawDays(world.Habits,p);
         brush.Flush();
     }
     internal void Show(bool value){

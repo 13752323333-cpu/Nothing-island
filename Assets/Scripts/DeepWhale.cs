@@ -24,7 +24,8 @@ public sealed partial class DeepSea {
         var adult=animals[0];
         joining=Mathf.Min(8,joining+dt);
         float f=Mathf.SmoothStep(0,1,Mathf.Clamp01(joining/5.2f));
-        float wave=t*.72f;
+        var day=Habits?.Get(InkId.Of(InkId.Ocean,isle,512),AnimalKind.Whale);
+        float wave=(day?.travel??t)*.72f;
         Vector3 beside=-adult.right*(7.07f+.58f*Sin(wave*.47f))-adult.forward*(1.11f+1.78f*Sin(wave));
         beside+=Y*(2.077f+1.037f*Sin(wave*1.78f));
         var approach=-adult.forward*14+Y*7.36f-adult.right*2.52f;
@@ -32,6 +33,10 @@ public sealed partial class DeepSea {
         // Use the same current as its parent. Ease through the tight turns.
         var heading=Quaternion.LookRotation(adult.forward+adult.right*(.42f*(1-f))+
             Y*(.183f*Mathf.Cos(wave*1.78f)-.27f*(1-f)));
+        if(day!=null){
+            pos=day.Drift(Origin+pos,lastVisitor,.96f*f)-Origin;
+            heading*=Quaternion.Euler(day.Nod*.39f,0,day.Tilt);
+        }
         if(joining<=dt){
             companion.localPosition=pos;
             companion.localRotation=heading;
@@ -42,6 +47,8 @@ public sealed partial class DeepSea {
         }
         companion.localScale=Vector3.one*Mathf.SmoothStep(.008f,.914f,joining/1.31f);
         calfBody.Swim(t,companion.position,companion.rotation,lastVisitor,partner,adultBody);
+        day?.Swim(Habits,companion,companion.TransformPoint(-.682f*Z),
+            Mathf.Max(.22f,3.46f*companion.localScale.x),"小星纹鲸");
         if(answer)answer.transform.position=Vector3.Lerp(reflection,Mouth(true),f);
     }
     // Visual and silent play use the same response window as the second voice.

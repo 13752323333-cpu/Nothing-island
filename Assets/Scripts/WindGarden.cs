@@ -283,6 +283,7 @@ public sealed partial class WindGarden : IDisposable {
         }
         for(int i=0;i<school.Length;i++){
             var pose=RayVoyage.Sample(i,clock,p);
+            if(Habits!=null)Glide(i,p,paired,other,ref pose);
             school[i].SetPositionAndRotation(pose.center,pose.rotation);
             school[i].localScale=Vector3.one*pose.scale;
             // Hysteresis prevents switching every frame during a slow turn.

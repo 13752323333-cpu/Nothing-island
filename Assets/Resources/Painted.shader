@@ -116,6 +116,8 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
  float4 frag(v2f i):SV_Target {
     float d=distance(i.world,_WorldSpaceCameraPos);
     if(_Kind==2)clip(d-1.12);
+    UNITY_BRANCH if(_AnimalPortrait.w>0 && (_Kind==1 || _Kind==14 || _Kind==19))
+        ClearPortrait(i.world-_WorldSpaceCameraPos,i.pos.xy);
     #ifdef GROVE_STUDY
     float3 islandColor=GroveFloor(i.world,i.col,d,SHADOW_ATTENUATION(i),i.normal,i.bed);
     // Reserve the riverbed caustics and extra grit for the shaped terrain.

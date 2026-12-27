@@ -95,7 +95,7 @@ internal sealed class DewPortrait : System.IDisposable {
         lens=new GameObject("试衣镜").AddComponent<Camera>();
         lens.cullingMask=1<<24;lens.clearFlags=CameraClearFlags.SolidColor;
         lens.backgroundColor=new Color(.065f,.21f,.25f);
-        lens.nearClipPlane=.019f;lens.farClipPlane=8;lens.fieldOfView=32;
+        lens.nearClipPlane=.019f;lens.farClipPlane=19;lens.fieldOfView=32;
         image=new RenderTexture(720,816,24){name="试穿",antiAliasing=2};
         lens.targetTexture=image;lens.enabled=false;
     }
@@ -197,7 +197,9 @@ internal sealed class DewPortrait : System.IDisposable {
         var facing=Quaternion.Euler(0,(id==5?51:21)+12*Sin(t*1.3f),0);
         var bounds=friend.GetComponent<MeshFilter>().sharedMesh.bounds;
         var size=Vector3.Scale(bounds.size,friend.localScale);
-        friend.SetPositionAndRotation(at-facing*Vector3.Scale(bounds.center,friend.localScale)+Vector3.up*.023f*Sin(t*3),facing);
+        var center=bounds.center;
+        if(id==4)center.y+=.291f;
+        friend.SetPositionAndRotation(at-facing*Vector3.Scale(center,friend.localScale),facing);
         var offset=new Vector3(0,.16f,1)*Max(size.x*2.53f,size.y*2.33f,size.z*2.27f);
         lens.transform.SetPositionAndRotation(at+offset,Quaternion.LookRotation(-offset));
     }

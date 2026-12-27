@@ -67,7 +67,21 @@ public sealed partial class DeepSea {
 internal sealed partial class ShoreKin {
     internal RelicView Study(int id,bool close)=>Plan(id,close).Of(new RelicSubject(models[id]));
     RelicView Plan(int id,bool close){
-        if(Toy(id))return ToyView(id,close);
+        if(Toy(id) && !Living(id))return ToyView(id,close);
+        if(Living(id)){
+            var animal=models[id];
+            int species=id==0?0:id==3?3:1;
+            float size=WildSize.Radius(species);
+            var head=animal.TransformPoint(id switch{
+                0=>new Vector3(0,.457f,.329f),
+                3=>new Vector3(0,.982f,.266f),
+                _=>new Vector3(0,1.488f,.68f)
+            });
+            var aim=close?head:Subject(id);
+            var toward=animal.forward+animal.right*(id==3?.87f:.71f)+Y*(close?.142f:.335f);
+            return new RelicView(aim,toward,Max(.56f,size*(close?1.97f:3.36f)),
+                size*(close?1.34f:2.82f));
+        }
         var center=Subject(id);
         var origin=models[id];
         var front=Front(id);

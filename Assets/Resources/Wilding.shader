@@ -10,7 +10,7 @@ Shader "Kongling/Wilding" {
  #include "AutoLight.cginc"
  #include "IslandAir.cginc"
  float _Breeze,_GroveCalm;
- #include "Contact.cginc"
+ #include "BranchWake.cginc"
  #include "LeafPaint.cginc"
  struct io {
     float4 pos:SV_POSITION;
@@ -51,6 +51,7 @@ Shader "Kongling/Wilding" {
  float4 frag(io i):SV_Target{
     clip(.999-i.blade.z);
     float3 eye=_WorldSpaceCameraPos-i.world;
+    UNITY_BRANCH if(_AnimalPortrait.w>0 && i.blade.w>=0)ClearPortrait(-eye,i.pos.xy);
     float d=length(eye);eye/=max(d,.001);
     float3 n=normalize(i.n);
     float3 L=normalize(_IslandSun);

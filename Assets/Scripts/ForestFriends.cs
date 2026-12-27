@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// Eight shared meshes, one material. The pose vector belongs to a renderer,
+// Shared species meshes and one material. The pose vector belongs to a renderer,
 // never to a material instance. Changing LOD cannot restart the gait or blink.
 internal sealed class ForestFriends : System.IDisposable {
     static readonly string[] Names={"MossFrog","Bramble","DewSnail","Swift"};
@@ -9,6 +9,24 @@ internal sealed class ForestFriends : System.IDisposable {
     readonly Material paint=new Material(Resources.Load<Shader>("ForestFriends"));
     readonly MaterialPropertyBlock pose=new MaterialPropertyBlock();
     readonly Mesh[] models=new Mesh[Names.Length*2];
+    Mesh firefly;
+    internal static Mesh Beetle(){
+        var source=new ForestMesh(642,ForestMesh.Detail.Distant);
+        new LanternBeetle(source).Build();
+        var mesh=source.Bake("Lantern beetle");
+        mesh.bounds=new Bounds(Vector3.zero,new Vector3(1.91f,1.65f,1.73f));
+        return mesh;
+    }
+    internal void Flash(Vector3 at,Quaternion angle,float pulse,float air,AnimalDay animal){
+        if(!firefly){
+            firefly=Beetle();
+            firefly.UploadMeshData(true);
+        }
+        var matrix=Matrix4x4.TRS(at,angle,Vector3.one*LanternBeetle.Length);
+        pose.SetVector(AnimalDay.Pose,animal.Shape);
+        pose.SetVector(Motion,new Vector4(animal.time+animal.phase,air,pulse,4));
+        Graphics.DrawMesh(firefly,matrix,paint,0,null,0,pose,ShadowCastingMode.Off,false);
+    }
     internal sealed class Body {
         readonly ForestFriends gallery;
         readonly MeshFilter filter;
@@ -24,9 +42,10 @@ internal sealed class ForestFriends : System.IDisposable {
             view.sharedMaterial=gallery.paint;
             view.shadowCastingMode=kind==3?ShadowCastingMode.Off:ShadowCastingMode.On;
             root=obj.transform;root.position=where;
+            root.localScale=Vector3.one*WildSize.Forest(kind,1);
             Pose(0,0,0,0);
         }
-        internal void Pose(float clock,float jump,float alert,float distanceSq){
+        internal void Pose(float clock,float jump,float alert,float distanceSq,Vector4 habit=default){
             float radius=kind==3?21:11;
             if(near)radius+=2;
             bool close=distanceSq<radius*radius;
@@ -34,6 +53,7 @@ internal sealed class ForestFriends : System.IDisposable {
                 near=close;
                 filter.sharedMesh=gallery.models[2*kind+(near?0:1)];
             }
+            gallery.pose.SetVector(AnimalDay.Pose,habit);
             gallery.pose.SetVector(Motion,new Vector4(clock,jump,alert,kind));
             view.SetPropertyBlock(gallery.pose);
         }
@@ -59,6 +79,7 @@ internal sealed class ForestFriends : System.IDisposable {
     internal static int Species(string name)=>name switch{"MossFrog"=>0,"Bramble"=>1,"DewSnail"=>2,"Swift"=>3,_=>-1};
     public void Dispose(){
         foreach(var model in models)IslandResources.Free(model);
+        IslandResources.Free(firefly);
         IslandResources.Free(paint);
     }
 }

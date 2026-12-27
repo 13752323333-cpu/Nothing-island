@@ -5,7 +5,7 @@ using static ForestMesh;
 internal sealed partial class WoodlandAnimal : CreatureArt {
     // The two UV tags are a finish and a joint, read in ForestFriends.shader.
     const int Down=0,Moist=1,Spine=2,Glass=3,Glint=4,Amber=5,Bill=6;
-    const int EyeLid=1,Throat=2,Hind=3,Wrist=4,Leaf=5,Paw=6,Ear=7,Quill=8,
+    const int EyeLid=1,Throat=2,Hind=3,Wrist=4,Paw=6,Ear=7,Quill=8,
         Snout=9,Feelers=10,Foot=11,Shell=12,Wing=13,Fork=14;
     internal WoodlandAnimal(ForestMesh mesh,bool near):base(mesh,near){}
     internal void Make(int id){
@@ -18,86 +18,101 @@ internal sealed partial class WoodlandAnimal : CreatureArt {
     }
 
     void Frog(){
-        var back=C(0x329657);var lime=C(0x91c949);var cheek=C(0xb4d153);
-        var sea=C(0x125451);var belly=C(0xf4eb9e);var toe=C(0xf2a637);
-        // A single pear-shaped back with a pale flank seam.
-        Limb(Moist,V(0,.16f,-.344f),V(0,.218f,-.043f),V(0,.241f,.273f),X,
-            t=>new Vector2(.257f,.192f)*Sqrt(4*t*(1-t)),
-            (t,a)=>Color.Lerp(belly,Color.Lerp(back,lime,t),SmoothStep(0,1,InverseLerp(-.48f,-.11f,Sin(a)))),
-            18,28);
-        // The jaw flattens at the nose and rises towards the corners.
-        var head=V(0,.286f,.131f);
+        var olive=C(0x796b38);var moss=C(0x908757);var brown=C(0x593d2e);
+        var mask=C(0x3e2e29);var belly=C(0xdcc69d);var lip=C(0xeadbb4);
+        var bronze=C(0xb89a63);var toes=C(0x79644e);
+        // Common frog. The entire back slopes up to the nose. The eye
+        // ridges, tympana and jaw stripe share the same skin profile.
+        var spine=new[]{
+            Section(-.364f,.132f,0,0),Section(-.295f,.134f,.106f,.087f),
+            Section(-.176f,.156f,.154f,.131f),Section(-.046f,.176f,.18f,.151f),
+            Section(.061f,.213f,.189f,.147f),Section(.173f,.262f,.182f,.118f),
+            Section(.247f,.293f,.158f,.09f),Section(.305f,.306f,.121f,.07f),
+            Section(.352f,.31f,.07f,.049f),Section(.374f,.311f,0,0)
+        };
         Vector3 Face(float t,float a){
-            float h=Cos(PI*t);
-            float x=Cos(a)*Sin(PI*t),y=Sin(a)*Sin(PI*t);
-            return head+V(.303f*x,.155f*y-.025f*h*h+.018f*x*x,-.247f*h);
+            var r=CrossSection(spine,t);
+            float v=Sin(a);
+            float crest=1-Ramp(.01f,.17f,Abs(v-.692f));
+            float jaw=1-Ramp(0,.145f,Abs(v+.29f));
+            float bump=.009f*crest*Ramp(.1f,.26f,t)*(1-Ramp(.65f,.86f,t))-.004f*jaw*Ramp(.44f,.62f,t);
+            return V((r.z+bump)*Cos(a),r.y+(r.w+bump)*v,r.x);
         }
-        m.Coat(Moist,close?26:12,close?38:16,Face,(t,a)=>{
-            float f=Sin(a);
-            var tint=Color.Lerp(cheek,C(0x61bc4e),.5f+.46f*f);
-            float band=1-SmoothStep(0,1,InverseLerp(.044f,.39f,Abs(f-.21f)));
-            tint=Color.Lerp(tint,C(0x267448),band*(1-SmoothStep(0,1,InverseLerp(.47f,.81f,t))));
-            return Color.Lerp(belly,tint,SmoothStep(0,1,InverseLerp(-.46f,-.134f,f)));
-        });
-        int throat=m.VertexCount;
-        Ellipse(V(0,.154f,.176f),V(.206f,.132f,.172f),belly,Moist,20);
-        m.BindJoint(throat,Throat);
-        Vector3 Lip(float s){
-            float y=-.253f+.261f*s*s;
-            float x=.83f*s;
-            float f=Sqrt(1-y*y-x*x);
-            return head+V(.304f*x,.156f*y-.025f*f*f+.018f*x*x,.249f*f);
+        Color Skin(float t,float a){
+            float v=Sin(a);
+            var top=Color.Lerp(olive,moss,.51f+.33f*Sin(9*t-3*a));
+            float ridge=1-Ramp(.019f,.138f,Abs(v-.691f));
+            var tone=Color.Lerp(top,bronze,ridge);
+            float eyeMask=Ramp(.423f,.54f,t)*(1-Ramp(.677f,.974f,t))*Ramp(-.32f,.19f,v)*(1-Ramp(.51f,.708f,v));
+            tone=Color.Lerp(tone,mask,eyeMask);
+            float band=Ramp(.454f,.592f,t)*(1-Ramp(.054f,.172f,Abs(v+.116f-.079f*Sin(t*19))));
+            tone=Color.Lerp(tone,lip,band);
+            tone=Color.Lerp(tone,mask,Ramp(.516f,.59f,t)*(1-Ramp(.023f,.134f,Abs(v+.304f))));
+            return Color.Lerp(tone,belly,Ramp(-.37f,-.69f,v));
+        }
+        m.Coat(Moist,close?46:19,close?48:21,Face,Skin);
+        int first=m.VertexCount;
+        Ellipse(V(0,.182f,.14f),V(.148f,.088f,.108f),belly,Moist,17,Quaternion.Euler(-29,0,0));
+        m.BindJoint(first,Throat);
+        Color LimbSkin(float t,float a){
+            float band=.31f*Sin(21*t+.67f*Sin(a))+.13f*Cos(36*t-1.6f*a);
+            return Color.Lerp(moss,brown,Ramp(-.07f,.312f,band));
         }
         for(int s=-1;s<=1;s+=2){
             var side=X*s;
-            var eye=head+side*.169f+V(0,.108f,.072f);
-            Ellipse(eye,V(.115f,.129f,.121f),lime,Moist,18);
-            var facing=V(.31f*s,.082f,.963f).normalized;
-            Eye(eye+facing*.087f,facing,.085f,.089f,.045f,sea,C(0xf9ab32),Moist,EyeLid);
+            var orbit=V(.112f*s,.344f,.203f);
+            var outward=V(.768f*s,.138f,.626f).normalized;
+            Ellipse(orbit,V(.064f,.071f,.082f),olive,Moist,18);
+            var eye=V(.162f*s,.363f,.249f);
+            Eye(eye,outward,.045f,.041f,.021f,mask,C(0xc39759),Moist,EyeLid);
+            var drum=Face(.557f,s>0?.277f:PI-.277f);
+            var tilt=Quaternion.LookRotation(V(.97f*s,.23f,.069f));
+            Ellipse(drum,V(.039f,.037f,.01f),mask,Moist,15,tilt);
             if(close){
-                var nostril=head+V(.079f*s,.023f,.222f);
-                Ellipse(nostril,V(.022f,.015f,.012f),cheek,Moist);
-                Ellipse(nostril+Z*.009f,V(.011f,.007f,.008f),sea,Moist,9);
-                Ellipse(head+V(.214f*s,.01f,.17f),V(.034f,.014f,.008f),C(0xe7a147),Moist,13,Quaternion.Euler(0,s*45,0));
-                for(int k=0;k<4;k++){
-                    float t=.26f+.102f*k;
-                    var q=V(.188f*s*Sin(PI*t),.189f+.146f*Sin(PI*t),-.344f+.62f*t);
-                    Pearl(q,.018f+.013f*(k%2),k==2?cheek:back,Moist);
+                Ellipse(drum+side*.003f,V(.031f,.028f,.009f),C(0x6d5841),Moist,14,tilt);
+                var nostril=Face(.829f,s>0?.627f:PI-.627f);
+                var rot=Quaternion.LookRotation(V(s*.45f,.63f,.73f));
+                Ellipse(nostril,V(.016f,.008f,.005f),bronze,Moist,11,rot);
+                Ellipse(nostril+rot*Z*.004f,V(.009f,.0047f,.003f),mask,Glass,10,rot);
+                Bristle(eye+V(.017f*s,.003f,-.052f),eye+V(.023f*s,.087f,-.012f),
+                    eye+V(-.037f*s,.007f,.044f),.0042f,bronze,Moist,0);
+                for(int j=0;j<16;j++){
+                    var spot=Face(.11f+.021f*j,(s==1?.486f:PI-.486f)+.25f*Sin(j*1.73f));
+                    Pearl(spot,.004f+.003f*Abs(Sin(7*j)),j%4==0?brown:olive,Moist,6);
                 }
             }
-            int leg=m.VertexCount;
-            Ellipse(V(.241f*s,.141f,-.126f),V(.151f,.137f,.216f),back,Moist,19,Quaternion.Euler(13,0,s*12));
-            Bud(Moist,V(.296f*s,.118f,-.274f),V(.432f*s,.073f,-.07f),V(.26f*s,.056f,.112f),X,
-                .071f,.067f,back,lime,12,12);
-            for(int i=0;i<(close?3:2);i++){
-                var tip=V(s*(.319f+i*.048f),.026f,-.326f+i*.057f);
-                var heel=V(.315f*s,.054f,-.151f);
-                Stem(heel,heel-Z*.098f,tip,.019f,.011f,lime,Moist);
-                Pearl(tip,.019f,toe,Moist);
+            // In the crouch the femur runs forward to the knee, the shin
+            // doubles back and the heel reaches the ground behind the hip.
+            first=m.VertexCount;
+            var knee=V(.233f*s,.116f,.042f);var heel=V(.238f*s,.066f,-.302f);
+            Limb(Moist,V(.081f*s,.16f,-.317f),V(.193f*s,.192f,-.095f),knee+Z*.018f,
+                X,t=>new Vector2(.093f,.109f)*Sqrt(4*t*(1-t)),LimbSkin,20,17);
+            Limb(Moist,knee+Z*.018f,V(.331f*s,.064f,-.126f),heel-Z*.031f,
+                X,t=>new Vector2(.052f,.063f)*Pow(4*t*(1-t),.344f),LimbSkin,17,14);
+            var pad=V(.289f*s,.028f,-.132f);
+            Bud(Moist,heel-Z*.026f,heel+V(.039f*s,-.043f,.075f),pad+Z*.034f,X,.036f,.028f,brown,toes,13,12);
+            for(int j=0;j<(close?5:3);j++){
+                float u=j/(close?4f:2f);
+                var toe=pad+V(s*(.092f-.112f*u),-.017f,.078f+.107f*Sin(u*2.61f));
+                var mid=Vector3.Lerp(pad,toe,.56f)+V(s*.026f,.008f,-.03f);
+                Bud(Moist,pad,mid,toe,X,.009f,.008f,brown,toes,8,7);
             }
-            m.BindJoint(leg,Hind);
-            int arm=m.VertexCount;
-            var elbow=V(.246f*s,.106f,.114f);var palm=V(.215f*s,.041f,.259f);
-            Stem(V(.191f*s,.247f,.145f),elbow+side*.046f,elbow,.061f,.045f,back,Moist,10);
-            Bud(Moist,elbow+V(0,.037f,-.026f),V(.26f*s,.057f,.15f),palm+Z*.058f,X,.057f,.052f,lime,cheek,11,10);
-            Ellipse(palm,V(.059f,.031f,.059f),cheek,Moist);
-            for(int i=-1;i<=1;i++){
-                var tip=palm+V(s*(i*.085f+.011f),-.019f,.094f-.026f*Abs(i));
-                Stem(palm,palm+V(s*i*.047f,.016f,.044f),tip,.017f,.011f,C(0xe2cc59),Moist);
-                Ellipse(tip,V(.025f,.016f,.027f),toe,Moist,10);
+            m.BindJoint(first,Hind);
+            first=m.VertexCount;
+            var elbow=V(.198f*s,.087f,.058f);var palm=V(.214f*s,.028f,.202f);
+            Limb(Moist,V(.102f*s,.212f,.179f),V(.199f*s,.14f,.089f),elbow-Z*.024f,
+                X,t=>new Vector2(.047f,.053f)*Pow(4*t*(1-t),.354f),LimbSkin,14,12);
+            Limb(Moist,elbow-Z*.036f,V(.233f*s,.056f,.134f),palm+Z*.012f,
+                X,t=>new Vector2(.036f,.034f)*Pow(4*t*(1-t),.36f),LimbSkin,13,12);
+            Ellipse(palm,V(.034f,.019f,.041f),toes,Moist,10);
+            for(int j=0;j<4;j++){
+                float u=j/3f;
+                var tip=palm+V(s*(.094f-.16f*u),-.021f,.057f+.074f*Sin(PI*u));
+                var basePoint=palm+side*(.016f-.032f*u);
+                Bud(Moist,basePoint,Vector3.Lerp(basePoint,tip,.41f)+Y*.012f,tip,X,.009f,.01f,toes,bronze,9,7);
+                Pearl(tip,.006f,toes,Moist,7);
             }
-            m.BindJoint(arm,Wrist);
+            m.BindJoint(first,Wrist);
         }
-        int n=close?18:8;
-        for(int j=0;j<n;j++){
-            float s=j*2f/n-1;
-            Stem(Lip(s),Lip(s+1f/n),Lip(s+2f/n),.0037f,.0037f,C(0x654125),Moist,5);
-        }
-        // A yellow leaf caught on the crown. Its stalk follows a hop.
-        int leaf=m.VertexCount;
-        var stem=V(0,.4f,.066f);
-        Stem(stem,V(.028f,.512f,.025f),V(.09f,.535f,-.093f),.009f,.004f,Gold,Bill);
-        m.Vane(stem+Y*.043f,V(.158f,.096f,-.24f),V(.072f,0,.046f),Y*.093f,C(0xf29625),C(0xffdf57),Bill);
-        m.BindJoint(leaf,Leaf);
     }
 }

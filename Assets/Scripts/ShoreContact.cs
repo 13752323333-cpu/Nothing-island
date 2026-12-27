@@ -145,8 +145,8 @@ internal sealed partial class ShoreKin {
     // Their story markers stay put so an interaction never becomes a chase.
     Vector3 GiveRoom(int i,Vector3 home,float lift,float time,Vector3 feet,Vector3? guest){
         bool bird=i==3,small=i==9;
-        float h=bird?.47f:small?.34f:i==0?.75f:1.17f;
-        float reach=bird?.88f:small?.39f:i==0?.72f:1.13f;
+        float h=bird?.055f:small?.096f:i==0?.154f:.46f;
+        float reach=bird?.166f:small?.163f:i==0?.263f:.55f;
         // Trace from above the last step, including a descent across the
         // edge of the old probe. Losing the floor used to snap a deer or
         // hare back to its spawn altitude halfway through the sidestep.
@@ -156,7 +156,7 @@ internal sealed partial class ShoreKin {
         lastStep[slot]=time;
         var target=new Vector3(home.x,footingY[slot]+h+lift,home.z);
         var q=animals[slot].Follow(time,target,feet,guest,ForestMesh.Rad(i+Island),reach,
-            small?.2f:bird?.23f:.37f,true,shore:true)-Y*h;
+            small || bird?.064f:i==0?.104f:.26f,true,shore:true)-Y*h;
         float y=home.y;
         if((q-target+Y*h).sqrMagnitude>.0001f || Abs(footingY[slot]-home.y)>.01f){
             float ground=IslandContact.Surface(q-Y*lift,1.09f);

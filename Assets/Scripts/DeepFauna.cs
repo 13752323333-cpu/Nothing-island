@@ -4,9 +4,16 @@ using static ForestMesh;
 public sealed partial class DeepSea {
     readonly Transform[] animals=new Transform[38];
     static readonly string[] Fauna={"月冠水母","琥珀蝶鱼","双尾海马","飞花鳐","灯背海龟","星纹鲸","苇叶鱼"};
-    // Preserve each silhouette, but let small animals travel in shoals at
-    // a scale that leaves room for the diver to see beyond them.
-    static readonly float[] AdultSize={.43f,.39f,.19f,.71f,.39f,1.72f,.34f};
+    // Largest resident in each water column. The measure is bell width,
+    // nose to tail, crown to coil, disc span, turtle length, whale and fish.
+    // Mesh extents are checked in metres by CheckShoals.
+    static readonly float[] AdultSize={.139f,.083f,.043f,.797f,.341f,2.46f,.091f};
+    static readonly float[] DockScale={.058f,.0133f,.271f,.131f,.179f,.164f,.131f};
+    static float SchoolScale(int species,int slot,bool fry){
+        if(fry)return .136f+.028f*Sin(slot*3.21f);
+        return AdultSize[species]*(slot==0?1:.822f+.169f*Sin(slot*24.18f));
+    }
+    static readonly float[] Cruise={.29f,.19f,.063f,.76f,.59f,1,.26f};
 
     float SchoolSpeed=>isle==0?.13f:isle==1?.36f:isle==5?.097f:.22f;
     Vector3 SwimPath(int j,float t,Vector3 p){
@@ -42,34 +49,58 @@ public sealed partial class DeepSea {
     readonly SwimCourse[] routes=new SwimCourse[38],berths=new SwimCourse[4];
     // Ranges include the tail stroke, spreading wings and trailing tentacles.
     static readonly float[] FinRadius={2.56f,1.51f,1.94f,2.94f,2.45f,0,1.51f};
-    static readonly float[] DockRadius={1.19f,1.14f,2.36f,1.67f,1.31f,1.32f,1.73f};
+    static readonly float[] DockRadius={1.264f,1.087f,2.134f,1.42f,.972f,1.366f,1.533f};
     static readonly float[] FinOffset={0,-.23f,.13f,-.94f,.1f,0,-.28f};
     void School(float t,Vector3 p){
         var camera=Camera.main;
         Vector3? eye=camera?(Vector3?)camera.transform.position:null;
         float elapsed=previousTime<0?1:t-previousTime;
         for(int j=0;j<animals.Length;j++){
-            var a=SwimPath(j,t,p);
-            var delta=SwimPath(j,t+.13f,p)-a;
+            bool adult=isle==TideMoment.Whale && j==0;
+            bool small=j>=26 || isle==TideMoment.Whale && j>0;
+            var species=small?AnimalKind.Fish:adult?AnimalKind.Whale:isle==0?AnimalKind.Jelly:
+                isle==2?AnimalKind.Seahorse:isle==3?AnimalKind.Ray:isle==4?AnimalKind.Turtle:AnimalKind.Fish;
+            var day=Habits?.Get(InkId.Of(InkId.Ocean,isle,j),species);
+            // The mother's path times the call and the return of her calf.
+            float swim=adult?t:(day?.travel??t)*(small?.375f:Cruise[isle]);
+            var a=SwimPath(j,swim,p);
+            var delta=SwimPath(j,swim+.13f,p)-a;
+            var actor=animals[j];
+            float scale=actor.localScale.x;
+            float size=adult?8.48f:(small?.77f:FinRadius[isle])*scale;
+            if(day!=null){
+                float range=adult?.65f:Mathf.Clamp(size*1.9f,.112f,1.41f);
+                a=day.Drift(Origin+a,Origin+p,range)-Origin;
+                a.y=Mathf.Max(a.y,Ground(a.x,a.z)+3.31f);
+            }
             if(j<26 && isle==0)delta=Z;
             if(delta.sqrMagnitude<.000001f)delta=X;
             if(isle==5 && j==0){
                 delta.y*=.36f;
-                adultBody.Swim(t,Origin+a,Quaternion.LookRotation(delta),Origin+p,partner);
+                var arc=Quaternion.LookRotation(delta);
+                if(day!=null)arc*=Quaternion.Euler(day.Nod*.21f,0,day.Tilt*.48f);
+                adultBody.Swim(t,Origin+a,arc,Origin+p,partner);
+                day?.Swim(Habits,actor,actor.TransformPoint(-.682f*Z),size,Fauna[isle]);
                 continue;
             }
-            bool small=j>=26 || isle==TideMoment.Whale;
-            var actor=animals[j];
-            float scale=actor.localScale.x;
-            var facing=Quaternion.LookRotation(delta.normalized);
+            // Seahorses carry the head over the trunk even when rising.
+            if(!small && isle==2)delta.y=0;
+            else if(small || isle==1 || isle==6){
+                // Follow a steep path without making a resting fish stand
+                // on its snout when the route turns sharply between rocks.
+                float grade=.39f*Mathf.Sqrt(delta.x*delta.x+delta.z*delta.z);
+                delta.y=Mathf.Clamp(delta.y,-grade,grade);
+            }
+            var facing=Quaternion.LookRotation(delta.sqrMagnitude>.000001f?delta.normalized:actor.forward);
+            if(day!=null)facing*=Quaternion.Euler(day.Nod*.58f,0,day.Tilt);
             if(elapsed>=0 && elapsed<=.32f)
                 facing=Quaternion.Slerp(actor.rotation,facing,1-Mathf.Exp(-elapsed*9));
             var shift=facing*(small?-Z*.11f:isle==0?-Y*1.19f:Z*FinOffset[isle])*scale;
-            float size=(small?.77f:FinRadius[isle])*scale;
             var center=routes[j].Follow(t,Origin+a+shift,Origin+p,partner,Rad(j*2.4f),
-                size,Mathf.Min(size*.67f,.86f),false,eye);
+                size,Mathf.Min(size*.67f,.86f),false,Habits?.portrait==null?eye:null);
             actor.SetPositionAndRotation(center-shift,facing);
-            Stroke(j,small?5:isle,t,elapsed,center,Origin+p,size);
+            Stroke(j,small?5:isle,t,elapsed,center,Origin+p,size,day?.Tempo??1);
+            day?.Swim(Habits,actor,center,size,small?"引路鱼":Fauna[isle]);
         }
     }
 }

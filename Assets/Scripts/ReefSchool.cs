@@ -59,7 +59,7 @@ public sealed partial class DeepSea {
             }else{
                 animals[j]=Object.Instantiate(animals[fry?young:0],root);
             }
-            float scale=fry?.62f:AdultSize[isle]*(j==0?1.43f:.81f+.19f*Sin(j*24.18f));
+            float scale=SchoolScale(isle,j,fry);
             animals[j].localScale=Vector3.one*scale;
             fishViews[j]=animals[j].GetComponentsInChildren<MeshRenderer>();
         }
@@ -68,11 +68,11 @@ public sealed partial class DeepSea {
     // Integrate the phase instead of sampling the animal's world position.
     // Turns and pauses keep the same rhythm. A nearby second swimmer can
     // accelerate it just as the local diver can, without snapping a fin.
-    void Stroke(int j,int species,float t,float dt,Vector3 center,Vector3 feet,float radius){
+    void Stroke(int j,int species,float t,float dt,Vector3 center,Vector3 feet,float radius,float tempo=1){
         float d2=(center-feet-Y).sqrMagnitude;
         if(partner.HasValue)d2=Mathf.Min(d2,(center-partner.Value-Y).sqrMagnitude);
         float near=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(radius+1,radius+4.4f,Mathf.Sqrt(d2)));
-        float speed=Frequency[species]*(1+.112f*Sin(j*157.9f));
+        float speed=Frequency[species]*(1+.112f*Sin(j*157.9f))*Mathf.Clamp(tempo,.26f,1.79f);
         if(dt<0 || dt>.32f){
             beat[j]=Mathf.Repeat(t*speed+j*2.39996f,Tau);
             alarm[j]=near;

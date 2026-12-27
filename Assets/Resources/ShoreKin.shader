@@ -6,11 +6,13 @@ Shader "Kongling/ShoreKin" {
         #include "YieldingLeaves.cginc"
         float _WindTime,_Ease,_Sing,_Lift,_Study,_Hinge;
         float4 _Floor;
+        float4 _Habit,_ChickA,_ChickB,_ChickC;
         // All moving parts use the same pose in the colour and shadow passes.
         float4 _Dancers;
         #include "CreatureEye.cginc"
         #include "SilkPaint.cginc"
         #include "Velvet.cginc"
+        #include "WildCoat.cginc"
         // One vertex path for wild objects, the brass toys and their
         // casters. UV1 is either a local pivot or a pair of cell offsets.
         float3 ToyPose(float3 p, float tag, float2 pivot, inout float3 n){
@@ -46,11 +48,6 @@ Shader "Kongling/ShoreKin" {
                     float rise=saturate((p.y-pivot.y)*1.95);
                     p.x+=rise*(.068*sin(8.*p.y-t*2.36)+.04*sin(pivot.x*8.+t));
                     p.y+=rise*.06*cos(t*2.03+pivot.x*3.);
-                }else if(tag<25.5){
-                    float pulse=sin(t*2.62+pivot.x*7.);
-                    float stretch=smoothstep(.0,.55,p.y-pivot.y);
-                    p.y+=.016*stretch*pulse;
-                    p.x+=.022*stretch*sin(t*1.37-pivot.x*9.);
                 }else if(tag<26.5){
                     p.y+=.081*(p.x-pivot.x)*sin(t*1.89);
                 }else if(tag<27.5){
@@ -87,7 +84,7 @@ Shader "Kongling/ShoreKin" {
                 p.z+=ear*(.041*sway+.117*twitch);
                 if(k>5.5){
                     float blink=1-smoothstep(.024,.135,abs(frac(a*.248)-.47)*4.03);
-                    p.y=lerp(p.y,1.066,blink*.91);
+                    p.y=lerp(p.y,1.066,max(blink,_Habit.x)*.91);
                 }
                 p.y+=.016*sin(a*3.82)*smoothstep(.11,.85,p.y);
                 p.z+=.025*sin(a*2.63)*smoothstep(.52,.97,p.y);
@@ -119,7 +116,7 @@ Shader "Kongling/ShoreKin" {
                 float chirp=saturate(_Sing);
                 if(abs(motion-5.)<.2){
                     float s=p.x<0?-1.:1.;
-                    float flap=.5+.5*sin(16.7*t+.48*p.z);
+                    float flap=.45+(.05+.5*sin(16.7*t+.48*p.z))*(1.-_Habit.x);
                     float reach=1.-smoothstep(-.79,.18,p.z);
                     float spread=(.089+.44*_Lift+.29*chirp)*(.21+.79*flap);
                     p.x+=s*reach*spread;
@@ -132,7 +129,7 @@ Shader "Kongling/ShoreKin" {
                 }
                 if(abs(motion-7.)<.2){
                     float blink=1.-smoothstep(.02,.126,abs(frac(t*.293)-.43)*3.4);
-                    p.y=lerp(p.y,1.057,.94*blink);
+                    p.y=lerp(p.y,1.057,.94*max(blink,_Habit.x));
                 }
                 if(motion>7.5){
                     float amount=motion>8.5?-.082:.031;
@@ -146,10 +143,55 @@ Shader "Kongling/ShoreKin" {
             return p;
         }
         float3 Pose(float3 p,float k,float motion,float2 pivot,inout float3 n){
+            if(k<-20.5){
+                float4 chick=pivot.x<-.17?_ChickA:pivot.x>.2?_ChickC:_ChickB;
+                float t=_WindTime+pivot.x*4.2;
+                float height=(p.y-pivot.y)/motion;
+                if(k<-22.5 && k>-24.5){
+                    float blink=1.-smoothstep(.02,.13,abs(frac(t*.281)-.37)*3.55);
+                    p.y=lerp(p.y,pivot.y+.388*motion,.96*max(blink,chick.z));
+                }
+                if(k<-24.5)p.y-=motion*.053*chick.y;
+                float2x2 lean=FriendRotation(.39*chick.x+.044*sin(t*1.36)*(1.-chick.z));
+                p.xy=pivot+mul(lean,p.xy-pivot);
+                n.xy=mul(lean,n.xy);
+                float breath=.009*sin(t*3.71);
+                p.y+=motion*(chick.w+smoothstep(0.,.4,height)*breath-max(height,0.)*(.12*chick.y+.23*chick.z));
+                return p;
+            }
+            if(k<-.5 && (motion>59.5 || (motion>19.5 && motion<29.5)))return BirdPose(p,motion,n);
+            if(k<-.5 && motion>=45.5)return HarePose(p,motion,n);
             float3 result=p;
-            if(k<-.5)result=VelvetPose(p,motion,n);
+            if(k<-.5){
+                if(abs(motion-1.)<.2)p.y=lerp(p.y,1.555,_Habit.x*.91);
+                if(abs(motion-13.)<.2)p.y=lerp(p.y,1.073,_Habit.x*.91);
+                result=VelvetPose(p,motion,n);
+            }
             else if(motion>9.5)result=ToyPose(p,motion,pivot,n);
             else result=ShorePose(p,k,motion,pivot,n);
+            if(k<-.5 && motion<19.5 && any(_Habit)){
+                bool deer=motion<9.5;
+                float tuck=_Habit.x;
+                bool feet=deer?(motion>3.5 && motion<7.5):motion>14.5;
+                float shoulder=deer?1.09:.696;
+                float2 hinge=deer?float2(1.06,.281):float2(.611,.23);
+                float front=smoothstep(.01,.42,p.z)*smoothstep(shoulder-.33,shoulder+.31,p.y);
+                if(feet || motion==3. || motion==11.)front=0.;
+                if(motion==0. || motion==10.){
+                    float fromRib=deer?smoothstep(.283,.593,p.z+.27*(p.y-1.23)):
+                        smoothstep(.176,.536,p.z+.33*(p.y-.893));
+                    front*=fromRib;
+                }
+                if((deer && motion>0. && !feet && motion!=3.) || (motion>11.5 && motion<14.5))front=1.;
+                float bow=deer?1.49:1.037;
+                float2x2 bend=FriendRotation(front*(bow*_Habit.y+.36*tuck+.11*_Habit.z));
+                result.yz=hinge+mul(bend,result.yz-hinge);
+                n.yz=mul(bend,n.yz);
+                result.y-=front*(deer?.326:.026)*_Habit.y;
+                result.y=max(.001,result.y);
+                result.y-=max(0.,result.y)*(.39*tuck+.07*_Habit.w);
+                result.z-=.14*_Habit.w*smoothstep(.18,.83,p.y);
+            }
             // Joint 3 also drives the fawn's tail. Only grass follows the wake.
             if(k>=-.5 && abs(motion-3.)<.1 && _WakeActors>.5){
                 float3 world=mul(unity_ObjectToWorld,float4(result,1)).xyz;
@@ -186,6 +228,7 @@ Shader "Kongling/ShoreKin" {
                 float3 p:TEXCOORD2;
                 float k:TEXCOORD3;
                 float2 ink:TEXCOORD4;
+                float3 root:TEXCOORD6;
                 SHADOW_COORDS(5)
                 float3 c:COLOR;
             };
@@ -194,6 +237,7 @@ Shader "Kongling/ShoreKin" {
                 float k=v.texcoord.x;
                 float3 p=Pose(v.vertex.xyz,k,v.texcoord.y,v.texcoord1.xy,v.normal);
                 o.local=k<25.5?p:v.vertex.xyz;
+                o.root=v.vertex.xyz;
                 o.ink=v.texcoord1.xy;
                 o.pos=UnityObjectToClipPos(p);
                 o.p=mul(unity_ObjectToWorld,float4(p,1)).xyz;
@@ -260,7 +304,18 @@ Shader "Kongling/ShoreKin" {
                     if(i.c.z<.52)c=lerp(c,float3(.614,.428,.21),.8+thread*.18);
                     c+=_Ease*.31*_Tint+float3(.94,.634,.32)*(1.-smoothstep(.0,.107,unbind));
                 }
-                if(i.k<-.5)c=VelvetCoat(c,i.c,i.local,n,normalize(eye),i.k,i.ink,lift,rim,light);
+                if(i.k<-20.5){
+                    c=i.c*(float3(.53,.565,.612)+light*float3(.56,.51,.41));
+                    if(i.k>-21.5)c*=Fibre(i.root*.99);
+                    else if(i.k<-22.5 && i.k>-23.5)c+=.174*rim;
+                    else if(i.k<-23.5 && i.k>-24.5)c=1.;
+                    c*=lerp(.73,1.,lift);
+                }else if(i.k<-16.5)c=HareFur(i.c,i.root,n,normalize(eye),i.k,light,lift,rim);
+                else if(i.k<-.5){
+                    c=VelvetCoat(c,i.c,i.root,n,normalize(eye),i.k,i.ink,lift,rim,light);
+                    if(abs(i.k+1.)<.2 || abs(i.k+7.)<.2 || abs(i.k+10.)<.2)c*=Fibre(i.root*.72);
+                    if(abs(i.k+11.)<.2)c*=lerp(1.,Fibre(i.root*.562),.52);
+                }
                 float ao=smoothstep(-.025,.25,i.local.y);
                 float glow=abs(i.k-34.)<1.4||abs(i.k-3.)<.2?1.:0.;
                 c*=lerp((.81+.19*ao)*(.77+.23*SHADOW_ATTENUATION(i)),1.,glow);

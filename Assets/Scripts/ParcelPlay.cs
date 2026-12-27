@@ -57,7 +57,7 @@ public sealed partial class IslandGame {
         if(privateLand!=null && privateLand.dirty && Time.unscaledTime>=writeAt)KeepPlots();
         if(plots==null)return;
         plots.Flush();
-        plots.Roam(clock,parcelRoom.Guest?other:p,p);
+        plots.Roam(clock,parcelRoom.Guest?other:p,p,wildlife,parcelRoom.Guest);
     }
     void OpenParcel(){
         if(!CanLandscape)return;

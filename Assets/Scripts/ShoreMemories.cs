@@ -49,7 +49,7 @@ internal sealed partial class ShoreKin {
         var p=tr.position;
         var f=tr.forward;
         Shader.SetGlobalVector(HomeGround,new Vector4(p.x,p.y,p.z,1));
-        Shader.SetGlobalVector(HomeFrame,new Vector4(f.x,f.z,1/size.x,1/size.y));
+        Shader.SetGlobalVector(HomeFrame,new Vector4(f.x,f.z,1/(size.x*tr.localScale.x),1/(size.y*tr.localScale.z)));
         Shader.SetGlobalVector(HomePads,new Vector4(pad.x,pad.y,island==4?.41f:1,island==3?1:0));
     }
 
@@ -77,20 +77,20 @@ internal sealed partial class ShoreKin {
         }
         if(Island==0 || Island==5){
             bool rabbit=Island==0;
-            var small=center+Y*(rabbit?.593f:1.046f);
-            var adult=Heart+Y*(rabbit?1.51f:2.27f);
+            var small=center+Y*(rabbit?.101f:.846f);
+            var adult=rabbit?models[0].position+Y*.18f:Heart+Y*2.27f;
             var pair=Vector3.Lerp(small,adult,rabbit?.49f:.324f);
             float span=rabbit?3.263f:3.426f;
             var away=Vector3.ProjectOnPlane(center-Heart,Y).normalized;
             if(detail)return new RelicView(small+away*.082f,dir-away*.278f+Y*.14f,
-                rabbit?2.204f:2.013f,rabbit?1.604f:1.412f);
+                rabbit?1.31f:2.013f,rabbit?.517f:1.412f);
             return new RelicView(pair,dir+Y*.174f,4.392f,span);
         }
         return Island switch{
 
             1=>detail?Frame(.885f,1.578f,.797f,-.274f,0,.062f):Frame(1.026f,.498f,2.428f,.27f),
             2=>detail?Frame(.674f,1.093f,1.161f,.211f,0,.076f):Frame(.95f,.47f,2.635f,-.441f),
-            3=>detail?Frame(.714f,.419f,1.248f,.169f,0,.054f):Frame(.87f,.316f,2.374f,-.176f),
+            3=>detail?Frame(.18f,.469f,.39f,.169f,0,.021f):Frame(.274f,.332f,.81f,-.176f),
             4=>detail?Frame(1.288f,.368f,1.688f,-.336f):Frame(.933f,.329f,2.46f,.198f),
 
             _=>detail?Frame(1.396f,.151f,2.172f,curtainSide*1.71f):Frame(1.298f,.145f,3.476f,curtainSide*1.21f,-curtainSide*.54f)
@@ -131,7 +131,7 @@ internal static partial class RelicWork {
     internal static void HomeThings(ForestMesh m,int island){
         switch(island){
             case 0:
-                ShoreHare.Build(m,false);
+                new WildRabbit(m,true).Build();
                 var p=Y*.19f+Z*.88f;
                 m.Oval(p,Vector3.one*.139f,Heart,Flame,19,12);
                 for(int j=0;j<7;j++){
@@ -242,42 +242,6 @@ internal static partial class RelicWork {
             }
         }
     }
-    static void Hatchling(ForestMesh m,Vector3 at,float size,float yaw,Color plumage,bool sleepy){
-        var look=Quaternion.Euler(0,yaw,0);
-        var across=look*X;
-        var outwards=look*Z;
-        Vector3 Point(float x,float y,float z=0)=>at+size*(x*across+y*Y+z*outwards);
-        var warm=C(0xffda97);
-        int start=m.Mark;
-        m.Oval(Point(0,.192f),new Vector3(.185f,.203f,.195f)*size,plumage,Plume,19,12);
-        m.Oval(Point(0,.168f,.085f),new Vector3(.139f,.156f,.137f)*size,warm,Plume,15,10);
-        m.Oval(Point(0,.361f,.036f),Vector3.one*(.198f*size),plumage,Plume,24,15);
-        for(int k=-1;k<=1;k+=2){
-            float side=k;
-            var d=across*k;
-            var eye=Point(k*.087f,.382f,.207f);
-            m.Oval(eye-Y*(.052f*size),new Vector3(.051f,.026f,.021f)*size,Peach,Plume,10,7);
-            if(sleepy){
-                Line(m,t=>eye+across*((t-.5f)*.083f*size)-Y*(.012f*size*Sin(t*PI)),
-                    .006f*size,.007f*size,Ink,Glaze,10,6);
-            }else{
-                m.Oval(eye,new Vector3(.031f,.038f,.029f)*size,Black,Glaze,12,8);
-                m.Oval(eye+(Y*.012f+outwards*.025f+X*.006f)*size,Vector3.one*.009f*size,Ivory,Flame,7,4);
-            }
-            for(int j=0;j<5;j++){
-                var a=Point(side*.163f,.273f-j*.021f);
-                var b=Point(side*.229f,.209f-j*.032f,-.061f);
-                var c=Point(side*.149f,.19f-j*.026f,-.241f);
-                Leaf(m,a,b,c,Y*.053f*size,d*.029f*size,plumage,Ivory,Plume,false,8);
-            }
-            var leg=Point(.076f*k,.037f);
-            for(int j=-1;j<=1;j++)Rail(m,leg,Point(.076f*k+.021f*j,0,.077f),.012f*size,Peach,Copper,6);
-        }
-        for(int j=-1;j<=1;j++)Leaf(m,Point(j*.022f,.536f),Point(j*.042f,.611f,-.047f),
-            Point(j*.068f,.617f-.023f*Abs(j),.05f),across*.026f*size,Y*.014f*size,plumage,Ivory,Plume,false,7);
-        m.Tube(Point(0,.337f,.209f),Point(0,.313f,.299f),.054f*size,.008f*size,Gold,12,Copper,false);
-        m.Pivot(start,25,at);
-    }
     static void ReedBase(ForestMesh m){
         // Flatten a bundle of willow into the wet hollow. The outer coils
         // turn up into the basket rim, and hide the seam on a cross-slope.
@@ -316,9 +280,8 @@ internal static partial class RelicWork {
             Leaf(m,root,root+d*.12f+Y*.121f,petalTip,Vector3.Cross(Y,d)*.085f,Y*.031f,
                 i%4==0?Red:Pink,i%3==0?Pink:Ivory,Petal,false,7);
         }
-        Hatchling(m,ChickFoot(3,0),.804f,151,Teal,true);
-        Hatchling(m,ChickFoot(3,1),.949f,181,Peach,true);
-        Hatchling(m,ChickFoot(3,2),.782f,223,Azure,true);
+        var young=new YoungFinch(m);
+        for(int i=0;i<3;i++)young.Build(3,i,i==0?Teal:i==1?Peach:Azure);
         var stalk=at+Z*.484f-X*.623f;
         var bud=at+Y*1.173f+Z*.41f-X*.128f;
         Line(m,u=>Vector3.Lerp(stalk,bud,u)-X*.32f*Sin(PI*u),.023f,.013f,Moss,Petal,17);
@@ -422,10 +385,8 @@ internal static partial class RelicWork {
                 Leaf(m,b,b+Y*.142f+d*.151f,b+d*.289f,Vector3.Cross(d,Y)*.098f,Y*.053f,Teal,Lime,Petal,true);
             }
         }
-        for(int i=0;i<3;i++){
-            Hatchling(m,ChickFoot(5,i),i==1?1.091f:.866f,158+i*28,
-                i==0?Azure:i==1?Teal:Maple,false);
-        }
+        var young=new YoungFinch(m);
+        for(int i=0;i<3;i++)young.Build(5,i,i==0?Azure:i==1?Teal:Maple);
         var top=Y*1.779f+Z*.283f+X*.816f;
         var hook=ChickBranch(.939f);
         Line(m,t=>Vector3.Lerp(hook,top,t)+X*.329f*Sin(t*PI),.043f,.021f,Wood,Timber,16);

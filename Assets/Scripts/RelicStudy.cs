@@ -25,6 +25,13 @@ public sealed partial class IslandGame {
         return site;
     }
     bool StudyInput(float dt){
+        // The orbit keys belong to the observer while a subject is in
+        // focus. Do not also turn the normal camera behind the portrait.
+        if(FollowingAnimal){
+            velocity=Vector3.zero;travelSpeed=up=0;
+            uiClickE=uiClickF=false;
+            return true;
+        }
         int id=Input.GetKey(KeyCode.T)?StudyNearby():-1;
         if(id<0 || Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.B)){
             study.Leave();return false;
@@ -55,7 +62,7 @@ public sealed partial class IslandGame {
         // The reader can stand right against the sill. Keep their hair
         // and wings out of the fixed view of the paper and the knocker.
         bool looking=ritual.Visiting && kin.HasVisit(ritual.VisitIsland);
-        bool visible=!study.Showing && !ritual.Threshold && !looking;
+        bool visible=!study.Showing && !ritual.Threshold && !looking && !FollowingAnimal;
         if(self.root.gameObject.activeSelf!=visible)self.root.gameObject.SetActive(visible);
         if(menu || journalOpen)touchingInk=false;
         if(looking){

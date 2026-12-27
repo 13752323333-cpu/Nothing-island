@@ -501,12 +501,17 @@ public sealed partial class Meadow {
         }
         shownSeeds=mask;
         for(int i=0;i<birds.Length;i++) {
-            float angle=t*.14f+i*.093f+i/5*2.3f;
+            var day=Habits?.Get(InkId.Of(InkId.Flight,0,i),AnimalKind.Swift);
+            float flight=day?.travel??t;
+            float angle=flight*.14f+i*.093f+i/5*2.3f;
             float radius=30+(i%5)*2.3f;
             var q=new Vector3(radius*Mathf.Sin(angle),13+i%5+1.7f*Mathf.Sin(2*angle),18+radius*Mathf.Cos(angle));
             var velocity=new Vector3(radius*Mathf.Cos(angle),3.4f*Mathf.Cos(2*angle),-radius*Mathf.Sin(angle));
-            birds[i].root.SetPositionAndRotation(q,Quaternion.LookRotation(velocity)*Quaternion.Euler(0,0,9+8*Mathf.Sin(t+i)));
-            birds[i].Pose(t+i*.419f,0,0,(q-cam.position).sqrMagnitude);
+            if(day!=null)q=day.Drift(q,p,1.11f);
+            var bank=Quaternion.Euler(day?.Nod??0,0,9+8*Mathf.Sin(flight+i)+(day?.Tilt??0));
+            birds[i].root.SetPositionAndRotation(q,Quaternion.LookRotation(velocity)*bank);
+            birds[i].Pose(flight+i*.419f,0,0,(q-cam.position).sqrMagnitude,day?.Shape??default);
+            day?.Show(Habits,birds[i].root,0,.221f,"雨燕");
             if((q-p).sqrMagnitude<900){
                 Sound?.Play(IslandSound.Fx.Swift,q,.2f,35,7.5f);
                 if((q-p).sqrMagnitude<56)Sound?.Play(IslandSound.Fx.Flap,q,.18f,13,1.42f);

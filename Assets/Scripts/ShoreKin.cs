@@ -80,7 +80,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
         petal.localScale=Vector3.one*(.86f-.35f*f)*SmoothStep(0,1,catchTime*4.3f);
     }
     static void Animal(ForestMesh m,int n){
-        if(n==0)ShoreHare.Build(m,false);
+        if(n==0)new WildRabbit(m).Build();
         else if(n==1)RelicWork.AzureFinch(m);
         else new VelvetDeer(m).Build();
     }
@@ -192,7 +192,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
             models[j].gameObject.SetActive(i>=0);
             if(i<0)continue;
             Sites[j]=world.wild.ShoreSite(i,j);
-            models[j].localScale=Vector3.one;
+            models[j].localScale=Vector3.one*(Living(j)?WildSize.Shore(j):1);
             bloom[j]=story.Restored(i,j)?1:0;
             float facing=j==0 && i==0?-95:180-45*j-i*12;
             if(!Living(j)){
@@ -258,7 +258,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
             sightline=Room(1)>=Room(-1)?side:-side;
         }
         tr.SetPositionAndRotation(at,Quaternion.LookRotation(i==0?sightline:-sightline,Y));
-        tr.localScale=Vector3.one*(i==0?.54f:1);
+        tr.localScale=Vector3.one*WildSize.Returned(i);
         SetHome(tr,i);
         tr.gameObject.SetActive(true);
         Settle();
@@ -267,7 +267,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
         float Foot(float x,float z){
             var foot=models[site].TransformPoint(new Vector3(x,0,z));
             var height=IslandContact.Surface(foot,.862f);
-            return height<foot.y-1.22f?0:Clamp(height-foot.y,-.98f,Toy(site)?.689f:.279f);
+            return height<foot.y-1.22f?0:Clamp((height-foot.y)/models[site].lossyScale.y,-.98f,Toy(site)?.689f:.279f);
         }
         if(Toy(site)){
             var span=Footprint(Island);
@@ -279,7 +279,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
         return new Vector4(Foot(-.544f,-.497f),Foot(.544f,-.497f),Foot(-.544f,.497f),Foot(.544f,.497f));
     }
     internal Vector3 Front(int site)=>models[site].forward*(Living(site)?1:-1);
-    internal Vector3 Subject(int site)=>models[site].position+Y*(site switch{
+    internal Vector3 Subject(int site)=>models[site].position+Y*(Living(site)?WildSize.Centre(site==3?3:site==6?1:0):site switch{
         0=>.98f, 2=>1.29f, 3=>.973f, 4=>.84f, 5=>1.254f, 6=>1.25f, 7=>1.31f, 8=>1.07f, _=>1
     });
     public int Nearest(RainStory story,Vector3 feet,float radius){
@@ -310,7 +310,11 @@ internal sealed partial class ShoreKin : System.IDisposable {
             props.SetFloat("_Lift",i==3?bloom[i]:0);
             props.SetFloat("_Ease",bloom[i]);
             props.SetFloat("_Words",Island==1 && i==8 || i==5?1:0);
-            if(Living(i)){
+            props.SetVector(AnimalDay.Pose,Vector4.zero);
+            props.SetVector(AnimalDay.Gait,Vector4.zero);
+            if(Living(i) && Habits!=null){
+                Routine(i,t,dt,player,guest,visit.Active || !story.Free(Island)?.16f:1);
+            }else if(Living(i)){
                 Vector3 dir=player-Sites[i];dir.y=0;
                 if(dir.sqrMagnitude<32 && dir.sqrMagnitude>.01f)
                     models[i].rotation=Quaternion.Slerp(models[i].rotation,Quaternion.LookRotation(dir),dt*3);
@@ -337,8 +341,16 @@ internal sealed partial class ShoreKin : System.IDisposable {
             }
             skins[i].SetPropertyBlock(props);
         }
-        if(Island==0 && HasVisit(0))
-            returned[0].position=GiveRoom(9,smallHare,0,t,player,guest);
+        if(Island==0 && HasVisit(0)){
+            if(Habits==null)returned[0].position=GiveRoom(9,smallHare,0,t,player,guest);
+            else{
+                var skin=returned[0].GetComponent<Renderer>();
+                skin.GetPropertyBlock(props);
+                Routine(9,t,dt,player,guest,1);
+                skin.SetPropertyBlock(props);props.Clear();
+            }
+        }
+        if(Habits!=null && (Island==3 || Island==5) && HasVisit(Island))Youngsters(player);
         Physics.SyncTransforms();
         Contact(player);
     }

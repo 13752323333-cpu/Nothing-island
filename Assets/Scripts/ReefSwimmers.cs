@@ -32,9 +32,18 @@ internal sealed partial class ReefAnimal {
             var normal=V(s*.714f,.62f,.7f);
             Ellipse(temple,V(.157f,.138f,.183f),plum,Wing,14);
             Lens(temple+normal*.092f,normal,.103f,C(0xe7a04e),Wing,.87f);
-            Vector3 Horn(float t)=>V(s*(.287f+.168f*Sin(.85f*PI*t)),.035f-.201f*Sin(PI*t)+.041f*t,.868f+.608f*t);
-            Cord(Wing,Horn,X,t=>.162f*(1-.48f*t)*Min(1,(1-t)*5),
-                (t,a)=>Mix(Mix(dusk,rose,t),lace,.4f+.32f*t-.35f*Sin(a)),20,12,.53f);
+            // Cephalic fins roll inward as open scoops. The curled edge
+            // remains distinct from the mouth in profile and from below.
+            Vector3 Curl(float u,float t){
+                float a=Lerp(-.24f,4.56f-.77f*t,u);
+                float roll=.138f*(1-.51f*t)*(1-.23f*u);
+                return V(s*(.349f+.086f*Sin(.88f*PI*t)+roll*Cos(a)),
+                    .036f-.175f*Sin(PI*t)+.115f*t+.82f*roll*Sin(a),
+                    .859f+.681f*t-.123f*t*Pow(2*u-1,2));
+            }
+            m.Web(Wing,close?18:8,close?21:9,Curl,(u,t)=>
+                Mix(Mix(dusk,rose,t*.55f),lace,Blend(.206f,.777f,u)*.93f));
+            if(close)Cord(Wing,t=>Curl(.012f,t),X,t=>.018f*BellCurve(t),(t,a)=>petal,19,6);
             if(!close)continue;
             for(int j=0;j<5;j++){
                 float f=.102f+.012f*j;
@@ -110,8 +119,12 @@ internal sealed partial class ReefAnimal {
         Bud(Body,-Z*.92f,-Z*1.32f-Y*.22f,-Z*1.43f-Y*.18f,X,.137f,.109f,moss,jade);
         for(int s=-1;s<=1;s+=2){
             var pupil=head+V(s*.308f,.102f,.239f);
-            Lens(pupil,V(s,.28f,.61f),.108f,C(0xb76923),Body,.969f);
+            var gaze=V(s,.28f,.61f).normalized;
+            Lens(pupil,gaze,.086f,C(0xa4773a),Body,.896f);
             if(close){
+                var brow=Quaternion.LookRotation(gaze);
+                Cord(Body,t=>pupil+brow*V(.109f*Cos(PI*t),.093f*Sin(PI*t),.004f),
+                    gaze,t=>.032f*BellCurve(t),(t,a)=>Mix(bark,jade,.4f+.37f*Cos(a)),21,8);
                 Pearl(beak+V(s*.081f,.073f,.128f),.019f,bark,Body,10);
                 var first=m.VertexCount;
                 for(int j=0;j<7;j++){

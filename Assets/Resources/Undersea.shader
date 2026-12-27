@@ -11,10 +11,12 @@ Shader "Kongling/Undersea" {
     #include "Kiln.cginc"
     #include "YieldingLeaves.cginc"
     #include "ReefStroke.cginc"
+    #include "HarborStroke.cginc"
     #include "ReefTone.cginc"
     #include "SilkPaint.cginc"
     sampler2D _MarineDepth,_InkSheet,_Sediment;
     float4 _Mooring;
+    float4 _AnimalPortrait;
     float4 _Mist,_Lamp,_Petal,_Echo,_SeaSun,_Atlas;
     float4 _Memory,_MemoryColor,_Fires[4],_RuinBeam,_CaveBeam;
     float4 _RainScar;
@@ -33,7 +35,8 @@ Shader "Kongling/Undersea" {
             float tag=-v.texcoord.y-32;
             float family=floor(tag*.125);
             o.reef=float3(family+1,tag-8*family,_FinBeat.w);
-            ReefStroke(a,v.normal,o.reef.x,k);
+            if(family>6.5)QuayStroke(a,v.normal,o.reef.x,k);
+            else ReefStroke(a,v.normal,o.reef.x,k);
         }else{
             float swim=_T*2.61+unity_ObjectToWorld._m03*.71;
             if(abs(k-11)<.2)a.x+=.29*saturate(-a.y*.34)*sin(swim+a.y*1.56);
@@ -70,6 +73,46 @@ Shader "Kongling/Undersea" {
     float noise(float2 p){
         float2 a=floor(p),b=frac(p);b=b*b*(3-2*b);
         return lerp(lerp(hash(a),hash(a+float2(1,0)),b.x),lerp(hash(a+float2(0,1)),hash(a+1),b.x),b.y);
+    }
+    float3 HarborPaint(float3 col,float2 tag,float3 p,float2 uv,float d){
+        // Pigment in the unbent animal's frame. The iris already has
+        // corneal highlights, so it receives no spots or shell ridges.
+        if(abs(tag.y-2.)<.21 || d>3.8)return col;
+        float species=tag.x;
+        float detail=1.-smoothstep(1.29,3.8,d);
+        float3 c=col;
+        float2 q=p.zy+float2(p.x*.41,abs(p.x)*.77);
+        if(species<8.5){
+            if(abs(tag.y-4.)<.21){
+                float rings=cos(uv.x*941.+1.03*sin(uv.y*24.));
+                float crest=sin(uv.y*226.+.6*cos(uv.x*51.));
+                c*=.96+.105*rings+.068*crest;
+            }else{
+                float freckle=noise(q*67.)+.33*noise(q*28.);
+                c*=.91+.25*noise(q*29.)-.45*smoothstep(.801,.993,freckle);
+                c+=.178*smoothstep(.89,.99,noise(q*119.));
+            }
+        }else if(abs(species-10.)<.2){
+            float spot=noise(q*26.)+.21*noise(q*41.);
+            c*=.63+.63*noise(q*11.);
+            c+=float3(.225,.124,.031)*smoothstep(.607,.818,spot)*smoothstep(-.21,.132,p.y);
+        }else if(abs(species-12.)<.2 && tag.y<.2){
+            // A flat projection stretches marks into streaks on the crown.
+            // Intersect the curved skin with sparse pigment in three dimensions.
+            float3 cell=p*9.1;
+            float3 whole=floor(cell);
+            float2 seed=ReefSeed(whole.xy+whole.z*float2(5.39,7.37));
+            float radius=length(frac(cell)-.5-(seed.xyx-.5)*.47);
+            float spots=(1.-smoothstep(.096,.164,radius))*smoothstep(.17,.29,seed.x);
+            float bump=length(frac(p*69.)-.5);
+            c*=.96+.186*(1.-smoothstep(.165,.42,bump));
+            c=lerp(c,float3(.024,.014,.009),spots*.93);
+        }else if(species>12.5){
+            float fleck=noise(q*61.);
+            c*=.88+.23*fleck;
+            c+=.093*pow(fleck,6.);
+        }
+        return lerp(col,c,detail);
     }
     float3 Through(float path){
         // Separate extinction for red, green and blue. Work in linear light.
@@ -233,8 +276,10 @@ Shader "Kongling/Undersea" {
             float fade=swimmer?smoothstep(1.67,2.83,d):smoothstep(.73,1.61,d);
             if(i.reef.x>.5){
                 float nearPlane=clamp(.21+.18*i.reef.z,.27,.82);
-                fade=smoothstep(nearPlane,nearPlane+.45,d);
+                fade=i.reef.x>7.5?1.:smoothstep(nearPlane,nearPlane+.45,d);
             }
+            if(_AnimalPortrait.w>0 && distance(i.p,_AnimalPortrait.xyz)<1.7*_AnimalPortrait.w)
+                fade=1.;
             clip(fade-.0001-frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711,.00584)))));
         }
         float3 n=normalize(i.n+.00001);
@@ -381,7 +426,7 @@ Shader "Kongling/Undersea" {
             c+=key*(.008+.021*scales)*(1-dorsal);
             float glint=pow(saturate(dot(n,normalize(L+v))),33);
             c+=direct*shadow*(rim*.29+.34*glint)*scales+diffuse*fill*.59;
-            if(abs(k-11)<.2){
+            if(abs(k-11)<.2 && i.reef.x<7.5){
                 float veins=pow(abs(cos(8*atan2(i.skin.x,i.skin.z+.00001))),16);
                 c+=float3(.055,.18,.17)*(.12+rim+.33*veins);
                 c+=fill*.18*pow(saturate(-dot(v,L)),2);
@@ -484,6 +529,7 @@ Shader "Kongling/Undersea" {
             // Only the animal carries pigment. Apply before scattering,
             // in the linear space used by the undersea lighting model.
             c=ReefTone(c,i.reef,i.skin,i.ink,albedo,n,v,d);
+            if(i.reef.x>7.5)c=HarborPaint(c,i.reef.xy,i.skin,i.ink,d);
             c=SilkCoat(sqrt(max(c,0.)));
             c*=c;
         }
