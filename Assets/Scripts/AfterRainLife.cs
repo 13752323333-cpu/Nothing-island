@@ -2,7 +2,11 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 
 public sealed partial class IslandGame {
-    DewLedger dew;
+    // Unity restores serializable fields during a script reload, but the
+    // meshes, dress driver and lookup tables are runtime-only. Always
+    // rehydrate this group from the same validated save.
+    [System.NonSerialized] DewLedger dew;
+    bool DewReady=>dew!=null && craft!=null && dress!=null;
     DewCraft craft;
     DewPortrait fitting;
     DewDress dress;
@@ -13,17 +17,22 @@ public sealed partial class IslandGame {
     Transform buddy,friendStar,vista,droplet,beacon,keepsake,lamp,visitor,nest;
     bool FreeToVisit=>CanForage && craft.terrace && FlightRules.Free(rain);
     bool DewPlaying=>FreeToVisit && !dewOpen;
-    bool CanForage=>!landscaping && !Visiting && !TalkingToLocal && dew!=null && !menu && !journalOpen && CanOpenJournal &&
+    bool CanForage=>!landscaping && !Visiting && !TalkingToLocal && DewReady && !menu && !journalOpen && CanOpenJournal &&
         !duel.Active && !ritual.Talking && !ritual.Raising && !study.Showing && !ride.Active &&
         !visitShore.Active && passage.Cover<.01f && !Surfacing && !takingPhoto;
     bool OnDeck=>craft!=null && craft.terrace && Abs(p.y-craft.Home.y)<3.6f &&
         Abs(p.x-craft.Home.x)<7 && Abs(p.z-craft.Home.z)<6.5f;
     void BeginHerbs(){
-        dew=DewLedger.Load();craft=new DewCraft();dress=new DewDress();
+        var saved=DewLedger.Load();
+        craft=new DewCraft();dress=new DewDress();
+        dew=saved;
         var echoOutfit=new DewDress();
         mirrors.DressEcho=body=>echoOutfit.Pose(body,craft,dew);
         beacon=craft.Spark(null);
         if(tracking>=DewLedger.HerbTrail)dewTab=5;
+#if UNITY_EDITOR
+        if(Application.isPlaying)UnityEditor.AssemblyReloadEvents.beforeAssemblyReload+=SaveLiveDew;
+#endif
     }
     void BeginDew(){
         dew.StartInk();
@@ -46,22 +55,28 @@ public sealed partial class IslandGame {
         yaw=face=0;opening=0;pitch=11;
         Say("树冠小屋    ·    长按 B 选摆件    ·    R 回到雾杉岛");
     }
+    void SaveLiveDew(){
+        if(Application.isPlaying && DewReady)dew.Save();
+    }
     void DisposeDew(){
+#if UNITY_EDITOR
+        UnityEditor.AssemblyReloadEvents.beforeAssemblyReload-=SaveLiveDew;
+#endif
         if(lotusStamp)Destroy(lotusStamp);
         if(dewStamp)Destroy(dewStamp);
         if(emptyStamp)Destroy(emptyStamp);
         Shader.SetGlobalVector(FriendGround,Vector4.zero);
-        if(dew==null)return;
-        if(Application.isPlaying)dew.Save();
+        SaveLiveDew();
         wildlife=null;
         caches.Dispose();
-        fitting?.Dispose();craft.Dispose();landscapes?.Dispose();dew=null;
+        fitting?.Dispose();craft?.Dispose();landscapes?.Dispose();
+        fitting=null;craft=null;dress=null;dew=null;
     }
-    void OnApplicationPause(bool paused){if(paused){RememberDay();KeepPlots();dew?.Save();}}
-    void OnApplicationQuit(){RememberDay();KeepPlots();dew?.Save();}
+    void OnApplicationPause(bool paused){if(paused){RememberDay();KeepPlots();SaveLiveDew();}}
+    void OnApplicationQuit(){RememberDay();KeepPlots();SaveLiveDew();}
     bool DewInput(){
         leftSkiff=false;
-        if(dew==null)BeginHerbs();
+        if(!DewReady)BeginHerbs();
         if(!craft.terrace && FlightRules.Free(rain))BeginDew();
         bool seek=inkRequest;
         inkRequest=false;
@@ -91,7 +106,7 @@ public sealed partial class IslandGame {
         return false;
     }
     void DewStep(float dt){
-        if(dew==null)return;
+        if(!DewReady)return;
         bool loose=!PackBlocking && CanForage && !dewOpen && !sailing;
         bool play=!PackBlocking && DewPlaying;
         grove.Step(craft,dew,meadow,kin,kin.Island==current && !deep.Active && !aloft?kin.Island:-1,p);
