@@ -22,7 +22,7 @@ public sealed partial class IslandGame {
     readonly GUIContent measureContent=new GUIContent();
 
     // Smooth UI transition state (unscaled time so pauses stay fluid).
-    bool journalOpen,journalKeepsakes;
+    bool journalKeepsakes;
     bool CanOpenJournal=>trial==null && transfer<0 && !ritual.Performing;
     int menuTab; // 0: 旅途, 1: 设置, 2: 双人同行
     float menuAnim,journalAnim,toastStart=-10,objectiveTimer,foundAnim;
@@ -296,10 +296,10 @@ public sealed partial class IslandGame {
                 WithAlpha(atLimit?UiGold:UiCeladon,.86f),0,1);
         }
         DrawStyledText(new Rect(card.x+16,card.y+43,card.width-96,20),stat,smallLabel,14,UiMuted,.95f);
-        // Subtle Tab journal pill clickable directly with mouse too.
+        // Open the map from the HUD.
         var tabHint=new Rect(card.xMax-80,card.y+43,68,20);
         bool tabHover=tabHint.Contains(Event.current.mousePosition);
-        DrawStyledText(tabHint,"Tab 手记",text,13,tabHover?UiGold:UiCeladon,.9f);
+        DrawStyledText(tabHint,"Tab  地图",text,13,tabHover?UiGold:UiCeladon,.9f);
         if(!menu && CanOpenJournal && GUI.Button(tabHint,GUIContent.none,GUIStyle.none)){
             journalOpen=true;PlayUiTone(.12f,1.2f);
         }
@@ -440,7 +440,7 @@ public sealed partial class IslandGame {
         RideKeys={("G","离开"),("空格/Shift","离鞍"),("R","回岛")},
         MountKeys={("G","取消"),("R","回岛")},
         HavenKeys={("E","共鸣"),("F","坐下"),("Ctrl","飞起"),("G","骑云鳐")},
-        HomeKeys={("R","回雾杉岛寻旧门"),("Tab","手记")},
+        HomeKeys={("R","回雾杉岛寻旧门"),("Tab","地图")},
         BellKeys={("WASD","移动"),("E","靠近红绳"),("空格","提绳"),("R","回岛")},
         FlightKeys={("Q","乘风"),("空格/Shift","升降"),("G","骑云鳐"),("R","回岛")},
         ReturnKeys={("Shift/空格","潜浮"),("Tab","海图"),("R","回潭口")},
@@ -450,7 +450,7 @@ public sealed partial class IslandGame {
         RiseKeys={("空格","上浮"),("E","摇铃")},
         LiftKeys={("空格","飞起"),("E","摇铃")},
         HeightKeys={("松开 Ctrl","悬停"),("Shift","下降")},
-        FreeKeys={("WASD","移动"),("Ctrl/Shift","起落"),("E","回应"),("Tab","手记")},
+        FreeKeys={("WASD","移动"),("Ctrl/Shift","起落"),("E","回应"),("Tab","地图")},
         GlideKeys={("WASD","移动"),("空格/Shift","升降"),("E","互动"),("J","光路")},
         CombatKeys={("左键","普攻"),("1–4","首饰技能"),("G","莲光法术"),("F","护翼反击"),("WASD","闪避"),("X","转向"),("长按 B","静听"),("R","离开")};
     (string key,string label)[] SwimKeys(){
@@ -531,7 +531,7 @@ public sealed partial class IslandGame {
 
         // Quick action row
         float bw=(w-14)*.5f;
-        if(ActionButton(new Rect(x,y+198,bw,44),"打开风的手记 (Tab)",false,true,a,available:CanOpenJournal)){
+        if(ActionButton(new Rect(x,y+198,bw,44),"风的手记 · 地图 (Tab)",false,true,a,available:CanOpenJournal)){
             menu=false;journalOpen=true;
         }
         if(ActionButton(new Rect(x+bw+14,y+198,bw,44),"回到雾杉岛",false,false,a)){
@@ -638,7 +638,7 @@ public sealed partial class IslandGame {
             ("R",duel.Wild?"原地收手":"回岛"),("Esc","继续净化")
         }:new[]{
             ("鼠标 / 方向键","环视 · 按住 Alt 显示光标"),
-            ("Tab / J","风的手记 / 光路指引"),
+            ("Tab / M / J","地图 / 雨后篇 / 光路指引"),
             ("Q / G",FlightRules.Free(rain)?"高空乘风 / 骑乘云鳐":"低飞加速 / 面向光路"),
             ("C / R / F8",deep.Active?"随风 / 回潭口 / 留影":"随风 / 回岛 / 留影")
         };

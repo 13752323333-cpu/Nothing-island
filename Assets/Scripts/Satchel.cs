@@ -31,7 +31,7 @@ internal static class IslandItems {
         new[]{new Section("花木与灯饰",Home,6),new Section("陈设与收起",Home+6,6)},
         new[]{new Section("营造工具",Erase,6)}
     };
-    static readonly string[] Tools={"风铃","引路针","风的手记","留影机","花草笺","光种与信物","雨后手记","净墨录",
+    static readonly string[] Tools={"风铃","引路针","岛屿地图","留影机","花草笺","光种与信物","雨后篇","净墨录",
         "收回","换材质","照料","跟随","繁育","家园岛"};
     internal static bool Valid(int id)=>id>=1 && id<=Last;
     internal static bool Marine(int id)=>id>=SeaHerb && id<=Last;

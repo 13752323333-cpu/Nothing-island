@@ -478,15 +478,8 @@ public sealed partial class IslandGame : MonoBehaviour {
         bool inventory=PackInput();
         bool building=!inventory && ParcelInput(dt);
         bool lifeInput=FolkInput(dt,Visiting || building || inventory) || inventory || building || VisitInput(dt) || DewInput();
-        if(!lifeInput && Input.GetKeyDown(KeyCode.Escape)){
-            if(journalOpen && !menu){journalOpen=false;PlayUiTone(.11f,.96f);}
-            else ToggleMenu();
-        }
+        if(!lifeInput && Input.GetKeyDown(KeyCode.Escape))ToggleMenu();
         if(!menu && !lifeInput){
-            if(CanOpenJournal && Input.GetKeyDown(KeyCode.Tab)){
-                journalOpen=!journalOpen;
-                PlayUiTone(.12f,journalOpen?1.2f:.96f);
-            }
             if(trial==null && Input.GetKeyDown(KeyCode.H) && !journalOpen)hidden=!hidden;
             if(!takingPhoto&&Input.GetKeyDown(KeyCode.F8))StartCoroutine(Photo());
             if(sailing || !StudyInput(dt))Travel(dt);
@@ -825,7 +818,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(PackShowing){DrawSatchel(w,h);return;}
         if(PackBlocking && Event.current.isMouse){Event.current.Use();return;}
         if(landscaping){DrawParcels(w,h);return;}
-        if(dewOpen){DrawDewBook(w,h);return;}
+        if(dewOpen){DrawJournal(w,h);return;}
         if(Visiting && !menu){DrawVisit(w,h);return;}
         // Shader fallback for devices without image effects.
         if(passage.Cover>.001f && !covered)

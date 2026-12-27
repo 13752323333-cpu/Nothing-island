@@ -2,14 +2,7 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 
 public sealed partial class IslandGame {
-    bool signPage;
     int signSlot,signChoice;
-    static Rect SignTab(float x,float y)=>new Rect(x+756,y-50,184,36);
-    void TurnSigns(){
-        signPage=!signPage;showDays=false;
-        if(signPage)FocusSign(signSlot);
-        PlayUiTone(.105f,signPage?1.28f:.89f);
-    }
     void FocusSign(int index){
         signSlot=index;
         signChoice=dew!=null && dew.worn[index]>=0?dew.worn[index]%3:0;
@@ -22,9 +15,7 @@ public sealed partial class IslandGame {
         PlayUiTone(.14f,1.24f);
     }
     bool SignKeys(){
-        if(Input.GetKeyDown(KeyCode.Q)){TurnSigns();return true;}
-        if(!signPage)return false;
-        if(Input.GetKeyDown(KeyCode.V)){signPage=false;TurnDayPage();return true;}
+        if(bookPage!=BookPage.Signs)return false;
         int slot=NumberKey();
         if(slot>=0)FocusSign(slot);
         if(Input.GetKeyDown(KeyCode.UpArrow))signChoice=(signChoice+2)%3;
@@ -53,11 +44,7 @@ public sealed partial class IslandGame {
         if(id==InkSigns.Frost)GlowDot(x,y,size*.27f,WithAlpha(c,a));
     }
     bool SignPage(float x,float y,float a){
-        if(ActionButton(SignTab(x,y),signPage?"Q    返回手记":"Q    首饰技能",false,signPage,a,16))TurnSigns();
-        if(!signPage || dew==null)return false;
-        if(ActionButton(DayTab(x,y),DayPlan.Hour((int)villageTime)+"     V   村民作息",false,false,a,16)){
-            signPage=false;TurnDayPage();return true;
-        }
+        if(bookPage!=BookPage.Signs || dew==null)return false;
         void Line(float l,float top,float w,string s,int size,Color c)=>
             DrawStyledText(new Rect(x+l,y+top,w,28),s,textLeft,size,c,a);
         Card(new Rect(x,y,428,464),.97f*a,15,UiBorderGold,UiMistDeep);
@@ -110,7 +97,7 @@ public sealed partial class IslandGame {
             }
         }
         Hairline(x+467,y+405,726);
-        Line(470,416,715,"↑ ↓  选首饰      回车  佩戴或取下      Q  返回手记      Tab  合上     ·     换装保留冷却",15,UiMuted);
+        Line(470,416,715,"↑ ↓  选首饰      回车  佩戴或取下      Tab  地图      Esc  收起     ·     换装保留冷却",15,UiMuted);
         return true;
     }
 }

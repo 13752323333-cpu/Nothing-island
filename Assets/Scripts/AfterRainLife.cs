@@ -10,14 +10,15 @@ public sealed partial class IslandGame {
     DewCraft craft;
     DewPortrait fitting;
     DewDress dress;
-    bool dewOpen,sailing,leftSkiff;
+    bool sailing,leftSkiff;
     int tracking {get=>dew==null?-1:dew.follow-1;set=>dew.follow=value+1;}
     int petId=-1,vistaId=-1,returnedTo=-1;
     float holdDew,patAge,petHeight,skiffAngle;
     Transform buddy,friendStar,vista,droplet,beacon,keepsake,lamp,visitor,nest;
     bool FreeToVisit=>CanForage && craft.terrace && FlightRules.Free(rain);
     bool DewPlaying=>FreeToVisit && !dewOpen;
-    bool CanForage=>!landscaping && !Visiting && !TalkingToLocal && DewReady && !menu && !journalOpen && CanOpenJournal &&
+    bool CanForage=>!journalOpen && ForageContext;
+    bool ForageContext=>!landscaping && !Visiting && !TalkingToLocal && DewReady && !menu && CanOpenJournal &&
         !duel.Active && !ritual.Talking && !ritual.Raising && !study.Showing && !ride.Active &&
         !visitShore.Active && passage.Cover<.01f && !Surfacing && !takingPhoto;
     bool OnDeck=>craft!=null && craft.terrace && Abs(p.y-craft.Home.y)<3.6f &&
@@ -80,15 +81,11 @@ public sealed partial class IslandGame {
         if(!craft.terrace && FlightRules.Free(rain))BeginDew();
         bool seek=inkRequest;
         inkRequest=false;
-        if(dewOpen){
-            if(Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.Escape) || dewTab==5 && Input.GetKeyDown(KeyCode.U))CloseDew();
-            else if(Input.GetKeyDown(KeyCode.U))SwitchDew(5);
-            else DewKeys();
-            return true;
-        }
+        if(JournalInput())return true;
+        if(dewOpen){DewKeys();return true;}
         // General controls (journal, return, map and photo) still work aboard.
         if(!CanForage || sailing || uiWantReturn || uiWantCross)return false;
-        if(Input.GetKeyDown(KeyCode.U) && !Input.GetKeyDown(KeyCode.Tab)){OpenDew(5);return true;}
+
         if(Input.GetKeyDown(KeyCode.Y)){
             if(tracking>=0 && (FreeToVisit || tracking>=DewLedger.HerbTrail)){
                 TurnToDew();return true;
@@ -99,11 +96,7 @@ public sealed partial class IslandGame {
             if(Seeking && ByCaches && FreeToVisit){TurnToCache();return true;}
         }
         if(!FreeToVisit)return false;
-        if(seek || Input.GetKeyDown(KeyCode.X))return SeekInk();
-        if(Input.GetKeyDown(KeyCode.M) && !Input.GetKeyDown(KeyCode.Tab)){
-            OpenDew();return true;
-        }
-        return false;
+        return (seek || Input.GetKeyDown(KeyCode.X)) && SeekInk();
     }
     void DewStep(float dt){
         if(!DewReady)return;

@@ -166,23 +166,23 @@ public sealed partial class IslandGame {
         DrawStyledText(new Rect(x+18,y+rh-38,rw-36,28),"按 E 或点击上方标签切换回岛屿手记",text,13,UiMuted,.86f*alpha);
     }
     void DrawJournal(float w,float h){
-        if(journalAnim<=.002f)return;
-        float a=Mathf.SmoothStep(0,1,journalAnim);
-        // Backdrop scrim; clicking outside the journal closes it.
-        GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
+        if(!dewOpen && journalAnim<=.002f)return;
+        float a=dewOpen?1:Mathf.SmoothStep(0,1,journalAnim);
+        bool live=dewOpen && dewTab==1 && OnDeck;
+        if(!live)GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
             new Color(.061f,.077f,.067f,.56f*a),0,0);
-
-        const float totalW=1220,totalH=528;
-        // OnGUI has already fitted the reference canvas to the device.
-        // The three columns share one explicit origin for drawing and input.
-        float ox=(w-totalW)*.5f;
-        float oy=(h-totalH)*.5f+(1-a)*12;
-        var outerBounds=new Rect(ox,oy,totalW,totalH);
-        if(Event.current.type==EventType.MouseDown && Event.current.button==0 && !outerBounds.Contains(Event.current.mousePosition) &&
-           !DayTab(ox,oy).Contains(Event.current.mousePosition) && !SignTab(ox,oy).Contains(Event.current.mousePosition)){
-            journalOpen=false;PlayUiTone(.10f,.95f);Event.current.Use();return;
+        var barRect=BookBar(w,h);
+        const float totalW=1220;
+        float ox=(w-totalW)*.5f,oy=barRect.yMax+12+(1-a)*12;
+        var panel=dewOpen?new Rect(live?w-490:barRect.x,oy,live?462:barRect.width,552):
+            new Rect(ox,oy,totalW,528);
+        if(bookPage!=BookPage.Closed && Event.current.type==EventType.MouseDown && Event.current.button==0 &&
+           !panel.Contains(Event.current.mousePosition) && !barRect.Contains(Event.current.mousePosition)){
+            ShowJournal(BookPage.Closed);PlayUiTone(.10f,.95f);Event.current.Use();return;
         }
-
+        if(bookPage==BookPage.Closed && Event.current.isMouse)return;
+        if(DrawBookBar(barRect,a))return;
+        if(dewOpen){DrawDewBook(panel,live);return;}
         if(SignPage(ox,oy,a) || DayPage(ox,oy,a))return;
         const float lw=328,mw=500,rw=364,gap=14,ch=468;
         float lx=ox,mx=lx+lw+gap,rx=mx+mw+gap;
@@ -326,8 +326,7 @@ public sealed partial class IslandGame {
         if(ActionButton(new Rect(bx,bar.y+7,118,32),"R  回岛起点",false,false,a,14)){
             journalOpen=false;uiWantReturn=true;
         }
-        if(ActionButton(new Rect(ox+totalW-154,bar.y+7,136,32),"Tab / Esc 收起",false,false,a,14)){
-            journalOpen=false;
-        }
+        if(CanReadRain && ActionButton(new Rect(ox+totalW-209,bar.y+7,191,32),
+            NameOf(id)+" · 雨后来信",false,false,a,14))OpenIslandLetter(id);
     }
 }

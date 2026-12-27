@@ -3,24 +3,18 @@ using static UnityEngine.Mathf;
 using static DayPlan;
 
 public sealed partial class IslandGame {
-    bool showDays;
     int dayFocus;
-    static Rect DayTab(float x,float y)=>new Rect(x+477,y-50,266,36);
     bool CanWait=>!room.Paired && !deep.Active && !aloft && !swimming && !sailing &&
         !ride.Active && !Visiting && !TalkingToLocal && !ritual.Talking && !ritual.Performing &&
         !ritual.Raising && !duel.Active && trial==null && transfer<0 && current>=0 && current<7;
-    void TurnDayPage(){
-        showDays=!showDays;
-        if(showDays)dayFocus=current>=0 && current<7?current:0;
-        PlayUiTone(.097f,showDays?1.11f:.91f);
-    }
+
     void WaitUntil(int target){
         if(!CanWait || target<=villageTime)return;
         ownDay=villageTime=target%Cycle;
         newDayView=true;
         VillageLight();
         RememberDay();
-        journalOpen=showDays=false;
+        journalOpen=false;
         CloseSound(IslandSound.Fx.Paper,.12f);
         Say(Hour(target)+"    ·    "+IslandFolk.Names[dayFocus]+ "  "+Whereabouts(dayFocus));
     }
@@ -32,12 +26,11 @@ public sealed partial class IslandGame {
         return target>villageTime?target:target+Day;
     }
     bool DayKeys(){
-        if(Input.GetKeyDown(KeyCode.V)){TurnDayPage();return true;}
-        if(!showDays)return false;
+        if(bookPage!=BookPage.Days)return false;
         if(Input.GetKeyDown(KeyCode.UpArrow))dayFocus=(dayFocus+6)%7;
         if(Input.GetKeyDown(KeyCode.DownArrow))dayFocus=(dayFocus+1)%7;
         for(int i=0;i<7;i++)if(Input.GetKeyDown(KeyCode.Alpha1+i))dayFocus=i;
-        if(Input.GetKeyDown(KeyCode.F) && CanLocateResident){showDays=false;SeekResident();}
+        if(Input.GetKeyDown(KeyCode.F) && CanLocateResident){SeekResident();}
         return true;
     }
     static string Status(int id,Moment m){
@@ -80,9 +73,7 @@ public sealed partial class IslandGame {
         return (days==0?"今天":days==1?"明天":days+" 天后")+" "+Hour(t);
     }
     bool DayPage(float x,float y,float a){
-        if(ActionButton(DayTab(x,y),Hour((int)villageTime)+(showDays?"     V   返回手记":"     V   村民作息"),false,showDays,a,16))
-            TurnDayPage();
-        if(!showDays)return false;
+        if(bookPage!=BookPage.Days)return false;
         float local=villageTime%Day;
         void Line(float l,float t,float w,string words,int size,Color ink)=>
             DrawStyledText(new Rect(x+l,y+t,w,28),words,textLeft,size,ink,a);
@@ -155,10 +146,9 @@ public sealed partial class IslandGame {
         Line(26,488,706,"等候只改变村民的作息和天色，不会推进主线或作物生长。",15,UiMuted);
         if(CanLocateResident && ActionButton(new Rect(x+755,y+486,210,33),
             FindingResident?"F   收起寻人":"F   本岛 · 找"+IslandFolk.Names[current],false,false,a,15)){
-            showDays=false;SeekResident();
+            SeekResident();
         }
-        if(ActionButton(new Rect(x+986,y+486,207,33),"Tab / Esc  收起",false,false,a,15))
-            journalOpen=showDays=false;
+
         return true;
     }
     void DrawVillageLife(float w){

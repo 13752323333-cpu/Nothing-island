@@ -8,7 +8,6 @@ public sealed partial class IslandGame {
     float villageTime=DayPlan.First;
     bool newDayView;
     void StepVillageTime(float dt){
-        if(!journalOpen)showDays=false;
         if(ownDay<0){
             float saved=PlayerPrefs.GetFloat(DaySave,DayPlan.First);
             ownDay=saved>=0 && saved<DayPlan.Cycle?saved:DayPlan.First;

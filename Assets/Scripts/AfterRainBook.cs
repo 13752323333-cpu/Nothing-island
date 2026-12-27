@@ -26,20 +26,26 @@ public sealed partial class IslandGame {
         fullLook=!fullLook;
     }
     void OpenDew(int tab=-1){
-        if(!CanForage || sailing || !FreeToVisit && tab!=5)return;
-        dewOpen=true;velocity=Vector3.zero;travelSpeed=up=0;holdDew=0;
+        if(!CanReadHerbs || tab!=HerbTab && !CanReadRain)return;
+        if(tab<0)tab=RainStart;
+        if(bookPage==BookPage.Signs && tab==WorkshopTab)SelectStyle(signSlot*3+signChoice);
+        velocity=Vector3.zero;travelSpeed=up=0;holdDew=0;
         uiClickE=uiClickF=uiWantReturn=uiWantCross=false;
-        SwitchDew(tab<0?(tracking<0 && !OnDeck?CachePage:dewTab):tab);
+        SwitchDew(tab);
         PlayUiTone();
     }
     void CloseDew(){
-        dewOpen=false;fitting?.Hide();
+        ShowJournal(BookPage.Closed);
+        PlayUiTone(.1f,.96f);
+    }
+    void LeaveDew(){
+        fitting?.Hide();
         // Closing the map and interacting in the world must be separate taps.
         noHuntFrame=Time.frameCount;pressedHunt=clickedHunt=default;
         if(craft.terrace)craft.Layout(dew);
-        PlayUiTone(.1f,.96f);
     }
     void SwitchDew(int tab){
+        bookPage=tab==HerbTab?BookPage.Herbs:BookPage.Rain;
         dewTab=tab;dewNotice=null;fitYaw=0;showEquipped=fullLook=jewelOnly=readingAlbum=false;photoChoice=-1;
         if(tab==1)PickPlot(plotChoice);
         else if(craft.terrace)craft.Layout(dew);
@@ -150,7 +156,7 @@ public sealed partial class IslandGame {
         if(CacheHud(top,full))return;
         var label=new Rect(26,top,224,36);
         if(full){
-            if(ActionButton(label,"M   手记     雨露 "+dew.dew,false,false,.93f,15,!sailing))OpenDew();
+            if(ActionButton(label,"M   雨后篇     雨露 "+dew.dew,false,false,.93f,15,!sailing))OpenDew();
         }else if(grove.Island>=0 || tracking>=DewLedger.HerbTrail){
             if(ActionButton(label,"U   花草     雨露 "+dew.dew,false,false,.89f,15))OpenDew(5);
         }else return;
@@ -202,24 +208,20 @@ public sealed partial class IslandGame {
     void DewCopy(float x,float y,float width,float height,string s,int size=17){
         LabelColored(new Rect(x,y,width,height),s,size,UiCeladon,1,prose);
     }
-    void DrawDewBook(float w,float h){
-        bool live=dewTab==1 && OnDeck;
-        float width=live?462:1060,x=live?w-490:(w-width)/2,y=(h-612)/2;
-        if(!live)GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.01f,.055f,.09f,.54f),0,0);
-        Card(new Rect(x,y,width,612),.975f,23,UiBorderSoft);
+    void DrawDewBook(Rect panel,bool live){
+        float width=panel.width,x=panel.x,y=panel.y-60;
+        Card(panel,.975f,23,UiBorderSoft);
         bool full=FreeToVisit;
-        DewText(x+30,y+14,214,live?"树冠小屋":full?"雨 后 手 记":"花 草 笺",24);
-        DewText(x+width-248,y+14,150,"雨露    "+dew.dew,19,UiGold);
-        if(ActionButton(new Rect(x+width-93,y+13,70,34),"关闭",fontSize:15)){CloseDew();return;}
-        if(!full)DewText(x+30,y+58,976,"Z 采摘    2 分钟长好",16,UiCeladon);
-        else for(int column=0;column<=DewTabs.Length;column++){
-            float step=(width-48)/(DewTabs.Length+1);
-            int i=column==0?CachePage:column-1;
+        if(!full)DewText(x+30,y+68,976,"花草笺    ·    Z 采摘    2 分钟长好",16,UiCeladon);
+        else for(int column=0;column<DewTabs.Length;column++){
+            // The herb page has its own permanent tab. Keep 6 as its legacy shortcut.
+            float step=(width-48)/DewTabs.Length;
+            int i=column==0?CachePage:column>HerbTab?column:column-1;
             string title=i switch{
-                CachePage=>"寻珍",0=>"来信",1=>"小屋",2=>"伙伴",3=>"巡游",4=>"工坊",5=>"花草",_=>DewTabs[i]
+                CachePage=>"寻珍",0=>"来信",1=>"小屋",2=>"伙伴",3=>"巡游",4=>"工坊",_=>DewTabs[i]
             };
-            string key=column==0?"T":column.ToString();
-            if(TabButton(new Rect(x+24+column*step,y+60,step,39),live?title.Substring(title.Length-2):key+"   "+title,dewTab==i)){
+            string key=i==CachePage?"T":(i+1).ToString();
+            if(TabButton(new Rect(x+24+column*step,y+64,step,35),live?(i==6?"净墨":title):key+"   "+title,dewTab==i)){
                 if(i!=dewTab){SwitchDew(i);return;}
             }
         }
@@ -236,8 +238,8 @@ public sealed partial class IslandGame {
         }
         Hairline(x+24,y+556,width-48);
         bool notice=dewNotice!=null && Time.unscaledTime<noticeUntil;
-        string keys=live?"长按 B 选摆件    ↑↓ 换位置    R 旋转    回车 放置":dewTab==5?"↑↓ 选栏目    ←→ 选择    回车 确认    A / D 转身    U 收起":dewTab==6?"1–7 翻页      回车 循墨      M / Esc 收起":dewTab==4?"1–7 翻页    方向键选择    A / D 转动    R 远近    回车 确认    M 收起":"1–7 翻页      方向键选择      回车确认      M / Esc 收起";
-        if(dewTab==CachePage)keys="↑↓ 换岛     ←→ 选箱     M 收起";
+        string keys=live?"长按 B 选摆件    ↑↓ 换位置    R 旋转    回车 放置":dewTab==5?"↑↓ 选栏目    ←→ 选择    回车 确认    A / D 转身    U 收起":dewTab==6?"1–7 翻页      回车 循墨      Esc 收起":dewTab==4?"1–7 翻页    方向键选择    A / D 转动    R 远近    回车 确认    Esc 收起":"1–7 翻页      方向键选择      回车确认      Esc 收起";
+        if(dewTab==CachePage)keys="↑↓ 换岛     ←→ 选箱     Esc 收起";
         DewText(x+30,y+567,width-54,notice?dewNotice:keys,15,notice?UiGold:UiMuted);
         if(!live && tracking>=0 && ActionButton(new Rect(x+854,y+565,176,34),"停止指引",fontSize:15)){
             tracking=-1;holdDew=0;dew.Save();Notice("指引已停");

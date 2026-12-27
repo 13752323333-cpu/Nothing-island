@@ -70,7 +70,6 @@ public sealed partial class IslandGame {
     }
     void HandClock(float dt){
         signs.Sync(duel.Active?duel.Arts:new InkArts(dew));
-        if(!journalOpen)signPage=false;
         primaryFire=false;pressedSign=0;
         if(!CanFaceInk || !Application.isFocused)trigger.Cancel();
         if(HandsFree)signs.Tick(dt);
