@@ -74,14 +74,17 @@ def assert_no_hits(xyz,triangles,welded,pose):
 def verify_limbs(path):
     """Check the post-import, post-skinning vertices sampled by TravelerAnatomy."""
     with path.open('rb') as stream:
-        assert stream.read(4)==b'KLI1'
+        version = stream.read(4)
+        assert version in (b'KLI1', b'KLI2')
+        # KLI2 adds four samples of each of seven casts, grounded and airborne.
+        samples = 252 if version==b'KLI2' else 196
         count,n = np.fromfile(stream,'<i4',2)
         assert 0<count<1_000_000 and 0<n<6_000_000 and n%3==0
         faces = np.fromfile(stream,'<i4',n).reshape(-1,3)
         assert faces.min()>=0 and faces.max()<count
         limb = np.fromfile(stream,'?',count)
         tags = set()
-        for index in range(196):
+        for index in range(samples):
             size = int.from_bytes(stream.read(4),'little')
             assert 0<size<80
             tag = stream.read(size).decode('ascii')
@@ -109,7 +112,7 @@ def verify_limbs(path):
                 assert (sets==body).sum()==9322, 'Lost body seam'
                 # Keep the digit coverage check. Test the entire connected
                 # surface as well, including the wider shoulders, elbows and
-                # knees, against the same 196 actual animation samples.
+                # knees, against the same animation samples.
                 use = sets[surface[:,0]]==body
                 triangles,welded = faces[use],surface[use]
                 digits = np.any(limb[triangles],axis=1).sum()

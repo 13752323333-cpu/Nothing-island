@@ -236,7 +236,7 @@ public static class TravelerChecks {
         var left=bones["Foot.L"];
         var right=bones["Foot.R"];
         foreach(float speed in new[]{0f,10f}){
-            int delay=Mathf.RoundToInt(1.29f*hz);
+            int delay=Mathf.RoundToInt(Spirit.FlightSwingPeriod*.5f*hz);
             var history=new (Quaternion l,Quaternion r)[delay];
             float peakL=0,peakR=0,offset=0;
             Vector2 minZ=Vector2.one*10,maxZ=-minZ;
@@ -258,9 +258,56 @@ public static class TravelerChecks {
             var range=maxZ-minZ;
             string result=$"Foot swing {hz} Hz, {speed} m/s, L {peakL:F2}, R {peakR:F2} degrees, delta {offset:F2}, travel {range:F3} m";
             Debug.Log(result);
-            if(!(peakL>13 && peakL<21 && peakR>13 && peakR<21 && offset>2 && offset<12 &&
-                 range.x>.14f && range.x<.36f && range.y>.14f && range.y<.36f))
+            if(!(peakL>10 && peakL<17 && peakR>10 && peakR<17 && offset>2 && offset<10 &&
+                 range.x>.14f && range.x<.29f && range.y>.14f && range.y<.29f))
                 throw new InvalidDataException(result);
+        }
+    }
+
+    // Use the actual joint centres, including each model's bind angles.
+    // Local rotation speed excludes camera motion and banking of the root.
+    static void TestArms(Spirit actor){
+        const int hz=60;
+        var glide=actor.root.Find("Glide");
+        var joints=glide.GetComponentsInChildren<Transform>().ToDictionary(b=>b.name);
+        var arms=new[]{"L","R"}.Select(s=>new[]{joints["UpperArm."+s],joints["Forearm."+s],
+            joints["Hand."+s],joints["Middle."+s]}).ToArray();
+        var previous=new Quaternion[2,3];
+        float time=80;
+        foreach(string phase in new[]{"Idle","Flight","Cast"}){
+            float wrist=0,straight=180,bent=0,side=0,peak=0;
+            int frames=hz*(phase=="Idle"?30:phase=="Flight"?10:9);
+            time+=2;
+            for(int f=0;f<frames;f++){
+                float t=f/(float)hz;
+                bool fly=phase=="Flight";
+                if(phase=="Idle" && f%(5*hz)==0)actor.Cue((SpiritGestures.Gesture)(f/(5*hz)));
+                if(phase=="Cast")actor.PreviewCast(1f/hz,f%hz==0 && f/hz<7?f/hz:-1);
+                float yaw=fly?65*Mathf.Sin(t*1.45f):0;
+                float speed=fly?5+5*Mathf.Sin(t*1.1f):0;
+                actor.Put(fly?Vector3.up*2:Vector3.zero,yaw,speed,fly?1:0,time+t,0);
+                for(int i=0;i<2;i++){
+                    var arm=arms[i];
+                    var upper=arm[1].position-arm[0].position;
+                    var fore=arm[2].position-arm[1].position;
+                    float elbow=Vector3.Angle(upper,fore);
+                    straight=Mathf.Min(straight,elbow);bent=Mathf.Max(bent,elbow);
+                    wrist=Mathf.Max(wrist,Vector3.Angle(fore,arm[3].position-arm[2].position));
+                    side=Mathf.Max(side,Mathf.Abs(glide.InverseTransformDirection(upper.normalized).x));
+                    for(int j=0;j<3;j++){
+                        Quaternion q=arm[j].localRotation;
+                        if(f>0)peak=Mathf.Max(peak,Quaternion.Angle(previous[i,j],q)*hz);
+                        previous[i,j]=q;
+                    }
+                }
+            }
+            time+=frames/(float)hz;
+            string sample=$"Arm {phase}: elbow {straight:F1}..{bent:F1}, wrist {wrist:F1}, lateral {side:F3}, speed {peak:F1} deg/s";
+            Debug.Log(sample);
+            float speedLimit=phase=="Cast"?435:phase=="Idle"?155:35;
+            float wristLimit=phase=="Flight"?16:24;
+            if(!(straight>12 && bent<120 && wrist<wristLimit && peak<speedLimit &&
+                 (phase!="Flight" || side<.89f)))throw new InvalidDataException(sample);
         }
     }
 
@@ -291,7 +338,7 @@ public static class TravelerChecks {
             Debug.Log(result);
             // The normal strike drives one hand forward. Frost sweeps both
             // hands overhead, so its defining motion is a simultaneous rise.
-            bool stroke=sign==0?reach>.32f && balance>.09f:rise>.36f && opening>.65f;
+            bool stroke=sign==0?reach>.32f && balance>.065f && balance<.15f:rise>.36f && opening>.65f;
             if(!stroke || !(recovery<.32f))throw new InvalidDataException(result);
         }
 
@@ -357,6 +404,7 @@ public static class TravelerChecks {
     }
 
     public static void VerifyMotion(Spirit actor){
+        TestArms(actor);
         foreach(int hz in new[]{30,60,120}){
             TestHover(actor,hz,0);TestHover(actor,hz,3.7f);TestHover(actor,hz,6.1f);TestHover(actor,hz,8.65f);
             TestFlight(actor,hz);

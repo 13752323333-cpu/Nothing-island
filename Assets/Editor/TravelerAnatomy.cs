@@ -40,7 +40,7 @@ public static class TravelerAnatomy {
         var limb=bones.Select(b=>roots.Any(r=>b.IsChildOf(r))).ToArray();
         var source=skin.sharedMesh;
         var triangles=source.triangles;
-        stream.Write(Encoding.ASCII.GetBytes("KLI1"));
+        stream.Write(Encoding.ASCII.GetBytes("KLI2"));
         stream.Write(source.vertexCount);stream.Write(triangles.Length);
         foreach(int index in triangles)stream.Write(index);
         foreach(var w in source.boneWeights)stream.Write(limb[w.boneIndex0]);
@@ -88,7 +88,22 @@ public static class TravelerAnatomy {
                 actor.Put(Vector3.zero,0,0,0,80+i/60f,0,14.1f+i/60f,true);
                 if(i%19==4)Write("rain"+i.ToString("000"));
             }
-            if(count!=196)throw new InvalidDataException("Check pose sampling "+count);
+            // Check the gathered hands, full reach and release of each
+            // cast, both while still and leaning into a turn in flight.
+            for(int flight=0;flight<2;flight++){
+                for(int sign=0;sign<=6;sign++){
+                    int length=sign==0?29:47;
+                    for(int i=-30;i<=length;i++){
+                        float t=i/60f;
+                        actor.PreviewCast(1f/60,i==0?sign:-1);
+                        actor.Put(Vector3.up*(2*flight),flight*70*Mathf.Sin(t*1.6f),
+                            flight*7,flight,100+flight*20+sign*2+t,0);
+                        if(i==length/5 || i==length*2/5 || i==length*3/5 || i==length*4/5)
+                            Write($"cast{flight}_{sign}_{i}");
+                    }
+                }
+            }
+            if(count!=252)throw new InvalidDataException("Check pose sampling "+count);
         }finally{
             UnityEngine.Object.DestroyImmediate(mesh);
         }
