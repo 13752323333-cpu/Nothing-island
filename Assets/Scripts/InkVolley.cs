@@ -56,6 +56,7 @@ internal sealed partial class InkDuel {
         // Keep the prompt through the actual parry window. A missed dart
         // travelling away from the player should no longer light the F key.
         var chest=position+Vector3.up;
+        if(Frost>0)return false;
         foreach(var dart in Sparks){
             if(dart.Friendly || dart.Life<=0)continue;
             var delta=chest-dart.At;
@@ -93,8 +94,8 @@ internal sealed partial class InkDuel {
         if(open<count)return;
         Petals=0;Blossomed=true;Bloom=.84f;Fired=Max(Fired,.28f);
         if(Arts.Has(5))Hearts=Min(Arts.Hearts,Hearts+1);
-        if(skill==1){Guard=Arts.Guard;Rest=GuardDelay;}
-        if(skill==3)Lull=2;
+        if(skill==1)RaiseGuard(Arts.Guard);
+        if(skill==3)Lull=Max(2,Lull);
         int at=Target;
         for(int i=0;i<count;i++){
             float angle=i*PI*2/count;

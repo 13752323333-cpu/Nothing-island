@@ -83,7 +83,7 @@ public sealed partial class IslandGame {
             if(Seeking && ByCaches && FreeToVisit){TurnToCache();return true;}
         }
         if(!FreeToVisit)return false;
-        if(seek || Input.GetKeyDown(KeyCode.Alpha1))return SeekInk();
+        if(seek || Input.GetKeyDown(KeyCode.X))return SeekInk();
         if(Input.GetKeyDown(KeyCode.M) && !Input.GetKeyDown(KeyCode.Tab)){
             OpenDew();return true;
         }

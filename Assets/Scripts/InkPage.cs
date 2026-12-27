@@ -48,7 +48,9 @@ public sealed partial class IslandGame {
         GUI.DrawTexture(new Rect(x-radius,y-radius,radius*2,radius*2),full?dewStamp:emptyStamp,
             ScaleMode.StretchToFill,true,0,WithAlpha(color,full?1:.67f),0,0);
     }
+    readonly Rect[] inkBars=new Rect[3];
     void DrawInkLayers(float w,float h,Rect header){
+        int drawn=0;
         for(int i=0;i<duel.Count;i++){
             var foe=duel.Foes[i];if(foe.Hearts<=0)continue;
             var pt=view.WorldToViewportPoint(foe.Position);
@@ -64,6 +66,15 @@ public sealed partial class IslandGame {
             Color fill=warning?UiCoral:lockCore?UiMuted:duel.Target==i?UiGold:UiCeladon;
             float width=Clamp(foe.MaxHearts*11f,42,114);
             var chip=new Rect(x-width*.5f-17,y-9,width+34,18);
+            // Three masks can still share the same opening point. Stack
+            // only intersecting meters and let them part with the masks.
+            for(int pass=0;pass<drawn;pass++)for(int k=0;k<drawn;k++){
+                var last=inkBars[k];
+                if(chip.xMax+3>last.x && chip.x<last.xMax+3 && chip.yMax+3>last.y && chip.y<last.yMax+3)
+                    chip.y=last.yMax+4;
+            }
+            inkBars[drawn++]=chip;
+            y=chip.center.y;
             Pill(chip,.93f,UiMistDeep,WithAlpha(fill,warning?.9f:.55f));
             InkDrop(chip.x+11,y,6.5f,fill,!lockCore);
             float stride=width/foe.MaxHearts;
@@ -87,7 +98,7 @@ public sealed partial class IslandGame {
         Hairline(box.x+18,box.y+43,224);
         float turn=DeltaAngle(yaw,Atan2(d.x,d.z)*Rad2Deg);
         string side=Abs(turn)<26?"前方":Abs(turn)>146?"身后":turn<0?"左边":"右边";
-        DewText(box.x+18,box.y+46,235,"1   循墨净化       "+side+"   "+RoundToInt(d.magnitude)+" m",15);
+        DewText(box.x+18,box.y+46,235,"X   循墨净化       "+side+"   "+RoundToInt(d.magnitude)+" m",15);
         if(GUI.Button(box,GUIContent.none,GUIStyle.none))inkRequest=true;
         var pt=view.WorldToViewportPoint(point+Vector3.up*(host.Radius*1.54f+.52f));
         float px=pt.x*w,py=(1-pt.y)*h;
@@ -105,14 +116,15 @@ public sealed partial class IslandGame {
     string InkHelp(bool danger){
         if(duel.Retry>0)return "风在护着你，片刻后心光就会恢复";
         if(duel.Peace>0)return "静听墨里的心声    "+RoundToInt(100*duel.Peace)+"%";
-        if(duel.Lull>0)return "月海潮已定住墨影    ·    按住 E 继续施法";
+        if(duel.Frost>0)return "凝霜已定住墨影和墨刺    ·    按住左键连发";
+        if(duel.Lull>0)return "月海潮已定住墨影    ·    按住左键继续施法";
         if(duel.Guard>0)return "护翼正将墨刺化作铃光";
         if(danger)return duel.Rest>0?"墨刺将至    ·    侧身避开，等待护翼恢复":"墨刺将至    ·    侧身避开，或在近身时按 F";
         if(duel.Ready)return "莲光已满    ·    按 G 施放"+duel.Arts.Spell;
-        if(duel.Protected)return duel.Wild?"先解开两侧的墨团    ·    按住 E 追踪施法":"先净化两侧的墨翼    ·    按住 E 追踪施法";
-        if(duel.Chapter==0)return "按住 E    ·    铃光只会追着墨走，小兔是安全的";
+        if(duel.Protected)return duel.Wild?"先解开两侧的墨团    ·    按住左键追踪施法":"先净化两侧的墨翼    ·    按住左键追踪施法";
+        if(duel.Chapter==0)return "按住左键    ·    铃光只会追着墨走，小兔是安全的";
         if(duel.Wild && duel.Age<4)return InkMood.Tell[duel.Mood];
-        return "按住 E 净墨    ·    命中积攒莲光    ·    按 1 转向墨影";
+        return "左键净墨    ·    1–4 释放手势    ·    X 转向墨影";
     }
     void DrawInkPage(float x,float y){
         var resident=wash.Revealed?wash.Host:wash.Area?.Trail??default;
@@ -142,7 +154,7 @@ public sealed partial class IslandGame {
         }else{
             DewText(x+23,y+167,421,"循着墨丝，去找需要帮助的动物",19,tint);
             DewText(x+23,y+201,422,"岛上的动物会不时沾上墨，每一只都有自己的心事。",15,UiIvory);
-            DewText(x+23,y+231,422,"靠近有墨丝的动物按 1。净化后，它会安宁一段时间。",15,UiCeladon);
+            DewText(x+23,y+231,422,"沾墨动物靠近会攻击。按 X 循墨，左键净化。",15,UiCeladon);
         }
         Hairline(x+23,y+274,421);
         DewText(x+23,y+286,421,"每只  +6 雨露     ·     集齐七种情绪，再得 18 雨露",16,UiGold);
@@ -150,8 +162,8 @@ public sealed partial class IslandGame {
         if(ActionButton(new Rect(x+24,y+340,419,47),action,true))DewAction();
         x+=496;
         DewText(x,y,500,"精灵的铃光",21,UiGold);
-        DewCopy(x,y+42,491,57,"按 1 让墨离开动物。铃光只追着脱离的墨影。\n驱散最后一层墨，就会自动净化。",16);
-        DewText(x,y+105,495,"按住 E 追踪    ·    F 护翼反击    ·    长按 B 静听",16);
+        DewCopy(x,y+42,491,57,"沾墨动物靠近会攻击。X 循墨，按住左键连续普攻。\nTab 再按 Q 装配手势，数字 1–4 释放。",16);
+        DewText(x,y+105,495,"E 也可追踪    ·    F 护翼反击    ·    长按 B 静听",16);
         DewText(x,y+142,495,"心光 "+arts.Hearts+" 点     ·     命中积攒 "+arts.Petals+" 瓣莲光后按 G",16,UiGold);
         DewCopy(x,y+179,493,48,arts.Gift,16);
         Hairline(x,y+235,494);

@@ -72,7 +72,7 @@ internal sealed partial class DewLedger {
     }
     internal int StainOf(int key)=>byAnimal!=null && byAnimal.TryGetValue(key,out var animal)?animal.mood:-1;
     // Called by the world's slow population tick only. Looking, turning
-    // and pressing 1 cannot start an affliction or reroll an emotion.
+    // and casting cannot start an affliction or reroll an emotion.
     internal int StepAnimal(int key){
         if(byAnimal.TryGetValue(key,out var animal)){
             if(animal.mood>=0 || inkTime<animal.safeUntil)return animal.mood;

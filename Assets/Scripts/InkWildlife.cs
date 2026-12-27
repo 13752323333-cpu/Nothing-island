@@ -32,7 +32,12 @@ internal readonly struct InkHost {
         (perch==Vector3.zero?Body.position:Body.TransformPoint(perch))+Vector3.up*Height;
 }
 internal sealed class InkSearch {
-    internal const float Reach=26;
+    internal const float Reach=26,Alarm=8;
+    // Threat is independent of aim. A close animal behind the player still
+    // notices them, while a ranged opening follows the camera.
+    internal InkHost Threat {get;private set;}
+    internal InkHost Aim {get;private set;}
+    float near,centered;
     internal InkHost Pick {get;private set;}
     internal InkHost Trail {get;private set;}
     internal bool Present {get;private set;}
@@ -44,9 +49,10 @@ internal sealed class InkSearch {
     Vector3 eye,gaze;
     float best,range,closest;
     bool manual;
-    internal void Begin(DewLedger ledger,Vector3 player,Vector3 forward,bool focus,InkHost current){
+    internal void Begin(DewLedger ledger,Vector3 player,Vector3 forward,bool focus,InkHost current,bool closeOnly=false){
         life=ledger;eye=player+Vector3.up;gaze=forward;manual=focus;prior=current;
-        best=float.MinValue;closest=float.MaxValue;range=focus?Reach:20;Pick=Trail=default;Present=false;
+        best=float.MinValue;closest=float.MaxValue;range=closeOnly?Alarm:focus?Reach:20;Pick=Trail=Aim=Threat=default;Present=false;
+        near=Alarm*Alarm;centered=float.MinValue;
         if(Count>0)System.Array.Clear(Nearby,0,Count);
         Count=0;
     }
@@ -80,8 +86,15 @@ internal sealed class InkSearch {
         // Probe above the animal so low plants and shallow water do not mask
         // the ink. A wall blocks casting but still allows directional hints.
         Vector3 top=host.Point+Vector3.up*(fly?.12f:host.Radius+.48f);
-        if(Physics.Linecast(eye,top,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))return;
+        if(Physics.Linecast(eye,top,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore) ||
+           Physics.Linecast(top,eye,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))return;
         if(same)Present=true;
+        if(gap<=near){Threat=host;near=gap;}
+        float alignment=Vector3.Dot(gaze,d.normalized);
+        if(alignment>.86f || gap<2.5f*2.5f && alignment>=0){
+            float rank=alignment*26-d.magnitude*.28f;
+            if(rank>centered){centered=rank;Aim=host;}
+        }
         float weight=Vector3.Dot(gaze,d.normalized)*(manual?14:5)-d.magnitude*.52f-(fly?12:0);
         if(weight<=best)return;
         best=weight;Pick=host;
@@ -202,8 +215,10 @@ internal sealed partial class DewCraft {
 }
 public sealed partial class IslandGame {
     readonly InkSearch inkSearch=new InkSearch();
-    void FindInk(bool focus){
-        inkSearch.Begin(dew,p,view.transform.forward,focus,wash.Host);
+    readonly InkSearch inkAlarm=new InkSearch();
+    void FindInk(bool focus,InkSearch close=null){
+        var inkSearch=close??this.inkSearch;
+        inkSearch.Begin(dew,p,view.transform.forward,focus,close==null?wash.Host:default,close!=null);
         if(deep.Active)deep.SeekInk(inkSearch);
         else{
             if(p.y<95){

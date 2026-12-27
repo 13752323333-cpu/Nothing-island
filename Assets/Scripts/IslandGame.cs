@@ -90,6 +90,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         sea=view.gameObject.AddComponent<CloudSea>();sea.enabled=false;
         winds=new WindGarden();
         meadow=new Meadow();self=new Spirit(meadow,false,male);friend=new Spirit(meadow,true);
+        PrepareHands();
         cove=new HiddenCove(meadow.pools,meadow.canopy);
         reefs=new TideGardens(meadow);
         memories=new Keepsakes(meadow,deep);
@@ -145,7 +146,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(!rain.Open(i))i=rain.Frontier;
         uiWantReturn=uiWantCross=uiClickE=uiClickF=false;
         transfer=-1;visitShore.Reset();pinned=optional=-1;traceReturn=false;ritual.Cancel();duel.Stop();
-        inkRequest=false;wash.Leave(1.2f);
+        inkRequest=false;wash.Leave(1.2f);ResetHands();
         deep.Close();passage.Clear();
         ride.End();haven=-1;flight.Reset();aloft=false;
         home=current=i;
@@ -257,6 +258,8 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
     void Travel(float dt){
         if(transfer>=0){CrossInput(dt);return;}
+        if(journalOpen && SignKeys())return;
+        ReadHands(dt);
         if(sailing && !journalOpen){
             if(uiWantReturn || Input.GetKeyDown(KeyCode.R)){Return(2);return;}
             if(!uiWantCross && !Input.GetKeyDown(KeyCode.C)){MoveSkiff(dt);return;}
@@ -316,7 +319,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             else if(resident==0&&!aloft)forestLife.Listen(p,view.transform.forward);
         }
         if(trial==null && !duel.Active && Input.GetKeyDown(KeyCode.F)&&NearGround&&!swimming)rest=!rest;
-        if(Input.GetMouseButton(1)||Input.GetMouseButton(0)){
+        if(Input.GetMouseButton(1)){
             yaw+=Input.GetAxisRaw("Mouse X")*3.1f*mouseSensitivity;
             pitch-=Input.GetAxisRaw("Mouse Y")*2.2f*mouseSensitivity*(invertY?-1:1);
         }
@@ -449,6 +452,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         float dt=Mathf.Min(Time.deltaTime,.06f);
         clock+=dt;
         StepVillageTime(dt);
+        HandClock(dt);
         StepUI(Mathf.Min(.1f,Time.unscaledDeltaTime));
         bool building=ParcelInput(dt);
         bool lifeInput=FolkInput(dt,Visiting || building) || building || VisitInput(dt) || DewInput();
@@ -465,6 +469,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             if(!takingPhoto&&Input.GetKeyDown(KeyCode.F8))StartCoroutine(Photo());
             if(sailing || !StudyInput(dt))Travel(dt);
         }else if(ride.Active)FollowRay(dt);
+        FaceCast(dt);
         bool gliding=!grounded && ShoreHover && !motor.Wings;
         int mode=ride.Seated?RayVoyage.FirstMode+ride.Index:rest?2:!grounded && !gliding?1:opening>.35f||Time.time-pulseTime<1?3:0;
         var pose=new BreezeRoom.Pose{x=p.x,y=p.y,z=p.z,yaw=face,speed=travelSpeed,
@@ -542,6 +547,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         lastFocus=focus;
         if(lake!=null && !lake.shallow)
             eye=SpringTransit.SubmergedEye(focus,eye,lake.level-(deep.Active?.42f:0),depth);
+        HandView(ref eye,ref focus,dt);
         var followEye=eye;
         focus+=look*Mathf.InverseLerp(.54f,1.89f,(eye-focus).magnitude);
         FrameInk(eye,ref focus);
@@ -870,15 +876,18 @@ public sealed partial class IslandGame : MonoBehaviour {
             }
             if(duel.Active){
                 DrawClash(w,h);
+                HandBar(w,h,true);
             }else{
                 DrawShore(w,h);
                 if(wash.Revealed && CanSeekInk)ShowStain(w,h);
+                HandBar(w,h,false);
                 string prompt=LocalPrompt?villagers.Prompt:RainPrompt()??(CanAnswerDoor?"E   回应门里的孩子":CanTakeName()?"E   叫自己「铃兰」":CanCallWind?"E   试着回答风":null);
                 if(!sailing && !VisitPrompt(w,h,prompt))DrawBottomBar(w,h,prompt);
             }
         }
         if(journalAnim>.01f && !menu)DrawJournal(w,h);
         if(menuAnim>.01f)DrawMenu(w,h);
+        CheckHudClick();
     }
 #if UNITY_EDITOR
     public void AuditMap(){

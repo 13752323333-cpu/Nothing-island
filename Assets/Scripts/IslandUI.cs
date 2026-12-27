@@ -442,7 +442,7 @@ public sealed partial class IslandGame {
         HeightKeys={("松开空格","悬停"),("Shift","下降")},
         FreeKeys={("WASD","移动"),("空格/Shift","起落"),("E","回应"),("Tab","手记")},
         GlideKeys={("WASD","移动"),("空格/Shift","升降"),("E","互动"),("J","光路")},
-        CombatKeys={("按住 E","铃光"),("G","莲光法术"),("F","护翼反击"),("WASD","闪避"),("1","转向"),("长按 B","静听"),("R","离开")};
+        CombatKeys={("左键","普攻"),("1–4","手势"),("G","莲光法术"),("F","护翼反击"),("WASD","闪避"),("X","转向"),("长按 B","静听"),("R","离开")};
     (string key,string label)[] SwimKeys(){
         var pool=meadow.pools.At(p);
         if(pool!=null && !pool.shallow)return rain.CanDive(pool.isle)?SpringKeys:SealedKeys;
@@ -615,7 +615,7 @@ public sealed partial class IslandGame {
         float ky=y+142;
         DrawStyledText(new Rect(x,ky,w,22),"操作速查",textLeft,14,UiGold,a);
         var leftKeys=duel.Active?new[]{
-            ("WASD","移动闪避"),("按住 E","追踪铃光"),
+            ("左键 / E","普攻 · 按住连发"),("1–4","手势 · Tab 后按 Q 装配"),
             ("F","护翼反击"),("G",duel.Arts.Spell+"   "+duel.Petals+" / "+duel.Arts.Petals)
         }:new[]{
             ("WASD",FlightRules.Free(rain)?"漂浮 / 自由飞行":"低空飞行 / 游泳"),
@@ -624,7 +624,7 @@ public sealed partial class IslandGame {
             ("C / B",FlightRules.Free(rain)?"前往云海 / 离开深海":"随风 / 离开深海")
         };
         var rightKeys=duel.Active?new[]{
-            ("1","面向墨影"),("长按 B",duel.Wild?"静听八秒":"静听四秒"),
+            ("X","面向墨影"),("长按 B",duel.Wild?"静听八秒":"静听四秒"),
             ("R",duel.Wild?"原地收手":"回岛"),("Esc","继续净化")
         }:new[]{
             ("鼠标 / 方向键","环视（固定近景）"),

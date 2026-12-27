@@ -1,0 +1,139 @@
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+// With a visible pointer, let IMGUI claim the down event first. A captured
+// mouse can strike immediately. Holding a button across an overlay never
+// starts firing when the player returns to the world.
+internal sealed class InkTrigger {
+    bool pending,held;
+    float tap;
+    internal void Cancel(){pending=held=false;tap=0;}
+    internal bool Read(bool down,bool pressed,bool locked,float dt){
+        bool hit=pending || down && locked;
+        pending=down && !locked;
+        held=(held || hit) && pressed;
+        tap=hit?.21f:Max(0,tap-dt);
+        return held || tap>0;
+    }
+    internal void Fired(){tap=0;}
+}
+
+public sealed partial class IslandGame {
+    readonly InkSigns signs=new InkSigns();
+    readonly InkTrigger trigger=new InkTrigger();
+    int pressedSign;
+    bool primaryFire;
+    float shoulder;
+    // Ease the lens across the firing shoulder, without changing the
+    // direction used for aiming. Never pan through a wall or past the
+    // existing obstruction-limited camera boom.
+    void HandView(ref Vector3 eye,ref Vector3 focus,float dt){
+        if(inkSide!=0 || !HandsFree || sailing || ride.Active){
+            shoulder=0;return;
+        }
+        bool aimed=duel.Active && duel.Wild || signs.Show>1.78f &&
+            (signs.Last==0 || InkSigns.Offensive(signs.Last));
+        var to=focus-eye;
+        float width=aimed?1.12f*InverseLerp(.98f,3.14f,to.magnitude):0;
+        shoulder=MoveTowards(shoulder,width,dt*(width>shoulder?6.4f:2.6f));
+        if(shoulder<.002f)return;
+        var left=Vector3.Cross(to,Vector3.up).normalized;
+        if(left.sqrMagnitude<.01f)return;
+        shoulder=Min(shoulder,IslandContact.CameraReach(eye,left,shoulder));
+        var offset=left*shoulder;
+        if(Physics.Linecast(focus,eye+offset,IslandContact.Obstacles,QueryTriggerInteraction.Ignore) ||
+           Physics.Linecast(eye+offset,focus,IslandContact.Obstacles,QueryTriggerInteraction.Ignore)){
+            shoulder=0;return;
+        }
+        eye+=offset;focus+=offset;
+    }
+    void FaceCast(float dt){
+        if(signs.Pulse<=.08f || !HandsFree || sailing || ride.Active || travelSpeed>1 ||
+           signs.Last!=0 && !InkSigns.Offensive(signs.Last))return;
+        float goal=yaw;
+        if(duel.Active && duel.Target>=0){
+            var d=duel.Foes[duel.Target].Position-p;
+            if(d.x*d.x+d.z*d.z>.02f)goal=Atan2(d.x,d.z)*Rad2Deg;
+        }
+        face=MoveTowardsAngle(face,goal,dt*570);
+    }
+    bool HandsFree=>!menu && !journalOpen && !dewOpen && !landscaping && !Visiting && !TalkingToLocal &&
+        !study.Showing && !ritual.Talking && !ritual.Performing && !ritual.Raising && !visitShore.Active &&
+        trial==null && transfer<0 && !takingPhoto && !passage.Returning && passage.Cover<.01f &&
+        !Surfacing && (!deep.Active || !deep.Story.Reading);
+    bool CanFaceInk=>HandsFree && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt) &&
+        !Input.GetKey(KeyCode.O) && !uiWantReturn && !uiWantCross;
+    void PrepareHands(){
+        signs.Read(PlayerPrefs.GetInt(InkSigns.Preference,0x4321));
+        self.Signs=signs;
+    }
+    void ResetHands(){
+        trigger.Cancel();signs.ClearField();shoulder=0;primaryFire=false;pressedSign=0;
+    }
+    void HandClock(float dt){
+        if(!journalOpen)signPage=false;
+        primaryFire=false;pressedSign=0;
+        if(!CanFaceInk || !Application.isFocused)trigger.Cancel();
+        if(HandsFree)signs.Tick(dt);
+    }
+    void CheckHudClick(){
+        var ev=Event.current;
+        if(ev.rawType==EventType.MouseDown && ev.button==0 && (ev.type==EventType.Used || GUIUtility.hotControl!=0))
+            trigger.Cancel();
+    }
+    static int NumberKey(){
+        for(int i=0;i<4;i++)
+            if(Input.GetKeyDown(KeyCode.Alpha1+i) || Input.GetKeyDown(KeyCode.Keypad1+i))return i;
+        return -1;
+    }
+    void ReadHands(float dt){
+        if(dt<=0 || !CanFaceInk || !Application.isFocused || Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Tab) ||
+           Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.C) ||
+           duel.Active && (duel.Retry>0 || Input.GetKey(KeyCode.B))){
+            trigger.Cancel();return;
+        }
+        int slot=NumberKey();
+        bool shot=trigger.Read(Input.GetMouseButtonDown(0),Input.GetMouseButton(0),
+            Cursor.lockState==CursorLockMode.Locked,dt);
+        PlayHands(slot,shot);
+    }
+    void PlayHands(int slot,bool shot){
+        pressedSign=slot<0?0:signs.Request(slot);
+        primaryFire=shot && pressedSign==0 && signs.Interval<=0;
+        if(!primaryFire && pressedSign==0)return;
+        if(duel.Active)return;
+        if(CanSeekInk && (primaryFire || InkSigns.Offensive(pressedSign))){
+            // The slow population survey owns affliction rolls. Firing a
+            // hundred shots here only reads the list of existing stains.
+            FindInk(true);
+            if(inkSearch.Aim.Live && CallInk(inkSearch.Aim,true))return;
+        }
+        var chest=p+Vector3.up;
+        var hand=self.Palm(0);
+        if((hand-chest).sqrMagnitude>4)hand=chest;
+        var ray=view.transform;
+        var aim=(ray.position+ray.forward*(InkSearch.Reach+Vector3.Distance(hand,ray.position))-hand).normalized;
+        var arts=new InkArts(dew);
+        if(!sailing && !ride.Active){rest=false;opening=0;}
+        signs.FreeCast(pressedSign,hand,aim,arts);
+        if(primaryFire){
+            trigger.Fired();
+            bell.PlayOneShot(chime,.205f);
+            CloseSound(IslandSound.Fx.Swoop,.12f,1.31f);
+        }else SignSound(pressedSign);
+    }
+    void PrimaryBeat(float delay){
+        trigger.Fired();
+        signs.Performed(0,delay);
+    }
+    void GestureBeat(int id){
+        signs.Performed(id,.24f);
+        SignSound(id);
+    }
+    void SignSound(int id){
+        CloseSound(id==InkSigns.Dew?IslandSound.Fx.Drops:IslandSound.Fx.String,
+            .25f,id switch{InkSigns.Stars=>1.37f,InkSigns.Frost=>.78f,InkSigns.Rain=>1.53f,
+                InkSigns.Return=>.94f,InkSigns.Dew=>1.14f,_=>1.22f});
+        if(InkSigns.Offensive(id) || id==InkSigns.Return)CloseSound(IslandSound.Fx.Swoop,.17f,.97f);
+    }
+}

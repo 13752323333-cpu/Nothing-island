@@ -54,7 +54,7 @@ internal sealed partial class WindMotes {
         if(side.sqrMagnitude<.1f)side=lens.right;
         var rise=Vector3.Cross(dir,side);
         bool reflected=bolt.Power>1 || bolt.Lotus;
-        var tint=bolt.Lotus?C(fight.Arts.Skill switch{1=>0x72ffdd,2=>0xff93bf,3=>0x93b0ff,_=>0xffdd74}):
+        var tint=bolt.Sign>0?C(InkSigns.Tints[bolt.Sign]):bolt.Lotus?C(fight.Arts.Skill switch{1=>0x72ffdd,2=>0xff93bf,3=>0x93b0ff,_=>0xffdd74}):
             friendly?(reflected?light:C(0x48fafa)):warning;
         var edge=friendly?C(0x527bff):C(0x790b52);
         float life=SmoothStep(0,1,bolt.Life*3);
@@ -83,7 +83,7 @@ internal sealed partial class WindMotes {
     void Defend(InkDuel fight,Vector3 chest,Color warning){
         float t=fight.Age;
         if(fight.Guard>0){
-            float u=1-fight.Guard/fight.Arts.Guard;
+            float u=1-Clamp01(fight.Guard/fight.Arts.Guard);
             float strength=.36f+.56f*SmoothStep(0,1,(1-u)*4.38f);
             bool precise=fight.Guard>fight.Arts.Guard-InkDuel.StrongGuard;
             var hue=precise?C(0x4cefe9):C(0x479aff);

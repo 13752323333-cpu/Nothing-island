@@ -20,6 +20,7 @@ public sealed class Spirit {
     bool airborne;
     internal float leafBrush;
     internal InkDuel Casting;
+    internal InkSigns Signs;
     public Spirit(Meadow world,bool guest=false):this(world,guest,guest){}
     public Spirit(bool male,IslandPools water=null):this(null,false,male){lakes=water;}
     public Spirit(Meadow world,bool guest,bool male){
@@ -250,6 +251,8 @@ public sealed class Spirit {
                 gesture.across*=1-stroke;gesture.open=Mathf.Lerp(gesture.open,1,stroke);
                 gesture.turn=Mathf.Lerp(gesture.turn,37-18*flower,stroke);
             }
+            if(Signs!=null && Signs.Pulse>0)
+                Signs.Pose(i,ref shoulder,ref elbow,ref spread,ref palm,ref wrist,ref gesture);
             locks=Mathf.Max(locks,Ease(4,35,shoulder));
             float invite=i==0?reach:0;
             float cup=s*(gesture.turn+65*invite-8*swim-32*sit);

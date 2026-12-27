@@ -179,11 +179,11 @@ public sealed partial class IslandGame {
         float oy=(h-totalH)*.5f+(1-a)*12;
         var outerBounds=new Rect(ox,oy,totalW,totalH);
         if(Event.current.type==EventType.MouseDown && Event.current.button==0 && !outerBounds.Contains(Event.current.mousePosition) &&
-           !DayTab(ox,oy).Contains(Event.current.mousePosition)){
+           !DayTab(ox,oy).Contains(Event.current.mousePosition) && !SignTab(ox,oy).Contains(Event.current.mousePosition)){
             journalOpen=false;PlayUiTone(.10f,.95f);Event.current.Use();return;
         }
 
-        if(DayPage(ox,oy,a))return;
+        if(SignPage(ox,oy,a) || DayPage(ox,oy,a))return;
         const float lw=328,mw=500,rw=364,gap=14,ch=468;
         float lx=ox,mx=lx+lw+gap,rx=mx+mw+gap;
 

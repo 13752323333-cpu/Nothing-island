@@ -5,25 +5,29 @@ using UnityEngine;
 public sealed partial class IslandGame {
     readonly InkDuel duel=new InkDuel();
     InkMasks shadows;
-    void BeginClash(int chapter,Vector3 origin,int gift=0){
+    void BeginClash(int chapter,Vector3 origin,int gift=0,bool keepView=false){
         if(shadows==null)shadows=new InkMasks();
         visitShore.Reset();rest=hidden=false;
-        StartWash(chapter,origin,gift);
+        StartWash(chapter,origin,gift,keepView);
         self.Casting=duel;
         narrator.Listen(duel.Warning);
-        velocity=Vector3.zero;travelSpeed=up=0;
-        self.Cue(SpiritGestures.Gesture.Listen);
+        if(!keepView){
+            velocity=Vector3.zero;travelSpeed=up=0;
+            self.Cue(SpiritGestures.Gesture.Listen);
+        }
     }
     bool PlayClash(float dt){
         if(duel.Wild && (Input.GetKeyDown(KeyCode.R) || deep.Isle!=waterAtStart)){
-            wash.Leave(8);duel.Stop();Say("收起铃光    ·    靠近动物按 1 再循墨");return true;
+            wash.Leave(8);duel.Stop();Say("收起铃光    ·    稍远些，按 X 可重新循墨");return true;
         }
         if(Input.GetKeyDown(KeyCode.R)){Return(home);return true;}
-        if(Input.GetKeyDown(KeyCode.Alpha1))LookAtInk(duel.Target>=0?duel.Foes[duel.Target].Position:duel.Origin,true);
+        if(Input.GetKeyDown(KeyCode.X))LookAtInk(duel.Target>=0?duel.Foes[duel.Target].Position:duel.Origin,true);
         if(Input.GetKeyDown(KeyCode.F) && duel.Rest<=0)self.Cue(SpiritGestures.Gesture.Stretch);
         bool charged=duel.Ready;
         var state=duel.Step(dt,p,view.transform.forward,Input.GetKey(KeyCode.E),
-            Input.GetKeyDown(KeyCode.F),Input.GetKey(KeyCode.B),Input.GetKeyDown(KeyCode.G),self.Palm(0));
+            Input.GetKeyDown(KeyCode.F),Input.GetKey(KeyCode.B),Input.GetKeyDown(KeyCode.G),self.Palm(0),pressedSign,primaryFire);
+        if(duel.UsedSign>0)GestureBeat(duel.UsedSign);
+        else if(duel.Shot)PrimaryBeat(duel.Arts.Delay);
         if(!charged && duel.Ready && state==InkDuel.End.Playing)CloseSound(IslandSound.Fx.String,.2f,1.51f);
         if(duel.Blossomed){
             CloseSound(IslandSound.Fx.String,.41f,1.14f);Ring();

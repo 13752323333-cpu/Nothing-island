@@ -11,7 +11,7 @@ internal sealed class InkWash {
     internal int Ticket {get;private set;}=-1;
     internal int Mood=>Host.Mood;
     internal bool Waiting {get;private set;}
-    internal float Delay,Poll,Fade;
+    internal float Delay,Poll,Fade,Watch;
     internal bool Revealed=>Waiting && Host.Live;
     internal bool Tether=>Host.Live && (Host.Point-At).sqrMagnitude<15*15;
     internal void Invite(InkHost animal,int cleared){
@@ -22,7 +22,7 @@ internal sealed class InkWash {
         Waiting=false;Fade=0;Host=witness;At=position;Area=null;
     }
     internal void Leave(float wait){
-        Area=null;Delay=wait;Fade=Poll=0;Waiting=false;Ticket=-1;Host=default;
+        Area=null;Delay=wait;Fade=Poll=Watch=0;Waiting=false;Ticket=-1;Host=default;
     }
     internal void Release(Vector3 position){
         var animal=Host;
@@ -50,11 +50,23 @@ public sealed partial class IslandGame {
         dew.inkTime+=dt;
         wash.Delay=Max(0,wash.Delay-dt);
         wash.Poll-=dt;
-        if(wash.Poll>0)return;
-        wash.Poll=.72f;
+        wash.Watch-=dt;
+        // Keep the original slow stain rolls. Read already stained animals
+        // more often, especially when crossing the alarm radius in flight.
+        if(wash.Poll>0){
+            if(wash.Delay>0 || wash.Watch>0 || !CanFaceInk)return;
+            wash.Watch=Clamp(2.5f/Max(1,Max(travelSpeed,Abs(up))),.08f,.19f);
+            FindInk(true,inkAlarm);
+            if(inkAlarm.Threat.Live)CallInk(inkAlarm.Threat,true);
+            return;
+        }
+        wash.Poll=.72f;wash.Watch=.12f;
         FindInk(false);
         wash.Area=inkSearch;
         if(wash.Delay>0)return;
+        if(CanFaceInk && inkSearch.Threat.Live){
+            CallInk(inkSearch.Threat,true);return;
+        }
         if(inkSearch.Pick.Live){
             bool greet=!wash.Revealed;
             wash.Invite(inkSearch.Pick,dew.purifications);
@@ -142,14 +154,18 @@ public sealed partial class IslandGame {
                 if(trail.Live){
                     LookAtInk(trail.Point);
                     float gap=Vector3.Distance(trail.Point,p+Vector3.up);
-                    string hint=gap<=InkSearch.Reach?"绕开遮挡后按 1":"靠近按 1";
+                    string hint=gap<=InkSearch.Reach?"绕开遮挡后按 X":"靠近按 X";
                     Say("循墨    ·    "+trail.Name+"沾上了"+InkMood.Names[trail.Mood]+"之墨    ·    "+RoundToInt(gap)+" m    ·    "+hint);
                 }else Say("附近没有沾墨的动物    ·    去别处走走吧");
                 return true;
             }
             wash.Invite(inkSearch.Pick,dew.purifications);
         }
-        var host=wash.Host;
+        return CallInk(wash.Host,false);
+    }
+    bool CallInk(InkHost host,bool keepView){
+        if(!CanSeekInk || !host.Live || host.Mood<0 || dew.StainOf(host.Key)!=host.Mood)return false;
+        wash.Invite(host,dew.purifications);
         Vector3 center=host.Point;
         // Pull very high / distant ink towards the traveller. The anchor is
         // local to the encounter and remains after its animal swims away.
@@ -157,10 +173,10 @@ public sealed partial class IslandGame {
         Vector3 offset=Vector3.ClampMagnitude(center-chest,11);
         offset.y=Clamp(offset.y,deep.Active?-6:-2,4.5f);
         var at=chest+offset;
-        BeginClash(InkDuel.Roaming,at);
+        BeginClash(InkDuel.Roaming,at,keepView:keepView);
         return true;
     }
-    void StartWash(int chapter,Vector3 origin,int gift){
+    void StartWash(int chapter,Vector3 origin,int gift,bool keepView){
         firstGift=gift;waterAtStart=deep.Isle;
         var host=chapter==InkDuel.Roaming?wash.Host:
             (chapter==0 || chapter==5) && kin.Island==chapter?kin.Witness(ShoreVisit.Heart(chapter)):default;
@@ -173,7 +189,9 @@ public sealed partial class IslandGame {
         else if(aim.x*aim.x+aim.z*aim.z<.01f)aim=view.transform.forward;
         aim.y=0;
         duel.Begin(chapter,origin,p,aim,new InkArts(dew),host.Mood,dew?.inkRounds??0);
+        duel.Carry(signs);
         witnessLens.Clear();
+        if(keepView)return;
         Vector3 target=chapter switch{
             0=>origin+Vector3.up*1.35f,
             InkDuel.Roaming=>origin+Vector3.up*(duel.Count>1?2.19f:1.78f),

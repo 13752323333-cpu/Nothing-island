@@ -8,6 +8,7 @@ internal sealed partial class WindMotes {
     // The stain is drawn in the same world-space pass as the dart trails.
     // It never replaces the fur, fin or eye materials of the host.
     void DrawWash(InkDuel fight,float t,Spirit player){
+        if(player?.Signs!=null)WriteSigns(player.Signs,player,fight,t);
         if(Wash==null)return;
         bool active=fight!=null && fight.Active;
         if(!active && Wash.Fade>0)OpenLotus(Wash.BloomAt,t,1-Wash.Fade/2.46f,1.36f,pale);
