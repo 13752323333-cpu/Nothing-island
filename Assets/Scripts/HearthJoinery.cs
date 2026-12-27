@@ -20,6 +20,10 @@ internal sealed partial class HearthMap {
         t.rotation=angle;
         return t;
     }
+    // The deep porch has room for a pair of paper screens to run along
+    // the *outside* wall. No panel sweeps through a person in the room.
+    const float TrackZ=-2.235f;
+    static Vector3 Runner(int side,float open)=>V(side*(1.012f+1.037f*SmoothStep(0,1,open)),0,TrackZ);
     void MakeDoors(House h,int id){
         h.doors=new Transform[2];
         for(int i=0;i<2;i++){
@@ -44,12 +48,20 @@ internal sealed partial class HearthMap {
                 m.Box(u*(.28f+.224f*k)+Y*1.92f,V(.029f,1,.081f),Beam);
                 m.Box(u*.5f+Y*(1.64f+k*.28f),V(.88f,.027f,.081f),Beam);
             }
-            h.doors[i]=Build(m,"双扇花窗",h.At(V(side*1.012f,0,-1.925f)),h.origin.rotation,false);
+            bool sliding=h.shelter<0;
+            var mount=sliding?Runner(side,0):V(side*1.012f,0,-1.925f);
+            var leaf=h.doors[i]=Build(m,sliding?"移门 · 纸窗":"双扇花窗",h.At(mount),h.origin.rotation,false);
+            if(sliding){
+                leaf.gameObject.layer=IslandContact.MovingLayer;
+                var frame=leaf.gameObject.AddComponent<BoxCollider>();
+                frame.center=u*.5f+Y*1.396f;frame.size=V(.998f,2.75f,.127f);
+            }
         }
     }
     // These doors open before a running traveller reaches the sill, even
     // when the player simply walks through or their companion is coming out.
     internal void Doors(Vector3 player,Vector3? friend,float dt,IslandSound sound){
+        bool moved=false;
         for(int i=0;i<6+addresses.Length;i++){
             var h=i<6?houses[i]:addresses[i-6];
             if(h?.doors==null)continue;
@@ -61,13 +73,20 @@ internal sealed partial class HearthMap {
             if(distance<1.13f)h.swing=1;
             if(a==h.swing)continue;
             if(a==0 || a==1)sound?.Play(IslandSound.Fx.Axle,h.doors[0].position+Y,.145f,11,.84f,a==0?1.19f:.9f);
+            if(h.shelter<0){
+                for(int j=0;j<2;j++)h.doors[j].position=h.At(Runner(j==0?-1:1,h.swing));
+                moved=true;
+                continue;
+            }
             var turn=SmoothStep(0,99,h.swing);
             for(int j=0;j<2;j++)h.doors[j].rotation=h.origin.rotation*Quaternion.Euler(0,j==0?-turn:turn,0);
         }
+        if(moved)Physics.SyncTransforms();
     }
     static float DoorRange(House h,Vector3 p){
         if((p-h.center).sqrMagnitude>64)return 100;
         var q=h.origin.InverseTransformPoint(p);
+        if(h.shelter<0)return Abs(q.x)>2.84f || q.y>2.93f || q.y< -2.46f?100:Abs(q.z-TrackZ);
         return Abs(q.x)>1.85f || Abs(q.y) > 2.85f?100:Abs(q.z+1.925f);
     }
     void Tower(House h){

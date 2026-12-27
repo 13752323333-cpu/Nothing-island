@@ -74,6 +74,11 @@ internal sealed partial class HearthMap {
             }
             Box(0,1.5f,2.327f,6,3,.132f,plaster,true,8);
             Box(0,2.918f,-1.94f,6.14f,.267f,.219f,Beam);
+            // Continuous timber lintel and brass channel, flush with the sill.
+            Box(0,2.862f,TrackZ+.091f,4.48f,.156f,.426f,Beam);
+            Box(0,2.817f,TrackZ-.126f,4.272f,.027f,.021f,Brass,false,7);
+            Box(0,.019f,TrackZ,4.29f,.021f,.158f,timber,false);
+            Box(0,.034f,TrackZ,4.165f,.011f,.033f,Brass,false,7);
             // The eaves, gables and ridge use the household's trade colour.
             float lift=1.25f+(id%3)*.206f;
             Box(0,2.994f,0,6.54f,.105f,5.42f,Board);

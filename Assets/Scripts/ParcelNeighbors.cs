@@ -16,9 +16,17 @@ internal sealed partial class IslandFolk {
     internal void NearResidence(HearthMap.House court,Vector3 visitor){
         if(Actor==null || court==null)return;
         address=court;
-        float d=(court.center-visitor).sqrMagnitude;
-        if(!AtResidence && d<9*9)MoveToAddress(true);
-        else if(AtResidence && d>14*14)MoveToAddress(false);
+        // The bindery is only a few steps from the entrance. Approaching a
+        // workbench, a side window or the roof is not a visit to the house.
+        var q=court.origin.InverseTransformPoint(visitor);
+        if(!AtResidence){
+            bool porch=Mathf.Abs(q.x)<1.67f && q.z>=-4.92f && q.z<=-1.69f;
+            bool room=Mathf.Abs(q.x)<2.955f && q.z> -1.94f && q.z<2.33f;
+            if((porch || room) && q.y>=-.71f && q.y<=2.61f)MoveToAddress(true);
+        }else if(q.z< -5.52f || q.z>3.81f || Mathf.Abs(q.x)>4.12f || q.y< -1.75f || q.y>4.68f){
+            // Do not put a returning worker inside a visitor after a warp.
+            if((workRoute.door-visitor).sqrMagnitude>1.92f*1.92f)MoveToAddress(false);
+        }
     }
     internal void MoveToAddress(bool home){
         if(AtResidence==home || Actor==null || address==null)return;

@@ -36,6 +36,26 @@ public sealed partial class IslandGame {
             int shapes=worker.root.GetComponentsInChildren<Collider>().Length;
             var street=h.At(Vector3.back*3.68f);
             var path=h.At(Vector3.back*6.34f);
+            var work=worker.Foot;
+            foreach(var bystander in new[]{work,h.At(Vector3.left*3.6f),h.At(Vector3.right*3.6f),
+                h.At(Vector3.up*5.1f),h.At(Vector3.forward*2.95f),path}){
+                folk.NearResidence(h,bystander);
+                Test(!folk.AtResidence && (worker.Foot-work).sqrMagnitude<.00001f,"premature move");
+            }
+            bool PanelAt(float x){
+                var ray=new Ray(h.At(new Vector3(x,1.33f,-3.8f)),h.origin.forward);
+                foreach(var door in h.doors){
+                    var collider=door.GetComponent<BoxCollider>();
+                    if(collider && !collider.isTrigger && collider.gameObject.layer==IslandContact.MovingLayer &&
+                        collider.Raycast(ray,out _,2))return true;
+                }
+                return false;
+            }
+            g.hearths.Doors(path,null,1,null);
+            Test(PanelAt(-.44f) && PanelAt(.44f) && !PanelAt(1.58f),"closed panels");
+            g.hearths.Doors(path,street,1,null);
+            Test(PanelAt(-1.58f) && PanelAt(1.58f) && !PanelAt(-.44f) && !PanelAt(.44f),"second traveller opens door");
+            g.hearths.Doors(path,null,1,null);
             g.p=g.motor.Reset(path);
             for(int j=0;j<40;j++)g.p=g.motor.Displace(h.origin.forward*.067f-Vector3.up*.045f);
             Test(h.origin.InverseTransformPoint(g.p).z> -4.16f,"walk to porch "+h.origin.InverseTransformPoint(g.p));
@@ -44,6 +64,11 @@ public sealed partial class IslandGame {
             folk.NearResidence(h,g.p);
             Test(folk.AtResidence && folk.Actor==worker,"owner arrives");
             g.hearths.Doors(g.p,null,1,null);
+            foreach(var door in h.doors){
+                var frame=door.GetComponent<BoxCollider>();
+                var centre=h.origin.InverseTransformPoint(frame.bounds.center);
+                Test(centre.z< -2.1f && Mathf.Abs(centre.x)>1.5f,"panel swings through the room");
+            }
             for(int j=0;j<48;j++){
                 g.p=g.motor.Displace(h.origin.forward*.07f-Vector3.up*.035f);
                 folk.Tick(g.p,j/30f,1f/30,true);
@@ -55,6 +80,7 @@ public sealed partial class IslandGame {
             g.rain=new RainStory(false,255,0,4);
             Test(g.CanBuyPlan && BuildingTrade.Stock(i)>=0,"trade after story");
             g.VisitAddress(i);
+            folk.NearResidence(h,g.p);
             Test(!folk.AtResidence && !folk.Speaking,"back to work");
             folk.Tick(g.p,5,.033f,true);
             Test(folk.CanSpeak && folk.Choose(IslandFolk.Choice.Next,g.rain),"talk at work "+g.p+" "+worker.Foot);
