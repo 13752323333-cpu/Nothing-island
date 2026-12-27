@@ -122,13 +122,13 @@ public sealed partial class IslandGame {
             int id=rimMail.Target;
             var dock=meadow.wild.ports.docks[id];
             float gap=dock.Range(p),height=p.y-dock.landing.y;
-            string tip=gap>32?(p.y<109?"空格升至云下":p.y>149?"Shift 降至云下":"向舟灯飞行"):
-                gap>2.16f?(height<1.57f?"空格升至甲板上方":"靠近船头花纹"):height>1.32f?"Shift 下降":"在甲板上落脚";
+            string tip=gap>32?(p.y<109?"Ctrl 升至云下":p.y>149?"Shift 降至云下":"向舟灯飞行"):
+                gap>2.16f?(height<1.57f?"Ctrl 升至甲板上方":"靠近船头花纹"):height>1.32f?"Shift 下降":"在甲板上落脚";
             return "候风舟  ·  "+SkyPorts.Name(id)+"  ·  "+tip;
         }
         var r=meadow.chart.rim[rimMail.Target];
         float d=RimLetters.Range(r,p);
-        string how=d>120?p.y<48?"空格升空":p.y>144?"Shift 降至云下":"向光点飞行":
+        string how=d>120?p.y<48?"Ctrl 升空":p.y>144?"Shift 降至云下":"向光点飞行":
             d<11 && p.y-r.landing.y<3.151f?"靠近信箱按 E":p.y>r.landing.y+5?"Shift 下降":"落在门前小路上";
         return RimSurface.Names[r.index]+"   ·   "+how+"   ·   Tab 管理航线";
     }
@@ -143,7 +143,7 @@ public sealed partial class IslandGame {
         FacePath(deck?meadow.wild.ports.docks[i].Aim(p):RimLetters.Aim(rim,p));
         journalOpen=false;
         Say((deck?"候风舟    ·    "+SkyPorts.Name(i):"远屿来信    ·    "+RimSurface.Names[i])+
-            "    ·    空格升空，Shift 降落");
+            "    ·    Ctrl 升空，Shift 降落");
     }
     bool OpenPost(){
         if(rimMail==null || deep.Active || ride.Active || sailing || aloft || swimming)return false;

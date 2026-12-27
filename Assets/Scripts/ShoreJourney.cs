@@ -57,7 +57,7 @@ public sealed partial class IslandGame {
         bool pressC=Input.GetKeyDown(KeyCode.C) || forced;
         if(!pressC || ritual.Talking || ritual.Raising || aloft)return false;
         if(deep.Active){
-            Say("按 B 回到潭口，风在岸上等你");return true;
+            Say("按 R 回到潭口，风在岸上等你");return true;
         }
         int target=WindPort();
         if(target>=0 && rain.Open(target)){

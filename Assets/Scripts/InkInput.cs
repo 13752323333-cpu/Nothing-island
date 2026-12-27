@@ -55,7 +55,7 @@ public sealed partial class IslandGame {
         }
         face=MoveTowardsAngle(face,goal,dt*570);
     }
-    bool HandsFree=>!menu && !journalOpen && !dewOpen && !landscaping && !Visiting && !TalkingToLocal &&
+    bool HandsFree=>!PackBlocking && !menu && !journalOpen && !dewOpen && !landscaping && !Visiting && !TalkingToLocal &&
         !study.Showing && !ritual.Talking && !ritual.Performing && !ritual.Raising && !visitShore.Active &&
         trial==null && transfer<0 && !takingPhoto && !passage.Returning && passage.Cover<.01f &&
         !Surfacing && (!deep.Active || !deep.Story.Reading);

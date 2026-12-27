@@ -40,13 +40,14 @@ public sealed partial class IslandGame : MonoBehaviour {
     float up,yaw,pitch=HomePitch,face,otherFace,clock,toastEnd,pulseTime=-9,opening;
     int mask,home,current,resident=-1;
     bool grounded,rest,menu,quiet,hidden,paired;
-    bool WantsCursorFree=>landscaping || menu || journalOpen || dewOpen || Visiting || TalkingToLocal ||
+    bool WantsCursorFree=>PackBlocking || landscaping || menu || journalOpen || dewOpen || Visiting || TalkingToLocal ||
         menuAnim>.01f || journalAnim>.01f || ritual==null || ritual.Talking ||
         (trial!=null && !trial.ForestRun) || transfer>=0 || takingPhoto ||
         Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
     void OnApplicationFocus(bool focused){
         if(!focused){
             ReleaseMouseLook();
+            ResetPackHand();packHeld=false;
         }
     }
     LowView lowView;
@@ -69,6 +70,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             enabled=false;return;
         }
         useGUILayout=false; // All controls use explicit rectangles.
+        if(Application.isPlaying)PrepareSatchelArt();
         Application.runInBackground=true;
         Application.targetFrameRate=75;
 #if UNITY_EDITOR
@@ -239,7 +241,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         meadow.wake.Clear();Say("回到"+NameOf(home)+"的潭口");
     }
     void Explore(float x,float z,bool rise,bool sink,float dt){
-        if(passage.Returning || !duel.Active && Input.GetKeyDown(KeyCode.B)){
+        if(passage.Returning || !duel.Active && Input.GetKeyDown(KeyCode.R)){
             travelSpeed=0;
             if(passage.Ascend(true,dt))Resurface();
             return;
@@ -266,6 +268,45 @@ public sealed partial class IslandGame : MonoBehaviour {
         return at.z>0 && at.x>.04f && at.x<.96f && at.y>.04f && at.y<.96f &&
             !Physics.Linecast(view.transform.position,flower,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore);
     }
+    // Hand bells respond to water and landmarks from either input path.
+    bool EchoBell(){
+        if(deep.Active && deep.TouchStory(p)){
+            if(deep.Isle==TideMoment.Shell || deep.Isle==TideMoment.Ship ||
+               deep.Isle==TideMoment.Pearl || deep.Isle==TideMoment.Whale){Ring();unchecked{calls++;}}
+            TouchTide();
+            TideChanged(true);
+            if(deep.Story.Reading)narrator.Listen(TideMoment.LetterText);
+            return true;
+        }
+        Ring();unchecked{calls++;}
+        if(CanAnswerDoor && narrator.Answer())return true;
+        if(CanTakeName() && narrator.TakeName())return true;
+        if(CanCallWind && narrator.Call())return true;
+        string memory=ride.Active?null:memories.Listen(p,clock);
+        if(memory!=null){memories.Resonate(sound);narrator.Listen(memory);}
+        if(deep.Active){
+            var reply=deep.Call(p,clock);
+            if(reply!=null){
+                deep.AnswerSound(sound,p);
+                Say(reply);
+                if(memory==null)narrator.Listen(WindStory.Detail(WindStory.Sea+deep.Isle,p,meadow,deep));
+            }else if(memory==null)Say("顺着石道寻找遗迹，沿着双排灯光进入洞穴");
+        }else if(swimming){
+            reefs.Play(p,clock);
+            CloseSound(IslandSound.Fx.Bubbles,.16f,.94f);
+        }
+        else if(aloft && !ride.Active && meadow.sky.Ring(p,clock)){
+            CloseSound(IslandSound.Fx.String,.27f,.82f+.056f*(SkyIslands.Nearby(p)-SkyIslands.HighGardens));
+            Say(SkyIslands.Name(SkyIslands.Nearby(p))+"    ·    风过花庭");
+        }else if(aloft && winds.havens.Play(p,clock)){
+            int island=CloudHavens.Nearby(p);
+            CloseSound(island==2?IslandSound.Fx.Drops:IslandSound.Fx.String,.29f,.93f+.08f*island);
+            Say(CloudHavens.Names[island]+"    ·    回响");
+            if(memory==null)narrator.Listen(WindLines.Shrine[island]);
+        }
+        else if(resident==0&&!aloft)forestLife.Listen(p,view.transform.forward);
+        return false;
+    }
     void Travel(float dt){
         if(transfer>=0){CrossInput(dt);return;}
         if(journalOpen && SignKeys())return;
@@ -288,46 +329,10 @@ public sealed partial class IslandGame : MonoBehaviour {
             bool wantC=uiWantCross;
             uiWantCross=false;
             if(RainInput(dt) || CrossInput(dt,wantC))return;
-            if(Input.GetKeyDown(KeyCode.R)){Return(aloft && HomePending?0:home);return;}
+            if(!deep.Active && Input.GetKeyDown(KeyCode.R)){Return(aloft && HomePending?0:home);return;}
             if((Input.GetKeyDown(KeyCode.C) || wantC) && !aloft){EnterSky();return;}
         }
-        if(trial==null && !duel.Active && Input.GetKeyDown(KeyCode.E)){
-            if(deep.Active && deep.TouchStory(p)){
-                if(deep.Isle==TideMoment.Shell || deep.Isle==TideMoment.Ship ||
-                   deep.Isle==TideMoment.Pearl || deep.Isle==TideMoment.Whale){Ring();unchecked{calls++;}}
-                TouchTide();
-                TideChanged(true);
-                if(deep.Story.Reading)narrator.Listen(TideMoment.LetterText);
-                return;
-            }
-            Ring();unchecked{calls++;}
-            if(CanAnswerDoor && narrator.Answer())return;
-            if(CanTakeName() && narrator.TakeName())return;
-            if(CanCallWind && narrator.Call())return;
-            string memory=ride.Active?null:memories.Listen(p,clock);
-            if(memory!=null){memories.Resonate(sound);narrator.Listen(memory);}
-            if(deep.Active){
-                var reply=deep.Call(p,clock);
-                if(reply!=null){
-                    deep.AnswerSound(sound,p);
-                    Say(reply);
-                    if(memory==null)narrator.Listen(WindStory.Detail(WindStory.Sea+deep.Isle,p,meadow,deep));
-                }else if(memory==null)Say("顺着石道寻找遗迹，沿着双排灯光进入洞穴");
-            }else if(swimming){
-                reefs.Play(p,clock);
-                CloseSound(IslandSound.Fx.Bubbles,.16f,.94f);
-            }
-            else if(aloft && !ride.Active && meadow.sky.Ring(p,clock)){
-                CloseSound(IslandSound.Fx.String,.27f,.82f+.056f*(SkyIslands.Nearby(p)-SkyIslands.HighGardens));
-                Say(SkyIslands.Name(SkyIslands.Nearby(p))+"    ·    风过花庭");
-            }else if(aloft && winds.havens.Play(p,clock)){
-                int island=CloudHavens.Nearby(p);
-                CloseSound(island==2?IslandSound.Fx.Drops:IslandSound.Fx.String,.29f,.93f+.08f*island);
-                Say(CloudHavens.Names[island]+"    ·    回响");
-                if(memory==null)narrator.Listen(WindLines.Shrine[island]);
-            }
-            else if(resident==0&&!aloft)forestLife.Listen(p,view.transform.forward);
-        }
+        if(trial==null && !duel.Active && Input.GetKeyDown(KeyCode.E) && EchoBell())return;
         if(trial==null && !duel.Active && Input.GetKeyDown(KeyCode.F)&&NearGround&&!swimming)rest=!rest;
         if(MouseLookReady){
             yaw+=Input.GetAxisRaw("Mouse X")*2.45f*mouseSensitivity;
@@ -336,7 +341,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         yaw=(yaw+Axis(KeyCode.RightArrow,KeyCode.LeftArrow)*dt*91)%360;
         pitch=Mathf.Clamp(pitch+Axis(KeyCode.DownArrow,KeyCode.UpArrow)*dt*60,deep.Active?-62:-23,deep.Active?75:61);
         float x=Axis(KeyCode.D,KeyCode.A),z=Axis(KeyCode.W,KeyCode.S);
-        bool rise=Input.GetKey(KeyCode.Space);
+        bool rise=TravelRise;
         bool sink=passage.CanSink(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
         if(deep.Active){Explore(x,z,rise,sink,dt);return;}
         Vector3 move=Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(new Vector3(x,0,z),1);
@@ -363,7 +368,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         }
         bool fast=Input.GetKey(KeyCode.Q);
         // Returning from the sky should keep the same gentle glide over the
-        // island. Space always hands control back to free flight after home.
+        // island. Rising hands control back to free flight after home.
         bool glide=!fly || !rise && !aloft && !swimming && current>=0 &&
             (motor.Gliding || grounded && Mathf.Abs(p.y-GroundForFlight(p))<1.7f);
         float speed=TravelPace.Ground(swimming,glide,fast);
@@ -465,8 +470,9 @@ public sealed partial class IslandGame : MonoBehaviour {
         HandClock(dt);
         StepUI(Mathf.Min(.1f,Time.unscaledDeltaTime));
         StepCursorCapture();
-        bool building=ParcelInput(dt);
-        bool lifeInput=FolkInput(dt,Visiting || building) || building || VisitInput(dt) || DewInput();
+        bool inventory=PackInput();
+        bool building=!inventory && ParcelInput(dt);
+        bool lifeInput=FolkInput(dt,Visiting || building || inventory) || inventory || building || VisitInput(dt) || DewInput();
         if(!lifeInput && Input.GetKeyDown(KeyCode.Escape)){
             if(journalOpen && !menu){journalOpen=false;PlayUiTone(.11f,.96f);}
             else ToggleMenu();
@@ -604,12 +610,12 @@ public sealed partial class IslandGame : MonoBehaviour {
         sea.SetRainSky(RainFinale.Weather(ritual));
         winds.Step(clock,p,face,travelSpeed,paired,other,otherFace,paired?room.Friend.speed:0);
         memories.Step(p,clock,!Visiting && !TalkingToLocal && !ride.Active && !menu && !study.Showing && passage.Cover<.01f,view);
-        meadow.stories.Step(resident,p,clock,Visiting || TalkingToLocal || menu || journalOpen || dewOpen || trial!=null?0:dt,narrator.Delivered,ritual,rain.Mask,ambientVolume);
+        meadow.stories.Step(resident,p,clock,Visiting || TalkingToLocal || menu || journalOpen || dewOpen || inventory || trial!=null?0:dt,narrator.Delivered,ritual,rain.Mask,ambientVolume);
         mirrors.Step(resident,trialStage!=null && trialStage.WaterSet?trialStage.Pond:p,face,travelSpeed,mode,clock,dt);
         int shore=current==HiddenCove.Index && p.y<HiddenCove.Floor(p)+16?current:resident;
-        RainStep(landscaping || dewOpen || Visiting || TalkingToLocal?0:dt,shore);
+        RainStep(inventory || landscaping || dewOpen || Visiting || TalkingToLocal?0:dt,shore);
         DewStep(dt);
-        StepWash(dt);
+        if(!inventory)StepWash(dt);
         int cloud=aloft && !ride.Active?CloudHavens.Nearby(p,2):-1;
         int place=WindStory.Place(shore,deep.Isle,aloft,cloud);
         var visit=new WindStory.Visit {
@@ -617,7 +623,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             moving=ride.Seated || travelSpeed>.45f || Mathf.Abs(up)>.7f,
             rest=rest,swimming=swimming,riding=ride.Seated,together=together,seeds=Count()
         };
-        narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),Visiting || TalkingToLocal || menu || journalOpen || dewOpen || study.Showing || trial!=null,passage.Cover>.05f,quiet,RainVoice);
+        narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),Visiting || TalkingToLocal || menu || journalOpen || dewOpen || inventory || study.Showing || trial!=null,passage.Cover>.05f,quiet,RainVoice);
         neighbours.Hear(villagers,view.transform,quiet || !TownSquare || !narrator.RoomForSpeech || landscaping?0:ambientVolume);
         ListenToWorld(dt,shore,cloud,dive,together,guestLow);
     }
@@ -700,7 +706,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             Disc(pos+new Vector2(Mathf.Sin(yaw*Mathf.Deg2Rad),-Mathf.Cos(yaw*Mathf.Deg2Rad))*10,2,Color.white);
             if(paired && DeepSea.Region(other)==deep.Isle)Disc(Mark(other),4,Color.cyan);
             Hairline(page.x+24,page.y+427,452);
-            LabelColored(page.Box(15,433,470,26),"回响 "+deep.Count+" / 2    ·    青线 洞道    ·    数字 水深    ·    B 返回潭口",13,UiMuted,.9f*alpha);
+            LabelColored(page.Box(15,433,470,26),"回响 "+deep.Count+" / 2    ·    青线 洞道    ·    数字 水深    ·    R 返回潭口",13,UiMuted,.9f*alpha);
             return;
         }
         void IslandNode(Place land,int id,Vector2 q,string title,float hitRadius){
@@ -806,6 +812,8 @@ public sealed partial class IslandGame : MonoBehaviour {
         float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
         GUI.matrix=Matrix4x4.Scale(Vector3.one*scale);
         float w=Screen.width/scale,h=Screen.height/scale;
+        if(PackShowing){DrawSatchel(w,h);return;}
+        if(PackBlocking && Event.current.isMouse){Event.current.Use();return;}
         if(landscaping){DrawParcels(w,h);return;}
         if(dewOpen){DrawDewBook(w,h);return;}
         if(Visiting && !menu){DrawVisit(w,h);return;}
@@ -939,6 +947,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
 #endif
     void OnDestroy(){
+        ReleaseSatchelArt();
         UnlockMouseLook();
         DisposePlots();
         EndVillageTime();

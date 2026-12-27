@@ -14,16 +14,16 @@ public sealed partial class IslandGame {
         DewText(x,y,400,"选择位置    ·    第 "+(plotChoice+1)+" 处",17,UiGold);
         for(int i=0;i<8;i++){
             if(ActionButton(new Rect(x+i%4*102,y+40+i/4*42,96,36),(i+1)+"  "+DewLedger.Furniture[dew.garden[i]],
-                false,i==plotChoice,1,14))PickPlot(i);
+                false,i==plotChoice,1,14))PreviewPlot(i);
         }
-        DewText(x,y+135,400,"摆件    /    "+(pieceChoice==0?"收回原来的摆件":DewLedger.Furniture[pieceChoice]),16,UiCeladon);
-        for(int i=0;i<12;i++){
-            int item=i+12;
-            string title=DewLedger.Furniture[i]+(dew.Has(item)?"":"  "+DewLedger.Cost(item));
-            if(ActionButton(new Rect(x+i%3*136,y+177+i/3*42,130,36),title,false,pieceChoice==i,1,15)){
-                pieceChoice=i;confirmBuy=-1;TryLayout();
-            }
-        }
+        int id=pieceChoice==0?IslandItems.Clear:IslandItems.Home+pieceChoice-1;
+        Card(new Rect(x,y+142,402,109),.79f,12,UiBorderSoft);
+        PackIcon(id,new Rect(x+14,y+155,82,82));
+        DewText(x+114,y+157,266,IslandItems.Name(id),22,UiGold);
+        string charge=dew.Has(12+pieceChoice)?"可重复摆放":"确认摆放时兑换    "+DewLedger.Cost(12+pieceChoice)+" 雨露";
+        DewText(x+114,y+200,277,charge,15,UiCeladon);
+        if(ActionButton(new Rect(x,y+268,402,52),"空格    选择摆件",false,false,1,17))
+            OpenPack(true,IslandItems.HomePage,pieceChoice==0 || pieceChoice>6?1:0);
         if(!live){
             if(ActionButton(new Rect(x,y+356,402,48),"回到树冠小屋",true))DewAction();
             return;

@@ -25,15 +25,13 @@ public sealed partial class IslandGame {
         if(tool==Make.Place && parcelTab==5)area=false;
     }
     void AreaMode(){
+        if(tool==Make.Tend || tool==Make.Follow || tool==Make.Breed)return;
         if(parcelTab==5 && tool==Make.Place)PickSlot(0,0);
         area=!area;boxStart=null;
     }
     bool ParcelInput(float dt){
         bool open=Input.GetKeyDown(KeyCode.P);
-        if(!landscaping){
-            if(!CanLandscape || !open)return false;
-            OpenParcel();return true;
-        }
+        if(!landscaping)return false;
         bool esc=Input.GetKeyDown(KeyCode.Escape);
         if(esc && parcelGuide){parcelGuide=false;return true;}
         if(esc && boxStart.HasValue){boxStart=null;return true;}
@@ -43,8 +41,9 @@ public sealed partial class IslandGame {
         if(Input.GetKeyDown(KeyCode.F1))parcelGuide=!parcelGuide;
         if(parcelGuide){plots.Hide();travelSpeed=0;return true;}
         if(Input.GetKeyDown(KeyCode.G)){HomePort();return true;}
-        if(Input.GetKeyDown(KeyCode.Tab))PickSlot(parcelTab+1,0);
-        for(int i=0;i<8;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i)))PickSlot(parcelTab,i);
+        if(Input.GetKeyDown(KeyCode.Tab)){OpenPack(true,IslandItems.BuildPage);return true;}
+        int number=PackNumber();
+        if(number>=0){UseParcelBar(number);return true;}
         if(Input.GetKeyDown(KeyCode.R))rotation=(rotation+1)%4;
         if(Input.GetKeyDown(KeyCode.F))AreaMode();
         if(Input.GetKeyDown(KeyCode.X))SetTool(Make.Erase);
@@ -55,7 +54,7 @@ public sealed partial class IslandGame {
         if(Abs(wheel)>.01f)PickSlot(parcelTab,slot-(int)Sign(wheel));
         float scale=Min(Screen.width/1280f,Screen.height/720f);
         var mouse=Input.mousePosition;
-        bool outside=mouse.y/scale<190 || (Screen.height-mouse.y)/scale<81 ||
+        bool outside=mouse.y/scale<131 || (Screen.height-mouse.y)/scale<81 ||
             mouse.x<0 || mouse.x>Screen.width;
         if(!outside && Input.GetMouseButtonDown(1)){
             dragging=true;moved=false;clickedAt=Time.unscaledTime;dragStart=mouse;
@@ -87,7 +86,7 @@ public sealed partial class IslandGame {
             else ParcelNotice("原有的群岛景物会保留");
             return true;
         }
-        var act=Input.GetKeyDown(KeyCode.B)?Make.Breed:Input.GetKeyDown(KeyCode.T)?Make.Follow:
+        var act=Input.GetKeyDown(KeyCode.T)?Make.Follow:
             Input.GetKeyDown(KeyCode.E)?Make.Tend:Make.Place;
         if(act!=Make.Place && hit.existing){Submit(new Order(hit.target,v.kind,act));return true;}
         if(!parcelRoom.CanWrite || Site.locked){
@@ -97,7 +96,8 @@ public sealed partial class IslandGame {
         }
         if(tool!=Make.Place && !hit.existing){plots.Hide();return true;}
         var q=tool==Make.Place?hit.next:hit.target;
-        var order=new Order(boxStart??q,ParcelChoice,tool,rotation){b=q,offset=hit.lift};
+        bool care=tool==Make.Tend || tool==Make.Follow || tool==Make.Breed;
+        var order=care?new Order(q,v.kind,tool):new Order(boxStart??q,ParcelChoice,tool,rotation){b=q,offset=hit.lift};
         var error=PreviewParcel(order,out var edit);
         var bounds=new Bounds((Vector3)q+Vector3.one*.5f,Vector3.one);
         if(boxStart.HasValue)bounds.Encapsulate(new Bounds((Vector3)boxStart.Value+Vector3.one*.5f,Vector3.one));
@@ -109,7 +109,8 @@ public sealed partial class IslandGame {
             }
         }
         plots.Show(bounds,error==null);
-        if(string.IsNullOrEmpty(aimText) || area || parcelTab==5)
+        if(care)aimText=error??(IslandItems.Name(CurrentTool)+"    ·    "+ParcelLand.Name(v.kind));
+        else if(string.IsNullOrEmpty(aimText) || area || parcelTab==5)
             aimText=error??(boxStart.HasValue?"再次点击确认    ·    "+edit.after.Count+" 格":
                 area?"点击选取第一角":ParcelLand.Name(ParcelChoice)+"    ·    "+edit.after.Count+" 格");
         if(!Input.GetMouseButtonDown(0))return true;
@@ -121,7 +122,7 @@ public sealed partial class IslandGame {
     string TileHint(TileData v){
         string label=ParcelLand.Name(v.kind);
         if(v.Animal)return label+"    "+v.level+" / 3    E "+(v.level<3?"喂食":"抚摸")+
-            (v.turn==1?"    T 回窝":"    T 跟随")+"    B 繁育";
+            (v.turn==1?"    T 回窝":"    T 跟随")+"    空格 选繁育";
         if(v.Crop || v.Tree){
             if(v.Crop && v.level==0)return label+"    ·    E 浇水";
             if(v.Stage(Site.time)>=3)return label+(v.kind==Piece.Pine?"    ·    已长成":"    ·    E 收获");
@@ -136,12 +137,19 @@ public sealed partial class IslandGame {
     void DrawParcelBadge(float w){
         if(journalAnim>.1f || menuAnim>.1f)return;
         DrawVillageLife(w);
-        if(!CanLandscape)return;
-        if(ActionButton(new Rect(w-190,StudyNearby()<0?67:112,164,34),parcelRoom.Guest?"P    访友营造":"P    营造家园",false,false,.91f,15))
-            OpenParcel();
+        if(!CanPack || dewOpen)return;
+        float top=StudyNearby()<0?67:112;
+        if(ActionButton(new Rect(w-224,top,108,34),AtBellStage?"旅具":"空格  轮盘",false,false,.91f,15))OpenDial();
+        if(ActionButton(new Rect(w-110,top,86,34),"B  背包",false,false,.91f,15))OpenPack(false);
+    }
+    void UseParcelBar(int i){
+        if(Bag==null)dew.OpenBag(!parcelRoom.Guest);
+        int id=Bag.At(i).id;
+        if(id==0 || PackLock(id)!=null || PackUnowned(id)){OpenPack(false);packFocus=i;return;}
+        ChooseItem(id);
     }
     void DrawParcels(float w,float h){
-        float cx=w*.5f,x=cx-595,y=h-178;
+        float cx=w*.5f,x=cx-595,y=h-123;
         void Center(Rect r,string s,int size,Color tint)=>DrawStyledText(r,s,text,size,tint,1);
         Card(new Rect(x,19,339,50),.94f,13,UiBorderGold);
         GlowDot(x+24,44,5,UiGold);
@@ -178,50 +186,19 @@ public sealed partial class IslandGame {
             var toastRect=new Rect(cx-width/2,y-44,width,35);
             Pill(toastRect,.94f,UiMistDeep,UiBorderGold);Center(toastRect,hint,16,UiIvory);
         }
-        Card(new Rect(x,y,1190,161),.953f,16,UiBorderGold);
-        for(int i=0;i<6;i++){
-            if(ActionButton(new Rect(x+15+i*98,y+12,91,34),ParcelTabs[i],false,parcelTab==i,1,16))PickSlot(i,0);
-        }
-        if(ActionButton(new Rect(x+635,y+12,125,34),"R    朝"+Headings[rotation],false,false,1,15))rotation=(rotation+1)%4;
-        if(ActionButton(new Rect(x+769,y+12,131,34),area?"F    框选中":"F    框选",false,area,1,15))AreaMode();
-        if(ActionButton(new Rect(x+909,y+12,129,34),"C    换材质",false,tool==Make.Paint,1,15))SetTool(Make.Paint);
-        if(ActionButton(new Rect(x+1047,y+12,127,34),"X    收回",false,tool==Make.Erase,1,15))SetTool(Make.Erase);
-        for(int i=0;i<8;i++){
-            var item=(Piece)(parcelTab*8+i+1);
-            var rect=new Rect(x+15+i*146,y+56,138,56);
-            bool selected=slot==i && tool!=Make.Erase;
-            bool hover=rect.Contains(Event.current.mousePosition);
-            Card(rect,1,9,selected?UiGold:UiBorderSoft,selected?new Color(.214f,.375f,.314f):hover?UiMistCard:UiMistDeep);
-            bool locked=parcelTab==5 && !Site.HasPlan(i);
-            var color=locked?new Color(.52f,.54f,.49f):ParcelArt.Tint(item);
-            var chip=new Rect(rect.x+10,rect.y+15,27,27);
-            void Swatch(Rect position,Color ink,float curve)=>GUI.DrawTexture(position,Texture2D.whiteTexture,
-                ScaleMode.StretchToFill,true,0,ink,0,curve);
-            Swatch(chip,Color.Lerp(color,Color.black,.35f),6);
-            chip.height-=5;Swatch(chip,color,6);
-            Swatch(new Rect(chip.x+4,chip.y+3,chip.width-8,3),Color.Lerp(color,Color.white,.38f),2);
-            if(locked){
-                Center(new Rect(rect.x+38,rect.y+5,86,25),ParcelLand.Name(item),16,selected?UiGold:UiIvory);
-                Center(new Rect(rect.x+38,rect.y+28,86,23),"未购入",12,UiMuted);
-            }else Center(new Rect(rect.x+39,rect.y,86,56),ParcelLand.Name(item),17,selected?UiGold:UiIvory);
-            Center(new Rect(rect.x+112,rect.y+1,24,21),(i+1).ToString(),12,UiMuted);
-            if(GUI.Button(rect,GUIContent.none,GUIStyle.none))PickSlot(parcelTab,i);
-        }
-        string help=boxStart.HasValue?"选择另一角确认范围     ·     Esc 取消     ·     最多 512 格":
-            "左键放置      右键轻点收回 / 拖动环视      E 照料或开关      Tab 换页      滚轮选材      空格 / Shift 升降      Q 加速";
-        Center(new Rect(x,y+117,1190,34),help,15,UiCeladon);
+        DrawBuildBar(x,y);
         if(!parcelGuide)return;
         var book=new Rect(cx-374,(h-100)*.5f-195,748,390);
         Card(book,.99f,10,UiBorderGold);
         Center(new Rect(book.x,book.y+12,748,51),"营 造 手 记",23,UiGold);
         string[] notes={
             "动身    G 到家园岛，或在原有岛屿加建。家园岛可挖掘，落脚处会保留。",
-            "移动    WASD 平移，方向键转向。按住 Alt 可以在空中起第一格。",
+            "移动    WASD 平移，Ctrl / Shift 升降。按住 Alt 可以在空中起第一格。",
             "图纸    U 查花草，Z 采集，带上雨露。与对应村民交谈时按 J 购买。",
-            "建造    已购图纸可反复使用，R 转向。与村民交谈时按 H 去做客。",
+            "建造    空格选材，B 整理快捷栏。左键放，右键点按收回、拖动环视。",
             "批量    F 选两角铺满长方体。搭配 C 换材质或 X 收回。Z 撤销，Y 重做。",
             "耕作    直接播种，E 浇水。水渠照料四向两格，果树会再次结果。",
-            "饲养    E 喂食三次。两只同类成年后，相距六格内按 B 繁育。T 跟随。",
+            "饲养    E 喂食三次。两只同类成年后，相距六格内用繁育工具。T 跟随。",
             "起居    对准门、灯按 E。退出营造后，走到长椅或书案前按 I。",
             "同行    退出营造，Esc 打开双人同行。岛主可在上方开启或收回共建。"
         };

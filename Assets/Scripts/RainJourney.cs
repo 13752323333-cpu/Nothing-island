@@ -99,7 +99,7 @@ public sealed partial class IslandGame {
             if(course.Distance<5.2f)return "已到"+name+"    ·    按 E 摇铃";
             return "海庭    ·    "+name+"    ·    到达后按 E 摇铃";
         }
-        if(deep.Active && rain.Free(deep.Isle))return "按 B 浮出水面，看看岸上";
+        if(deep.Active && rain.Free(deep.Isle))return "按 R 浮出水面，看看岸上";
         if(aloft && HomePending)return "尾声   ·   按 R 回雾杉岛，再敲一次门";
         if(!deep.Active && !aloft && pinned>=0 && pinned!=current && rain.Open(pinned))
             return "按 C 随风去"+NameOf(pinned)+"，取消选岛可恢复主线指引";
@@ -107,11 +107,11 @@ public sealed partial class IslandGame {
         if(Seeking)return CacheTask();
         if(rain.Healed)return RainLines.After;
         if(rain.Clear){
-            if(deep.Active)return "按 B 返回潭口";
+            if(deep.Active)return "按 R 返回潭口";
             if(!narrator.LetterComplete)return aloft?"按 R 下云，去雾杉岛的旧门":current!=0?"按 C 随风回到雾杉旧门":"跟着金光，回应旧门里的孩子";
             return aloft?"按 E 靠近红绳":"按 C 随风前往雨钟";
         }
-        if(deep.Active)return rain.Free(deep.Isle)?"按 B 浮出水面，看看岸上":"找到"+TideMoment.Titles[deep.Isle]+"，听听黑雨留住了什么";
+        if(deep.Active)return rain.Free(deep.Isle)?"按 R 浮出水面，看看岸上":"找到"+TideMoment.Titles[deep.Isle]+"，听听黑雨留住了什么";
         if(aloft)return "按 R 回岛，沿逆雨寻找深潭";
         return ShoreObjective();
     }
@@ -259,7 +259,7 @@ public sealed partial class IslandGame {
         bool e=Input.GetKeyDown(KeyCode.E) || uiClickE;
         bool f=Input.GetKeyDown(KeyCode.F) || uiClickF;
         uiClickE=uiClickF=false;
-        // B returns to the surface through the normal passage. A choice
+        // R returns to the surface through the normal passage. A choice
         // already made is retained, an interrupted question will be asked again.
         if(ritual.AtKey && (Input.GetKeyDown(KeyCode.B) || Input.GetKeyDown(KeyCode.R))){
             ritual.Cancel();return false;

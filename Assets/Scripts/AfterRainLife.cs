@@ -44,7 +44,7 @@ public sealed partial class IslandGame {
         craft.terrace.gameObject.SetActive(true);Physics.SyncTransforms();
         p=motor.Reset(craft.Home-Vector3.forward*3.58f);
         yaw=face=0;opening=0;pitch=11;
-        Say("树冠小屋    ·    M 布置    ·    R 回到雾杉岛");
+        Say("树冠小屋    ·    空格 选摆件    ·    R 回到雾杉岛");
     }
     void DisposeDew(){
         if(lotusStamp)Destroy(lotusStamp);
@@ -91,8 +91,8 @@ public sealed partial class IslandGame {
     }
     void DewStep(float dt){
         if(dew==null)return;
-        bool loose=CanForage && !dewOpen && !sailing;
-        bool play=DewPlaying;
+        bool loose=!PackBlocking && CanForage && !dewOpen && !sailing;
+        bool play=!PackBlocking && DewPlaying;
         grove.Step(craft,dew,meadow,kin,kin.Island==current && !deep.Active && !aloft?kin.Island:-1,p);
         grove.Shade(p);
         if(loose)dew.Grow(dt);

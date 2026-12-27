@@ -54,7 +54,7 @@ public sealed partial class DeepSea {
                 bool far=(player-Passage(1)).sqrMagnitude<(player-Passage(0)).sqrMagnitude;
                 return DistanceTo(Caves[isle]+"入口",Passage(far?1:0));
             }
-            return name+"回响已齐    B 浮出水面";
+            return name+"回响已齐    R 浮出水面";
         }
         return null;
     }

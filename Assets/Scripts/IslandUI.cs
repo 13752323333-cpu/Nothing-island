@@ -329,7 +329,7 @@ public sealed partial class IslandGame {
         Keycap(pill.xMax-56,pill.y+6,"Esc","",.92f,hover,25);
         if(GUI.Button(pill,GUIContent.none,GUIStyle.none))ToggleMenu();
         if(!WantsCursorFree && !MouseLookCaptured){
-            const string tip="左键进入自由视角";
+            const string tip="左键进入专注   ·   Alt 显示光标";
             float tw=MeasureWidth(tip,smallLabel,13)+26;
             var tipRect=new Rect(w-tw-26,StudyNearby()<0?108:153,tw,26);
             Pill(tipRect,.82f,UiMistDeep,UiBorderGold);
@@ -418,7 +418,7 @@ public sealed partial class IslandGame {
             DrawStyledText(pbar,prompt,text,17,UiIvory,1);
             return;
         }
-        if(ShoreHover && !rest && motor.Wings && Input.GetKey(KeyCode.Space) &&
+        if(ShoreHover && !rest && motor.Wings && RiseKey &&
             p.y>=GroundForFlight(p)+LowFlight.Height-.075f){
             DrawKeyStrip(w,h,HeightKeys);
             return;
@@ -434,21 +434,21 @@ public sealed partial class IslandGame {
     }
     static readonly (string key,string label)[]
         RestKeys={("F","起身"),("E","摇铃")},
-        RideKeys={("G","离开"),("空格/Shift","升降"),("R","回岛")},
+        RideKeys={("G","离开"),("空格/Shift","离鞍"),("R","回岛")},
         MountKeys={("G","取消"),("R","回岛")},
-        HavenKeys={("E","共鸣"),("F","坐下"),("空格","飞起"),("G","骑云鳐")},
+        HavenKeys={("E","共鸣"),("F","坐下"),("Ctrl","飞起"),("G","骑云鳐")},
         HomeKeys={("R","回雾杉岛寻旧门"),("Tab","手记")},
         BellKeys={("WASD","移动"),("E","靠近红绳"),("空格","提绳"),("R","回岛")},
-        FlightKeys={("Q","乘风"),("空格/Shift","升降"),("G","骑云鳐"),("R","回岛")},
-        ReturnKeys={("Shift/空格","潜浮"),("Tab","海图"),("B","回潭口")},
-        DiveKeys={("Shift/空格","潜浮"),("E","共鸣"),("Tab","海图"),("B","回潭口")},
-        SpringKeys={("长按 Shift","下潜"),("空格","上浮")},
-        SealedKeys={("提示","净化后可下潜"),("空格","上浮")},
-        RiseKeys={("空格","上浮"),("E","摇铃")},
-        LiftKeys={("空格","飞起"),("E","摇铃")},
-        HeightKeys={("松开空格","悬停"),("Shift","下降")},
-        FreeKeys={("WASD","移动"),("空格/Shift","起落"),("E","回应"),("Tab","手记")},
-        GlideKeys={("WASD","移动"),("空格/Shift","升降"),("E","互动"),("J","光路")},
+        FlightKeys={("Q","乘风"),("Ctrl/Shift","升降"),("G","骑云鳐"),("R","回岛")},
+        ReturnKeys={("Shift/Ctrl","潜浮"),("Tab","海图"),("R","回潭口")},
+        DiveKeys={("Shift/Ctrl","潜浮"),("E","共鸣"),("Tab","海图"),("R","回潭口")},
+        SpringKeys={("长按 Shift","下潜"),("Ctrl","上浮")},
+        SealedKeys={("提示","净化后可下潜"),("Ctrl","上浮")},
+        RiseKeys={("Ctrl","上浮"),("E","摇铃")},
+        LiftKeys={("Ctrl","飞起"),("E","摇铃")},
+        HeightKeys={("松开 Ctrl","悬停"),("Shift","下降")},
+        FreeKeys={("WASD","移动"),("Ctrl/Shift","起落"),("E","回应"),("Tab","手记")},
+        GlideKeys={("WASD","移动"),("Ctrl/Shift","升降"),("E","互动"),("J","光路")},
         CombatKeys={("左键","普攻"),("1–4","手势"),("G","莲光法术"),("F","护翼反击"),("WASD","闪避"),("X","转向"),("长按 B","静听"),("R","离开")};
     (string key,string label)[] SwimKeys(){
         var pool=meadow.pools.At(p);
@@ -626,9 +626,9 @@ public sealed partial class IslandGame {
             ("F","护翼反击"),("G",duel.Arts.Spell+"   "+duel.Petals+" / "+duel.Arts.Petals)
         }:new[]{
             ("WASD",FlightRules.Free(rain)?"漂浮 / 自由飞行":"低空飞行 / 游泳"),
-            ("空格 / Shift",AtBellStage?"升台 / 降台":FlightRules.Free(rain)?"上升 / 下降与下潜":"升降，松开悬停"),
+            (AtBellStage?"空格 / Shift":"Ctrl / Shift",AtBellStage?"升台 / 降台":FlightRules.Free(rain)?"上升 / 下降与下潜":"升降，松开悬停"),
             ("E / F","互动摇铃 / 坐下护翼"),
-            ("C / B",FlightRules.Free(rain)?"前往云海 / 离开深海":"随风 / 离开深海")
+            ("空格 / B","物品轮盘 / 背包")
         };
         var rightKeys=duel.Active?new[]{
             ("X","面向墨影"),("长按 B",duel.Wild?"静听八秒":"静听四秒"),
@@ -637,7 +637,7 @@ public sealed partial class IslandGame {
             ("鼠标 / 方向键","环视 · 按住 Alt 显示光标"),
             ("Tab / J","风的手记 / 光路指引"),
             ("Q / G",FlightRules.Free(rain)?"高空乘风 / 骑乘云鳐":"低飞加速 / 面向光路"),
-            ("R / H / F8","回岛 / 隐界面 / 拍照")
+            ("C / R / F8",deep.Active?"随风 / 回潭口 / 留影":"随风 / 回岛 / 留影")
         };
         for(int i=0;i<leftKeys.Length;i++){
             float rowY=ky+28+i*32;

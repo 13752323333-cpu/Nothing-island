@@ -50,6 +50,9 @@ public sealed partial class IslandGame {
         plotChoice=i;pieceChoice=dew.garden[i];pieceTurn=dew.turn[i];confirmBuy=-1;
         TryLayout();
     }
+    void PreviewPlot(int i){
+        plotChoice=i;confirmBuy=-1;TryLayout();
+    }
     void TryLayout(){if(OnDeck)craft.Layout(dew,plotChoice,pieceChoice,pieceTurn);}
     void TerraceView(ref Vector3 eye,ref Vector3 focus){
         focus=craft.Home+new Vector3(5.26f,.52f,0);
@@ -118,7 +121,7 @@ public sealed partial class IslandGame {
             switch(dewTab){
                 case 0:chapter=(chapter+dy+dx+7)%7;break;
                 case 1:
-                    if(dy!=0)PickPlot((plotChoice+dy+8)%8);
+                    if(dy!=0)PreviewPlot((plotChoice+dy+8)%8);
                     pieceChoice=(pieceChoice+dx+12)%12;TryLayout();break;
                 case 2:petChoice=(petChoice+dy+dx+7)%7;break;
                 case 3:landmark=(landmark+dy+dx+20)%19-1;break;
@@ -233,7 +236,7 @@ public sealed partial class IslandGame {
         }
         Hairline(x+24,y+556,width-48);
         bool notice=dewNotice!=null && Time.unscaledTime<noticeUntil;
-        string keys=live?"↑↓ 选位置    ←→ 选摆件    R 旋转    回车 放置":dewTab==5?"↑↓ 选栏目    ←→ 选择    回车 确认    A / D 转身    U 收起":dewTab==6?"1–7 翻页      回车 循墨      M / Esc 收起":dewTab==4?"1–7 翻页    方向键选择    A / D 转动    R 远近    回车 确认    M 收起":"1–7 翻页      方向键选择      回车确认      M / Esc 收起";
+        string keys=live?"空格 选摆件    ↑↓ 换位置    R 旋转    回车 放置":dewTab==5?"↑↓ 选栏目    ←→ 选择    回车 确认    A / D 转身    U 收起":dewTab==6?"1–7 翻页      回车 循墨      M / Esc 收起":dewTab==4?"1–7 翻页    方向键选择    A / D 转动    R 远近    回车 确认    M 收起":"1–7 翻页      方向键选择      回车确认      M / Esc 收起";
         if(dewTab==CachePage)keys="↑↓ 换岛     ←→ 选箱     M 收起";
         DewText(x+30,y+567,width-54,notice?dewNotice:keys,15,notice?UiGold:UiMuted);
         if(!live && tracking>=0 && ActionButton(new Rect(x+854,y+565,176,34),"停止指引",fontSize:15)){

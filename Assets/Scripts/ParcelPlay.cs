@@ -52,7 +52,7 @@ public sealed partial class IslandGame {
             if(site!=null)plots=new ParcelView(site,meadow.trees.wood,craft,hearths,LeaveFurniture);
             if(returning){
                 Return(home);Say("已离开旅伴的家园");
-            }else if(parcelRoom.Guest && site!=null)Say("已来到岛主的世界    ·    P 营造    G 去家园岛");
+            }else if(parcelRoom.Guest && site!=null)Say("已来到岛主的世界    ·    空格 营造    G 去家园岛");
         }
         if(privateLand!=null && privateLand.dirty && Time.unscaledTime>=writeAt)KeepPlots();
         if(plots==null)return;
@@ -61,6 +61,7 @@ public sealed partial class IslandGame {
     }
     void OpenParcel(){
         if(!CanLandscape)return;
+        dew.OpenBag(!parcelRoom.Guest);
         landscaping=true;parcelGuide=false;previewUntil=0;hidden=false;parcelTip=null;boxStart=null;dragging=false;
         rest=false;opening=up=travelSpeed=0;velocity=Vector3.zero;lowView=default;
         offer=houseGuide=null;offerCount=0;boom=0;flight.Reset();pitch=Clamp(pitch,22,48);
@@ -86,7 +87,7 @@ public sealed partial class IslandGame {
     void ParcelMotion(float dt){
         yaw=(yaw+Axis(KeyCode.RightArrow,KeyCode.LeftArrow)*dt*91)%360;
         pitch=Clamp(pitch+Axis(KeyCode.DownArrow,KeyCode.UpArrow)*dt*60,-72,85);
-        float rise=(Input.GetKey(KeyCode.Space)?1:0)-(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift)?1:0);
+        float rise=(RiseKey?1:0)-(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift)?1:0);
         var move=Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(new Vector3(Axis(KeyCode.D,KeyCode.A),rise,Axis(KeyCode.W,KeyCode.S)),1);
         var delta=move*(dt*(Input.GetKey(KeyCode.Q)?15:5.5f));
         delta.y=Clamp(p.y+delta.y,-11,CloudFlight.Ceiling)-p.y;
