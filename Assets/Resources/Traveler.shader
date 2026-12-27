@@ -156,6 +156,26 @@ Shader "Kongling/Traveler" {
             if(_SwimCell.w>0 && _WaterView>0 && unity_OrthoParams.w<.5 &&
                all(abs(i.world-_SwimCell.xyz)<float3(132,112,132)))
                 paint=lerp(paint,DiveLight(paint,i.world,n,edge),saturate(_WaterView));
+            // The wings are almost the same value as the bank behind
+            // them. Use amber veins and a cooler occluded fold in high
+            // air. Keep portraits, the eyes and underwater light intact.
+            float flight=smoothstep(28.,68.,i.world.y)*(1.-saturate(_WaterView));
+            UNITY_BRANCH if(flight>0. && unity_OrthoParams.w<.5 && _Surface>1.5){
+                float hem=1.-smoothstep(.08,.72,saturate(dot(n,view)));
+                float shadow=saturate(.46-.53*n.y+.21*dot(n,right));
+                float value=dot(paint,float3(.264,.642,.094));
+                float3 patina=lerp(float3(.395,.289,.216),float3(.288,.324,.347),shadow);
+                float3 inkFold=patina*(.53+.62*min(1.,value));
+                float depth=(.46*hem+.246*shadow+.034)*smoothstep(.12,.59,value);
+                if(_Surface==4.){
+                    inkFold=lerp(float3(.241,.333,.314),float3(.486,.326,.167),saturate(key));
+                    depth=(.44+.24*hem+.16*shadow)*(1.-.48*_WingDye.a);
+                }else if(_Surface==5.){
+                    inkFold=lerp(float3(.433,.244,.104),float3(.728,.508,.225),key);
+                    depth=.93;
+                }
+                paint=lerp(paint,inkFold,flight*depth);
+            }
             #ifndef UNITY_COLORSPACE_GAMMA
                 paint=GammaToLinearSpace(paint);
             #endif

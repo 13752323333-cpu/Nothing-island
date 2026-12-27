@@ -7,7 +7,7 @@ Shader "Kongling/CloudSea" {
  sampler2D _MainTex,_Mist;
  UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
  sampler3D _Density;
- float4 _MainTex_TexelSize;
+ float4 _MainTex_TexelSize,_Mist_TexelSize;
  float3 _East,_North,_Zenith,_Eye;
  float _Weight,_CloudClock;
  // x twilight, y open cloud deck, z dawn, w travelling edge (world metres)
@@ -73,7 +73,11 @@ Shader "Kongling/CloudSea" {
     float remain=1;
     float stepSize=max(2.4,(end-start)*.0228);
     float jitter=frac(52.982*frac(dot(i.pos.xy,float2(.06711,.00584))));
-    float d=start+stepSize*(.33+.32*jitter);
+    // At a grazing angle a uniform step can skip the bright crest
+    // entirely. Redistribute the same samples towards the near face,
+    // keeping the last step and the ending's reveal distance intact.
+    float curve=.71*smoothstep(106.,187.,_Eye.y)*smoothstep(182.,623.,end-start)*(1.-_RainSky.y);
+    float cursor=.17+.66*jitter;
     float gleam=pow(saturate(dot(ray,Morning)),9);
     float3 horizon=ClearAir(ray);
     // Travellers fly between the lower strands and the opaque overhead
@@ -81,7 +85,10 @@ Shader "Kongling/CloudSea" {
     // volume seen on the high circuit or opening the ending prematurely.
     float passage=smoothstep(37,71,_Eye.y)*(1-smoothstep(118,152,_Eye.y))*(1-_RainSky.y);
     [loop] for(int k=0;k<45;k++){
+        float s=k+cursor;
+        float d=start+stepSize*s*(1.-curve+curve*s/45.);
         if(d>end || remain<.012)break;
+        float interval=stepSize*(1.-curve+curve*(2.*s/45.));
         float3 p=_Eye+d*ray;
         float lod=saturate((d-80)*.0019);
         float body=density(p,lod);
@@ -105,11 +112,11 @@ Shader "Kongling/CloudSea" {
             float opening=passage*low;
             lit=lerp(lit,.84*horizon+float3(.12,.113,.108),opening*.58);
             float absorption=lerp(.104,.0011+.0072*farHaze,opening);
-            float opacity=1-exp(-body*stepSize*absorption*smoothstep(4,22,d));
+            float opacity=1-exp(-body*interval*absorption*smoothstep(4,22,d));
             color+=lit*opacity*remain;
             remain*=1-opacity;
         }
-        d+=stepSize;
+
     }
     UNITY_BRANCH if(ray.y<-.065 && !skyShot && _Eye.y<204 && remain>.075){
         float from=max(0.,(-37-_Eye.y)/y);
@@ -149,6 +156,12 @@ Shader "Kongling/CloudSea" {
     float2 uv=viewUV(i.uv);
     float z=LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture,uv));
     float4 base=tex2D(_MainTex,i.uv),fog=tex2D(_Mist,i.uv);
+    // A compact tent in the half-size cloud buffer breaks up the
+    // stipple without filtering the depth-tested silhouettes.
+    float2 tap=_Mist_TexelSize.xy*.704;
+    float4 haze4=tex2D(_Mist,i.uv-tap)+tex2D(_Mist,i.uv+tap)
+                +tex2D(_Mist,i.uv-float2(tap.x,-tap.y))+tex2D(_Mist,i.uv+float2(tap.x,-tap.y));
+    fog=lerp(fog,.25*haze4,.76*smoothstep(.014,.19,fog.a)*smoothstep(32.,107.,z));
     float3 ray=normalize(direction(uv));
     // Let the valley renderer own the sky and terrain below cloud base.
     // Earlier double extinction erased the next island on a climb.
@@ -186,6 +199,33 @@ Shader "Kongling/CloudSea" {
     float lines=.5+.27*sin(shaft*61)+.12*sin(shaft*156)+.09*cos(shaft*239);
     c=c*(1-fog.a)+fog.rgb;
     c+=float3(1,.82,.47)*haze*lines*.044*smoothstep(50,162,z)*(1-.48*fog.a);
+    // A cooler ink wash in the shade and a peach half-light over
+    // the horizon let pale travellers stand clear of the cloud bank.
+    float paper=smoothstep(36.,92.,_Eye.y)*(1.-saturate(_RainSky.x+_RainSky.y+_RainSky.z));
+    float amount=paper*smoothstep(36.,302.,z);
+    float3 glaze=lerp(float3(.711,.775,.81),float3(.985,.853,.721),haze);
+    float luma=dot(c,float3(.25,.66,.09));
+    float3 cloud=lerp(c,c*glaze,.65)+float3(.022,.028,.028);
+    float seaBand=1.-smoothstep(.03,.38,abs(ray.y+.024));
+    float3 inner=lerp(float3(.449,.524,.548),float3(.741,.492,.339),haze);
+    cloud=lerp(cloud,inner,seaBand*(.39-.216*fog.a)*smoothstep(.283,.662,luma));
+    cloud=lerp(cloud,cloud*float3(1.006,.988,.967)+float3(.097,.018,.016),fog.a*smoothstep(.619,.966,luma));
+    // Thin distant strata continue beyond the march cutoff. Anchor
+    // them in the view direction, drift with the same world wind, and
+    // fade before either an island silhouette or the upper sun.
+    float stream=seaBand*(1.-fog.a)*smoothstep(441.,756.,z)*paper;
+    UNITY_BRANCH if(stream>.001){
+        float3 bank=ray.xzy*float3(.54,.57,2.88)+_Eye.xzy*float3(.000152,.000152,.00119);
+        bank+=float3(.000276,.000103,0.)*_CloudClock;
+        float2 wide=tex3Dlod(_Density,float4(bank,.45)).rg;
+        float2 thin=tex3Dlod(_Density,float4(bank*float3(2.35,2.35,3.2),.83)).rg;
+        float path=.74*wide.r+.34*wide.g+.29*thin.r+.063*thin.g;
+        float silk=smoothstep(.61,.92,path);
+        float edge=smoothstep(.65,.83,path)*(1.-smoothstep(.86,1.04,path));
+        float3 ivory=lerp(float3(.855,.718,.573),float3(1.,.764,.625),haze);
+        cloud=lerp(cloud,lerp(ivory,inner,.38*edge),stream*(silk*.484+edge*.154));
+    }
+    c=lerp(c,cloud,amount);
     float curtain=smoothstep(3,24,z);
     float day=_RainSky.z;
     float3 blueHour=c*float3(.14,.235,.46)+float3(.012,.035,.102);
