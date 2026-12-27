@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using static ForestMesh;
 
@@ -7,8 +8,24 @@ public sealed partial class DeepSea {
     readonly WaterGrass blades=new WaterGrass();
     internal float Resistance(Vector3 feet)=>blades.Resistance(feet-Origin);
     void Grow(ForestMesh bed){
-        for(int part=0;part<8;part++){
-            var m=new ForestMesh(7238+isle*167+part).InCurrent(blades);
+        // Each sector owns its random stream, resistance tiles and stamps.
+        // Workers only read the sand surface. Keep the number of live mesh
+        // buffers bounded and install them on the main thread in shore order.
+        const int sectors=8;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        int batch=1;
+#else
+        int batch=Mathf.Clamp(SystemInfo.processorCount/2,1,4);
+#endif
+        var fields=new ForestMesh[batch];
+        var strips=new WaterGrass[batch];
+        var stamps=new List<(Vector3 at,float radius)>[batch];
+        void Form(int part){
+            int cell=part%batch;
+            var growth=strips[cell]=new WaterGrass();
+            var marks=stamps[cell]=new List<(Vector3,float)>(18);
+            var m=new ForestMesh(7238+isle*167+part).InCurrent(growth);
+            m.ReserveGrowth();
             for(int j=0;j<86;j++){
                 var d=Rad((part+m.Range(0,1))*Tau/8);
                 var q=d*m.Range(10,89);
@@ -58,11 +75,26 @@ public sealed partial class DeepSea {
                 }
             }
             int thickets=m.SkinStart;
-            Thickets(m,bed,part);
+            Thickets(m,bed,part,marks);
             // Include the rigid fan ribs, cup rims and branch forks on
             // both sides. Flexible kelp remains in the drag field.
             m.SolidSkin(thickets,ForestMesh.Skin.Seabed,.012f);
-            Add(m,"潮间林 "+part,true);
+            fields[cell]=m;
+        }
+        for(int first=0;first<sectors;first+=batch){
+            int end=Mathf.Min(first+batch,sectors);
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if(end-first>1)System.Threading.Tasks.Parallel.For(first,end,Form);
+            else
+#endif
+                Form(first);
+            for(int part=first;part<end;part++){
+                int cell=part-first;
+                blades.Include(strips[cell]);
+                foreach(var mark in stamps[cell])bed.FootShade(mark.at,mark.radius);
+                Add(fields[cell],"潮间林 "+part,true);
+                fields[cell]=null;
+            }
         }
         var dust=new ForestMesh(973+isle);
         for(int j=0;j<1580;j++){

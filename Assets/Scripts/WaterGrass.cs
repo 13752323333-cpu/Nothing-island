@@ -26,6 +26,14 @@ internal sealed class WaterGrass {
     readonly Dictionary<Vector2Int,List<Stem>> cells=new Dictionary<Vector2Int,List<Stem>>();
     static Vector2Int Key(Vector3 v)=>new Vector2Int(FloorToInt(v.x*.25f),FloorToInt(v.z*.25f));
     internal void Clear()=>cells.Clear();
+    // Concatenate in the same order as sequential growth. Press can stop
+    // early in a dense meadow, so even the order inside a tile matters.
+    internal void Include(WaterGrass strip){
+        foreach(var tile in strip.cells){
+            if(cells.TryGetValue(tile.Key,out var old))old.AddRange(tile.Value);
+            else cells.Add(tile.Key,tile.Value);
+        }
+    }
     internal void Add(Vector3 a,Vector3 b,float width){
         if((a-b).sqrMagnitude<.235f)return;
         var stem=new Stem(a,b,.86f+width);
@@ -52,6 +60,12 @@ internal sealed class WaterGrass {
 
 internal sealed partial class ForestMesh {
     WaterGrass growth;
+    internal void ReserveGrowth(){
+        const int n=49152;
+        p.Capacity=normals.Capacity=colors.Capacity=uv.Capacity=grain.Capacity=n;
+        ids.Capacity=n*4;
+        hard.Capacity=n/2;
+    }
     Vector3 bedOffset;
     internal ForestMesh InCurrent(WaterGrass stems,Vector3 offset=default){
         growth=stems;bedOffset=offset;return this;

@@ -13,7 +13,7 @@ public sealed partial class DeepSea {
             if(Abs(q.x-decks[j].x)<DeckWidth(j)+gap+2 && Abs(q.z-decks[j].z)<DeckDepth(j)+gap+2)return false;
         return true;
     }
-    void Thickets(ForestMesh m,ForestMesh bed,int sector){
+    void Thickets(ForestMesh m,ForestMesh bed,int sector,System.Collections.Generic.List<(Vector3 at,float radius)> stamps){
         // Draw together with the eight existing flora sectors. A separate
         // stream keeps garden placement stable if a small frond is changed.
         var plan=new System.Random(8354+isle*107+sector);
@@ -31,7 +31,7 @@ public sealed partial class DeepSea {
                 // Surround their edge with grass, not a second boulder.
                 bool kelp=species==0 || species==1 && (isle==0||isle==4||isle==6);
                 var hold=bed.OnSand(q.x,q.z);
-                bed.FootShade(hold,scale*2.81f);
+                stamps.Add((hold,scale*2.81f));
                 if(kelp){
                     KelpStand(m,bed,q,scale,angle);
                 }else if(species==2 || row==3){
@@ -70,7 +70,7 @@ public sealed partial class DeepSea {
             for(int k=-1;k<=1;k+=2){
                 var p=q+across*(k*(i==0?6.73f:i==5?5.34f:i==1?10.41f:7.32f))-front*(k==1?2.2f:.73f);
                 var hold=bed.OnSand(p.x,p.z);
-                bed.FootShade(hold,2.34f);
+                stamps.Add((hold,2.34f));
                 if(k==1)FanReef(m,hold-Y*.16f,1.24f,Atan2(p.z,p.x));
                 else KelpStand(m,bed,p,.85f,p.z);
             }

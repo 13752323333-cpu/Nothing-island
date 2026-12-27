@@ -302,12 +302,22 @@ internal sealed partial class ForestMesh {
     public Mesh Bake(string label,bool collision=false){
         var m=new Mesh{name=label,indexFormat=p.Count>=65535?IndexFormat.UInt32:IndexFormat.UInt16};
         if(collision){
-            var remap=new Dictionary<int,int>();var verts=new List<Vector3>();var tris=new List<int>(hard.Count);
+            // Dense shells already use bounded vertex indices. Index+1
+            // reserves zero for unseen vertices. Sparse canopy hulls retain
+            // the smaller dictionary without allocating for every leaf.
+            var dense=p.Count<=hard.Count*3?new int[p.Count]:null;
+            var remap=dense==null?new Dictionary<int,int>():null;
+            var verts=new List<Vector3>(Mathf.Min(p.Count,hard.Count/3));
+            var tris=new List<int>(hard.Count);
             foreach(int i in hard){
-                if(!remap.TryGetValue(i,out int n)){
+                int n;
+                if(dense!=null)n=dense[i]-1;
+                else if(!remap.TryGetValue(i,out n))n=-1;
+                if(n<0){
                     n=verts.Count;
                     verts.Add(crownCore!=null && crownCore.TryGetValue(i,out var inner)?inner:p[i]);
-                    remap.Add(i,n);
+                    if(dense!=null)dense[i]=n+1;
+                    else remap.Add(i,n);
                 }
                 tris.Add(n);
             }
