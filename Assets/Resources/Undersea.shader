@@ -411,11 +411,16 @@ Shader "Kongling/Undersea" {
             float glass=pow(saturate(dot(v,n)),2);
             float side=pow(1-abs(n.y),2);
             float3 lamp=lerp(diffuse,_Lamp.rgb*_Lamp.rgb,.68);
-            c=lamp*(.19+glass*.69+side*.23)+_Lamp.rgb*glass*.46;
+            float3 glaze=Kiln(28.,albedo,i.skin,n,v,L,float3(.62,.854,.852),_T,.58,d);
+            float grainInPaper=.86+.26*KilnNoise(i.skin*float3(31.,89.,34.));
+            c=lamp*grainInPaper*(.21+glass*.52+side*.19)+_Lamp.rgb*glass*.31;
+            c+=glaze*glaze*(.26+.17*rim)*(.69+.31*shadow);
         }
         if(abs(k-18)<.2){
             // Porcelain ribs, parchment and the edges of the lotus.
-            c+=diffuse*(.19+.37*rim+.17*grain+.12*nl)+rim*.048;
+            float3 porcelain=Kiln(28.,albedo,i.skin,n,v,L,float3(.67,.881,.948),_T,.67,d);
+            c=lerp(c,porcelain*porcelain*(.67+.33*shadow),.61);
+            c+=diffuse*(.13+.23*rim+.14*grain+.13*nl)+rim*.031;
         }
         if(abs(k-19)<.2){
             float fresnel=pow(1-saturate(dot(v,n)),2);

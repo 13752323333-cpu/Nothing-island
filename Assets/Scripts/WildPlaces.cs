@@ -8,7 +8,11 @@ internal sealed partial class WildPlaces : System.IDisposable {
     internal readonly WildCircuit circuit=new WildCircuit();
     internal readonly WildAtlas atlas;
     internal readonly BriarField field;
-    readonly WaysideSoil soil;
+    readonly Meadow meadow;
+    WaysideSoil survey;
+    // HiddenCove is installed immediately after Meadow. Wait for the first
+    // placement or frame so its jetty, gate and willows take part too.
+    WaysideSoil Soil=>survey??=new WaysideSoil(atlas,meadow);
     internal int residents;
     BriarLens lens;
     internal static readonly string[] Refuges={
@@ -81,9 +85,10 @@ internal sealed partial class WildPlaces : System.IDisposable {
     readonly MaterialPropertyBlock response=new MaterialPropertyBlock();
     static readonly int Answer=Shader.PropertyToID("_Answer");
     internal WildPlaces(Meadow world){
+        meadow=world;
         atlas=new WildAtlas(world);
         field=new BriarField(atlas);
-        soil=new WaysideSoil(atlas);
+
         paint.SetTexture("_Bark",Resources.Load<Texture2D>("OldElder/BarkColor"));
         paint.SetTexture("_Litter",Resources.Load<Texture2D>("OldElder/Litter"));
         var regions=new List<Scene[]>();
@@ -106,7 +111,9 @@ internal sealed partial class WildPlaces : System.IDisposable {
         BuildRims(world,regions);
         all=regions.ToArray();
         Physics.SyncTransforms();
+
     }
+    internal Vector3 ShoreSite(int island,int j)=>Soil.ShoreSite(island,j);
     readonly Scene[][] all;
     void Install(Scene s){
         var stop=s.stop;
@@ -142,6 +149,7 @@ internal sealed partial class WildPlaces : System.IDisposable {
         return null;
     }
     internal void Step(Transform cam,Vector3 feet,MeadowWake wake,float t,IslandSound audio=null){
+        _=Soil;
         if(!lens || lens.transform!=cam){
             if(lens)lens.field=null;
             if(!cam.TryGetComponent(out lens))lens=cam.gameObject.AddComponent<BriarLens>();
@@ -195,6 +203,6 @@ internal sealed partial class WildPlaces : System.IDisposable {
         if(lens)lens.field=null;
         if(root){root.gameObject.SetActive(false);IslandResources.Free(root.gameObject);}
         foreach(var form in models.Values)form.Release();
-        IslandResources.Free(paint);field.Dispose();wind.Dispose();soil.Dispose();
+        IslandResources.Free(paint);field.Dispose();wind.Dispose();survey?.Dispose();
     }
 }

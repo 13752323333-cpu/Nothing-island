@@ -6,9 +6,9 @@ using static UnityEngine.Mathf;
 // the viewer. Nothing on the travelling stage participates in collisions.
 internal sealed partial class BreezeStage {
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
-    static readonly Color Gold=C(0xefaf54),Milk=C(0xffe9ae),Bark=C(0x6c3829),
-        Dark=C(0x15182a),Jade=C(0x297165),Blue=C(0x124a58),Red=C(0xcd4232),
-        Ice=C(0x7af0e0),Pink=C(0xffab9b),Sky=C(0x6edbff);
+    static readonly Color Gold=IslandPigments.Gilt,Milk=IslandPigments.Paper,Bark=IslandPigments.Heartwood,
+        Dark=IslandPigments.Ink,Jade=IslandPigments.Enamel,Blue=IslandPigments.Sea,Red=IslandPigments.Cinnabar,
+        Ice=IslandPigments.Mist,Pink=IslandPigments.Blush,Sky=C(0x95cad6);
     const float Tau=2*PI;
     static Vector3 P(float x,float y,float relief=0)=>new Vector3(x,y,-relief);
     static Vector3 Ray(float a)=>X*Cos(a)+Y*Sin(a);
@@ -22,7 +22,7 @@ internal sealed partial class BreezeStage {
         m.SeaRing(pos,X,Y,radius,tube,c,k,n,8);
 
     static void Casing(ForestMesh m,int island){
-        m.Quad(P(-4,-1.91f),P(4,-1.91f),P(4,1.91f),P(-4,1.91f),C(island==1?0x15495a:0x12394b),5);
+        m.Quad(P(-4,-1.91f),P(4,-1.91f),P(4,1.91f),P(-4,1.91f),island==1?IslandPigments.Pine:IslandPigments.Sea,5);
         if(island==1){Album(m);return;}
         for(int s=-1;s<=1;s+=2){
             Bar(m,0,s*1.951f,.013f,8.26f,.137f,Bark,0);

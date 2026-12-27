@@ -30,6 +30,7 @@ public sealed partial class IslandGame {
         trial=new BreezeTrial(island,replay,kin.Sites);
         trial.FitToGround(meadow);
         trialStage=new BreezeStage(trial,meadow);
+        if(!trial.ForestRun)kin.OnStage(island,true);
         witnessLens.Clear();
         uiClickE=uiClickF=uiWantCross=trialBack=false;
         trialButton=Move.None;
@@ -47,6 +48,7 @@ public sealed partial class IslandGame {
         pitch=Mathf.Clamp(5-Mathf.Asin(Mathf.Clamp(to.normalized.y,-1,1))*Mathf.Rad2Deg,-14,33);
     }
     void StopTrial(){
+        if(trial!=null && !trial.ForestRun)kin?.OnStage(trial.Island,false);
         trialStage?.Dispose();
         trialStage=null;trial=null;trialButton=Move.None;trialBack=false;
     }

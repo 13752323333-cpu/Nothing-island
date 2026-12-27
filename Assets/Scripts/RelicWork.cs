@@ -10,10 +10,10 @@ internal static partial class RelicWork {
         Moon=33,Flame=34,Rock=35,Plume=36,Petal=37,Tomorrow=39;
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
     const float Tau=2*PI;
-    static readonly Color Gold=C(0xffc679),Aged=C(0xa46031),Brass=C(0xd68845),Teal=C(0x157571),
-        Jade=C(0x78ded2),Dark=C(0x173642),Black=C(0x241b29),Red=C(0xb22b26),Silk=C(0xf24f33),
-        Heart=C(0xffce56),Ivory=C(0xffeed7),Pink=C(0xff949b),Peach=C(0xf29860),Azure=C(0x266494),
-        Wood=C(0x78361e),Bark=C(0x4a2225),Maple=C(0xa4502e),Ink=C(0x482937),Ash=C(0x657373);
+    static readonly Color Gold=IslandPigments.Gilt,Aged=IslandPigments.Patina,Brass=IslandPigments.Brass,Teal=IslandPigments.Pine,
+        Jade=IslandPigments.Jade,Dark=IslandPigments.Sea,Black=IslandPigments.Ink,Red=IslandPigments.Cinnabar,Silk=IslandPigments.Braid,
+        Heart=IslandPigments.Wick,Ivory=IslandPigments.Rice,Pink=IslandPigments.Blush,Peach=C(0xe39562),Azure=IslandPigments.Blue,
+        Wood=IslandPigments.Heartwood,Bark=IslandPigments.Bark,Maple=C(0x995437),Ink=C(0x413035),Ash=C(0x687873);
     static void Rail(ForestMesh m,Vector3 a,Vector3 b,float r,Color c,int k=Gilt,int n=9)=>
         m.Tube(a,b,r,r,c,n,k,false);
     static void Band(ForestMesh m,Vector3 o,float radius,float wire,Color c,int k=Gilt,int n=40)=>
@@ -67,23 +67,23 @@ internal static partial class RelicWork {
     // animals they circle below the face, leaving the gaze readable.
     internal static void InkSilk(ForestMesh m,int id){
         bool animal=id%3==0;
-        float h=animal?id==6?1.02f:.62f:id==5?.67f:id==8?1.23f:1.047f;
+        float h=animal?id==6?.89f:.56f:id==5?.61f:id==8?1.04f:.907f;
         float radius=id==8?.961f:animal?.679f:.742f;
         for(int i=0;i<3;i++){
             float phase=i*Tau/3;
             Vector3 Fold(float u,float v){
                 float a=phase+u*3.61f;
                 float edge=v*2-1;
-                float w=Pow(Max(.0001f,Sin(PI*u)),.65f)*(.106f+.033f*Sin(13*u+phase));
+                float w=Pow(Max(.0001f,Sin(PI*u)),.81f)*(.053f+.013f*Sin(13*u+phase));
                 float tilt=1.03f*Sin(7*u+phase+.1f);
-                float r=radius*(.83f+.278f*Sin(PI*u)+.126f*Sin(7*u+phase))+.356f*u*u*u;
+                float r=radius*(.83f+.278f*Sin(PI*u)+.126f*Sin(7*u+phase))+.149f*u*u*u;
                 float y=h*(.064f+u*.983f+.071f*Sin(a*3.2f));
                 return Rad(a)*(r+w*(Sin(tilt)*edge+.267f*(1-edge*edge)))+Y*(y+edge*w*Cos(tilt));
             }
             m.Enamel(39,6,Fold,(u,v)=>new Color(u,v,1),4);
             for(int j=0;j<2;j++){
                 float edge=j==0?-.14f:1.127f;
-                Line(m,t=>Fold(t,edge),.016f,.002f,new Color(.53f,j,.14f),4,29,4);
+                Line(m,t=>Fold(t,edge),.008f,.001f,new Color(.53f,j,.14f),4,29,4);
             }
             for(int j=0;j<7;j++){
                 float u=.136f+.116f*j;

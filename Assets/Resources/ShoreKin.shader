@@ -173,7 +173,7 @@ Shader "Kongling/ShoreKin" {
             #pragma multi_compile_fwdbase
             #include "AutoLight.cginc"
             #include "Kiln.cginc"
-            float3 _IslandSun,_IslandLight;
+            #include "IslandAir.cginc"
             float _Words;
             sampler2D _InkSheet;
             float3 _Tint;
@@ -206,13 +206,13 @@ Shader "Kongling/ShoreKin" {
                 float3 n=normalize(i.n+.00001);
                 float rim=pow(1-saturate(abs(dot(normalize(eye),n))),3);
                 float light=saturate(dot(n,normalize(float3(.53,1,-.66)))*.49+.51);
-                float3 c=i.c*lerp(float3(.42,.47,.65),float3(1.04,.93,.78),light);
+                float3 c=i.c*lerp(float3(.39,.487,.532),float3(1.045,.966,.847),light);
                 float2 p=i.local.xz;
                 float wave=sin(dot(p,float2(8.2,-11.8))+i.local.y*9-_WindTime*1.8);
                 float lift=smoothstep(-.12,.13,_Ease*2.9-i.local.y-.27+wave*.114);
-                c=lerp(float3(.088,.068,.157)+c*float3(.31,.38,.56),c,lift);
-                c+=rim*lerp(float3(.44,.31,.68),_Tint,_Ease)*.62;
-                if(i.k>2.5 && i.k<3.5)c=lerp(float3(.76,.28,.42),i.c*1.43+.31*_Tint,_Ease);
+                c=lerp(float3(.052,.111,.125)+c*float3(.411,.517,.574),c,lift);
+                c+=rim*lerp(float3(.368,.528,.527),_Tint,_Ease)*.436;
+                if(i.k>2.5 && i.k<3.5)c=lerp(float3(.713,.384,.268),i.c*1.247+.237*_Tint,_Ease);
                 if(i.k>4.5 && i.k<5.5){
                     float tufts=.5+.5*sin(173*i.local.x+69*i.local.z+sin(i.local.y*122)*1.61);
                     c+=i.c*(.147+.12*light+.036*tufts)*(1-lift);
@@ -227,7 +227,7 @@ Shader "Kongling/ShoreKin" {
                         c=lerp(c,float3(1.,.792,.437)+.24*_Ease,smoothstep(.034,.61,ink)*_Words);
                     }
                     float shadow=(1.-lift)*.46;
-                    c=lerp(c,c*float3(.55,.6,.91)+float3(.043,.017,.079),shadow);
+                    c=lerp(c,c*float3(.52,.731,.771)+float3(.031,.053,.065),shadow);
                     c+=_Tint*rim*.13;
                     if(i.k>40.5){
                         float steam=saturate(1.-1.977*(i.local.y-i.ink.y));
@@ -237,7 +237,7 @@ Shader "Kongling/ShoreKin" {
                     }else if(i.k>39.5){
                         clip(_Ease-.72);
                         float flow=i.local.y*5.+i.local.x*6.-_WindTime*4.;
-                        c=float3(.71,.96,.93)*(1.29+.29*sin(flow));
+                        c=float3(.719,.892,.813)*(1.11+.216*sin(flow));
                     }
                 }else if(i.k>6.5)c=float3(1.,.983,.886);
                 else if(i.k>3.5 && i.k<4.5){
@@ -247,17 +247,26 @@ Shader "Kongling/ShoreKin" {
                     float thread=sin(31.*turn+hem*4.+1.23*_WindTime);
                     float unbind=i.local.y+wave*.103+.21-_Ease*3.25;
                     clip(min(unbind,1.128-hem+.089*feather+.086*thread));
-                    c=lerp(float3(.037,.013,.071),float3(.163,.041,.214),.53+.32*wave+.11*feather);
-                    c+=float3(.17,.13,.362)*(.61*rim+.19*thread+.086*feather);
-                    c+=float3(.68,.267,.348)*smoothstep(.64,.88,hem)*(.38+.36*thread);
-                    if(i.c.z<.52)c+=float3(.212,.097,.307)*(1.+thread*.16);
-                    c+=_Ease*.49*_Tint+float3(.96,.476,.287)*(1.-smoothstep(.0,.107,unbind));
+                    // The seal is silk dyed in the same indigo as the
+                    // screen. A fine couching stitch catches the return light.
+                    float nap=.47*feather+.36*sin(turn*207.+4.2*hem)+.17*thread;
+                    c=lerp(float3(.042,.092,.113),float3(.117,.262,.269),.49+.32*wave+.14*nap);
+                    c+=float3(.18,.367,.34)*(.46*rim+.133*thread+.056*nap);
+                    float stitches=smoothstep(.71,.84,hem)*(1.-smoothstep(.88,.98,hem));
+                    float dart=1.-smoothstep(.032,.127,abs(hem-.29-.141*sin(66.*turn)));
+                    c+=float3(.71,.543,.278)*(.69*stitches+.194*dart)*(.71+.23*thread);
+                    if(i.c.z<.52)c=lerp(c,float3(.614,.428,.21),.8+thread*.18);
+                    c+=_Ease*.31*_Tint+float3(.94,.634,.32)*(1.-smoothstep(.0,.107,unbind));
                 }
                 if(i.k<-.5)c=VelvetCoat(c,i.c,i.local,n,normalize(eye),i.k,i.ink,lift,rim,light);
                 float ao=smoothstep(-.025,.25,i.local.y);
                 float glow=abs(i.k-34.)<1.4||abs(i.k-3.)<.2?1.:0.;
                 c*=lerp((.81+.19*ao)*(.77+.23*SHADOW_ATTENUATION(i)),1.,glow);
                 float haze=smoothstep(17,69,length(eye));
+                // Match the leaves, timber and foundation to the same
+                // clearing as the terrain. Lit wicks and lettering stay hot.
+                float blend=abs(i.k-35.)<.1?.69:abs(i.k-38.)<.1?.078:i.k<6.5?.39:.311;
+                c=lerp(c,IslandAir(c,i.p,length(eye)),(1.-glow)*blend*(1.-haze));
                 return float4(lerp(c,float3(.13,.24,.29),haze*.81),1);
             }
             ENDCG

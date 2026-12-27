@@ -78,8 +78,8 @@ internal struct HangingCharm {
 
 internal sealed class RainWindow : System.IDisposable {
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
-    static readonly Color Gold=C(0xe9b461),Teal=C(0x215953),Ink=C(0x372534),
-        Copper=C(0x995038),Pale=C(0xffdb86),Lacquer=C(0xbc422e),Blue=C(0x1c394e);
+    static readonly Color Gold=IslandPigments.Gilt,Teal=IslandPigments.Pine,Ink=IslandPigments.Ink,
+        Copper=IslandPigments.Patina,Pale=IslandPigments.Wick,Lacquer=IslandPigments.Cinnabar,Blue=IslandPigments.Sea;
     const float Tau=PI*2;
     readonly Material paper=new Material(Resources.Load<Shader>("RainPaper"));
     Transform root;

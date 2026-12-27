@@ -138,10 +138,10 @@ Shader "Kongling/RainKeeper" {
             float dawn=pow(saturate(dot(refl,sun)),36);
             float cloud=smoothstep(.02,.22,refl.y)*(1-smoothstep(.22,.51,refl.y));
             float occlusion=.75+.34*age+.24*dents;
-            float3 shade=lerp(float3(.22,.185,.22),float3(.55,.68,.80),sky);
+            float3 shade=lerp(float3(.173,.206,.214),float3(.59,.686,.718),sky);
             float3 col=alloy*(shade+key*float3(.76,.63,.418)+kick*float3(.56,.38,.16));
             col*=occlusion*(1-.58*inside);
-            col+=float3(.99,.82,.51)*(glint*.46+dawn*.84+rim*.21)*(1-.68*patina);
+            col+=float3(.99,.82,.54)*(glint*.394+dawn*.714+rim*.19)*(1-.68*patina);
             col+=lerp(float3(.27,.53,.62),float3(.92,.63,.32),gilt)*cloud*(.23+rim*.45);
             float waveFront=1-smoothstep(.05,1.23,abs(p.y-(_BellWave*6.75-1.6)));
             float halo=inside*(.22+_Strike*.39)+waveFront*smoothstep(0,.33,_BellWave);
@@ -167,7 +167,7 @@ Shader "Kongling/RainKeeper" {
                 c+=float3(.99,.52,.24)*(.18*rim+.27*silk+_Strike*.17);
             }else if(k<10.5){
                 float pulse=sin(_RainTime*2.3+k);
-                float3 bruise=float3(.064,.053,.135)+float3(.21,.098,.24)*(rim+.13*pulse);
+                float3 bruise=float3(.057,.124,.149)+float3(.123,.269,.238)*(rim+.13*pulse);
                 float chime=1-smoothstep(.06,.54,abs(_BellWave-.29-(k-4)*.38));
                 chime*=smoothstep(0,.24,_BellWave);
                 float3 reflection=reflect(-v,n);
@@ -178,7 +178,7 @@ Shader "Kongling/RainKeeper" {
                 c=lerp(bruise,glass,i.type.y)+(.24*band+spec*.83)*float3(1,.93,.78);
             }else{
                 float3 fresh=k<11.5?i.ink:_Dew;
-                float3 dark=float3(.061,.042,.13)+float3(.19,.13,.28)*rim;
+                float3 dark=float3(.05,.116,.127)+float3(.127,.223,.202)*rim;
                 if(k>11.5){
                     float edge=pow(saturate(.5+.5*sin(i.local.y*5.2-_RainTime*2.1)),8);
                     dark+=_Dew*(.05+.14*_Near+edge*.34);

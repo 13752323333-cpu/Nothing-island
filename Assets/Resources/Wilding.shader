@@ -41,7 +41,7 @@ Shader "Kongling/Wilding" {
         }
     }else{
         p.xz+=flex*h*(float2(.129,.056)*wave*(1-.87*_GroveCalm)+touch.xy*.89);
-        p.y-=h*flex*.71*touch.z*touch.z;
+        p.y-=h*flex*.71*touch.z*touch.z+(h+.09)*TrampledGrass(p);
     }
     p.y-=fade*(h+.13);
     o.world=p;o.n=v.normal;o.tint=v.color.rgb;o.blade=float4(v.texcoord.xy,fade,flex);

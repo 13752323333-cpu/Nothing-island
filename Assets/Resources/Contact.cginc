@@ -74,6 +74,16 @@ float ContactAO(float3 p,float4 base,float4 left,float4 right){
 }
 // Inset contact for the nearest witness, shared by soil and the plants
 // rooted in it. This also catches the two thin feet of a stand on a slope.
+float4 _LaidStones[4];
+float TrampledAt(float3 p,float4 oval){
+    float3 d=p-oval.xyz;
+    float r=dot(d.xz,d.xz)*oval.w;
+    return (oval.w>0. && abs(d.y)<2.6)?1.-smoothstep(.82,1.83,r):0.;
+}
+float TrampledGrass(float3 p){
+    return max(max(TrampledAt(p,_LaidStones[0]),TrampledAt(p,_LaidStones[1])),
+               max(TrampledAt(p,_LaidStones[2]),TrampledAt(p,_LaidStones[3])));
+}
 float4 _WitnessGround,_WitnessFrame,_WitnessFeet;
 float WitnessShade(float3 p){
     float shade=0.;

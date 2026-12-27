@@ -29,24 +29,46 @@ internal static partial class RelicWork {
         var rock=stars?C(0x405467):C(0x817058);
         var edge=stars?C(0x798c94):C(0xb49c71);
         var moss=stars?C(0x244554):C(0x505636);
-        int n=stars?32:24;
-        m.Enamel(5,n,(u,v)=>{
+        // Three staggered courses of split fieldstone. The closed shell
+        // follows each chipped joint, including on the uphill side.
+        int count=stars?14:11;
+        int Course(float u)=>Clamp(FloorToInt((RoundToInt(u*16)-1)/4f),0,2);
+        float Joint(float v,int course){
+            float along=v*count+(course==1?.5f:0);
+            return 1-SmoothStep(0,1,InverseLerp(.011f,.118f,Abs(along-Round(along))));
+        }
+        m.Enamel(16,count*10,(u,v)=>{
             float a=Tau*v;
+            int row=RoundToInt(16*u),course=Course(u);
             var d=Rad(a);
-            float flaw=Sin(3*a+.8f)*.047f+Sin(7*a+1)*.034f+.017f*Sin(13*a);
+            float flaw=Sin(3*a+.8f)*.045f+Sin(7*a+1)*.038f+.026f*Sin(13*a);
             if(!stars)d*=1+.067f*Cos(4*a);
-            return RoundToInt(5*u) switch{
-                0=>d*(r*(1.047f+flaw))-Y*1.14f,
-                1=>d*(r*(1.047f+flaw))-Y*(.163f+.034f*Sin(7*a)),
-                2=>d*(r*(1+flaw))-Y*.086f,
-                3=>d*(r*(.909f+flaw*.74f))-Y*.014f,
-                4=>d*(r*(.863f+flaw*.47f)),
+            float pit=Joint(v,course);
+            int brick=FloorToInt(v*count+(course==1?.5f:0))%count;
+            float split=.017f*Sin(63.1f*brick+9.2f*course);
+            float warp=.026f*Sin(7*a)+.015f*Cos(a*5);
+            if(row==0)return d*(r*(1.014f+flaw))-Y*1.24f;
+            if(row>=13)return row switch{
+                13=>d*(r*(.985f+flaw*.86f))-Y*(.079f+.41f*warp),
+                14=>d*(r*(.936f+flaw*.71f))-Y*(.034f+.21f*warp),
+                15=>d*(r*(.86f+flaw*.48f)),
                 _=>d*(r*.34f)
             };
+            int step=(row-1)%4;
+            float y=course==0?-.908f:course==1?-.532f:-.309f;
+            float h=course==0?.376f:course==1?.223f:.191f;
+            float level=y+(step==0?0:step==1?.026f:step==2?h-.021f:h);
+            float gap=step==0 || step==3?.047f:.0f;
+            var radius=1.117f-.034f*course+flaw+split-gap-.051f*pit;
+            return d*(r*radius)+Y*(level+warp);
         },(u,v)=>{
-            float grain=Sin(v*Tau*9)+Sin(v*Tau*5+.8f);
-            var shade=Color.Lerp(moss,rock,SmoothStep(0,1,InverseLerp(.033f,.72f,u+.16f*grain)));
-            return Color.Lerp(shade,edge,u>.53f && u<.77f?.84f:.211f+.094f*grain);
+            float a=v*Tau;
+            float grain=Sin(a*9)+Sin(a*5+.8f);
+            int step=(RoundToInt(u*16)-1)%4;
+            float gap=step==0 || step==3?.263f:0;
+            var shade=Color.Lerp(moss,rock,SmoothStep(0,1,InverseLerp(.02f,.82f,u+.152f*grain)));
+            if(u>.77f)return Color.Lerp(rock,edge,.41f+.13f*grain);
+            return shade*(1.05f+.085f*grain-gap-.29f*Joint(v,Course(u)));
         },Rock,true);
         float seat=r*.727f;
         Band(m,Y*.003f,seat,.008f,Aged,Copper,56);

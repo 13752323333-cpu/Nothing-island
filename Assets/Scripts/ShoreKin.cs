@@ -21,6 +21,12 @@ internal sealed partial class ShoreKin : System.IDisposable {
         closeInstrument=close && site==BreezeTrial.Site(Island);
         ink.SetFloat("_Study",close?1:0);
     }
+    // In a close-up the moving parts are in the player's hands. Suppress
+    // their duplicate on the hillside without changing contact or progress.
+    internal void OnStage(int island,bool acting){
+        int site=BreezeTrial.Site(island);
+        if(site>=0 && skins[site])skins[site].forceRenderingOff=acting;
+    }
     readonly Transform[] returned=new Transform[7];
     public Vector3 Heart=>Island<0?Vector3.zero:Sites[ShoreVisit.Heart(Island)];
     readonly Material ink;
@@ -173,6 +179,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
     }
     public void Bind(Meadow world,int i,RainStory story){
         if(i==Island)return;
+        LeaveSetting();
         Unseat();
         if(Island>=0 && returned[Island])returned[Island].gameObject.SetActive(false);
         Shader.SetGlobalVector(Ground,Vector4.zero);
@@ -183,7 +190,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
         for(int j=0;j<9;j++){
             models[j].gameObject.SetActive(i>=0);
             if(i<0)continue;
-            Sites[j]=Locate(world,i,j,Sites);
+            Sites[j]=world.wild.ShoreSite(i,j);
             models[j].localScale=Vector3.one;
             bloom[j]=story.Restored(i,j)?1:0;
             float facing=j==0 && i==0?-95:180-45*j-i*12;
@@ -201,6 +208,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
             if(i==6 && Toy(j))cabinet.Position(bloom[j]);
         }
         if(i<0)return;
+        ArrangeSetting(world);
         if(!story.Free(i)){Settle();return;}
         if(!returned[i])returned[i]=BuildReturn(i);
         var anchor=models[ShoreVisit.Heart(i)];
@@ -344,6 +352,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
             Free(tr.gameObject);
         }
         Shader.SetGlobalVector(Ground,Vector4.zero);
+        FreeSettings();
         FreeHulls();
         Exchange(Island,-1);
         foreach(var mesh in toys)Free(mesh);

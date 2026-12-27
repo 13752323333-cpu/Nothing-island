@@ -21,6 +21,7 @@ Shader "Kongling/Painted" {
         float3 push=PlantContact(p);
         float wind=sin(_Breeze*2.4+p.x*1.2+p.z*.39)*(1-.91*_GroveCalm);
         float reach=bend.x*bend.y;
+        if(_Kind==1 || _Kind==14)p.y-=(1.18*bend.y+.071)*TrampledGrass(p);
         bool pad=(_Kind==16||_Kind==12) && pos.y<-.4;
         p.xz+=reach*(push.xy+float2(.13,.047)*wind);
         p.y+=pad?.019*wind:-(reach*push.z*push.z*((_Kind==7||_Kind==18)?.18:.64));

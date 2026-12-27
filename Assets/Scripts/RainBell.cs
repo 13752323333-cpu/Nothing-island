@@ -17,7 +17,7 @@ internal sealed partial class ForestMesh {
 // The dais retracts once free flight replaces the story encounter.
 internal sealed partial class RainBell : System.IDisposable {
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
-    static readonly Color Verdigris=C(0x327570),Brass=C(0xeeb566),Ink=C(0x28213d),Silk=C(0xb72127);
+    static readonly Color Verdigris=IslandPigments.Enamel,Brass=IslandPigments.Gilt,Ink=IslandPigments.Ink,Silk=IslandPigments.Braid;
     const float Tau=2*PI;
     readonly Transform tower,clapper,knot,veil,second,chasing,shafts;
     readonly Material metal,water,spray;
@@ -77,17 +77,7 @@ internal sealed partial class RainBell : System.IDisposable {
         var bounds=rain.bounds;bounds.Expand(5);rain.bounds=bounds;
         tower.gameObject.SetActive(false);veil.gameObject.SetActive(false);
     }
-    internal static int Pigment(int i){
-        switch(i){
-            case 0:return 0x81d9ff;
-            case 1:return 0xffbd68;
-            case 2:return 0xff8962;
-            case 3:return 0xffa5ce;
-            case 4:return 0xffe996;
-            case 5:return 0x9cafff;
-            default:return 0x9afabe;
-        }
-    }
+    internal static int Pigment(int i)=>IslandPigments.Blossom(i);
     static void Show(Transform t,bool value){if(t.gameObject.activeSelf!=value)t.gameObject.SetActive(value);}
     public void Pulse()=>throb=1;
     public void Release()=>glow=1;

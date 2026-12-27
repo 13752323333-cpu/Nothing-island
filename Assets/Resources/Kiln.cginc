@@ -41,6 +41,13 @@ float3 BellInPearl(float3 pearl,float3 ray,float t,float d){
 }
 // Oiled brass, pale gold, kingfisher enamel, mother of pearl, red cord,
 // dark wood, bast paper, living pearl, wick, soapstone, feathers, petals.
+// Brass in a scene and brass on a tabletop share a highlight limit.
+// Bring the whole triplet down together so a hot edge stays honey-coloured.
+float3 FiredEdge(float3 c){
+    float peak=max(c.r,max(c.g,c.b));
+    float extra=max(0.,peak-.79);
+    return c*((peak-extra+extra/(1.+2.83*extra))/max(.001,peak));
+}
 float3 Kiln(float k,float3 base,float3 p,float3 n,float3 v,float3 l,float3 tint,float time,float wake,float d){
     if(dot(v,n)<0)n=-n;
     float nV=saturate(dot(v,n));
@@ -56,8 +63,8 @@ float3 Kiln(float k,float3 base,float3 p,float3 n,float3 v,float3 l,float3 tint,
     float coarse=KilnNoise(p*4.6);
     float fine=lerp(.5,KilnNoise(p*41.),near);
     float mottled=.65*coarse+.35*fine;
-    float3 ambient=lerp(float3(.28,.244,.339),float3(.66,.72,.79),sky);
-    float3 key=lerp(float3(1.,.825,.574),tint,.34);
+    float3 ambient=lerp(float3(.235,.264,.272),float3(.71,.747,.724),sky);
+    float3 key=lerp(float3(1.,.869,.68),tint,.34);
     float3 diffuse=ambient*.78+key*(.34+.48*wake)*light;
     float3 color=base*diffuse*(.81+.32*mottled);
     float rough=.18+.36*coarse;
@@ -65,19 +72,23 @@ float3 Kiln(float k,float3 base,float3 p,float3 n,float3 v,float3 l,float3 tint,
         // A broad sky reflection on the return, sharp sun on the chased edge.
         float raised=step(26.5,k);
         float bloom=smoothstep(.51,.78,mottled+.05*sin(p.y*27.))*(1.-.72*raised);
-        float3 patina=lerp(base,float3(.048,.368,.325),bloom*.86);
-        float scratch=sin(191.*p.y+coarse*9.+4.*sin(p.z*13.))*near;
+        float3 patina=lerp(base,float3(.118,.326,.278),bloom*.81);
+        float scratch=sin(173.*p.y+coarse*9.+4.*sin(p.z*13.))*near;
+        float fleck=smoothstep(.69,.86,coarse*.28+fine*.72)*near;
         float metal=pow(h,lerp(113.,28.,rough+bloom*.36));
-        color=patina*(diffuse+.14*sky+.26*horizon)*(.75+.48*fine+.055*scratch);
-        color+=float3(.99,.795,.48)*(.81*metal+.49*pow(glint,53.)+.27*edge)*(.97-.56*bloom);
-        color+=float3(.28,.49,.54)*(.12+.44*edge)*horizon;
+        color=patina*(diffuse+.092*sky+.19*horizon)*(.75+.48*fine+.048*scratch-.24*fleck);
+        color+=float3(.99,.795,.48)*(.61*metal+.36*pow(glint,47.)+.19*edge)*(.97-.56*bloom);
+        color+=float3(.31,.46,.45)*(.11+.31*edge)*horizon;
+        color=FiredEdge(color);
     }else if(k<29.5 || abs(k-33.)<.25 || abs(k-39.)<.25){
         float pearl=step(28.5,k);
         float3 film=.5+.5*sin(float3(.1,2.18,4.12)+nV*7.5+mottled*2.3+n.y*4.);
         float rings=sin(67.*length(p.xz)+coarse*9.-.27*p.y);
         color=lerp(color*.83,color*(.92+.049*rings*near)+film*(.093+.29*edge),pearl);
-        color+=pow(h,67.)*.69+pow(glint,34.)*.37;
-        color+=float3(.58,.86,.96)*(.23*horizon+.32*edge);
+        float pool=smoothstep(.4,.94,mottled+.16*(1.-sky));
+        color*=lerp(1.,.81,((1.-pearl)*pool));
+        color+=pow(h,67.)*.53+pow(glint,34.)*.31;
+        color+=float3(.61,.83,.841)*(.21*horizon+.27*edge);
         if(k>32.5)color+=base*(.19+.32*wake)+film*(.064+.06*sin(1.61*time));
         if(k>38.5)color=BellInPearl(color,refl,time,d);
     }else if(k<30.5){
@@ -85,19 +96,29 @@ float3 Kiln(float k,float3 base,float3 p,float3 n,float3 v,float3 l,float3 tint,
         color*=.88+.17*braid*near;
         color+=float3(.96,.34,.124)*(.28*pow(h,12.)+.38*edge);
     }else if(k<31.5){
-        float grain=sin((p.x+p.z*.57)*89.+p.y*4.7+coarse*4.);
-        color*=.73+.33*mottled+.12*near*grain;
-        color+=float3(.83,.46,.13)*(.24*pow(h,28.)+.14*edge+.074*horizon);
+        float3 axis=abs(n);
+        float u=axis.y>max(axis.x,axis.z)?p.z+.12*p.x:p.x+p.z*.57;
+        float grain=sin(u*89.+p.y*4.7+coarse*4.+.68*fine);
+        float cut=smoothstep(.79,.97,grain);
+        color*=.782+.324*mottled+.081*near*grain-.069*near*cut;
+        color+=float3(.86,.56,.267)*(.18*pow(h,28.)+.112*edge+.061*horizon);
     }else if(k<32.5){
         float warp=sin(p.y*144.)*sin((p.x+p.z)*132.);
+        warp=warp*.51+fine-.5;
         color=base*(.74+.23*light+.19*mottled+.052*warp*near);
         color+=float3(.17,.114,.062)*edge;
     }else if(k<34.5){
         float pulse=.51+.29*sin(3.17*time+p.y*2.)+.20*sin(5.31*time-p.y);
-        color=base*(.71+.23*pulse+.47*wake)+float3(.49,.266,.063)*pow(nV,4.);
+        float fibre=lerp(1.,.89+.25*fine,near);
+        color=base*(.71+.217*pulse+.38*wake)*fibre+float3(.47,.264,.109)*pow(nV,4.);
     }else if(k<35.5){
-        color=base*diffuse*(.69+.57*mottled);
-        color+=.09*edge+.12*pow(h,13.);
+        float quartz=abs(frac(4.18*p.y+.19*sin(6.*p.x+2.*p.z)+.38*coarse+.16*fine)-.5);
+        float fault=1.-smoothstep(.013,.065,quartz);
+        float lichen=smoothstep(.54,.842,.62*coarse+.46*fine-.17*p.y);
+        float chip=KilnNoise(p*73.+4.36);
+        color=base*diffuse*(.57+.63*mottled+.204*chip-.173*fault*near);
+        color=lerp(color,color*float3(.66,.92,.59),.79*lichen);
+        color+=.041*edge+.084*pow(h,13.);
     }else{
         float fibre=.5+.5*sin(173.*p.x+114.*p.z+19.*sin(p.y*9.)+mottled*3.);
         color*=.92+.13*fibre*near;

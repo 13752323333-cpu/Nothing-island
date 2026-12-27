@@ -14,6 +14,8 @@ Shader "Kongling/BreezeStage" {
         #pragma fragment frag
         #include "UnityCG.cginc"
         #include "SongWhale.cginc"
+        #include "Kiln.cginc"
+        float3 _IslandSun,_IslandLight;
         float _Light,_Hour,_Dialect;
         struct V {
             float4 clip:SV_POSITION;
@@ -47,44 +49,42 @@ Shader "Kongling/BreezeStage" {
             float k=i.type;
             float3 n=normalize(i.n+1e-5);
             if(n.z<0)n=-n;
-            float3 key=normalize(float3(-.38,.65,.54));
+            float3 key=normalize(float3(-.38,.65,.54)+.23*mul((float3x3)UNITY_MATRIX_V,_IslandSun));
             float face=saturate(dot(n,key)*.62+.37);
             float edge=pow(saturate(1-n.z),2.5);
             float spec=pow(saturate(dot(normalize(key+float3(0,0,1)),n)),39);
             float2 p=i.pos.xy;
             float t=_Hour;
             float3 c=i.tint;
-            if(k<.5){
-                float grain=wash(p*float2(9,41)+sin(p.yx*7)*.7);
-                c*=.55+.31*grain+.38*face;
-                c+=edge*float3(.20,.116,.057);
-            }else if(k<1.5){
-                float grain=wash(p*83);
-                c*=.38+.69*face+.21*grain;
-                c+=float3(1,.825,.57)*(edge*.58+spec*.973);
-            }else if(k<2.5){
-                c*=.61+.39*face+.13*wash(p*56);
-                c+=edge*float3(.19,.15,.12);
-            }else if(k<3.5){
-                c*=1.12+.06*sin(5*t+3.7*p.x);
-                c+=edge*.28;
-            }else if(k<4.5){
-                c*=.43+.56*face+.34*saturate(-n.y);
-                c+=float3(1,.94,.76)*(spec+.55*edge);
+            if(k<4.5){
+                // Use the same copper, lacquer, paper and glaze as the
+                // hand-held pieces. The board remains in a steady key light.
+                float material=k<.5?31.:k<1.5?27.:k<2.5?32.:k<3.5?34.:28.;
+                float3 sky=lerp(float3(.99,.87,.69),saturate(_IslandLight),.29);
+                float3 fired=Kiln(material,c,i.pos,n,float3(0.,0.,1.),key,sky,t,.81,3.);
+                float mix=k<.5?.92:k<1.5?.92:k<2.5?.78:k<3.5?.45:.82;
+                c=lerp(c*(.83+.16*face),fired,mix);
+                if(k<.5)c*=.81+.34*wash(p*float2(9,41)+sin(p.yx*7)*.7);
+                if(abs(k-3.)<.2)c+=.081*c+.109*edge;
             }else if(k<5.5){
                 // A separate ink wash on every island. Recede toward the
                 // upper rim so even a thin unlit path stays legible.
                 float turn=_Dialect*4.1;
                 float2 q=p*float2(.248,.518);
                 float fade=saturate(1-.49*dot(q,q));
-                c*=.48+.74*fade+.31*wash(p*2)+.152*wash(p*float2(51,206));
+                float grain=wash(p*float2(51,206));
+                float nap=wash(p*float2(137,42));
+                c*=.44+.638*fade+.27*wash(p*2)+.132*grain+.11*nap;
+                c+=float3(.021,.017,.009)*nap;
+                float inset=1.-max(abs(q.x),abs(q.y));
+                c*=.69+.31*smoothstep(.003,.074,inset);
                 float2 sun=p-float2(2.69*cos(turn),1.05);
                 float rad=length(sun);
                 c+=float3(.16,.104,.044)*(.26*exp(-rad*1.8)+.71*(1-smoothstep(.34,.35,rad)));
                 for(int j=0;j<3;j++){
                     float x=p.x*.72+turn+3.4*j;
                     float y=-1.53-j*.37+.39*wash(float2(x*3,j))+.32*sin(x)+.56*wash(float2(x,turn));
-                    c=lerp(c,c*float3(.41,.53,.67)+float3(.018,.031,.034),1-smoothstep(y-.02,y+.02,p.y));
+                    c=lerp(c,c*float3(.47,.66,.72)+float3(.024,.036,.033),1-smoothstep(y-.05,y+.036,p.y));
                 }
                 float2 dust=p*float2(3.3,3.8)+float2(0,-.19*t);
                 c+=float3(.41,.29,.12)*(1-smoothstep(0,.043,length(frac(dust)-.5)))*step(.935,speck(floor(dust)));
@@ -93,15 +93,18 @@ Shader "Kongling/BreezeStage" {
                 float specks=wash(skin)+.52*wash(skin*5.4);
                 float rim=pow(saturate(1-n.z),2);
                 c*=(.45+.23*specks+.58*face);
-                c+=float3(.13,.46,.49)*(rim+.59*spec);
+                c+=float3(.18,.39,.4)*(rim+.59*spec);
                 c+=float3(.04,.102,.16)*pow(.5+.5*sin(.73*t+i.pos.z*3.53+specks),6);
-                if(k>24.5)c+=float3(.41,.88,1.32)*(.81+.22*sin(t*1.94-i.pos.z*3.15));
+                if(k>24.5)c+=float3(.52,.82,.89)*(.77+.16*sin(t*1.94-i.pos.z*3.15));
             }else{
                 float u=abs(p.y);
                 c*=.94-.35*u+.28*pow(saturate(1-u),7);
                 c+=.41*pow(saturate(1-abs(frac(p.x-t*.91)-.5)*6),3);
             }
-            return float4(c*_Light,1);
+            // The light value still carries play state (focused, asleep or
+            // solved). Compress only the bright end so contours stay clear.
+            float3 result=c*_Light;
+            return float4(k<3.5 && abs(k-3.)>.1?FiredEdge(result):result,1);
         }
         ENDCG
     }

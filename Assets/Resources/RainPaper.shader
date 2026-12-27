@@ -4,6 +4,7 @@ Shader "Kongling/RainPaper" {
     Cull Off
     CGINCLUDE
     #include "UnityCG.cginc"
+    #include "Kiln.cginc"
     float _TimeAtWater;
     float4 _Visitor;
     // A window behind the visitor must never fill the near plane when the
@@ -96,17 +97,17 @@ Shader "Kongling/RainPaper" {
             float t=_TimeAtWater;
             float3 c=i.tint;
             if(k<.5){
-                c*=lit+float3(.28,.21,.119)*(1-smoothstep(.69,.9,r));
-                c+=float3(1,.78,.44)*(glint*.41+edge*.26);
+                c=Kiln(26.,i.tint,i.local,n,view,l,float3(.98,.888,.712),t,_Listening,d);
+                c+=float3(.128,.082,.049)*(1-smoothstep(.69,.9,r));
             }else if(k<2.5){
                 float veins=.63*fibrous(p*float2(63,228))+.37*fibrous(p*float2(250,92));
                 float swirls=fibrous(p*6+float2(t*.049,0));
                 float flicker=.032*sin(t*2.81)+.017*cos(t*4.2);
                 float ell=length((p+float2(.23,-.13))*float2(.94,1.04));
                 float bloom=exp2(-4*ell*ell);
-                float3 amber=lerp(float3(.72,.233,.107),float3(1,.805,.42),saturate(.96-r*r+flicker));
+                float3 amber=lerp(float3(.626,.276,.136),float3(1,.831,.512),saturate(.96-r*r+flicker));
                 amber+=float3(.43,.34,.25)*bloom;
-                float3 indigo=lerp(float3(.115,.203,.351),float3(.42,.721,.788),saturate(.79-p.y*.73));
+                float3 indigo=lerp(float3(.101,.222,.265),float3(.477,.714,.692),saturate(.79-p.y*.73));
                 indigo+=float3(.51,.52,.35)*exp2(-11*dot(p-float2(-.27,.33),p-float2(-.27,.33)));
                 c=k<1.5?amber:indigo;
                 c*=.832+.143*swirls+.196*veins;
@@ -116,7 +117,7 @@ Shader "Kongling/RainPaper" {
                 float dust=hash(floor(q));
                 c+=(1-smoothstep(.013,.089,length(frac(q)-.5)))*smoothstep(.82,.98,dust)*.45;
             }else if(k<3.5){
-                c=c*(.71+.36*lit)+edge*.081*float3(1,.72,.51);
+                c=lerp(c,Kiln(30.,c,i.local,n,view,l,float3(.97,.873,.71),t,.63,d),.67);
             }else if(k<4.5){
                 c+=.092*float3(.68,.77,.92)*fibrous(float2(6*p.x+t*.12,48*p.y));
             }else if(k<5.5){
