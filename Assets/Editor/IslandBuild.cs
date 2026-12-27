@@ -65,6 +65,7 @@ public static class IslandBuild {
         Directory.CreateDirectory("Build/Windows");
         var report=BuildPipeline.BuildPlayer(new[]{Scene},"Build/Windows/Kongling.exe",BuildTarget.StandaloneWindows64,BuildOptions.None);
         if(report.summary.result!=BuildResult.Succeeded)throw new Exception("Build failed: "+report.summary.totalErrors);
+        File.WriteAllText("Build/Windows/HighFPS.cmd","@start \"\" \"%~dp0Kongling.exe\" -uncapped\r\n");
         Debug.Log("Built "+report.summary.outputPath);
     }
 }

@@ -73,6 +73,13 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(Application.isPlaying)PrepareSatchelArt();
         Application.runInBackground=true;
         Application.targetFrameRate=75;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        // Opt in per launch. Leave the saved quality preset and simulation clock alone.
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"-uncapped")>=0){
+            QualitySettings.vSyncCount=0;
+            Application.targetFrameRate=-1;
+        }
+#endif
 #if UNITY_EDITOR
         if(PlayState.rebuilding){
             PlayState.rebuilding=false;

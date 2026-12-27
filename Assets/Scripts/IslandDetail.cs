@@ -155,6 +155,10 @@ public sealed class IslandDetail {
             refresh=true;
         }else if(index<0)return;
 
+        // Contacts and the verge above still advance when the player stands still.
+        // Prop visibility and scale depend only on these two positions.
+        if(!refresh && p.Equals(scaleFeet) && eye.Equals(scaleEye))return;
+        scaleFeet=p;scaleEye=eye;
         if(refresh || (p-last).sqrMagnitude>1 || (eye-lastLens).sqrMagnitude>1){
             refresh=false;last=p;lastLens=eye;
             foreach(var prop in groups[index]){
@@ -171,7 +175,7 @@ public sealed class IslandDetail {
             float r=prop.range;
             float d=Nearer(prop,p,eye);
             if(d>(r+3)*(r+3)){Hide(j);continue;}
-            if(r>100)continue;
+            if(r>100 || prop.growth==1 && d<r*r*(.66f*.66f))continue;
             float size=Mathf.SmoothStep(.018f,1,Mathf.InverseLerp(r,r*.66f,Mathf.Sqrt(d)));
             if(Mathf.Abs(size-prop.growth)<.002f)continue;
             prop.growth=size;
@@ -183,7 +187,7 @@ public sealed class IslandDetail {
     }
 
     bool refresh;
-    Vector3 lastLens;
+    Vector3 lastLens,scaleFeet,scaleEye;
     static float Nearer(Prop prop,Vector3 feet,Vector3 eye){
         var at=prop.place.P;
         return Mathf.Min((at-feet).sqrMagnitude,(at-eye).sqrMagnitude);

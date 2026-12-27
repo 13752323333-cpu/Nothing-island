@@ -91,9 +91,13 @@ public sealed partial class WoodLife {
         points.Add(a-w);points.Add(a+w);points.Add(b+w*endWidth);points.Add(b-w*endWidth);
         uv.Add(new Vector3(-1,-1,kind));uv.Add(new Vector3(1,-1,kind));
         uv.Add(new Vector3(1,1,kind));uv.Add(new Vector3(-1,1,kind));
-        for(int j=0;j<4;j++)colors.Add(c);
-        indices.Add(i);indices.Add(i+1);indices.Add(i+2);
-        indices.Add(i);indices.Add(i+2);indices.Add(i+3);
+        Color32 tint=c;
+        colors.Add(tint);colors.Add(tint);colors.Add(tint);colors.Add(tint);
+        // Every light uses the same two triangles, even as their number varies.
+        if(i*3>=indices.Count*2){
+            indices.Add(i);indices.Add(i+1);indices.Add(i+2);
+            indices.Add(i);indices.Add(i+2);indices.Add(i+3);
+        }
     }
     void Glow(Vector3 p,float r,Color c,float strength,float mode=0){
         c.a=strength;Quad(p-up*r,p+up*r,right*r,c,mode);
@@ -376,7 +380,7 @@ public sealed partial class WoodLife {
         public InkGlimmer link;
         public AnimalDay day;
         public int x,z,island;
-        public float phase,way,rate,blink,glint;
+        public float phase,way,rate,blink,glint,dustX;
     }
     readonly Firefly[] swarm=new Firefly[Span*Span];
     float Surface(Place island,Vector3 q){
@@ -401,6 +405,7 @@ public sealed partial class WoodLife {
                 f.rate=.54f+.16f*Mathf.Cos(seed);
                 f.blink=1.67f+.46f*Mathf.Sin(seed);
                 f.glint=Mathf.Cos(f.phase*1.809f);
+                f.dustX=.71f*Mathf.Cos(f.phase);
                 f.origin=island.P+new Vector3(Pitch*x+.96f*Mathf.Sin(seed),0,Pitch*z+.96f*Mathf.Cos(seed*3));
                 if(f.way<=-.17f)f.origin.y=Surface(island,f.origin);
             }
@@ -450,7 +455,7 @@ public sealed partial class WoodLife {
             Glow(q,size,light,fade*pulse*(insect?1:.79f),insect?4+.24f*Mathf.Sin(t*23+phase):0);
             if(airborne && insect){
                 // Fine suspended dust drifts slowly past a few of the brighter lights.
-                Vector3 dust=q+new Vector3(.71f*Mathf.Cos(phase),.42f*Mathf.Sin(t*.36f+phase),.74f);
+                Vector3 dust=q+new Vector3(f.dustX,.42f*Mathf.Sin(t*.36f+phase),.74f);
                 Glow(dust,.105f,light,fade*(.48f-.29f*blink));
             }
         }
@@ -458,6 +463,15 @@ public sealed partial class WoodLife {
 
     // Same sun-space openings as GroundLight. Depth testing splits each
     // shaft at real branches; its foot stays fixed on the path as we orbit.
+    // The same 9 x 9 grid is visited on every orbit. Cache only the static
+    // footprint, never the moving sun, camera-facing edge or flicker.
+    struct Shaft {
+        public Vector3 foot;
+        public int island,x,z;
+        public float phase,gain,width;
+        public bool onLand;
+    }
+    readonly Shaft[] shafts=new Shaft[9*9];
     void Shafts(float t,Transform cam,Vector3 p,int index,float presence){
         var island=chart.islands[index];
         Vector3 sun=Shader.GetGlobalVector("_IslandSun");
@@ -470,16 +484,24 @@ public sealed partial class WoodLife {
         side.Normalize();
         int cx=Mathf.RoundToInt((p.x-island.x)/8),cz=Mathf.RoundToInt((p.z-island.z)/8);
         for(int x=cx-4;x<=cx+4;x++)for(int z=cz-4;z<=cz+4;z++){
-            float a=x*1.71f+z*4.23f,b=x*3.42f+z*1.23f;
-            var q=island.P+new Vector3(x*8+1.6f*Mathf.Sin(a)+.9f,0,z*8+1.6f*Mathf.Cos(b));
+            ref var beam=ref shafts[((x%9+9)%9)*9+(z%9+9)%9];
+            if(beam.island!=index+1 || beam.x!=x || beam.z!=z){
+                float a=x*1.71f+z*4.23f,b=x*3.42f+z*1.23f;
+                beam.island=index+1;beam.x=x;beam.z=z;
+                beam.foot=island.P+new Vector3(x*8+1.6f*Mathf.Sin(a)+.9f,0,z*8+1.6f*Mathf.Cos(b));
+                beam.phase=2.8f*a-1.3f*b;
+                beam.gain=.59f+.41f*Mathf.Cos(beam.phase);
+                beam.width=2.21f+.46f*Mathf.Cos(b);
+                beam.onLand=island.Floor(beam.foot)>= -90;
+            }
+            Vector3 q=beam.foot;
             float r=(q-p).sqrMagnitude;
-            if(r>=870)continue;
-            float phase=2.8f*a-1.3f*b;
-            float weight=strength*(.59f+.41f*Mathf.Cos(phase))*(.91f+.09f*Mathf.Sin(.51f*t+phase));
+            if(!beam.onLand || r>=870)continue;
+            float weight=strength*beam.gain*(.91f+.09f*Mathf.Sin(.51f*t+beam.phase));
             tint.a=weight*Mathf.Clamp01((870-r)/544);
-            if(tint.a<.008f || island.Floor(q)< -90)continue;
+            if(tint.a<.008f)continue;
             Vector3 basePoint=q-ray*5.2f,top=q+ray*15;
-            float width=2.21f+.46f*Mathf.Cos(b);
+            float width=beam.width;
             Quad(basePoint,top,side*width,tint,3,.33f);
             tint.a*=.52f;
             Vector3 edge=side*(width*.58f);
@@ -488,7 +510,7 @@ public sealed partial class WoodLife {
     }
     public void Tick(float t,Transform cam,Vector3 p,float presence,int index,float vista){
         Roam(t,p,index,vista,cam.position);
-        points.Clear();indices.Clear();colors.Clear();uv.Clear();
+        points.Clear();colors.Clear();uv.Clear();
         right=cam.right;up=cam.up;
         bool underTrees=index>=0 || (p.y<45 && p.y> -12 && HiddenCove.Above(p));
         if(underTrees)Pollen(t,p);else friend.valid=self.valid=false;
@@ -520,6 +542,6 @@ public sealed partial class WoodLife {
             Glow(a.P+Vector3.up*.74f*size,size*1.51f,col,(.24f+.08f*Mathf.Sin(t*1.91f+a.x)+.17f*Mathf.Clamp01(1-d/3.6f))*(1-d/625),1);
         }
         mesh.Clear();mesh.SetVertices(points);mesh.SetUVs(0,uv);mesh.SetColors(colors);
-        mesh.SetTriangles(indices,0);
+        mesh.SetTriangles(indices,0,points.Count/4*6,0);
     }
 }

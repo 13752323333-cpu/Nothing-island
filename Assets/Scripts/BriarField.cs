@@ -14,6 +14,7 @@ internal sealed class BriarField : System.IDisposable {
     // Only clip loose sprigs. A plant with a physical shell must remain
     // visible, and the atlas kept by the island must survive scene changes.
     internal void MakeRoom(WildAtlas.Region region,CacheField.Box[] boxes){
+        cached=false;
         trimmed.Clear();
         if(region==null)return;
         foreach(var cell in region.cells){
@@ -49,6 +50,13 @@ internal sealed class BriarField : System.IDisposable {
     };
     readonly Matrix4x4[][] batches=new Matrix4x4[Types*3][];
     readonly int[] used=new int[Types*3];
+    // Cache only placements. Materials, wind, lighting, shadows and camera
+    // submission stay live on every render, including photos and reflections.
+    readonly List<(int group,Material paint,Matrix4x4[] poses,int count)> draws=new();
+    readonly Stack<Matrix4x4[]> spare=new();
+    Matrix4x4 lastProjection,lastView;
+    Vector3 lastPoint;
+    bool cached;
     readonly Mesh[] shapes=new Mesh[Types*3],shells=new Mesh[Types];
     readonly Transform solids=new GameObject("七岛 · 山石与树桩").transform;
     internal int Obstacles=>solids.childCount;
@@ -71,7 +79,6 @@ internal sealed class BriarField : System.IDisposable {
             for(int j=0;j<keys.Length;j++)skin.SetVector(keys[j],C(Colours[i,j]));
         }
         for(int i=0;i<shapes.Length;i++){
-            batches[i]=new Matrix4x4[Limit];
             new BriarShapes((Kind)(i%Types),i/Types,out shapes[i],out var shell);
             if(i<Types)shells[i]=shell;
             triangles[i]=(int)shapes[i].GetIndexCount(0)/3;
@@ -89,18 +96,22 @@ internal sealed class BriarField : System.IDisposable {
             obj.AddComponent<MeshCollider>().sharedMesh=shell;
         }
     }
-    void Submit(int group,Material material,Camera eye){
+    void Seal(int group,Material material){
         int count=used[group];
         if(count==0)return;
+        draws.Add((group,material,batches[group],count));
+        batches[group]=null;
         used[group]=0;
+    }
+    void Submit(int group,Material material,Matrix4x4[] poses,int count,Camera eye){
         var options=new RenderParams(material){
             shadowCastingMode=group<Types?ShadowCastingMode.TwoSided:ShadowCastingMode.Off,
             camera=eye,receiveShadows=true,lightProbeUsage=LightProbeUsage.Off,
             motionVectorMode=MotionVectorGenerationMode.Camera
         };
         rendered+=count;faces+=triangles[group]*count;calls++;
-        if(instancing)Graphics.RenderMeshInstanced(options,shapes[group],0,batches[group],count);
-        else for(int i=0;i<count;i++)Graphics.RenderMesh(options,shapes[group],0,batches[group][i]);
+        if(instancing)Graphics.RenderMeshInstanced(options,shapes[group],0,poses,count);
+        else for(int i=0;i<count;i++)Graphics.RenderMesh(options,shapes[group],0,poses[i]);
     }
     static int Tier(Kind k,float d2,bool flying){
         bool big=k==Kind.Sapling || k==Kind.Hazel || k==Kind.Stones || k==Kind.Deadwood;
@@ -115,21 +126,32 @@ internal sealed class BriarField : System.IDisposable {
         if(!eye || !pigments[0])return;
         Vector3 p=eye.transform.position;
         if(p.y< -61 || p.y>601)return;
-        GeometryUtility.CalculateFrustumPlanes(eye,planes);
+        var projection=eye.projectionMatrix;
+        var view=eye.worldToCameraMatrix;
+        if(!cached || !lastPoint.Equals(p) || !lastProjection.Equals(projection) || !lastView.Equals(view)){
+            foreach(var draw in draws)spare.Push(draw.poses);
+            draws.Clear();
+            GeometryUtility.CalculateFrustumPlanes(projection*view,planes);
+            Collect(p);
+            cached=true;lastPoint=p;lastProjection=projection;lastView=view;
+        }
+        foreach(var draw in draws)Submit(draw.group,draw.paint,draw.poses,draw.count,eye);
+    }
+    void Collect(Vector3 p){
         foreach(var region in atlas.regions){
             bool high=p.y>region.origin.y+45;
             float far=high?548:132;
             float limit=region.radius*1.38f+far;
             if((p-region.origin).sqrMagnitude>limit*limit)continue;
-            DrawPatches(eye,p,high,far,pigments[region.id],region.cells);
+            DrawPatches(p,high,far,pigments[region.id],region.cells);
         }
         foreach(var rim in atlas.rims){
             float limit=rim.radius*1.22f+134;
             if((p-rim.Center).sqrMagnitude>limit*limit)continue;
-            DrawPatches(eye,p,false,132,pigments[rim.season],rim.cells);
+            DrawPatches(p,false,132,pigments[rim.season],rim.cells);
         }
     }
-    void DrawPatches(Camera eye,Vector3 p,bool high,float far,Material pigment,System.Collections.Generic.List<WildAtlas.Patch> cells){
+    void DrawPatches(Vector3 p,bool high,float far,Material pigment,System.Collections.Generic.List<WildAtlas.Patch> cells){
         foreach(var cell in cells){
             if(cell.bounds.SqrDistance(p)>far*far || !GeometryUtility.TestPlanesAABB(planes,cell.bounds))continue;
             foreach(var plant in trimmed.TryGetValue(cell,out var subset)?subset:cell.plants){
@@ -138,11 +160,12 @@ internal sealed class BriarField : System.IDisposable {
                 if(tier<0)continue;
                 if(!instancing && dist>26*26 && plant.kind!=Kind.Sapling)continue;
                 int k=tier*Types+(int)plant.kind;
+                batches[k]??=spare.Count>0?spare.Pop():new Matrix4x4[Limit];
                 batches[k][used[k]++]=plant.pose;
-                if(used[k]>=Limit)Submit(k,pigment,eye);
+                if(used[k]>=Limit)Seal(k,pigment);
             }
         }
-        for(int i=0;i<used.Length;i++)Submit(i,pigment,eye);
+        for(int i=0;i<used.Length;i++)Seal(i,pigment);
     }
     public void Dispose(){
         if(solids){solids.gameObject.SetActive(false);IslandResources.Free(solids.gameObject);}

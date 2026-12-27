@@ -142,6 +142,20 @@ public sealed class IslandPools {
         Mathf.Max(0,feet-(ground>-90?ground:0));
     internal float AirHeight(Vector3 feet)=>AirHeight(feet.y,AirFloor(feet));
 
+    // Most probes are clustered around the player (flight, wake and forest
+    // lights). Keep the original order of overlapping lakes and use their
+    // exact curved boundaries after rejecting distant water.
+    const float Span=32;
+    readonly List<Pool> candidates=new List<Pool>(8);
+    Vector2 centre;
+    int sampled=-1;
+    void Nearby(float x,float z){
+        centre=new Vector2(x,z);sampled=all.Count;candidates.Clear();
+        foreach(var lake in all){
+            if(Mathf.Abs(x-lake.x)<=Span+1+lake.rx*(lake.stream?2:1.24f) &&
+               Mathf.Abs(z-lake.z)<=Span+1+lake.rz*1.24f)candidates.Add(lake);
+        }
+    }
     public Pool At(Vector3 p){
         if(p.y< -135){
             int i=DeepSea.Region(p);
@@ -151,7 +165,8 @@ public sealed class IslandPools {
             return deepCells[i]=new Pool{isle=i,x=q.x,z=q.z,rx=DeepSea.Radius,rz=DeepSea.Radius,level=DeepSea.Surface,depth=88};
         }
         if(secret.Radius(p.x,p.z)<=1.01f)return secret;
-        foreach(var l in all){
+        if(sampled!=all.Count || Mathf.Abs(p.x-centre.x)>Span || Mathf.Abs(p.z-centre.y)>Span)Nearby(p.x,p.z);
+        foreach(var l in candidates){
             if(Mathf.Abs(p.x-l.x)>l.rx*(l.stream?2:1.24f) || Mathf.Abs(p.z-l.z)>l.rz*1.24f)continue;
             if(l.Radius(p.x,p.z)<(l.spring?1.12f:1.01f))return l;
         }

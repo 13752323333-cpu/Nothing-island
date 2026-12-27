@@ -184,6 +184,7 @@
 1. 在 Unity Hub 添加仓库根目录，打开工程，等待编译完成。
 2. 选择 **Kongling → Open Meadow** 打开 `Assets/Scenes/Meadow.unity`，按 Play。先选形象，再进入群岛。编辑状态下场景只有入口对象。
 3. 需要 Windows 程序时，安装 Windows Build Support (Mono)，选择 **Kongling → Build Windows**。程序位于 `Build/Windows/Kongling.exe`。分发时请保留整个 Windows 文件夹。
+4. 想解除帧率限制时，双击同目录的 `HighFPS.cmd`，或运行 `Kongling.exe -uncapped`。这次启动会关闭垂直同步和 75 帧目标，画质和游戏时间保持原样。高帧率可能增加耗电和画面撕裂。直接打开 `Kongling.exe` 即可恢复原来的同步方式。
 
 ## 重新生成资源（可选）
 
