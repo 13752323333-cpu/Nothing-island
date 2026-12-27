@@ -45,6 +45,19 @@ main.detail #note{display:none}
 @media(max-width:505px){#features button svg{display:none}#features button{padding-inline:7px}}
 @media(max-width:420px){.brand svg{display:none}h1{font-size:16px}button{padding-inline:8px}#toggles{gap:1px}footer{row-gap:6px}#features{flex-basis:100%}header{justify-content:center}}
 @media(pointer:coarse){button{min-height:44px}}
+/* The focused turntable opens on a pair of still portraits. */
+#rotation{display:none}
+.orbit #outfit,.orbit #upper,.orbit #lower,.orbit #wings{display:none}
+.orbit #rotation{display:flex;align-items:center;justify-content:center;gap:12px;flex-basis:100%;order:-2;font-variant-numeric:tabular-nums;font-size:12px;color:var(--sub)}
+.orbit #rotation output{min-width:3.7em;text-align:right}
+.orbit #rotation input{flex:1;min-width:5em;max-width:47em;accent-color:var(--gold);cursor:ew-resize}
+.orbit #rotation button{min-height:32px;padding:3px 9px}
+.orbit #camera button:is(#hand,#foot,#close){order:-1}
+.orbit #camera [data-view="front"]{margin-left:12px}
+.orbit footer{justify-content:center;gap:9px 2vw;padding-block:12px}
+.orbit #angle,.orbit #tri{display:none}
+@media(max-width:1090px){.orbit #features{flex-basis:auto}.orbit #camera{flex-basis:100%;justify-content:center}}
+@media(max-width:585px){.orbit #rotation{gap:5px}.orbit #rotation button{padding-inline:5px}.orbit #camera [data-view="front"]{margin-left:0}.orbit footer{gap:6px}.orbit #features button,.orbit #camera button,.orbit #expression button{min-height:35px;padding:4px 8px}}
 </style>
 </head>
 <body>
@@ -67,6 +80,13 @@ main.detail #note{display:none}
   <div id="status" role="status">正在载入角色模型…</div>
 </div>
 <footer>
+  <div id="rotation">
+    <button id="previous" aria-label="向左转十五度">−15°</button>
+    <input type="range" min="0" max="360" step="0.5" value="0" id="azimuth" aria-label="水平旋转角度">
+    <button id="next" aria-label="向右转十五度">+15°</button>
+    <output id="degrees" for="azimuth">0°</output>
+    <button id="restore">复位</button>
+  </div>
   <div class="cluster" id="camera" role="group" aria-label="观察角度">
     <button data-view="front">正面</button><button data-view="turn">斜面</button>
     <button data-view="side">侧面</button><button data-view="back">背面</button>
@@ -100,6 +120,7 @@ const el=id=>document.getElementById(id);
 const canvas=el("scene");
 const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,powerPreference:"low-power"});
 const radians=Math.PI/180;
+const orbit=document.body.classList.contains("orbit");
 const ui={cast:2,face:"smile",close:false,outfit:false,hand:false,foot:false,upper:true,lower:true,wings:true,fullWings:true,
           hover:false,wire:false,spin:false,zoom:1,yaw:9,pitch:1.6,panX:0,panY:0};
 let pending=0, program, uniforms, ready=false, lastFrame=0;
@@ -129,6 +150,7 @@ function prepareShaders(){
     'uniform vec3 origin;',
     'uniform vec4 unpose;',
     'uniform bool handView;',
+    'uniform float soleClip;',
     'out vec3 N;',
     'out vec2 st;',
     'vec3 turn(vec3 v,vec4 q){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}',
@@ -160,7 +182,7 @@ function prepareShaders(){
     '  N=orbit(turn(n,unpose));',
     '  if(handView){p.xy=-p.xy;N.xy=-N.xy;}',
     '  st=uv;',
-    '  gl_Position=vec4((p.xy+pan)*magnify,-p.z,1.0);',
+    '  gl_Position=vec4((p.xy+pan)*magnify,soleClip-p.z,1.0);',
     '}'
   ].join('\n'));
   const fs=shader(gl.FRAGMENT_SHADER,'#version 300 es\n'+[
@@ -218,6 +240,12 @@ function prepareShaders(){
     '      vec3 fabric=mix(display,vec3(luma),pastel*.10);',
     '      fabric=(fabric-.42)*(.94-.095*pastel)+.444;',
     '      display=mix(fabric,peach*vec3(1.,.984,.968),skin*flesh);',
+    '      // Keep reflected warmth under the jaw and between fingers.',
+    '      // Ratios preserve the skin mask in deep painted occlusion.',
+    '      float red=max(base.r,.001);',
+    '      float warm=smoothstep(.19,.32,1.-base.g/red)*smoothstep(.25,.41,base.b/red);',
+    '      float occlusion=(1.-smoothstep(.403,.72,luma))*smoothstep(.057,.157,red);',
+    '      display+=warm*occlusion*vec3(.206,.109,.067);',
     '    }',
     '  }',
     '  if(surface==1){',
@@ -237,7 +265,7 @@ function prepareShaders(){
   if (!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   uniforms={};
-  for (const field of ["blend","magnify","rotation","pan","origin","pigment","surface","pass","hovering","bones","handView","unpose"]){
+  for (const field of ["blend","magnify","rotation","pan","origin","pigment","surface","pass","hovering","bones","handView","unpose","soleClip"]){
     uniforms[field]=gl.getUniformLocation(program,field);
   }
   gl.uniform1i(uniforms.pigment,0);
@@ -333,8 +361,9 @@ function sync(){
 function draw(model,sign,shiftX,shiftY,xSize,ySize){
   const key=ui.hand?"hand":ui.foot?"foot":"full";
   const region=model.focus[key];
-  const az=(ui.hand?-58-ui.yaw:ui.foot?-ui.yaw:ui.yaw*sign)*radians;
-  const elevation=ui.pitch*radians;
+  const yaw=ui.yaw*radians;
+  const az=ui.hand?model.handAngles[0]-yaw:ui.foot||orbit?-yaw:yaw*sign;
+  const elevation=ui.pitch*radians+(ui.hand?model.handAngles[1]*Math.cos(yaw):0);
   gl.uniform2f(uniforms.pan,shiftX+ui.panX/xSize,shiftY+ui.panY/ySize);
   gl.uniform2f(uniforms.magnify,xSize,ySize);
   gl.uniform2f(uniforms.rotation,az,elevation);
@@ -342,13 +371,15 @@ function draw(model,sign,shiftX,shiftY,xSize,ySize){
   if(ui.hover)gl.uniform4fv(uniforms.bones,model.bones);
   const focusY=ui.close ? model.eyes+.041 : ui.outfit ? (model===models[1] ? .865 : .846) : (ui.hover ? .732 : .755);
   gl.uniform1i(uniforms.handView,ui.hand);
+  const under=ui.foot?Math.min(1,Math.max(0,(-ui.pitch-69)/20)):0;
+  gl.uniform1f(uniforms.soleClip,.968*under*under*(3-2*under));
   gl.uniform4fv(uniforms.unpose,region&&ui.hover?region[2]:[0,0,0,1]);
   if(region)gl.uniform3fv(uniforms.origin,region[+ui.hover]);
   else gl.uniform3f(uniforms.origin,0,focusY,(ui.close||ui.outfit||!ui.wings) ? 0 : -.251);
   function part(p,pass){
     const blink=ui.face==="blink"?1:0;
-    const happy=ui.face==="smile" ? (model===models[1] ? .87 : 1) : 0;
-    const glance=p.kind===1 ? .64*Math.max(0,Math.min(1,-3*Math.sin(az)*Math.cos(az))) : 0;
+    const happy=ui.face==="rest" ? 0 : .94;
+    const glance=!orbit&&p.kind===1 ? .64*Math.max(0,Math.min(1,-3*Math.sin(az)*Math.cos(az))) : 0;
     gl.uniform2f(uniforms.blend,p.kind<2?blink:0,p.kind===0?happy:glance);
     gl.uniform1i(uniforms.surface,p.kind);
     gl.uniform1i(uniforms.pass,pass);
@@ -407,6 +438,11 @@ function render(now){
     gl.disable(gl.SCISSOR_TEST);
   }else draw(models[ui.cast],-1,0,0,xScale,yScale);
   el("angle").textContent=Math.round((ui.yaw%360+360)%360)%360+"°";
+  if(orbit){
+    const position=ui.yaw===360?360:(ui.yaw%360+360)%360;
+    el("azimuth").value=position;
+    el("degrees").value=Math.round(position)+"°";
+  }
   if(ui.spin) schedule();
 }
 function schedule(){
@@ -434,12 +470,12 @@ function move(dx,dy){
   schedule();
 }
 function detail(key){
-  stop();
+  if(!orbit)stop();
   const wasLimb=ui.hand||ui.foot;
   if(!ui.close&&!ui.outfit&&!wasLimb)ui.fullWings=ui.wings;
-  const enable=!ui[key];
+  const enable=orbit||!ui[key];
   for(const name of ["close","outfit","hand","foot"])ui[name]=key===name&&enable;
-  if(ui.hand||ui.foot||wasLimb)ui.yaw=ui.foot?26:0;
+  if(orbit||ui.hand||ui.foot||wasLimb)ui.yaw=ui.foot?26:0;
   ui.wings=enable?false:ui.fullWings;
   resetFrame(); ui.pitch=ui.foot?32:enable?0:1.6;
   sync();
@@ -488,10 +524,20 @@ canvas.addEventListener("keydown",e=>{
     "+":()=>zoom(1.14),"=":()=>zoom(1.14),"-":()=>zoom(.88)," ":()=>el("spin").click()};
   if(Object.hasOwn(shortcuts,key)){e.preventDefault();shortcuts[key]()}
 });
+if(orbit){
+  document.title="空灵岛 · 面部与手足 360°";
+  document.querySelector("header small").textContent="KONGLING   /   360°";
+  Object.assign(ui,{close:true,wings:false,face:"smile",yaw:0,pitch:0,spin:!matchMedia("(prefers-reduced-motion: reduce)").matches});
+  function turnTo(angle){stop();ui.yaw=angle;schedule()}
+  el("azimuth").oninput=e=>turnTo(+e.target.value);
+  el("previous").onclick=()=>turnTo(ui.yaw-15);
+  el("next").onclick=()=>turnTo(ui.yaw+15);
+  el("restore").onclick=()=>{stop();detail(ui.hand?"hand":ui.foot?"foot":"close")};
+}
 new ResizeObserver(schedule).observe(el("stage"));
 async function start(){
   if(!gl||!window.DecompressionStream){
-    el("status").textContent="请用支持 WebGL 2 的新版浏览器打开，或查看同目录下的 Travelers.png";
+    el("status").textContent="请用支持 WebGL 2 的新版浏览器打开，或查看 Views 文件夹里的四视图。";
     return;
   }
   prepareShaders();
@@ -502,7 +548,7 @@ async function start(){
 }
 start().catch(error=>{
   console.error(error);
-  el("status").textContent="模型未能载入。可用 Blender 打开同目录下的 Travelers.blend";
+  el("status").textContent="模型未能载入。可打开 Views/index.html 查看头部和手足的独立视图。";
 });
 </script>
 </body>

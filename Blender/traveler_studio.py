@@ -76,7 +76,7 @@ def wire(path, draft, gpu):
     mesh = sorted([o for o in models.objects if o.type=='MESH'],key=lambda o:o.name)
     scene.camera = scene.objects['StudyFront']
     mesh[4].hide_render = True
-    mesh[0].data.shape_keys.key_blocks['Open smile'].value = .87 if path.stem.startswith('Rowan') else 1.
+    mesh[0].data.shape_keys.key_blocks['Open smile'].value = .94
     eyes(scene,path,draft,gpu,False)
     for obj in scene.objects:
         if obj.type=='CURVES':
@@ -122,6 +122,18 @@ def pose(rig, bone, x=0., y=0., z=0.):
     item.rotation_quaternion = (axes.inverted() @ rot @ axes).to_quaternion()
 
 
+def palm_axes(rig, tag):
+    """Return the flexion axis, fan axis and wrist-to-knuckle direction in rig space."""
+    side = 1 if tag=='.L' else -1
+    def root(bone):
+        return rig.data.bones[bone+tag].head_local
+    down = (root('Middle')-root('Hand')).normalized()
+    across = root('Little')-root('Index')
+    hinge = side*(across-down*across.dot(down)).normalized()
+    fan = side*down.cross(hinge).normalized()
+    return hinge,fan,down
+
+
 def guest(scene, path, man):
     name = NAMES[int(man)]
     with bpy.data.libraries.load(str(path),link=False) as (src,dest):
@@ -138,7 +150,7 @@ def guest(scene, path, man):
     rig.rotation_euler.z = radians(direction*(18 if man else 16))
     pose(rig,'Chest',x=1.5,y=direction*2.4)
     pose(rig,'Head',x=-1.7 if man else 1.,y=direction*4.9,z=direction*(-7.5 if man else -9.2))
-    body[0].data.shape_keys.key_blocks['Open smile'].value = .76 if man else .98
+    body[0].data.shape_keys.key_blocks['Open smile'].value = .94
     body[1].data.shape_keys.key_blocks['Side glance'].value = .31 if man else 0.
     for side,suffix in ((1,'.L'),(-1,'.R')):
         inside = side==direction
@@ -154,19 +166,20 @@ def guest(scene, path, man):
              z=side*(11 if inside else -5))
         # Curl about the oblique palm plane, letting the last two fingers
         # trail. Leave the inner hand slightly more open than the outer.
+        hinge,fan,_ = palm_axes(rig,suffix)
         def bend(digit,curl,spread=0):
             item=rig.pose.bones[digit+suffix]
             axes=item.bone.matrix_local.to_3x3()
-            roll=Matrix.Rotation(radians(curl),3,(.53,side*.848,0))
-            tilt=Matrix.Rotation(radians(spread),3,(.848,-side*.53,0))
+            roll=Matrix.Rotation(radians(curl),3,hinge)
+            tilt=Matrix.Rotation(radians(spread),3,fan)
             item.rotation_mode='QUATERNION'
             item.rotation_quaternion=(axes.inverted() @ tilt @ roll @ axes).to_quaternion()
-        close = .57 if inside else .88
+        close = .26 if inside else .51
         for i,digit in enumerate(('Index','Middle','Ring','Little')):
-            bend(digit,close*(4.+1.25*i),close*(5.34,1.1,-4.33,-10.9)[i])
+            bend(digit,close*(4.+1.25*i),close*(2.7,.41,-1.95,-5.8)[i])
             bend(digit+'Mid',close*(6.+1.48*i))
             bend(digit+'Tip',close*(3.4+.85*i))
-        bend('Thumb',-2.35,close*13.5)
+        bend('Thumb',-1.55,close*5.4)
         bend('ThumbTip',3.3)
         lift = inside
         pose(rig,'Thigh'+suffix,x=(-11 if man else -10) if lift else 2,y=side*(3.55 if lift else 4.85))

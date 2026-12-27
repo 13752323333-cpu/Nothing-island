@@ -15,7 +15,8 @@ from mathutils.bvhtree import BVHTree
 
 sys.dont_write_bytecode = True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from verify_muguet import coordinates, check_face
+from verify_muguet import coordinates, check_face, face_surface
+from traveler_studio import palm_axes
 
 
 def turn(rig,label,axis,degrees):
@@ -34,15 +35,16 @@ def moving_parts(rig,step):
         turn(rig,'Foot'+suffix,'X',-11*step)
         turn(rig,'Forewing'+suffix,'Z',s*18*step)
         turn(rig,'Hindwing'+suffix,'Z',s*18*step)
+        hinge,_,_ = palm_axes(rig,suffix)
         for k,digit in enumerate(('Index','Middle','Ring','Little')):
             # Exercise a relaxed palm, the start of a grip, and release.
             curl = (5.+k)*step
             for joint,factor in (('',.64),('Mid',1.36),('Tip',.68)):
                 bone=rig.pose.bones[digit+joint+suffix]
                 axes=bone.bone.matrix_local.to_3x3()
-                bend=Matrix.Rotation(math.radians(curl*factor),3,(.53,s*.848,0.))
+                bend=Matrix.Rotation(math.radians(curl*factor),3,hinge)
                 bone.rotation_quaternion=(axes.inverted() @ bend @ axes).to_quaternion()
-        turn(rig,'ThumbTip'+suffix,'X',3*step)
+        turn(rig,'ThumbTip'+suffix,hinge,3*step)
         for k,digit in enumerate(('Hallux','Second','Third','Fourth','Fifth')):
             turn(rig,digit+suffix,'X',(1.+.21*k)*step)
     bpy.context.view_layer.update()
@@ -104,14 +106,14 @@ def verify_limbs(path):
                     parent[root(b)] = parent[root(c)] = first
                 sets = np.array([root(i) for i in range(len(parent))])
                 body = np.bincount(sets).argmax()
-                assert (sets==body).sum()==9130, 'Lost body seam'
+                assert (sets==body).sum()==9322, 'Lost body seam'
                 # Keep the digit coverage check. Test the entire connected
                 # surface as well, including the wider shoulders, elbows and
                 # knees, against the same 196 actual animation samples.
                 use = sets[surface[:,0]]==body
                 triangles,welded = faces[use],surface[use]
                 digits = np.any(limb[triangles],axis=1).sum()
-                assert len(triangles)==2*9128 and digits>11000
+                assert len(triangles)==2*9320 and digits>11000
             assert_no_hits(xyz,triangles,welded,(path.stem,tag))
         assert not stream.read(1)
         print(path.stem,len(triangles),'body triangles including',digits,
@@ -217,6 +219,191 @@ def test_deformation(meshes,rig):
     print('Closed body:',len(connected),'vertices,',len(faces),'quads,',len(steps),'poses verified',flush=True)
 
 
+def check_jaw(mesh):
+    """Measure the actual cheek, chin tip and profile below the mouth.
+
+    Sample horizontal intersections of the connected facial skin. The
+    reference frame is the chin itself, so file units and rig origins can
+    differ. Teeth, hair, ears and the neck cannot mask a step in this test.
+    """
+    loops = np.asarray(face_surface(mesh))
+    edges = np.stack((loops,np.roll(loops,-1,axis=1)),axis=-1).reshape(-1,2)
+    edge = np.unique(np.sort(edges,axis=1),axis=0)
+    ids = np.unique(loops)
+    keys = mesh.shape_keys.key_blocks
+    rest = coordinates(keys[0].data).astype(float)
+    smile = coordinates(keys['Open smile'].data).astype(float)
+    base = rest[ids,2].min()
+    unit = np.ptp(rest[ids,0])/140.
+    # Use the nose tip as an independent vertical datum. The rounded
+    # pad is now closer to the lip, while the lip itself keeps its height.
+    nose = rest[ids[np.argmin(rest[ids,1])]]
+    assert 47.5 < (nose[2]-base)/unit < 48.8, 'Chin height'
+    # Trace the bottom of the jaw from the pad back towards the throat,
+    # including the shallow rise at the end of the visible side profile.
+    a,b = rest[edge[:,0]],rest[edge[:,1]]
+    underside = []
+    for y in nose[1]+np.arange(28.,51.,2.)*unit:
+        use = (a[:,1]>y)!=(b[:,1]>y)
+        start = a[use]
+        d = b[use]-start
+        line = start[:,2]+(y-start[:,1])*d[:,2]/d[:,1]
+        underside.append((line.min()-base)/unit)
+    assert min(underside)<.08 and 2.3<underside[-1]<2.9, underside
+    assert np.min(np.diff(underside[1:]))>0 and np.max(np.diff(underside))<.42, underside
+    # Sample every 2.8 units below the lower lip, opening out to
+    # three-unit intervals above it along the fuller cheek.
+    heights = np.r_[np.linspace(2.,16.,6),np.arange(19.,43.1,3.)]
+    for t in (0,.5,.94,1.):
+        pts = (rest+(smile-rest)*t)/unit
+        pts[:,2] -= base/unit
+        p,q = pts[edge[:,0]],pts[edge[:,1]]
+        widths,depths = [],[]
+        for z in heights:
+            use = (p[:,2]>z)!=(q[:,2]>z)
+            first = p[use]
+            step = q[use]-first
+            cut = first + step*((z-first[:,2])/step[:,2])[:,None]
+            widths.append(np.ptp(cut[:,0])*.5)
+            depths.append(cut[:,1].min())
+        widths,depths = np.array(widths),np.array(depths)
+        # Neither a pointed tip nor a broad shelf should appear below
+        # the mouth. Check the transition in profile as well as the front.
+        assert 8.4 < widths[0] < 12.2 and 34. < widths[5] < 39.8, widths
+        # The cheek fills out above the corner of the mouth without
+        # broadening the chin. Compare rows 31 and 16 above the chin.
+        assert 13.05 < widths[10]-widths[5] < 14.95, ('cheek contour',widths)
+        # Both heads share this front taper. Keep the intermediate
+        # stations within approximately one pixel at portrait scale.
+        targets = np.array([9.8,21.4,31.8,40.5,46.6,50.9,54.])
+        assert np.max(abs(widths[:13:2]-targets))<1.28, ('facial outline',widths)
+        assert min(np.diff(widths))>.34, widths
+        assert max(np.diff(widths,2))<.22, ('step along jaw',widths)
+        assert max(abs(np.diff(depths[1:6],2)))<.58, ('chin profile',depths)
+        if t==.94:
+            # In a side view of the default smile, the outline switches
+            # from the upper lip to the near mouth corner. A discontinuity
+            # here can be missed by the coarser jaw sections above.
+            profile=[]
+            for z in np.arange(16.,36.):
+                use = (p[:,2]>z)!=(q[:,2]>z)
+                first = p[use]
+                d = q[use]-first
+                profile.append((first[:,1]+d[:,1]*(z-first[:,2])/d[:,2]).min())
+            # At contact the lip deliberately turns more quickly than
+            # the chin or philtrum. Check its height, setback and radius
+            # separately, so a straight ramp cannot pass this test.
+            profile = np.asarray(profile)
+            advance = -np.diff(profile)
+            assert max(abs(advance[:9]))<.94 and max(abs(advance[14:]))<.94
+            assert 26 <= 16+np.argmax(advance) <= 28, ('lip height',profile)
+            assert 1.21 < advance.max() < 1.69, ('lip roll',profile)
+            assert max(abs(np.diff(advance)))<.91, ('lip edge',profile)
+            offsets = profile[3:19:3]-profile[9]
+            target = np.array([2.18,.35,0.,-3.35,-5.1,-4.9])
+            assert max(abs(offsets-target))<.73, ('mouth and chin',offsets)
+        if not t:
+            reference = widths
+        else:
+            assert max(abs(reference-widths))<.12, 'Smile distorts the jaw contour'
+    # At partial opening the outline transfers from the middle of the
+    # upper lip to the visible corner. Check the entire handoff, including
+    # shapes that don't occur at the endpoints or the default smile.
+    heights = np.arange(15.,36.01,.2)
+    lo,hi = heights[[0,-1]]
+    span = np.column_stack((rest[:,2],smile[:,2]))[edge]
+    oral = edge[(span.max(axis=(1,2))>=base+lo*unit)&
+                (span.min(axis=(1,2))<=base+hi*unit)]
+    for t in np.linspace(0.,1.,21):
+        pts = rest+(smile-rest)*t
+        p,q = pts[oral[:,0]],pts[oral[:,1]]
+        trace=[]
+        for z in base+heights*unit:
+            mask = (p[:,2]>z)!=(q[:,2]>z)
+            a = p[mask]
+            d = q[mask]-a
+            trace.append((a[:,1]+(z-a[:,2])*d[:,1]/d[:,2]).min()/unit)
+        trace = np.asarray(trace)
+        assert np.max(abs(np.diff(trace)))<.52, ('lip step',t)
+        advance = trace[:-5]-trace[5:]
+        # Retain the tighter slope below and above the lip. The short
+        # contact roll must be present without a second notch.
+        rise = heights[:-5]
+        outside = (rise<24.)|(rise>29.9)
+        assert max(abs(advance[outside]))<1.1, ('fold outside lip',t)
+        assert 25.2 <= rise[advance.argmax()] <= 28.9, ('shifted crease',t)
+        assert 1.06 < advance.max() < 1.77, ('missing or pinched lip',t)
+        assert min(advance)>-.61, ('overhanging profile',t)
+    print('Cheek and jaw checked at rest, half, default and full smile. Lip sweep checked at 21 positions.',flush=True)
+
+
+def check_gaze(face,eyes):
+    """Cast rays through both moving irises. The iris should stay over
+    the white, visible through open lids, and hidden by a full blink."""
+    def poses(mesh):
+        keys = mesh.shape_keys.key_blocks
+        base = coordinates(keys[0].data).astype(float)*1000
+        return base,{k.name:coordinates(k.data)*1000-base for k in keys[1:]}
+    skin,change = poses(face)
+    base,deltas = poses(eyes)
+    # Only the two caps and their catchlights move for sideways glances.
+    slide = abs(deltas['Side glance'][:,0])>1.e-4
+    patches = [tuple(f.vertices) for f in eyes.polygons]
+    white = [p for p in patches if not slide[p[0]]]
+    core = [tuple(f.vertices) for f in face.polygons]
+    assert len(white)==2*(6*32+15)
+    ids=[]
+    for sign in (-1,1):
+        moving = np.flatnonzero(slide & (base[:,0]*sign>0))
+        # Use connectivity to exclude the four highlight discs.
+        adj = {i:set() for i in moving}
+        for e in eyes.edges:
+            i,j=e.vertices
+            if i in adj:
+                adj[i].add(j)
+                adj[j].add(i)
+        parts=[]
+        while adj:
+            part=set()
+            todo={next(iter(adj))}
+            while todo:
+                a=todo.pop()
+                part.add(a)
+                todo.update(adj.pop(a)-part)
+            parts.append(sorted(part))
+        iris=max(parts,key=len)
+        assert len(iris)==576
+        ids.append(iris)
+    def reaches(points,mask):
+        return np.array([mask.ray_cast(v,(0,-1,0))[0] is None for v in points])
+    looks = [np.zeros_like(base)]
+    for side in ('Side glance','Other glance'):
+        if side in deltas:
+            looks.extend(deltas[side]*t for t in (.25,.5,.75,1.))
+    for t in (0.,.25,.5,.75,1.):
+        shell=base+t*deltas['Blink']
+        screen=BVHTree.FromPolygons((skin+t*change['Blink']).tolist(),core)
+        sclera=BVHTree.FromPolygons(shell.tolist(),white)
+        for j,motion in enumerate(looks if t<1 else looks[:1]):
+            for indices in ids:
+                pts=(shell+(1.-t)*motion)[indices]
+                mid=pts[:,(0,2)].mean(axis=0)
+                size=np.ptp(pts[:,(0,2)],axis=0)
+                radial=np.linalg.norm((pts[:,(0,2)]-mid)*2./size,axis=1)
+                at_center=radial<.33
+                visible=reaches(pts,screen)
+                clean=reaches(pts,sclera)
+                assert np.all(clean[visible]), ('White occludes the iris',t,j)
+                if t<=.25:
+                    assert np.all(visible[at_center]), ('Pupil occluded',t,j)
+                elif t==1.:
+                    assert not np.any(visible), 'Iris exposed at full closure'
+        if t==1.:
+            # Check the catchlights and whites too, not just the pupil.
+            assert not np.any(reaches(shell,screen)), 'Incomplete blink'
+    print('Iris coverage and closure verified',len(looks),'gazes',flush=True)
+
+
 def check_lid_rims(mesh):
     """Test the two closed lash strips at both ends of the blink and in between."""
     keys = mesh.shape_keys.key_blocks
@@ -295,7 +482,8 @@ def inventory(objects,gltf=False):
         keys = []
         if mesh.shape_keys:
             for key in mesh.shape_keys.key_blocks[1:]:
-                assert key.value==0, (key.name,key.value)
+                expected = .94 if key.name=='Open smile' else 0.
+                assert abs(key.value-expected)<1.e-5, (key.name,key.value)
                 co = coordinates(key.data)
                 assert np.linalg.norm(co-vertices,axis=1).max()>1.e-6,key.name
                 keys.append(key.name)
@@ -347,12 +535,13 @@ def controls(meshes,rig):
     for ob in (face,eyes):
         start = position(ob)
         sliders = ob.data.shape_keys.key_blocks[1:]
+        original = [s.value for s in sliders]
         for s in sliders:
             s.value = .78
         delta = np.linalg.norm(position(ob)-start,axis=1)
         assert (delta>1.e-4).sum()>100, ob.name
-        for s in sliders:
-            s.value = 0
+        for s,value in zip(sliders,original):
+            s.value = value
         assert np.allclose(position(ob),start,atol=2.e-6)
     for garment in (top,bottom):
         start = position(garment)
@@ -429,7 +618,9 @@ def verify(path):
                         'Mantle':(4096,4096),'Wing':(1024,512)}
             assert tuple(im.size)==expected[im.name.split('_')[0]],(im.name,im.size[:])
     check_face(meshes[0].data)
+    check_jaw(meshes[0].data)
     check_lid_rims(meshes[0].data)
+    check_gaze(meshes[0].data,meshes[1].data)
     controls(meshes,rig)
     test_deformation(meshes,rig)
     if '--draft' in sys.argv or '--source-only' in sys.argv:
@@ -445,7 +636,9 @@ def verify(path):
               if n.type=='TEX_IMAGE' and n.image}
     assert len(images)==11 and all(min(im.size)>=512 for im in images), [(i.name,i.size[:]) for i in images]
     check_face(meshes[0].data)
+    check_jaw(meshes[0].data)
     check_lid_rims(meshes[0].data)
+    check_gaze(meshes[0].data,meshes[1].data)
     controls(meshes,rig)
     assert summary.keys()==imported.keys()
     for name,record in imported.items():
@@ -462,7 +655,7 @@ def verify_game(asset,folder):
     slots = ('Face','Iris','Hair','Body','Wings','Top','Bottom')
     def load(path):
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        bpy.ops.import_scene.fbx(filepath=str(path.resolve()),use_image_search=False)
+        bpy.ops.import_scene.fbx(filepath=str(path.resolve()),use_image_search=False,colors_type='LINEAR')
         parts = [o for o in bpy.context.scene.objects if o.type=='MESH']
         rig, = [o for o in bpy.context.scene.objects if o.type=='ARMATURE']
         joints = {b.name:(b.parent.name if b.parent else None,np.array(rig.matrix_world @ b.matrix_local))
@@ -505,8 +698,20 @@ def verify_game(asset,folder):
             for i,label in ((0,'vertices'),(1,'matrix'),(4,'UV')):
                 assert np.allclose(a[i],b[i],rtol=0,atol=2.e-6),(name,o.name,label)
             total += len(b[0])
+            if o.name in ('Face','Body'):
+                # Check the same vertex channels consumed by Traveler.shader.
+                # A missing mask reads as white on some graphics backends.
+                shade = o.data.color_attributes['Throat']
+                mask = coordinates(shade.data,'color',4)
+                assert mask.min()>=0. and mask.max()<=1. and mask[:,1].max()<.96
+                assert np.all((mask>.7).sum(axis=0)>8), (name,o.name,'weak jaw shading')
+                assert (mask[:,3]==0).mean()>.82, (name,o.name,'neck mask spread')
             if o.name=='Face':
+                smile = o.data.shape_keys.key_blocks['Open smile']
+                assert abs(smile.value-.94)<1.e-5, smile.value
+                check_jaw(o.data)
                 check_lid_rims(o.data)
+                check_gaze(o.data,next(p for p in parts if p.name=='Iris').data)
             if o.name=='Body':
                 live = digits(o)
                 assert weights.keys()==live.keys()

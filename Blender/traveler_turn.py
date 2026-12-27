@@ -47,7 +47,7 @@ def rotate(arm, models, man):
         for block in keys:
             block['Blink'].value = blink
             block['Blink'].keyframe_insert(data_path='value',frame=frame)
-        happy = (.84 if man else 1.)*max(0.,(cos(a)-.05)/.95)**1.14
+        happy = .94+.038*sin(3*u+(.36 if man else 0.))
         keys[0]['Open smile'].value = happy
         keys[0]['Open smile'].keyframe_insert(data_path='value',frame=frame)
         projected = (xyz[:,0]*cos(a) - xyz[:,1]*sin(a) + offset)*side

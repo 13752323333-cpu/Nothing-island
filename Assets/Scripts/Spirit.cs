@@ -16,6 +16,7 @@ public sealed class Spirit {
     float lastPose=-100,lastHeading,sitPhase,handPhase,bank,skimPhase;
     float wingPhase,launchAge,impactAge,launchY,flightPhase,hopPhase;
     internal float WingPhase=>wingPhase;
+    const float DefaultSmile=.94f;
     float smile,curiosity,focus;
     bool airborne;
     internal float leafBrush;
@@ -39,6 +40,9 @@ public sealed class Spirit {
         rig=next;
         Male=male;
         gestures=new SpiritGestures(male);
+        focus=curiosity=0;
+        smile=DefaultSmile;
+        rig.Expression(0,smile,0,0);
         rig.model.gameObject.SetActive(true);
         lastPose=-100;
     }
@@ -66,13 +70,17 @@ public sealed class Spirit {
         float quiet=sit*Ease(.36f,.78f,Mathf.Sin(t*1.14f));
         float close=Mathf.Max(blink,Mathf.Max(acting.close,Mathf.Max(quiet,.063f*rush)));
         float look=acting.focus+listen*.56f*Mathf.Sin(.82f*t+.47f)+.78f*spin+.26f*bank;
-        float joy=.668f+.104f*breath+.084f*drift+.063f*rush+.28f*reach+.53f*acting.smile;
-        joy*=1-.786f*sit;
+        // Start in the same open smile as character selection. Subtle
+        // breathing and gaze shifts leave room for greetings to brighten it.
+        float beat=Mathf.Sin(t*1.43f+.61f*breath);
+        float joy=DefaultSmile+.033f*breath+.021f*beat-.119f*listen
+                 +.032f*drift*beat+.024f*rush+.112f*reach+.154f*acting.smile;
+        joy*=1-.258f*sit;
         float brow=.115f+.071f*breath+.21f*listen+.24f*reach+acting.curiosity;
         float EaseTo(float a,float b,float speed)=>cut?b:Mathf.Lerp(a,b,1-Mathf.Exp(-dt*speed));
         // The pupils find the new direction just before the chin catches up.
         focus=EaseTo(focus,Mathf.Clamp(look,-1,1),21);
-        smile=EaseTo(smile,Mathf.Clamp01(joy),8.8f);
+        smile=EaseTo(smile,Mathf.Clamp01(joy),joy>smile?7.2f:4.6f);
         curiosity=EaseTo(curiosity,Mathf.Clamp01(brow),12);
         rig.Expression(close,smile,curiosity*(1-.57f*close),focus);
     }
@@ -176,12 +184,12 @@ public sealed class Spirit {
             float kneeWave=Mathf.Sin(time*1.87f+s*.61f);
             float hipAngle=(leading?8.6f:4.4f)+1.35f*kneeWave-3*skim+14*tuck;
             float knee=(leading?-10:-29.55f)-1.85f*breath-4*skim-26*tuck;
-            float ankle=(leading?-42:-35)-2*kneeWave-4*skim;
+            float ankle=(leading?-39.5f:-32)-1.7f*kneeWave-3*skim;
             // A slow updraft folds the trailing leg. As the wings catch
             // the wind, extend both insteps without locking the knees.
             hipAngle=Mathf.Lerp(hipAngle,(leading?7.8f:3.2f)-8*rush+1.6f*kneeWave,lift)+hop*(leading?19:7);
             knee=Mathf.Lerp(knee,(leading?-14+5*rush:-36.2f+13*rush)-2*wind,lift)-hop*21;
-            ankle=Mathf.Lerp(ankle,(leading?-49:-41)-5*rush-2*breath,lift);
+            ankle=Mathf.Lerp(ankle,(leading?-46:-39)-4*rush-1.7f*breath,lift);
             hipAngle=Mathf.Lerp(hipAngle,(i==1?106:101)+(Male?2:0),sit);
             knee=Mathf.Lerp(knee,(i==1?-58:-48)+(Male?1:0),sit)-14*Mathf.Sin(sit*Mathf.PI);
             ankle=Mathf.Lerp(ankle,leading?-39:-32,sit);
@@ -197,7 +205,7 @@ public sealed class Spirit {
             a.thigh.Rotate(seatTurn*Quaternion.AngleAxis(s*thighRoll*gather,Vector3.forward)*Flex(hipAngle));
             a.calf.Rotate(Quaternion.AngleAxis(s*shinRoll,Vector3.forward)*Flex(knee));
             a.foot.Rotate(Flex(ankle)*Quaternion.Euler(0,-s*6*gather,s*3.3f*gather));
-            a.toes.Rotate(Flex(-3.6f+1.27f*breath-1.6f*skim));
+            a.toes.Rotate(Flex(-1.9f+1.04f*breath-1.12f*skim));
             // Let the toe pads settle as the ankles ease out of the glide.
             // All toes travel with the forefoot. The small toes relax last.
             for(int j=0;j<a.digits.Length;j++){
@@ -215,7 +223,7 @@ public sealed class Spirit {
             float palm=-2+2.6f*Mathf.Sin(time*2.13f+s*.72f-.52f)-3*skim;
             float spread=Mathf.Lerp((Male?-3:-1.4f)+2.9f*driftArm+12*skim,
                 15+5*rush+3*driftArm+s*(4+6*bank),lift)+hop*13;
-            float wrist=7+3.5f*Mathf.Sin(time*2.13f+s*.72f-.81f);
+            float wrist=2.13f+2.8f*Mathf.Sin(time*2.13f+s*.72f-.81f);
             if(swim>0){
                 float stroke=tide+s*.23f;
                 shoulder=Mathf.Lerp(shoulder,67+53*Mathf.Sin(stroke),swim);
@@ -268,21 +276,21 @@ public sealed class Spirit {
             var bend=Flex(palm)*Quaternion.AngleAxis(s*wrist,Vector3.forward);
             a.palm.Follow(bend*Quaternion.AngleAxis(.41f*cup,a.handAxis),elapsed,12,290);
             float relax=Mathf.Clamp01(1-gesture.open-.88f*invite-.58f*swim);
-            float curl=(8+2.6f*breath+3*skim+1.6f*driftArm)*relax;
-            float foldFingers=.89f*relax+.084f*skim;
-            var lateral=new Vector3(.848f,0,s*.53f);
+            float curl=(5.3f+1.84f*breath+2.2f*skim+1.3f*driftArm)*relax;
+            float extend=1-relax;
+            float foldFingers=.86f*relax+.056f*skim;
             for(int j=0;j<a.fingers.Length;j++){
                 // Distribute curvature between the metacarpal joint and
                 // the two phalanges. The fingertips follow the palm.
                 bool thumb=j==4;
-                float arc=thumb?-1.7f-.16f*curl:.54f+(.45f+.145f*j)*curl;
-                var axis=new Vector3(.53f,0,-s*.848f);
+                float arc=thumb?-1.4f-.14f*curl:(.39f+.12f*j)*curl-extend*(1.8f+2.4f*j);
+                var axis=a.knuckleAxis;
                 // The open hand fans out to greet. At rest, bring the
                 // fingertips together, little finger curving in last.
-                float gatherAngle=j switch {0=>5.34f,1=>1.1f,2=>-4.33f,3=>-10.9f,_=>13.5f};
-                var align=Quaternion.AngleAxis(gatherAngle*foldFingers,lateral);
+                float gatherAngle=j switch {0=>2.7f,1=>.41f,2=>-1.95f,3=>-5.8f,_=>5.4f};
+                var align=Quaternion.AngleAxis(gatherAngle*foldFingers,a.fanAxis);
                 a.fingers[j].Follow(align*Quaternion.AngleAxis(arc,axis),elapsed,15-.78f*j,155);
-                float bendAmount=(.66f+.162f*j)*curl+sit*(thumb?1.2f:5.6f);
+                float bendAmount=(.68f+.133f*j)*curl+sit*(thumb?1.2f:4.5f)-extend*(9.4f+1.7f*j);
                 if(!thumb)
                     a.knuckles[j].Follow(Quaternion.AngleAxis(bendAmount,axis),elapsed,13-.82f*j,172);
                 float end=thumb?.32f*curl+1.1f:bendAmount*.58f;

@@ -7,6 +7,7 @@ The .glb files remain the portable source of the skins and full materials.
 import argparse
 import base64
 import json
+from math import atan2, hypot
 from pathlib import Path
 import struct
 import sys
@@ -111,8 +112,15 @@ def encode(path,pose=None):
         if label=='foot':
             center[1] -= .011
         else:
-            center[0] -= .006
-            center[2] += .009
+            # Aim at the back of the fitted hand. The two wrists have
+            # different rest rolls. The studio pose is undone in the shader.
+            def axis(first,last):
+                return [b-a for a,b in zip(joint(first),joint(last))]
+            a,b,c = axis(bone,'Middle.L')
+            u,v,w = axis('Index.L','Little.L')
+            x,y,z = b*w-c*v, c*u-a*w, a*v-b*u
+            info['handAngles'] = [atan2(-x,z),atan2(y,hypot(x,z))]
+            center[2] += .007
         info['focus'][label] = [center]
         if pose:
             from mathutils import Quaternion,Vector
@@ -180,14 +188,16 @@ def encode(path,pose=None):
     return json.dumps(info,separators=(',',':')),encoded
 
 
-def build(root,poses=None):
+def build(root,poses=None,orbits=False):
     source = Path(__file__).with_name('traveler_viewer.html').read_text(encoding='utf-8-sig')
     for name in ('Muguet','Rowan'):
         path = root/name/(name+'-Full.glb')
         info,data = encode(path,poses[path.stem] if poses else None)
         source = source.replace('%%INFO_'+name+'%%',info).replace('%%DATA_'+name+'%%',data)
     assert '%%' not in source
-    dest = root/'Viewer.html'
+    if orbits:
+        source = source.replace('<body>','<body class="orbit">')
+    dest = root/('Orbit.html' if orbits else 'Viewer.html')
     dest.write_text(source,encoding='utf-8')
     print(dest.name,dest.stat().st_size,'bytes')
 
@@ -195,7 +205,9 @@ def build(root,poses=None):
 if __name__=='__main__':
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('root',nargs='?',type=Path,default=Path('Build/Travelers'))
+    ap.add_argument('--orbits',action='store_true',help='Open directly on a synchronized portrait turntable')
     blender = 'bpy' in sys.modules
     args = sys.argv[sys.argv.index('--')+1:] if blender else sys.argv[1:]
-    root = ap.parse_args(args).root.resolve()
-    build(root,studio_pose(root) if blender else None)
+    options = ap.parse_args(args)
+    root = options.root.resolve()
+    build(root,studio_pose(root) if blender else None,options.orbits)

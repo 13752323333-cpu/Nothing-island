@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>空灵岛 · 旅人四视图</title>
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif;color:#efede2;background:#121a1c;--edge:#354647;--mist:#afc0bc;--reed:#dbe8b2}
+body{margin:0;min-height:100svh;display:flex;flex-direction:column}
+.bar,footer,nav,.tabs{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar,footer{justify-content:space-between;padding:18px clamp(14px,3.5vw,70px)}
+.bar{border-bottom:1px solid var(--edge)}
+.brand{font-family:serif;font-weight:600;font-size:20px;letter-spacing:.12em}
+.brand small{font:12px/1.2 "Segoe UI",sans-serif;color:var(--reed);letter-spacing:.25em}
+small,.info{color:var(--mist)}
+button,a{font:inherit;cursor:pointer;border:none;text-decoration:none;color:inherit;border-radius:7px;background:transparent;padding:8px 15px;touch-action:manipulation}
+button:hover,a:hover{background:#263434;color:white}
+button:focus-visible,a:focus-visible{outline:2px solid var(--reed);outline-offset:3px}
+.tabs{gap:2px;background:#1c272a;padding:4px;border-radius:10px}
+button[aria-pressed=true]{color:#162526;background:var(--reed)}
+.actions{display:flex;align-items:center;gap:6px;font-size:14px}
+.actions a,.actions button,.scale{border:1px solid var(--edge)}
+main{position:relative;flex:1;min-height:45svh;overflow:hidden;touch-action:none}
+#stage{position:absolute;inset:0;display:grid;place-items:center;user-select:none;overflow:hidden}
+#photo{position:absolute;top:0;left:0;transform-origin:0 0;max-width:none;cursor:zoom-in}
+#photo.zoom{cursor:grab}
+#photo.drag{cursor:grabbing}
+#notice{position:absolute;padding:10px 17px;background:#152021e8;border-radius:10px;pointer-events:none}
+footer{border-top:1px solid var(--edge);font-size:14px}
+.info{font-size:13px;letter-spacing:.035em}
+#zoom{min-width:5em;text-align:center;font-variant-numeric:tabular-nums;color:var(--reed)}
+#phases{display:flex;gap:3px;flex-wrap:wrap}
+#phases button{font-size:13px;padding:7px 11px}
+#phases button[aria-pressed=true]{background:#354743;color:var(--reed)}
+@media(max-width:920px){.bar,footer{padding:12px 16px;gap:9px}.bar nav{order:3;width:100%;justify-content:space-between}.brand{font-size:17px}button,a{padding:6px 10px}.actions{font-size:13px}}
+@media(max-width:560px){:root{font-size:13px}.brand small{display:none}.bar nav{gap:4px}.bar,footer{padding:9px}.actions a,button{padding:6px 8px}footer{justify-content:center}.info{text-align:center}#phases button{padding:7px}main{min-height:49svh}}
+</style>
+<header class="bar">
+<div class="brand">空灵岛 <small> / FOUR VIEWS</small></div>
+<nav aria-label="切换旅人和部位">
+<div class="tabs" aria-label="旅人"><button data-name="Muguet">铃兰 · 女</button><button data-name="Rowan">花楸 · 男</button></div>
+<div class="tabs" aria-label="部位"><button data-part="Head">头部</button><button data-part="Hand">手部</button><button data-part="Foot">足部</button></div>
+</nav>
+<div class="actions"><a href="Front.png">全身正视</a><a href="../Orbit.html">360° 环绕</a><a id="save" download>保存原图 ↓</a></div>
+</header>
+<main>
+<div id="stage"><img id="photo" draggable="false" hidden alt=""><div id="notice" role="status">载入原图…</div></div>
+</main>
+<footer>
+<div class="actions"><button id="fit">四视图</button><button id="minus" aria-label="缩小">−</button><output id="zoom">100%</output><button id="plus" aria-label="放大">＋</button><button id="native">1∶1</button></div>
+<div id="phases" aria-label="单张镜头"></div>
+<div class="info" id="details"></div>
+</footer>
+<script>
+const $=x=>document.getElementById(x)
+const heads={Muguet:"铃兰",Rowan:"花楸"}
+const parts={Head:["头部","正面","斜侧","正侧","背面"],Hand:["手部","自然垂手","手背","侧面","掌心"],Foot:["足部","双脚","斜侧","足弓","脚底"]}
+const box=$("stage"),img=$("photo"),msg=$("notice"),save=$("save")
+let person="Muguet",part="Head",frame=0,sc=1,ox=0,oy=0,mode="fit"
+let start=null,pointers=new Map(),pinch=null
+const size=()=>[box.clientWidth,box.clientHeight]
+function render(){
+  if(img.hidden)return
+  const [w,h]=size(),rw=img.naturalWidth*sc,rh=img.naturalHeight*sc
+  ox=rw<=w?(w-rw)*.5:Math.max(w-rw,Math.min(0,ox))
+  oy=rh<=h?(h-rh)*.5:Math.max(h-rh,Math.min(0,oy))
+  img.style.transform="translate("+ox+"px,"+oy+"px) scale("+sc+")"
+  img.classList.toggle("zoom",sc>minimum()+.001)
+  $("zoom").textContent=Math.round(sc*100)+"%"
+}
+function minimum(){return Math.min(box.clientWidth/img.naturalWidth,box.clientHeight/img.naturalHeight,1)}
+function adjust(value,x=box.clientWidth/2,y=box.clientHeight/2){
+  if(img.hidden)return
+  const n=Math.max(minimum(),Math.min(3,value))
+  ox=x-(x-ox)*n/sc;oy=y-(y-oy)*n/sc;sc=n
+  mode=sc===minimum()?"fit":"free"
+  render()
+}
+function reset(){
+  if(img.hidden)return
+  mode="fit";ox=oy=0;sc=minimum();render()
+}
+function choose(n){
+  if(n===frame){reset();return}
+  frame=n;load()
+}
+function load(){
+  const name=heads[person]+" · "+parts[part][0], path=person+"/"+part
+  document.title=name+" · 空灵岛"
+  document.querySelectorAll("[data-name]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.name===person))
+  document.querySelectorAll("[data-part]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.part===part))
+  $("phases").replaceChildren(...parts[part].slice(1).map((item,i)=>{
+    const e=document.createElement("button")
+    e.textContent="0"+(i+1)+"  "+item;e.onclick=()=>choose(i+1)
+    e.setAttribute("aria-pressed",frame===i+1);return e
+  }))
+  img.hidden=true;msg.hidden=false;msg.textContent="载入原图…"
+  img.alt=name+" · "+(frame?parts[part][frame]:"四视图")
+  const url=path+(frame||"")+".png"
+  save.href=url;save.download=person+"-"+part+(frame?"-0"+frame:"")+".png"
+  img.onload=()=>{
+    msg.hidden=true;img.hidden=false
+    $("details").textContent=img.naturalWidth+" × "+img.naturalHeight+"　·　滚轮缩放　拖动查看"
+    reset()
+  }
+  img.onerror=()=>{msg.textContent="未找到图像　"+url}
+  img.src=url
+  const hash="#"+path+(frame?"/"+frame:"")
+  if(location.hash!==hash)location.replace(hash)
+}
+function route(){
+  const [who,target,k]=location.hash.slice(1).split("/")
+  const a=Object.hasOwn(heads,who)?who:"Muguet",b=Object.hasOwn(parts,target)?target:"Head"
+  const number=/^[1-4]$/.test(k)?Number(k):0
+  if(img.getAttribute("src")&&person===a&&part===b&&frame===number)return
+  person=a;part=b;frame=number;load()
+}
+document.querySelectorAll("[data-name]").forEach(b=>b.onclick=()=>{person=b.dataset.name;load()})
+document.querySelectorAll("[data-part]").forEach(b=>b.onclick=()=>{part=b.dataset.part;frame=0;load()})
+$("fit").onclick=()=>choose(0);$("minus").onclick=()=>adjust(sc/1.5)
+$("plus").onclick=()=>adjust(sc*1.5);$("native").onclick=()=>adjust(1)
+function xy(e){const r=box.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+box.addEventListener("wheel",e=>{e.preventDefault();adjust(sc*Math.exp(-e.deltaY*.0017),...xy(e))},{passive:false})
+box.onpointerdown=e=>{
+  if(img.hidden||e.button!==0)return
+  box.setPointerCapture(e.pointerId);const [x,y]=xy(e);pointers.set(e.pointerId,[x,y])
+  start={x,y,ox,oy,slow:false};img.classList.add("drag")
+  if(pointers.size===2){pinch=span();start=null}
+}
+function span(){const [[x,y],[a,b]]=[...pointers.values()];return [Math.hypot(x-a,y-b),(x+a)/2,(y+b)/2]}
+box.onpointermove=e=>{
+  if(!pointers.has(e.pointerId))return
+  const [x,y]=xy(e);pointers.set(e.pointerId,[x,y])
+  if(pinch&&pointers.size===2){
+    const [d,u,v]=span();adjust(sc*d/Math.max(1,pinch[0]),u,v);pinch=[d,u,v];return
+  }
+  if(!start)return
+  if(Math.hypot(x-start.x,y-start.y)>4)start.slow=true
+  ox=start.ox+x-start.x;oy=start.oy+y-start.y;render()
+}
+box.onpointerup=box.onpointercancel=e=>{
+  if(!pointers.has(e.pointerId))return
+  if(start&&!start.slow&&e.type==="pointerup"){
+    if(!frame&&mode==="fit"){
+      const f=(start.x-ox)/(sc*img.naturalWidth)
+      if(f>=0&&f<1)choose(1+Math.floor(f*4))
+    }else if(mode==="fit")adjust(1,...xy(e));else reset()
+  }
+  pointers.delete(e.pointerId);pinch=start=null;img.classList.remove("drag")
+}
+onkeydown=e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return
+  if(e.key==="Escape")choose(0)
+  else if(e.key==="ArrowRight")choose(frame%4+1)
+  else if(e.key==="ArrowLeft")choose(frame<=1?4:frame-1)
+  else if(/^[1-4]$/.test(e.key))choose(Number(e.key))
+  else if(e.key==="+"||e.key==="=")adjust(sc*1.5)
+  else if(e.key==="-")adjust(sc/1.5)
+  else return
+  e.preventDefault()
+}
+new ResizeObserver(()=>mode==="fit"?reset():render()).observe(box)
+onhashchange=route;route()
+</script>
+</html>

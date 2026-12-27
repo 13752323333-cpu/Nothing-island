@@ -35,9 +35,12 @@ public static class TravelerChecks {
             int count=0;
             foreach(var r in skins){
                 var mesh=r.sharedMesh;
+                if((r.name=="Face" || r.name=="Body") &&
+                    !mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color))
+                    throw new InvalidDataException("Missing jaw shading "+name+"/"+r.name);
                 for(int i=0;i<mesh.subMeshCount;i++)count+=(int)mesh.GetIndexCount(i)/3;
             }
-            if(count!=(name=="Muguet"?228500:183514))throw new InvalidDataException("Geometry "+name+" "+count);
+            if(count!=(name=="Muguet"?249506:203488))throw new InvalidDataException("Geometry "+name+" "+count);
             if(name=="Muguet")
                 foreach(string part in new[]{"Body","Hair"})
                     if(skins.Single(s=>s.name==part).sharedMesh.GetBlendShapeIndex("Gather locks")<0)
@@ -68,6 +71,9 @@ public static class TravelerChecks {
             var copy=peer.root.GetComponentsInChildren<SkinnedMeshRenderer>();
             if(copy.Length!=7 || current.Count!=copy.Length)throw new InvalidDataException("Traveler parts");
             var skeleton=copy.Single(s=>s.name=="Body").bones;
+            var portrait=copy.Single(s=>s.name=="Face");
+            float first=portrait.GetBlendShapeWeight(portrait.sharedMesh.GetBlendShapeIndex("Open smile"));
+            if(Mathf.Abs(first-94)>.01f)throw new InvalidDataException("Unexpected initial smile "+first);
             foreach(var part in copy){
                 var reference=current[part.name];
                 if(!part.enabled || part.sharedMesh!=reference.sharedMesh ||
@@ -226,6 +232,53 @@ public static class TravelerChecks {
         Debug.Log($"Flight {hz} Hz, ankle spacing {min:F3}..{max:F3} m, lead {front:F3}..{furthest:F3} m");
     }
 
+    // Track the same face in head space through a turn. Only the authored
+    // eyelid, brow and smile deltas may change its outline during skinning.
+    static void VerifyPortrait(SkinnedMeshRenderer renderer,Mesh pose){
+        var mesh=renderer.sharedMesh;
+        int index=Array.FindIndex(renderer.bones,b=>b.name=="Head");
+        if(index<0 || mesh.boneWeights.Any(w=>w.boneIndex0!=index || w.weight0<.99999f))
+            throw new InvalidDataException("Face must follow the head");
+        var skull=renderer.bones[index];
+        var bind=skull.localToWorldMatrix*mesh.bindposes[index];
+        var scale=bind.lossyScale;
+        if(Mathf.Abs(scale.x-scale.y)>.00001f || Mathf.Abs(scale.x-scale.z)>.00001f)
+            throw new InvalidDataException("Non-uniform head scale "+scale);
+        var expected=mesh.vertices;
+        var delta=new Vector3[expected.Length];
+        for(int k=0;k<mesh.blendShapeCount;k++){
+            if(mesh.GetBlendShapeFrameCount(k)!=1)throw new InvalidDataException("Unexpected facial target");
+            float weight=renderer.GetBlendShapeWeight(k)/mesh.GetBlendShapeFrameWeight(k,0);
+            if(weight==0)continue;
+            mesh.GetBlendShapeFrameVertices(k,0,delta,null,null);
+            for(int i=0;i<expected.Length;i++)expected[i]+=weight*delta[i];
+        }
+        var drawn=pose.vertices;
+        var world=renderer.transform.localToWorldMatrix;
+        for(int i=0;i<expected.Length;i++){
+            var diff=world.MultiplyPoint3x4(drawn[i])-bind.MultiplyPoint3x4(expected[i]);
+            if(!(diff.sqrMagnitude<1e-8f))throw new InvalidDataException("Face drift at vertex "+i);
+        }
+    }
+
+    // Look along the hand itself so the check survives turns and arm roll.
+    // A relaxed hand curls towards its thumb pad, little finger closing last.
+    static void VerifyFingers(Transform[] joints){
+        var wrist=joints[0].position;
+        var down=(joints[2].position-wrist).normalized;
+        var across=joints[3].position-joints[1].position;
+        var inside=Vector3.Cross(across,down).normalized;
+        if(Vector3.Dot(inside,joints[4].position-wrist)<0)inside=-inside;
+        float previous=0;
+        for(int i=5;i<joints.Length;i+=2){
+            var segment=joints[i+1].position-joints[i].position;
+            float bend=Mathf.Atan2(Vector3.Dot(segment,inside),Vector3.Dot(segment,down))*Mathf.Rad2Deg;
+            if(!(bend>previous && bend<90))
+                throw new InvalidDataException("Lost finger curve at "+joints[i].name+" "+bend);
+            previous=bend;
+        }
+    }
+
     public static void VerifyMotion(Spirit actor){
         foreach(int hz in new[]{30,60,120}){
             TestHover(actor,hz,0);TestHover(actor,hz,3.7f);TestHover(actor,hz,6.1f);TestHover(actor,hz,8.65f);
@@ -235,7 +288,11 @@ public static class TravelerChecks {
         var eyes=skins.Single(r=>r.name=="Iris");
         var face=skins.Single(r=>r.name=="Face");
         float Shape(SkinnedMeshRenderer r,string key)=>r.GetBlendShapeWeight(r.sharedMesh.GetBlendShapeIndex(key));
-        float smile=0,blink=0,brow=0,right=0,left=0;
+        var bones=actor.root.GetComponentsInChildren<Transform>().ToDictionary(t=>t.name);
+        var digits=new[]{"Hand","Index","Middle","Little","ThumbTip","IndexMid","IndexTip",
+                         "MiddleMid","MiddleTip","RingMid","RingTip","LittleMid","LittleTip"};
+        var hands=new[]{".L",".R"}.Select(side=>digits.Select(id=>bones[id+side]).ToArray()).ToArray();
+        float smile=0,softest=100,blink=0,brow=0,right=0,left=0;
         int frames=0;
         var mesh=new Mesh();
         try{
@@ -245,13 +302,17 @@ public static class TravelerChecks {
                 float turn=k<=60?0:k<120?(k-60)*1.2f:k<240?72-(k-120)*.9f:-36;
                 var pos=Vector3.forward*Mathf.Clamp((t-1)*6,0,36);
                 actor.Put(pos,turn,speed,0,t,0);
+                foreach(var hand in hands)VerifyFingers(hand);
                 float close=Shape(face,"Blink");
+                float openness=Shape(face,"Open smile");
+                if(k<60 && openness<62)throw new InvalidDataException("Closed mouth at rest "+openness);
                 if(Mathf.Abs(close-Shape(eyes,"Blink"))>.01f)throw new InvalidDataException("Blink mismatch");
                 blink=Mathf.Max(blink,close);
                 if(k>=60 && k<=445){
                     right=Mathf.Max(right,Shape(eyes,"Side glance"));
                     left=Mathf.Max(left,Shape(eyes,"Other glance"));
-                    smile=Mathf.Max(smile,Shape(face,"Open smile"));
+                    smile=Mathf.Max(smile,openness);
+                    softest=Mathf.Min(softest,openness);
                     brow=Mathf.Max(brow,Shape(face,"Curious"));
                 }
                 if(k%80!=0)continue;
@@ -259,6 +320,7 @@ public static class TravelerChecks {
                     r.BakeMesh(mesh,true);
                     if(mesh.vertexCount!=r.sharedMesh.vertexCount || !(mesh.bounds.size.sqrMagnitude<12))
                         throw new InvalidDataException("Invalid skin "+r.name);
+                    if(r==face)VerifyPortrait(face,mesh);
                     if(r.name=="Body"){
                         float y=float.PositiveInfinity;
                         var matrix=r.transform.localToWorldMatrix;
@@ -270,7 +332,7 @@ public static class TravelerChecks {
             }
         }finally{UnityEngine.Object.DestroyImmediate(mesh);}
         Debug.Log($"Expression peaks {blink:F1} blink, {smile:F1} smile, {brow:F1} brow, {left:F1}/{right:F1} gaze, {frames} poses baked");
-        if(blink<99 || smile<35 || brow<25 || right<20 || left<20)throw new InvalidDataException("Missing facial motion");
+        if(blink<99 || smile<87 || smile-softest<2 || brow<25 || right<20 || left<20)throw new InvalidDataException("Missing facial motion");
         SpiritGestureChecks.Verify(actor);
     }
 

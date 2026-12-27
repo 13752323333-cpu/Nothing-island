@@ -6,7 +6,7 @@ from mathutils import Matrix, Vector as V
 
 import muguet as m
 from muguet import vec, unit
-from traveler_body import design, side, hand_point, foot_point, torso_weights, GROUND, SOLE, scale_body
+from traveler_body import design, side, hand_point, foot_point, torso_weights, GROUND, SOLE, ANKLE, scale_body
 from traveler_wings import point, wing_bone
 
 
@@ -73,7 +73,7 @@ def bind(body,tag):
         bone('UpperArm'+t,'Clavicle'+t,shoulder,elbow)
         bone('Forearm'+t,'UpperArm'+t,elbow,wrist)
         bone('Hand'+t,'Forearm'+t,wrist,hand_point(s,1,0,710))
-        hip,knee,ankle = (s*41,637,622),(s*52,622,830),(s*62,635,1075)
+        hip,knee,ankle = (s*41,637,622),(s*52,622,830),foot_point(s,*ANKLE)
         bone('Thigh'+t,'Hips',hip,knee)
         bone('Shin'+t,'Thigh'+t,knee,ankle)
         bone('Foot'+t,'Shin'+t,ankle,foot_point(s,0,578,1091))

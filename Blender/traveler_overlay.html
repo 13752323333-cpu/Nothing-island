@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>空灵岛 · 叠图台</title>
+<style>
+*{box-sizing:border-box} html{color-scheme:dark;background:#111918}
+body{margin:0;color:#f0f2eb;font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;--dim:#aebbb6;--gold:#e2c998;--mint:#bfe1c9;--sep:#344340}
+main{max-width:1410px;margin:auto;padding:0 clamp(14px,4vw,68px) 20px}
+header,.row,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding:24px 0 20px;border-bottom:1px solid var(--sep)}
+header>span,.caption{font-size:11px;letter-spacing:.19em;text-transform:uppercase;color:var(--dim)}
+h1{font:500 19px/1.4 "Microsoft YaHei",sans-serif;letter-spacing:.12em;margin:0}
+h1 span{color:var(--gold);margin-right:1.2em}
+button{font:inherit;color:var(--dim);border:1px solid transparent;cursor:pointer;background:transparent;border-radius:7px;line-height:1;padding:12px 16px;white-space:nowrap}
+button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:hover{color:var(--mint);background:#25332f}
+.group{display:flex;background:#1b2725;border-radius:10px;padding:3px;gap:3px}
+button[aria-pressed=true]{color:#17251f;background:var(--mint)}
+section{display:grid;grid-template-columns:minmax(0,1fr) 307px;gap:clamp(20px,3vw,48px);padding-top:22px}
+#plate{position:relative;border:1px solid #43514b;background:#323736;border-radius:13px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+canvas{display:block;width:100%;max-height:calc(100vh - 202px);object-fit:contain;aspect-ratio:6/5;background:#1c2927;cursor:ew-resize;touch-action:none;user-select:none}
+.bar{margin-bottom:15px}.bar small{color:var(--dim);font:12px 'Consolas',monospace;letter-spacing:.05em}
+aside{padding-top:5px}
+aside .group{margin:10px 0 20px}
+#pair{flex-wrap:wrap;margin:0 0 12px;background:none;padding:0;gap:7px 6px}
+#pair button{padding:9px 11px;font-size:13px;border:1px solid #3b5048}
+#pair button:last-child{flex-basis:100%}
+#pair button[aria-pressed=true]{background:#2e463b;border-color:#759c85;color:#d7f5e0}
+aside .group button{flex:1;padding:11px 7px}
+#crop button{padding-inline:3px}
+h2{font-size:24px;font-weight:500;line-height:1.3;margin:.35em 0 .8em}
+.control{padding:15px 0;border-top:1px solid var(--sep)}
+.control .group:last-child{margin-bottom:0}
+#density{margin-top:10px}#density button{font-size:13px;padding:10px 8px}
+@media(min-width:731px) and (max-height:815px){.control{padding:11px 0}aside .group{margin:6px 0 12px}h2{font-size:20px;margin:.25em 0 .58em}.control p{margin-top:4px;line-height:1.6}}
+output{font:15px 'Consolas',monospace;color:var(--mint)}
+input{accent-color:var(--mint);width:100%;cursor:ew-resize;margin:17px 0 12px}
+p{color:var(--dim);font-size:13px;line-height:1.75;margin:8px 0 0}
+b{font-weight:500;color:var(--gold)} .mark{color:var(--mint)}
+.hold{border:1px solid #465e52;color:var(--mint);flex:1;touch-action:none;user-select:none}
+footer{display:flex;gap:20px;align-items:center;justify-content:space-between;padding-top:12px;color:var(--dim);font-size:12px}
+.chip{display:inline-block;width:7px;height:7px;border-radius:100%;background:currentColor;margin-right:7px}
+#fault{color:#ffcda3}
+[hidden]{display:none!important}
+@media(max-width:930px){section{grid-template-columns:minmax(0,1fr) 255px;gap:22px}.bar small{display:none}.bar .group{width:100%}.bar button{flex:1}button{padding:12px}header>span{display:none}}
+@media(max-width:730px){header{padding:15px 0}section{display:block;padding-top:13px}h1{font-size:16px}h1 span{margin-right:.7em}button{padding:10px 12px;font-size:14px}aside{margin-top:16px;display:flex;flex-direction:column}aside>.caption,h2{display:none}aside .group{margin:5px 0 13px}.control{padding:13px 0}canvas{max-height:48svh}footer{padding-top:7px}footer>span:last-child{display:none}}
+</style>
+<main>
+<header><h1><span>空灵岛</span>面部叠图</h1><span>Character study &nbsp;/&nbsp; Registration</span>
+<div class="group" id="who" aria-label="角色"><button>女版</button><button>男版</button></div></header>
+<section><div>
+<div class="bar"><div class="group" id="angle" aria-label="视角"><button>正面</button><button>斜侧</button><button>正侧</button></div><small id="cam"></small></div>
+<div id="plate"><canvas width="1440" height="1200" aria-label="拖动可改变原图和模型的叠合比例"></canvas></div>
+<footer><span><b><i class="chip"></i><span id="refName">原图</span></b>　<span class="mark"><i class="chip"></i><span id="modelName">三维模型</span></span></span><span>左右拖动 · 双击各半 · 按住空格看左图</span></footer>
+<p role="alert" id="fault" hidden></p>
+</div><aside>
+<div class="caption" id="credit"></div><h2 id="character"></h2>
+<div class="group" id="pair" aria-label="对照来源" hidden><button>原图 × Unity</button><button>原图 × 建模</button><button>建模 × Unity</button></div>
+<div class="group" id="mode" aria-label="比对方式"><button>叠图</button><button>分界</button><button>轮廓</button></div>
+<div class="control">
+<label class="row" for="fade"><span id="label">模型不透明度</span><output id="percent">50%</output></label>
+<input type="range" min="0" max="100" step="1" value="50" id="fade" aria-label="比对比例">
+<div class="row"><button class="hold" id="orig">原图</button><button class="hold" id="half">各半</button><button class="hold" id="mesh">模型</button></div>
+</div>
+<div class="control"><div class="row">查看范围</div><div class="group" id="crop" aria-label="查看范围"><button>全头</button><button>脸型</button><button>双眼</button><button>下颚</button><button>唇形</button></div>
+<div class="group" id="expression" aria-label="侧面表情" hidden><button>默认微笑</button><button>闭唇对照</button></div>
+<div class="group" id="density" aria-label="细节分辨率"><button>高清细节</button><button>原图分辨率</button></div></div>
+<div class="control"><b id="info"></b><p id="hint"></p><p>以正面两侧耳尖间距定标，各角度共用一个比例。只平移和等比缩放，保留模型的真实轮廓。</p>
+<p id="sampling" hidden>按原图像素间距采样模型，便于比较两侧形状。切回高清可查看网格和材质细节。</p>
+<p id="side" hidden></p></div>
+</aside></section>
+</main>
+<script>
+'use strict';
+const data=/*REGISTRATION*/null;
+const $=id=>document.getElementById(id), c=document.querySelector('canvas'), out=c.getContext('2d',{alpha:false,willReadFrequently:true});
+const guides=[
+ {name:'Muguet',label:'铃兰',x:[178.45,488.68,762.23],y:279.2,scale:.8206,eye:276,depth:-62.32,nose:-92.34},
+ {name:'Rowan',label:'花楸',x:[177.97,489.82,765.23],y:601,scale:.8412,eye:273.68,depth:-62.13,nose:-91.43}
+];
+const game=data?.length===13||data?.length===17,rest=data?.length===9||data?.length===17;
+function initialView(){
+ const jaw=location.hash==='#jaw',mouth=location.hash==='#mouth',eyes=location.hash==='#eyes';
+ return {who:jaw?1:0,angle:mouth||jaw?2:0,mode:mouth||jaw?0:1,
+         crop:jaw?3:mouth?4:eyes?2:1,density:0,expression:0,pair:game?0:1};
+}
+let state=initialView(),held=false,ready=false;
+const span=()=>[231,145,112,state.angle===2?112:99,54][state.crop];
+const mk=()=>{let a=document.createElement('canvas');a.width=c.width;a.height=c.height;return a.getContext('2d',{willReadFrequently:true})};
+const ref=mk(), model=mk(), edge=mk();
+const native=document.createElement('canvas');
+function load(source){
+ const im=new Image();
+ im.src=source;
+ return im.decode().then(()=>im);
+}
+const labels=['正面','斜侧','正侧'];
+let photos,encoded;
+function frame(){
+ const {who,angle,crop,pair}=state,g=guides[who],slot=1+who*3+angle;
+ const closed=angle===2&&rest&&state.expression===1;
+ const studio=closed?(game?13:7)+who:slot;
+ const im=photos[studio+(pair===1?0:closed?2:6)],hi=im.width===1792;
+ const k=hi?2016*.0015/.487:896*.0015/.457,z=hi?258:252;
+ const a=[0,17,90][angle]*Math.PI/180;
+ const dx=angle===2?g.nose:Math.sin(a)*g.depth-(angle===1?16*Math.cos(a):0);
+ const w=span(),h=w*c.height/c.width;
+ const x=g.x[angle]+[[0,27.5,70],[0,6.5,45],[0,0,34],[0,2,42],[0,0,13.5]][crop][angle];
+ const y=g.y+[-25,10,-5,35,34][crop];
+ const left=x-w*.5,top=y-h*.5;
+ const q=k/g.scale;
+ const xx=im.width/2+dx*k+(left-g.x[angle])*q,yy=im.height/2+(g.eye-z)*k+(top-g.y)*q;
+ for(const context of [ref,model]){
+   context.imageSmoothingEnabled=true;
+   context.imageSmoothingQuality='high';
+   context.fillStyle='#272e2d';context.fillRect(0,0,c.width,c.height);
+ }
+ if(pair===2){
+   // Identical orthographic cameras, pixel for pixel, without a second registration.
+   ref.drawImage(photos[studio],xx,yy,w*q,h*q,0,0,c.width,c.height);
+ }else ref.drawImage(photos[0],left,top,w,h,0,0,c.width,c.height);
+ // Register to the original pixel grid before enlarging. Never deform
+ // either image, blend one into the other, or resample the studio-to-game pair.
+ const sampled=state.density===1 && pair!==2;
+ $('density').hidden=pair===2;
+ $('sampling').hidden=!sampled;
+ if(sampled){
+   const x0=Math.floor(left)-2,y0=Math.floor(top)-2;
+   native.width=Math.ceil(w)+5;native.height=Math.ceil(h)+5;
+   const layer=native.getContext('2d');
+   layer.imageSmoothingQuality='high';
+   layer.drawImage(im,xx+(x0-left)*q,yy+(y0-top)*q,native.width*q,native.height*q,0,0,native.width,native.height);
+   model.drawImage(native,left-x0,top-y0,w,h,0,0,c.width,c.height);
+ }else model.drawImage(im,xx,yy,w*q,h*q,0,0,c.width,c.height);
+ encoded=null;
+ $('character').textContent=(who?'男版':'女版')+' · '+labels[angle];
+ $('credit').textContent=g.name+'   /   '+['01','02','03'][angle];
+ $('cam').textContent='ORTHO  /  '+['00','17','90'][angle]+'°';
+ $('expression').hidden=angle!==2||!rest;
+ $('side').hidden=angle!==2||pair===2;
+ $('side').textContent=closed?'当前为闭唇对照。切回默认微笑可查看游戏开始时的表情。':
+   '侧面原图为闭嘴状态。'+(rest?'切到闭唇对照可在同一角度检查上下唇和下巴的弧线。':'当前为游戏默认的张嘴微笑。');
+}
+function contours(){
+ // Compare contrast on the same scale as one pixel of the original.
+ const W=c.width,H=c.height,r=Math.max(2,Math.round(.8*W/span()));
+ const gray=ctx=>{
+   const a=ctx.getImageData(0,0,W,H).data,L=new Uint8Array(W*H);
+   for(let i=0,j=0;i<L.length;i++,j+=4)L[i]=(a[j]*5+a[j+1]*9+a[j+2]*2)>>4;
+   return L;
+ };
+ const grad=(L,i)=>Math.min(1,Math.max(0,(Math.abs(L[i+r]-L[i-r])+Math.abs(L[i+r*W]-L[i-r*W])-9)/107));
+ const R=gray(ref),M=gray(model),plate=edge.createImageData(W,H),a=plate.data;
+ for(let i=0,j=0;i<R.length;i++,j+=4){
+  let f=grad(R,i)||0,t=grad(M,i)||0,b=14+.14*M[i];
+  a[j]=b+212*f+47*t;a[j+1]=b+100*f+184*t;a[j+2]=b+33*f+163*t;a[j+3]=255;
+ }
+ edge.putImageData(plate,0,0);
+ return edge.canvas;
+}
+function draw(){
+ if(!ready)return;
+ const t=held?0:Number($('fade').value)/100;
+ $('percent').textContent=Math.round(100*t)+'%';
+ out.drawImage(ref.canvas,0,0);
+ out.save();
+ if(state.mode===1){
+  const x=Math.round(c.width*(1-t));
+  out.beginPath();out.rect(x,0,c.width-x,c.height);out.clip();out.drawImage(model.canvas,0,0);
+  if(t>0&&t<1){
+   // Mark the divider at its ends so neither eye nor the jaw is hidden.
+   out.restore();out.save();out.fillStyle='#ffeac0';
+   out.fillRect(x-1.5,0,3,39);out.fillRect(x-1.5,c.height-39,3,39);
+   for(const y of [15,c.height-15]){out.beginPath();out.arc(x,y,7,0,2*Math.PI);out.fill()}
+  }
+ }else if(state.mode===2&&!held){
+  out.globalAlpha=t*2<=1?t*2:1;
+  out.drawImage(encoded??=contours(),0,0);
+  if(t>.5){out.globalAlpha=2*t-1;out.drawImage(model.canvas,0,0)}
+ }else{
+  out.globalAlpha=t;out.drawImage(model.canvas,0,0);
+ }
+ out.restore();
+}
+function refresh(){
+ for(const id in state)Array.from($(id).children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===state[id])));
+ const m=state.mode,pair=state.pair;
+ $('pair').hidden=!game;
+ const a=pair===2?'建模':'原图',b=pair===1?'建模':'Unity';
+ $('refName').textContent=$('orig').textContent=a;
+ $('modelName').textContent=$('mesh').textContent=b;
+ $('info').textContent=['半透明叠合','左右分界','双色轮廓'][m];
+ $('hint').textContent=[
+  '来回拖动，观察眼角、鼻尖、嘴角与下巴的位置变化。',
+  '左边是原图，右边是模型。拖动画面，逐段核对脸部弧度。上下金色标记指示分界位置。',
+  '调到各半，原图边缘呈金色，模型边缘呈薄荷绿，重合处接近白色。光照和发丝也会产生边缘。'
+ ][m].replaceAll('原图',a).replaceAll('模型',b);
+ if(pair===2)$('hint').textContent+='两张渲染共用正交相机，按像素直接叠合。';
+ $('label').textContent=['模型不透明度','模型显示范围','原图 · 轮廓 · 模型'][m].replaceAll('原图',a).replaceAll('模型',b);
+ if(ready){frame();draw()}
+}
+function fade(n){$('fade').value=n;draw()}
+for(const id in state)Array.from($(id).children).forEach((b,i)=>b.onclick=()=>{state[id]=i;if(id==='mode')$('fade').value=50;refresh()});
+$('orig').onclick=()=>fade(0);
+$('half').onclick=()=>fade(50);
+$('mesh').onclick=()=>fade(100);
+$('fade').oninput=draw;
+function move(e){
+ const r=c.getBoundingClientRect(),w=Math.min(r.width,r.height*1.2);
+ const at=(e.clientX-r.left-(r.width-w)/2)/w;
+ fade(Math.round((state.mode===1?1-at:at)*100))
+}
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);move(e)};
+c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))move(e)};
+c.ondblclick=()=>fade(50);
+window.addEventListener('keydown',e=>{
+ if(e.code==='Space'&&!e.repeat&&!['BUTTON','INPUT'].includes(e.target.tagName)){e.preventDefault();held=true;draw()}
+});
+window.addEventListener('keyup',e=>{if(e.code==='Space'){held=false;draw()}});
+window.addEventListener('blur',()=>{held=false;draw()});
+window.addEventListener('hashchange',()=>{
+ state=initialView();held=false;$('fade').value=50;refresh();
+});
+refresh();
+if(!data){
+ $('fault').hidden=false;
+ $('fault').textContent='请用 TravelerOverlay.ps1 载入本地参考图和模型视图。';
+}else Promise.all(data.map(load)).then(p=>{
+ if(game&&p.slice(1).some(i=>i.width!==1792))throw Error('两种渲染须共用全分辨率');
+ if(p[0].width!==1344||p[0].height!==756||p.slice(1).some(i=>!(i.width===1792&&i.height===2016||i.width===896&&i.height===896)))throw Error('检查参考图及渲染尺寸');
+ photos=p;ready=true;refresh();document.body.dataset.ready='true';
+}).catch(e=>{$('fault').hidden=false;$('fault').textContent='无法打开对照图，请重新导出。 '+e.message});
+</script>
+</html>

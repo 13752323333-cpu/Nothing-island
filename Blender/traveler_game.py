@@ -134,6 +134,117 @@ def loose_hair(hair,body,ground):
         print('Collar clearance',obj.name,count,flush=True)
 
 
+def shade_throat(face,body,ground):
+    """Fade the separate skin materials through the same junction.
+
+    The upper neck follows an ellipse projected onto the underside of the
+    jaw (Body.throat). Mark that actual curve in bind space. The transition
+    follows the vertices as the character turns or nods.
+    """
+    from math import cos, sin, tau, exp
+    from mathutils.bvhtree import BVHTree
+    unit=.0015
+    surface=BVHTree.FromPolygons([v.co for v in face.data.vertices],
+                                  [p.vertices[:] for p in face.data.polygons])
+    def smooth(t):
+        t=min(1.,max(0.,t))
+        return t*t*(3.-2.*t)
+
+    seam=KDTree(144)
+    for i in range(144):
+        a=tau*i/144
+        start=Vector((38.4*sin(a),-9.-34.1*cos(a),ground-368))*unit
+        hit=surface.ray_cast(start,(0,0,1),108*unit)[0]
+        assert hit is not None
+        seam.insert(hit,i)
+    seam.balance()
+    for part,width in ((face,15.),(body,18.)):
+        mesh=part.data
+        layer=mesh.color_attributes.new(name='Throat',type='FLOAT_COLOR',domain='POINT')
+        layer.data.foreach_set('color',[0.,0.,0.,0.]*len(layer.data))
+        count=0
+        for i in max(components(part),key=len):
+            p=mesh.vertices[i].co
+            hit,_,dist=seam.find(p)
+            if dist>55.*unit:
+                continue
+            nape=min(1.,max(0.,.5+(hit.y/unit+9.)/68.2))
+            weight=1.-smooth((dist/unit-2.8)/width)
+            y=632.+p.y/unit
+            z=ground-p.z/unit
+            # Diffuse shadow under the helix, spreading down the neck.
+            ear=.91*exp(-((y-635.)/14.)**2-((z-310.+.36*(y-635.))/14.)**2)
+            ear*=smooth((z-293.)/10.)
+            if part==face:
+                # Reflected light along the round of the mandible.
+                pad=exp(-((z-318.+.29*(y-596.))/17.5)**2)
+                fill=pad*smooth((y-568.)/23.)*smooth((629.-y)/24.)
+                fill*=smooth((dist/unit-2.)/10.)*smooth((z-288.)/13.)
+            else:
+                # Round off the cast shadow on the front of the throat.
+                # The end of the falloff lies just above the collar.
+                under=(1.-smooth((nape-.025)/.205))*smooth((z-335.)/6.)
+                weight=max(weight,under*(1.-smooth((z-348.7)/9.7)))
+                fill=under*min(1.,max(0.,(z-340.8)/16.2))
+                # Let the shading open towards the back of the throat.
+                light=smooth((y-601.)/28.)*smooth((z-321.)/14.)
+                fill=max(fill,.39*light)
+                weight=max(weight,light*.68*smooth((351.-z)/14.))
+            if max(weight,ear,fill)<.003:
+                continue
+            # Reserve green=1 for Unity's white fallback.
+            layer.data[i].color=(fill,ear,nape,weight)
+            count+=1
+        assert 100<count<4800,(part.name,count)
+        print('Throat shade',part.name,count,flush=True)
+
+
+def studio_throat(face,body,ground):
+    """Carry the game's mandible falloff into the studio's indirect fill."""
+    shade_throat(face,body,ground)
+    for part in (face,body):
+        mesh=part.data
+        amount=mesh.attributes.new(name='Throat light',type='FLOAT',domain='POINT')
+        field=mesh.color_attributes['Throat']
+        for sample,strength in zip(field.data,amount.data):
+            fill,ear,nape,join=sample.color
+            value=(1.+.27*nape)*(1.-.48*ear)
+            if part==body:
+                value+=1.54*fill
+            sample.color=(value*.315,value*.144,value*.091,1.)
+            strength.value=.94*join
+        tree=mesh.materials[0].node_tree
+        bs=tree.nodes['Principled BSDF']
+        out=tree.nodes['Material Output']
+        factor=tree.nodes.new('ShaderNodeAttribute')
+        factor.attribute_name='Throat light'
+        factor.location=(226,718)
+        source=tree.nodes.new('ShaderNodeAttribute')
+        source.attribute_name='Throat'
+        source.location=(226,946)
+        source.label='Mandible and neck'
+        fill=tree.nodes.new('ShaderNodeEmission')
+        fill.location=(451,930)
+        blend=tree.nodes.new('ShaderNodeMixShader')
+        blend.location=(696,524)
+        out.location=(940,360)
+        # Keep the studio fill on the two adjoining skin surfaces.
+        # It should never spill onto the costume or the adjacent locks.
+        path=tree.nodes.new('ShaderNodeLightPath')
+        path.location=(202,1600)
+        weight=tree.nodes.new('ShaderNodeMath')
+        weight.operation='MULTIPLY'
+        weight.location=(464,714)
+        tree.links.new(path.outputs['Is Camera Ray'],weight.inputs[0])
+        tree.links.new(factor.outputs['Fac'],weight.inputs[1])
+        tree.links.new(weight.outputs[0],blend.inputs[0])
+        tree.links.new(source.outputs['Color'],fill.inputs[0])
+        tree.links.new(bs.outputs[0],blend.inputs[1])
+        tree.links.new(fill.outputs[0],blend.inputs[2])
+        tree.links.new(blend.outputs[0],out.inputs['Surface'])
+        tree.nodes.active=next(n for n in tree.nodes if n.label=='Albedo')
+
+
 def export(name,root,dest):
     source = root/name/(name+'-Full.blend')
     target = dest/name
@@ -144,6 +255,7 @@ def export(name,root,dest):
     rig = next(o for o in group.objects if o.type=='ARMATURE')
     assert len(meshes)==7 and len(rig.data.bones)==66
     ground = bpy.context.scene['Design sole']
+    default_smile = meshes[0].data.shape_keys.key_blocks['Open smile'].value
     for piece,key in ((meshes[3],'Seated hips'),(meshes[5],'Lap fold'),
                       (meshes[6],'Seated hips' if name=='Rowan' else 'Lap fold')):
         assert piece.data.shape_keys and key in piece.data.shape_keys.key_blocks, piece.name
@@ -159,7 +271,18 @@ def export(name,root,dest):
                 obj.modifiers.remove(mod)
         for ma in obj.data.materials:
             ma.node_tree.nodes.clear()
+    # Bake helpers are not part of the game mesh. Keep only the
+    # narrow material transition on the head and base body.
+    for obj in meshes:
+        layers=obj.data.color_attributes
+        while layers:
+            layers.remove(layers[0])
+        fill=obj.data.attributes.get('Throat light')
+        if fill is not None:
+            obj.data.attributes.remove(fill)
+    shade_throat(meshes[0],meshes[3],ground)
     expressions(meshes[0],meshes[1],ground)
+    meshes[0].data.shape_keys.key_blocks['Open smile'].value = default_smile
     if name=='Muguet':
         loose_hair(meshes[2],meshes[3],ground)
     rig.name = 'Traveler'
@@ -179,7 +302,7 @@ def write_fbx(source,out):
     result = bpy.ops.export_scene.fbx(filepath=str(out),use_selection=True,
         object_types={'ARMATURE','MESH'},axis_forward='-Z',axis_up='Y',apply_unit_scale=True,
         global_scale=1,apply_scale_options='FBX_SCALE_UNITS',use_mesh_modifiers=False,
-        add_leaf_bones=False,mesh_smooth_type='FACE',colors_type='NONE',bake_anim=False,
+        add_leaf_bones=False,mesh_smooth_type='FACE',colors_type='LINEAR',bake_anim=False,
         path_mode='STRIP',use_custom_props=False,embed_textures=False)
     assert 'FINISHED' in result
     # The exporter records the source scene's machine-local document URL.

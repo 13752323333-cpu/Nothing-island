@@ -112,7 +112,7 @@ dialog a{font-size:13px}dialog h3{font-size:16px}}
 <header>
   <div class="row">
     <svg aria-hidden="true" viewBox="0 0 40 46"><path d="M8 41C14 32 9 6 23 5C31 4 35 13 34 18M10 37C11 29 4 23 3 15Q14 18 11 31M11 39Q17 24 28 23Q26 34 11 39M17 12Q21 9 23 16M22 5Q25 2 28 3"/><path d="M23 15C17 15 21 21 17 22L21 23L23 21L25 23L29 22C25 21 29 15 23 15ZM34 17C30 17 32 22 29 23L32 24L34 23L36 24L39 23C36 22 38 17 34 17Z"/></svg>
-    <div><h1>空灵岛 · 角色对照</h1><small>KONGLING &nbsp; / &nbsp; MODEL STUDY &nbsp; 19</small></div>
+    <div><h1>空灵岛 · 角色对照</h1><small>KONGLING &nbsp; / &nbsp; MODEL STUDY &nbsp; 20</small></div>
   </div>
   <div class="row"><a id="sheet" href="Comparison.png" target="_blank" rel="noopener">面部总图</a>
   <a class="primary" href="Viewer.html">旋转三维模型 <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 10h14m-6-6 6 6-6 6"/></svg></a></div>
@@ -239,8 +239,14 @@ function showView(button){
       key==="Eyes" ? ["Eyes","游戏眨眼"] :
       key==="Study" ? ["Comparison","面部总图"] : ["Details","手脚总图"];
   for(const link of [get("sheet"),get("mobileSheet")]){
-    link.href = chart[0]+".png";
-    link.textContent = chart[1];
+    if(document.body.hasAttribute("data-studies")){
+      const part=["Study","Eyes"].includes(key)?"Head":["Dorsal","Palm"].includes(key)?"Hand":"Foot";
+      link.href=key==="Base"?"Viewer.html":"Views/index.html#Muguet/"+part;
+      link.textContent=key==="Base"?"三维身形":({Head:"头部",Hand:"手部",Foot:"足部"})[part]+"四视图";
+    }else{
+      link.href = chart[0]+".png";
+      link.textContent = chart[1];
+    }
   }
   figures.forEach(show => show(button));
 }

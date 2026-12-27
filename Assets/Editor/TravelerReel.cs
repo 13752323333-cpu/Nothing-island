@@ -25,18 +25,26 @@ public static class TravelerReel {
     public static void Details()=>Record(false,false,true);
     public static void DetailStills()=>Record(true,false,true);
 
+    [MenuItem("Kongling/Player/Render face hand and foot orbits")]
+    public static void Orbits()=>Record(false,orbits:true);
+    public static void OrbitStills()=>Record(true,orbits:true);
+
+    [MenuItem("Kongling/Player/Render reference angles")]
+    public static void Profiles()=>Record(true,profiles:true);
+
     static float Ease(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
-    static void Record(bool stills,bool gestures=false,bool details=false){
+    static void Record(bool stills,bool gestures=false,bool details=false,bool orbits=false,bool profiles=false){
         if(EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)
             throw new InvalidOperationException("Stop Play before rendering the travelers.");
         var oldTarget=RenderTexture.active;
         bool async=ShaderUtil.allowAsyncCompilation;
         var scene=EditorSceneManager.NewPreviewScene();
-        var prefix=details?"Details-":gestures?"Gestures-":"Hover-";
+        var prefix=profiles?"Profiles-":orbits?"Orbit-":details?"Details-":gestures?"Gestures-":"Hover-";
         var folder=Path.GetFullPath("Build/Photos/"+prefix+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
-        var image=new Texture2D(Width*2,Height,TextureFormat.RGB24,false);
-        int width=details?832:gestures?Width*2:Width;
-        var target=RenderTexture.GetTemporary(width,Height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
+        int width=profiles?1792:details?832:gestures?Width*2:Width;
+        int height=profiles?2016:Height;
+        var image=new Texture2D(profiles?width:Width*2,height,TextureFormat.RGB24,false);
+        var target=RenderTexture.GetTemporary(width,height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
         var pool=new Material(Resources.Load<Shader>("TravelerDawn")){
             mainTexture=Resources.Load<Texture2D>("Travelers/Glade")};
         try{
@@ -45,14 +53,22 @@ public static class TravelerReel {
             var cam=new GameObject("Hover study").AddComponent<Camera>();
             SceneManager.MoveGameObjectToScene(cam.gameObject,scene);
             cam.scene=scene;cam.enabled=false;cam.orthographic=true;
-            cam.allowHDR=false;cam.targetTexture=target;cam.aspect=(float)width/Height;
+            cam.allowHDR=false;cam.targetTexture=target;cam.aspect=(float)width/height;
             cam.clearFlags=CameraClearFlags.SolidColor;cam.nearClipPlane=.05f;cam.farClipPlane=15;
+            if(profiles){
+                RecordProfiles(scene,cam,image,folder);
+                return;
+            }
             var backdrop=GameObject.CreatePrimitive(PrimitiveType.Quad);
             SceneManager.MoveGameObjectToScene(backdrop,scene);
             Object.DestroyImmediate(backdrop.GetComponent<Collider>());
             backdrop.transform.SetParent(cam.transform,false);
             backdrop.transform.localPosition=Vector3.forward*10;
             backdrop.GetComponent<MeshRenderer>().sharedMaterial=pool;
+            if(orbits){
+                RecordOrbits(scene,cam,pool,backdrop.transform,image,folder,stills);
+                return;
+            }
             if(details){
                 RecordDetails(scene,cam,pool,backdrop.transform,image,folder,stills);
                 return;
@@ -70,7 +86,9 @@ public static class TravelerReel {
                         "空灵岛","正在渲染漂浮和表情",((male?Count:0)+frame)/(2f*Count)))return;
                     float t=frame/(float)Rate;
                     travel.Advance(t);
-                    if(stills && frame!=0 && frame!=1 && frame!=36 && frame!=63 && frame!=105 && frame!=139 && frame!=174 && frame!=208)continue;
+                    // The descent exposes the far cheek and underside of the jaw.
+                    if(stills && frame!=0 && frame!=1 && frame!=36 && frame!=63 && frame!=105 &&
+                       frame!=139 && frame!=155 && frame!=161 && frame!=174 && frame!=208)continue;
                     travel.skin.Sample();
                     for(int detail=0;detail<=1;detail++){
                         travel.Frame(cam,pool,backdrop.transform,detail==1,t);
@@ -150,6 +168,222 @@ public static class TravelerReel {
             if(frame%96==0)Debug.Log("Gesture frame "+(frame+1));
         }
         Debug.Log("Completed gestures "+folder);
+    }
+
+    // Same orthographic sensor, aim and yaw as the first three cameras
+    // in traveler_views.py. Render the runtime skin directly, at spawn.
+    static void RecordProfiles(Scene scene,Camera cam,Texture2D frame,string folder){
+        cam.backgroundColor=new Color(.215f,.238f,.245f);
+        foreach(bool male in new[]{false,true}){
+            var hero=new Spirit(male);
+            var name=male?"Rowan":"Muguet";
+            string path=Path.Combine(folder,name);
+            Directory.CreateDirectory(path);
+            SceneManager.MoveGameObjectToScene(hero.root.gameObject,scene);
+            var model=hero.root.GetComponentsInChildren<Transform>().Single(t=>t.name==name);
+            var skins=model.GetComponentsInChildren<SkinnedMeshRenderer>();
+            foreach(var skin in skins){
+                if(skin.name=="Wings")skin.enabled=false;
+                skin.updateWhenOffscreen=true;
+            }
+            var face=skins.Single(s=>s.name=="Face");
+            int smile=face.sharedMesh.GetBlendShapeIndex("Open smile");
+            if(smile<0||Mathf.Abs(face.GetBlendShapeWeight(smile)-94)>.01f)
+                throw new InvalidOperationException("Spawn smile changed: "+name);
+            var scale=model.lossyScale;
+            if(Mathf.Abs(scale.y-scale.x)+Mathf.Abs(scale.y-scale.z)>.0001f)
+                throw new InvalidOperationException("Nonuniform model scale: "+name);
+            // The fitted head joint lies at portrait row 321.364. Keep
+            // its small depth offset out of the camera pivot.
+            var head=face.bones.Single(b=>b.name=="Head");
+            var middle=model.position;
+            middle.y=head.position.y+(321.364f-258)*.0015f*scale.y;
+            cam.orthographicSize=.487f*scale.y*.5f;
+            void Capture(string file){
+                cam.Render();
+                RenderTexture.active=cam.targetTexture;
+                frame.ReadPixels(new Rect(0,0,frame.width,frame.height),0,0,false);
+                File.WriteAllBytes(Path.Combine(path,file),frame.EncodeToPNG());
+            }
+            int index=0;
+            foreach(float yaw in new[]{0f,17f,90f}){
+                var point=middle+(yaw==17?Vector3.left*.024f*scale.x:Vector3.zero);
+                var dir=Quaternion.AngleAxis(-yaw,Vector3.up)*Vector3.forward;
+                cam.transform.SetPositionAndRotation(point+dir*4,Quaternion.LookRotation(-dir,Vector3.up));
+                Capture($"Head{++index}.png");
+            }
+            // Render the second pose independently. Editor camera renders
+            // in one frame can reuse the previous skinned vertex buffer.
+            var rest=Object.Instantiate(face,face.transform.parent,false);
+            try{
+                face.enabled=false;
+                rest.SetBlendShapeWeight(smile,0f);
+                Capture("HeadRest.png");
+                if(File.ReadAllBytes(Path.Combine(path,"Head3.png")).SequenceEqual(
+                   File.ReadAllBytes(Path.Combine(path,"HeadRest.png"))))
+                    throw new InvalidOperationException("Unchanged lip contact: "+name);
+            }finally{
+                face.enabled=true;
+                Object.DestroyImmediate(rest.gameObject);
+            }
+            Debug.Log($"Spawn portrait {name} at {middle:F5}, scale {scale:F5}");
+            hero.root.gameObject.SetActive(false);
+            Object.DestroyImmediate(hero.root.gameObject);
+        }
+        Debug.Log("Registered game heads "+folder);
+    }
+
+    // Orbit the game meshes with the pose held fixed. A moving shoulder
+    // or a yaw-dependent expression would obscure the profile comparison.
+    sealed class Closeup : IDisposable {
+        readonly Spirit hero;
+        readonly LumenShots.PosePreview preview;
+        readonly Vector3 origin,front,up;
+        readonly float radius;
+        readonly string detail;
+
+        public Closeup(bool male,Scene scene,string detail){
+            this.detail=detail;
+            hero=new Spirit(male);
+            SceneManager.MoveGameObjectToScene(hero.root.gameObject,scene);
+            var skins=hero.root.GetComponentsInChildren<SkinnedMeshRenderer>();
+            var body=skins.Single(s=>s.name=="Body");
+            foreach(var skin in skins)
+                skin.enabled=detail=="Face"?skin.name!="Wings":skin==body;
+            preview=new LumenShots.PosePreview(hero.root);
+            preview.Sample();
+            hero.root.gameObject.SetActive(false);
+            var bones=body.bones.ToDictionary(t=>t.name);
+            Vector3 Joint(string id)=>bones[id].position;
+            if(detail=="Face"){
+                // Centre on the ear axis, allowing the fringe and the top
+                // curl to turn in frame. Use the character's default open smile.
+                var hair=preview.Display(skins.Single(s=>s.name=="Hair"));
+                var face=preview.Display(skins.Single(s=>s.name=="Face"));
+                float top=hair.sharedMesh.vertices.Max(p=>hair.transform.TransformPoint(p).y);
+                float chin=face.sharedMesh.vertices.Min(p=>face.transform.TransformPoint(p).y);
+                float depth=Joint("Head").z;
+                float width=face.sharedMesh.vertices.Max(v=>{
+                    var p=face.transform.TransformPoint(v);
+                    return new Vector2(p.x,p.z-depth).magnitude;
+                });
+                radius=Mathf.Max((top-chin)*.827f,width*1.071f*Height/Width);
+                origin=new Vector3(0,top-.865f*radius,depth);
+                front=Vector3.forward;
+                up=Vector3.up;
+                return;
+            }
+
+            // Keep only one side so the opposite limb cannot enter the
+            // silhouette. Trim the forearm or shin beyond the crop.
+            var display=preview.Display(body);
+            bool hand=detail=="Hand";
+            var anchor=bones[hand?"Forearm.L":"Shin.R"];
+            var selected=body.bones.Select(b=>b.IsChildOf(anchor)).ToArray();
+            var weights=body.sharedMesh.boneWeights;
+            var mesh=display.sharedMesh;
+            var faces=mesh.triangles;
+            bool Keep(int i)=>selected[weights[faces[i]].boneIndex0];
+            var indices=Enumerable.Range(0,faces.Length/3).Select(i=>3*i)
+                .Where(i=>Keep(i)&&Keep(i+1)&&Keep(i+2))
+                .SelectMany(i=>new[]{faces[i],faces[i+1],faces[i+2]}).ToArray();
+            mesh.triangles=indices;
+            var points=mesh.vertices;
+            var region=indices.Distinct().Select(i=>display.transform.TransformPoint(points[i])).ToArray();
+            if(hand){
+                var wrist=Joint("Hand.L");
+                up=(Joint("Middle.L")-wrist).normalized;
+                var knuckles=Joint("Little.L")-Joint("Index.L");
+                front=Vector3.Cross(knuckles,up).normalized;
+                if(Vector3.Dot(front,Joint("ThumbTip.L")-wrist)>0)front=-front;
+                var axis=Vector3.Cross(up,front);
+                var palm=region.Select(p=>p-wrist).Where(v=>Vector3.Dot(v,up)>=0).ToArray();
+                float Mid(Vector3 a)=>(palm.Min(v=>Vector3.Dot(a,v))+palm.Max(v=>Vector3.Dot(a,v)))*.5f;
+                float reach=palm.Max(v=>Vector3.Dot(up,v));
+                radius=reach*.708f;
+                origin=wrist+up*(reach-.84f*radius)+axis*Mid(axis)+front*Mid(front);
+            }else{
+                up=Vector3.up;
+                var ankle=Joint("Foot.R");
+                front=Vector3.ProjectOnPlane(Joint("Third.R")-ankle,up).normalized;
+                var foot=region.Where(p=>p.y<ankle.y+.03f).ToArray();
+                var across=Vector3.Cross(up,front);
+                float toe=foot.Max(p=>Vector3.Dot(p,front));
+                float heel=foot.Min(p=>Vector3.Dot(p,front));
+                float middle=(foot.Max(p=>Vector3.Dot(p,across))+foot.Min(p=>Vector3.Dot(p,across)))*.5f;
+                radius=(toe-heel)*.7f;
+                origin=front*((toe+heel)*.5f)+across*middle+up*(ankle.y+.017f);
+            }
+        }
+
+        public void Capture(Camera camera,Transform background,Texture2D frame,int offset,float t){
+            hero.root.gameObject.SetActive(true);
+            float turn=360*t;
+            float elevation=detail=="Face"?2:0;
+            var point=origin;
+            camera.farClipPlane=15;
+            if(detail=="Foot"){
+                // First a complete revolution, then a continuous tilt to
+                // the sole and back. Keep a stable up vector at the pole.
+                turn=360*Ease(0,.72f,t);
+                float sole=Ease(.73f,.837f,t)-Ease(.89f,.994f,t);
+                elevation=Mathf.Lerp(14+19*Mathf.Pow(Mathf.Max(0,Mathf.Cos(turn*Mathf.Deg2Rad)),4),-90,sole);
+                point.y=Mathf.Lerp(origin.y,.031f,sole);
+                // Keep the calf behind the heel plane when looking up from below.
+                camera.farClipPlane=5+Mathf.Lerp(.62f,.034f,Ease(.72f,.99f,sole));
+            }
+            float a=elevation*Mathf.Deg2Rad;
+            var axis=Quaternion.AngleAxis(turn,up)*front;
+            var direction=axis*Mathf.Cos(a)+up*Mathf.Sin(a);
+            var rise=up*Mathf.Cos(a)-axis*Mathf.Sin(a);
+            camera.transform.SetPositionAndRotation(point+5*direction,Quaternion.LookRotation(-direction,rise));
+            camera.orthographicSize=radius;
+            background.localPosition=Vector3.forward*Mathf.Min(10,camera.farClipPlane-.002f);
+            background.localScale=new Vector3(camera.aspect,1,1)*(2*radius);
+            camera.Render();
+            RenderTexture.active=camera.targetTexture;
+            frame.ReadPixels(new Rect(0,0,Width,Height),offset,0,false);
+            hero.root.gameObject.SetActive(false);
+        }
+        public void Dispose(){
+            preview.Dispose();
+            Object.DestroyImmediate(hero.root.gameObject);
+        }
+    }
+
+    static void RecordOrbits(Scene scene,Camera camera,Material mat,Transform background,
+                             Texture2D image,string folder,bool stills){
+        const int count=12*Rate;
+        var field=new Texture2D(128,128,TextureFormat.RGB24,false);
+        try{
+            // Soft light across the neutral backdrop, constant for every angle.
+            for(int y=0;y<128;y++)for(int x=0;x<128;x++){
+                float d=new Vector2((x-63.5f)/80,(y-69)/93f).sqrMagnitude;
+                field.SetPixel(x,y,Color.Lerp(new Color(.10f,.151f,.165f),new Color(.258f,.36f,.365f),Mathf.Exp(-1.99f*d)));
+            }
+            field.wrapMode=TextureWrapMode.Clamp;
+            field.Apply();
+            mat.shader=Shader.Find("Unlit/Texture");
+            mat.mainTexture=field;
+            foreach(var part in new[]{"Face","Hand","Foot"}){
+                string path=Path.Combine(folder,part);
+                Directory.CreateDirectory(path);
+                using var left=new Closeup(false,scene,part);
+                using var right=new Closeup(true,scene,part);
+                for(int i=0;i<count;i++){
+                    if(stills && i%12!=0)continue;
+                    float t=i/(float)count;
+                    if(!Application.isBatchMode && i%8==0 && EditorUtility.DisplayCancelableProgressBar(
+                        "空灵岛","渲染双人环绕特写 "+part,t))return;
+                    left.Capture(camera,background,image,0,t);
+                    right.Capture(camera,background,image,Width,t);
+                    File.WriteAllBytes(Path.Combine(path,$"Orbit{i+1:D4}.png"),image.EncodeToPNG());
+                }
+                Debug.Log("Completed orbit "+path);
+            }
+        }finally{
+            Object.DestroyImmediate(field);
+        }
     }
 
     // One sample feeds all three views. The side cameras follow the actual

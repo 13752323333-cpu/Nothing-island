@@ -170,9 +170,12 @@ def studio():
     view('FullProfile',90,1,(0,773,cz-3),h,695/h)
     view('FullBack',180,2,(0,632,cz),h,728/h)
     view('FullRear',144,3,(0,818,cz+1),h,756/h)
-    view('Feet',32,19,scale_body((0,599,1075)),151 if male else 143,1.67)
+    view('Feet',35,17,scale_body((0,599,1075)),145 if male else 137,1.67)
     view('FootSide',89,6,scale_body((62,606,1076)),105,1.55)
-    view('Hand',51,11,scale_body((193,607,686),True),168,1.06)
+    # Keep the other foot out of the profile. With the elevated lens
+    # its big toe otherwise appears above the near foot.
+    cameras['FootSide'][0].data.clip_end = 3+43*unit
+    view('Hand',-4,3,scale_body((191,606,697),True),131,1.06)
     view('Costume',26,6,scale_body((0,632,565)),439,1.08)
     cameras['Portrait'] = (m.cameras[1],.728)
     cameras['HeadFront'] = (m.cameras[0],.728)
@@ -203,6 +206,12 @@ def configure(cameras):
     scene.render.filepath = '//FullTurn.png'
     scene.render.image_settings.color_mode = 'RGB'
     scene['Design sole'] = GROUND
+    if not draft:
+        from traveler_game import studio_throat
+        studio_throat(m.low[0],m.low[3],GROUND)
+    # Keep lip contact as the basis for morph blending. Show the same
+    # open smile as the player's first frame when opening the source.
+    m.low[0].data.shape_keys.key_blocks['Open smile'].value = .94
     scene['Asset'] = name+' | full character'
     scene['Low triangles'] = sum(len(p.vertices)-2 for o in m.low for p in o.data.polygons)
     print('FULL FIGURE', name, scene['Low triangles'], flush=True)
@@ -237,13 +246,14 @@ def review(cameras):
         return
     smile = m.low[0].data.shape_keys.key_blocks['Open smile']
     glance = m.low[1].data.shape_keys.key_blocks['Side glance']
+    default_smile = smile.value
     views = ['FullFront','FullTurn','FullProfile','FullBack','Feet','Hand','Portrait','HeadFront','HeadSide','Costume','FootSide']
     if '--views' in args:
         views = args[args.index('--views')+1].split(',')
     for label in views:
         foundation = label.startswith('Base')
         scene.camera,ratio = cameras[label.replace('Base','Full')]
-        m.low[4].hide_render = foundation or label.startswith(('Study','Head','Portrait'))
+        m.low[4].hide_render = foundation or label.startswith(('Study','Head','Portrait','Hand'))
         m.low[5].hide_render = m.low[6].hide_render = foundation
         if label.startswith(('Full','Base')):
             h = 2472 if final else 1240
@@ -253,12 +263,13 @@ def review(cameras):
             h = 1600 if final else 820
         scene.render.resolution_x = int(h*ratio)//2*2
         scene.render.resolution_y = h
-        smile.value = (1. if not male else .87) if label in ('FullTurn','Portrait','HeadFront','StudyFront','StudyTurn') else 0.
+        smile.value = default_smile
         glance.value = .94 if label in ('Portrait','StudyTurn') else (.64 if label=='FullTurn' else 0.)
         scene.cycles.samples = 28 if final else 5
         scene.render.filepath = str(out/(label+'.png'))
         bpy.ops.render.render(write_still=True)
-    smile.value = glance.value = 0
+    smile.value = default_smile
+    glance.value = 0
     m.low[4].hide_render = m.low[5].hide_render = m.low[6].hide_render = False
 
 

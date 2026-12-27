@@ -32,11 +32,15 @@ Shader "Kongling/Traveler" {
             float2 uv:TEXCOORD0;
             float3 normal:TEXCOORD1;
             float3 world:TEXCOORD2;
+            half4 throat:TEXCOORD3;
         };
-        io vert(appdata_base v){
+        io vert(appdata_full v){
             io o;
             o.pos=UnityObjectToClipPos(v.vertex);
             o.uv=v.texcoord.xy;
+            // Only the jaw and neck carry this colour set. An absent
+            // attribute reads back as white on some platforms.
+            o.throat=v.color*step(v.color.g,.96);
             o.normal=UnityObjectToWorldNormal(v.normal);
             o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
             return o;
@@ -90,7 +94,9 @@ Shader "Kongling/Traveler" {
         float4 frag(io i):SV_Target{
             ClearNearLens(i.pos.xy,i.world);
             float4 ink=tex2D(_MainTex,i.uv);
-            if(_Surface==2.)clip(ink.a-.24);
+            // Wispy cards are translucent in the studio. Very faint fibres
+            // on an opaque pass break into bright flecks against the jaw.
+            if(_Surface==2.)clip(ink.a-.465);
             float3 view=normalize(lerp(UnityWorldSpaceViewDir(i.world),UNITY_MATRIX_V[2].xyz,unity_OrthoParams.w));
             float3 n=normalize(i.normal);
             n*=dot(n,view)<0.?-1.:1.;
@@ -136,6 +142,12 @@ Shader "Kongling/Traveler" {
                 peach=lerp(peach,paint*float3(.928,.985,.991),.38*blush);
                 if(_Surface==0.){
                     paint=lerp(paint*float3(.906,.851,.82)+.024,peach,skin);
+                    // Restore the warm midtones of the cheeks and lips after
+                    // the peach lift, without tinting white or dark lashes.
+                    float rose=smoothstep(.074,.324,paint.r-paint.g);
+                    float tint=(.204+.796*rose)*smoothstep(.16,.66,paint.r);
+                    float lip=rose*smoothstep(.823,.975,paint.b/max(.06,paint.g));
+                    paint=max(.0,paint-tint*float3(.011,.079,.069)-lip*float3(.004,.062,.056));
                 }else{
                     // Cloth and skin share this atlas. Preserve the shades
                     // of the cream petals, lining and metal clasps.
@@ -144,15 +156,40 @@ Shader "Kongling/Traveler" {
                     float3 fabric=lerp(paint,luma,pastel*.10);
                     fabric=(fabric-.42)*(.94-.095*pastel)+.444;
                     paint=lerp(fabric,peach*float3(1.,.984,.968),skin*flesh);
+                    // Keep reflected warmth under the jaw and between fingers.
+                    // Ratios preserve the skin mask in deep painted occlusion.
+                    float red=max(base.r,.001);
+                    float warm=smoothstep(.19,.32,1.-base.g/red)*smoothstep(.25,.41,base.b/red);
+                    float occlusion=(1.-smoothstep(.403,.72,luma))*smoothstep(.057,.157,red);
+                    paint+=warm*occlusion*float3(.206,.109,.067);
                 }
+                // A common band of reflected light rounds the join below
+                // the ear. Its mask follows the skinned mouth and neck.
+                float nape=smoothstep(.07,.9,i.throat.b);
+                float3 shadeNeck=lerp(float3(.592,.412,.327),float3(.693,.535,.457),nape);
+                if(_Surface==0.){
+                    paint+=float3(.055,.147,.128)*i.throat.r;
+                    shadeNeck+=float3(.07,.119,.093)*i.throat.r;
+                }else{
+                    shadeNeck+=float3(.231,.265,.242)*i.throat.r;
+                }
+                shadeNeck*=.991+.021*key+.013*bounce;
+                paint=lerp(paint,shadeNeck,i.throat.a);
+                paint*=1.-float3(.312,.293,.306)*i.throat.g;
             }
             if(_Surface==1.){
                 // Preserve the pupil and both glints while bringing the
                 // lower arc of the iris back into the olive range.
                 float value=dot(paint,float3(.26,.65,.09));
                 float leaf=saturate((paint.g-paint.b)*5.)*smoothstep(.12,.45,value);
-                paint=lerp(paint,value*float3(1.089,.948,.917),.4*leaf);
-                paint+=float3(.077,.073,.044)*(1.-smoothstep(.07,.54,value));
+                paint=lerp(paint,value*float3(1.048,.992,.895),.34*leaf);
+                paint+=float3(.067,.055,.038)*(1.-smoothstep(.07,.54,value));
+                // Let the bright lime lower arc turn into the darker rim.
+                float lime=smoothstep(.014,.068,paint.g-paint.r)*smoothstep(.46,.84,value);
+                paint*=1.-.081*leaf*lime;
+                // Shade the sclera separately from the iris and catchlights.
+                float sclera=smoothstep(.55,.81,value)*(1.-smoothstep(.91,.99,paint.g));
+                paint*=1.-sclera*(1.-smoothstep(.087,.193,paint.g-paint.b))*.089;
             }
             // Rose water warms the existing skin colours without drawing
             // marks or relying on the shape of either traveler's UV map.
@@ -213,7 +250,7 @@ Shader "Kongling/Traveler" {
             return o;
         }
         float4 shadow(shade i):SV_Target{
-            if(_Surface==2.)clip(tex2D(_MainTex,i.uv).a-.24);
+            if(_Surface==2.)clip(tex2D(_MainTex,i.uv).a-.465);
             SHADOW_CASTER_FRAGMENT(i)
         }
         ENDCG

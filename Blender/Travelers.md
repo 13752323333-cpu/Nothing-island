@@ -1,42 +1,47 @@
-# 铃兰与花楸 · 第十九版
+# 铃兰与花楸 · 第二十版
 
-第十九版按正面和侧面的轮廓分别调整肩背、腰身、上下臂、大腿和小腿。手掌连同指节围绕腕部转动，踝关节以下保留原有尺寸。两人的虹膜都带有深色外圈，铃兰的瞳色偏柔和的橄榄绿，花楸的偏嫩叶绿。两人的上下眼睑在外眼角共用一圈顶点，睫毛根部略深，末端过渡到栗棕色。选角、入岛和换装共用同一套角色资源。
+第二十版以岛上的角色为基础，放大了眼睑开口与虹膜，重新调整了内外眼角和上眼睑的弧线。脸颊向下颌逐渐收窄。下巴底缘向后微抬，再转入颈部。颈部的上缘沿着角色实际的下颌曲面取样。游戏导出时，脸和颈部沿同一条交界线生成顶点颜色，控制下颌反光和耳根下方的阴影。转头、点头时，明暗过渡随蒙皮一起移动。嘴角的弧线沿着面颊向后收，侧面可见短唇线。两个角色默认张嘴微笑，待机时笑容随呼吸轻微变化，招手、加速和收腿休息各有不同的幅度。
+
+两人的手掌顺着前臂自然垂下。虎口和腕部共用连续网格，四指从食指到小指依次收拢。游戏以腕部和指根的位置确定手指弯曲、张开的方向。脚踝按脚背和跟腱分配不同的骨骼权重，绷脚时保留脚跟的弧度。前脚掌、五趾和趾甲随着脚的朝向转动。
+
+选角、入岛和换装共用同一套角色资源。肩背、腰身和腿部沿用第十九版的比例。铃兰的虹膜偏橄榄绿，花楸的偏嫩叶绿。两人的上下眼睑在外眼角共用一圈顶点，睫毛根部略深，末端过渡到栗棕色。
 
 ## 查看模型
 
-如果拿到的是完整资源包，先全部解压，再双击 `Review.html`。默认并排显示两位角色的正脸。「眼睛」使用同一机位单独渲染眼角、眼睑与虹膜，「身形」显示保留打底的全身。也可以点击「掌心」「手背」「脚背」「斜侧」「足弓」或「足底」。在任一人物的图片上左右拖动，两人同步显示实体与四边面。需要看关节过渡时，在下方打开录像，用「上一帧」「下一帧」停在相邻姿势。原图链接可单独放大查看。
+解压 `FourViews.zip` 后打开 `Views/index.html`。头部、手部和足部各有独立的横向四视图。点击任一格查看原图，滚轮放大，拖动平移，按 Esc 回到整张。点「全身正视」可在同一地面基准上比较两人的站姿。需要连续转动时打开 `Orbit.html`，可以拖动、逐步转动、切换角色和表情。浏览器需要支持 WebGL 2。
 
-要自由旋转角色，直接打开 `Viewer.html`。模型和贴图都在文件内，需要支持 WebGL 2 的浏览器。点击角色名可单人查看。选择「手部」后点「掌心」或「手背」，选择「足部」后点「足弓」或「足底」。拖动旋转，滚轮缩放，按住 Shift 拖动平移。再次点当前特写按钮回到全身。近景取自原模型的三角面。网格开关显示实时三角面，`Details.png` 显示 Blender 四边面。
+完整的 `Travelers.zip` 还包含 `Review.html` 和 `Viewer.html`。前者对照材质与布线，后者支持全身旋转、衣装分件、展翼和手足近景。影棚与岛上使用不同的光源，核对局内观感请同时查看 `Game` 文件夹和 Unity 环绕录像。
 
 | 文件 | 用途 |
 | --- | --- |
-| `Eyes.png` | Unity 内两人的眼部对照。待机时睁眼、半眨、闭眼与重新睁眼后的斜侧面 |
-| `Details.png` | 两人的掌心、手背、指甲、脚背、足弓、足底和布线 |
-| `Motion.png` 与 `Details.mp4` | Unity 角色的手脚近景。16 秒录像将同一时刻的手、全身和脚并排放置 |
-| `Foundation.png` 与 `Wardrobe.png` | 身体四视图与 Unity 的打底、上装、下装和整套效果 |
-| `Comparison.png` 与 `Player.png` | 肖像、线框、Unity 正面与斜侧面 |
-| `Flight.png`、`Glide.mp4`、`Gestures.mp4` | 飞行角度、18 秒滑行及表情、48 秒双人待机与动作过渡 |
-| `Game.png`、`GameDetail.png` 与 `Entrance.mp4` | 可选的 Windows 客户端实拍，包含选角、实际跟随视角和移动镜头拍摄的近景 |
+| `Views/Front.png` | 铃兰与花楸的正投影全身照，保留不透明打底层 |
+| `Views/<角色名>/Head.png` | 同一微笑表情下的正面、17° 斜侧、90° 侧面和背面 |
+| `Views/<角色名>/Hand.png` | 自然垂手、手背、侧面和掌心 |
+| `Views/<角色名>/Foot.png` | 双脚、斜侧、足弓和脚底 |
+| `Orbit/Face.mp4`、`Orbit/Hand.mp4`、`Orbit/Foot.mp4` | Unity 逐部位环绕录像。每段 12 秒，`Orbit/All.mp4` 依次播放这三段 |
+| `Glide.mp4`、`Gestures.mp4` 和 `Details.mp4` | 18 秒滑行与转头、48 秒待机与动作过渡、16 秒手脚与全身同步录像 |
+| `Game/<角色名>/` 和 `Entrance.mp4` | Windows 测试客户端中的选角、跟随视角、角色近景和入岛录像 |
+| `Game/<角色名>/Jaw.png` | 可选的局内下颌对照。斜侧、转向侧面、正侧和另一侧各保留原始像素 |
 | `Island.mp4` | 可选的局内录像，近景检查手势、脚尖、足弓和悬浮高度 |
-| `Travelers.png` 与 `Travelers.blend` | 角色合影及可编辑场景 |
+| `Travelers.blend` | 双人合影的可编辑场景 |
 | `Turn.mp4` 与 `Turn.blend` | 双人转台，每秒 24 帧，输出 1–192 帧，第 193 帧是循环端点 |
 
-每个角色文件夹中有带骨骼的完整 Blender 工程、FBX、GLB 和分视角图片。完整 FBX 和 GLB 内嵌图像。Blender 工程还保留细分、头发细丝和高精度材质。Blender 影棚和岛上的环境光会改变颜色与透明效果。`Player.png`、`Motion.png` 和三段 Unity 动作录像使用游戏的网格、骨骼、材质和动作程序，机位专为观察动作设置。
+每个角色文件夹中有带骨骼的完整 Blender 工程、FBX、GLB 和分视角图片。FBX 和 GLB 内嵌图像。Blender 工程还保留细分、头发细丝和高精度材质。四视图直接使用角色的游戏网格，每格单独渲染为 1792 × 2016，再按原像素拼接。源图存放在同一文件夹，文件名末尾标有 1 至 4。
 
 ## 骨骼和服装
 
 | 角色 | 全套基础三角面 | 独立上装 | 独立下装 |
 | --- | ---: | --- | --- |
-| 铃兰 Muguet | 228,500 | 象牙色花瓣上衣、金色花心 | 层叠花裙 |
-| 花楸 Rowan | 183,514 | 叶领短衫、交叉系带 | 鼠尾草绿短裤 |
+| 铃兰 Muguet | 249,506 | 象牙色花瓣上衣、金色花心 | 层叠花裙 |
+| 花楸 Rowan | 203,488 | 叶领短衫、交叉系带 | 鼠尾草绿短裤 |
 
-两人各有一副 66 骨骼骨架、7 个蒙皮对象、6 种材质。颈部以下的基础身体是连续封闭的 9,128 个四边面，保留不透明打底和赤足。掌部、虎口、指间、踝部和足弓均为连续曲面。指甲、趾甲与末节同步。四指各有三节，拇指有两节，前脚掌和五趾可以分别控制。翅膀与上下装可独立显示。
+两人各有一副 66 骨骼骨架、7 个蒙皮对象、6 种材质。颈部以下的基础身体是连续封闭的 9,320 个四边面，保留不透明打底和赤足。掌部、虎口、指间、踝部和足弓均为连续曲面。指甲、趾甲与末节同步。四指各有三节，拇指有两节，前脚掌和五趾可以分别控制。翅膀与上下装可独立显示。
 
 游戏从 `Assets/Resources/Travelers/<角色名>/` 加载以下文件。打包时传入 `--game` 可在本地交付包的 `Unity/Travelers/` 目录取得同一套资源。
 
 - `Figure.fbx` 包含脸、眼、发、身体和翅膀。`Top.fbx`、`Bottom.fbx` 各含一个独立蒙皮网格和参考骨架。角色在运行时只创建一套活动骨架。
 - `Face.png`、`Iris.png`、`Hair.png`、`Body.png` 和 `Wing.png` 是分离的颜色贴图。身体、上下装共用一张 4096 像素的图集。指甲和指缝分配了更多贴图空间。
-- `Blink` 需要在脸和眼上同步设置。嘴角用 `Open smile`，侧视用 `Side glance`。游戏还提供 `Curious`、`Other glance` 以及铃兰的 `Gather locks`。
+- `Blink` 需要在脸和眼上同步设置。嘴角用 `Open smile`，默认值为 0.94（Unity 使用 94），调到 0 可观察闭唇状态，侧视用 `Side glance`。游戏还提供 `Curious`、`Other glance` 以及铃兰的 `Gather locks`。
 - 身体和合身短裤使用 `Seated hips` 修正坐姿。两款上衣使用 `Lap fold`，花裙还用 `Half fold` 处理屈膝途中的布料。起飞、收腿与着地时裙瓣随膝部抬起，换装时保持这一姿势。短裤后缝留有独立的活动余量。形态键保留在独立的服装网格中。
 
 ### 换装接口
@@ -58,7 +63,7 @@ wardrobe.Restore(TravelerSlot.Top);
 在 `Kongling` 根目录运行以下 PowerShell 命令。需要 Blender 5.3、Python 和 Windows PowerShell。没有兼容显卡时可去掉 `--optix`。快速试形时用 `--draft --save --skip-render` 代替 `--final --glb`。重新生成会更新指定目录内同名文件。
 
 ```powershell
-$out='Build/Travelers19'
+$out='Build/Travelers20'
 $views='StudyFront,StudyTurn,StudySide,FullTurn,FullFront,FullProfile,FullBack,FullRear,BaseFront,BaseTurn,BaseProfile,BaseBack,Feet,Hand,Costume,FootSide,StudyBack'
 blender -b --factory-startup --python-exit-code 1 -P Blender/travelers.py -- "$out/Muguet" --optix --final --glb --views $views
 blender -b --factory-startup --python-exit-code 1 -P Blender/travelers.py -- "$out/Rowan" --male --optix --final --glb --views $views
@@ -68,35 +73,57 @@ blender -b --factory-startup --python-exit-code 1 -P Blender/traveler_details.py
 blender -b --factory-startup --python-exit-code 1 -P Blender/traveler_studio.py -- $out --optix
 blender -b --factory-startup --python-exit-code 1 -P Blender/traveler_turn.py -- $out --optix --review --movie
 blender -b --factory-startup --python-exit-code 1 -P Blender/traveler_viewer.py -- $out
+blender -b --factory-startup --python-exit-code 1 -P Blender/traveler_viewer.py -- $out --orbits
+blender -b --factory-startup --python-exit-code 1 -P Blender/traveler_views.py -- $out --optix
+./Blender/TravelerViews.ps1 -Directory $out
 blender -b --factory-startup --python-exit-code 1 -P Blender/verify_travelers.py -- $female $male "$out/Travelers.blend" "$out/Turn.blend" --glb --movie
 blender -b --factory-startup --python-exit-code 1 -P Blender/traveler_game.py -- $out Assets/Resources/Travelers
 blender -b --factory-startup --python-exit-code 1 -P Blender/verify_travelers.py -- "$out/Muguet/Muguet-Full.fbx" "$out/Rowan/Rowan-Full.fbx" --game=Assets/Resources/Travelers
-./Blender/TravelerSheet.ps1 -Directory $out
-python Blender/package_travelers.py $out --players Blender/Player --zip --game Assets/Resources/Travelers
+python Blender/package_travelers.py $out --players Blender/Player
 ```
+
+### 局内侧脸
+
+在同一帧固定角色姿势，在角色根节点前方取水平转角 37°、61°、90°、−90°，相机从水平线上方 4° 俯拍，以头部骨骼向上 0.112 米为中心，距离 1.41 米，垂直视场角 18°。将 1920 × 1080 的客户端画面依次保存为 `Game/<角色名>/ExpressionSide.png`、`JawTurn.png`、`JawProfile.png`、`JawFar.png`，另存 4° 近正面为 `Expression.png`。运行 `./Blender/TravelerViews.ps1 -Directory $out -Part Jaw`，两人各生成一张局内四视图。每格取原画面正中的 1388 × 1080 区域，左右各裁去 266 像素。使用 `--client --motion --four-views --zip` 打包时，如果生成了侧脸对照，两个角色都需提供完整的一组。完整包的 `Review.html` 可以分别打开「铃兰侧脸」和「花楸侧脸」。
+
+### 本地叠图
+
+使用私有的 1344 × 756 双人三视图原稿与上述六张头部渲染做对照。执行下列命令时，`$reference` 为本地原稿 PNG 的路径。工具使用同一套正交相机标尺，以正面耳尖间距定标，平移对齐眼线和面部中线，侧面按鼻尖定位。合成页的「叠图」「分界」「轮廓」都不做局部形变。切换到「原图分辨率」可以在相同的采样精度下比较眼角与唇线。在页面地址后加 `#jaw` 可直接打开花楸的侧面下颌叠图，同时看到耳根、下巴和颈部。`#eyes` 和 `#mouth` 分别放大双眼和唇形。模型默认保持游戏中的张嘴微笑。正侧视角另存同机位的 `HeadRest.png`，选择「闭唇对照」即可用同一种表情检查侧面原稿。该选项只影响对照页，四视图和玩家默认表情保持原样。
+
+```powershell
+unity run . -- -force-d3d11 -executeMethod TravelerReel.Profiles
+$gameViews=(Get-ChildItem Build/Photos -Directory -Filter 'Profiles-*' | Sort-Object Name -Descending | Select-Object -First 1).FullName
+./Blender/TravelerOverlay.ps1 -Root $out -Reference $reference -GameViews $gameViews -Output "$out/Overlay.html"
+```
+
+Unity 以同样的正交相机直接渲染初始状态的游戏角色，保留实际材质。选择「建模 × Unity」可以逐像素对照两种渲染。省略 `-GameViews` 可以只加载原稿和建模视图。页面内嵌了参考图，仅供本地校对。它不进入游戏、公开仓库或资产包。
 
 ## 游戏验证与录像
 
-上述 `--game=` 校验会重新读入完整 FBX 和三份游戏分件，逐一比对顶点、面、UV、骨骼绑定、手脚权重及五张 GLB 颜色贴图。校验程序在两边的上下眼睑交会处分别检查连续性，并且对两种三角剖分各采样 101 个眨眼位置。对每个 Blender 源文件还会分别以线性蒙皮、双四元数蒙皮检查 36°、54°、60° 下的脚跟轮廓、脚尖行程和自相交。在 Unity 编辑模式的 **Kongling → Player** 菜单中继续验证。
+上述 `--game=` 校验会重新读入完整 FBX 和三份游戏分件，逐一比对顶点、面、UV、骨骼绑定、手脚权重及五张 GLB 颜色贴图。脸型测试在闭嘴、半笑、默认微笑和全笑四个位置对比 15 个横截面，检查脸颊到下巴的宽度差和弧线。侧面用鼻尖定位，再沿下颌底缘测量 12 个纵截面的高度，检查下巴后方到颈部的走向。默认微笑另外检查 20 个高度上的侧面嘴唇轮廓。从闭唇到全笑等距抽取 21 种状态，在每种状态下测量上唇到下巴的轮廓，检查嘴角转折。校验程序在两边的上下眼睑交会处分别检查连续性，并且对两种三角剖分各采样 101 个眨眼位置。它还会沿正面视线检查转动时的瞳孔、虹膜与眼白的遮挡关系，以及闭眼时是否还露出眼白、虹膜或高光。对每个 Blender 源文件还会分别以线性蒙皮、双四元数蒙皮检查 36°、54°、60° 下的脚跟轮廓、脚尖行程和自相交。在 Unity 编辑模式的 **Kongling → Player** 菜单中继续验证。
 
-1. **Verify both hovering travelers** 检查资源、服装替换与恢复、表情、手势中断、游泳和 30、60、120 帧下的漂浮及飞行。
+1. **Verify both hovering travelers** 检查资源、服装替换与恢复、表情、手势中断、游泳和每秒 30、60、120 帧下的漂浮及飞行。转头时逐点比较头部骨骼与表情叠加的预期位置和实际蒙皮结果，检查脸部是否发生额外拉伸。
 2. **Sample hands and feet** 记录每人 196 个 Unity 蒙皮结果，包含绑定姿势、六种待机、转弯、飞行、挥手、坐下、游泳和剧情动作。下方验证命令会在三角面上重建接缝邻接关系，排除有意嵌入的甲面，检测躯干、四肢及手脚连续网格的自相交。
-3. **Render Three Views** 输出全身、表情、手脚和换装对照图。**Render hand and foot sequence**、**Render hover sequence**、**Render gesture sequence** 分别输出 384、432 和 1,152 张画面。录像使用每秒 24 帧，分辨率为 1920 × 1080。
+3. **Render face hand and foot orbits** 分别输出面部、手部和足部的环绕帧，每段 288 帧。**Render hand and foot sequence**、**Render hover sequence**、**Render gesture sequence** 分别输出 384、432 和 1,152 张画面。录像使用每秒 24 帧，分辨率为 1920 × 1080。
 4. 在完成上述步骤后执行下列命令。打包脚本只读取指定文件，排除缓存、存档和原始参考图。
 
 ```powershell
-$out='Build/Travelers19'
+$out='Build/Travelers20'
 $check=(Get-ChildItem Build/Checks/Limbs-* -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 blender -b --factory-startup --python-exit-code 1 -P Blender/verify_travelers.py -- "$check/Muguet.limbs" "$check/Rowan.limbs"
-$shots=Get-ChildItem Build/Photos/Travelers-* -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'Rowan-GreetingHand.png') } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-./Blender/TravelerSheet.ps1 -Directory $out -FlightDirectory $shots.FullName
+$orbit=Get-ChildItem Build/Photos/Orbit-* -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'Foot/Orbit0288.png') } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+foreach ($name in 'Face','Hand','Foot') {
+    blender -b --factory-startup --python-exit-code 1 -P Blender/traveler_reel.py -- "$($orbit.FullName)/$name" "$out/Orbit/$name.mp4"
+}
+blender -b --factory-startup --python-exit-code 1 -P Blender/traveler_reel.py -- $orbit.FullName "$out/Orbit/All.mp4"
+python Blender/package_travelers.py $out --four-views
 foreach ($pair in @(@('Details','Details'),@('Hover','Glide'),@('Gestures','Gestures'))) {
     $frames=Get-ChildItem "Build/Photos/$($pair[0])-*" -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     blender -b --factory-startup --python-exit-code 1 -P Blender/traveler_reel.py -- $frames.FullName "$out/$($pair[1]).mp4"
 }
-python Blender/package_travelers.py $out --zip --motion --game Assets/Resources/Travelers
+python Blender/package_travelers.py $out --zip --four-views --motion --game Assets/Resources/Travelers
 ```
 
-可选的实机对照模式接受两套 16:9 截图。将 `Selection.png`、`OnIsland.png`、`Portrait.png`、`Skim.png`、`Knuckles.png`、`Ground.png`、`Arch.png` 分别放入 `$out/Game/Muguet` 和 `$out/Game/Rowan`，执行 `./Blender/TravelerSheet.ps1 -Directory $out -Sheet Client`。选角页和移动画面保留全幅，其他栏从中心取景。带有选角录像时可在本地归档命令中加上 `--client`。同时传入 `--motion --client` 会生成离线对照页 `Review.html` 并放入包中。另有每秒 24 帧的岛上移动实拍时，命名为 `Island.mp4`，放在输出根目录并加上 `--island`。
+加入实机对照时，将 `Selection.png`、`OnIsland.png`、`Portrait.png`、`Skim.png`、`Knuckles.png`、`Ground.png`、`Arch.png` 分别放入 `$out/Game/Muguet` 和 `$out/Game/Rowan`。选角录像命名为 `Entrance.mp4`，放在输出根目录。在归档命令中保留 `--motion --four-views` 并加上 `--client` 会生成离线对照页 `Review.html`。另有每秒 24 帧的岛上移动实拍时，命名为 `Island.mp4`，放在输出根目录并加上 `--island`。
 
 用 **Kongling → Build Windows** 生成 `Build/Windows/Kongling.exe`。启动后点选角色，或用左右键、A、D、Tab 切换，再按回车或空格确认。选择角色不会清除旅程进度。

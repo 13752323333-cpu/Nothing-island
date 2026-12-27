@@ -9,7 +9,7 @@ from mathutils import Vector as V, Matrix
 
 sys.dont_write_bytecode = True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from traveler_studio import renderer,material,light,stage
+from traveler_studio import renderer,material,light,stage,palm_axes
 
 
 def isolate(model,body,tag,hand):
@@ -99,13 +99,20 @@ def study(path,draft,gpu):
         scene.view_settings.exposure=-.08
         scene.render.filepath=str(path.parent/(title+'.png'))
         bpy.ops.render.render(write_still=True)
-    def hand(part,tag,normal,title,wire=False):
+    def hand(part,tag,title,wire=False):
         wrist = rig.data.bones['Hand'+tag].head_local
-        tip = rig.data.bones['MiddleTip'+tag].tail_local
-        center = wrist.lerp(tip,.395)-V((.53 if tag=='.L' else -.53,.848,0))*.0068
-        shoot(part,title,center,V(normal),V((0,0,-1)),.177 if man else .168,.627,wire)
-    fore = V((-sin(radians(8)),-cos(radians(8)),0))
-    medial = V((cos(radians(8)),-sin(radians(8)),0))
+        _,fan,down = palm_axes(rig,tag)
+        # Frame from the actual palm plane. Both the roll and the spread
+        # differ between the two figures. Keep identical framing on the cage.
+        across = down.cross(-fan).normalized()
+        points = [v.co-wrist for v in part.data.vertices if (v.co-wrist).dot(down)>=0]
+        span = [p.dot(across) for p in points]
+        reach = max(p.dot(down) for p in points)
+        h = max(reach*1.42, (max(span)-min(span))*1.84)
+        center = wrist+across*((min(span)+max(span))*.5)+down*(reach-.422*h)
+        shoot(part,title,center,-fan,down,h,.627,wire)
+    fore = V((-sin(radians(6)),-cos(radians(6)),0))
+    medial = V((cos(radians(6)),-sin(radians(6)),0))
     vertical = V((0,0,1))
     ankle = rig.data.bones['Foot.R'].head_local
     center = ankle+fore*(.041 if man else .038)
@@ -115,8 +122,8 @@ def study(path,draft,gpu):
             for part in parts:
                 outline(part)
         suffix = 'Wire' if wire else ''
-        hand(palm,'.L',(-.848,.53,.035),'Palm'+suffix,wire)
-        hand(back,'.R',(-.848,-.53,.035),'Dorsal'+suffix,wire)
+        hand(palm,'.L','Palm'+suffix,wire)
+        hand(back,'.R','Dorsal'+suffix,wire)
         rise=vertical*.799+fore*.602
         shoot(foot,'Instep'+suffix,center-vertical*.009,rise,vertical,.247 if man else .234,.56,wire)
         # Camera faces the medial arch. The opposite foot is hidden.

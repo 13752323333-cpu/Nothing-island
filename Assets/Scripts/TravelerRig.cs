@@ -42,7 +42,7 @@ internal sealed class TravelerRig {
     }
     internal sealed class Side {
         public readonly Joint thigh,calf,foot,toes,clavicle,arm,forearm,palm,forewing,hindwing,petal;
-        public readonly Vector3 forearmAxis,handAxis;
+        public readonly Vector3 forearmAxis,handAxis,knuckleAxis,fanAxis;
         public readonly Joint[] fingers,knuckles,tips,digits;
         readonly Vector3 toePad,heelPad,handCentre;
         public float extension=1;
@@ -64,6 +64,11 @@ internal sealed class TravelerRig {
             Vector3 Axis(Joint a,Joint b)=>model.InverseTransformDirection(a.bone.position-b.bone.position).normalized;
             forearmAxis=Axis(forearm,palm);
             handAxis=Axis(palm,fingers[1]);
+            // The palm is rolled and the fingers are already curved at rest.
+            // Use the fitted knuckles to locate the hinge and the fan plane.
+            float side=index==0?-1:1;
+            knuckleAxis=side*Vector3.ProjectOnPlane(Axis(fingers[3],fingers[0]),handAxis).normalized;
+            fanAxis=side*Vector3.Cross(knuckleAxis,handAxis).normalized;
             var toe=model.InverseTransformPoint(digits[0].bone.position);
             var heel=model.InverseTransformPoint(foot.bone.position);
             toePad=digits[0].bone.InverseTransformPoint(model.TransformPoint(new Vector3(toe.x,0,toe.z+.024f)));

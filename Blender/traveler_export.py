@@ -21,7 +21,8 @@ def export(path,compress=None,glb=False):
     processed = set()
     for o in meshes:
         for kb in o.data.shape_keys.key_blocks[1:] if o.data.shape_keys else ():
-            kb.value = 0
+            if kb.name!='Open smile':
+                kb.value = 0
         for mod in list(o.modifiers):
             if mod.type!='ARMATURE':
                 o.modifiers.remove(mod)
@@ -31,6 +32,9 @@ def export(path,compress=None,glb=False):
             processed.add(ma)
             tr = ma.node_tree
             bs = tr.nodes.get('Principled BSDF')
+            # The portable material exposes its own PBR maps. Leave
+            # the studio's soft jaw fill with the Blender cameras.
+            tr.links.new(bs.outputs[0],tr.nodes['Material Output'].inputs['Surface'])
             albedo = next((n for n in tr.nodes if n.label=='Albedo'),None)
             if albedo:
                 tr.links.new(albedo.outputs[0],bs.inputs['Base Color'])
