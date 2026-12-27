@@ -158,7 +158,11 @@ internal sealed partial class ShoreKin {
             var resident=Witness(i);
             search.Offer(resident.Body,resident.Name,resident.Key,resident.Height,resident.Radius);
         }
-        if(HasVisit(0))search.Offer(returned[0],"小雪兔",InkId.Of(InkId.Return,0,0),.099f,.168f);
+        if(HasVisit(0)){
+            float growth=WildSize.Kit/WildSize.Rabbit;
+            search.Offer(returned[0],"小雪兔",InkId.Of(InkId.Return,0,0),
+                WildSize.Centre(0)*growth,WildSize.Grip(WildSize.Radius(0)*growth));
+        }
         // Three chicks share each baked mesh. Reuse their exact perches
         // but give each chick its own saved state, independent of its nest.
         if((Island==3 || Island==5) && HasVisit(Island)){
@@ -244,7 +248,8 @@ public sealed partial class IslandGame {
                 reefs.SeekInk(inkSearch);
                 craft.SeekInk(inkSearch);
                 if(returnedTo==3 && keepsake && keepsake.childCount>0)
-                    inkSearch.Offer(keepsake.GetChild(keepsake.childCount-1),"青羽雀",InkId.Of(InkId.Return,3,3),.051f,.138f);
+                    inkSearch.Offer(keepsake.GetChild(keepsake.childCount-1),"青羽雀",InkId.Of(InkId.Return,3,3),
+                        WildSize.Centre(3),WildSize.Grip(WildSize.Radius(3)));
             }
             if(p.y>45)meadow.wild.ports.shoal.SeekInk(inkSearch);
             if(p.y>90)winds.SeekInk(inkSearch);

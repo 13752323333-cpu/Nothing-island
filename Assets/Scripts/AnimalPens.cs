@@ -80,6 +80,24 @@ internal sealed partial class AnimalDays {
     }
     internal int Pen(Cell cell,Piece species)=>book.Pen(cell,species);
 }
+internal sealed partial class ParcelLand {
+    // Derived from the host's nest ledger, or the size bit on a guest.
+    // The personal key and routines stay on the host.
+    internal readonly HashSet<Cell> wildHomes=new HashSet<Cell>();
+    internal TileData ForVisitor(Cell q,TileData tile){
+        if(!tile.Animal || !wildHomes.Contains(q))return tile;
+        // Animals only need bit 0 for following. Bit 1 is used in transit
+        // only and stripped before applying the tile in the guest world.
+        return new TileData(tile.kind,tile.turn|2,tile.level,tile.start,tile.offset);
+    }
+    internal void SetFromHost(Cell q,TileData tile){
+        if(tile.Animal && (tile.turn&2)!=0){
+            wildHomes.Add(q);
+            tile=new TileData(tile.kind,tile.turn&1,tile.level,tile.start,tile.offset);
+        }else wildHomes.Remove(q);
+        Set(q,tile);
+    }
+}
 internal sealed partial class ParcelView {
     AnimalDays life;
     bool visiting;
@@ -93,7 +111,10 @@ internal sealed partial class ParcelView {
             day=new AnimalDay();
             int hash=unchecked(cell.x*73856093^cell.y*19349663^cell.z*83492791);
             day.Identify(InkId.Of(13,0,hash&0xfffff),kind,hash);
-        }else day=life.Get(life.Pen(cell,tile.kind),kind);
+        }else{
+            day=life.Get(life.Pen(cell,tile.kind),kind);
+            if(WildPasture.Resident(day.key))land.wildHomes.Add(cell);
+        }
         minds[cell]=day;
     }
     void PenChange(Cell cell,TileData old,TileData tile){
@@ -104,7 +125,10 @@ internal sealed partial class ParcelView {
             }
             return;
         }
-        if(minds.Remove(cell,out var retired) && !visiting)life.Vacate(retired.key,cell,land.applying);
+        if(minds.Remove(cell,out var retired) && !visiting){
+            land.wildHomes.Remove(cell);
+            life.Vacate(retired.key,cell,land.applying);
+        }
         if(tile.Animal){
             if(!visiting)life.ReturnToPen(cell,tile.kind,land.applying);
             Welcome(cell,tile);
@@ -114,7 +138,7 @@ internal sealed partial class ParcelView {
         if(world==life && guest==visiting)return;
         life=world;visiting=guest;minds.Clear();
         if(life==null)return;
-        if(!visiting)life.CheckLand(land);
+        if(!visiting){land.wildHomes.Clear();life.CheckLand(land);}
         foreach(var pair in pets)Welcome(pair.Key,land.Get(pair.Key));
     }
     internal void SeekInk(InkSearch search){

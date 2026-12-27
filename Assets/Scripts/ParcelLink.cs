@@ -64,7 +64,7 @@ internal sealed class ParcelLink : IDisposable {
                 w.Write(serial);w.Write((ushort)i);w.Write((ushort)count);
                 w.Write(mine.food);w.Write(mine.time);w.Write(mine.revision);
                 for(int j=i*PerPage;j<Math.Min((i+1)*PerPage,cells.Count);j++)
-                    ParcelLand.Write(w,cells[j].Key,cells[j].Value);
+                    ParcelLand.Write(w,cells[j].Key,mine.ForVisitor(cells[j].Key,cells[j].Value));
             });
         }
     }
@@ -169,7 +169,7 @@ internal sealed class ParcelLink : IDisposable {
             }
             if(n>ParcelLand.Limit || a>ParcelLand.MaxPets || g>ParcelLand.MaxLiving)return;
             site.time=Math.Max(site.time,current);
-            foreach(var entry in incoming)site.Set(entry.Key,entry.Value);
+            foreach(var entry in incoming)site.SetFromHost(entry.Key,entry.Value);
             site.food=stock;site.revision=version;site.plans=plans;
             guest=site;received=seq;have=null;incoming.Clear();
         }

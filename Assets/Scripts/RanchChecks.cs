@@ -9,6 +9,7 @@ public sealed partial class IslandGame {
     // Batch-only. No writes to PlayerPrefs or to the player's plot file.
     public static void CheckRanch(){
         if(!Application.isBatchMode)throw new InvalidOperationException("Run CheckRanch in batch mode.");
+        WildlifeChecks.Run();
         AnimalChecks.Run();
         CheckBackpack();
         int checks=0;
@@ -92,19 +93,36 @@ public sealed partial class IslandGame {
         Need(result==null && book.lured==0 && land.animals==3 && book.Housed(id),"settle "+result);
         Need(!book.Owns((int)Piece.Hare+kind) && g.SettleWild()!=null,"no licence or second copy");
         var cell=book.nests.Find(n=>n.key==id).cell;
+        void CheckAdult(AnimalDays active){
+            active.Begin(.05f,g.p);
+            view.Roam(1,g.p,g.p,active);
+            var adult=active.Get(id,(AnimalKind)kind);
+            Need(land.wildHomes.Count==1 && land.wildHomes.Contains(cell) &&
+                Mathf.Abs(adult.radius-WildSize.Radius(kind))<.0001f,"adult retained in pen");
+        }
+        CheckAdult(life);
+        var guest=new ParcelLand();
+        var followed=new TileData(land.Get(cell).kind,1,1,100);
+        guest.SetFromHost(cell,land.ForVisitor(cell,followed));
+        Need(guest.wildHomes.Contains(cell) && guest.Get(cell).Equals(followed),"visitor size and follow");
+        guest.SetFromHost(cell,default);
+        Need(!guest.wildHomes.Contains(cell),"clear visitor size");
         Need(land.Recall(false,null,out _)==null && !book.Housed(id) && land.animals==2,"undo");
         Need(land.Recall(true,null,out _)==null && book.Housed(id) && land.animals==3,"redo");
+        CheckAdult(life);
         land.time+=4;
         Need(g.CarryOut(new Order(cell,land.Get(cell).kind,Make.Tend),g.p)==null && land.food==7,"feed");
         Need(ReferenceEquals(target,life.Get(id,(AnimalKind)kind)),"original habits");
         var saved=DewLedger.Decode(JsonUtility.ToJson(book));
         Need(saved.Housed(id) && saved.lured==0 && saved.herbs[herb]==1,"nest reload");
+        CheckAdult(new AnimalDays(saved));
+        CheckAdult(life);
         g.p=world.chart.Home(0);
         Step(0);
         Need(!life.nearby.Exists(a=>a.key==id),"no duplicate");
         Need(g.CarryOut(new Order(cell,Piece.Empty,Make.Erase),(Vector3)front)==null,"release");
         Step(0);
-        Need(life.nearby.Exists(a=>a.key==id),"wild again");
+        Need(life.nearby.Exists(a=>a.key==id) && !land.wildHomes.Contains(cell),"wild again");
         for(int r=0;r<4;r++){
             var turn=new ParcelLand{plans=shop.drawings};
             Need(turn.Plan(new Order(front,Piece.Pen,Make.Place,r),out var blueprint)==null,"rotation");

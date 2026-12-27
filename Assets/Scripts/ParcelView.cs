@@ -128,11 +128,11 @@ internal sealed partial class ParcelView : IDisposable {
             bool visible=(eye-anchor).sqrMagnitude<108*108;
             if(tr.gameObject.activeSelf!=visible)tr.gameObject.SetActive(visible);
             if(!visible)continue;
+            tr.localScale=Vector3.one*WildSize.Pen(id,v.level,land.wildHomes.Contains(q));
             if(life!=null){
                 var day=minds[q];
                 if(visiting)day.Think(life,-1);
                 else day=life.Get(day.key,(AnimalKind)id);
-                tr.localScale=Vector3.one*(WildSize.Pet(id)*(.55f+.15f*Min(3,(int)v.level)));
                 day.AtHome(life,tr,anchor,follow?1.72f:1.16f,DewLedger.Animals[id],true);
                 continue;
             }
@@ -151,7 +151,6 @@ internal sealed partial class ParcelView : IDisposable {
             else at.y+=.048f+(id==0?.12f:.035f)*Max(0,bob);
             var turn=new Vector3(Cos(phase),0,-1.37f*Sin(phase*1.37f));
             tr.SetPositionAndRotation(at,turn.sqrMagnitude>.001f?Quaternion.LookRotation(turn):tr.rotation);
-            tr.localScale=Vector3.one*(WildSize.Pet(id)*(.55f+.15f*Min(3,(int)v.level)));
         }
     }
     internal bool Free(Bounds b){
@@ -174,8 +173,14 @@ internal sealed partial class ParcelView : IDisposable {
         foreach(var pair in soft)if(pair.Value.IntersectRay(ray,out float d) && d>0 && d<near){
             near=d;at=pair.Key;focus=true;
         }
-        foreach(var pair in pets)if(pair.Value.gameObject.activeSelf &&
-            new Bounds(pair.Value.position+Y*.31f,Vector3.one*.88f).IntersectRay(ray,out float d) && d>0 && d<near){
+        foreach(var pair in pets){
+            var tr=pair.Value;
+            if(!tr.gameObject.activeSelf)continue;
+            int id=(int)land.Get(pair.Key).kind-(int)Piece.Hare;
+            float growth=tr.localScale.x/WildSize.Pet(id);
+            var center=tr.position+Y*(WildSize.Centre(id)*growth);
+            var box=new Bounds(center,Vector3.one*Max(.88f,2*WildSize.Radius(id)*growth));
+            if(!box.IntersectRay(ray,out float d) || d<=0 || d>=near)continue;
             near=d;at=pair.Key;focus=true;
         }
         if(focus){

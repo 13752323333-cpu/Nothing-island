@@ -2,19 +2,21 @@
 
 靠近动物后按住 **O**，用逗号和句号切换，滚轮调整远近，按 **F8** 拍照。看一只兔子从找食到低头吃叶子，或夜间靠近林下的发光点，就能看清不同个体的作息。详见[动物的一天](Ink.md#动物的一天)。
 
-下表是 Unity 中从模型顶点量出的代表尺寸，1 个世界单位为 1 米。同一物种会随生长阶段和个体略有变化。照片只用来观察轮廓、关节和花纹，游戏网格与着色由项目代码生成。云端坐骑、云锦鲤和机关上的装饰保留幻想比例。
+下表是 Unity 中按游戏显示比例从模型顶点量出的代表尺寸，1 个世界单位为 1 米。为了在常用视角下看清小动物，林地和牧场按物种固定放大，拉近镜头时体型保持不变。同一物种会随生长阶段和个体略有变化。照片只用来观察轮廓、关节和花纹，游戏网格与着色由项目代码生成。云端坐骑、云锦鲤和机关上的装饰保留幻想比例。
 
 ## 林地与伙伴
 
+从野外用药草引回的动物入栏后保持原有体型。其他牧场幼崽的初始大小是成体的 76%，青羽雀和月眼鸮为 82%。喂食三次长到成体大小。喂食、跟随和繁育条件保持不变。
+
 | 动物 | 游戏内尺寸 | 实拍与形态参考 |
 | --- | --- | --- |
-| 雪耳兔 | 头身约 40.6 厘米 | [欧洲兔](https://mammal.org.uk/british-mammals/european-rabbit)的长后足、宽后躯和耳内绒毛 |
-| 林间小鹿 | 肩高约 57 厘米，含耳高约 90 厘米 | [幼狍](https://www.chasseurs47.com/docs/le-chevreuil-capreolus-capreolus/)的细长四肢、胸腹与白斑 |
-| 赤尾狐 | 头身 71.1 厘米，含尾约 1.11 米 | [赤狐](https://www.wildlifetrusts.org/wildlife-explorer/mammals/red-fox)的尖吻、跗关节和蓬尾 |
-| 青羽雀与雏鸟 | 成鸟长 15.9 厘米，翼展 25.8 厘米，雏鸟约 8.6 至 12.7 厘米 | [燕雀](https://ro.wikipedia.org/wiki/Cintez%C4%83)的翼斑与[幼鸟](https://www.wildvogelhilfe.org/aufzucht_fr/arten_fr/pinson_des_arbres3.html)的浅黄嘴角 |
-| 月眼鸮、雨燕 | 翼展分别约 55.4 和 44.9 厘米 | [小鸮](https://www.featherbase.info/en/species/athene/noctua)的面盘和[雨燕](https://www.naturetouch.info/en/lexicon/details/common-swift.html)的镰形长翼 |
-| 青蛙、刺猬 | 体长约 10.2 和 25.4 厘米 | [林蛙](https://www.wildlifetrusts.org/wildlife-explorer/amphibians/common-frog)的后腿与[刺猬](https://www.fotofitis.nl/dieren/zoogdieren/egel-erinaceus-europaeus/)的棘刺走向 |
-| 蜗牛、萤火虫 | 蜗牛伸展约 7.9 厘米，萤火虫体长约 13 毫米 | [花园蜗牛](https://commons.wikimedia.org/wiki/File:Garden_snail.jpg)的螺旋壳、[萤火虫](https://www.inaturalist.org/observations/191821950)的鞘翅和腹部 |
+| 雪耳兔 | 头身约 52 厘米 | [欧洲兔](https://mammal.org.uk/british-mammals/european-rabbit)的长后足、宽后躯和耳内绒毛 |
+| 林间小鹿 | 肩高约 65 厘米，含耳高约 1.03 米 | [幼狍](https://www.chasseurs47.com/docs/le-chevreuil-capreolus-capreolus/)的细长四肢、胸腹与白斑 |
+| 赤尾狐 | 头身约 78 厘米，含尾约 1.22 米 | [赤狐](https://www.wildlifetrusts.org/wildlife-explorer/mammals/red-fox)的尖吻、跗关节和蓬尾 |
+| 青羽雀与雏鸟 | 成鸟长约 33 厘米，翼展约 54 厘米，剧情鸟巢里的雏鸟约 8.6 至 12.7 厘米 | [燕雀](https://ro.wikipedia.org/wiki/Cintez%C4%83)的翼斑与[幼鸟](https://www.wildvogelhilfe.org/aufzucht_fr/arten_fr/pinson_des_arbres3.html)的浅黄嘴角 |
+| 月眼鸮、雨燕 | 翼展分别约 79 和 61 厘米 | [小鸮](https://www.featherbase.info/en/species/athene/noctua)的面盘和[雨燕](https://www.naturetouch.info/en/lexicon/details/common-swift.html)的镰形长翼 |
+| 青蛙、刺猬 | 体长约 19 和 34 厘米 | [林蛙](https://www.wildlifetrusts.org/wildlife-explorer/amphibians/common-frog)的后腿与[刺猬](https://www.fotofitis.nl/dieren/zoogdieren/egel-erinaceus-europaeus/)的棘刺走向 |
+| 蜗牛、萤火虫 | 蜗牛伸展约 16 厘米，萤火虫体长约 13 毫米 | [花园蜗牛](https://commons.wikimedia.org/wiki/File:Garden_snail.jpg)的螺旋壳、[萤火虫](https://www.inaturalist.org/observations/191821950)的鞘翅和腹部 |
 
 ## 潭底与栈桥
 

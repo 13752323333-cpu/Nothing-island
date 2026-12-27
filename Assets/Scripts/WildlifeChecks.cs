@@ -7,7 +7,8 @@ internal static class WildlifeChecks {
     // Measure actual vertices. Bounds include animation padding, ears
     // contribute to height, and the long brush is not a fox's body.
     internal static void Size(int id,Vector3[] p,Vector2[] tags){
-        float scale=id<7?WildSize.Pet(id):WildSize.Forest(id-7,1);
+        // Validate both the reference proportions and what actually appears in play.
+        float scale=WildSize.Model(id);
         float rump=float.PositiveInfinity,shoulder=0,back=float.NegativeInfinity;
         float front=float.PositiveInfinity;
         var box=new Bounds(p[0],Vector3.zero);
@@ -37,7 +38,31 @@ internal static class WildlifeChecks {
             case 9:Within((back-front)*scale,.033f,.045f,"shell");break;
             case 10:Within(body,.152f,.18f,"length");Within(extent.x,.42f,.48f,"span");break;
         }
-        Debug.Log($"Animal size {(AnimalKind)id} {extent.ToString("F3")} m, length {body:F3} m");
+        float visible=id<7?WildSize.Pet(id):WildSize.Forest(id-7,1);
+        var shown=box.size*visible;
+        float length=(box.max.z-rump)*visible;
+        switch((AnimalKind)id){
+            case AnimalKind.Hare:Within(length,.49f,.55f,"visible body");break;
+            case AnimalKind.Deer:Within(shoulder*visible,.62f,.70f,"visible shoulder");break;
+            case AnimalKind.Fox:Within(length,.73f,.82f,"visible body");break;
+            case AnimalKind.Finch:Within(length,.31f,.36f,"visible length");break;
+            case AnimalKind.Owl:Within(shown.x,.74f,.84f,"visible span");break;
+            case AnimalKind.Frog:Within(length,.17f,.22f,"visible length");break;
+            case AnimalKind.Hedgehog:Within(length,.31f,.37f,"visible length");break;
+            case AnimalKind.Snail:Within(length,.14f,.18f,"visible length");break;
+            case AnimalKind.Swift:Within(shown.x,.56f,.65f,"visible span");break;
+            default:Within(visible,scale,scale,"unchanged sea animal");break;
+        }
+        if(id<5){
+            for(int meal=0;meal<=3;meal++){
+                float juvenile=WildSize.Pen(id,meal,false);
+                Within(WildSize.Pen(id,meal,true),visible,visible,"adopted adult");
+                Within(juvenile,visible*(meal==3?1:id>=3?.8f:.75f),visible,"growth");
+                if(meal>0 && juvenile<=WildSize.Pen(id,meal-1,false))
+                    throw new InvalidOperationException("Missing growth stage "+id);
+            }
+        }
+        Debug.Log($"Animal size {(AnimalKind)id} {shown.ToString("F3")} m, length {length:F3} m, reference {body:F3} m");
     }
     static void Small(Mesh skin,int nest=-1,int slot=0){
         try{
