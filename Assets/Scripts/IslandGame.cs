@@ -363,7 +363,8 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(!glide && !fast && MailRun && !grounded){
             // Ease off close to the marked lawn. Holding Q always overrides
             // the approach speed and the direction remains fully manual.
-            float d=RimLetters.Range(meadow.chart.rim[rimMail.Target],p);
+            float d=rimMail.ForDeck?meadow.wild.ports.docks[rimMail.Target].Range(p):
+                RimLetters.Range(meadow.chart.rim[rimMail.Target],p);
             speed=Mathf.Min(speed,Mathf.Max(6.1f,Mathf.Sqrt(31*d)));
         }
         if(!glide)flight.Steer(ref velocity,move,speed,p.y,swimming?34:grounded?29:17,dt);
@@ -559,6 +560,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         meadow.wake.Tick(clock,dt,p,together,other);
         forestLife.Step(dt,p,rest&&grounded&&travelSpeed<.12f,grounded&&!swimming,resident==0,other,guestLow,ambientVolume);
         meadow.Step(clock,view.transform,p,mask,resident);
+        CheckMooring();
         cove.Step(clock);
         reefs.Step(clock,p,view.transform,resident,together?(Vector3?)other:null);
         if(!springMist && passage.Cover>0)springMist=view.gameObject.AddComponent<SpringMist>();

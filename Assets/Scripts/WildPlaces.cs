@@ -9,6 +9,7 @@ internal sealed partial class WildPlaces : System.IDisposable {
     internal readonly WildAtlas atlas;
     internal readonly BriarField field;
     readonly Meadow meadow;
+    internal readonly SkyPorts ports;
     WaysideSoil survey;
     // HiddenCove is installed immediately after Meadow. Wait for the first
     // placement or frame so its jetty, gate and willows take part too.
@@ -109,6 +110,7 @@ internal sealed partial class WildPlaces : System.IDisposable {
             }
         }
         BuildRims(world,regions);
+        ports=new SkyPorts(world.chart,root);
         all=regions.ToArray();
         Physics.SyncTransforms();
 
@@ -197,6 +199,7 @@ internal sealed partial class WildPlaces : System.IDisposable {
         }
         Roam(eye,feet,wake,t);
         FallsMist(eye,feet,wake,t);
+        ports.Step(eye,feet,wake,t,audio);
         wind.Flush();
     }
     const float TauTurn=2*PI/1.49f;
@@ -204,6 +207,6 @@ internal sealed partial class WildPlaces : System.IDisposable {
         if(lens)lens.field=null;
         if(root){root.gameObject.SetActive(false);IslandResources.Free(root.gameObject);}
         foreach(var form in models.Values)form.Release();
-        IslandResources.Free(paint);field.Dispose();wind.Dispose();survey?.Dispose();
+        IslandResources.Free(paint);field.Dispose();wind.Dispose();ports.Dispose();survey?.Dispose();
     }
 }

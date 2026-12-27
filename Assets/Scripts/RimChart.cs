@@ -30,14 +30,28 @@ public sealed partial class IslandGame {
         }
         return pick;
     }
+    int PickDeck(Vector2 cursor){
+        int best=-1;
+        float radius=9.23f*9.23f;
+        var docks=meadow.wild.ports.docks;
+        for(int i=0;i<docks.Length;i++){
+            float d=(MailPoint(docks[i].landing)-cursor).sqrMagnitude;
+            if(d>=radius)continue;
+            best=i;radius=d;
+        }
+        return best;
+    }
     void TurnPost(int amount){
         mailFocus=(mailFocus+RimSurface.Count+amount)%RimSurface.Count;
     }
     void MailChart(float a,ChartRect page){
         var isles=meadow.chart.rim;
         int near=rimMail.Nearest(isles,p,true);
-        int pick=PickPost(page.Cursor);
-        int goal=rimMail.Target;
+        var ports=meadow.wild.ports;
+        int deck=PickDeck(page.Cursor);
+        int pick=deck<0?PickPost(page.Cursor):-1;
+        int goal=rimMail.ForDeck?-1:rimMail.Target;
+        int boat=rimMail.ForDeck?rimMail.Target:-1;
         if(pick>=0)mailFocus=pick;
         if(mailFocus<0)mailFocus=near>=0?near:0;
         int active=mailFocus;
@@ -63,7 +77,9 @@ public sealed partial class IslandGame {
         for(int i=0;i<isles.Length;i++){
             var p0=MailPoint(isles[i].Center);
             var p1=MailPoint(isles[(i+1)%isles.Length].Center);
-            Track(p0,p1,6,WithAlpha(UiCeladon,.29f*a),1.14f);
+            var q=MailPoint(ports.docks[i].landing);
+            Track(p0,q,6,WithAlpha(UiCeladon,.29f*a),1.14f);
+            Track(q,p1,6,WithAlpha(UiCeladon,.29f*a),1.14f);
         }
         for(int i=0;i<=HiddenCove.Index;i++){
             var land=i==HiddenCove.Index?null:meadow.chart.islands[i];
@@ -71,7 +87,9 @@ public sealed partial class IslandGame {
             shores.Draw(land,i,page.Point(center),false,RimScale);
         }
         var here=MailMarker(p);
-        if(goal>=0)Track(here,MailPoint(isles[goal].landing),5,honey,1.49f);
+        if(boat>=0)Track(here,MailPoint(ports.docks[boat].landing),5,honey,1.49f);
+        else if(goal>=0)Track(here,MailPoint(isles[goal].landing),5,honey,1.49f);
+        else if(deck>=0)Track(here,MailPoint(ports.docks[deck].landing),6,WithAlpha(UiGold,.61f*a),1.26f);
         else Track(here,MailPoint(isles[active].landing),6,WithAlpha(UiIvory,.42f*a),1.23f);
         for(int i=0;i<isles.Length;i++){
             var q=MailPoint(isles[i].Center);
@@ -82,29 +100,53 @@ public sealed partial class IslandGame {
             if(!read)Dot(q,11.8f,night);
             DrawStyledText(page.Box(q.x-13,q.y-12,26,24),(i+1).ToString(),text,13,read?UiMistDeep:ink,a);
         }
-        if(paired && DeepSea.Region(other)<0)Dot(MailMarker(other),4.5f,WithAlpha(new Color(.13f,1,.94f),a));
+        for(int i=0;i<ports.docks.Length;i++){
+            var dock=ports.docks[i];var q=MailPoint(dock.landing);
+            if(i==boat||i==deck)Halo(q,8.93f,1.56f,i==boat?honey:white);
+            float r=i==deck?5.65f:4.73f;
+            Dot(q,r+.79f,night);
+            Dot(q,r,honey);
+            Dot(q-Vector2.up*r,1.36f,honey);
+            Dot(q+Vector2.up*(r+1.16f),1.46f,honey);
+            Dot(q,r-1.47f,dock.lit?white:night);
+        }
+        if(paired && DeepSea.Region(other)<0)Dot(MailMarker(other),4.5f,sea);
         var front=new Vector2(Sin(yaw*Deg2Rad),-Cos(yaw*Deg2Rad));
         // Keep the digits readable even when standing under an arrival pin.
-        if(PickPost(here)>=0){
+        int onBoat=PickDeck(here);
+        if(onBoat>=0){
+            var q=MailPoint(ports.docks[onBoat].landing);
+            here=q+(RimCenter-q).normalized*17;
+        }else if(PickPost(here)>=0){
             var q=MailPoint(isles[PickPost(here)].Center);
             here=q+(RimCenter-q).normalized*22;
         }
         Dot(here,6.35f,night);Dot(here,4.84f,honey);Dot(here,1.91f,night);
         Dot(here+front*7.75f,1.86f,honey);
         LabelColored(page.Box(13,351,117,28),"空心   待拆",13,UiIvory,.87f*a);
+        LabelColored(page.Box(9,314,115,29),"舟灯  "+ports.Total+" / 18",14,UiGold,.96f*a);
+        LabelColored(page.Box(379,314,115,29),"点金灯登舟",14,UiGold,.96f*a);
         LabelColored(page.Box(370,351,118,28),"实心   已读",13,UiCeladon,.87f*a);
         Hairline(page.x+16,page.y+389,468);
         string title=RimSurface.Names[active];
         int distance=RoundToInt((isles[active].landing-p).magnitude);
-        LabelColored(page.Box(10,395,480,28),title+"   ·   "+distance+" 米   ·   "+
+        int preview=deck>=0?deck:pick<0?boat:-1;
+        if(preview>=0){
+            var dock=ports.docks[preview];
+            distance=RoundToInt((dock.landing-p).magnitude);
+            LabelColored(page.Box(10,395,480,28),"候风舟  ·  "+SkyPorts.Name(preview)+"  ·  "+distance+
+                " 米  ·  "+(dock.lit?"舟灯已亮":"落脚点灯"),15,UiGold,a);
+        }else LabelColored(page.Box(10,395,480,28),title+"   ·   "+distance+" 米   ·   "+
             (rimMail.Read(active)?"已读":"待拆")+"   ·   点击标记引航",15,pick>=0?UiGold:UiIvory,a);
-        if(ActionButton(page.Box(15,430,132,29),"结束引航",false,goal>=0,a,14,goal>=0)){
-            rimMail.Target=-1;Say("已收起远屿航线");
+        bool guided=rimMail.Target>=0;
+        if(ActionButton(page.Box(15,430,132,29),"结束引航",false,guided,a,14,guided)){
+            rimMail.Clear();Say("已收起远屿航线");
         }
         if(ActionButton(page.Box(157,430,172,29),"前往最近未读",true,false,a,14,near>=0))FlyToPost(near);
         if(ActionButton(page.Box(339,430,146,29),"飞往"+title,false,false,a,14))FlyToPost(active);
-        if(journalOpen && ReadingRim && pick>=0 && eventNow.type==EventType.MouseDown && eventNow.button==0){
-            eventNow.Use();PlayUiTone(.13f,1.22f);FlyToPost(pick);
+        if(journalOpen && ReadingRim && (pick>=0||deck>=0) && eventNow.type==EventType.MouseDown && eventNow.button==0){
+            eventNow.Use();PlayUiTone(.13f,1.22f);
+            FlyToPost(deck>=0?deck:pick,deck>=0);
         }
     }
     void MailAlbum(float x,float y,float width,float a){
@@ -127,6 +169,7 @@ public sealed partial class IslandGame {
         Hairline(page.x+20,page.y+384,width-40);
         string how=rimMail.Mask==RimLetters.Full?"十八封信都归了巢。再去一回，燕子还记得你。":
             "空格升空，按 Q 乘风。接近信箱后松开 Q，按 Shift 降落。";
-        DrawStyledText(page.Box(21,393,width-42,61),how,prose,14,UiMuted,a);
+        DrawStyledText(page.Box(21,389,width-42,48),how,prose,14,UiMuted,a);
+        DrawStyledText(page.Box(21,436,width-42,25),"Shift + 回车   ·   前往这座岛旁的候风舟",textLeft,13,UiGold,a);
     }
 }

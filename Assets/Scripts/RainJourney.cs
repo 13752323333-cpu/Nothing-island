@@ -111,6 +111,11 @@ public sealed partial class IslandGame {
         q=default;name=null;
         if(ritual.AtKey || duel.Active || ritual.Performing)return false;
         if(MailRun){
+            if(rimMail.ForDeck){
+                q=meadow.wild.ports.docks[rimMail.Target].Aim(p);
+                name="候风舟 · "+SkyPorts.Name(rimMail.Target);
+                return true;
+            }
             var rim=meadow.chart.rim[rimMail.Target];
             q=RimLetters.Aim(rim,p);
             name=RimSurface.Names[rim.index];
@@ -213,7 +218,10 @@ public sealed partial class IslandGame {
             if(Input.GetKeyDown(KeyCode.LeftArrow)){if(ReadingRim)TurnPost(-1);else StepLetterPage(-1);}
             if(Input.GetKeyDown(KeyCode.RightArrow)){if(ReadingRim)TurnPost(1);else StepLetterPage(1);}
             if(RimOpen && Input.GetKeyDown(KeyCode.G)){ChangeMailChart();PlayUiTone(.11f,1.18f);}
-            if(ReadingRim && Input.GetKeyDown(KeyCode.Return)){FlyToPost(mailFocus);return true;}
+            if(ReadingRim && Input.GetKeyDown(KeyCode.Return)){
+                FlyToPost(mailFocus,Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
+                return true;
+            }
             if(Input.GetKeyDown(KeyCode.UpArrow))StepShoreTarget(-1);
             if(Input.GetKeyDown(KeyCode.DownArrow))StepShoreTarget(1);
             if(deep.Active && Input.GetKeyDown(KeyCode.G))ChangeSeaChart();
