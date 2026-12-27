@@ -62,13 +62,14 @@ public sealed partial class IslandGame {
     bool CanFaceInk=>HandsFree && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt) &&
         !Input.GetKey(KeyCode.O) && !uiWantReturn && !uiWantCross;
     void PrepareHands(){
-        signs.Read(PlayerPrefs.GetInt(InkSigns.Preference,0x4321));
+        signs.Sync(new InkArts(dew));
         self.Signs=signs;
     }
     void ResetHands(){
         trigger.Cancel();signs.ClearField();shoulder=0;primaryFire=false;pressedSign=0;
     }
     void HandClock(float dt){
+        signs.Sync(duel.Active?duel.Arts:new InkArts(dew));
         if(!journalOpen)signPage=false;
         primaryFire=false;pressedSign=0;
         if(!CanFaceInk || !Application.isFocused)trigger.Cancel();

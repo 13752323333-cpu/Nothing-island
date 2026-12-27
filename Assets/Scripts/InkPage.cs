@@ -108,6 +108,10 @@ public sealed partial class IslandGame {
     void ChargeRow(Rect area){
         var arts=duel.Arts;
         float x=area.x+174,y=area.y+25;
+        if(!arts.Active){
+            DrawStyledText(new Rect(x,y-15,192,30),"佩戴首饰解锁 F / G",textLeft,15,UiMuted,1);
+            return;
+        }
         Color color=duel.Ready?UiGold:UiCeladon;
         DrawStyledText(new Rect(x,y-15,88,30),"G   "+arts.Spell,textLeft,16,color,1);
         for(int i=0;i<arts.Petals;i++)
@@ -119,12 +123,14 @@ public sealed partial class IslandGame {
         if(duel.Frost>0)return "凝霜已定住墨影和墨刺    ·    按住左键连发";
         if(duel.Lull>0)return "月海潮已定住墨影    ·    按住左键继续施法";
         if(duel.Guard>0)return "护翼正将墨刺化作铃光";
+        if(danger && !duel.Arts.Active)return "墨刺将至    ·    侧身避开攻击";
         if(danger)return duel.Rest>0?"墨刺将至    ·    侧身避开，等待护翼恢复":"墨刺将至    ·    侧身避开，或在近身时按 F";
         if(duel.Ready)return "莲光已满    ·    按 G 施放"+duel.Arts.Spell;
         if(duel.Protected)return duel.Wild?"先解开两侧的墨团    ·    按住左键追踪施法":"先净化两侧的墨翼    ·    按住左键追踪施法";
         if(duel.Chapter==0)return "按住左键    ·    铃光只会追着墨走，小兔是安全的";
+        if(!duel.Arts.Active)return "按住左键普攻    ·    侧身闪避    ·    长按 B 静听";
         if(duel.Wild && duel.Age<4)return InkMood.Tell[duel.Mood];
-        return "左键净墨    ·    1–4 释放手势    ·    X 转向墨影";
+        return "左键净墨    ·    1–4 首饰技能    ·    X 转向墨影";
     }
     string InkCountdown(){
         long left=dew.nextInkUtc-DewLedger.InkNow;
@@ -178,9 +184,9 @@ public sealed partial class IslandGame {
         }else DewText(x+23,y+351,421,"去散散步吧，岛上已经安静下来了。",16,UiIvory);
         x+=496;
         DewText(x,y,500,"精灵的铃光",21,UiGold);
-        DewCopy(x,y+42,491,57,"沾墨动物靠近会攻击。X 循墨，按住左键连续普攻。\nTab 再按 Q 装配手势，数字 1–4 释放。",16);
+        DewCopy(x,y+42,491,57,"沾墨动物靠近会攻击。X 循墨，按住左键连续普攻。\n向村民兑换首饰。Tab 再按 Q 佩戴，数字 1–4 释放。",16);
         DewText(x,y+105,495,"E 也可追踪    ·    F 护翼反击    ·    长按 B 静听",16);
-        DewText(x,y+142,495,"心光 "+arts.Hearts+" 点     ·     命中积攒 "+arts.Petals+" 瓣莲光后按 G",16,UiGold);
+        DewText(x,y+142,495,!arts.Active?"未佩戴首饰    ·    左键普攻，长按 B 静听":"心光 "+arts.Hearts+" 点     ·     命中积攒 "+arts.Petals+" 瓣莲光后按 G",16,UiGold);
         DewCopy(x,y+179,493,48,arts.Gift,16);
         Hairline(x,y+235,494);
         DewText(x,y+250,320,"穿戴中的增益",19);
@@ -188,7 +194,7 @@ public sealed partial class IslandGame {
         for(int i=0;i<4;i++){
             int id=dew.worn[i];
             string line=id<0?DewLedger.Slots[i]+"    /    未穿戴":DewLedger.Clothes[id]+"    /    "+
-                (i==3?"G   "+arts.Spell:InkArts.Effects[id]);
+                (i+1)+" 键  "+InkSigns.Names[InkArts.Sign(id)];
             DewText(x,y+291+31*i,492,line,15,id>=0?UiCeladon:UiMuted);
         }
     }

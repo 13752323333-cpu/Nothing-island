@@ -181,7 +181,7 @@ internal sealed partial class InkDuel {
         }
         Age+=dt;Guard=Max(0,Guard-dt);Rest=Max(0,Rest-dt);Fired=Max(0,Fired-dt);
         Bloom=Max(0,Bloom-dt);Lull=Max(0,Lull-dt);Frost=Max(0,Frost-dt);
-        if(guard && Rest<=0)RaiseGuard(Arts.Guard);
+        if(guard && Arts.Active && Rest<=0)RaiseGuard(Arts.Guard);
         for(int i=0;i<Count;i++){
             var foe=Foes[i];
             if(foe.Hearts<=0)continue;

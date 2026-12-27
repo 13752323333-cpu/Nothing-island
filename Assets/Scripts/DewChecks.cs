@@ -10,6 +10,7 @@ internal static class DewChecks {
         if(!ok)throw new InvalidOperationException("After rain · "+label);
     }
     static DewLedger RoundTrip(DewLedger d)=>DewLedger.Decode(JsonUtility.ToJson(d));
+    static bool Buy(DewLedger data,int id)=>data.Exchange(VillageMarket.Seller(id),id,false)==null;
     static void CheckFlowers(){
         var d=RoundTrip(new DewLedger());
         Require(!d.Pick(-1) && !d.Pick(d.shoots.Length) && !d.ApplyMakeup(0) && d.Deliver(0)==0,"empty herb bag");
@@ -18,10 +19,12 @@ internal static class DewChecks {
         d.Grow(63);d=RoundTrip(d);
         Require(!d.Pick(0) && d.shoots[0]==57 && !d.ApplyMakeup(0) && d.herbs[0]==1,"partial ingredients and reload");
         d.Grow(57);
-        Require(d.Pick(0) && d.Pick(1) && d.ApplyMakeup(0) && d.makeup==1 && d.herbs[0]==1 && d.herbs[1]==0,"first recipe");
-        Require(d.ApplyMakeup(0) && d.makeup==0 && d.ApplyMakeup(0) && d.herbs[0]==1 && !d.ApplyMakeup(3),"reusable and locked");
+        Require(d.Pick(0) && d.Pick(1) && !d.ApplyMakeup(0),"no crafting bypass");
+        Require(d.Exchange(VillageMarket.Seller(IslandItems.Flower),IslandItems.Flower,true)==null &&
+            d.ApplyMakeup(0) && d.makeup==1 && d.herbs[0]==0 && d.herbs[1]==1,"first exchange");
+        Require(d.ApplyMakeup(0) && d.makeup==0 && d.ApplyMakeup(0) && d.herbs[0]==0 && !d.ApplyMakeup(3),"reusable and locked");
         d=RoundTrip(d);
-        Require(d.Made(0) && d.makeup==1 && d.shoots[0]>0 && d.Deliver(0)==0 && d.herbs[0]==1,"retained cosmetic");
+        Require(d.Made(0) && d.makeup==1 && d.shoots[0]>0 && d.Deliver(0)==0 && d.herbs[0]==0,"retained cosmetic");
         d.herbs[0]=99;Require(!d.Pick(4) && d.shoots[4]==0,"full bag");
         d=RoundTrip(new DewLedger());
         for(int island=0;island<7;island++){
@@ -29,12 +32,12 @@ internal static class DewChecks {
             d.follow=1+DewLedger.HerbTrail+island;
             Require(d.Deliver(island)==14 && d.Deliver(island)==0 && d.follow==0,"one handover");
             d=RoundTrip(d);
-            Require(d.Made(3)==(island==6),"seven island reward");
+            Require(!d.Made(3),"no free cosmetic");
             Array.Clear(d.herbs,0,d.herbs.Length);
         }
-        Require(d.dew==98+84 && d.ApplyMakeup(3) && d.makeup==4 && DewLedger.Count(d.outer)==28,"all herb gifts");
+        Require(d.dew==98+84 && Buy(d,IslandItems.Flower+3) && d.ApplyMakeup(3) && d.makeup==4 && DewLedger.Count(d.outer)==28,"all herb gifts");
         d.Grow(120);d.follow=1+DewLedger.RimTrail;
-        Require(d.Pick(0) && d.follow!=0 && d.Pick(8) && d.follow==0 && d.dew==182,"outer patrol does not repay");
+        Require(d.Pick(0) && d.follow!=0 && d.Pick(8) && d.follow==0 && d.dew==174,"outer patrol does not repay");
         d=DewLedger.Decode("{\"orders\":1,\"makeup\":4,\"follow\":27,\"herbs\":[-4,428],\"shoots\":[-1,140]}");
         Require(d.makeup==0 && d.follow==0 && d.herbs[0]==0 && d.herbs[1]==99 && d.shoots[1]==0 && d.shoots.Length==DewLedger.ShootCount,"herb migration");
         foreach(int stride in new[]{8,12,16}){
@@ -90,7 +93,8 @@ internal static class DewChecks {
         b.shoots[8]=1;
         Require(Seek()<0 && Seek(DewLedger.RimTrail)<0,"wait for mature plant");
         b.Grow(120);
-        b.orders=127;b=RoundTrip(b);
+        b.orders=127;b=RoundTrip(b);b.dew=8;
+        Require(!b.Made(3) && Buy(b,IslandItems.Flower+3),"buy festival ornament");
         Require(b.ApplyMakeup(3) && b.makeup==4 && Seek()==8 && Seek(DewLedger.HerbTrail)==11,"twins and order");
         Require(b.Pick(8) && Seek()==11 && b.Pick(11) && Seek()==0,"unvisited outer priority");
         Array.Resize(ref sites,DewLedger.FieldSlots);
@@ -145,12 +149,12 @@ internal static class DewChecks {
         }
         var d=RoundTrip(new DewLedger());
         d.follow=7;Require(RoundTrip(d).follow==7,"resume tracking");
-        Require(!d.Purchase(0) && !d.Wear(0) && !d.Call(0) && d.dew==0 && d.active==-1,"empty purse");
-        Require(!d.Purchase(-1) && !d.Purchase(24) && !d.Wear(15) && d.Arrange(8,1,0)<0,"bounds");
-        Require(d.Explore(0)==18 && d.Explore(0)==0 && d.Call(0) && d.Befriend()==6 && d.Befriend()<0,"first ruin");
-        Require(d.Purchase(0) && d.Wear(0) && !d.Purchase(0) && d.dew==12,"single debit");
+        Require(!Buy(d,IslandItems.Wear) && !d.Wear(0) && !d.Call(0) && d.dew==0 && d.active==-1,"empty purse");
+        Require(!Buy(d,-1) && !Buy(d,102) && !d.Wear(15) && d.Arrange(8,1,0)<0,"bounds");
+        Require(d.Explore(0)==18 && d.Explore(0)==0 && !d.CanCall(0) && Buy(d,IslandItems.Pet) && d.Call(0) && d.Befriend()==6 && d.Befriend()<0,"first ruin");
+        Require(Buy(d,IslandItems.Wear) && d.Wear(0) && !Buy(d,IslandItems.Wear) && d.dew==0,"single debit");
         d=RoundTrip(d);
-        Require(d.worn[0]==0 && d.Has(0) && d.Wear(0) && d.worn[0]==-1 && d.dew==12,"unwear");
+        Require(d.worn[0]==0 && d.Has(0) && d.Wear(0) && d.worn[0]==-1 && d.dew==0,"unwear");
         Require(d.Explore(1)==12 && d.Explore(14)==24 && d.circuit==0 && d.circuits==1,"sea and sky circuit");
         Require(d.Explore(14)==0 && d.Explore(0)==0 && d.Explore(1)==12 && d.circuits==2,"repeat tour");
         for(int i=2;i<18;i++)d.Explore(i);
@@ -164,7 +168,7 @@ internal static class DewChecks {
                 d.Advance(i,step,photo);d=RoundTrip(d);
                 Require(d.story[i]==step+1 && d.Advance(i,step,photo)==0,"single chapter credit");
             }
-            Require(d.Finished(i) && d.CanCall(i),"chapter gift");
+            Require(d.Finished(i) && d.CanCall(i)==(i==0),"chapters no longer give companions");
         }
         Require(d.Chapters==7 && d.dew==saved+7*DewLedger.ChapterGift && d.album==63,"all letters");
         Require(d.follow==0,"completed trail clears on reload");
@@ -177,21 +181,22 @@ internal static class DewChecks {
         }
         Require(d.dew==saved+112 && d.attended==127 && d.weather==0,"full season");
         d.Gather();d.Gather();Require(d.Gather()==8,"return event");
-        Require(d.Arrange(0,1,5)==3 && d.Arrange(0,1,1)==0 && d.turn[0]==1,"one-time gardening");
+        Require(d.Arrange(0,1,5)<0 && Buy(d,IslandItems.Home) && d.Arrange(0,1,5)==3 && d.Arrange(0,1,1)==0 && d.turn[0]==1,"one-time gardening");
         Require(d.Water()==3 && d.Water()<0,"watering cadence");
         d.Tick(60);Require(d.Water()==3,"bud");
         d.Tick(60);Require(d.Water()==10 && d.Water()<0,"flower");
         for(int i=0;i<12;i++){
-            if(!d.Has(i))Require(d.Purchase(i),"reachable wardrobe");
+            if(!d.Has(i))Require(Buy(d,IslandItems.Wear+i),"reachable wardrobe");
             Require(d.Wear(i),"equip");
         }
         for(int i=1;i<12;i++){
-            if(!d.Has(i+12))Require(d.Purchase(i+12),"reachable garden");
+            if(!d.Has(i+12))Require(Buy(d,IslandItems.Home+i-1),"reachable garden");
             Require(d.Arrange(i%8,i,3)>=0,"layout");
         }
         d=RoundTrip(d);
         for(int i=0;i<4;i++)Require(d.worn[i]==i*3+2,"four independent slots");
         for(int i=0;i<7;i++){
+            if(!d.CanCall(i))Require(Buy(d,IslandItems.Pet+i),"buy companion");
             if(d.active!=i)Require(d.Call(i),"adopt");
             for(int j=d.bond[i];j<6;j++){
                 d.Adventure();Require(d.Befriend()>=0 && d.Befriend()<0,"bond needs activity");
@@ -200,7 +205,7 @@ internal static class DewChecks {
         }
         var old=DewLedger.Decode("{\"dew\":-22,\"weather\":-1,\"story\":[100],\"active\":73,\"garden\":[89],\"worn\":[0,1,2,3]}");
         Require(old.dew==0 && old.active==-1 && old.weather==0 && old.worn[0]==-1 && old.garden[0]==0,"safe migration");
-        Debug.Log("After rain passed: 768 unlocks, 18 sites, 7 chapters, 7 events, 7 companions, 12 looks, 8 plots, 84 sprigs, 7 commissions, 4 recipes, butterfly guidance, reload and duplicate guards.");
+        Debug.Log("After rain passed: 768 unlocks, 18 sites, 7 chapters, 7 events, 7 companions, 12 looks, 8 plots, 84 sprigs, 7 commissions, 4 cosmetics, butterfly guidance, reload and duplicate guards.");
     }
 }
 #endif

@@ -10,7 +10,7 @@ internal static class InkChecks {
     }
     static InkArts Equip(params int[] styles){
         var book=new DewLedger{dew=999};
-        foreach(int id in styles)Assert(book.Purchase(id) && book.Wear(id),"unlock "+id);
+        foreach(int id in styles)Assert(book.Exchange(VillageMarket.Seller(IslandItems.Wear+id),IslandItems.Wear+id,false)==null && book.Wear(id),"unlock "+id);
         return new InkArts(book);
     }
     static void Ledgers(){
@@ -112,7 +112,7 @@ internal static class InkChecks {
         Assert(fast.Delay==.6f && fast.Hearts==4 && fast.Skill==1,"mist");
         Assert(twin.Petals==3 && twin.Guard>GuardTime+.24f && twin.Skill==2,"petals");
         Assert(star.Safety>1.97f && star.Skill==3,"tide");
-        foreach(var arts in new[]{fast,twin,star,empty}){
+        foreach(var arts in new[]{fast,twin,star,Equip(0)}){
             var duel=new InkDuel();
             duel.Begin(Roaming,Start+Look*6,Start,Look,arts,InkMood.Blame);
             Assert(duel.Hearts==arts.Hearts && duel.Petals==(arts.Has(3)?2:0),"opening spell");
@@ -209,7 +209,7 @@ internal static class InkChecks {
     }
     static void Defense(){
         var duel=new InkDuel();
-        duel.Begin(Roaming,Start+Look*6,Start,Look,default,InkMood.Envy);
+        duel.Begin(Roaming,Start+Look*6,Start,Look,Equip(0),InkMood.Envy);
         var chest=Start+Vector3.up;
         var incoming=new Spark{At=chest+Look*3,Velocity=-Look*9,Life=3,Owner=0};
         duel.Sparks[0]=incoming;

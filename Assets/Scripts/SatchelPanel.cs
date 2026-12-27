@@ -59,7 +59,9 @@ public sealed partial class IslandGame {
         GUI.DrawTexture(rect,wedge.Texture());
     }
     string PackDescribe(int id){
-        if(id==0)return "从左侧选择分类，找到想带在身边的物品。";
+        if(id==0)return "选分类查看货品。与村民交谈按 J，用草药或雨露兑换。";
+        if(!dew.Owns(id))return Vendor(id)+"   对话按 J\n"+VillageMarket.Cost(id)+
+            (I.Page(id)==I.OutfitPage?"\n"+InkArts.Bonus(id-I.Wear):I.Stackable(id)?"\n野采存入钱袋，兑换后入包。":"");
         if(id<=16)return "可逐格放置或框选铺设。选好后用 C 给已有地块换材质。";
         if(id<=40)return id switch{
             17=>"铺出台阶，接起高低错落的地面。R 改变朝向。",
@@ -85,26 +87,18 @@ public sealed partial class IslandGame {
         }
         if(I.Garden(id)){
             if(id==I.Clear)return "选择树冠小屋中的位置，收起原有摆件。以后仍可放回。";
-            string own=PackUnowned(id)?"确认摆放时兑换，需 "+DewLedger.Cost(I.Furniture(id)+12)+" 雨露。":"已获得，可重复摆放。";
-            return "树冠小屋 · "+own+"\n先选位置试摆，按 R 转向。";
+            return "树冠小屋 · 可重复摆放。\n先选位置试摆，按 R 转向。";
         }
-        if(id<I.Herb){
-            int i=id-I.Wear;
-            return DewLedger.Slots[i/3]+" · "+(OnBody(id)?"已穿戴，再选一次即可取下。":
-                dew.Has(i)?"已获得，可随时更换。":"需 "+DewLedger.Cost(i)+" 雨露。兑换后可反复穿戴。");
-        }
-        if(id<I.Flower)return "携带 "+dew.herbs[id-I.Herb]+" / 99    ·    每叠 64\n用于调制花露、岛民委托和交换图纸。选择后引路至采集点。";
-        if(id<I.Pet){
-            int i=id-I.Flower;
-            return DewLedger.Scent[i]+"。\n"+(dew.Made(i)?"已获得，启用不再消耗材料。":i<3?dew.Ingredients(i):"七封委托的回礼。");
-        }
+        if(id<I.Herb)return InkArts.Bonus(id-I.Wear)+"\n"+InkArts.Effects[id-I.Wear];
+        if(id<I.Flower)return "已兑换 "+dew.Packed(id-I.Herb)+" 株，合计 "+dew.herbs[id-I.Herb]+" 株\n交委托或兑换物品时，优先使用野采草药。";
+        if(id<I.Pet)return DewLedger.Scent[id-I.Flower]+"。\n可反复使用。";
         if(id<I.Bell)return DewFriends[id-I.Pet]+"\n"+(OnBody(id)?"正在同行。":"唤来后可以一起旅行。");
         return id switch{
             I.Bell=>"让风铃与附近的遗迹、回忆和潮声共鸣。",
             I.Compass=>"显示或收起光路，跟随指引前往下一站。",
             I.Chart=>"翻阅岛屿地图、旅途进度和来信。",
             I.Camera=>"藏起界面，拍下眼前的岛屿，存入 Photos。",
-            I.Florist=>"查看花露配方、寻找花草或承接七岛委托。",
+            I.Florist=>"查看花露效果、寻找花草或承接七岛委托。",
             I.Memories=>"光种  "+Count()+" / 18\n重看旅途中收下的信物与故事。",
             I.Trails=>"查看雨后委托、地图宝箱和旅途中的收藏。",
             I.Ink=>"查看净化记录，寻找仍沾着墨迹的生灵。",
@@ -156,13 +150,13 @@ public sealed partial class IslandGame {
     }
     void ItemBadge(int id,Rect r,bool locked,int cell){
         if(I.Stackable(id)){
-            int n=Satchel.InRange(cell)?Bag.At(cell).count:dew.herbs[id-I.Herb];
+            int n=Satchel.InRange(cell)?Bag.At(cell).count:dew.Packed(id-I.Herb);
             if(handSource>=0 && handSource==cell)n-=handAmount;
             if(n<=0)return;
             var counter=new Rect(r.xMax-29,r.yMax-20,28,19);
             Lacquer(counter,WithAlpha(UiMistDeep,.88f),6);
             PackText(counter,n.ToString(),14,UiIvory);
-        }else if(locked || PackUnowned(id))
+        }else if(locked)
             PackIcon(SatchelArt.Lock,new Rect(r.xMax-23,r.y+1,22,22),locked?.87f:1);
         else if(OnBody(id))PackIcon(SatchelArt.Star,new Rect(r.xMax-20,r.y+1,20,20));
     }
@@ -244,12 +238,9 @@ public sealed partial class IslandGame {
         PackText(frame.Box(971,351,244,116),PackDescribe(id),16,UiCeladon,prose);
         if(id!=0){
             string reason=PackLock(id);
-            if(ActionButton(frame.Box(972,478,241,46),reason??PackVerb(id),reason==null,false,1,16,reason==null))
+            if(ActionButton(frame.Box(972,478,241,46),!dew.Owns(id)?"找 "+IslandFolk.Names[VillageMarket.Seller(id)]+" 兑换":reason??PackVerb(id),reason==null,false,1,16,reason==null))
                 ChooseItem(id);
-            int recipe=HerbRecipe(id);
-            if(!wheel && recipe>=0){
-                if(ActionButton(frame.Box(972,535,241,39),"调制  "+DewLedger.Rouge[recipe],fontSize:15))ChooseItem(I.Flower+recipe);
-            }else if(!wheel && Satchel.InRange(packFocus) && !I.Stackable(id)){
+            if(!wheel && Satchel.InRange(packFocus) && !I.Stackable(id)){
                 if(ActionButton(frame.Box(972,535,241,39),"移回分类",fontSize:15))RemoveShortcut();
             }
         }
@@ -258,23 +249,14 @@ public sealed partial class IslandGame {
         }else if(id==0)PackText(frame.Box(961,493,263,60),"把物品拖到这里",16,UiMuted);
         if(ActionButton(frame.Box(972,584,241,35),"Esc   关闭",fontSize:15))EndPack();
     }
-    void PackConfirm(float w,float h){
-        // Dim the whole viewport, including any area outside the centred canvas.
-        GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.02f,.05f,.04f,.77f),0,0);
-        float x=(w-482)*.5f,y=(h-250)*.5f;
-        Card(new Rect(x,y,482,250),1,16,UiBorderGold);
-        PackText(new Rect(x+21,y+28,440,58),PackVerb(packPay)+"   "+I.Name(packPay),24,UiGold);
-        PackText(new Rect(x+15,y+94,452,45),"消耗    "+PackCost(packPay),17,UiIvory);
-        if(ActionButton(new Rect(x+45,y+165,183,45),"Esc   取消")){packPay=0;return;}
-        if(ActionButton(new Rect(x+254,y+165,183,45),"回车   确认",true))ChooseItem(packPay);
-    }
+
     void DrawSatchel(float w,float h){
         var frame=new G.Frame(w,h);
         bool wheel=packMode==PackMode.Wheel;
         GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
             new Color(.025f,.075f,.072f,wheel?.38f:.56f),0,0);
         bool original=GUI.enabled;
-        GUI.enabled=original && packPay==0 && handSource<0;
+        GUI.enabled=original && handSource<0;
         PackTabs(frame,wheel);
         if(wheel)PackDial(frame);else PackGrid(frame);
         PackDetail(frame,wheel);
@@ -291,7 +273,7 @@ public sealed partial class IslandGame {
             PackIcon(PackItem(drag),r);
             if(handSource>=0)PackText(new Rect(r.xMax-18,r.yMax-18,32,24),handAmount.ToString(),17,UiGold);
         }
-        if(packPay>0)PackConfirm(w,h);
+
     }
     void DrawBuildBar(float x,float y){
         var r=new Rect(x,y,1190,107);

@@ -9,7 +9,7 @@ internal sealed partial class InkDuel {
     internal int Mood {get;private set;}=-1;
     internal bool Wild=>Chapter==Roaming;
     internal bool Fan=>Sky || Wild && Mood==InkMood.Anger;
-    internal bool Ready=>Petals>=Arts.Petals;
+    internal bool Ready=>Arts.Active && Petals>=Arts.Petals;
     internal bool Blossomed {get;private set;}
     internal float Lull {get;private set;}
     internal float Bloom {get;private set;}

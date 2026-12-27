@@ -300,7 +300,10 @@ internal static class RainChecks {
                 void Begin()=>fight.Begin(chapter,start,start,Vector3.forward);
                 InkDuel.End Step(bool strike=false,bool shield=false,bool peace=false)=>
                     fight.Step(dt,start,Vector3.forward,strike,shield,peace);
-                Begin();
+                var jewelry=new DewLedger{dew=12};
+                Require(jewelry.Exchange(VillageMarket.Seller(IslandItems.Wear),IslandItems.Wear,false)==null &&
+                    jewelry.Wear(0),"equip before parrying");
+                fight.Begin(chapter,start,start,Vector3.forward,new InkArts(jewelry));
                 bool bounced=false,restored=false;
                 for(int j=0;j*dt<9 && !bounced;j++){
                     bool near=false;

@@ -18,12 +18,12 @@ internal sealed partial class DewLedger {
     public static readonly string[] Animals={"雪耳兔","林间小鹿","赤尾狐","青羽雀","月眼鸮","小鲸","灯水母"};
     public static readonly string[] Events={"萤火之森","双重彩虹","云鳐过境","樱花风暴","极光之夜","鲸游星海","月光潮汐"};
     public static readonly string[] Furniture={"留白","苔花圃","竹风铃","藤编椅","回信树","花灯笼","兔子窝","小书桌","叶秋千","观星镜","星光伞","相片架"};
-    public static readonly int[] Prices={0,0,0,14,18,16,18,24,28,30,32,26};
+    public static readonly int[] Prices={0,4,6,14,18,16,18,24,28,30,32,26};
     public static readonly string[] Clothes={
         "涟漪珠链","绯樱花环","星河手钏","月白花冠","金穗发梳","海棠双枝",
-        "薄荷披肩","晚霞披肩","暮蓝星纱","晨雾蝶翼","落英蝶翼","月海蝶翼"
+        "薄荷胸针","晚霞胸针","星纱胸针","晨雾翼坠","落英翼坠","月海翼坠"
     };
-    public static readonly string[] Slots={"手饰","发饰","衣装","翅饰"};
+    public static readonly string[] Slots={"手饰","发饰","胸针","翼饰"};
     public static readonly int[] Hues={0x65eed8,0xff82ac,0xaaa0ff,0xfff3cb,0xffbb44,0xff7897,
         0x47c6ad,0xeb6a84,0x6559ac,0x5aedcd,0xfe8eab,0x8b92ff};
     public static int Cost(int id)=>id<12 ? 12+id%3*12+id/3*6 : Prices[id-12];
@@ -37,8 +37,8 @@ internal sealed partial class DewLedger {
     public int Chapters {
         get{int n=0;for(int i=0;i<7;i++)if(Finished(i))n++;return n;}
     }
-    public bool Has(int id)=>id>=0 && id<12+Prices.Length && (id>=12 && Cost(id)==0 || (owned&(1<<id))!=0);
-    public bool CanCall(int i)=>i>=0 && i<7 && (story[i]>0 || (chart&(3<<(2*i)))!=0);
+    public bool Has(int id)=>id>=0 && id<12+Prices.Length && (id==12 || (owned&(1<<id))!=0);
+    public bool CanCall(int i)=>i>=0 && i<7 && Owns(IslandItems.Pet+i);
     public int Level(int i)=>bond[i]>=6?3:bond[i]>=3?2:bond[i]>0?1:0;
     public bool Marked(int id)=>(chart&(1<<id))!=0;
     public static int First(int id)=>id<14 && id%2==0?18:12;
@@ -49,7 +49,7 @@ internal sealed partial class DewLedger {
     public static DewLedger Decode(string json){
         var data=string.IsNullOrEmpty(json)?null:JsonUtility.FromJson<DewLedger>(json);
         if(data==null)return new DewLedger();
-        data.Validate();
+        data.Validate(!json.Contains("\"purchased\""));
         return data;
     }
     public static DewLedger Load(){
@@ -60,7 +60,7 @@ internal sealed partial class DewLedger {
         PlayerPrefs.SetString(Key,JsonUtility.ToJson(this));
         PlayerPrefs.Save();
     }
-    void Validate(){
+    void Validate(bool legacy){
         void Fit(ref int[] a,int length){
             if(a==null || a.Length!=length)Array.Resize(ref a,length);
         }
@@ -72,6 +72,7 @@ internal sealed partial class DewLedger {
             story[i]=Mathf.Clamp(story[i],0,Steps(i));bond[i]=Mathf.Clamp(bond[i],0,6);
         }
         if(story[6]>0 && !Finished(6))story[6]=1+Count(album);
+        ValidateHerbs();ValidateMarket(legacy);
         for(int i=0;i<Plots;i++){
             if(garden[i]<0 || garden[i]>=Prices.Length || !Has(12+garden[i]))garden[i]=0;
             turn[i]&=3;
@@ -80,7 +81,6 @@ internal sealed partial class DewLedger {
         if(!CanCall(active))active=-1;
         ValidateInk();
         ValidateDays();
-        ValidateHerbs();
         ValidateCaches();
         if(follow<0 || follow>EndTrail || follow>0 && follow<=7 && Finished(follow-1) ||
            follow==8 && gathered>=3)follow=0;
@@ -107,16 +107,7 @@ internal sealed partial class DewLedger {
             album|=1<<photo;
         }
         story[i]++;
-        // Keep the chapter gifts usable immediately in the garden.
-        if(!Finished(i))return 0;
-        int[] gifts={6,4,5,8,10,9,11};
-        owned|=1<<(12+gifts[i]);
-        return Grant(ChapterGift);
-    }
-    public bool Purchase(int id){
-        if(id<0 || id>=12+Prices.Length || Has(id) || dew<Cost(id))return false;
-        dew-=Cost(id);owned|=1<<id;
-        return true;
+        return Finished(i)?Grant(ChapterGift):0;
     }
     public bool Wear(int id){
         if(id<0 || id>=12 || !Has(id))return false;
@@ -125,7 +116,7 @@ internal sealed partial class DewLedger {
         return true;
     }
     public int Arrange(int plot,int kind,int rotation){
-        if(plot<0 || plot>=Plots || kind<0 || kind>=Prices.Length || !Has(12+kind))return -1;
+        if(plot<0 || plot>=Plots || kind<0 || kind>=Prices.Length || !Has(12+kind) || kind==0 && !Owns(IslandItems.Clear))return -1;
         garden[plot]=kind;turn[plot]=rotation&3;
         if(kind==0 || (placed&(1<<kind))!=0)return 0;
         placed|=1<<kind;

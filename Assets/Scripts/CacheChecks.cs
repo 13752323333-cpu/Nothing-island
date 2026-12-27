@@ -49,7 +49,7 @@ public static class CacheChecks {
                 }
                 Need(visited==31 && d.Surveyed==5 && d.springHarvest==5 && d.dew==84,"all five renewed");
                 foreach(int n in d.herbs)Need(n==stock,"currency only, even on renewal");
-                Need(d.Purchase(0) && d.dew==84-DewLedger.Cost(0),"spend in original workshop");
+                Need(d.Exchange(VillageMarket.Seller(IslandItems.Wear),IslandItems.Wear,false)==null && d.dew==84-DewLedger.Cost(0),"spend with a villager");
             }
             Permute(0,0);
         }

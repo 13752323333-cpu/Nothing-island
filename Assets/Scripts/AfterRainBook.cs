@@ -3,7 +3,7 @@ using static UnityEngine.Mathf;
 
 public sealed partial class IslandGame {
     static readonly string[] DewTabs={"七岛来信","树冠小屋","动物伙伴","寻迹巡游","雨露工坊","花草笺","净墨录"};
-    static readonly string[] DewGifts={"兔子窝","回信树","花灯笼与渡船","叶秋千","星光伞","观星镜与鲸群","相片架"};
+
     static readonly string[] DewIntro={
         "一阵雷响过，草窝又湿了。两只兔子一直抬头望着树梢。","信纸吸饱了水，边角冒出一粒嫩绿的芽。",
         "守灯人把手里的碗放下。他说，旧船还有最后一处要修。","雏鸟已经长出飞羽，三只小脑袋一起探过窝沿。",
@@ -14,7 +14,7 @@ public sealed partial class IslandGame {
         "雷声响起时，它会把耳朵藏在你身边。","它把第一片新叶留在角上，带着走了很远。","两岸的灯一亮，小狐狸就沿着水面找你。",
         "它终于学会逆风飞行，还是喜欢停在你的肩头。","一对金眼睛，能在月亮出来前找到星星。","离开大海后，小鲸在风里学会了游泳。","隔着帘子，也能看见一点一明一暗的蓝。"
     };
-    int dewTab,chapter,petChoice,plotChoice,pieceChoice,pieceTurn,styleChoice,landmark,confirmBuy=-1;
+    int dewTab,chapter,petChoice,plotChoice,pieceChoice,pieceTurn,styleChoice,landmark;
     string dewNotice;
     float fitYaw,noticeUntil;
     bool fullLook,showEquipped,jewelOnly;
@@ -33,25 +33,25 @@ public sealed partial class IslandGame {
         PlayUiTone();
     }
     void CloseDew(){
-        dewOpen=false;confirmBuy=-1;fitting?.Hide();
+        dewOpen=false;fitting?.Hide();
         // Closing the map and interacting in the world must be separate taps.
         noHuntFrame=Time.frameCount;pressedHunt=clickedHunt=default;
         if(craft.terrace)craft.Layout(dew);
         PlayUiTone(.1f,.96f);
     }
     void SwitchDew(int tab){
-        dewTab=tab;confirmBuy=-1;dewNotice=null;fitYaw=0;showEquipped=fullLook=jewelOnly=readingAlbum=false;photoChoice=-1;
+        dewTab=tab;dewNotice=null;fitYaw=0;showEquipped=fullLook=jewelOnly=readingAlbum=false;photoChoice=-1;
         if(tab==1)PickPlot(plotChoice);
         else if(craft.terrace)craft.Layout(dew);
         if(tab==5)StartHerbPage();
         if(tab==CachePage)OpenCachePage();
     }
     void PickPlot(int i){
-        plotChoice=i;pieceChoice=dew.garden[i];pieceTurn=dew.turn[i];confirmBuy=-1;
+        plotChoice=i;pieceChoice=dew.garden[i];pieceTurn=dew.turn[i];
         TryLayout();
     }
     void PreviewPlot(int i){
-        plotChoice=i;confirmBuy=-1;TryLayout();
+        plotChoice=i;TryLayout();
     }
     void TryLayout(){if(OnDeck)craft.Layout(dew,plotChoice,pieceChoice,pieceTurn);}
     void TerraceView(ref Vector3 eye,ref Vector3 focus){
@@ -63,15 +63,13 @@ public sealed partial class IslandGame {
         dewNotice=note;noticeUntil=Time.unscaledTime+3.6f;
         PlayUiTone(.18f,1.29f);
     }
-    bool Pay(int id){
-        if(dew.Has(id))return true;
-        if(dew.dew<DewLedger.Cost(id)){Notice("雨露不足");return false;}
-        if(confirmBuy!=id){confirmBuy=id;return false;}
-        confirmBuy=-1;
-        return dew.Purchase(id);
+    static int WorkshopItem(int id)=>id<12?IslandItems.Wear+id:id==12?IslandItems.Clear:IslandItems.Home+id-13;
+    bool CheckWorkshop(int id){
+        int item=WorkshopItem(id);
+        if(dew.Owns(item))return true;
+        Notice(FindGoods(item)+"    ·    "+VillageMarket.Cost(item));return false;
     }
-    string BuyLabel(int id,string actual)=>dew.Has(id)?actual:
-        (confirmBuy==id?"确认兑换  ·  ":"兑换  ·  ")+DewLedger.Cost(id)+" 雨露";
+    string WorkshopLabel(int id,string actual)=>dew.Owns(WorkshopItem(id))?actual:FindGoods(WorkshopItem(id));
     void DewAction(){
         switch(dewTab){
             case 0:
@@ -80,7 +78,7 @@ public sealed partial class IslandGame {
                 break;
             case 1:
                 if(!OnDeck){GoTerrace();break;}
-                if(!Pay(12+pieceChoice))break;
+                if(!CheckWorkshop(12+pieceChoice))break;
                 int reward=dew.Arrange(plotChoice,pieceChoice,pieceTurn);
                 CloseSound(IslandSound.Fx.Bark,.38f,.81f);
                 dew.Save();TryLayout();
@@ -100,7 +98,8 @@ public sealed partial class IslandGame {
             case 5:HerbAction();break;
             case 6:CloseDew();inkRequest=true;break;
             case 4:
-                if(!Pay(styleChoice) || !dew.Wear(styleChoice))break;
+                if(!CheckWorkshop(styleChoice) || !dew.Wear(styleChoice))break;
+                signs.Sync(new InkArts(dew));
                 if(jewelOnly)TurnJewel();
                 CloseSound(styleChoice<6?IslandSound.Fx.Keys:IslandSound.Fx.Cloth,.31f);
                 showEquipped=dew.worn[styleChoice/3]<0;
@@ -117,7 +116,6 @@ public sealed partial class IslandGame {
         int dx=Input.GetKeyDown(KeyCode.RightArrow)?1:Input.GetKeyDown(KeyCode.LeftArrow)?-1:0;
         int dy=Input.GetKeyDown(KeyCode.DownArrow)?1:Input.GetKeyDown(KeyCode.UpArrow)?-1:0;
         if(dx!=0 || dy!=0){
-            confirmBuy=-1;
             switch(dewTab){
                 case 0:chapter=(chapter+dy+dx+7)%7;break;
                 case 1:
@@ -137,7 +135,7 @@ public sealed partial class IslandGame {
         if(Input.GetKeyDown(KeyCode.R)){
             if(dewTab==1){pieceTurn=(pieceTurn+1)%4;TryLayout();}
             if(dewTab==4)ChangeDistance();
-            if(dewTab==5){searchRim=!searchRim;herbRow=0;confirmBuy=-1;}
+            if(dewTab==5){searchRim=!searchRim;herbRow=0;}
         }
         if(dewTab==4 && styleChoice<6 && Input.GetKeyDown(KeyCode.F))TurnJewel();
         if(dewTab==4 || dewTab==5)fitYaw+=Axis(KeyCode.D,KeyCode.A)*Time.unscaledDeltaTime*84;
@@ -258,7 +256,7 @@ public sealed partial class IslandGame {
             GlowDot(x+22,sy+26,6,ForestMesh.C(RainBell.Pigment(i)));
             DewText(x+43,sy+10,91,NameOf(i),15,UiMuted);
             DewText(x+134,sy+10,207,pets?DewLedger.Animals[i]:DewLedger.Titles[i],17);
-            string status=pets?dew.active==i?"同行中":done?"默契 "+dew.Level(i):"未相识":
+            string status=pets?dew.active==i?"同行中":done?"默契 "+dew.Level(i):"未兑换":
                 done?"已寄出":tracking==i?"寻访中":dew.story[i]+" / "+DewLedger.Steps(i);
             DewText(x+344,sy+10,89,status,15,done?UiJade:UiGold);
             if(GUI.Button(rect,GUIContent.none,GUIStyle.none)){
@@ -279,15 +277,15 @@ public sealed partial class IslandGame {
             bool known=dew.CanCall(k);
             DewText(x,y+197,502,known?"默契   "+dew.bond[k]+" / 6    ·    "+(dew.Level(k)==3?"形影不离":"第 1、3、6 次各得 6 雨露"):"还没遇到它",18,UiGold);
             ProgressBar(new Rect(x,y+241,499,6),dew.bond[k]/6f,UiJade);
-            DewCopy(x,y+274,500,72,known?"在它身边按 N 亲近。每次推进来信、寻访新一站或集齐光滴后，可以再亲近一次。第三次起，它会帮你带路。":"开启这座岛的雨后来信，或在它的深海遗迹、洞穴中摇铃，就能结识这位伙伴。",16);
-            if(ActionButton(new Rect(x,y+356,500,48),known?dew.active==k?"送它回家":"一起出发":"尚未结识",true,available:known))DewAction();
+            DewCopy(x,y+274,500,72,known?"在它身边按 N 亲近。每次推进来信、寻访新一站或集齐光滴后，可以再亲近一次。第三次起，它会帮你带路。":FindGoods(IslandItems.Pet+k)+"    ·    "+VillageMarket.Cost(IslandItems.Pet+k),16);
+            if(ActionButton(new Rect(x,y+356,500,48),known?dew.active==k?"送它回家":"一起出发":"尚未兑换",true,available:known))DewAction();
         }else{
             bool done=dew.Finished(k);
             if(k==6 && dew.album!=0 && ActionButton(new Rect(x+322,y+38,178,42),"翻开六岛相册"))readingAlbum=true;
             string task=done?"这封信已经寄到。":RegionName(TaskGoal(k))+"    ·    "+TaskGoal(k).prompt;
             DewText(x,y+204,514,task,17,UiGold);
             ProgressBar(new Rect(x,y+251,500,7),dew.story[k]/(float)DewLedger.Steps(k),UiJade);
-            DewCopy(x,y+284,515,54,(done?"已收到":"寄出后获得")+"   "+DewGifts[k]+"     ·     24 雨露",16);
+            DewCopy(x,y+284,515,54,(done?"已收到":"寄出后获得")+"    24 雨露",16);
             if(ActionButton(new Rect(x,y+356,500,48),done?"回岛看看":dew.story[k]==0?"循风赴约":"接着走",true))DewAction();
         }
     }

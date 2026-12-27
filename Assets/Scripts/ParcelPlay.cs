@@ -76,6 +76,7 @@ public sealed partial class IslandGame {
     }
     void HomePort(){
         if(!landscaping || plots==null)return;
+        if(!dew.Owns(IslandItems.Port)){ParcelNotice(FindGoods(IslandItems.Port));return;}
         boxStart=null;EndVisit();EndMail();
         meadow.wake.Clear();aloft=swimming=false;current=resident=haven=-1;
         yaw=face=0;pitch=28;opening=up=travelSpeed=boom=0;
@@ -125,7 +126,18 @@ public sealed partial class IslandGame {
     string previewIssue;
     int previewRev;
     float previewUntil;
+    string MissingSupply(Order order){
+        int id=order.verb switch{
+            Make.Erase=>IslandItems.Erase,Make.Paint=>IslandItems.Paint,Make.Tend=>IslandItems.Tend,
+            Make.Follow=>IslandItems.Follow,Make.Breed=>IslandItems.Breed,_=>(int)order.kind
+        };
+        if(!dew.Owns(id))return FindGoods(id);
+        if(order.verb==Make.Paint && !dew.Owns((int)order.kind))return FindGoods((int)order.kind);
+        return null;
+    }
     string PreviewParcel(Order order,out ParcelLand.Edit edit){
+        var missing=MissingSupply(order);
+        if(missing!=null){edit=null;return missing;}
         // The authoritative command always rechecks the live capsule and scene.
         if(Time.unscaledTime>=previewUntil || previewRev!=Site.revision || order.a!=previewOrder.a ||
             order.b!=previewOrder.b || order.verb!=previewOrder.verb || order.kind!=previewOrder.kind ||
@@ -155,7 +167,7 @@ public sealed partial class IslandGame {
         return null;
     }
     void Submit(Order cmd){
-        string error=parcelRoom.Guest?parcelRoom.Ask(cmd):CarryOut(cmd,p);
+        string error=MissingSupply(cmd)??(parcelRoom.Guest?parcelRoom.Ask(cmd):CarryOut(cmd,p));
         if(error!=null)ParcelNotice(error);else boxStart=null;
     }
     void ParcelUndo(bool forward){

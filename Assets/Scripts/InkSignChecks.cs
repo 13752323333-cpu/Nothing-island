@@ -17,21 +17,31 @@ public sealed partial class IslandGame {
         var chest=p+Vector3.up;
         var s=new InkSigns();
         var input=new InkTrigger();
-        Expect(s.Pack()==0x4321,"first four");
-        for(int a=0;a<=6;a++)for(int b=0;b<=6;b++)for(int c=0;c<=6;c++)for(int e=0;e<=6;e++){
-            int code=a|(b<<4)|(c<<8)|(e<<12);
-            bool repeat=a>0 && (a==b || a==c || a==e) || b>0 && (b==c || b==e) || c>0 && c==e;
-            s.Read(code);
-            Expect(s.Pack()==(repeat?0x4321:code),"four-slot roundtrip");
+        InkArts Wear(params int[] styles){
+            var d=new DewLedger{dew=999};
+            foreach(int style in styles){
+                int id=IslandItems.Wear+style;
+                Expect(d.Exchange(VillageMarket.Seller(id),id,false)==null && d.Wear(style),"trade and wear");
+            }
+            return new InkArts(DewLedger.Decode(JsonUtility.ToJson(d)));
         }
-        s.Read(0);Expect(s.Pack()==0 && s.Request(2)==0 && s.Miss==2,"intentionally empty");
-        foreach(int bad in new[]{-1,0x12340,0x1a,0x7777,0x1001}){
-            s.Read(bad);Expect(s.Pack()==0x4321,"invalid loadout");
+        for(int slot=0;slot<4;slot++)Expect(s.Request(slot)==0 && s.Miss==slot,"no starter skills");
+        for(int style=0;style<12;style++){
+            var single=Wear(style);
+            s.Sync(single);
+            for(int j=0;j<4;j++)Expect(s[j]==(style/3==j?InkArts.Sign(style):0),"one jewel per key");
+            s.Sync(default);
+            Expect(s.Request(style/3)==0,"removed on unequip");
         }
+        var stars=Wear(0,5,8,9);
+        var rainGear=Wear(1,5,8,9);
+        var support=Wear(2,5,8,9);
+        s.Sync(stars);
+        Expect(s.Request(0)==InkSigns.Stars,"stars ready");
         s.Performed(InkSigns.Stars,.24f);
-        Expect(s.Equip(3,InkSigns.Stars) && s[0]==4 && s[3]==1 && s.Request(3)==0,"swap keeps timer");
-        Expect(s.Equip(3,0) && s.Request(3)==0 && !s.Equip(4,1),"empty and invalid");
-        s.Default();s.Tick(0);
+        s.Sync(rainGear);
+        Expect(s.Request(0)==InkSigns.Rain,"swap");
+        s.Sync(default);s.Tick(0);s.Sync(stars);
         Expect(s.Request(0)==0 && s.Remaining(1)==3,"no time elapsed");
         s.Tick(3);Expect(s.Request(0)==1,"ready");
         Expect(FocusClick(EventType.MouseDown,0,0,false),"world click");
@@ -111,24 +121,27 @@ public sealed partial class IslandGame {
         }
         foreach(float dt in new[]{1f/24,1f/60,1f/120,.06f}){
             var d=new InkDuel();
-            void Begin(int mood=InkMood.Fear)=>d.Begin(Roaming,p+gaze*6,p,gaze,default,mood);
+            void Begin(int mood=InkMood.Fear)=>d.Begin(Roaming,p+gaze*6,p,gaze,support,mood);
             int CountBolts(bool friendly){
                 int sum=0;
                 foreach(var spark in d.Sparks)if(spark.Life>0 && spark.Friendly==friendly)sum++;
                 return sum;
             }
             End Tick(int skill=0,bool fire=false)=>d.Step(dt,p,gaze,false,false,false,false,chest,skill,fire);
+            d.Begin(Roaming,p+gaze*6,p,gaze,default,InkMood.Fear);
+            d.Step(dt,p,gaze,false,true,false,true,chest,InkSigns.Rain,false);
+            Expect(!d.Ready && d.Guard==0 && d.UsedSign==0 && !d.Blossomed,"no jewelry, no casts");
             Begin();Tick(0,true);
             Expect(d.Shot && CountBolts(true)==1,"first press during emergence");
             for(int i=0;i<1.33f/dt;i++)Tick();
             Expect(d.Foes[0].Hearts==d.Foes[0].MaxHearts-1 && d.Petals==1,"one attack, one hit");
-            Begin();Tick(InkSigns.Stars);
+            d.Begin(Roaming,p+gaze*6,p,gaze,stars,InkMood.Fear);Tick(InkSigns.Stars);
             Expect(CountBolts(true)==2 && d.UsedSign==1,"stars");
-            Begin();Tick(InkSigns.Rain);
+            d.Begin(Roaming,p+gaze*6,p,gaze,rainGear,InkMood.Fear);Tick(InkSigns.Rain);
             Expect(CountBolts(true)==5 && d.UsedSign==4,"rain");
             for(int i=0;i<1.5f/dt;i++)Tick();
             Expect(d.Foes[0].Hearts==d.Foes[0].MaxHearts-5,"rain damage");
-            Begin();
+            d.Begin(Roaming,p+gaze*6,p,gaze,rainGear,InkMood.Fear);
             for(int i=0;i<d.Sparks.Length-2;i++)d.Sparks[i]=new Spark{Life=2,At=chest+gaze*19};
             Tick(InkSigns.Rain);Expect(d.UsedSign==0 && CountBolts(true)==0,"atomic volley");
             Begin();
@@ -144,8 +157,8 @@ public sealed partial class IslandGame {
             Tick(InkSigns.Dew);Expect(d.Hearts==3 && d.Grace>1.9f,"restore");
             Tick(InkSigns.Lotus);Expect(d.Petals==2,"gather");
             Begin();s=new InkSigns();
-            s.FreeCast(InkSigns.Dew,chest,gaze,default);s.FreeCast(InkSigns.Return,chest,gaze,default);
-            s.FreeCast(InkSigns.Lotus,chest,gaze,default);s.FreeCast(InkSigns.Frost,chest,gaze,default);
+            s.FreeCast(InkSigns.Dew,chest,gaze,support);s.FreeCast(InkSigns.Return,chest,gaze,support);
+            s.FreeCast(InkSigns.Lotus,chest,gaze,support);s.FreeCast(InkSigns.Frost,chest,gaze,support);
             s.Tick(.5f);d.Carry(s);
             Expect(d.Guard==1 && d.Frost>1.8f && d.Grace==1.5f && d.Petals==2,"carry between areas");
             d.Step(dt,p,gaze,false,true,false);
@@ -161,8 +174,9 @@ public sealed partial class IslandGame {
                 }
                 Expect(hurt,"idle player attacked "+mood);
                 for(int round=0;round<3;round++){
-                    d.Begin(Roaming,p+gaze*6,p,gaze,default,mood,round);
-                    var hands=new InkSigns();
+                    var gear=round==0?stars:round==1?rainGear:support;
+                    d.Begin(Roaming,p+gaze*6,p,gaze,gear,mood,round);
+                    var hands=new InkSigns();hands.Sync(gear);
                     var end=End.Playing;
                     for(int i=0;i<32/dt && end==End.Playing;i++){
                         hands.Tick(dt);

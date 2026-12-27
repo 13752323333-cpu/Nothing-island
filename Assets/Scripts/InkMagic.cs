@@ -2,7 +2,7 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 
 // Only the four pieces actually worn at the start of a clash can change its rules.
-// An empty or damaged wardrobe gives the same complete spell kit as a new game.
+// Empty slots and previews never grant an active or passive skill.
 internal readonly struct InkArts {
     internal static readonly string[] Effects={
         "涟漪    铃光间隔从 0.77 秒缩到 0.60 秒",
@@ -19,6 +19,25 @@ internal readonly struct InkArts {
         "G   月海潮    定住所有墨影两秒，送出三束光"
     };
     static readonly string[] Spells={"净莲","晨雾屏","落英雨","月海潮"};
+    static readonly int[] Signs={
+        InkSigns.Stars,InkSigns.Rain,InkSigns.Dew,
+        InkSigns.Return,InkSigns.Return,InkSigns.Return,
+        InkSigns.Frost,InkSigns.Frost,InkSigns.Frost,
+        InkSigns.Lotus,InkSigns.Lotus,InkSigns.Lotus
+    };
+    internal static int Sign(int id)=>id>=0 && id<Signs.Length?Signs[id]:0;
+    internal static string Bonus(int id)=>(id/3+1)+" 键  "+InkSigns.Names[Sign(id)]+"    ·    "+Effects[id];
+    internal bool Active=>worn!=0;
+    internal int At(int slot){
+        if(slot<0 || slot>=4)return 0;
+        for(int i=slot*3;i<slot*3+3;i++)if(Has(i))return Sign(i);
+        return 0;
+    }
+    internal bool Grants(int sign){
+        if(sign<=0)return false;
+        for(int i=0;i<4;i++)if(At(i)==sign)return true;
+        return false;
+    }
     readonly int worn;
     internal InkArts(DewLedger data){
         worn=0;
@@ -28,15 +47,15 @@ internal readonly struct InkArts {
             if(id>=0 && id/3==i && data.Has(id))worn|=1<<id;
         }
     }
-    internal bool Has(int id)=>(worn&(1<<id))!=0;
+    internal bool Has(int id)=>id>=0 && id<12 && (worn&(1<<id))!=0;
     internal int Hearts=>Has(6)?4:3;
     internal int Petals=>Has(4)?3:4;
     internal float Guard=>InkDuel.GuardTime+(Has(7)?.25f:0);
     internal float Safety=>Has(8)?1.98f:1.08f;
     internal float Delay=>Has(0)?.60f:.77f;
     internal int Skill=>Has(9)?1:Has(10)?2:Has(11)?3:0;
-    internal string Spell=>Spells[Skill];
-    internal string Gift=>Skill==0?"G   净莲    一束强光追向目标，也为其余墨影洗去一层墨":Effects[Skill+8];
+    internal string Spell=>Active?Spells[Skill]:"未佩戴";
+    internal string Gift=>!Active?"佩戴任意首饰后获得护翼反击和净莲。翼饰会改变莲光法术。":Skill==0?"G   净莲    一束强光追向目标，也为其余墨影洗去一层墨":Effects[Skill+8];
 }
 
 internal static class InkMood {

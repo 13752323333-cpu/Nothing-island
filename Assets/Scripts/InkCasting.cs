@@ -20,7 +20,7 @@ internal sealed partial class InkDuel {
         Rest=Max(Rest,GuardDelay);
     }
     void HandSign(int id,Vector3 hand,Vector3 aim){
-        if(id<1 || id>InkSigns.Count)return;
+        if(!Arts.Grants(id))return;
         if(InkSigns.Offensive(id)){
             int count=id==InkSigns.Stars?2:5;
             int free=0;

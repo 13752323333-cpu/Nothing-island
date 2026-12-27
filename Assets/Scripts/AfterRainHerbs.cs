@@ -31,16 +31,11 @@ public sealed partial class IslandGame {
             if(!CanTakeOrder(request)){Notice("先跟随主线抵达"+NameOf(request)+"吧。");return;}
             TrackHerb(DewLedger.HerbTrail+request);return;
         }
-        if(!dew.Made(rouge)){
-            if(rouge==3){Notice("完成七岛的花草委托后，就能收到这份礼物。");return;}
-            int missing=dew.Missing(rouge);
-            if(missing>=0){TrackHerb(DewLedger.PickTrail+missing);return;}
-            if(confirmBuy!=rouge){confirmBuy=rouge;return;}
-        }
+        if(!dew.Made(rouge)){Notice(FindGoods(IslandItems.Flower+rouge));return;}
         if(!dew.ApplyMakeup(rouge))return;
         CloseSound(IslandSound.Fx.Ceramic,.31f,1.15f);
-        previewFlower=false;confirmBuy=-1;dew.Save();
-        Notice(dew.makeup==0?"已停用花露，配方会保留。":"已启用"+DewLedger.Rouge[rouge]+"，以后可随时使用。");
+        previewFlower=false;dew.Save();
+        Notice(dew.makeup==0?"已停用花露，可随时再用。":"已启用"+DewLedger.Rouge[rouge]+"，以后可随时使用。");
     }
     void TrackHerb(int id){
         if(!CanForage || sailing)return;
@@ -74,7 +69,7 @@ public sealed partial class IslandGame {
                 if(reward>0){
                     CloseSound(IslandSound.Fx.Paper,.21f);
                     dew.Save();Ring();self.Cue(SpiritGestures.Gesture.Bow);
-                    Say((dew.orders==127?"收到了七岛花信":DewLedger.Replies[goal.shore])+"   雨露 +"+reward);
+                    Say(DewLedger.Replies[goal.shore]+"   雨露 +"+reward);
                 }
                 return;
             }
@@ -97,7 +92,7 @@ public sealed partial class IslandGame {
         sound.Reply(IslandSound.Fx.Chop,grove.At(slot),.32f,14);
         sound.Reply(IslandSound.Fx.Leaves,grove.At(slot),.2f,14);
         dew.Save();self.Cue(SpiritGestures.Gesture.CatchLight);Ring();
-        Say(DewLedger.Herbs[type]+" +1"+(first?"    雨露 +3":""));
+        Say(DewLedger.Herbs[type]+" +1"+(first?"    雨露 +3":"")+"    ·    已存入钱袋，找村民按 J 兑换");
     }
     void HerbPrompt(float top,bool full){
         if(grove.Island<0)return;
@@ -124,33 +119,32 @@ public sealed partial class IslandGame {
         x+=336;
         DewText(x,y-7,475,"Z 采摘   ·   两分钟长好   ·   外环初采 +3 雨露    "+DewLedger.Count(dew.outer)+" / 28",16,herbRow==0?UiGold:UiCeladon);
         if(ActionButton(new Rect(x+490,y-8,170,31),searchRim?"R 范围 · 只找外环":"R 范围 · 就近寻找",fontSize:14)){
-            searchRim=!searchRim;herbRow=0;confirmBuy=-1;
+            searchRim=!searchRim;herbRow=0;
         }
         for(int i=0;i<4;i++){
             float left=x+i*167;
             var tile=new Rect(left,y+31,160,43);
             if(ActionButton(tile,"     "+DewLedger.Herbs[i]+" ×"+dew.herbs[i],false,herbRow==0 && herbChoice==i,1,16)){
-                herbChoice=i;herbRow=0;confirmBuy=-1;HerbAction();return;
+                herbChoice=i;herbRow=0;HerbAction();return;
             }
             GlowDot(left+24,tile.y+22,8,ForestMesh.C(DewLedger.Petal[i]));
             GlowDot(left+21,tile.y+19,2,UiIvory);
         }
         Hairline(x,y+88,662);
-        string source=rouge==3?"七岛委托赠礼":"只在首次调制时消耗药草";
+        string source=dew.Made(rouge)?"永久拥有":"村民兑换";
         DewText(x,y+94,655,"花露    ·    "+DewLedger.Scent[rouge]+"    ·    "+source,16,herbRow==1?UiGold:UiCeladon);
         for(int i=0;i<4;i++){
             string mark=dew.makeup==i+1?"  已用":dew.Made(i)?"  已有":"";
             if(ActionButton(new Rect(x+i*167,y+132,160,39),DewLedger.Rouge[i]+mark,false,rouge==i,1,15)){
-                rouge=i;herbRow=1;previewFlower=true;confirmBuy=-1;
+                rouge=i;herbRow=1;previewFlower=true;
             }
         }
         bool own=dew.Made(rouge);
-        int lack=rouge==3?-1:dew.Missing(rouge);
-        string contents=rouge==3?"完成七岛委托    "+DewLedger.Count(dew.orders)+" / 7":dew.Ingredients(rouge);
-        string action=own?dew.makeup==rouge+1?"停用花露":"启用花露":rouge==3?"七岛的礼物":
-            lack>=0?"寻找"+DewLedger.Herbs[lack]:confirmBuy==rouge?"确认调制":"调制并使用";
+        int item=IslandItems.Flower+rouge;
+        string contents=own?"已兑换，可反复使用":VillageMarket.Cost(item);
+        string action=own?dew.makeup==rouge+1?"停用花露":"启用花露":FindGoods(item);
         DewText(x,y+187,380,contents,16);
-        if(ActionButton(new Rect(x+432,y+181,229,43),action,true,available:own || rouge!=3)){
+        if(ActionButton(new Rect(x+432,y+181,229,43),action,true,available:own)){
             herbRow=1;HerbAction();return;
         }
         Hairline(x,y+240,662);
@@ -158,7 +152,7 @@ public sealed partial class IslandGame {
         for(int i=0;i<7;i++){
             string name=NameOf(i).Replace("岛","")+(dew.Delivered(i)?"  已送":"");
             if(ActionButton(new Rect(x+95*i,y+285,90,36),name,false,request==i,1,14)){
-                herbRow=2;request=i;confirmBuy=-1;
+                herbRow=2;request=i;
             }
         }
         bool done=dew.Delivered(request);

@@ -145,7 +145,7 @@ public sealed partial class IslandGame {
     void UseParcelBar(int i){
         if(Bag==null)dew.OpenBag(!parcelRoom.Guest);
         int id=Bag.At(i).id;
-        if(id==0 || PackLock(id)!=null || PackUnowned(id)){OpenPack(false);packFocus=i;return;}
+        if(id==0 || PackLock(id)!=null){OpenPack(false);packFocus=i;return;}
         ChooseItem(id);
     }
     void DrawParcels(float w,float h){
@@ -194,7 +194,7 @@ public sealed partial class IslandGame {
         string[] notes={
             "动身    G 到家园岛，或在原有岛屿加建。家园岛可挖掘，落脚处会保留。",
             "移动    WASD 平移，空格 / Shift 升降。按住 Alt 可以在空中起第一格。",
-            "图纸    U 查花草，Z 采集，带上雨露。与对应村民交谈时按 J 购买。",
+            "图纸    U 查花草，Z 采集。与村民交谈按 J，用草药或雨露兑换。",
             "建造    长按 B 选材，轻按 B 整理。左键放，右键点按收回、拖动环视。",
             "批量    F 选两角铺满长方体。搭配 C 换材质或 X 收回。Z 撤销，Y 重做。",
             "耕作    直接播种，E 浇水。水渠照料四向两格，果树会再次结果。",

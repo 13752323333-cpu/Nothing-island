@@ -47,8 +47,8 @@ public sealed partial class IslandGame {
             }
         }
         Hairline(l+13,top+174,width-26);
-        string hint=signs.Note>0 && signs[signs.Miss]==0?"空位 · Tab 再按 Q":
-            signs.Note>0?"手势冷却中":"Tab   Q    装配手势";
+        string hint=signs.Note>0 && signs[signs.Miss]==0?"未佩戴 · Tab 再按 Q":
+            signs.Note>0?"技能冷却中":"Tab   Q    佩戴首饰";
         DrawStyledText(new Rect(l+4,top+179,width-8,22),hint,text,13,signs.Note>0?UiCoral:UiCeladon,a);
     }
 }

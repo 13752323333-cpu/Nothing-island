@@ -54,7 +54,7 @@ internal sealed partial class DewLedger {
         for(int i=0;i<herbs.Length;i++)herbs[i]=Mathf.Clamp(herbs[i],0,99);
         for(int i=0;i<shoots.Length;i++)if(!(shoots[i]>=0 && shoots[i]<=Regrow))shoots[i]=0;
         orders&=127;outer&=(1<<(7*Varieties))-1;
-        pigments=(pigments&7)|(orders==127?8:0);
+        pigments&=15;
         if(makeup<1 || makeup>4 || !Made(makeup-1))makeup=0;
         if(follow>HerbTrail && follow<=PickTrail && Delivered(follow-1-HerbTrail))follow=0;
     }
@@ -67,7 +67,7 @@ internal sealed partial class DewLedger {
         if(patch<0 || patch>=shoots.Length || shoots[patch]>0)return false;
         int type=Species(patch);
         if(herbs[type]>=99)return false;
-        herbs[type]++;shoots[patch]=Regrow;
+        herbs[type]++;wild[type]++;shoots[patch]=Regrow;
         if(FirstSprig(patch)){outer|=OuterMark(patch);Grant(3);Adventure();}
         if(follow==1+PickTrail+type || follow==1+RimTrail+type && OuterMark(patch)!=0)follow=0;
         return true;
@@ -85,21 +85,16 @@ internal sealed partial class DewLedger {
         return s;
     }
     void Use(int plan){
-        for(int i=0;i<Varieties;i++)herbs[i]-=Need[plan,i];
+        for(int i=0;i<Varieties;i++)Spend(i,Need[plan,i]);
     }
     public bool ApplyMakeup(int i){
-        if(i<0 || i>=4)return false;
-        if(!Made(i)){
-            if(i==3 || Missing(i)>=0)return false;
-            Use(i);pigments|=1<<i;
-        }
+        if(!Made(i))return false;
         makeup=makeup==i+1?0:i+1;
         return true;
     }
     public int Deliver(int island){
         if(island<0 || island>=7 || Delivered(island) || Missing(island+3)>=0)return 0;
         Use(island+3);orders|=1<<island;
-        if(orders==127)pigments|=8;
         if(follow==1+HerbTrail+island)follow=0;
         Adventure();
         return Grant(OrderGift);

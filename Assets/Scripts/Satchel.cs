@@ -8,7 +8,7 @@ internal static class IslandItems {
         Memories=93, Trails=94, Ink=95, Erase=96, Paint=97, Tend=98, Follow=99, Breed=100, Port=101;
     internal const int TravelPage=1, PlantsPage=2, OutfitPage=3, PetPage=4,
         BuildPage=5, FarmPage=6, PlanPage=7, HomePage=8, ToolPage=9;
-    internal static readonly string[] Categories={"随身","旅具","花草","衣饰","伙伴","建材","田园","图纸","树屋","工具"};
+    internal static readonly string[] Categories={"随身","旅具","花草","首饰","伙伴","建材","田园","图纸","树屋","工具"};
     internal readonly struct Section {
         internal readonly int first,count;
         internal readonly string name;
@@ -22,7 +22,7 @@ internal static class IslandItems {
         Array.Empty<Section>(),
         new[]{new Section("随行旅具",Bell,8)},
         new[]{new Section("花草与花露",Herb,8)},
-        new[]{new Section("手饰与发饰",Wear,6),new Section("披肩与蝶翼",Wear+6,6)},
+        new[]{new Section("手饰与发饰",Wear,6),new Section("胸针与翼饰",Wear+6,6)},
         new[]{new Section("动物伙伴",Pet,7)},
         new[]{new Section("地形",1,8),new Section("木石",9,8),new Section("构件",17,8)},
         new[]{new Section("种植",25,8),new Section("生灵",33,8)},
@@ -60,14 +60,7 @@ internal static class IslandItems {
 }
 
 internal sealed partial class DewLedger {
-    // Only the arrangement is new. Old saves, harvesting, recipes, vendors,
-    // guest homesteads and rewards keep their existing source of truth.
     public Satchel bag;
-    internal int FirstRecipe(int herb){
-        if(herb<0 || herb>=Varieties)return -1;
-        for(int j=0;j<3;j++)if(Need[j,herb]>0 && !Made(j) && Missing(j)<0)return j;
-        return -1;
-    }
     internal Satchel OpenBag(bool building){
         bag??=new Satchel();
         bag.Sync(this,building);
@@ -86,7 +79,7 @@ internal sealed class Satchel {
     }
     public Stack[] cells;
     public int seenDress;
-    public bool built;
+    [NonSerialized] DewLedger owner;
     internal static bool InRange(int i)=>i>=0 && i<Size;
     internal Stack At(int i)=>InRange(i)?cells[i]:default;
     internal int Find(int id){
@@ -117,19 +110,19 @@ internal sealed class Satchel {
         throw new InvalidOperationException("花草数量超过存档上限");
     }
     internal void Sync(DewLedger ledger,bool canBuild){
+        owner=ledger;
         if(cells==null || cells.Length==0){
             cells=new Stack[Size];
-            for(int i=0;i<6;i++)cells[i]=new Stack(IslandItems.Bell+i);
         }else if(cells.Length!=Size)Array.Resize(ref cells,Size);
         for(int i=0;i<Size;i++){
             int id=cells[i].id;
-            if(!IslandItems.Valid(id) || cells[i].Loose && cells[i].count<=0){cells[i]=default;continue;}
+            if(!ledger.Owns(id) || cells[i].Loose && cells[i].count<=0){cells[i]=default;continue;}
             if(cells[i].Loose)cells[i].count=Math.Min(cells[i].count,Limit);
             else if(Find(id)!=i)cells[i]=default;
             else cells[i].count=1;
         }
         for(int type=0;type<DewLedger.Varieties;type++){
-            int id=IslandItems.Herb+type,left=Math.Clamp(ledger.herbs[type],0,99);
+            int id=IslandItems.Herb+type,left=Math.Clamp(ledger.Packed(type),0,99);
             // Spend from the back before touching a quick slot.
             for(int i=0;i<Size;i++)if(cells[i].id==id){
                 int kept=Math.Min(left,cells[i].count);
@@ -138,7 +131,7 @@ internal sealed class Satchel {
             }
         }
         for(int type=0;type<DewLedger.Varieties;type++){
-            int id=IslandItems.Herb+type,left=Math.Clamp(ledger.herbs[type],0,99);
+            int id=IslandItems.Herb+type,left=Math.Clamp(ledger.Packed(type),0,99);
             for(int i=0;i<Size;i++)if(cells[i].id==id)left-=cells[i].count;
             for(int i=0;i<Size && left>0;i++)if(cells[i].id==id){
                 int added=Math.Min(Limit-cells[i].count,left);
@@ -149,13 +142,7 @@ internal sealed class Satchel {
                 cells[MakeRoom()]=new Stack(id,amount);left-=amount;
             }
         }
-        if(canBuild && !built){
-            built=true;
-            foreach(int id in new[]{(int)Piece.Grass,(int)Piece.Cedar,(int)Piece.Lantern}){
-                int slot=Vacancy(0,Hot);
-                if(slot>=0 && Find(id)<0)cells[slot]=new Stack(id);
-            }
-        }
+        // Older saves may not yet have shortcuts for acquired jewelry.
         int unlocked=(ledger.owned&4095)|((ledger.pigments&15)<<12);
         for(int i=0;i<16;i++)if((unlocked&~seenDress&(1<<i))!=0){
             int id=i<12?IslandItems.Wear+i:IslandItems.Flower+i-12;
@@ -163,6 +150,11 @@ internal sealed class Satchel {
             if(slot>=0 && Find(id)<0)cells[slot]=new Stack(id);
         }
         seenDress=unlocked;
+    }
+    internal void Receive(int id){
+        if(Find(id)>=0 || !owner.Owns(id))return;
+        int slot=Free();
+        if(slot>=0)cells[slot]=new Stack(id);
     }
     internal bool Move(int from,int to,int amount=int.MaxValue){
         if(!InRange(from) || !InRange(to) || from==to || amount<=0)return false;
@@ -189,7 +181,7 @@ internal sealed class Satchel {
         return moved;
     }
     internal bool Pin(int id,int dest){
-        if(!InRange(dest) || !IslandItems.Valid(id))return false;
+        if(!InRange(dest) || owner==null || !owner.Owns(id))return false;
         if(cells[dest].id==id)return true;
         int from=Find(id);
         if(from>=0)return Move(from,dest);

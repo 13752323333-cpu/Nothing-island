@@ -5,11 +5,11 @@ using static UnityEngine.Mathf;
 // gestures so moving a sign or reopening the journal cannot reset it.
 internal sealed partial class InkSigns {
     internal const int Stars=1,Return=2,Frost=3,Rain=4,Dew=5,Lotus=6,Count=6;
-    internal const string Preference="Kongling.HandSigns.1";
+
     internal static readonly string[] Names={"空位","双星","回风","凝霜","花雨","凝露","点莲"};
     internal static readonly string[] Motions={"","并指","拂掌","展指","结印","掬水","捻花"};
     internal static readonly string[] Details={
-        "选择一个手势装入此处。",
+        "佩戴对应部位的首饰激活。",
         "两道铃光交错飞出，追向露出的墨影。",
         "弹回飞来的墨刺，再护住自己 1.5 秒。",
         "冻住墨影和飞行中的墨刺 2.4 秒。",
@@ -20,7 +20,7 @@ internal sealed partial class InkSigns {
     internal static readonly float[] Seconds={0,3,7,9,12,11,8};
     internal static readonly int[] Tints={0xbbc9c1,0xffd891,0x81f7d4,0x92cdff,0xffadbc,0xa3edb0,0xe0b1ff};
     internal static bool Offensive(int id)=>id==Stars || id==Rain;
-    readonly int[] slots={Stars,Return,Frost,Rain};
+    readonly int[] slots=new int[4];
     readonly float[] left=new float[Count+1];
     internal float Interval {get;private set;}
     internal float Show {get;private set;}
@@ -31,24 +31,12 @@ internal sealed partial class InkSigns {
     internal float Note {get;private set;}
     internal int this[int index]=>index>=0 && index<4?slots[index]:0;
     internal float Remaining(int id)=>id>0 && id<=Count?left[id]:0;
-    internal int Slot(int sign)=>sign>0?System.Array.IndexOf(slots,sign):-1;
-    internal void Default(){for(int i=0;i<4;i++)slots[i]=i+1;}
-    internal int Pack()=>slots[0]|(slots[1]<<4)|(slots[2]<<8)|(slots[3]<<12);
-    internal void Read(int code){
-        if((uint)code>0xffff){Default();return;}
-        int used=0;
-        for(int i=0;i<4;i++){
-            int id=(code>>(4*i))&15;
-            if(id>Count || id>0 && (used&(1<<id))!=0){Default();return;}
-            slots[i]=id;used|=1<<id;
-        }
-    }
-    internal bool Equip(int index,int id){
-        if(index<0 || index>=4 || id<0 || id>Count || slots[index]==id)return false;
-        int from=Slot(id);
-        if(from>=0)slots[from]=slots[index];
-        slots[index]=id;
-        return true;
+    internal void Sync(InkArts arts){
+        for(int i=0;i<4;i++)slots[i]=arts.At(i);
+        if(slots[1]!=Return)Warding=0;
+        if(slots[2]!=Frost)Cold=0;
+        if(slots[0]!=Dew)Protection=0;
+        if(slots[3]!=Lotus)Seed=0;
     }
     internal int Request(int index){
         if(index<0 || index>=4)return 0;
@@ -93,6 +81,7 @@ internal sealed partial class InkSigns {
     }
     internal readonly Light[] shots=new Light[14];
     internal void FreeCast(int id,Vector3 hand,Vector3 aim,InkArts arts){
+        if(id!=0 && !arts.Grants(id))return;
         Performed(id,id==0?arts.Delay:.24f);
         if(id==Return){Warding=1.5f;return;}
         if(id==Frost){Cold=2.4f;return;}

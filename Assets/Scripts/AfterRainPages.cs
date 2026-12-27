@@ -20,7 +20,7 @@ public sealed partial class IslandGame {
         Card(new Rect(x,y+142,402,109),.79f,12,UiBorderSoft);
         PackIcon(id,new Rect(x+14,y+155,82,82));
         DewText(x+114,y+157,266,IslandItems.Name(id),22,UiGold);
-        string charge=dew.Has(12+pieceChoice)?"可重复摆放":"确认摆放时兑换    "+DewLedger.Cost(12+pieceChoice)+" 雨露";
+        string charge=dew.Owns(id)?"可重复摆放":VillageMarket.Cost(id);
         DewText(x+114,y+200,277,charge,15,UiCeladon);
         if(ActionButton(new Rect(x,y+268,402,52),"长按 B    选择摆件",false,false,1,17))
             OpenPack(true,IslandItems.HomePage,pieceChoice==0 || pieceChoice>6?1:0);
@@ -31,7 +31,7 @@ public sealed partial class IslandGame {
         if(ActionButton(new Rect(x,y+356,128,48),"转向 "+pieceTurn*90+"°")){
             pieceTurn=(pieceTurn+1)%4;TryLayout();
         }
-        if(ActionButton(new Rect(x+136,y+356,266,48),BuyLabel(pieceChoice+12,pieceChoice==0?"收起":"摆在这里"),true))DewAction();
+        if(ActionButton(new Rect(x+136,y+356,266,48),WorkshopLabel(pieceChoice+12,pieceChoice==0?"收起":"摆在这里"),true))DewAction();
     }
     void DrawSurvey(float x,float y){
         DewText(x,y,529,"海底与云上    /    "+DewLedger.Count(dew.chart)+" 处已寻访",19);
@@ -62,7 +62,7 @@ public sealed partial class IslandGame {
         if(ActionButton(new Rect(x,y,w,36),DewSiteName(id)+mark,false,landmark==id,1,15))landmark=id;
     }
     void SelectStyle(int id){
-        styleChoice=id;fitYaw=0;confirmBuy=-1;showEquipped=false;
+        styleChoice=id;fitYaw=0;showEquipped=false;
         if(id>=6)jewelOnly=false;
     }
     void DrawStyles(float x,float y){
@@ -96,10 +96,10 @@ public sealed partial class IslandGame {
             }
         }
         bool equipped=dew.worn[styleChoice/3]==styleChoice;
-        DewText(x,y+317,606,(equipped?"生效中    /    ":"穿戴后    /    ")+InkArts.Effects[styleChoice],16,equipped?UiGold:UiCeladon);
+        DewText(x,y+317,606,(equipped?"生效中    /    ":"穿戴后    /    ")+InkArts.Bonus(styleChoice),16,equipped?UiGold:UiCeladon);
         bool worn=dew.worn[styleChoice/3]==styleChoice,have=dew.Has(styleChoice);
         if(!have && dew.dew<DewLedger.Cost(styleChoice)){
             if(ActionButton(new Rect(x,y+360,606,46),"还差 "+(DewLedger.Cost(styleChoice)-dew.dew)+" 雨露    ·    去寻迹巡游",true))SwitchDew(3);
-        }else if(ActionButton(new Rect(x,y+360,606,46),BuyLabel(styleChoice,worn?"取下":"穿戴"),true))DewAction();
+        }else if(ActionButton(new Rect(x,y+360,606,46),WorkshopLabel(styleChoice,worn?"取下":"穿戴"),true))DewAction();
     }
 }

@@ -22,17 +22,19 @@ public sealed partial class IslandGame {
         var ledger=new DewLedger();
         var denied=world.Plan(new Order(ParcelLand.Centre,K.Cottage),out _);
         Require(denied!=null,"free blueprint");
-        Require(ledger.BuyDrawing(6,0)!=null && ledger.drawings==0,"no free purchase");
+        Require(ledger.BuyDrawing(6,0,false)!=null && ledger.drawings==0,"no free purchase");
         ledger.dew=120;
-        Require(ledger.BuyDrawing(6,0)!=null && ledger.dew==120,"missing plants");
+        Require(ledger.BuyDrawing(6,0,true)!=null && ledger.dew==120,"missing plants");
         for(int i=0;i<4;i++)ledger.herbs[i]=30;
         for(int i=0;i<8;i++){
             int seller=BuildingTrade.Seller[i],cost=BuildingTrade.Price[i],before=ledger.dew;
             int a=BuildingTrade.First[i],b=BuildingTrade.Second[i],first=ledger.herbs[a],second=ledger.herbs[b];
-            Require(ledger.BuyDrawing((seller+1)%7,i)!=null && ledger.dew==before,"seller");
-            Require(ledger.BuyDrawing(seller,i)==null && ledger.dew==before-cost &&
+            Require(ledger.BuyDrawing((seller+1)%7,i,false)!=null && ledger.dew==before,"seller");
+            Require(ledger.BuyDrawing(seller,i,true)==null && ledger.dew==before &&
                 ledger.herbs[a]==first-2 && ledger.herbs[b]==second-1,"recipe "+i);
-            Require(ledger.BuyDrawing(seller,i)!=null && ledger.dew==before-cost,"duplicate");
+            Require(ledger.BuyDrawing(seller,i,false)!=null && ledger.dew==before,"duplicate");
+            var purse=new DewLedger{dew=cost};
+            Require(purse.BuyDrawing(seller,i,false)==null && purse.dew==0,"pay only dew");
         }
         world.plans=DewLedger.Decode(JsonUtility.ToJson(ledger)).drawings;
         Require(world.plans==255 && DewLedger.Decode("{}").drawings==0,"plan saves");

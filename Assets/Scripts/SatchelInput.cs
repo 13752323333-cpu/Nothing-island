@@ -83,7 +83,7 @@ public sealed partial class IslandGame {
     int packBlockFrame=-1;
     bool packWaitMouse,packDirty,packHeld,packAimed,packPinned;
     bool PackBlocking=>PackShowing || packBlockFrame==Time.frameCount || packWaitMouse;
-    int packPage,packRow,packFocus=-1,packPay,packPress=-1,packLast=-1;
+    int packPage,packRow,packFocus=-1,packPress=-1,packLast=-1;
     float packOpened,packLastAt,packTipEnd;
     Vector2 packMouse,packStart,packPressAt;
     string packTip;
@@ -116,7 +116,7 @@ public sealed partial class IslandGame {
         int rows=Max(1,I.Pages[packPage].Length);
         packRow=(row+rows)%rows;
         packFocus=packMode==PackMode.Wheel?-1:packPage==0?0:PackGeometry.Library+9*packRow;
-        packTip=null;packPay=0;packAimed=packPinned=false;
+        packTip=null;packAimed=packPinned=false;
         ResetPackHand();packStart=packMouse=PackPointer();
     }
     void OpenPack(bool wheel,int page=0,int row=0){
@@ -146,7 +146,7 @@ public sealed partial class IslandGame {
     void EndPack(){
         packPressB=default;
         if(!PackShowing)return;
-        packMode=PackMode.Shut;packPay=0;packTip=null;
+        packMode=PackMode.Shut;packTip=null;
         packBlockFrame=noHuntFrame=Time.frameCount;
         packWaitMouse=Input.GetMouseButton(0) || Input.GetMouseButton(1);
         ResetPackHand();packHeld=false;
@@ -187,8 +187,7 @@ public sealed partial class IslandGame {
         }
         bool right=Input.GetMouseButtonDown(1);
         if(Input.GetKeyDown(KeyCode.Escape) || right && wheel){
-            if(packPay!=0)packPay=0;
-            else if(handSource>=0)ResetPackHand();
+            if(handSource>=0)ResetPackHand();
             else EndPack();
             return true;
         }
@@ -198,10 +197,7 @@ public sealed partial class IslandGame {
             return true;
         }
         bool enter=Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
-        if(packPay!=0){
-            if(enter)ChooseItem(packPay);
-            return true;
-        }
+
         if(key==PackKey.Hold && handSource<0){OpenPack(true,packPage,packRow);return true;}
         var pointer=PackPointer();
         bool mouseMoved=(pointer-packMouse).sqrMagnitude>.25f;
@@ -257,7 +253,7 @@ public sealed partial class IslandGame {
     bool FromShelf(int address,int to){
         int id=PackItem(address);
         if(!PackEquippable(id)){
-            PackNote(PackLock(id)??(I.Stackable(id)?"先采集这株花草":"先获得这件物品"));return false;
+            PackNote(PackLock(id));return false;
         }
         if(Bag.Pin(id,to))return true;
         PackNote("请先腾出一个位置");return false;
