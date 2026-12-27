@@ -81,17 +81,17 @@ public static class RimChecks {
                     var delta=ProjectOnPlane(land-q,up);
                     float d=delta.magnitude;
                     if(d<.38f && velocity.magnitude<.16f)break;
-                    float speed=Min(CloudFlight.TargetSpeed(31,q.y,false,route.boost),Max(6.1f,Sqrt(31*d)));
+                    float speed=TravelPace.Approach(TravelPace.Air(q.y,q.y,false,route.boost),d);
                     var heading=delta.normalized*Clamp01(d*.76f);
                     Step(heading,false,false,speed);
                 }
                 Need(RimLetters.Range(r,q)<.45f,"missed "+i+" from "+q+" at "+hz);
             }
             letters.Target=i;
-            for(int k=0;k<hz*22 && !ground;k++)Step(zero,false,true,6.1f);
+            for(int k=0;k<hz*22 && !ground;k++)Step(zero,false,true,TravelPace.Walk);
             Need(ground && Distance(q,land)<.795f,"landing "+i+" from "+q+" expected "+land+" at "+hz);
             Need(Distance(RimLetters.Aim(r,q),r.Box)<1.04f,"lamp approach "+i);
-            for(int k=0;k<hz*3 && Dot(q-r.Box,r.facing)>1.29f;k++)Step(-r.facing,false,false,5.61f);
+            for(int k=0;k<hz*3 && Dot(q-r.Box,r.facing)>1.29f;k++)Step(-r.facing,false,false,TravelPace.Walk);
             int box=RimLetters.InReach(chart,q);
             Need(box==i && ground && Dot(q-r.Box,r.facing)<1.42f,"approach "+i+" "+q);
             Need(letters.Open(box)==(leg<n) && letters.Target==-1 && !letters.Open(box),"duplicate reward "+i);
@@ -100,7 +100,7 @@ public static class RimChecks {
             for(int k=0;k<hz*3;k++){
                 var d=ProjectOnPlane(land-q,up);
                 if(d.magnitude<.45f && velocity.magnitude<.12f)break;
-                Step(d.normalized*Clamp01(d.magnitude*.74f),false,false,5.97f);
+                Step(d.normalized*Clamp01(d.magnitude*.74f),false,false,TravelPace.Walk);
             }
             for(int k=0;k<hz*20 && q.y<101.7f;k++)Step(zero,true,false,0);
             for(int k=0;k<hz;k++)Step(zero,false,false,0);

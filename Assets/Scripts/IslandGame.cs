@@ -349,15 +349,13 @@ public sealed partial class IslandGame : MonoBehaviour {
         // island. Space always hands control back to free flight after home.
         bool glide=!fly || !rise && !aloft && !swimming && current>=0 &&
             (motor.Gliding || grounded && Mathf.Abs(p.y-GroundForFlight(p))<1.7f);
-        float speed=swimming?5.25f:glide && fast?8.65f:6.1f;
+        float speed=TravelPace.Ground(swimming,glide,fast);
         if(!glide && !grounded && !swimming){
-            speed=Mathf.Lerp(11.4f,22,Mathf.InverseLerp(4,14,p.y-GroundForFlight(p)));
-            speed=Mathf.Lerp(speed,31,Mathf.InverseLerp(25,90,p.y));
-            speed=CloudFlight.TargetSpeed(speed,p.y,fast,flight.boost);
+            speed=TravelPace.Air(p.y,p.y-GroundForFlight(p),fast,flight.boost);
         }
         if(aloft && (CloudHavens.Nearby(p,13)>=0 || SkyIslands.Nearby(p,13)>=0)
             && (sink||grounded||!fast)){
-            speed=Mathf.Min(speed,grounded?6.1f:12);
+            speed=Mathf.Min(speed,grounded?TravelPace.Walk:TravelPace.NearLanding);
             velocity=Vector3.MoveTowards(velocity,move*speed,dt*86);
         }
         if(!glide && !fast && MailRun && !grounded){
@@ -365,7 +363,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             // the approach speed and the direction remains fully manual.
             float d=rimMail.ForDeck?meadow.wild.ports.docks[rimMail.Target].Range(p):
                 RimLetters.Range(meadow.chart.rim[rimMail.Target],p);
-            speed=Mathf.Min(speed,Mathf.Max(6.1f,Mathf.Sqrt(31*d)));
+            speed=TravelPace.Approach(speed,d);
         }
         if(!glide)flight.Steer(ref velocity,move,speed,p.y,swimming?34:grounded?29:17,dt);
         else velocity=Vector3.MoveTowards(velocity,move*speed,dt*(swimming?34:41));

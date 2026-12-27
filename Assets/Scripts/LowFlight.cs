@@ -109,6 +109,9 @@ internal sealed class LowFlight {
             if(p.y>cap && !sink)smooth=.14f;
         }
         float speed=dive?3.95f:wet && !rise?2.2f:moving && (!manual || target<p.y)?5.9f:5;
+        // Slow commanded climbs and dives. Leave automatic clearance
+        // and flotation free to follow abrupt terrain changes.
+        if(rise || sink && (dive || !wet))speed*=TravelPace.Vertical;
         float y=SmoothDamp(p.y,target,ref up,smooth,speed,dt);
         if(!dive && !wet && !land && y>p.y)y=Min(y,Max(p.y,cap));
         var delta=velocity*dt;

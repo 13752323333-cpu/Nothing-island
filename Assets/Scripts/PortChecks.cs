@@ -86,14 +86,14 @@ public static class PortChecks {
                 for(int j=0;j<hz*19;j++){
                     var d=ProjectOnPlane(goal-p,up);
                     if(d.magnitude<.38f && velocity.magnitude<.14f)break;
-                    float limit=fly?Min(CloudFlight.TargetSpeed(31,p.y,false,flight.boost),Max(6.1f,Sqrt(31*d.magnitude))):6.1f;
+                    float limit=fly?TravelPace.Approach(TravelPace.Air(p.y,p.y,false,flight.boost),d.magnitude):TravelPace.Walk;
                     Step(d.normalized*Clamp01(d.magnitude*.747f),false,false,limit);
                 }
                 Need(ProjectOnPlane(goal-p,up).magnitude<.48f,
                     "aim "+i+" "+hz+" Hz goal "+m.Local(goal)+" from "+m.Local(p));
             }
             Seek(m.landing,true);
-            for(int j=0;j<20*hz && !ground;j++)Step(zero,false,true,6.1f);
+            for(int j=0;j<20*hz && !ground;j++)Step(zero,false,true,TravelPace.Walk);
             Need(m.OnDeck(p) && ground,"failed descent "+i+" "+m.Local(p));
             Seek(m.At(0,0,-6.72f),false);
             Need(m.OnDeck(p) && ground,"failed aft "+i);

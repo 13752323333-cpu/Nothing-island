@@ -55,7 +55,7 @@ internal sealed class DewSkiff {
         return true;
     }
     public static Vector3 Slide(Vector3 offset,Vector3 move,ref Vector3 drift,float dt){
-        drift=Vector3.MoveTowards(drift,move*3.2f,dt*6.5f);
+        drift=Vector3.MoveTowards(drift,move*TravelPace.Row,dt*6.5f);
         offset+=drift*dt;
         offset.y=0;
         if(offset.sqrMagnitude>Reach*Reach){

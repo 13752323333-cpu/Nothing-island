@@ -91,7 +91,7 @@ public static class WildChecks {
                         if(!path.Ready)continue;
                         var last=p;
                         var dir=ProjectOnPlane(path.Aim-p,up).normalized;
-                        p=motor.Glide(dir*6,.033f,false,false,ref grounded,ref rise);
+                        p=motor.Glide(dir*TravelPace.Walk,.033f,false,false,ref grounded,ref rise);
                         distance+=Distance(p,last);
                     }
                     Need(reached,$"island {id} walk {tour} leg {k} at {p}, goal {walk.Goal}");
@@ -133,7 +133,7 @@ public static class WildChecks {
                     if(!path.Ready)continue;
                     var dir=ProjectOnPlane(path.Aim-p,up).normalized;
                     var last=p;
-                    p=motor.Glide(dir*6,.033f,false,false,ref grounded,ref rise);
+                    p=motor.Glide(dir*TravelPace.Walk,.033f,false,false,ref grounded,ref rise);
                     metres+=Distance(last,p);
                 }
                 Need(arrived,$"{id} {k} {place.Name} at {place.Point}, stuck at {p}, target {walk.Goal} side {walk.Approach}");

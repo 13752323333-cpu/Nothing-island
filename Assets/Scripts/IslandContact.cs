@@ -328,7 +328,7 @@ public sealed class SpiritMotor {
     public Vector3 Move(Vector3 velocity,float dt,bool rise,bool sink,ref bool grounded,ref float up,float ceiling=CloudFlight.Ceiling){
         if(Gliding){Gliding=false;body.stepOffset=.22f;}
         if(dt<=0)return body.transform.position;
-        if(rise && grounded){grounded=false;up=6;}
+        if(rise && grounded){grounded=false;up=6*TravelPace.Vertical;}
         bool skimming=!grounded && !sink && branches!=null && Vector3.Dot(pilot,velocity)>1;
         float deflect=0;
         if(branches!=null){
@@ -359,7 +359,7 @@ public sealed class SpiritMotor {
             if(wet && !rise){
                 // Carry the capsule on the surface. Shift dives, release returns
                 // slowly to the surface, and the real bed blocks deeper travel.
-                float target=sink?-3.85f:Mathf.Clamp((lake.level+.025f-feet.y)*5,-1.8f,1.58f);
+                float target=sink?-3.85f*TravelPace.Vertical:Mathf.Clamp((lake.level+.025f-feet.y)*5,-1.8f,1.58f);
                 up=Mathf.MoveTowards(up,target,step*19);
                 if(!sink && up<0)up=Mathf.Max(up,(lake.level-.12f-feet.y)*4);
                 grounded=false;
@@ -368,7 +368,7 @@ public sealed class SpiritMotor {
                 float high=Mathf.SmoothStep(0,1,Mathf.InverseLerp(49,112,feet.y));
                 climb=Mathf.Lerp(climb,27,high);
                 float target=rise?climb:sink?-Mathf.Max(9,climb)*(1+.34f*high):0;
-                up=Mathf.MoveTowards(up,target,step*(13+high*32));
+                up=Mathf.MoveTowards(up,target*TravelPace.Vertical,step*(13+high*32));
                 // A free-flight replay can stay near the slalom.
                 float room=ceiling-feet.y;
                 if(ceiling<CloudFlight.Ceiling)

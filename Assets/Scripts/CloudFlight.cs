@@ -36,7 +36,7 @@ public sealed class CloudFlight {
     }
     public static float Sky(float y)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(83,149,y));
     public static float TargetSpeed(float normal,float y,bool fast,float wind){
-        return Mathf.Lerp(normal,Mathf.Lerp(fast?59:34,77,wind),Sky(y));
+        return Mathf.Lerp(normal,Mathf.Lerp(fast?TravelPace.CloudQuick:TravelPace.Cloud,TravelPace.Wind,wind),Sky(y));
     }
     public float boost,bank;
     float cooldown;
@@ -107,7 +107,7 @@ internal static class FlightRules {
         var flat=Vector3.ProjectOnPlane(offset,Vector3.up);
         bool lift=holding && !fight && OnPlate(flat);
         if(lift && (offset.y>.001f || rise))flat=Vector3.MoveTowards(flat,Vector3.zero,dt*2.6f);
-        else flat=Vector3.ClampMagnitude(flat+Vector3.ProjectOnPlane(move,Vector3.up)*((fight?9:6)*dt),10);
+        else flat=Vector3.ClampMagnitude(flat+Vector3.ProjectOnPlane(move,Vector3.up)*((fight?TravelPace.BellDodge:TravelPace.Walk)*dt),10);
         float target=lift?(rise?RainRitual.Knot(p).y-origin.y:sink?0:offset.y):0;
         return origin+flat+Vector3.up*Mathf.MoveTowards(offset.y,target,dt*6);
     }

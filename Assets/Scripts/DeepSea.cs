@@ -142,7 +142,7 @@ public sealed partial class DeepSea : IDisposable {
         float dt,ref Vector3 drift,DeepSea water=null){
         move.y=up?1:down?-1:move.y;
         float drag=water!=null && water.Active?water.Resistance(motor.Feet):0;
-        float rate=(fast?16:8.2f)*(1-.29f*drag);
+        float rate=(fast?TravelPace.DiveQuick:TravelPace.Dive)*(1-.29f*drag);
         if(drag>0)drift*=Mathf.Exp(-1.11f*drag*dt);
         drift=Vector3.MoveTowards(drift,Vector3.ClampMagnitude(move,1)*rate,dt*(fast?29:22));
         return motor.Dive(ref drift,dt);
