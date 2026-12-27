@@ -6,9 +6,13 @@ internal sealed partial class Islander {
     Transform cover;
     SkinnedMeshRenderer skirt;
     bool tucked;
-    internal bool Equipped=>tool.gameObject.activeSelf;
+    internal bool Equipped {get;private set;}=true;
     internal void Equip(bool useTool){
-        if(Equipped!=useTool)tool.gameObject.SetActive(useTool);
+        if(Equipped==useTool)return;
+        trackingGrip=false;
+        Equipped=useTool;
+        // Paired props appear only after the two hands have closed around them.
+        tool.gameObject.SetActive(useTool && !Paired);
     }
     internal void Wake(){
         root.localScale=Vector3.one*scale;
@@ -20,7 +24,7 @@ internal sealed partial class Islander {
         drape.localScale=eyes.localScale=Vector3.one;
         drape.localRotation=spine.localRotation=head.localRotation=Quaternion.identity;
         head.localPosition=neck;
-        attention=gesture=talk=salute=0;
+        ResetMotion();
     }
     internal void StepTo(Vector3 at,Vector3 ahead,Vector3 aim,float pace,float dt){
         if(dt<=0)return;

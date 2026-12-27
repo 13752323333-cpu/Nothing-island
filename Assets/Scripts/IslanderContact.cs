@@ -131,6 +131,7 @@ internal sealed partial class Islander {
         var forearm=elbow.localRotation;
         var hand=palm.localRotation;
         var craft=tool.localRotation;
+        bool carrying=tool.gameObject.activeSelf;
         Pose(time,dt,look,dialogue,speech,showing,callAge);
         // Yield the arm instead of launching a still visitor up the sleeve.
         // Blinking, speech and the clock continue while the hands are held.
@@ -143,6 +144,7 @@ internal sealed partial class Islander {
             elbow.localRotation=forearm;
             palm.localRotation=hand;
             tool.localRotation=craft;
+            if(!carrying && tool.gameObject.activeSelf)tool.gameObject.SetActive(false);
         }
     }
 }

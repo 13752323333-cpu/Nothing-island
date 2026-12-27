@@ -10,8 +10,8 @@ internal sealed partial class Islander {
     Transform drape;
     static readonly int LeftSole=Shader.PropertyToID("_VillageLeft");
     static readonly int RightSole=Shader.PropertyToID("_VillageRight");
-    float walk,lean,roll,beat;
-    Vector3 lastStep;
+    float walk,lean,roll,stepRise,turnLead;
+    Vector3 lastStep,lastForward;
     Feet raised;
 
     sealed class Feet {
@@ -61,9 +61,10 @@ internal sealed partial class Islander {
             phase=Min(1,phase+dt/seconds);
             float t=SmoothStep(0,1,phase);
             float reach=(target-start).magnitude;
-            Lift=Sin(PI*phase)*Min(.103f*scale,.032f+reach*.12f);
+            float arc=Sin(PI*phase);
+            Lift=arc*arc*Min(.109f*scale,.037f+reach*.13f);
             point=Vector3.Lerp(start,target,t)+Y*Lift;
-            turn=Quaternion.Slerp(from,to,t)*Quaternion.Euler(6*Sin(Tau*phase),0,0);
+            turn=Quaternion.Slerp(from,to,t)*Quaternion.Euler(11*arc*Sin(Tau*phase),0,0);
             return phase<1;
         }
         internal void Solve(Transform actor){
@@ -149,12 +150,19 @@ internal sealed partial class Islander {
         raised=null;
         walk=0;
         roll=0;
-        lean=0;
+        lean=stepRise=turnLead=0;
+        lastForward=Forward;
+        drape.localScale=Vector3.one;
+        drape.localRotation=Quaternion.identity;
+        ResetMotion();
     }
 
     void Gait(float dt,Vector3 destination,Vector3 heading,float pace){
         const float still=.031f;
-        float seconds=elder?.348f:female?.325f:.304f;
+        // Shorter strides for the florist. At a brisk pace plant the next
+        // foot sooner instead of stretching the supporting knee.
+        float normal=elder?.348f:id==3?.257f:female?.325f:.304f;
+        float seconds=Clamp(.424f*scale/Max(.1f,pace),.182f,normal);
         if(raised==null){
             float l=leftFoot.Error(root),r=rightFoot.Error(root);
             if(Max(l,r)>still){
@@ -168,18 +176,26 @@ internal sealed partial class Islander {
         if(raised!=null && !raised.Step(dt,seconds,scale))raised=null;
         leftFoot.Solve(root);
         rightFoot.Solve(root);
-        float blend=1-Exp(-dt*11);
+        float blend=1-Exp(-dt*13);
         var offset=Foot-lastStep;
         float motion=Clamp01(new Vector2(offset.x,offset.z).magnitude/Max(.0001f,.677f*dt));
+        float turning=Vector3.SignedAngle(lastForward,Forward,Y)/Max(.0001f,dt*120);
+        turnLead=Lerp(turnLead,Clamp(turning,-1,1),blend);
+        lastForward=Forward;
         lastStep=Foot;
         walk=Lerp(walk,motion,blend);
-        beat+=(dt*PI/seconds)*walk;
         float step=(leftFoot.Lift-rightFoot.Lift)/scale;
         lean=Lerp(lean,step*31,blend);
-        roll=Lerp(roll,walk*Sin(beat),blend);
-        var gait=Abs(step)+.23f*walk;
+        // Use actual fore/aft separation, excluding the bind stance. A
+        // planted right foot brings the left arm forward, including on turns.
+        float leadFoot=Vector3.Dot(rightFoot.point-leftFoot.point,Forward)-.076f*scale;
+        float span=Max(.13f*scale,seconds*pace);
+        roll=Lerp(roll,walk*Clamp(leadFoot/span,-1,1),1-Exp(-dt*19));
+        stepRise=Lerp(stepRise,Abs(step)*(elder?.134f:id==3?.28f:.193f),blend);
+        float gait=Abs(step)+.23f*walk;
         float length=1+gait*(female?1.61f:1.43f);
         drape.localScale=V(1+.22f*gait,1,length);
-        drape.localRotation=Quaternion.Euler(-1.4f*roll,lean*2.35f,-lean*.39f);
+        var hem=Quaternion.Euler(-2.6f*roll,lean*2.35f-7*turnLead,-lean*.72f);
+        drape.localRotation=Quaternion.Slerp(drape.localRotation,hem,1-Exp(-dt*9));
     }
 }

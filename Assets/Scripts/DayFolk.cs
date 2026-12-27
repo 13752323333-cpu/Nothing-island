@@ -151,7 +151,7 @@ internal sealed partial class IslandFolk {
         else if(target>=road.Length-.02f)look=facing[Index];
         else if(!moment.WithGuest && DayWalk.Crowded(Actor.Foot,player,3.8f) && Horizontal(Actor.Foot,player)>1)
             look=Toward(Actor.Foot,player);
-        Actor.Equip(false);
+        Actor.Equip(Showing==Page.Craft);
         owner.Walk(Actor,road,target,moment.wind,h,false,look,player,companion,dt,sound);
         InWind|=owner.Flying;
         Inside(owner.distance<3.23f);

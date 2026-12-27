@@ -65,88 +65,171 @@ internal sealed partial class Islander : System.IDisposable {
     }
 
     float attention,gesture,talk,salute;
+    Vector3 lastGrip,gripSpeed,sway,swaySpeed;
+    bool trackingGrip;
+
+    // The hands anticipate a task, hold it, then settle. Each clock has a
+    // quiet interval so the seven residents never all move on the same beat.
+    static float Phrase(float t,float start,float high,float release,float end)=>
+        SmoothStep(0,1,InverseLerp(start,high,t))*(1-SmoothStep(0,1,InverseLerp(release,end,t)));
+
+    void ResetMotion(){
+        attention=gesture=talk=salute=0;
+        trackingGrip=false;
+    }
+
     internal void Pose(float t,float dt,Vector3 visitor,bool listening,float speech,bool show,float callAge=10){
+        if(dt<=0)return;
         var v=root.InverseTransformPoint(visitor);
         float look=v.z>-.74f?1-SmoothStep(0,1,InverseLerp(3.37f,7.4f,v.magnitude)):0;
         float blend=1-Exp(-dt*6.1f);
-        float hello=SmoothStep(0,1,InverseLerp(0,.375f,callAge))*(1-SmoothStep(0,1,InverseLerp(1.06f,1.63f,callAge)));
+        float hello=Phrase(callAge,0,.36f,1.15f,1.83f);
         salute=Lerp(salute,listening?0:hello,1-Exp(-11*dt));
         attention=Lerp(attention,listening?1:Max(look,salute),blend);
         gesture=Lerp(gesture,show?1:0,blend);
-        talk=Lerp(talk,speech,1-Exp(-dt*17));
-        float wave=t*1.84f+id*3.17f;
-        float breath=Sin(wave);
-        float work=tool.gameObject.activeSelf?1-attention:0;
-        float beat=SmoothStep(0,1,InverseLerp(.32f,.83f,Cos(wave*.48f)));
+        talk=Lerp(talk,speech,1-Exp(-dt*10));
+        float tempo=id switch{0=>.91f,1=>1.04f,2=>.85f,3=>1.24f,4=>1.09f,5=>.78f,_=>1.13f};
+        float clock=t*tempo+id*1.73f;
+        float breath=Sin(clock*1.84f)+.18f*Sin(clock*3.19f);
+        float phase=Repeat(clock,6.8f);
+        float work=Equipped?(1-attention)*(1-walk):0;
+        float inspect=Phrase(phase,.28f,1.37f,2.86f,4.14f)*work;
+        float glance=Phrase(phase,.02f,.93f,2.48f,3.82f);
+        float strike=id==4?work*(Phrase(phase,.32f,.93f,1.06f,1.31f)+
+            .82f*Phrase(phase,1.39f,1.87f,1.93f,2.17f)):0;
+        float answer=Repeat(clock,2.73f);
+        float accent=talk*(Phrase(answer,.06f,.32f,.39f,.84f)+
+            .58f*Phrase(answer,1.1f,1.38f,1.55f,2.03f));
+        float near=gesture*Phrase(Repeat(clock,3.93f),.35f,.95f,1.48f,2.31f);
         float yaw=Clamp(Atan2(v.x,Max(.02f,v.z))*Rad2Deg,-54,54);
         float pitch=Clamp(Atan2(1.829f+.234f*HeadSize-v.y,Max(.03f,new Vector2(v.x,v.z).magnitude))*Rad2Deg,-17,18);
-        // Her eye follows a star, his follows the oar. Closer to the lens,
-        // each speaker alternates attention between their work and the visitor.
-        float near=gesture*SmoothStep(0,1,InverseLerp(.2f,.85f,Cos(wave*1.28f)));
         float down=id switch{
-            0=>13+5*breath,1=>22-12*beat,2=>3+6*Sin(t*.741f),3=>16-14*beat,
-            4=>17+4*Sin(wave*3)*beat,5=>15-37*beat,_=>19+4*Cos(wave)
+            0=>6+13*glance,1=>8+16*glance,2=>3+4*breath,3=>14-12*glance,
+            4=>12+5*glance-9*strike,5=>14-38*glance,_=>7+14*glance
         };
-        float aside=id switch{2=>-13+12*Cos(t*.43f),5=>7-21*beat,1 or 3=>8-13*beat,_=>16+7*Sin(.79f*t+id)};
-        float stoop=(elder?5.2f:1.1f)+.78f*breath+3.15f*walk;
-        float nod=salute*Sin(callAge*5)*(Paired?6:3);
-        spine.localRotation=Quaternion.Euler(stoop+work*(down-8)*.157f+nod,attention*yaw*.24f+work*aside*.29f,
-            1.2f*Sin(.79f*wave)+lean*.59f+(id==3?-2.32f:0)*gesture);
-        head.localPosition=neck+Y*(.0068f*breath);
-        head.localRotation=Quaternion.Euler(Lerp(down,pitch,attention)-stoop+
-            2.12f*talk*Sin(t*5.94f)+12*near,Lerp(aside,yaw*.74f,attention)+(Paired?0:ToolSide*17)*near,Sin(t*1.176f)*2.56f-gesture*3.51f);
-        float phase=Repeat(t+id*.7f,3.19f+id*.179f);
-        float blink=SmoothStep(0,1,InverseLerp(.012f,.102f,Abs(phase-.113f)));
-        float close=100*(1-blink);
+        float aside=id switch{
+            0=>8+17*glance,1=>7-16*glance,2=>-19+31*glance,3=>-10+18*glance,
+            4=>11+4*glance,5=>7-24*glance,_=>19+6*glance
+        };
+        float stoop=(elder?5.2f:1.1f)+.81f*breath+3.1f*walk;
+        float nod=salute*(Paired?7:3)*Sin(callAge*4.2f)+accent*(elder?3.8f:5.4f);
+        float shift=Sin(clock*1.13f)*(1-walk);
+        // Let the head find a visitor first. Shoulders follow more slowly
+        // and rotate against the leading leg while walking.
+        float chestYaw=attention*yaw*.26f+work*aside*.36f+5.4f*roll+turnLead*5;
+        float bend=stoop+work*(down-8)*.18f+.53f*nod+gesture*(id==3?5:2)-strike*4;
+        float tilt=shift*1.97f-lean*.92f-turnLead*2.4f+(id==3?-3.1f:0)*gesture;
+        spine.localRotation=Quaternion.Slerp(spine.localRotation,Quaternion.Euler(bend,chestYaw,tilt),1-Exp(-dt*8));
+        head.localPosition=neck+Y*(.007f*breath+stepRise);
+        float gaze=Lerp(Equipped?aside:shift*7,yaw*.74f,attention);
+        float chin=Lerp(Equipped?down:4,pitch,attention);
+        float cant=(id==3?4.6f:2.4f)*Sin(clock*1.37f)-gesture*3.4f-tilt*.48f;
+        var focus=Quaternion.Euler(chin-stoop+nod+11*near,
+            gaze+(Paired?0:ToolSide*17)*near+turnLead*10-3*roll,cant);
+        head.localRotation=Quaternion.Slerp(head.localRotation,focus,1-Exp(-dt*14));
+        float blink=Repeat(t+id*.7f,3.19f+id*.179f);
+        float close=100*Max(Phrase(blink,.01f,.087f,.132f,.245f),Phrase(callAge,.25f,.327f,.363f,.48f));
         if(Abs(lids.GetBlendShapeWeight(0)-close)>.01f)lids.SetBlendShapeWeight(0,close);
 
-        if(!tool.gameObject.activeSelf){
-            // Away from the workbench the prop is put away. Redirect both
-            // forearms from their actual bind angles to an easy walking pose.
-            void Loose(int s,Transform sleeveJoint,Transform forearmJoint){
-                float greet=s<0?salute:0;
-                var hang=V(.119f*s,-.893f+.48f*talk,.281f+.31f*talk);
-                sleeveJoint.localRotation=Quaternion.Euler(12*s*roll-22*greet,0,s*(2+10*greet));
-                forearmJoint.localRotation=Quaternion.Euler(-108*greet+2*breath,0,11*greet*Sin(callAge*11))*
-                    Quaternion.FromToRotation(Grip(s)-Bend(s),hang);
-            }
-            Loose(1,upper,elbow);
-            Loose(-1,other,palm);
+        float wave=salute*(elder?.82f:1);
+        float flick=wave*(Sin((callAge-.27f)*12.3f)+.24f*Sin(callAge*19));
+        float follow=1-Exp(-dt*14);
+        if(!Equipped){
+            trackingGrip=false;
+            LooseArm(1,upper,elbow,breath,0,0,accent,follow);
+            LooseArm(-1,other,palm,breath,wave,flick,.35f*accent,follow);
             return;
         }
-        // Both wrists rotate about the same two transverse axes. A scroll,
-        // basket or star globe stays seated in both hands even during a bow.
-        float beatLift=work*beat;
         if(Paired){
-            float extend=gesture*(id==3?13:10)+2.3f*breath;
-            float present=salute*6+beatLift*(id==1?9:6)+gesture*4;
-            upper.localRotation=other.localRotation=Quaternion.Euler(-extend,0,0);
-            elbow.localRotation=palm.localRotation=Quaternion.Euler(extend-present,0,0);
+            // Both pivots share Y and Z. Rotating only around their common
+            // X axes keeps both grip points exact even when the torso turns.
+            float reach=gesture*(id==3?17:11)+2.6f*breath+salute*5+accent*4;
+            float raise=inspect*(id==1?17:id==5?13:7)+gesture*(id==1?11:7)+salute*8+accent*3;
+            TakeInBothHands(Quaternion.Euler(-reach,0,0),Quaternion.Euler(reach-raise,0,0),dt);
             tool.localRotation=Quaternion.identity;
             return;
         }
-
         var sleeve=ToolSide>0?upper:other;
         var wrist=ToolSide>0?elbow:palm;
-        var freeArm=ToolSide>0?other:upper;
-        var freeWrist=ToolSide>0?palm:elbow;
-        float amplitude=id switch{0=>16,2=>7,4=>26,_=>21};
-        float strike=id==4?beatLift*(7+6*Sin(3*wave)):0;
-        float lift=gesture*amplitude+strike+beatLift*5;
-        float swing=ToolSide*roll*(id==2?2:6);
-        sleeve.localRotation=Quaternion.Euler(swing-1.6f*breath-lift*.54f,0,ToolSide*lift*.11f);
-        wrist.localRotation=Quaternion.Euler(-lift-1.8f*Sin(wave*.81f),ToolSide*(1.5f*Sin(wave)-lift*.38f),0);
-        float helloLift=salute*(elder?.78f:1);
-        freeArm.localRotation=Quaternion.Euler(-ToolSide*roll*12-2*breath-26*helloLift,
-            0,-ToolSide*(10*helloLift+1.5f*Sin(wave)));
-        freeWrist.localRotation=Quaternion.Euler(-111*helloLift-gesture*8-2*breath,
-            ToolSide*8*helloLift,ToolSide*helloLift*(17*Sin(callAge*11)-6));
-        if(id==0 || id==2){
-            // The lantern is suspended and the paddle is planted upright.
-            var hang=Quaternion.Inverse(wrist.rotation)*root.rotation;
-            tool.localRotation=hang*Quaternion.Euler(id==2?1.8f*roll:2.4f*Sin(wave)+4*roll,
-                3*Sin(wave*.7f),id==2?-1.4f:1.3f*breath);
-        }else tool.localRotation=Quaternion.Euler(-strike*.45f,3*Sin(wave),0);
+        float amplitude=id switch{0=>23,2=>6,4=>27,_=>31};
+        float lift=amplitude*gesture+inspect*(id==0?16:id==6?26:3)+strike*33+accent*(id==2?1:4);
+        float swing=ToolSide*roll*(id==2?2:8);
+        var shoulder=Quaternion.Euler(swing-1.8f*breath-lift*.54f,0,ToolSide*(lift*.14f+2*salute));
+        var forearm=Quaternion.Euler(-lift-1.8f*Sin(clock*1.49f),
+            ToolSide*(1.5f*breath-lift*.37f),id==6?inspect*8:0);
+        sleeve.localRotation=Quaternion.Slerp(sleeve.localRotation,shoulder,follow);
+        wrist.localRotation=Quaternion.Slerp(wrist.localRotation,forearm,1-Exp(-dt*(id==4?22:12)));
+        LooseArm(-ToolSide,ToolSide>0?other:upper,ToolSide>0?palm:elbow,
+            breath,wave,flick,accent+.38f*gesture,follow);
+
+        if(id==0 || id==6)Suspend(wrist,dt,breath,inspect);
+        else if(id==2){
+            // A long oar should stay nearly vertical as the boatman turns.
+            tool.localRotation=Quaternion.Inverse(wrist.rotation)*root.rotation*
+                Quaternion.Euler(1.8f*roll+2.2f*inspect,3*breath,-1.4f);
+        }else tool.localRotation=Quaternion.Euler(-strike*10,3*breath,0);
+    }
+
+    void TakeInBothHands(Quaternion arms,Quaternion wrists,float dt){
+        if(!tool.gameObject.activeSelf){
+            // Finish the longer reach at the same time as the shorter one.
+            // Using the current pose also handles a pickup interrupted by a wave.
+            float gap=Max(Max(Quaternion.Angle(upper.localRotation,arms),Quaternion.Angle(other.localRotation,arms)),
+                          Max(Quaternion.Angle(elbow.localRotation,wrists),Quaternion.Angle(palm.localRotation,wrists)));
+            float step=Min(470,140+gap*7)*dt;
+            if(gap>step){
+                float k=step/gap;
+                upper.localRotation=Quaternion.Slerp(upper.localRotation,arms,k);
+                other.localRotation=Quaternion.Slerp(other.localRotation,arms,k);
+                elbow.localRotation=Quaternion.Slerp(elbow.localRotation,wrists,k);
+                palm.localRotation=Quaternion.Slerp(palm.localRotation,wrists,k);
+                return;
+            }
+            tool.gameObject.SetActive(true);
+        }
+        upper.localRotation=other.localRotation=arms;
+        elbow.localRotation=palm.localRotation=wrists;
+    }
+
+    void LooseArm(int side,Transform shoulder,Transform forearm,float breath,float wave,
+                  float flick,float accent,float blend){
+        var rest=Equipped?Quaternion.identity:Quaternion.FromToRotation(Grip(side)-Bend(side),
+            V(.154f*side,-1,.252f));
+        float swing=side*roll*(elder?13:id==3?23:19)*(1-wave);
+        var arm=Quaternion.Euler(swing-1.9f*breath-26*wave-9*accent,0,
+            side*(3+14*wave+6*accent+1.4f*breath));
+        var hand=Quaternion.Euler(-100*wave-26*accent-3*breath-6*walk,
+            -side*(wave*9+accent*13),side*(wave*6-flick*23-accent*6))*rest;
+        shoulder.localRotation=Quaternion.Slerp(shoulder.localRotation,arm,blend);
+        forearm.localRotation=Quaternion.Slerp(forearm.localRotation,hand,blend);
+    }
+
+    // Integrate the hanging lamp and key in world space. A change in grip
+    // velocity drives the swing, so constant-speed travel does not tilt it.
+    void Suspend(Transform wrist,float dt,float breath,float inspect){
+        Vector3 grip=tool.position;
+        var delta=(grip-lastGrip)/scale;
+        lastGrip=grip;
+        if(!trackingGrip || dt>.12f || delta.sqrMagnitude>.16f){
+            trackingGrip=true;
+            gripSpeed=sway=swaySpeed=Vector3.zero;
+        }else{
+            Vector3 speed=Vector3.ClampMagnitude(delta/dt,3);
+            swaySpeed+=Vector3.ClampMagnitude(gripSpeed-speed,1.6f);
+            gripSpeed=speed;
+            swaySpeed.y=0;
+            float length=id==0?.392f:.209f;
+            int steps=CeilToInt(dt*90);
+            float h=dt/steps;
+            for(int k=0;k<steps;k++){
+                swaySpeed-=h*(sway*(9.81f/length)+swaySpeed*4.9f);
+                sway+=swaySpeed*h;
+            }
+        }
+        var lag=root.InverseTransformDirection(sway)*(id==0?81:166);
+        lag=Vector3.ClampMagnitude(lag,id==0?9:18);
+        tool.localRotation=Quaternion.Inverse(wrist.rotation)*root.rotation*
+            Quaternion.Euler(-lag.z,3*breath+(id==6?26:5)*inspect,lag.x);
     }
 
     public void Dispose(){

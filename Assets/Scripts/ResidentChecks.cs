@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using UnityEngine;
+using static VillageMesh;
 
 internal sealed partial class IslandFolk {
     // Walk from the same arrival point as a new visitor. A conversation
@@ -213,6 +214,81 @@ internal sealed partial class IslandFolk {
             Require(!a.root.gameObject.activeInHierarchy && !village.Speaking,"depart");
         }
         Debug.Log("Island residents passed. Seven portraits and blinks, seven approaches, 63 dialogue frames, 56 body rays, 756 gestures, seven dual views, seven interrupted walks and seven revisits.");
+    }
+}
+
+// Exercise the runtime joints without moving a live villager or editing saves.
+internal sealed partial class Islander {
+    public static void CheckMovement(){
+        if(!Application.isBatchMode)throw new System.InvalidOperationException("Use batch mode.");
+        var mat=new Material(Resources.Load<Shader>("Islanders"));
+        int frames=0;
+        try{
+            for(int i=0;i<7;i++){
+                using var a=new Islander(i,mat);
+                foreach(int hz in new[]{24,60,120})frames+=a.SampleMovement(hz);
+            }
+        }finally{Object.DestroyImmediate(mat);}
+        Debug.Log("Villager motion passed: "+frames+" poses, seven rigs, 24/60/120 Hz.");
+    }
+
+    int SampleMovement(int hz){
+        void Check(bool valid,string task){
+            if(!valid)throw new System.InvalidOperationException("Villager "+id+" / "+hz+" Hz / "+task);
+        }
+        var origin=Y*85;
+        Equip(true);
+        MoveHome(origin,Z);
+        float dt=1f/hz;
+        Vector3 guest=origin+Y*1.64f+Z*2.8f;
+        float height=0,low=float.MaxValue,high=float.MinValue;
+        for(int frame=0;frame<9*hz;frame++){
+            float age=frame*dt;
+            bool close=age>=3;
+            var aim=close?guest+X*(age<5?-1.35f:1.35f):guest+Z*8;
+            var last=head.localRotation;
+            Pose(age,dt,aim,close,close && age<6?1:0,age>=5 && age<7,age-2);
+            Check(Quaternion.Angle(last,head.localRotation)<dt*810+.05f,"neck snap");
+            if(Paired && tool.gameObject.activeSelf){
+                var second=palm.TransformPoint(Grip(-1)-Bend(-1));
+                Check(Vector3.Distance(second,tool.TransformPoint(Grip(-1)-ToolOrigin))<.0002f,"second grip");
+            }
+            if(id==0 || id==6 || id==2)
+                Check(Vector3.Angle(tool.up,Y)<(id==0?9.1f:id==6?18.1f:5),"hanging tool");
+            height=Hand.y-Foot.y;
+            low=Mathf.Min(low,height);high=Mathf.Max(high,height);
+        }
+        Check(high-low>.018f,"unresponsive craft");
+        Equip(false);
+        bool forward=false,back=false;
+        for(int frame=0;frame<5*hz;frame++){
+            float age=frame*dt;
+            float metres=Mathf.Min(age,3)*.94f;
+            var at=origin+Z*metres;
+            StepTo(at,origin+Z*2.82f,Z,age<3?.94f:0,dt);
+            Pose(age,dt,guest+Z*8,false,0,false);
+            if(age<1 || age>=3)continue;
+            forward|=roll>.28f;
+            back|=roll<-.28f;
+            Check(leftFoot.Lift<.0001f || rightFoot.Lift<.0001f,"no supporting foot");
+        }
+        Check(forward && back && Mathf.Abs(roll)<.01f && walk<.01f,"walk and stop");
+        Check(!trackingGrip && !Equipped,"stored tool");
+        Equip(true);
+        for(int frame=0;frame<hz;frame++){
+            var left=palm.localRotation;
+            var right=elbow.localRotation;
+            Pose(5+frame*dt,dt,guest,true,0,true);
+            if(!Paired)continue;
+            Check(Quaternion.Angle(left,palm.localRotation)<dt*480+.1f &&
+                  Quaternion.Angle(right,elbow.localRotation)<dt*480+.1f,"pickup snap");
+            if(tool.gameObject.activeSelf){
+                var grip=palm.TransformPoint(Grip(-1)-Bend(-1));
+                Check(Vector3.Distance(grip,tool.TransformPoint(Grip(-1)-ToolOrigin))<.0002f,"early pickup");
+            }else Check(frame<hz/2,"late pickup");
+        }
+        Check(tool.gameObject.activeSelf,"missing craft");
+        return 15*hz;
     }
 }
 #endif
