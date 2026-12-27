@@ -75,6 +75,9 @@ internal sealed class WaysideSoil : System.IDisposable {
         }
         // Survey the completed island once. Mesh placement and the earth
         // around a support must agree, even when the player is far away.
+        foreach(var rock in world.chart.props)
+            if(rock.n=="Stone" && rock.isle>=0)
+                Stamp(rock.P,rock.s*1.48f,Min(.79f,rock.s*.77f),.063f,.314f,0);
         var used=new Vector3[9];
         for(int i=0;i<=HiddenCove.Index;i++){
             var trail=world.trees.paths.Route(i);

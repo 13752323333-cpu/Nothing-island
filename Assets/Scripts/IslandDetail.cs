@@ -33,6 +33,7 @@ public sealed class IslandDetail {
     }
     public bool Track(Place a) {
         if(a.isle<0)return false;
+        if(a.n=="Stone")return true; // Batched together with the rigid world.
         bool herb=a.n=="Sedge" || a.n=="Fern" || a.n=="Mistcap" || a.n=="Honeycap";
         if(herb && (a.isle==5 || TrailShelters.Beneath(world.chart,a)))return true;
         if(a.n=="Chimes"){GroveCarvings.Gate(a,world.trees.wood,chimes);return true;}
@@ -52,8 +53,8 @@ public sealed class IslandDetail {
                 reach=width*Mathf.Clamp(Mathf.Sqrt(a.s),.85f,1.23f)});
         }else{
             bool wide=a.n=="RootSpan"||a.n=="Cascade"||a.n=="Banks"||a.n=="Pool"||a.n=="Pads"||a.n.StartsWith("Grass");
-            if(!wide && !herb && a.n!="Stone")return false;
-            float radius=wide?200:a.n=="Sedge"||a.n=="Fern"?23:a.n=="Stone"?53:31;
+            if(!wide && !herb)return false;
+            float radius=wide?200:a.n=="Sedge"||a.n=="Fern"?23:31;
             groups[a.isle].Add(new Prop{place=a,range=radius});
         }
         return true;

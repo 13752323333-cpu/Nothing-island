@@ -61,7 +61,7 @@ Shader "Kongling/TrailSetting" {
     float k=i.shape.z;
     float3 tint=i.tint;
     float3 c;
-    float worn=smoothstep(.56,1.,i.shape.y)*i.shape.x;
+    float worn=smoothstep(.56,1.,i.shape.y)*saturate(i.shape.x);
     if(k<2.5){
         float2 uv=i.p.xz+float2(.34,.77)*i.p.y;
         float4 a=tex2D(_Loam,uv*.85);
@@ -80,6 +80,18 @@ Shader "Kongling/TrailSetting" {
             tint*=1.-worn*.36;
             tint=lerp(tint,tint*float3(.637,.832,.467),lichen*.87);
             tint=lerp(tint,tint*float3(.55,.818,.45),moss*.77);
+            if(i.shape.x<-.5){
+                float3 planes=abs(n);
+                float2 wall=float2(planes.x>planes.z?i.p.z:i.p.x,i.p.y);
+                float4 field=tex2D(_Loam,wall*float2(.73,1.823));
+                float strata=abs(frac(i.p.y*3.07+coarse*.29+field.g*.09+uv.y*.16)-.5);
+                float fracture=(1.-smoothstep(.009,.072,strata))*close;
+                float cover=smoothstep(.51,.859,.47*a.b+.38*field.b+.19*n.y+.087*b.r);
+                float foot=smoothstep(.24,.714,i.shape.y);
+                tint*=.71+.29*foot+.37*(field.b-.5)-.214*fracture;
+                tint=lerp(tint,tint*float3(.614,.792,.41),cover);
+                n=normalize(n+float3(field.g-.5,field.b-.5,field.r-.5)*.59*close);
+            }
         }else if(k<1.5){
             float fibre=dot(uv,float2(39.,11.))+a.b*4.7;
             tint*=.98+.48*coarse+.26*fine+.107*sin(fibre)*close;

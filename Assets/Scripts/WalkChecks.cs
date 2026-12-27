@@ -7,7 +7,39 @@ internal static class WalkChecks {
     static void Assert(bool ok,string message){
         if(!ok)throw new System.InvalidOperationException("Low flight: "+message);
     }
+    static void CheckStones(Meadow world){
+        var fieldwork=Object.FindAnyObjectByType<IslandStones>();
+        Assert(fieldwork!=null,"missing outcrops");
+        var root=fieldwork.transform;
+        var contacts=new System.Collections.Generic.Dictionary<Vector3,MeshCollider>();
+        var fields=new MeshCollider[world.chart.islands.Length];
+        long painted=0,solid=0;
+        foreach(Transform child in root){
+            if(child.name=="Stone"){
+                var stone=child.GetComponent<MeshCollider>();
+                Assert(stone && stone.enabled && stone.sharedMesh && !stone.isTrigger,"missing solid stone");
+                solid+=stone.sharedMesh.GetIndexCount(0);
+                contacts.Add(child.position,stone);
+            }
+            if(child.TryGetComponent<MeshFilter>(out var batch) && child.GetComponent<MeshRenderer>().enabled)
+                painted+=batch.sharedMesh.GetIndexCount(0);
+        }
+        Assert(solid>0 && solid==painted,"stone batches disagree with solid surfaces");
+        foreach(var a in world.chart.props){
+            if(a.n!="Stone" || a.isle<0)continue;
+            Assert(contacts.Remove(a.P),"unmatched stone at "+a.P);
+            if(!fields[a.isle])fields[a.isle]=root.Find("Field"+a.isle).GetComponent<MeshCollider>();
+            var field=fields[a.isle];
+            var start=a.P;
+            start.y=field.bounds.max.y+2;
+            Assert(field.Raycast(new Ray(start,Vector3.down),out var hit,field.bounds.size.y+4) &&
+                   Mathf.Abs(hit.point.y-a.y-.063f*a.h)<.012f,"unseated stone at "+a.P);
+        }
+        Assert(contacts.Count==0,"stray stone collider");
+    }
+
     internal static void Check(Meadow world,SpiritMotor motor){
+        CheckStones(world);
         FarTrailChecks.Check(world,motor);
         var route=new WalkRoute();
         var sites=new Vector3[9];

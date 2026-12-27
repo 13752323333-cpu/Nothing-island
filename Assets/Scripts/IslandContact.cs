@@ -56,8 +56,10 @@ public sealed class IslandContact {
     }
     internal MeshCollider Field(int index)=>root.Find("Field"+index).GetComponent<MeshCollider>();
     public void Build(Place[] props,Place landmark,System.Func<Place,Mesh> groveShape=null,
-                      System.Action<Place,MeshCollider> register=null){
+                      System.Action<Place,MeshCollider> register=null,
+                       System.Func<int,Vector3,float,bool> blocked=null){
         foreach(var a in props){
+            if(blocked!=null && a.n=="Stone" && a.isle>=0)continue;
             Mesh shape=groveShape?.Invoke(a);
             if(!shape && !surfaces.TryGetValue(a==landmark?"Path elder":a.n,out shape))continue;
             var obj=new GameObject(a.n){layer=Layer};
@@ -69,6 +71,10 @@ public sealed class IslandContact {
             register?.Invoke(a,collider);
         }
         Physics.SyncTransforms();
+        if(blocked!=null){
+            root.gameObject.AddComponent<IslandStones>().Settle(this,props,blocked,register);
+            Physics.SyncTransforms();
+        }
     }
     public static float Surface(Vector3 feet,float above=.26f){
         return Physics.Raycast(feet+Vector3.up*above,Vector3.down,out var hit,100,Mask,QueryTriggerInteraction.Ignore)

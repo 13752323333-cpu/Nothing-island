@@ -85,7 +85,7 @@ public sealed class Meadow {
         if(kind<0)return;
         if(a.n=="Fern")o.GetComponent<MeshFilter>().sharedMesh=forest.Fronds(a);
         o.GetComponent<MeshRenderer>().sharedMaterial=a.isle==0?forest.Surface(kind):
-            a.n=="Fern"?fern:a.n=="Stone"?stone:ink[a.n.StartsWith("Grass")?1:a.n=="Mistcap"||a.n=="Honeycap"?7:0];
+            a.n=="Fern"?fern:ink[a.n.StartsWith("Grass")?1:a.n=="Mistcap"||a.n=="Honeycap"?7:0];
     }
     readonly List<Transform> mills=new List<Transform>();
     readonly List<Transform> clouds=new List<Transform>();
@@ -315,7 +315,7 @@ public sealed class Meadow {
         trees.OpenPaths(chart,forest);
         trees.RootRims(chart);
         contact.Build(chart.props,null,a=>trees.Owns(a)?trees.Collision(a):
-            a.n=="Elder"&&a.isle==0?forest.Solid(a):null,(a,c)=>trees.Register(a,c,canopy));
+            a.n=="Elder"&&a.isle==0?forest.Solid(a):null,(a,c)=>trees.Register(a,c,canopy),trees.paths.Blocked);
         forest.FinishBake();
         ForestFloor.RootPlants(chart,contact);
         foreach(var batch in grass){
