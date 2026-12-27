@@ -5,6 +5,7 @@ Shader "Kongling/Spore" {
  #pragma vertex vert
  #pragma fragment frag
  #include "UnityCG.cginc"
+ #include "SilkPaint.cginc"
  float _GroveMix;
  struct v2f {float4 p:SV_POSITION;float3 uv:TEXCOORD0;float4 c:COLOR;float eyeDepth:TEXCOORD1;};
  v2f vert(appdata_full v){
@@ -41,7 +42,7 @@ Shader "Kongling/Spore" {
     }
     // A large beam can straddle the camera, so fade per fragment, not per corner.
     float fade=(i.uv.z>1.5 && i.uv.z<3.5)?smoothstep(2.2,5.5,i.eyeDepth):smoothstep(.6,2.1,i.eyeDepth);
-    return float4(c,saturate(i.c.a*a)*fade);
+    return float4(SilkDye(c),saturate(i.c.a*a)*fade*.83);
  }
  ENDCG
  } } }

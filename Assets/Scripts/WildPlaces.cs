@@ -196,6 +196,7 @@ internal sealed partial class WildPlaces : System.IDisposable {
             Pose(s);
         }
         Roam(eye,feet,wake,t);
+        FallsMist(eye,feet,wake,t);
         wind.Flush();
     }
     const float TauTurn=2*PI/1.49f;

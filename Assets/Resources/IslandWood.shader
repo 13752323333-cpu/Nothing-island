@@ -122,9 +122,10 @@ Shader "Kongling/IslandWood" {
     }
     float diffuse=saturate(dot(n,sun));
     float shadow=SHADOW_ATTENUATION(i);
+    pigment=SilkLeaf(pigment);
     float3 c=pigment*(float3(.46,.51,.56)+.15*n.y+.77*diffuse*shadow*_IslandLight);
     float gloss=pow(saturate(dot(n,H)),lerp(132,6,rough));
-    c+=gloss*(1-rough)*shadow*.38;
+    c+=gloss*(1-rough)*shadow*.259;
     UNITY_BRANCH if(abs(i.type-1)<.1){
         float2 paint=0;
         if(i.chart.z>1.5){
@@ -151,11 +152,11 @@ Shader "Kongling/IslandWood" {
         float facing=pow(saturate(dot(-v,sun)),3);
         c+=pigment*(.16+.59*facing)*(.47+.53*shadow);
         if(pigment.r-pigment.g>.09 && pigment.b>.33 && _IslandNumber==3)
-            c+=float3(1,.26,.38)*(.64+.42*pore);
+            c+=float3(.93,.424,.417)*(.302+.281*pore);
     }
     if(abs(i.type-9)<.1)c+=pigment*.47;
-    if(abs(i.type-10)<.1)c=pigment*(2.26+.18*sin(_Breeze*1.52));
-    if(i.type==3)c=pigment*(3.25+.08*sin(_Breeze*5.24));
+    if(abs(i.type-10)<.1)c=pigment*(1.46+.11*sin(_Breeze*1.52));
+    if(i.type==3)c=pigment*(1.8+.068*sin(_Breeze*5.24));
     float aerial=(1-_IslandPresence)*smoothstep(9,29,_WorldSpaceCameraPos.y);
     if(abs(i.type-1)<.1){
         float soft=tex2D(_Rough,i.local.zx*.19+i.local.y*.137).b;

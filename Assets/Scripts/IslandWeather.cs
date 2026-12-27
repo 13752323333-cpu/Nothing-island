@@ -3,9 +3,9 @@ using static ForestMesh;
 
 internal static class IslandWeather {
     // Linear distance to atmospheric extinction, with distinct sky and ground fill.
-    static readonly int[] Haze={0x23636d,0xc48e4d,0x277567,0xac879b,0x975432,0x2d5982};
-    static readonly int[] Sky={0x0b303f,0x625660,0x0e3637,0x514968,0x354256,0x101637};
-    static readonly int[] Light={0xcce5ba,0xffc65b,0xffdd9a,0xffcddd,0xffb368,0x9edcff};
+    static readonly int[] Haze={0x5b7365,0xb88a59,0x698263,0xb68d88,0x975936,0x405776};
+    static readonly int[] Sky={0x284741,0x66585b,0x354d40,0x615367,0x524954,0x1c203b};
+    static readonly int[] Light={0xf5daae,0xf2c47a,0xf6d7a6,0xf6c9bb,0xf9b774,0xbed6f3};
     static readonly float[] Distance={37,55,36,47,48,53};
     static readonly Vector3[] Sun={
         new Vector3(1.23f,1,.52f),new Vector3(-.88f,.31f,.34f),new Vector3(.41f,.66f,-.58f),
@@ -44,8 +44,8 @@ internal static class IslandWeather {
                 Shader.SetGlobalVector("_IslandOrigin",HiddenCove.Center);
                 Shader.SetGlobalFloat("_IslandPresence",amount);
                 Shader.SetGlobalFloat("_IslandNumber",HiddenCove.Index);
-                Shader.SetGlobalColor("_IslandMist",C(0x276966));
-                Shader.SetGlobalColor("_IslandSky",C(0x153545));
+                Shader.SetGlobalColor("_IslandMist",C(0x597b70));
+                Shader.SetGlobalColor("_IslandSky",C(0x274947));
                 Shader.SetGlobalColor("_IslandLight",Color.Lerp(daylight,C(0xffe4ab),amount));
                 Shader.SetGlobalVector("_IslandSun",Vector3.Slerp(horizon,new Vector3(.61f,1,-.44f).normalized,amount));
                 Shader.SetGlobalFloat("_MistDistance",Mathf.Lerp(235,51,amount));
@@ -63,8 +63,8 @@ internal static class IslandWeather {
         Shader.SetGlobalFloat("_IslandPresence",strength);
         Shader.SetGlobalFloat("_IslandNumber",index);
         int palette=Mathf.Max(0,index);
-        Shader.SetGlobalColor("_IslandMist",index<0?C(0x6baab3):C(Haze[palette]));
-        Shader.SetGlobalColor("_IslandSky",index<0?C(0x194663):C(Sky[palette]));
+        Shader.SetGlobalColor("_IslandMist",index<0?C(0x8ea8a3):C(Haze[palette]));
+        Shader.SetGlobalColor("_IslandSky",index<0?C(0x395566):C(Sky[palette]));
         Shader.SetGlobalColor("_IslandLight",Color.Lerp(daylight,C(Light[palette]),strength));
         Shader.SetGlobalVector("_IslandSun",Vector3.Slerp(horizon,Sun[palette].normalized,strength));
         Shader.SetGlobalFloat("_MistDistance",Mathf.Lerp(235,Distance[palette],strength));

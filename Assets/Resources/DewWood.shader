@@ -11,6 +11,7 @@ Shader "Kongling/DewWood" {
             #pragma fragment frag
             #pragma target 3.5
             #include "UnityCG.cginc"
+            #include "Contact.cginc"
             sampler2D _Memories;
             float _Album;
             struct Vary {
@@ -76,7 +77,7 @@ Shader "Kongling/DewWood" {
                 #ifndef UNITY_COLORSPACE_GAMMA
                     c=GammaToLinearSpace(c);
                 #endif
-                return float4(c,1.);
+                return float4(c*ShadeAtFeet(i.at),1.);
             }
             ENDCG
         }

@@ -94,7 +94,7 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
     float3 p=AnimatedPosition(v.vertex.xyz,v.texcoord.xy,o.branch.w);
     o.pos=mul(UNITY_MATRIX_VP,float4(p,1));o.world=p;o.bed=v.texcoord1.xy;
     o.normal=UnityObjectToWorldNormal(v.normal);
-    o.col=v.color.rgb;TRANSFER_SHADOW(o);return o;
+    o.col=SilkLeaf(v.color.rgb);TRANSFER_SHADOW(o);return o;
  }
  #ifdef GROVE_STUDY
  #include "GroveSpace.cginc"

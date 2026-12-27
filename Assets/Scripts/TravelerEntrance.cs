@@ -7,9 +7,9 @@ public sealed class TravelerEntrance : MonoBehaviour {
     const int Layer=24;
     const float Column=214,Pixels=215,Water=160,FadeTime=.36f;
     static readonly Color Ink=new Color(.046f,.14f,.15f);
-    static readonly Color Pearl=new Color(1,.981f,.892f);
-    static readonly Color Mist=new Color(.79f,.914f,.89f);
-    static readonly Color Amber=new Color(1,.856f,.56f);
+    static readonly Color Pearl=new Color(.982f,.927f,.804f);
+    static readonly Color Mist=new Color(.784f,.864f,.789f);
+    static readonly Color Amber=new Color(.943f,.758f,.479f);
     static readonly Color Shadow=new Color(.01f,.074f,.076f,.66f);
     readonly Spirit[] cast=new Spirit[2];
     readonly float[] glow=new float[2];
@@ -46,6 +46,7 @@ public sealed class TravelerEntrance : MonoBehaviour {
         lens.backgroundColor=Ink;lens.cullingMask=1<<Layer;
         lens.orthographic=true;lens.nearClipPlane=.05f;lens.farClipPlane=12;
         lens.depth=12;lens.allowHDR=false;
+        SilkFinish.Attach(stage);
         lens.transform.SetPositionAndRotation(new Vector3(0,0,-5),Quaternion.identity);
         var plane=GameObject.CreatePrimitive(PrimitiveType.Quad);
         Destroy(plane.GetComponent<Collider>());

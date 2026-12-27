@@ -131,10 +131,11 @@ Shader "Kongling/Briar" {
                 float shadow=SHADOW_ATTENUATION(i);
                 float diffuse=saturate(dot(n,sun)*.572+.51);
                 float ao=.721+.279*smoothstep(-.067,.519,i.local.y);
-                float3 c=tone*(float3(.45,.487,.586)+_IslandLight*(.159+.517*shadow*diffuse));
+                tone=SilkLeaf(tone);
+                float3 c=tone*(float3(.474,.487,.533)+_IslandLight*(.159+.517*shadow*diffuse));
                 c+=tone*(bulb+transmission*(.61*back+.86*saturate(-dot(n,sun)))*shadow);
                 float highlight=pow(saturate(dot(n,normalize(view+sun))),25.);
-                c+=highlight*_IslandLight*gloss*shadow;
+                c+=highlight*_IslandLight*gloss*shadow*.678;
                 if(abs(k-1.)<.3 || abs(k-2.)<.3 || abs(k-6.)<.3 || abs(k-11.)<.3){
                     float lit=.198+.096*i.uv.w;
                     c+=lit*tone*(1.-.48*diffuse);

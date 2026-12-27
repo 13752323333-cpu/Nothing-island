@@ -1,6 +1,6 @@
 Shader "Kongling/ShoreKin" {
     SubShader {
-        Tags { "Queue"="Geometry+10" "RenderType"="Opaque" }
+        Tags { "Queue"="Geometry+10" "RenderType"="Opaque" "DisableBatching"="True" }
         CGINCLUDE
         #include "UnityCG.cginc"
         #include "YieldingLeaves.cginc"
@@ -9,6 +9,7 @@ Shader "Kongling/ShoreKin" {
         // All moving parts use the same pose in the colour and shadow passes.
         float4 _Dancers;
         #include "CreatureEye.cginc"
+        #include "SilkPaint.cginc"
         #include "Velvet.cginc"
         // One vertex path for wild objects, the brass toys and their
         // casters. UV1 is either a local pivot or a pair of cell offsets.
@@ -149,7 +150,8 @@ Shader "Kongling/ShoreKin" {
             if(k<-.5)result=VelvetPose(p,motion,n);
             else if(motion>9.5)result=ToyPose(p,motion,pivot,n);
             else result=ShorePose(p,k,motion,pivot,n);
-            if(abs(motion-3.)<.1 && _WakeActors>.5){
+            // Joint 3 also drives the fawn's tail. Only grass follows the wake.
+            if(k>=-.5 && abs(motion-3.)<.1 && _WakeActors>.5){
                 float3 world=mul(unity_ObjectToWorld,float4(result,1)).xyz;
                 float2 root=unity_ObjectToWorld._m03_m23;
                 float flex=smoothstep(.037,.82,p.y);
@@ -262,12 +264,13 @@ Shader "Kongling/ShoreKin" {
                 float ao=smoothstep(-.025,.25,i.local.y);
                 float glow=abs(i.k-34.)<1.4||abs(i.k-3.)<.2?1.:0.;
                 c*=lerp((.81+.19*ao)*(.77+.23*SHADOW_ATTENUATION(i)),1.,glow);
+                if(i.k<6.5)c=SilkCoat(c);
                 float haze=smoothstep(17,69,length(eye));
                 // Match the leaves, timber and foundation to the same
                 // clearing as the terrain. Lit wicks and lettering stay hot.
                 float blend=abs(i.k-35.)<.1?.69:abs(i.k-38.)<.1?.078:i.k<6.5?.39:.311;
                 c=lerp(c,IslandAir(c,i.p,length(eye)),(1.-glow)*blend*(1.-haze));
-                return float4(lerp(c,float3(.13,.24,.29),haze*.81),1);
+                return float4(lerp(c,float3(.224,.284,.277),haze*.81),1);
             }
             ENDCG
         }

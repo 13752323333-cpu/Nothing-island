@@ -46,6 +46,7 @@ public sealed partial class IslandGame {
         Say("树冠小屋    ·    M 布置    ·    R 回到雾杉岛");
     }
     void DisposeDew(){
+        Shader.SetGlobalVector(FriendGround,Vector4.zero);
         if(dew==null)return;
         if(Application.isPlaying)dew.Save();
         fitting?.Dispose();craft.Dispose();landscapes?.Dispose();dew=null;
@@ -184,7 +185,23 @@ public sealed partial class IslandGame {
     static readonly int PetStrideVector=Shader.PropertyToID("_DewStep");
     Renderer friendSkin;
     float stride,pace;
+    // DewPaw in the vertex shader and the local footprint on the soil
+    // use the same diagonal pairs, stride and scale.
+    static readonly int FriendGround=Shader.PropertyToID("_FriendGround");
+    static readonly int FriendStride=Shader.PropertyToID("_FriendStride");
+    static readonly int FriendPads=Shader.PropertyToID("_FriendPads");
+    internal static void PetContact(Transform tr,int id,float y,float stride,float pace){
+        var p=tr.position;
+        var f=tr.forward / Max(.01f,tr.lossyScale.x);
+        float weight=1-SmoothStep(0,1,InverseLerp(.017f,.39f,Abs(p.y-y)));
+        Shader.SetGlobalVector(FriendGround,new Vector4(p.x,y,p.z,weight));
+        Shader.SetGlobalVector(FriendStride,new Vector4(f.x,f.z,.165f*Sin(stride)*pace,Cos(stride)*pace));
+        var toes=id==1?new Vector4(.176f,.356f,.014f,1):id==2?
+            new Vector4(.17f,.319f,.031f,1):new Vector4(.16f,.22f,.012f,0);
+        Shader.SetGlobalVector(FriendPads,toes);
+    }
     void StepPet(float dt,bool scene){
+        Shader.SetGlobalVector(FriendGround,Vector4.zero);
         if(petId!=dew.active){
             DewCraft.Release(buddy);friendStar=null;petId=dew.active;patAge=0;
             buddy=petId<0?null:craft.Pet(petId);
@@ -248,6 +265,7 @@ public sealed partial class IslandGame {
         }else basePoint.y=target.y+(earth?(gap.sqrMagnitude>.16f?.17f*Abs(Sin(clock*8)):0):.14f*Sin(clock*3.4f));
         if(pat)basePoint.y+=Abs(Sin(patAge*5))*.21f;
         buddy.position=basePoint;
+        if(earth)PetContact(buddy,petId,IslandContact.Surface(basePoint,.39f),stride,pace);
         if(level==3){
             if(!friendStar){
                 friendStar=craft.Spark(buddy);

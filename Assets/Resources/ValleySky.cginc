@@ -50,17 +50,17 @@
     float sun=saturate(dot(n,_IslandSun));
     float rim=saturate((.51*base+.24*top-ahead)*6+.2);
     float cover=smoothstep(.426,.566,f);
-    float3 shade=lerp(float3(.48,.63,.76),float3(.63,.50,.67),_Dusk);
-    float3 light=lerp(float3(1,.97,.91),float3(1,.76,.63),_Dusk);
+    float3 shade=lerp(float3(.583,.659,.705),float3(.653,.534,.596),_Dusk);
+    float3 light=lerp(float3(.962,.911,.811),float3(.983,.756,.631),_Dusk);
     float3 cloud=lerp(shade,light,saturate(.35+rim*.61+.56*(billows-.5)+.33*(small-.5)-1.3*(f-.52)));
     cloud+=light*(.18+.71*pow(sun,12))*(1-cover)*(.46+rim);
     return lerp(sky,cloud,weight*cover*(.94-.42*pow(sun,160)));
  }
  float3 ValleySky(float3 n){
    float t=saturate(n.y*1.66);
-   float3 col=lerp(lerp(float3(.83,.844,.758),float3(.103,.485,.686),pow(t,.6)),
+   float3 col=lerp(lerp(float3(.854,.803,.692),float3(.296,.533,.637),pow(t,.6)),
       lerp(float3(1,.73,.54),float3(.333,.359,.729),pow(t,.75)),_Dusk);
-   col=lerp(col,float3(.395,.652,.747),saturate(-n.y*2));
+   col=lerp(col,float3(.475,.625,.66),saturate(-n.y*2));
    float s=distance(n,_IslandSun);
    col+=float3(1,.814,.427)*(.66*(1-smoothstep(.046,.051,s))+.24*exp(-s*4.6)+.22*exp(-s*14));
    // Sun and horizon are direction-only.

@@ -12,6 +12,7 @@ Shader "Kongling/Undersea" {
     #include "YieldingLeaves.cginc"
     #include "ReefStroke.cginc"
     #include "ReefTone.cginc"
+    #include "SilkPaint.cginc"
     sampler2D _MarineDepth,_InkSheet,_Sediment;
     float4 _Mooring;
     float4 _Mist,_Lamp,_Petal,_Echo,_SeaSun,_Atlas;
@@ -459,7 +460,13 @@ Shader "Kongling/Undersea" {
         c+=float3(.39,.512,.56)*diffuse*(k>12.5?.28:1)*(.1+.9*saturate(dot(normalize(torch+.0001),n)))/(1+dot(torch,torch)*.24);
         // Local, reversible ink in the actual water column. Leave the light
         // path, cave exits and the rest of the sea visible in both states.
-        [branch] if(i.reef.x>.5)c=ReefTone(c,i.reef,i.skin,i.ink,albedo,n,v,d);
+        [branch] if(i.reef.x>.5){
+            // Only the animal carries pigment. Apply before scattering,
+            // in the linear space used by the undersea lighting model.
+            c=ReefTone(c,i.reef,i.skin,i.ink,albedo,n,v,d);
+            c=SilkCoat(sqrt(max(c,0.)));
+            c*=c;
+        }
         float radiusToStory=distance(i.p,_RainScar.xyz);
         if(radiusToStory<19 && abs(_RainScar.w)>.5){
             float area=1-smoothstep(3,19,radiusToStory);

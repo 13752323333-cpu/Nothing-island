@@ -150,13 +150,26 @@ internal sealed class VelvetDeer : CreatureArt {
             fork+V(s*.034f,.224f,-.036f),X,.027f,.014f,C(0xff9f34),Milk,10,8);
     }
     void Talisman(){
+        // Follow the changing neck width up over the shoulders, and let
+        // both strands drape down over the bib to the jade pendant.
         for(int s=-1;s<=1;s+=2){
-            var fold=V(.212f*s,1.142f,.511f);
-            Stem(V(0,1.243f,.279f),V(.254f*s,1.203f,.316f),fold,.018f,.021f,Cocoa,Hide);
-            Stem(fold,V(.181f*s,1.088f,.653f),V(0,1.029f,.677f),.022f,.017f,C(0x31645a),Hide);
-            Pearl(V(s*.081f,1.06f,.665f),.031f,Gold,Velvet);
+            Vector3 Knot(float t){
+                float a=PI*t,lift=Cos(a);
+                return V(s*Sin(a)*(.195f-.031f*lift),1.218f+.132f*lift-.061f*Pow(t,6),
+                    .49f-.212f*lift+.018f*t);
+            }
+            int start=m.VertexCount;
+            m.Coat(Hide,30,9,(t,a)=>{
+                var tangent=(Knot(t+.002f)-Knot(t-.002f)).normalized;
+                var normal=Vector3.Cross(tangent,Y).normalized;
+                return Knot(t)+.017f*(Cos(a)*normal+Sin(a)*Vector3.Cross(tangent,normal));
+            },(t,a)=>Color.Lerp(C(0x28574e),C(0x56958a),.5f+.5f*Sin(55*t-2*a)),0,false);
+            m.BindJoint(start,0);
+            for(int j=0;j<3;j++)
+                Pearl(Knot(.71f+j*.072f),j==1?.03f:.021f,j==1?C(0x96432f):Gold,Velvet);
         }
-        var pivot=V(0,1.031f,.691f);
+        var pivot=V(0,.992f,.726f);
+        Pearl(pivot+Y*.038f,.026f,Gold,Velvet);
         m.Hoop(pivot,X,Y,.041f,.009f,Gold,Velvet,16);
         Bud(Dawn,pivot-Y*.153f,pivot-Y*.094f+Z*.036f,pivot-Y*.005f,X,.058f,.04f,
             C(0x43cba7),C(0xfff4a5),16,14);

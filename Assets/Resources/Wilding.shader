@@ -72,7 +72,7 @@ Shader "Kongling/Wilding" {
     float base=lerp(.67,.97,1-green)+green*.46*smoothstep(.02,.95,i.blade.y);
     float back=pow(saturate(dot(-eye,L)),4);
     float lit=.46+.54*abs(dot(n,L));
-    float3 c=i.tint*base*(float3(.51,.69,.76)+_IslandLight*(lit+.66*back)*shadow);
+    float3 c=SilkLeaf(i.tint*base)*(float3(.51,.69,.76)+_IslandLight*(lit+.66*back)*shadow);
     c+=i.tint*(.14*vein+.12*edge)*base;
     c+=_IslandLight*pow(saturate(dot(n,normalize(L+eye))),24)*shadow*.054;
     c=lerp(c,c*float3(1.13,.98,.82)*(.88+shadow*.18),green);

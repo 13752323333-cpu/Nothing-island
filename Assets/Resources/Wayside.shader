@@ -106,7 +106,7 @@ Shader "Kongling/Wayside" {
                 float facing=saturate(dot(n,view));
                 float fresnel=pow(1.-facing,3.);
                 float k=i.tag.x;
-                float3 color=i.c;
+                float3 color=SilkLeaf(i.c);
                 float strength=.066;
                 float gloss=21.;
                 float glow=0.;
@@ -166,7 +166,7 @@ Shader "Kongling/Wayside" {
                     float band=sin(q.y*59.);
                     float breathe=sin(_Breeze*3.03+q.y*2.57+_Answer.z);
                     strength=.164;
-                    glow=.44+.29*facing+.132*breathe+wake*.71;
+                    glow=.29+.22*facing+.101*breathe+wake*.419;
                     color*=.944+detail*.056*band;
                 }else if(k<7.5){
                     float2 flow=q.xz;
@@ -186,7 +186,7 @@ Shader "Kongling/Wayside" {
                 float ao=.779+.221*smoothstep(-.056,.586,q.y);
                 float3 c=color*(lerp(float3(.428,.431,.536),float3(.95,.919,.836),light)
                     +_IslandLight*.31*light)*(.759+.241*shade)*ao;
-                c+=lobe*strength*shade*_IslandLight+color*glow;
+                c+=lobe*strength*shade*_IslandLight*.674+color*glow;
                 float r2=dot(q.xz,q.xz);
                 c+=color*float3(.36,.194,.087)*wake*exp2(-.143*r2);
                 return float4(IslandAir(FlightAir(c,i.p,d),i.p,d),1);

@@ -42,11 +42,20 @@ internal sealed partial class WaterGarden {
                     var start=p+d*(r*.77f)+Y*.23f;
                     var end=p+d*r*1.18f;
                     var side=Vector3.Cross(d,Y);
-                    Leaf(m,start,end-start+Y*.18f,side*.42f,leaf);
-                    Drop(fine,end,Min(m.Range(.83f,3.24f),h+.34f),leaf*m.Range(.57f,1.19f),.18f);
+                    // Two ranks of arched leaves emerge from the ledge. The
+                    // upper one turns towards the spray instead of following a
+                    // continuous straight shelf along the water.
+                    float turn=Sin(k*3.37f+n*4.64f+s*.63f);
+                    var blade=end-start+Y*(.073f+.14f*turn);
+                    Leaf(m,start,blade+side*(turn*.175f),side*(.125f+.027f*turn),leaf*(.692f+.123f*turn));
+                    var bend=(d+side*(.371f+.18f*turn)).normalized;
+                    Leaf(m,start,bend*blade.magnitude*.89f-Y*(.278f+.113f*turn),
+                        Vector3.Cross(bend,Y)*.119f,leaf*(.516f-.141f*turn));
+                    Drop(fine,end,Min(m.Range(.83f,3.24f),h+.34f),leaf*m.Range(.49f,.93f),.129f);
                     for(int l=0;l<5;l++){
                         var dir=Rad(l*2.41f);
-                        Leaf(fine,start,dir*.42f+Y*fine.Range(.39f,.91f),Vector3.Cross(dir,Y)*.14f,leaf*m.Range(.57f,1.37f));
+                        Leaf(fine,start,dir*(.307f+.142f*Cos(k+l*1.88f))+Y*fine.Range(.227f,.813f),
+                            Vector3.Cross(dir,Y)*(.079f+.022f*Sin(l+n*1.6f)),leaf*m.Range(.413f,1.043f));
                     }
                 }
             }
@@ -60,19 +69,20 @@ internal sealed partial class WaterGarden {
             var p=V(x,top,7.36f-.08f*i*i);
             for(int k=0;k<8;k++){
                 float w=m.Range(.064f,.112f);
-                var b=p+V(.147f*k-.54f,m.Range(-.12f,.12f),m.Range(-.21f,.21f));
-                float z=b.z;
-                var series=new[]{b+Z*.84f,b-Z*.32f,b-Z*.77f-Y*.41f,V(b.x,5.22f,z-1.1f),
-                    V(b.x,4.16f,z-1.38f),V(b.x,3.74f,z-2.34f),V(b.x,3.22f,z-2.66f),V(b.x,-.23f,z-3.33f)};
-                for(int l=1;l<series.Length;l++){
-                    var a=series[l-1];var c=series[l];var side=X*w;
-                    m.Quad(a-side,a+side,c+side,c-side,Color.white,7);
-                }
-                var hit=series[7]+Y*.33f;
+                var b=p+V(.147f*k-.54f,m.Range(-.12f,.12f),m.Range(-.111f,.111f));
+                var hit=Spill(m,b,w,8*(i+2)+k);
                 for(int bbl=0;bbl<5;bbl++){
                     var q=hit+Rad(k+bbl)*fine.Range(.044f,.83f)-Z*m.Range(.09f,.83f);
                     float radius=fine.Range(.048f,.149f);
-                    fine.Tube(q-Y*.08f,q+Y*radius,radius*1.71f,radius,C(0xc1fff4),6,9,false);
+                    // Fold an irregular skirt of froth across the impact line.
+                    // Smaller beads are thrown out from this same surface.
+                    int seed=1+(i+2)*40+k*5+bbl;
+                    float stretch=bbl==0?1.42f:.17f;
+                    var size=bbl==0?V(stretch,.311f,1.47f):V(stretch,.239f,.193f);
+                    fine.Coat(bbl==0?12:11,4,6,(t,a)=>{
+                        float r=Sin(PI*t);
+                        return q+Vector3.Scale(size,V(Cos(a)*r,-Cos(PI*t),-Sin(a)*r))*radius;
+                    },(t,a)=>Color.Lerp(C(0x66988b),C(0xebe6c8),t*.894f),seed);
                 }
             }
         }

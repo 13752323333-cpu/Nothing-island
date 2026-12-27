@@ -46,6 +46,16 @@ Shader "Kongling/CloudSea" {
     }
     return opacity;
  }
+ // A broken cloud sea below the keel of every island. This volume has
+ // its own depth interval; low islands, vessels and falling water occlude it.
+ float lowerBank(float3 p,float lod){
+    float3 w=(p+float3(.98,0,.36)*_CloudClock)/float3(768,435,768);
+    float2 n=tex3Dlod(_Density,float4(w,lod)).rg;
+    float2 wisp=tex3Dlod(_Density,float4(w.zxy*3.+float3(.14,.37,.02),.19+lod)).rg;
+    float rag=tex3Dlod(_Density,float4(w*8.0+float3(.21,.32,.44),.53+lod)).g;
+    float top=-117+153*(n.x-.41)+56*(n.y-.44)+28*(wisp.x-.35)+24*(wisp.y-.43)+16*(rag-.48);
+    return smoothstep(-203,-136,p.y)*(1-smoothstep(-15,8,p.y-min(-46.,top)));
+ }
  float4 strata(v2f_img i):SV_Target{
     float2 uv=viewUV(i.uv);
     float3 ray=direction(uv);
@@ -58,7 +68,7 @@ Shader "Kongling/CloudSea" {
     // Use the distant deck only when the camera cuts to the seven shores.
     // A ceiling of 825 m left the entire bank closer to sea level invisible.
     float end=min(min(skyShot?2360.:825.,endDepth),max(section.x,section.y));
-    if(end<=start)return 0;
+    if(end<=start && (ray.y>=-.065 || _Eye.y>=204))return 0;
     float3 color=0;
     float remain=1;
     float stepSize=max(2.4,(end-start)*.0228);
@@ -66,6 +76,10 @@ Shader "Kongling/CloudSea" {
     float d=start+stepSize*(.33+.32*jitter);
     float gleam=pow(saturate(dot(ray,Morning)),9);
     float3 horizon=ClearAir(ray);
+    // Travellers fly between the lower strands and the opaque overhead
+    // bank. Keep a long sight line below that bank without flattening the
+    // volume seen on the high circuit or opening the ending prematurely.
+    float passage=smoothstep(37,71,_Eye.y)*(1-smoothstep(118,152,_Eye.y))*(1-_RainSky.y);
     [loop] for(int k=0;k<45;k++){
         if(d>end || remain<.012)break;
         float3 p=_Eye+d*ray;
@@ -86,11 +100,48 @@ Shader "Kongling/CloudSea" {
                 float rim=1-smoothstep(0,68,abs(shoreRadius(p)-_RainSky.w));
                 lit+=float3(.78,.53,.24)*rim*_RainSky.y*(.52+.48*silver);
             }
-            float opacity=1-exp(-body*stepSize*.104*smoothstep(4,22,d));
+            float low=1-smoothstep(116,148,p.y);
+            float farHaze=smoothstep(105,426,d);
+            float opening=passage*low;
+            lit=lerp(lit,.84*horizon+float3(.12,.113,.108),opening*.58);
+            float absorption=lerp(.104,.0011+.0072*farHaze,opening);
+            float opacity=1-exp(-body*stepSize*absorption*smoothstep(4,22,d));
             color+=lit*opacity*remain;
             remain*=1-opacity;
         }
         d+=stepSize;
+    }
+    UNITY_BRANCH if(ray.y<-.065 && !skyShot && _Eye.y<204 && remain>.075){
+        float from=max(0.,(-37-_Eye.y)/y);
+        float until=min(min(1180.,endDepth),(-207-_Eye.y)/y);
+        if(from<until){
+            float stride=max(7.3,(until-from)/19.);
+            float r=from+stride*(.32+.36*jitter);
+            float opacity=smoothstep(.065,.285,-ray.y)*(1-smoothstep(161,204,_Eye.y))*(1-_RainSky.y);
+            float3 layer=0.;
+            float through=1.;
+            [loop] for(int s=0;s<19;s++){
+                if(r>until || through<.018)break;
+                float3 sampleAt=_Eye+ray*r;
+                float detail=saturate((r-302)*.0016);
+                float densityHere=lowerBank(sampleAt,detail);
+                if(densityHere>.001){
+                    float lightPath=lowerBank(sampleAt+Morning*18+float3(0,6,0),detail+.19);
+                    float light=exp(-1.43*lightPath-.86*densityHere);
+                    float rim=saturate(.37+.62*(densityHere-lightPath));
+                    float h=smoothstep(-147,-67,sampleAt.y);
+                    float3 dark=lerp(float3(.032,.158,.347),float3(.172,.445,.683),h);
+                    float3 lit=lerp(dark,float3(1.,.967,.878),saturate(.07+.84*light+.28*rim));
+                    lit=lerp(lit,horizon,.20+.69*smoothstep(381,1129,r));
+                    float a=1-exp(-.067*stride*densityHere);
+                    layer+=through*a*lit;
+                    through*=1-a;
+                }
+                r+=stride;
+            }
+            color+=remain*layer*opacity;
+            remain*=1-(1-through)*opacity;
+        }
     }
     return float4(color,1-remain);
  }
@@ -102,7 +153,7 @@ Shader "Kongling/CloudSea" {
     // Let the valley renderer own the sky and terrain below cloud base.
     // Earlier double extinction erased the next island on a climb.
     float high=smoothstep(65,122,_Eye.y);
-    float3 c=lerp(base.rgb,ClearAir(ray),high*smoothstep(254,726,z)*(1-.97*_RainSky.y));
+    float3 c=lerp(base.rgb,ClearAir(ray),high*smoothstep(319,786,z)*(1-.97*_RainSky.y));
     // At the high cut the ordinary distance fog hides most of the shores.
     // Recover the land silhouette from the actual depth buffer, never a decal.
     UNITY_BRANCH if(_RainSky.y>0 && _Eye.y>450){

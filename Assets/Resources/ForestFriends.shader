@@ -138,7 +138,7 @@ Shader "Kongling/ForestFriends" {
             float soft=saturate(.55+.45*dot(L,n));
             float shine=saturate(dot(n,halfVec));
             float k=i.uv.x;
-            float3 color=i.c;
+            float3 color=SilkCoat(i.c);
             float detail=1-smoothstep(1.7,6,d);
             float rough=.03;
             if(k<.5 || abs(k-2)<.25){
@@ -165,12 +165,12 @@ Shader "Kongling/ForestFriends" {
                 +float3(.039,.061,.067)+.062*float3(.9,1,.92)*max(0,-n.y));
             c*=ao*(.79+.21*shadow);
             c+=back*(.13+.12*soft)*float3(.87,1,.91);
-            c+=rough*(.31*pow(shine,12)+.74*pow(shine,69))*float3(.96,1,.95);
+            c+=rough*(.31*pow(shine,12)+.525*pow(shine,69))*float3(.96,1,.95);
             if(abs(k-3)<.25){
                 c=color*(.61+.63*soft)+float3(.047,.078,.094)*(.41+.59*n.y);
-                c+=.47*pow(shine,111)+.151*back;
+                c+=.311*pow(shine,111)+.124*back;
             }
-            if(_Creature.w>.5 && _Creature.w<1.5)c*=float3(1.18,1.038,.946);
+            if(_Creature.w>.5 && _Creature.w<1.5)c*=float3(1.095,1.016,.947);
             if(abs(k-4)<.25)c=color*1.2;
             if(k>6.5)c=creatureEye(i.uv.yz,color,facing,_Creature.w<.5?1.:0.);
             return float4(IslandAir(FlightAir(c,i.p,d),i.p,d),1);

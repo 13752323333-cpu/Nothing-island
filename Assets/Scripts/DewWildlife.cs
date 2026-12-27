@@ -17,6 +17,7 @@ internal sealed partial class DewCraft {
             }
         });
         t.localScale=Vector3.one*(id==1?.616f:id==5?.48f:id==6?.49f:.4f);
+        if(id<3)t.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
         return t;
     }
     public Transform Spark(Transform owner)=>Make("雨滴",owner,m=>{

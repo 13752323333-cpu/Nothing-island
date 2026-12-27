@@ -6,8 +6,8 @@ using static ForestMesh;
 // and story locations keep their authored coordinates.
 internal sealed partial class WaterGarden {
     static readonly string[] Names={"守灯叠瀑","金叶水车","榕根灯廊","垂樱石灯","红杉守夜塔","月帆舟"};
-    static readonly int[] Leaves={0x66a86d,0xd5a33d,0x70a653,0xd6899b,0x819844,0x699cae};
-    static readonly int[] Blooms={0xffefad,0xffdd7b,0xffae58,0xffcede,0xff9255,0xa7f4ff};
+    static readonly int[] Leaves={0x65904f,0xc59a56,0x749655,0xc47d77,0x889056,0x688181};
+    static readonly int[] Blooms={0xf3ce82,0xe7b962,0xedab66,0xedaeac,0xe9905a,0xb6d7d2};
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
     static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
     const float Tau=2*PI;
@@ -80,7 +80,9 @@ internal sealed partial class WaterGarden {
         if(key)beacon=center;
         m.Tube(top,center+Y*r,.029f,.024f,Brass,5,6,true);
         var axis=new[]{center+Y*(1.22f*r),center+Y*(.86f*r),center,center-Y*(.86f*r),center-Y*(1.22f*r)};
-        m.Sweep(axis,new[]{.51f*r,.85f*r,r,.85f*r,.51f*r},flower,12,4,true,0);
+        int start=m.VertexCount;
+        m.Sweep(axis,new[]{.51f*r,.85f*r,r,.85f*r,.51f*r},flower,18,4,true,0);
+        m.LanternSilk(start,center.y,r);
         for(int j=-1;j<=1;j+=2){
             var p=center+Y*(j*1.17f*r);
             m.Tube(p,p+Y*(j*r*.27f),r*.76f,r*.49f,Brass,12,6,true);

@@ -10,6 +10,7 @@ Shader "Kongling/Wisp" {
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
+            #include "SilkPaint.cginc"
             float _WindTime,_BreezeStage;
             struct field {
                 float4 pos:SV_POSITION;
@@ -260,7 +261,8 @@ Shader "Kongling/Wisp" {
                     amount=saturate(husk+stem+silk*(.131+.824*hairs));bloom=.108*aura;
                 }
                 float coverage=saturate(amount)*alpha;
-                return float4(c*(coverage+bloom*alpha),coverage);
+                float fringe=bloom*alpha*.46;
+                return float4(SilkDye(c)*(coverage+fringe),saturate(coverage+.29*fringe));
             }
             ENDCG
         }

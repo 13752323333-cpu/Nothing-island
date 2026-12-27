@@ -41,8 +41,8 @@ Shader "Hidden/Kongling/Grove Finish" {
       float3 sceneLinear=pow(max(0,c),2.2)*1.06;
       c=pow(max(0,Curve(sceneLinear*white)*white),1/2.2);
       float y=dot(c,float3(.2126,.7152,.0722));
-      c=lerp(y.xxx,c,1.05);
-      c+=float3(-.002,.003,.009)*(1-smoothstep(.11,.48,y));
+      c=lerp(y.xxx,c,.994);
+      c+=float3(.004,.002,.002)*(1-smoothstep(.11,.48,y));
       c+=float3(.013,.009,-.004)*smoothstep(.53,.94,y);
       float2 r=(i.uv-.5)*2;
       c*=1-_Vignette*smoothstep(.24,1.94,dot(r,r));

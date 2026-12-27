@@ -4,6 +4,7 @@ Shader "Kongling/VeiledShore" {
     CGINCLUDE
     #include "UnityCG.cginc"
     #include "BranchWake.cginc"
+    #include "SilkPaint.cginc"
     float _T;
     // The cove has its original light and ship-free lagoon. Other materials
     // carry a fixed island identity even when viewed from a different shore.
@@ -17,6 +18,27 @@ Shader "Kongling/VeiledShore" {
         if(stem || abs(kind-3)<.15)p.xz+=flex*float2(.092,.038)*(sin(a)+.44*sin(p.y*.81+a*1.79));
         else if(abs(kind-8)<.2)p.z+=.063*sin(a+p.y*1.6);
         if(kind>8.5)p.y+=.027*sin(a+p.z);
+        if(abs(_ShoreOrigin.w-1.)<.25){
+            if(abs(kind-7.)<.25){
+                // A continuous sheet over the lip, with narrow channels
+                // separating and joining as they descend.
+                float t=p.x*3.67+_T*2.91+p.y*.71;
+                p.x+=.014*sin(t)+.021*sin(.53*t+1.22*p.z);
+                p.z+=.034*sin(1.43*t+p.y*.71);
+                float3 world=mul(unity_ObjectToWorld,float4(p,1)).xyz;
+                float3 response=PlantContact(world);
+                p.xz+=response.xy*float2(.169,.114);
+            }
+            if(abs(kind-11.)<.25){
+                // Uniform acceleration along a short ballistic arc. The
+                // entire droplet uses the same seed, including both poles.
+                float s=info.y*2.399963;
+                float travel=frac(_T*(1.91+.73*sin(s))+info.y*.619);
+                float height=.184+.415*(.5+.5*cos(s*3.12));
+                p.y+=height*(4.*travel*(1.-travel))-.102;
+                p.xz+=float2(.372*cos(s),-.61-.26*sin(s))*travel;
+            }
+        }
         if(abs(kind-10)<.25)p+=float3(.42*cos(a),.38*sin(a+p.z),.25*sin(a*1.03));
         if(stem || abs(kind-3)<.15 || abs(kind-8)<.2 || abs(kind-9)<.2){
             float3 world=mul(unity_ObjectToWorld,float4(p,1)).xyz;
@@ -70,6 +92,7 @@ Shader "Kongling/VeiledShore" {
             return lerp(lerp(dust(q),dust(q+float2(1,0)),v.x),
                         lerp(dust(q+float2(0,1)),dust(q+1),v.x),v.y);
         }
+        #include "FallWash.cginc"
         float4 frag(io i):SV_Target{
             bool garden=_ShoreOrigin.w>.5;
             float3 p=i.p-(garden?_ShoreOrigin.xyz:unity_ObjectToWorld._m03_m13_m23);
@@ -115,7 +138,7 @@ Shader "Kongling/VeiledShore" {
                 float split=brush(float2((p.x+p.z)*8.4,p.y*.39)+broad*2);
                 c*=.51+.42*mottled+.51*split;
             }
-            if(abs(k-3)<.2)c*=.71+.6*mottled;
+            if(abs(k-3)<.2)c=SilkLeaf(c)*(.638+.632*mottled);
             float2 s=p.xz-p.y*sun.xz/sun.y;
             float canopy=brush(s*.138+float2(.034*_T,0))*.72+brush(s*.56)*.28;
             float shaft=smoothstep(.34,.73,canopy);
@@ -123,15 +146,15 @@ Shader "Kongling/VeiledShore" {
             float shadow=SHADOW_ATTENUATION(i);
             float rim=pow(1-saturate(dot(v,n)),4);
             float glow=exp(-length(garden?i.p-_ShoreLamp:p-float3(0,12.85,25))*.38);
-            float3 fill=garden?lerp(float3(.36,.48,.6),_ShoreMist,.27):float3(.33,.48,.60);
+            float3 fill=garden?lerp(float3(.424,.482,.516),_ShoreMist,.21):float3(.397,.469,.501);
             float3 key=garden?lerp(float3(.99,1,.78),_ShoreHue,.48):float3(1.04,1,.67);
             c*=fill+key*light*(.36+.64*shaft)*(.24+.76*shadow);
             if(stoneWet>0)c+=stoneWet*(.17*key*shadow*pow(saturate(dot(n,normalize(sun+v))),62)
                                         +float3(.046,.09,.12)*rim);
-            c+=float3(.079,.18,.164)*rim+(garden?_ShoreHue*.69:float3(.91,.62,.24))*glow;
+            c+=float3(.127,.149,.124)*rim+(garden?_ShoreHue*.441:float3(.89,.596,.244))*glow;
             if(abs(k-8)<.2)c+=_ShoreHue*(.11+.24*rim+.084*grain);
             if(garden && abs(k-3)<.2)c+=i.c.rgb*(.12+.24*saturate(dot(-v,sun)))*shadow;
-            if(abs(k-3)<.2)c+=i.c.rgb*.27*shaft;
+            if(abs(k-3)<.2)c+=i.c.rgb*.176*shaft;
             if(abs(k-9)<.2 && i.leaf>=0)c=LilyDetail(c,i.bed,n,v,sun,shadow);
             if(i.leaf<-.5){
                 float u=abs(i.bed.x-.5);
@@ -140,16 +163,24 @@ Shader "Kongling/VeiledShore" {
                 float edge=smoothstep(.37,.5,u);
                 float back=pow(saturate(dot(-v,sun)),3);
                 float detail=1-smoothstep(1.4,8,d);
-                c*=.82+.29*i.bed.y+detail*(.25*mid+.14*edge+.092*veins);
+                c*=.721+.301*i.bed.y+detail*(.271*mid+.117*edge+.082*veins);
+                c*=.923+.101*smoothstep(.19,.812,mottled+i.bed.y*.094);
                 c+=i.c.rgb*float3(.86,.72,.22)*(.12+.38*back)*shadow;
             }
             if(abs(k-4)<.2){
                 c=i.c.rgb*(1.28+.16*sin(_T*2+p.y))+.049;
-                if(garden)c=i.c.rgb*(.89+.19*grain+.18*rim+.07*sin(_T*2+p.y));
+                if(garden)c=FoldedSilk(i.bed,i.c.rgb,grain,rim,d,_T*2+p.y);
             }
-            if(abs(k-10)<.2)c=i.c.rgb*(1.38+.68*sin(_T*1.81+p.x));
+            if(abs(k-10)<.2)c=SilkDye(i.c.rgb)*(1.167+.436*sin(_T*1.81+p.x));
+            if(abs(_ShoreOrigin.w-1.)<.25 && k>10.5){
+                float3 foam=lerp(float3(.42,.671,.645),float3(.933,.886,.713),light);
+                c=lerp(foam,i.c.rgb,.42)*(.729+.236*shaft);
+                if(k>11.5)clip(brush(p.xz*24.71-_T*.63)+.21*i.bed.x-.325);
+            }
             if(abs(k-6)<.2)c+=float3(.27,.135,.036)*(.71+rim);
-            if(abs(k-7)<.2){
+            if(abs(k-7)<.2 && abs(_ShoreOrigin.w-1.)<.25){
+                c=FallingSilk(p,i.bed,i.c.rgb,shadow,shaft,d);
+            }else if(abs(k-7)<.2){
                 float f=brush(float2(p.z*5+p.x*(garden?4.2:.42),p.y*.31+_T*3));
                 c=lerp(float3(.11,.55,.63),float3(.82,1,.95),smoothstep(.27,.86,f));
                 if(garden){
@@ -172,10 +203,10 @@ Shader "Kongling/VeiledShore" {
                 if(n.y>.52)c=WindTrackLight(c,i.p,mottled);
             }else if(k<2.5 || abs(k-5)<.2)c*=ShadeAtFeet(i.p);
             float mist=1-exp(-max(0,d-12)*.0064);
-            float3 air=lerp(float3(.055,.29,.31),float3(.38,.63,.68),smoothstep(55,235,d));
-            if(garden)air=lerp(_ShoreMist,float3(.38,.63,.68),smoothstep(43,200,d));
+            float3 air=lerp(float3(.25,.362,.318),float3(.48,.602,.604),smoothstep(55,235,d));
+            if(garden)air=lerp(_ShoreMist,float3(.48,.602,.604),smoothstep(43,200,d));
             c=lerp(c,air,mist);
-            c+=float3(.17,.22,.105)*shaft*smoothstep(5,48,d)*(1-mist);
+            c+=float3(.156,.131,.071)*shaft*smoothstep(5,48,d)*(1-mist);
             return float4(c,1);
         }
         ENDCG

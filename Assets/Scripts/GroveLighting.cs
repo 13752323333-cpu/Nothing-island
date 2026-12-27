@@ -53,7 +53,7 @@ public sealed class GroveLighting : MonoBehaviour {
     void Prepare(){
         eye=GetComponent<Camera>();
         finish=new Material(Resources.Load<Shader>("GroveFinish")){hideFlags=HideFlags.HideAndDontSave};
-        finish.SetFloat("_Threshold",.91f);finish.SetFloat("_Intensity",.19f);
+        finish.SetFloat("_Threshold",1.09f);finish.SetFloat("_Intensity",.072f);
         finish.SetFloat("_Vignette",.101f);
         sun=Lamp("Grove | canopy",LightType.Directional,RGB(255,239,201),1.14f,10);
         sun.transform.SetPositionAndRotation(new Vector3(-2.15f,1,-13),
@@ -78,13 +78,13 @@ public sealed class GroveLighting : MonoBehaviour {
         previousHDR=eye.allowHDR;previousDistance=QualitySettings.shadowDistance;
         RenderSettings.sun=sun;
         RenderSettings.ambientMode=AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor=RGB(167,190,207);
-        RenderSettings.ambientEquatorColor=RGB(105,126,125);
-        RenderSettings.ambientGroundColor=RGB(64,57,46);
+        RenderSettings.ambientSkyColor=RGB(186,187,184);
+        RenderSettings.ambientEquatorColor=RGB(129,125,108);
+        RenderSettings.ambientGroundColor=RGB(76,58,44);
         QualitySettings.shadowDistance=38;
         eye.allowHDR=true;
         active=true;enabled=true;sun.enabled=canopy.enabled=true;
-        Shader.SetGlobalColor("_GroveFog",RGB(35,99,109));
+        Shader.SetGlobalColor("_GroveFog",RGB(91,115,101));
     }
     void Leave(){
         if(!active)return;

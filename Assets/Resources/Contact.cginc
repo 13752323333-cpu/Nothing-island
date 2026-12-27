@@ -99,10 +99,25 @@ float WitnessShade(float3 p){
     }
     return shade;
 }
+float4 _FriendGround,_FriendStride,_FriendPads;
+float FriendShade(float3 p){
+    float3 d=p-_FriendGround.xyz;
+    float amount=0.;
+    UNITY_BRANCH if(_FriendGround.w>0. && dot(d,d)<1.96){
+        float2 q=float2(dot(d.xz,_FriendStride.yx*float2(1,-1)),dot(d.xz,_FriendStride.xy));
+        float diagonal=sign(q.x*q.y);
+        float2 v=float2(abs(q.x),abs(q.y-_FriendPads.z-_FriendStride.z*diagonal))-_FriendPads.xy;
+        float paw=exp2(-131.*dot(v,v))*(1.-.81*max(0.,_FriendStride.w*diagonal));
+        float belly=exp2(-13.*q.x*q.x-3.87*q.y*q.y);
+        float h=max(0.,abs(d.y)-.55*length(d.xz));
+        amount=_FriendGround.w*(.31*belly+.54*_FriendPads.w*paw)*(1.-smoothstep(.025,.193,h));
+    }
+    return amount;
+}
 float ShadeAtFeet(float3 p){
     float a=0;
     if(_WakeActors>.5)a=ContactAO(p,_BrushNow,_SoleL,_SoleR);
     if(_WakeActors>1.5)a=max(a,ContactAO(p,_BrushGuest,_GuestL,_GuestR));
-    return 1-max(a,WitnessShade(p));
+    return 1-max(a,max(WitnessShade(p),FriendShade(p)));
 }
 #endif

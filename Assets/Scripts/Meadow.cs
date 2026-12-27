@@ -471,7 +471,10 @@ public sealed class Meadow {
         Shader.SetGlobalFloat("_HighView",Mathf.SmoothStep(0,1,Mathf.InverseLerp(8,42,cam.position.y)));
         float woods=visible==0?presence:0;
         Shader.SetGlobalFloat("_Woods",woods);
-        if(!grove)grove=cam.gameObject.AddComponent<GroveLighting>();
+        if(!grove){
+            grove=cam.gameObject.AddComponent<GroveLighting>();
+            SilkFinish.Attach(cam.gameObject);
+        }
         grove.Illuminate(visible,woods,presence);
         // The wildlife still belongs to its island. Fade it out before the
         // movement state changes; never allow a flight to trigger a story.

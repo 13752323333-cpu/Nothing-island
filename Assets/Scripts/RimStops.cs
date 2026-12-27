@@ -10,6 +10,7 @@ internal sealed partial class WildPlaces {
     internal readonly Scene[] posts=new Scene[RimSurface.Count];
     readonly ForestFriends.Body[] rimFlock=new ForestFriends.Body[8];
     readonly float[] alarm=new float[8];
+    readonly Transform[] rimShade=new Transform[3];
     int flockAt=-1;
     void BuildRims(Meadow world,List<Scene[]> regions){
         foreach(var r in atlas.rims){
@@ -30,6 +31,11 @@ internal sealed partial class WildPlaces {
             var body=rimFlock[j]=world.friends.Spawn(j<=4?3:j-5,Vector3.zero);
             body.root.SetParent(root,false);
             body.root.gameObject.SetActive(false);
+            if(j>=5){
+                var shade=rimShade[j-5]=world.Panel(true);
+                shade.SetParent(root,false);
+                shade.gameObject.SetActive(false);
+            }
         }
     }
     static void PostSound(IslandSound audio,Scene s){
@@ -53,6 +59,7 @@ internal sealed partial class WildPlaces {
             if(change){
                 alarm[i]=0;
                 animal.root.gameObject.SetActive(id>=0);
+                if(!bird)rimShade[i-5].gameObject.SetActive(id>=0);
                 if(id>=0)animal.root.localScale=Vector3.one*(bird?.904f+.089f*i:1.052f);
             }
             if(id<0)continue;
@@ -94,6 +101,8 @@ internal sealed partial class WildPlaces {
                 var sign=Cos(t*.271f+phase);
                 var normal=Vector3.Cross(r.OnGround(q+Z*.1f)-r.OnGround(q-Z*.1f),r.OnGround(q+X*.1f)-r.OnGround(q-X*.1f)).normalized;
                 dir=Vector3.ProjectOnPlane(tangent*Clamp(sign*7,-1,1)-radial*(.086f+alarm[i]),normal);
+                rimShade[k].SetPositionAndRotation(q+normal*.029f,Quaternion.FromToRotation(Vector3.back,normal));
+                rimShade[k].localScale=Vector3.one*(1.59f-.5f*hop);
                 q+=Y*(.013f+hop*.331f);
                 animal.root.SetPositionAndRotation(q,Quaternion.LookRotation(dir,normal));
             }

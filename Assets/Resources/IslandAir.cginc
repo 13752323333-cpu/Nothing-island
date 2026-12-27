@@ -1,5 +1,6 @@
 #ifndef KONG_ISLAND_AIR
 #define KONG_ISLAND_AIR
+#include "SilkPaint.cginc"
 float _IslandPresence,_IslandNumber,_MistDistance,_LocalRadius;
 float3 _IslandSky,_IslandMist,_IslandLight,_IslandSun,_Traveller,_TeaLamp,_IslandOrigin;
 sampler2D _WoodlandGaps;
@@ -27,7 +28,7 @@ float LocalMist(float3 p){
 float3 FlightAir(float3 c,float3 p,float d){
     float3 dir=(p-_WorldSpaceCameraPos)/max(.01,d);
     float light=pow(saturate(dot(dir,_IslandSun)),5);
-    float3 air=lerp(float3(.185,.436,.526),float3(.528,.708,.754),smoothstep(-.82,.21,dir.y));
+    float3 air=lerp(float3(.34,.479,.507),float3(.628,.698,.697),smoothstep(-.82,.21,dir.y));
     air+=_IslandLight*(.19*light+.035);
     float extinction=1-exp(-max(0,d-18)*lerp(.00242,.0041,smoothstep(150,435,d)));
     float low=smoothstep(6,77,-p.y)*smoothstep(22,98,d);
@@ -45,7 +46,7 @@ float3 IslandAir(float3 c,float3 p,float d){
     float noon=lerp(.30,1,smoothstep(.18,.94,gap));
     float highlight=smoothstep(.68,1.3,max(c.r,max(c.g,c.b)));
     // Grade only forest surfaces. The player and light seeds have separate shaders.
-    float3 shade=lerp(float3(.43,.56,.69),float3(.28,.55,.68),grove);
+    float3 shade=lerp(float3(.492,.565,.624),float3(.442,.534,.56),grove);
     shade=lerp(shade,float3(.32,.44,.65),night);
     float3 filtered=lerp(shade,shade+_IslandLight*lerp(.34,.16,night),noon);
     // Cool undergrowth and broad patches of light connected by narrow sun flecks.
@@ -53,33 +54,33 @@ float3 IslandAir(float3 c,float3 p,float d){
     float forest=1-step(5.5,_IslandNumber);
     float opening=smoothstep(.38,.79,gap);
     float edge=1-smoothstep(21,64,d);
-    filtered+=forest*edge*(float3(.02,.064,.065)+_IslandLight*(.06+.35*opening)*lerp(1,.53,night));
+    filtered+=forest*edge*(float3(.038,.05,.049)+_IslandLight*(.071+.298*opening)*lerp(1,.53,night));
     float3 result=c*filtered;
-    result+=float3(.009,.024,.039)*saturate(1-c.g*1.3);
+    result+=float3(.015,.022,.029)*saturate(1-c.g*1.3);
     result=lerp(result,c*.93,highlight*.68);
-    if(_IslandNumber==2)result*=float3(.86,1.05,.91);
-    if(_IslandNumber==3)result=lerp(result,dot(result,float3(.29,.55,.16))*float3(1.08,.95,1.14),.31);
-    if(_IslandNumber==1)result*=float3(1.17,1.054,.91);
+    if(_IslandNumber==2)result*=float3(.989,1.014,.948);
+    if(_IslandNumber==3)result=lerp(result,dot(result,float3(.29,.55,.16))*float3(1.117,.951,.984),.24);
+    if(_IslandNumber==1)result*=float3(1.105,1.035,.936);
     if(fire>.5){
         float3 delta=p-_TeaLamp;
         result+=float3(1,.55,.22)*(.17+result)*2.34/(.81+dot(delta,delta));
     }
     // Two local pools of light per island. Never tint a travelling camera.
     float glow=PaperLight(p,_PorchA)+PaperLight(p,_PorchB);
-    float3 paper=lerp(float3(1,.49,.127),float3(.25,.79,1),night);
+    float3 paper=lerp(float3(1,.633,.265),float3(.509,.798,.91),night);
     if(_IslandNumber==3)paper=float3(1,.43,.38);
-    result+=paper*(.29+result)*glow*1.6;
+    result+=paper*(.29+result)*glow*1.23;
     // Only the current landmark illuminates the bank. No extra realtime lights.
     float3 offset=p-_GardenBeacon.xyz;
     float r2=dot(offset,offset);
     float pool=saturate(1-r2/122);
-    result+=paper*(.29+result)*_GardenBeacon.w*pool*pool*7.8/(1.6+r2);
+    result+=paper*(.29+result)*_GardenBeacon.w*pool*pool*6.14/(1.6+r2);
     // Keep the near silhouette crisp. Cooler, low fog lies between trunks,
     // with intermittent warm light through the high branches.
     float bank=(1-smoothstep(.25,4.9,local.y))*smoothstep(6,30,d);
     float veil=1-exp(-pow(max(0,d-6)/max(1,_MistDistance),1.45));
     float3 fog=lerp(_IslandMist*.76,_IslandMist,cloud);
-    fog+=bank*float3(.023,.064,.074);
+    fog+=bank*float3(.048,.051,.049);
     float3 ray=(_WorldSpaceCameraPos-p)/max(d,.01);
     float angle=pow(saturate(dot(-ray,_IslandSun)),3);
     float shafts=smoothstep(.43,.98,gap)*smoothstep(3,23,d)*cloud*(1-.88*night);

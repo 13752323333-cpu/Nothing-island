@@ -71,6 +71,7 @@ float3 GroveFloor(float3 p,float3 tint,float d,float shadow,float3 smoothNormal,
         c=foliage*(fill+key*.69+float3(.19,.145,.047)*saturate(-dot(n,L)));
     }
     if(_Kind==17 || _Kind==15)c*=ShadeAtFeet(p);
+    c=SilkLeaf(c);
     float3 farColor=FlightAir(c,p,d);
     return lerp(farColor,MistLayer(c,p,d),_GroveMix);
 }
