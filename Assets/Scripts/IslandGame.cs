@@ -617,6 +617,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         localAddress="";
         try{foreach(var ip in Dns.GetHostAddresses(Dns.GetHostName()))if(BreezeRoom.Lan(ip)&&!IPAddress.IsLoopback(ip))localAddress+=ip+"  ";}catch(Exception){}
     }
+    readonly CloudChart cloudChart=new CloudChart();
     void IslandMap(float alpha,ChartRect page){
         if(ReadingRim){MailChart(alpha,page);return;}
         if(ReadingField){DrawField(alpha,page);return;}
@@ -630,7 +631,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         }else Label(page.Box(18,10,464,30),AtBellStage?"落 泉 岛   ·   雨 钟   ·   北 ↑":aloft?"云 海   ·   自 由   ·   北 ↑":"空 灵 岛   ·   北 ↑",17,.92f*alpha);
         if(RimOpen && ActionButton(page.Box(355,7,130,30),"G   远屿来信",false,MailRun,alpha,14))ChangeMailChart();
         Hairline(page.x+24,page.y+42,452);
-        Vector2 Pin(Vector3 q)=>aloft?new Vector2(250+(q.x-p.x)*.56f,236-(q.z-p.z)*.56f):
+        Vector2 Pin(Vector3 q)=>aloft?CloudChart.Pin(q,p):
             ShoreMap.Pin(q);
         void Disc(Vector2 center,float r,Color color){
             GUI.DrawTexture(page.Box(center.x-r,center.y-r,2*r,2*r),Texture2D.whiteTexture,
@@ -692,67 +693,62 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(!aloft){
             var q=Pin(HiddenCove.Center);
             IslandNode(null,HiddenCove.Index,q,HiddenCove.Name,30);
-            Disc(q,3,new Color(.3f,.96f,1));
+            Disc(q,3,new Color(.42f,.74f,.78f));
         }
         for(int k=0;!aloft && k<Names.Length;k++){
             var a=meadow.chart.islands[k];Vector2 q=Pin(a.P);
             float hr=Mathf.Clamp(a.s*ShoreMap.PixelsPerMetre,24,46);
             IslandNode(a,k,q,Names[k],hr);
         }
-        if(aloft && !AtBellStage){
-            // The six islands are fixed in the world. Follow the local wind
-            // cell at altitude, including when the home island leaves the map.
-            var direction=Pin(home==HiddenCove.Index?HiddenCove.Center:meadow.chart.islands[home].P)-Pin(p);
-            float edge=Mathf.Max(Mathf.Abs(direction.x)/206,Mathf.Abs(direction.y)/168);
-            if(edge>.83f){
-                var q=Pin(p)+direction/edge;
-                Label(page.Box(q.x-41,q.y-12,82,24),"R 回岛",14,alpha);
-            }
-            bool high=p.y>282;
-            for(int i=0;i<CloudFlight.Harps.Length;i++){
-                if(high && i<CloudFlight.UpperStart || !high && i>CloudFlight.UpperStart)continue;
-                var q=Pin(CloudFlight.Nearest(CloudFlight.Harps[i],p));
-                if(q.x>7 && q.x<493 && q.y>48 && q.y<422){
-                    Disc(q,5,new Color(.8f,.98f,1));Disc(q,3,new Color(.21f,.5f,.66f));
-                    bool above=high && SkyIslands.Ledges[SkyIslands.HighGardens+i-CloudFlight.UpperStart].z<=CloudFlight.Harps[i].z;
-                    Label(page.Box(q.x-19,Mathf.Clamp(q.y+(above?-23:4),45,406),38,19),Mathf.RoundToInt(CloudFlight.Harps[i].y).ToString(),12,.91f*alpha);
-                }
-            }
-            if(high){
-                for(int i=SkyIslands.HighGardens;i<SkyIslands.Ledges.Length;i++){
-                    var q=Pin(SkyIslands.Center(i,p));
-                    if(q.x<21 || q.x>479 || q.y<66 || q.y>399)continue;
-                    Disc(q,8,new Color(.19f,.48f,.46f));
-                    Disc(q,4,SkyIslands.Accent(i));
-                    // Put the altitude on the side away from the paired gate.
-                    int gate=CloudFlight.UpperStart+i-SkyIslands.HighGardens;
-                    float sign=SkyIslands.Ledges[i].z>CloudFlight.Harps[gate].z?-1:1;
-                    Label(page.Box(q.x-25,q.y+sign*16-10,50,20),SkyIslands.Ledges[i].y+" m",12,alpha);
-                }
-            }
-            for(int i=0;!high && i<CloudHavens.Names.Length;i++){
-                Vector2 q=Pin(CloudHavens.Center(i,p));
-                if(q.y<56 || q.y>412)continue;
-                Disc(q,CloudHavens.Radius[i]*.56f,new Color(.23f,.51f,.44f));
-                Label(page.Box(q.x-54,q.y-21,108,24),CloudHavens.Names[i],15,alpha);
-                Label(page.Box(q.x-35,q.y,70,21),CloudHavens.Places[i].y+" m",12,alpha);
-            }
-            for(int i=0;i<RayVoyage.Count;i++){
-                var q=Pin(RayVoyage.Sample(i,clock,p).center);
-                if(q.y>48&&q.y<422)Disc(q,3.4f,new Color(1,.93f,.83f));
-            }
-        }else if(!aloft){
-            foreach(var l in meadow.pools.all)if(!l.shallow)
-                Disc(Pin(l.At(0,0)),3.05f,new Color(.3f,.96f,1));
-        }
         if(aloft){
-            var beacon=Pin(RainRitual.Start(p));
-            if(beacon.x>35 && beacon.x<465 && beacon.y>60 && beacon.y<392){
-                Disc(beacon,7,rain.Healed?new Color(.51f,1,.91f):new Color(1,.46f,.32f));
-                Disc(beacon,3,Color.white);
-                Label(page.Box(beacon.x-48,beacon.y+6,96,24),"雨钟 209 m",14,alpha);
+            var start=home==HiddenCove.Index?HiddenCove.Center:meadow.chart.islands[home].P;
+            cloudChart.Plot(p,start,AtBellStage,clock);
+            foreach(var q in cloudChart.rays)Disc(q,3.4f,new Color(.89f,.72f,.52f));
+            // Leave a fine dotted guide for captions displaced by the page edge.
+            foreach(var m in cloudChart.marks){
+                if(m.kind==CloudChart.Kind.Home || m.label.width<=0)continue;
+                Vector2 to=CloudChart.Closest(m.label,m.point)-m.point;
+                float length=to.magnitude;
+                for(float step=m.radius+3;step<length-3;step+=4)
+                    Disc(m.point+to*(step/length),.9f,UiBorderSoft);
             }
-        }else if(!MailRun && Destination(out var aim,out _)){
+            foreach(var m in cloudChart.marks){
+                var q=m.point;
+                var r=m.label;
+                var box=page.Box(r.x,r.y,r.width,r.height);
+                switch(m.kind){
+                case CloudChart.Kind.Haven:
+                    Disc(q,m.radius,new Color(.21f,.43f,.36f));
+                    if(r.width>0){
+                        Label(page.Box(r.x,r.y,r.width,22),CloudHavens.Names[m.index],15,alpha);
+                        Label(page.Box(r.x,r.y+21,r.width,19),CloudHavens.Places[m.index].y+" m",12,alpha);
+                    }
+                    break;
+                case CloudChart.Kind.Bell:
+                    Disc(q,m.radius,rain.Healed?UiJade:UiCoral);
+                    Disc(q,3,UiMistDeep);
+                    if(r.width>0)Label(box,"雨钟 209 m",14,alpha);
+                    break;
+                case CloudChart.Kind.Garden:
+                    Disc(q,m.radius,new Color(.21f,.43f,.36f));
+                    Disc(q,4,Color.Lerp(SkyIslands.Accent(m.index),UiGold,.42f)*.91f);
+                    if(r.width>0)Label(box,SkyIslands.Ledges[m.index].y+" m",12,alpha);
+                    break;
+                case CloudChart.Kind.Gate:
+                    Disc(q,m.radius,UiCeladon);
+                    Disc(q,3,new Color(.14f,.39f,.38f));
+                    if(r.width>0)Label(box,Mathf.RoundToInt(CloudFlight.Harps[m.index].y).ToString(),12,.91f*alpha);
+                    break;
+                case CloudChart.Kind.Home:
+                    if(r.width>0)Label(box,"R 回岛",14,alpha);
+                    break;
+                }
+            }
+        }else{
+            foreach(var l in meadow.pools.all)if(!l.shallow)
+                Disc(Pin(l.At(0,0)),3.05f,new Color(.42f,.74f,.78f));
+        }
+        if(!aloft && !MailRun && Destination(out var aim,out _)){
             var point=Pin(aim);
             Disc(point,7,new Color(.99f,.72f,.27f));
             Disc(point,4,new Color(.11f,.51f,.53f));
@@ -768,7 +764,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(OnTrialShore && !ritual.Raising){WalkButton(alpha,page);return;}
         LabelColored(page.Box(18,433,464,26),
             AtBellStage?"红绳   ·   R 回岛":
-            aloft?"青环 风弦门   ·   白点 云鳐   ·   绿洲 浮岛   ·   红点 雨钟":
+            aloft?"青环 风弦门   ·   杏点 云鳐   ·   绿洲 浮岛   ·   "+(rain.Healed?"玉环":"朱环")+" 雨钟":
             "蓝点 深潭   ·   金点 你的位置   ·   点击岛屿可选作指引",13,UiMuted,.9f*alpha);
     }
     void OnGUI(){
