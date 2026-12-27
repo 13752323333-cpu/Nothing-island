@@ -58,6 +58,10 @@ internal sealed partial class Islander {
                 m.Surface(19,21,(u,t)=>p+V((.048f+.076f*Sin(PI*t))*Sin(Tau*u),-.624f-.509f*t,
                     .032f*Cos(Tau*u)+.049f*t*t),ochre,Wood);
                 m.Ring(p-Y*1.132f+Z*.049f,X*.049f,Z*.032f,.007f,gold);
+                for(int k=0;k<9;k++){
+                    var a=p+Y*(-.428f+.028f*k+(k>=5?.019f:0));
+                    m.Ring(a,X*.028f+Y*.005f,Z*.029f,.0031f,k>=5 && k<=7?pearl:hide,Linen,16);
+                }
                 for(int i=0;i<8;i++)m.Ring(p+Y*(.383f+.016f*i),X*.032f,Z*.032f,.009f,i==2?gold:lining,Linen);
                 Thread(p+Y*.403f+X*.028f,.091f);break;
             }
@@ -78,6 +82,9 @@ internal sealed partial class Islander {
                 Handle(.451f,.144f);
                 var c=p+Y*.39f;
                 m.Rod(c-X*.151f,c+X*.181f,.086f,wood,Wood,16);
+                // He muffled the mallet so his daughter could sleep.
+                for(int k=0;k<7;k++)
+                    m.Ring(c-X*(.09f-k*.029f),Y*.086f+X*.027f,Z*.086f,.0166f,k%3==0?Dye(0xd0b285):straw,Linen,18);
                 for(int s=-1;s<=1;s+=2){
                     var tip=c+X*(.153f*s+.013f);
                     m.Rod(tip-X*.035f,tip+X*.035f,.097f,indigo,Glaze,18);

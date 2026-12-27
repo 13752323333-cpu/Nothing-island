@@ -4,7 +4,7 @@ using static VillageMesh;
 
 internal sealed partial class Islander {
     void Coiffure(VillageMesh m){
-        float split=id==5?.032f:id==3?-.029f:.013f;
+        float split=id==5?.032f:id==6?-.048f:id==3?-.029f:id==1?.051f:.013f;
         Vector3 Crown(float a,float t){
             float front=Cos(a);
             float brow=Lerp(-.127f,.129f,SmoothStep(0,1,InverseLerp(-.21f,.86f,front)));
@@ -62,15 +62,63 @@ internal sealed partial class Islander {
                     X,hair*(.978f+.134f*Sin(7*j)),Hair,21,9);
             }
         }
+        if(id==1){
+            // The narrow copper frames rest on the contours of the nose.
+            m.Curve(H+V(-.025f,.002f,.205f),H+V(0,.024f,.22f),H+V(.025f,.002f,.205f),.0049f,.0049f,gold,Gold);
+            for(int s=-1;s<=1;s+=2){
+                var center=H+V(s*.085f,-.007f,.199f);
+                var axis=V(.067f*s,0,-.013f);
+                m.Ring(center,axis,Y*.058f,.0043f,ochre,Gold,42);
+                m.Line(t=>center+axis*Cos(PI*t)+Y*(.058f*Sin(PI*t)),.0051f,.0045f,hide,Wood,23);
+                m.Rod(center+axis,H+V(s*.193f,.017f,.148f),.0046f,gold,Gold);
+                m.Curve(H+V(s*.193f,.017f,.148f),H+V(.222f*s,.032f,.039f),H+V(s*.19f,-.027f,-.031f),.0053f,.0061f,ochre,Wood);
+                m.Egg(center+axis,V(.008f,.008f,.009f),gold,Gold,13,9);
+            }
+        }
+        if(id==0 || id==3){
+            // Buds and leaves sit on a comb just behind the front locks.
+            var bloom=id==0?Dye(0xe3dab3):Dye(0xffcf9d);
+            int side=id==0?-1:1;
+            var baseOfComb=H+V(side*.185f,.156f,.099f);
+            m.Rod(baseOfComb-V(.037f*side,.066f,0),baseOfComb+V(.054f*side,.087f,0),.0068f,wood,Wood);
+            for(int i=0;i<6;i++){
+                var d=V(side*Cos(.84f*i),Sin(.84f*i),-.35f);
+                var end=baseOfComb+d*(.098f+.044f*Sin(9*i));
+                m.Sweep(t=>Arc(baseOfComb,baseOfComb+d*.08f+Y*.038f,end,t),
+                    t=>new Vector2(.024f*(.03f+Sin(t*PI)),.007f),V(-d.y,d.x,.1f),
+                    i%2==0?lichen:jade,Silk,11,7);
+            }
+            Bloom(m,baseOfComb+Z*.014f,bloom,.071f);
+            Bloom(m,baseOfComb+V(-.054f*side,.036f,.03f),id==0?pearl:robe,.037f);
+            for(int i=0;i<2;i++){
+                var a=baseOfComb+X*(i*side*.036f);
+                var b=a+V(side*.044f,-.081f-i*.059f,.012f);
+                m.Curve(a,a+V(side*.039f,0,.011f),b,.0031f,.0025f,gold,Gold);
+                m.Egg(b,V(.009f,.019f,.009f),pearl,Glaze,10,8);
+            }
+        }
+        if(id==5){
+            var pin=H+V(.186f,.093f,.102f);
+            m.Rod(pin+V(-.071f,-.058f,-.088f),pin+V(.064f,.083f,.028f),.0062f,gold,Gold);
+            m.Ring(pin,X*.04f-Z*.016f,Y*.045f,.0049f,gold);
+            m.Egg(pin,V(.027f,.036f,.018f),jade,Glaze,18,14);
+        }
+        if(id==6){
+            var p=H+V(-.209f,.033f,.018f);
+            var d=V(-.18f,-.2f,-1).normalized;
+            m.Rod(p-d*.146f,p+d*.171f,.012f,straw,Wood);
+            m.Line(t=>p+d*(.171f+.034f*t),.013f,.002f,indigo,Felt,4);
+            m.Ring(p-d*.068f,X*.014f,Y*.014f,.0037f,red,Silk);
+        }
         if(id==2){
             StrawHat(m);return;
         }
         if(id==4 || id==6){
-            var cloth=id==4?red:jade;
-            m.Surface(5,48,(u,t)=>H+Y*(.112f+t*.066f+.022f*Sin(Tau*u))+Rad(Tau*u)*(.226f-.028f*t)-Z*.018f,
+            var cloth=id==4?red:indigo;
+            m.Surface(5,48,(u,t)=>H+Y*(.112f+t*.066f+.022f*Sin(Tau*u))+Rad(Tau*u)*(id==4?.26f-.019f*t:.241f-.019f*t)-Z*.012f,
                       cloth,Silk);
             for(int i=-1;i<=1;i+=2){
-                var p=H+V(-.209f,.126f,-.084f);
+                var p=H+V(id==4?-.221f:-.209f,.126f,-.084f);
                 m.Sweep(t=>p+V(-.102f*t,-.273f*t,-.17f*t)+V(.037f,.003f,.082f*i)*Sin(PI*t),
                     t=>new Vector2(.028f+.014f*t,.006f),X,cloth,Silk);
             }

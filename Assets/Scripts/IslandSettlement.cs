@@ -7,6 +7,7 @@ internal sealed partial class IslandFolk : System.IDisposable {
     readonly Material mat=new Material(Resources.Load<Shader>("Islanders"));
     readonly Islander[] people=new Islander[7];
     readonly Vector3[] facing=new Vector3[7];
+    static readonly int HandLamp=Shader.PropertyToID("_HandLamp");
     static readonly int Steps=Shader.PropertyToID("_VillageSoles");
     static readonly int Direction=Shader.PropertyToID("_VillageAxis");
     internal int Index {get;private set;}=-1;
@@ -123,6 +124,7 @@ internal sealed partial class IslandFolk : System.IDisposable {
         CanSpeak=false;Close();Distance=float.MaxValue;waiting=true;saluteAt=-90;
         Shader.SetGlobalVector(Shop,Vector4.zero);
         Shader.SetGlobalVector(Steps,Vector4.zero);
+        mat.SetVector(HandLamp,Vector4.zero);
         Index=index;
         if(index<0)return;
         if(Actor==null){
@@ -167,7 +169,7 @@ internal sealed partial class IslandFolk : System.IDisposable {
         if(Speaking)Age+=dt;
         // Listen to a nearby visitor even if they approached from the back.
         // Stop turning the tool toward somebody already inside arm's reach.
-        if(!Speaking && Distance>1.43f && (!friend.HasValue || Horizontal(friend.Value,at)>2.25f)){
+        if(!Speaking && Horizontal(visitor,at)>3.39f && (!friend.HasValue || Horizontal(friend.Value,at)>3.39f)){
             var aim=inSight && (clear || time-saluteAt<3.5f)?Toward(at,visitor):facing[Index];
             if(aim.sqrMagnitude>.81f && Vector3.Dot(aim,Actor.Forward)<.9997f)
                 Actor.FaceTo(aim,dt);
@@ -180,7 +182,13 @@ internal sealed partial class IslandFolk : System.IDisposable {
         // Following their hovering feet here would tip the chin into the sky.
         float gaze=SmoothStep(0,1,InverseLerp(0,.29f,Age));
         if(Speaking && listener.HasValue)look=Vector3.Lerp(look,listener.Value,gaze);
-        Actor.Pose(time,dt,look,Speaking,speech,showing,inSight?time-saluteAt:10);
+        Actor.Meet(time,dt,look,Speaking,speech,showing,inSight?time-saluteAt:10,visitor,friend);
+        if(Distance<8.2f || friend.HasValue && Horizontal(friend.Value,at)<24)
+            Physics.SyncTransforms();
+        if(Index==0){
+            var flame=Actor.WickPosition;
+            mat.SetVector(HandLamp,new Vector4(flame.x,flame.y,flame.z,.96f+.04f*Sin(6.7f*time)));
+        }
     }
     internal void Frame(float aspect,ref Vector3 eye,ref Vector3 focus,out float fov){
         var person=Actor;
@@ -227,14 +235,7 @@ internal sealed partial class Islander {
     Vector3 basePoint;
     internal void Stand(Vector3 at,Vector3 facing){
         basePoint=at;
-        root.gameObject.layer=IslandContact.MovingLayer;
-        void Solid(Vector3 center,float radius,float height){
-            var part=root.gameObject.AddComponent<CapsuleCollider>();
-            part.center=center;part.radius=radius;part.height=height;
-        }
-        Solid(VillageMesh.Y*1.162f,.402f,2.405f);
-        Solid(VillageMesh.V(.347f,1.389f,.37f),.256f,1.273f);
-        if(id==2)Solid(VillageMesh.V(.38f,.752f,.444f),.146f,1.195f);
+        Contacts();
         FaceTo(facing,2);
     }
     internal void FaceTo(Vector3 facing,float dt){

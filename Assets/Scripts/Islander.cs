@@ -21,6 +21,7 @@ internal sealed partial class Islander : System.IDisposable {
     internal Vector3 Foot=>root.position;
     internal Vector3 Forward=>root.forward;
     internal Vector3 Hand=>tool.position;
+    internal Vector3 WickPosition=>tool.TransformPoint(-Y*.371f);
     internal Islander(int island,Material mat){
         id=island;
         female=id==0 || id==3 || id==5;
@@ -51,39 +52,83 @@ internal sealed partial class Islander : System.IDisposable {
 
     Vector3 Arm(int sign)=>V(sign*Shoulder,1.621f);
     Vector3 Bend(int sign)=>V(sign*(Shoulder+.093f),1.258f,sign>0?.066f:.116f);
-    Vector3 Grip(int sign)=>sign<0?V(-.143f,1.247f,.331f):
-        V(Shoulder+.104f,id==4?1.334f:id==2?1.322f:id==3||id==5?1.242f:1.354f,.443f);
+    Vector3 Grip(int sign)=>sign<0?V(id==4?-.256f:id==1?-.088f:id==5?-.091f:-.155f,
+            id==4?1.138f:id==0?1.196f:id==3?1.276f:1.247f,id==4?.366f:.343f):
+        V(Shoulder+(id==2?.137f:id==3?.052f:id==1?.086f:.104f),
+                id==4?1.257f:id==2?1.276f:id==3||id==5?1.211f:id==6?1.238f:1.331f,.443f);
 
     void Sleeve(VillageMesh m,int sign){
         var a=Arm(sign);var b=Bend(sign);
-        m.Egg(a,V(.132f,.122f,.139f),robe,Linen,22,15);
-        m.Sweep(t=>Vector3.Lerp(a,b,t)+X*(sign*.034f*Sin(PI*t)),
-            t=>new Vector2(.128f+.017f*Sin(2*PI*t),.124f+.021f*Sin(PI*t)),X,robe,Linen,23,26,
-            (u,t)=>robe*(.926f+.058f*Sin(14*PI*u+t*4)+.064f*Sin(22*t-7*u)));
-        m.Egg(b,V(.136f,.137f,.137f),robe,Linen,24,14);
+        var baseColor=id==1?Dye(0x8199a6):id==6?Dye(0xa6ad8a):robe;
+        // Build the shoulder cap, outer sleeve and elbow as a single
+        // continuous panel. A shallow gusset folds under the armpit.
+        var axis=(b-a).normalized;
+        var right=Vector3.Cross(Z,axis).normalized;
+        var front=Vector3.Cross(axis,right);
+        Vector3 ArmPanel(float u,float v){
+            float angle=Tau*u;
+            float along=Clamp01((v-.208f)/.584f);
+            float pole=(v-.208f-.584f*along)*7.534f;
+            float hem=Cos(pole);
+            float thick=id==4?1.107f:id==1?.919f:1;
+            float squeeze=Sin(PI*along);
+            float fold=.005f*Sin(angle*9+v*PI)+.004f*Cos(29*v+angle*3);
+            float radius=thick*(.123f+.018f*squeeze+fold*(.21f+squeeze));
+            float x=(radius-.011f*along)*Cos(angle);
+            float z=(radius+.005f*along)*Sin(angle);
+            var center=Vector3.Lerp(a,b,along)+X*(sign*.028f*squeeze);
+            return center+axis*(Sin(pole)*.118f)+(right*x+front*z)*hem;
+        }
+        Color Cloth(float u,float t){
+            float side=.5f-.5f*Cos(Tau*u)*sign;
+            float dye=.973f+.067f*Sin(8*Tau*u+t*4)+.068f*Cos(26*t-3*Tau*u)-side*side*.14f;
+            return Color.Lerp(baseColor,robe,SmoothStep(0,1,InverseLerp(.51f,.926f,t)))*dye;
+        }
+        m.Surface(31,31,ArmPanel,baseColor,Linen,Cloth);
+        if(id==1 || id==6 || id==4){
+            for(int j=0;j<3;j++){
+                float cut=(id==1?.733f:.582f)+j*.029f;
+                m.Line(u=>ArmPanel(u,cut),j==1?.01f:.0087f,j==1?.01f:.0087f,
+                    j==1?ochre:id==6?lining:id==1?indigo:hide,Linen,36,7);
+            }
+        }
     }
     void Cuff(VillageMesh m,int sign){
         var a=Bend(sign);var b=Grip(sign);var dir=(b-a).normalized;
         var side=Vector3.Cross(Y,dir).normalized;
         var up=Vector3.Cross(dir,side);
         var wrist=b-dir*.123f;
-        float span=female?.156f:.123f;
-        m.Sweep(t=>Vector3.Lerp(a,wrist,t)-Y*(.043f*Sin(PI*t)),t=>new Vector2(.134f-.026f*t,span+.026f*Sin(PI*t)),
-            side,robe,Silk,18,25,(u,t)=>Color.Lerp(robe,lining,t*t)*(.87f+.11f*Sin(Tau*u*9+1.29f*t)));
-        m.Sweep(t=>Vector3.Lerp(wrist-dir*.076f,wrist+dir*.014f,t),t=>new Vector2(.115f,span+.008f),
-            side,accent,Silk,4,25);
-        foreach(float d in new[]{-.072f,.014f})m.Ring(wrist+dir*d,side*.116f,up*(span+.009f),.0071f,gold);
+        float span=id==3?.132f:id==0||id==5?.14f:id==1?.117f:.087f;
+        bool wraps=id==4 || id==6;
+        float width=wraps?.069f:id==2?.084f:.101f;
+        var cuff=wraps?(id==4?hide:indigo):id==3?Dye(0xf2c3a8):accent;
+        m.Sweep(t=>Vector3.Lerp(a,wrist,t)-Y*(.043f*Sin(PI*t)),t=>new Vector2(Lerp(.122f,width,t),Lerp(.127f,span,t)+.017f*Sin(PI*t)),
+            side,robe,Silk,18,25,(u,t)=>Color.Lerp(robe,lining,t*t)*(.93f+.13f*Sin(Tau*u*9+1.29f*t)));
+        if(wraps){
+            for(int j=0;j<5;j++){
+                float t=.278f+j*.115f;
+                float x=Lerp(.122f,width,t),y=Lerp(.127f,span,t)+.017f*Sin(PI*t);
+                var loop=Vector3.Lerp(a,wrist,t)-Y*(.043f*Sin(PI*t));
+                m.Ring(loop,side*x+dir*(.026f*(j%2==0?1:-1)),up*y,.013f,j==3?ochre:cuff,Linen,25);
+            }
+        }
+        m.Sweep(t=>Vector3.Lerp(wrist-dir*.076f,wrist+dir*.014f,t),t=>new Vector2(width+.006f,span+.006f),
+            side,cuff,Silk,4,25);
+        foreach(float d in new[]{-.072f,.014f})m.Ring(wrist+dir*d,side*(width+.007f),up*(span+.007f),.0064f,wraps?ochre:gold);
         // The cuff is lined right up to its rolled edge. Keep the first
         // sleeve fold within the opening and close the exposed wrist.
         var edge=wrist+dir*.022f;
-        m.Egg(edge,V(.114f,span+.005f,.024f),lining,Felt,28,13,Quaternion.LookRotation(dir,up));
-        m.Egg(edge+dir*.013f,V(.084f,span-.032f,.019f),dark,Felt,24,12,Quaternion.LookRotation(dir,up));
-        for(int j=0;j<11;j++){
+        m.Egg(edge,V(width+.008f,span+.006f,.022f),lining,Felt,28,13,Quaternion.LookRotation(dir,up));
+        m.Egg(edge+dir*.013f,V(width*.79f,span-.023f,.019f),dark,Felt,24,12,Quaternion.LookRotation(dir,up));
+        if(!wraps)for(int j=0;j<11;j++){
             float angle=Tau*j/11;
-            var mark=wrist+dir*.029f+side*(.1f*Sin(angle))+up*((span-.008f)*Cos(angle));
+            var mark=wrist+dir*.029f+side*((width-.005f)*Sin(angle))+up*((span-.005f)*Cos(angle));
             m.Egg(mark,Vector3.one*.0059f,gold,Gold,8,6);
         }
-        m.Rod(wrist-dir*.05f,b-dir*.047f,.046f,skin,Skin,23);
+        m.Sweep(t=>Vector3.Lerp(wrist-dir*.05f,b-dir*.036f,t),
+            t=>new Vector2(.055f-.012f*t,.052f-.014f*t),side,skin,Skin,8,19,
+            (u,t)=>Color.Lerp(skin*.53f,skin,t));
+        if(id==3 || id==0 || id==5)m.Ring(b-dir*.068f,side*.051f,up*.046f,.0071f,id==5?jade:gold,Glaze,18);
         m.Egg(b-dir*.05f,V(.047f,.044f,.051f),skin,Skin,19,11,Quaternion.LookRotation(dir,up));
 
         if(sign>0){
@@ -145,25 +190,34 @@ internal sealed partial class Islander : System.IDisposable {
         float phase=Repeat(t+id*.7f,3.19f+id*.179f);
         float blink=SmoothStep(0,1,InverseLerp(.012f,.102f,Abs(phase-.113f)));
         eyes.localScale=V(1,Lerp(.072f,1,blink),1);
-        mouth.localScale=V(1+.039f*talk,1+talk*(.69f+.37f*Sin(t*23)+.26f*Sin(t*31)),1);
+        mouth.localScale=V(1+.039f*talk,1+talk*(.58f+.33f*Sin(t*23)+.23f*Sin(t*31)),1);
         float idle=id switch{
             0=>13*Sin(wave*.7f),1=>23*beat,2=>-9*Cos(wave*.43f),3=>45*beat,
             4=>20*beat*(.67f+.75f*Sin(wave*3)),5=>44*beat,_=>13*Sin(wave)
         };
-        float lift=gesture*(id==4?21+10*Sin(wave*2):24)+4.3f*Sin(.637f*wave)+work*idle;
+        float lift=gesture*(id switch{
+            1=>31-4*Cos(wave),2=>13,3=>32,4=>22+12*Sin(wave*2),5=>21,6=>34,_=>24
+        })+3.6f*Sin(.637f*wave)+work*idle;
         if(id==2 || id==3 || id==5)lift*=.46f;
-        if(id==0)lift+=attention*13;
-        upper.localRotation=Quaternion.Euler(-2.4f*breath-gesture*8,1.6f*Sin(wave*.7f),gesture*3.4f);
+        lift+=attention*(id switch{0=>14,1=>9,2=>-4,3=>6,4=>-7,5=>5,_=>-6});
+        float offer=id switch{0=>9,1=>-4,2=>5,3=>-6,4=>14,5=>-4,_=>-2};
+        upper.localRotation=Quaternion.Euler(-2.4f*breath-gesture*(id==2?2:8),1.6f*Sin(wave*.7f),gesture*2.4f);
         float tilt=id switch{0=>8*Sin(t),1=>-26*beat,2=>-11,3=>-30*beat,4=>7,5=>-14*beat,_=>-13};
-        elbow.localRotation=Quaternion.Euler(-lift,2+gesture*11+3.7f*Sin(.83f*wave)+work*tilt,-3);
+        elbow.localRotation=Quaternion.Euler(-lift,offer+gesture*(id==2?3:9)+2.54f*Sin(.83f*wave)+work*tilt,-3);
         // One hand stays on the tool. The other forearm has its own pivot
         // for a raised palm, a quiet nod or a small turn towards the visitor.
         float waveUp=salute*(elder?.68f:1f);
-        other.localRotation=Quaternion.Euler(-1.74f*breath-gesture*9-waveUp*21,2*Sin(wave)-gesture*7,2*Cos(wave)-waveUp*13);
+        // The free hand shields the lamp, steadies a folded page, rests
+        // beside a tool belt or cradles the head of the bouquet.
+        float rest=id switch{0=>-27,1=>8,2=>-46,3=>9,4=>-35,5=>4,_=>-21};
+        float reach=id switch{0=>31,1=>5,2=>22,3=>7,4=>15,5=>13,_=>30};
+        float fan=id switch{0=>-14,1=>6,2=>-24,3=>11,4=>-26,5=>-3,_=>-17};
+        float open=1-waveUp;
+        other.localRotation=Quaternion.Euler(-1.74f*breath-gesture*5-waveUp*21,2*Sin(wave)-gesture*4,2*Cos(wave)-waveUp*12);
         palm.localRotation=Quaternion.Euler(0,0,waveUp*(15*Sin(callAge*11)-8))*
-            Quaternion.Euler(-69*waveUp-gesture*(7+6*Sin(wave)),0,0)*
-            Quaternion.Euler(0,-48*waveUp-3*gesture,0);
-        tool.localRotation=Quaternion.Euler(lift*(id==4?.38f:.904f),id==5?wave*13:(id==1||id==6?23:7)*Sin(wave*.78f),3*Sin(.636f*wave));
+            Quaternion.Euler(-69*waveUp-open*(rest+gesture*(reach+4*Sin(wave))),0,0)*
+            Quaternion.Euler(0,-48*waveUp+open*fan,open*(id==1?13:id==5?6:0));
+        tool.localRotation=Quaternion.Euler(lift*(id==4?.38f:.904f),id==5?wave*13:(id==1||id==6?24:7)*Sin(wave*.78f),3*Sin(.636f*wave)+(id==4?-12:id==6?-8:id==2?-4:0));
     }
 
     public void Dispose(){

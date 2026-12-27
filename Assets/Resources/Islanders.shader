@@ -12,6 +12,7 @@ Shader "Kongling/Islanders" {
         #include "UnityCG.cginc"
         #include "AutoLight.cginc"
         #include "LumenAtmosphere.hlsl"
+        float4 _HandLamp;
         struct io {
             float4 pos:SV_POSITION;
             float3 world:TEXCOORD0;
@@ -64,11 +65,15 @@ Shader "Kongling/Islanders" {
             float glint=pow(h,41.);
             if(k==2.){
                 // A soft warm bounce from the collar under the jaw.
-                col=lerp(col,c*(.81+.246*diffuse),.57);
-                col+=float3(.066,.029,.021)*(rim+.43*glint);
+                float wrap=smoothstep(-.61,1.,dot(n,normalize(.51*v+key)));
+                float3 portrait=c*(float3(.69,.65,.666)+wrap*float3(.36,.378,.362));
+                col=lerp(col,portrait,.61);
+                col*=.907+.093*saturate(.41+.8*dot(n,v)+.63*n.y);
+                col+=float3(.139,.067,.047)*(rim+.38*glint);
             }else if(k==1.){
                 float shine=pow(saturate(1.-abs(q.y-.61+.06*sin(q.x*8.))),10.);
-                col+=float3(.088,.084,.103)*shine*(.27+.73*h)+rim*.049;
+                col+=float3(.105,.092,.107)*shine*(.29+.71*h)+rim*.064;
+                col+=float3(.084,.057,.055)*pow(saturate(1.-abs(n.y-.29)),7.)*saturate(dot(v,n))*.59;
             }else if(k==3. || k==4.){
                 float brass=k==3.?1.:0.;
                 col+=float3(1.,.837,.556)*(.55*glint+.098*rim+.064*pow(h,5.))*(.41+.59*brass);
@@ -77,6 +82,12 @@ Shader "Kongling/Islanders" {
                 col=c*(1.03+.132*sin(3.*_SkyClock+i.world.y*2.));
             }else if(k==6.)col=lerp(c,col,.42);
             else col+=float3(.95,.87,.69)*((k==8.?.09:.036)*glint+rim*.058);
+            // Local reflected light on the lamp bearer and her sleeves.
+            float3 light=_HandLamp.xyz-i.world;
+            float radius2=dot(light,light);
+            float falloff=saturate(1.-radius2*.694);
+            float lamp=_HandLamp.w*falloff*falloff*saturate(.38+.73*dot(n,light*rsqrt(.01+radius2)));
+            col+=(k==5.?0.:lamp)*float3(.42,.168,.043)*(.29+c);
             float haze=saturate(_IslandPresence)*(1.-exp(-max(0.,d-8.)*.028));
             col=lerp(col,_IslandMist,haze);
             return float4(col,1);

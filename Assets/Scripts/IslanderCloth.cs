@@ -101,8 +101,7 @@ internal sealed partial class Islander {
     }
 
     void Jacket(VillageMesh m){
-        m.Sweep(t=>Y*(1.615f+.394f*t),t=>new Vector2(.102f+.018f*(1-t),.104f)*(.91f+.14f*t),
-             X,skin,Skin,16,26);
+        Collar(m);
         // Wrap the right and left lapels over the shaped body. Their trim
         // follows the fit at each height rather than hovering above a cone.
         float Breadth(float t)=>Waist+.021f+(Shoulder-Waist+.027f)*Sin(t*1.93f)-.174f*Pow(t,9);
@@ -115,45 +114,22 @@ internal sealed partial class Islander {
             return V(Breadth(t)*Sin(a)*r,Lerp(lo,hi,t),Depth(t)*Cos(a)*r);
         }
         m.Surface(26,73,Body,robe,Linen,(u,t)=>robe*(.95f+.069f*Sin(8*Tau*u-t*3)));
-        m.Surface(4,36,(u,t)=>Y*(1.719f+.097f*t)+Rad(Tau*u)*(.137f-.012f*t),pearl,Felt);
-        for(int j=1;j>=-1;j-=2){
+        if(id!=6)for(int j=1;j>=-1;j-=2){
+            // The lining is sewn into the collar and emerges under the fold.
             Vector3 Fold(float u,float t){
-                float y=Lerp(1.773f,1.186f,t)+.039f*(.5f-u);
+                float y=Lerp(1.742f,1.186f,t)+.027f*(.5f-u);
                 float s=Clamp01((y-lo)/(hi-lo));
-                float x=j*(Lerp(-.102f,Waist+.013f,t)+.084f*(u-.5f));
+                float x=j*(Lerp(-.093f,(id==1?Waist*.72f:Waist+.013f),t)+.084f*(u-.5f));
                 float z=Depth(s)*Sqrt(Max(.12f,1-Pow(x/Breadth(s),2)));
                 z+=.014f+(j==1?0:.016f)+.029f*Sin(PI*t);
-                if(t<.19f)z=Lerp(.116f,z,t/.19f);
+                if(t<.19f)z=Lerp(.077f,z,t/.19f);
                 return V(x,y,z);
             }
             m.Surface(33,7,Fold,j==1?pearl:accent,Silk,null,false);
             m.Line(t=>Fold(.11f,t),.006f,.004f,gold,Gold,31);
             m.Line(t=>Fold(.97f,t),.009f,.007f,lining,Linen,32);
         }
-        m.Ring(Y*1.813f,X*.125f,Z*.125f,.009f,lining,Linen,42);
-        m.Ring(Y*1.784f,X*.13f,Z*.13f,.0038f,gold,Gold,44);
-        // A shoulder cape, cut away at the front and long across the back.
-        if(id==0 || id==1 || id==2 || id==5 || id==6){
-            float back=id==5?.767f:id==0?.497f:.314f;
-            Vector3 Shawl(float u,float t){
-                float a=(.047f+.906f*u)*Tau;
-                float width=Lerp(.128f,Shoulder+.136f,Sqrt(t));
-                float length=.181f+back*(.5f-.5f*Cos(a));
-                float fold=.013f*Sin(16*a+.62f*t)*t;
-                return V((width+fold)*Sin(a),1.786f-length*t*t-.026f*t,(.149f+.126f*Sqrt(t)+fold)*Cos(a));
-            }
-            m.Surface(16,87,Shawl,id==2?ochre:lining,id==2?Linen:Silk,null,false);
-            m.Line(t=>Shawl(t,1),.009f,.009f,accent,Silk,96);
-            m.Line(t=>Shawl(t,.953f),.0037f,.0037f,gold,Gold,89);
-            for(int j=0;j<49;j++){
-                var a=Shawl(j/48f,1);
-                float length=(id==2?.159f:.048f)*(.93f+.23f*Sin(21*j));
-                m.Rod(a,a-Y*length-Z*(id==2?.067f:0),id==2?.009f:.0043f,j%3==0?gold:accent,Linen,5);
-            }
-            m.Rod(V(-.059f,1.715f,.207f),V(.059f,1.715f,.207f),.008f,gold);
-            m.Egg(V(0,1.715f,.219f),V(.028f,.023f,.015f),jade,Glaze);
-        }
-        if(id==3)Bloom(m,V(-.149f,1.605f,.176f),accent,.076f);
+        Mantle(m);
         float girth=Waist+.061f;
         m.Surface(8,48,(u,t)=>V(Sin(Tau*u)*girth,1.113f+.152f*t+.017f*Sin(Tau*u),Cos(Tau*u)*.21f),indigo,Felt);
         for(int j=0;j<3;j++)

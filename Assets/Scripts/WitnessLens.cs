@@ -11,7 +11,13 @@ public sealed partial class IslandGame {
         Vector3 subject=pivot;
         if(!aloft && !ride.Active && !duel.Active && trial==null && transfer<0 &&
             (!ritual.Talking || ritual.AtKey) && passage.Cover<.09f){
-            if(deep.Active && deep.Story.InReach){
+            if(LocalPrompt && !visitShore.SteppingOut){
+                // At a stop, show both faces even if the traveller's wings
+                // covered the resident on approach. Keep manual orbit free.
+                id=90+villagers.Index;
+                var actor=villagers.Actor;
+                subject=actor.Foot+Vector3.up*(actor.scale*1.73f);
+            }else if(deep.Active && deep.Story.InReach){
                 id=70+deep.Isle;
                 subject=deep.Encounter;
             }else if(current>=0 && kin.Island==current && visitShore.Site>=0 && !visitShore.SteppingOut){
@@ -59,6 +65,40 @@ internal sealed class WitnessLens {
         }
         return free;
     }
+    float residentBend;
+    // A clear boom does not guarantee that the traveller can see past
+    // a lantern post or a door jamb. Check the face and the chest from
+    // both shoulders before committing, once per undisturbed approach.
+    void PortraitSide(Vector3 pivot,Vector3 back,float distance,Vector3 subject,float delta,float bend){
+        float best=float.NegativeInfinity;
+        float tilt=Clamp(.16f-back.y,-.17f,.23f);
+        var face=subject+Vector3.up*.291f;
+        int preferred=delta<0?-1:1;
+        for(int i=0;i<8;i++){
+            int sign=(i%2==0?1:-1)*preferred;
+            float arc=(i/2) switch{0=>bend,1=>bend*.784f,2=>Min(64,bend+11),_=>bend*.61f};
+            float turn=Clamp(delta-sign*arc,-66,66);
+            var dir=(Quaternion.AngleAxis(turn,Vector3.up)*back+Vector3.up*tilt).normalized;
+            float length=IslandContact.CameraReach(pivot,dir,distance);
+            if(length<1.49f)continue;
+            var eye=pivot+dir*length;
+            if(Physics.Linecast(eye,face,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))continue;
+            var gaze=face-eye;
+            float angle=Vector3.Angle(gaze,pivot-eye);
+            float space=Clearance(pivot,back,distance,turn);
+            float merit=length+.53f*space+.113f*Min(22,angle)-i*.043f;
+            if(Physics.SphereCast(eye,.153f,gaze.normalized,out _,gaze.magnitude,1<<IslandContact.Layer,
+                QueryTriggerInteraction.Ignore))merit-=3;
+            if(Physics.Linecast(eye,subject-Vector3.up*.34f,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))
+                merit-=1.71f;
+            if(space<1.62f)merit-=2.31f;
+            if(merit<=best)continue;
+            best=merit;
+            side=sign;
+            residentBend=arc;
+        }
+        if(float.IsNegativeInfinity(best))residentBend=0;
+    }
     public Vector3 Sample(Vector3 pivot,Vector3 back,Vector3 subject,float distance,float dt,
             int id,float speed,bool manual,out Vector3 direction,out float field){
         if(dt>0){
@@ -79,6 +119,7 @@ internal sealed class WitnessLens {
                 float delta=Vector3.SignedAngle(front,flat,Vector3.up);
                 // A chest sits much lower than a witness. Favour an
                 // elevated shoulder angle inside the narrow rock shelter.
+                bool resident=id>=90 && id<97;
                 bool chest=id>=FirstChest;
                 float bend=chest?Lerp(44,30,InverseLerp(1.18f,2.78f,d)):Lerp(61,33,InverseLerp(1.4f,5.6f,d));
                 if(!decided && Abs(delta)<bend && speed<.94f){
@@ -86,12 +127,14 @@ internal sealed class WitnessLens {
                     float best=Clearance(pivot,back,distance,-side*bend+delta);
                     if(best<distance-.32f && Abs(delta)<21 &&
                         Clearance(pivot,back,distance,side*bend+delta)>best+.49f)side=-side;
-                    decided=true;
+                    if(resident)PortraitSide(pivot,back,distance,subject,delta,bend);
+                    decided=!resident || residentBend>0;
                 }
                 if(decided){
                     amount=SmoothStep(0,1,InverseLerp(1.6f,.25f,speed))*
                         SmoothStep(0,1,InverseLerp(57,31,Abs(delta)))*
                         SmoothStep(0,1,InverseLerp(.47f,1.18f,d));
+                    if(resident)bend=residentBend;
                     turn=Clamp(delta-side*bend,-66,66)*amount;
                     tilt=Clamp((chest?.39f:.16f)-back.y,-.17f,.23f)*amount;
                     sight=Vector3.ClampMagnitude(gap*.49f,1.84f)*amount;

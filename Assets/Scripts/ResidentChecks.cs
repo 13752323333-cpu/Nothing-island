@@ -94,10 +94,47 @@ internal sealed partial class IslandFolk {
                 p=motor.Glide(ahead*6,.041f,false,false,ref grounded,ref up);
                 Require(Horizontal(p,foot)>.54f*.54f,"crossed a resident");
             }
+            // While one traveller stands still beside the craft, trigger a
+            // gesture with the other. Pose changes cannot take their space.
+            var close=foot+a.Forward*2.26f;
+            close.y=foot.y+.019f;
+            var layer=1<<IslandContact.MovingLayer;
+            for(int k=0;k<3;k++){
+                Physics.SyncTransforms();
+                var side=k==0?0:k==1?.51f:-.51f;
+                var from=close+a.root.right*side;
+                var delta=(foot-from).normalized;
+                Require(Physics.CapsuleCast(from+Vector3.up*.51f,from+Vector3.up*1.43f,.51f,delta,
+                    out var hit,2.23f,layer,QueryTriggerInteraction.Ignore),"no hand clearance");
+                var stationary=from+delta*(hit.distance-.036f);
+                for(int tick=0;tick<36;tick++){
+                    a.Meet(42+k*2+tick*dt,dt,close+Vector3.up*1.68f,tick>10,1,tick>19,tick*dt,
+                           k==1?close:stationary,k==1?(Vector3?)stationary:null);
+                    Physics.SyncTransforms();
+                    Require(!Physics.CheckCapsule(stationary+Vector3.up*.51f,stationary+Vector3.up*1.43f,
+                            .506f,layer,QueryTriggerInteraction.Ignore),"crowded visitor "+k);
+                }
+            }
+            // Re-frame a centred approach on the short camera boom. Both the
+            // nearest witness and the player's turn take priority as before.
+            var frame=new WitnessLens();
+            Vector3 focus=guest+Vector3.up*1.54f;
+            Vector3 subject=foot+Vector3.up*(1.73f*a.scale);
+            Vector3 back=Vector3.ProjectOnPlane(guest-foot,Vector3.up).normalized;
+            Vector3 camera=back,lead=Vector3.zero;
+            for(int tick=0;tick<45;tick++)
+                lead=frame.Sample(focus,back,subject,FlightRules.Close,dt,90+i,0,false,out camera,out _);
+            var pivot=focus+camera*IslandContact.CameraReach(focus,camera,FlightRules.Close);
+            Require(Vector3.Angle(focus-pivot,subject-pivot)>12 && lead.sqrMagnitude>.2f &&
+                !Physics.Linecast(pivot,a.Face,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore),
+                "blocked behind traveller "+Vector3.Angle(focus-pivot,subject-pivot)+" / "+pivot+" -> "+a.Face);
+            for(int tick=0;tick<12;tick++)
+                frame.Sample(focus,back,subject,FlightRules.Close,dt,90+i,0,true,out camera,out _);
+            Require(Vector3.Angle(camera,back)<.3f,"manual camera");
             village.Bind(world,shore,-1);
             Require(!a.root.gameObject.activeInHierarchy && !village.Speaking,"depart");
         }
-        Debug.Log("Island residents passed. Seven approaches, 63 dialogue frames, 56 body rays and seven revisits.");
+        Debug.Log("Island residents passed. Seven approaches, 63 dialogue frames, 56 body rays, 756 gestures, seven dual views and seven revisits.");
     }
 }
 #endif
