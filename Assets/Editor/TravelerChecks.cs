@@ -37,7 +37,7 @@ public static class TravelerChecks {
                 var mesh=r.sharedMesh;
                 for(int i=0;i<mesh.subMeshCount;i++)count+=(int)mesh.GetIndexCount(i)/3;
             }
-            if(count!=(name=="Muguet"?228724:183738))throw new InvalidDataException("Geometry "+name+" "+count);
+            if(count!=(name=="Muguet"?228500:183514))throw new InvalidDataException("Geometry "+name+" "+count);
             if(name=="Muguet")
                 foreach(string part in new[]{"Body","Hair"})
                     if(skins.Single(s=>s.name==part).sharedMesh.GetBlendShapeIndex("Gather locks")<0)
@@ -150,6 +150,17 @@ public static class TravelerChecks {
         if(Fold(shirt)>.01f || Fold(hem,lap)>.01f || Fold(body,"Seated hips")>.01f ||
            (!actor.Male && Fold(hem,"Half fold")>.01f))
             throw new InvalidDataException("Drape retained after rising");
+        // A raised knee only lifts the petals. Replacing the lower garment
+        // in midair must preserve the pose without activating a seated fit.
+        actor.Put(Vector3.up*.55f,0,3,0,3.1f,0,hopping:true);
+        float Lift()=>Fold(hem,actor.Male?"Seated hips":"Half fold");
+        float raised=Lift();
+        wardrobe.Restore(TravelerSlot.Bottom);
+        if((actor.Male?raised>.01f:raised<20) || Mathf.Abs(Lift()-raised)>.01f ||
+           Fold(shirt)>.01f || Fold(body,"Seated hips")>.01f)
+            throw new InvalidDataException("Knee clearance lost on moving swap");
+        actor.Put(Vector3.zero,0,0,0,4,0);
+        if(Lift()>.01f)throw new InvalidDataException("Raised hem after landing");
         Debug.Log(path+"independent slots, live bones, replacement, rollback and restore verified");
     }
 

@@ -108,41 +108,47 @@ foreach ($name in 'Muguet','Rowan') {
 # Keep the eyes on a common baseline in each row. The source cameras
 # frame the boy's taller hair closer to the top of the portrait.
 function Write-TravelerComparison([string]$study) {
-    $unity = $study -in 'Flight','Fitting','InGame','Hands'
+    $unity = $study -in 'Flight','Fitting','InGame','Hands','Eyes'
     $width = 596
     if ($study -eq 'Fitting') {
         $columns = [ordered]@{ Base='BASE'; Top='TOP'; Bottom='BOTTOM'; Dressed='BOTH LAYERS' }
-        $title = 'WARDROBE    /    18'
+        $title = 'WARDROBE    /    19'
         $detail = 'UNITY      /      SHARED PLAYER RIG'
         $height = 928
         $output = 'Wardrobe.png'
+    } elseif ($study -eq 'Eyes') {
+        $columns = [ordered]@{ EyesOpen='OPEN'; EyesHalf='HALF BLINK'; EyesClosed='CLOSED'; EyesAngle='THREE-QUARTER' }
+        $title = 'EYELIDS    /    19'
+        $detail = 'UNITY      /      IDLE BLINK'
+        $height = 294
+        $output = 'Eyes.png'
     } elseif ($study -eq 'Hands') {
         $columns = [ordered]@{ IdleHand='RELAXED'; GreetingHand='GREETING'; HoverFeet='HOVER'; GlideFeet='GLIDE' }
-        $title = 'HANDS  &  FEET    /    18'
+        $title = 'HANDS  &  FEET    /    19'
         $detail = 'UNITY      /      IN-MOTION CLOSE-UPS'
         $height = 596
         $output = 'Motion.png'
     } elseif ($study -eq 'InGame') {
         $columns = [ordered]@{ FaceFront='PORTRAIT'; FaceAngle='THREE-QUARTER'; Front='HOVER'; Soar='LIFT' }
-        $title = 'PLAYER STUDIES    /    18'
+        $title = 'PLAYER STUDIES    /    19'
         $detail = 'UNITY      /      REAL-TIME MATERIALS'
         $height = 596
         $output = 'Player.png'
     } elseif ($study -eq 'Base') {
         $columns = [ordered]@{ BaseFront='FRONT'; BaseTurn='THREE-QUARTER'; BaseProfile='PROFILE'; BaseWire='QUAD CAGE' }
-        $title = 'FOUNDATION    /    18'
+        $title = 'FOUNDATION    /    19'
         $detail = "BLENDER $Blender      /      9,128 BODY QUADS      /      66 BONES"
         $height = 1090
         $output = 'Foundation.png'
     } elseif ($study -eq 'Flight') {
         $columns = [ordered]@{ Soar='LIFT'; SkimBack='GLIDE'; FlightBack='FLIGHT'; FlightSide='FLIGHT   /   PROFILE' }
-        $title = 'FLIGHT STUDIES    /    18'
+        $title = 'FLIGHT STUDIES    /    19'
         $detail = 'UNITY      /      REAL-TIME RIG'
         $height = 596
         $output = 'Flight.png'
     } else {
         $columns = [ordered]@{ StudyFront='FRONT'; StudyTurn='THREE-QUARTER'; StudySide='PROFILE'; StudyWire='QUAD CAGE' }
-        $title = 'PORTRAIT STUDIES    /    18'
+        $title = 'PORTRAIT STUDIES    /    19'
         $detail = "BLENDER $Blender      /      66 BONES      /      6 MATERIALS"
         $height = 744
         $output = 'Comparison.png'
@@ -194,6 +200,7 @@ function Write-TravelerComparison([string]$study) {
                         $sourceW = $im.Width
                         $sourceH = [int]($sourceW * $height / $width)
                         if (!$unity) { $sourceY = [int]($im.Height * .035 * (1-$row)) }
+                        if ($study -eq 'Eyes') { $sourceY = [int](($im.Height-$sourceH)/2) }
                     }
                     $frame = [Drawing.Rectangle]::new($x,$top,$width,$height)
                     $g.DrawImage($im,$frame,$sourceX,$sourceY,$sourceW,$sourceH,[Drawing.GraphicsUnit]::Pixel)
@@ -241,7 +248,7 @@ function Write-TravelerDetails {
         $g.InterpolationMode = 'HighQualityBicubic'
         $g.PixelOffsetMode = 'HighQuality'
         Add-TravelerText $g 'K O N G L I N G' ($margin-4) 30 54 '#f5eed5' 'Bold'
-        Add-TravelerText $g 'HANDS  &  FEET     /     18' ($margin+490) 48 33 '#b0c7bc'
+        Add-TravelerText $g 'HANDS  &  FEET     /     19' ($margin+490) 48 33 '#b0c7bc'
         Add-TravelerText $g "BLENDER $Blender     /     9,128 BODY QUADS     /     66 BONES" $edge 48 30 '#b0c7bc' 'Regular' $true
         $g.DrawLine($rule,$margin,127,$edge,127)
         foreach ($row in 0,1) {
@@ -292,7 +299,7 @@ function Write-TravelerClient([bool]$detail) {
         $columns = [ordered]@{ Selection='SELECTION'; OnIsland='IN GAME'; Portrait='PORTRAIT'; Skim='GLIDE' }
         $widths = 896,470,504,896
         $h = 504
-        $title = 'SELECTION  &  ISLAND     /     18'
+        $title = 'SELECTION  &  ISLAND     /     19'
         $output = 'Game.png'
     }
     $pad = 48
@@ -354,4 +361,5 @@ if ($FlightDirectory) {
     Write-TravelerComparison 'Fitting'
     Write-TravelerComparison 'InGame'
     Write-TravelerComparison 'Hands'
+    Write-TravelerComparison 'Eyes'
 }

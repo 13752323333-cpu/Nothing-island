@@ -86,13 +86,17 @@ def archive(root, motion=False, game=None, client=False, island=False):
                 'Selection','OnIsland','Portrait','Skim','Knuckles','Ground','Arch'))
     if motion:
         paths.extend(root / n for n in ('Glide.mp4','Gestures.mp4','Details.mp4','Motion.png',
-                                         'Flight.png','Player.png','Wardrobe.png'))
+                                         'Flight.png','Player.png','Wardrobe.png','Eyes.png'))
     for name in NAMES:
         paths.extend(root / name / (name+s) for s in (
             '-Full.blend','-Full.fbx','-Full.glb','-Views.png','-Portrait.png','-Foundation.png'))
         paths.extend(root / name / (n+'.png') for n in ('Costume','Feet','FootSide','Hand'))
         for aspect in ('Palm','Dorsal','Instep','Arch','Sole','FootTurn'):
             paths.extend(root / name / (aspect+suffix+'.png') for suffix in ('','Wire'))
+    if client and motion:
+        for name in NAMES:
+            paths.extend(root / name / (view+suffix+'.png')
+                         for view in ('Study','Eyes','Base') for suffix in ('Front','Wire'))
     if island:
         paths.append(root / 'Island.mp4')
     game_files = []

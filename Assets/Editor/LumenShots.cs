@@ -187,8 +187,23 @@ public static class LumenShots {
                             if(i==10)Shot("Push",0,.11f,eyes,.377f);
                             if(i==72){Feet("GlideFeet",male?37:-37);Shot("Skim",26);Shot("SkimSide",90,-.38f);Shot("SkimBack",180);}
                         }
-                        hero.Put(Vector3.zero,0,0,0,male?.8f:2.53f,0);
+                        // Follow the actual eyelid and cornea keys through the
+                        // first idle blink. Keep the lens on the moving eyes.
+                        var iris=Array.Find(hero.root.GetComponentsInChildren<SkinnedMeshRenderer>(),s=>s.name=="Iris");
+                        var eyeMesh=preview.Display(iris);
+                        void EyeFrame(string caption,float offset,float yaw=0){
+                            hero.Put(Vector3.zero,0,0,0,(male?.8f:2.53f)+offset,0);
+                            iris.BakeMesh(eyeMesh.sharedMesh,true);
+                            eyeMesh.sharedMesh.RecalculateBounds();
+                            var focus=eyeMesh.transform.TransformPoint(eyeMesh.sharedMesh.bounds.center);
+                            var toward=hero.root.rotation*Quaternion.Euler(0,yaw,0)*Vector3.forward;
+                            Frame(caption,focus,toward,male?.121f:.118f,Vector3.up);
+                        }
+                        EyeFrame("EyesOpen",-.19f);
+                        EyeFrame("EyesHalf",-.0525f);
+                        EyeFrame("EyesClosed",0);
                         Shot("Blink",0,0,eyes,.398f);
+                        EyeFrame("EyesAngle",.193f,31);
                     }
                 }
                 UnityEngine.Object.DestroyImmediate(hero.root.gameObject);

@@ -115,7 +115,7 @@ def loose_hair(hair,body,ground):
                     nape *= ease((87-abs(x))/49)
                     p.y -= unit*11*nape
                     p.z += unit*7*nape
-                    p.y += unit*10*ease((abs(x)-96)/19)*ease((z-380)/42)
+                    p.y += unit*9*ease((abs(x)-89)/24)*ease((z-369)/54)
                     continue
                 if z<316 or y>635:
                     continue

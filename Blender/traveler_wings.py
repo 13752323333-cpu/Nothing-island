@@ -10,7 +10,7 @@ from muguet import vec, lin, G
 from traveler_body import side
 
 def socket(male):
-    return 676 if male else 673
+    return 680 if male else 677
 
 
 LENGTH_STEPS = 56

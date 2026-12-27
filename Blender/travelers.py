@@ -51,6 +51,7 @@ def sculpt():
             limb = part.name=='Pearl nail'
             part.v = [vec(scale_body(design(p),limb or (part is body.base and i in body.arms)))
                       for i,p in enumerate(part.v)]
+    body.shoulder_weights()
     m.game.name = '01 | '+name+' • Character'
     m.studio.name = '02 | Studio'
     m.build()

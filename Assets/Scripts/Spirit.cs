@@ -290,7 +290,7 @@ public sealed class Spirit {
             }
         }
         rig.GatherHair(locks,elapsed);
-        rig.wardrobe.Drape(sit);
+        rig.wardrobe.Drape(sit,Male?0:.095f*tuck+.16f*hop);
         // Hover only the artwork. Project both toe and heel probes onto the
         // slope without introducing a gait or changing the controller's Y.
         float floatHeight=.126f+.022f*breath+.009f*beat+.021f*skim-.043f*tuck;

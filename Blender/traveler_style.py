@@ -66,8 +66,7 @@ def trim(path, r=1., tint=GOLD, steps=48, **kw):
 
 def rowan():
     """Re-fit every expression, including the lid margin, around a lower brow."""
-    outer = [p for p in B[0] if p.name=='Silk lash'][4::5]
-    B[0][:] = [p for p in B[0] if p.name not in ('Silk lash','Lower lash') or p in outer]
+    B[0][:] = [p for p in B[0] if p.name not in ('Silk lash','Lower lash')]
     def shape(v):
         x,y,z = design(v)
         orbit = G(z-275,28)*G(abs(x)-32,43)*ease_span((628-y)/38)
@@ -95,20 +94,6 @@ def rowan():
                 z = 246.5 + (z0-246.5)*.98 - .031*(abs(x)-29) + (z-z0)*1.2
                 part.v[j] = vec((x,y-1.37,z))
                 part.col[j] = lin('8e7664')
-        if part.name == 'Iris • Peridot':
-            for j,c in enumerate(part.col):
-                x,y,z = design(part.v[j])
-                v = (z-m.iris_z+1.91)/(m.iris_rz*1.031)
-                # The cap has a fixed number of samples per radial station.
-                # Use the ring index so the pupil does not inherit eyelid offsets.
-                r = j//48
-                colour = mix(lin('122011'),lin('92cd3e'),.33+1.06*v)
-                c = mix(c,colour,.835)
-                if r<=4:
-                    c = lin('1a230e')*(.67+.79*max(0,v))
-                if r>=10:
-                    c = lin('28331a')
-                part.col[j] = c*(.78+.19*G(v-.51,.32))
         if part is m.head:
             for i,c in enumerate(part.col):
                 x,y,z = design(part.v[i])
@@ -449,6 +434,14 @@ def tailor(body):
         petal_layers()
     for i,part in enumerate(B[3][start:],start):
         part.wardrobe = 1 if i<mid else 2
+        if not body.male and part.wardrobe==2:
+            # Open the rear of the cup with the petals so the advancing
+            # thigh can slide under it when the traveler leaves the ground.
+            for v in part.v:
+                x,y,z = design(v)
+                # Retain room at the centre as the legs draw together.
+                relief = 7.6*(1.-.26*G(x,23))
+                v.y += m.unit*relief*G(z-655,47)*ease_span((y-654)/32)
     # The wings leave the back through a pair of small pearl-coloured bases.
     for s in (-1,1):
         y,z = socket(body.male)-2,413

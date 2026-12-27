@@ -53,6 +53,22 @@ def material(name, colour, rough=.58, metal=0.):
     return ma,bs
 
 
+def eyes(scene, path, draft, gpu, wireframe):
+    """Match the portrait perspective while resolving the eyelid contours."""
+    lens = scene.camera.data
+    original = lens.lens, lens.shift_y
+    try:
+        # The front camera fits vertically. Reframe optically to leave the
+        # glints, face normals and eyelids at exactly the same viewing angle.
+        lens.lens *= 7.
+        lens.shift_y = .482 if path.stem.startswith('Rowan') else .452
+        renderer(scene,gpu,656 if draft else 1312,320 if draft else 640,6 if draft else 28)
+        scene.render.filepath = str(path.parent/('EyesWire.png' if wireframe else 'EyesFront.png'))
+        bpy.ops.render.render(write_still=True)
+    finally:
+        lens.lens,lens.shift_y = original
+
+
 def wire(path, draft, gpu):
     bpy.ops.wm.open_mainfile(filepath=str(path))
     scene = bpy.context.scene
@@ -60,6 +76,8 @@ def wire(path, draft, gpu):
     mesh = sorted([o for o in models.objects if o.type=='MESH'],key=lambda o:o.name)
     scene.camera = scene.objects['StudyFront']
     mesh[4].hide_render = True
+    mesh[0].data.shape_keys.key_blocks['Open smile'].value = .87 if path.stem.startswith('Rowan') else 1.
+    eyes(scene,path,draft,gpu,False)
     for obj in scene.objects:
         if obj.type=='CURVES':
             obj.hide_render = True
@@ -79,7 +97,7 @@ def wire(path, draft, gpu):
         cage.thickness = (.00051,.00036,.000375,.00049)[min(i,3)]
         cage.offset = 1.
         cage.use_boundary = True
-    mesh[0].data.shape_keys.key_blocks['Open smile'].value = .87 if path.stem.startswith('Rowan') else 1.
+    eyes(scene,path,draft,gpu,True)
     renderer(scene,gpu,476 if draft else 928,820 if draft else 1600,5 if draft else 21)
     scene.render.filepath = str(path.parent/'StudyWire.png')
     bpy.ops.render.render(write_still=True)
@@ -87,7 +105,9 @@ def wire(path, draft, gpu):
     mesh[5].hide_render = mesh[6].hide_render = True
     scene.camera = scene.objects['FullFront']
     height = 1240 if draft else 2472
-    renderer(scene,gpu,int(height*.69)//2*2,height,5 if draft else 24)
+    # Match the solid frame exactly for the interactive wipe.
+    width = int(height*728/(scene['Design sole']-46))//2*2
+    renderer(scene,gpu,width,height,5 if draft else 24)
     scene.render.filepath = str(path.parent/'BaseWire.png')
     bpy.ops.render.render(write_still=True)
     (path.parent/'Triangles.txt').write_text(str(scene['Low triangles']),encoding='ascii')

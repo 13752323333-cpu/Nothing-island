@@ -14,16 +14,17 @@ public sealed class TravelerWardrobe {
     readonly Material fabric;
     readonly int hips;
     readonly Garment upper,lower;
-    float seated;
+    float seated,kneeLift;
 
     sealed class Garment {
         public readonly SkinnedMeshRenderer skin;
         public readonly GameObject original;
         public int lap,half;
         public bool fitted;
-        public void Drape(float t){
+        public void Drape(float t,float lift=0){
             if(lap<0)return;
             if(half>=0){
+                t=Mathf.Max(t,lift);
                 skin.SetBlendShapeWeight(half,100*(1-Mathf.Abs(t*2-1)));
                 t=Mathf.Max(0,t*2-1);
             }
@@ -65,12 +66,15 @@ public sealed class TravelerWardrobe {
         _=>throw new ArgumentOutOfRangeException(nameof(slot))
     };
 
-    internal void Drape(float sit){
-        if(seated==sit)return;
-        seated=sit;
-        if(hips>=0)body.SetBlendShapeWeight(hips,sit*sit*100);
-        upper.Drape(sit);
-        lower.Drape(sit);
+    internal void Drape(float sit,float lift=0){
+        if(seated==sit && kneeLift==lift)return;
+        if(seated!=sit){
+            seated=sit;
+            if(hips>=0)body.SetBlendShapeWeight(hips,sit*sit*100);
+            upper.Drape(sit);
+        }
+        kneeLift=lift;
+        lower.Drape(sit,lift);
     }
 
     public bool Visible(TravelerSlot slot)=>Item(slot).skin.enabled;
@@ -114,7 +118,7 @@ public sealed class TravelerWardrobe {
         int fit=mesh.GetBlendShapeIndex("Seated hips");
         garment.fitted=garment.lap<0 && fit>=0;
         if(garment.fitted)garment.lap=fit;
-        garment.Drape(seated);
+        garment.Drape(seated,slot==TravelerSlot.Bottom?kneeLift:0);
         target.enabled=true;
         return true;
     }

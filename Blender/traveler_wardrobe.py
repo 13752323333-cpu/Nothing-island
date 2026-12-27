@@ -46,6 +46,12 @@ def fit(body):
                 height += .82*ease((y-638)/14)*ease((18-abs(x))/12)
                 col = mix(body.sage*(.965+.042*ripples),lin('c3d498'),.92*roll)
             point = v.co+v.normal*(height*unit)
+            if slot==2:
+                # Ease the rear seam over the two triangles where the
+                # fabric changes direction between hip and leg. A normal
+                # offset alone can cut across the diagonal of that fold.
+                seat = ease((y-644)/17)*ease((31-abs(x))/17)
+                point.y += unit*2.6*seat*m.G(z-638,28)
             part.pt(design(point),col,CLOTH)
             part.influences.append(base.influences[i])
         part.fs = [tuple(index[i] for i in f) for f in faces]

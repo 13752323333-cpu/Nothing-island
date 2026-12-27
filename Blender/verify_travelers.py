@@ -105,12 +105,17 @@ def verify_limbs(path):
                 sets = np.array([root(i) for i in range(len(parent))])
                 body = np.bincount(sets).argmax()
                 assert (sets==body).sum()==9130, 'Lost body seam'
-                use = (sets[surface[:,0]]==body) & np.any(limb[faces],axis=1)
+                # Keep the digit coverage check. Test the entire connected
+                # surface as well, including the wider shoulders, elbows and
+                # knees, against the same 196 actual animation samples.
+                use = sets[surface[:,0]]==body
                 triangles,welded = faces[use],surface[use]
-                assert len(triangles)>11000
+                digits = np.any(limb[triangles],axis=1).sum()
+                assert len(triangles)==2*9128 and digits>11000
             assert_no_hits(xyz,triangles,welded,(path.stem,tag))
         assert not stream.read(1)
-        print(path.stem,len(triangles),'hand and foot triangles,',len(tags),'Unity poses verified',flush=True)
+        print(path.stem,len(triangles),'body triangles including',digits,
+              'on hands and feet,',len(tags),'Unity poses verified',flush=True)
 
 
 def verify_pointed_feet(rig,body,faces):
@@ -210,6 +215,50 @@ def test_deformation(meshes,rig):
         assert not wing_bvh.overlap(hair_bvh), ('Wings touch hair',step)
         assert not wing_bvh.overlap(skin_bvh), ('Wings intersect limbs',step)
     print('Closed body:',len(connected),'vertices,',len(faces),'quads,',len(steps),'poses verified',flush=True)
+
+
+def check_lid_rims(mesh):
+    """Test the two closed lash strips at both ends of the blink and in between."""
+    keys = mesh.shape_keys.key_blocks
+    rest = coordinates(keys[0].data)
+    closed = coordinates(keys['Blink'].data)
+    neighbors = [set() for _ in mesh.vertices]
+    for edge in mesh.edges:
+        a,b = edge.vertices
+        neighbors[a].add(b)
+        neighbors[b].add(a)
+    pending = set(range(len(neighbors)))
+    sides = set()
+    while pending:
+        seed = pending.pop()
+        found,todo = {seed},[seed]
+        while todo:
+            more = neighbors[todo.pop()]-found
+            found.update(more)
+            todo.extend(more)
+        pending.difference_update(found)
+        # Each margin has 32 spans with eight vertices per ring. The
+        # upper and lower arcs now share both end loops.
+        if len(found)!=2*32*8:
+            continue
+        ids = sorted(found)
+        if np.linalg.norm((closed-rest)[ids],axis=1).max()<.001:
+            continue
+        index = {v:i for i,v in enumerate(ids)}
+        faces = [tuple(index[v] for v in f.vertices) for f in mesh.polygons if f.vertices[0] in found]
+        assert len(faces)==len(ids) and all(len(neighbors[v])==4 for v in ids)
+        sides.add(np.sign(rest[ids,0].mean()))
+        # A game exporter can choose either diagonal of each control quad.
+        for split in (((0,1,2),(0,2,3)),((0,1,3),(1,2,3))):
+            triangles = [tuple(f[i] for i in tri) for f in faces for tri in split]
+            for t in np.linspace(0.,1.,101):
+                points = (rest[ids]*(1.-t)+closed[ids]*t)*1000
+                tree = BVHTree.FromPolygons(points.tolist(),triangles,all_triangles=True)
+                for i,j in tree.overlap(tree):
+                    if i<j and set(triangles[i]).isdisjoint(triangles[j]):
+                        raise ValueError(f'Lid folds at blink={t:.2f}, triangles {i}/{j}')
+    assert sides=={-1,1}, 'Missing a continuous eyelid rim'
+    print('Both eyelids, 101 blink samples, both triangulations verified',flush=True)
 
 
 def inventory(objects,gltf=False):
@@ -380,6 +429,7 @@ def verify(path):
                         'Mantle':(4096,4096),'Wing':(1024,512)}
             assert tuple(im.size)==expected[im.name.split('_')[0]],(im.name,im.size[:])
     check_face(meshes[0].data)
+    check_lid_rims(meshes[0].data)
     controls(meshes,rig)
     test_deformation(meshes,rig)
     if '--draft' in sys.argv or '--source-only' in sys.argv:
@@ -395,6 +445,7 @@ def verify(path):
               if n.type=='TEX_IMAGE' and n.image}
     assert len(images)==11 and all(min(im.size)>=512 for im in images), [(i.name,i.size[:]) for i in images]
     check_face(meshes[0].data)
+    check_lid_rims(meshes[0].data)
     controls(meshes,rig)
     assert summary.keys()==imported.keys()
     for name,record in imported.items():
@@ -454,6 +505,8 @@ def verify_game(asset,folder):
             for i,label in ((0,'vertices'),(1,'matrix'),(4,'UV')):
                 assert np.allclose(a[i],b[i],rtol=0,atol=2.e-6),(name,o.name,label)
             total += len(b[0])
+            if o.name=='Face':
+                check_lid_rims(o.data)
             if o.name=='Body':
                 live = digits(o)
                 assert weights.keys()==live.keys()

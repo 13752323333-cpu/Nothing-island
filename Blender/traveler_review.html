@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' file:; img-src 'self' file:">
-<title>空灵岛 · 手脚模型对照</title>
+<title>空灵岛 · 角色模型对照</title>
 <style>
 :root{color-scheme:dark;--paper:#f2f1df;--muted:#afc5bd;--rule:#334847;--gold:#f6d8a2;--wipe:56%;--slate:#383c3f}
 *{box-sizing:border-box}
@@ -26,6 +26,7 @@ button:hover,a:hover{background:#ffffff12}
 .primary:hover{background:white}
 nav{justify-content:center;padding:14px 0;gap:4px}
 nav button,nav a{padding:6px 22px}
+#mobileSheet{display:none}
 nav button[aria-pressed=true]{color:var(--gold);border-color:#e2c59378;background:#403f30}
 .sep{height:20px;width:1px;background:var(--rule);margin:0 9px}
 #panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-height:0}
@@ -65,16 +66,20 @@ dialog a{font-size:14px;color:var(--gold);padding-inline:6px}
 @media(max-width:1090px){footer{justify-content:center}footer p{display:none}header,footer{padding-block:12px}
 nav button,nav a{padding-inline:17px}footer a,footer button{padding-inline:9px}#panes{gap:9px}nav{padding:10px 0}}
 @media(max-width:780px){header h1{font-size:19px}header .row>svg{width:30px;height:38px}header .row{gap:5px}header a{font-size:14px;padding:6px 10px}
-header small,figcaption small,footer p,.number{display:none}nav button{padding-inline:11px;font-size:14px}
+header small,figcaption small,footer p,.number{display:none}nav button{padding-inline:8px;font-size:14px}
+nav{gap:2px}.sep{margin:0 4px}
 .toolbar{gap:6px;padding:12px 0}.toolbar button{min-width:0;font-size:14px;padding-inline:11px}
 figcaption{padding:7px 9px}figcaption .row{gap:2px}
 figcaption h2{font-size:16px}figcaption a{padding-inline:4px}
 footer a,footer button{font-size:13px;padding:4px 9px;min-height:32px}
 footer .row{justify-content:center}footer{gap:3px}}
-@media(max-width:530px){main{padding-inline:10px;min-height:595px}header a:first-child,.sep{display:none}header h1{font-size:17px}
+@media(max-width:640px){nav{display:grid;grid-template-columns:repeat(5,1fr);row-gap:3px}
+.sep{display:none}nav button{padding:3px;min-height:32px}}
+@media(max-width:530px){main{padding-inline:10px;min-height:644px}header a:first-child,.sep{display:none}header h1{font-size:17px}
 nav{justify-content:space-between;gap:1px}nav button{font-size:13px;padding:4px 9px;min-height:34px}
 #panes{gap:6px}figcaption{display:block;text-align:center;padding:6px 0 2px}figcaption .row{justify-content:center}
 figcaption a{font-size:12px;padding-inline:7px}.layer{max-width:100%}.axis svg{width:26px;height:26px;padding:3px}
+#mobileSheet{display:inline-flex;color:var(--gold);padding:3px;font-size:13px;min-height:32px}
 .toolbar{gap:1px}.toolbar button{padding-inline:9px}.toolbar output{display:none}input{width:38vw}
 main.wide #panes{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
 main.wide figcaption{display:flex;padding:3px 10px}
@@ -107,24 +112,29 @@ dialog a{font-size:13px}dialog h3{font-size:16px}}
 <header>
   <div class="row">
     <svg aria-hidden="true" viewBox="0 0 40 46"><path d="M8 41C14 32 9 6 23 5C31 4 35 13 34 18M10 37C11 29 4 23 3 15Q14 18 11 31M11 39Q17 24 28 23Q26 34 11 39M17 12Q21 9 23 16M22 5Q25 2 28 3"/><path d="M23 15C17 15 21 21 17 22L21 23L23 21L25 23L29 22C25 21 29 15 23 15ZM34 17C30 17 32 22 29 23L32 24L34 23L36 24L39 23C36 22 38 17 34 17Z"/></svg>
-    <div><h1>空灵岛 · 手脚对照</h1><small>KONGLING &nbsp; / &nbsp; MODEL STUDY &nbsp; 18</small></div>
+    <div><h1>空灵岛 · 角色对照</h1><small>KONGLING &nbsp; / &nbsp; MODEL STUDY &nbsp; 19</small></div>
   </div>
-  <div class="row"><a href="Details.png" target="_blank" rel="noopener">查看总图</a>
+  <div class="row"><a id="sheet" href="Comparison.png" target="_blank" rel="noopener">面部总图</a>
   <a class="primary" href="Viewer.html">旋转三维模型 <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 10h14m-6-6 6 6-6 6"/></svg></a></div>
 </header>
 <nav aria-label="观察角度">
-  <button data-key="Palm" aria-pressed="true">掌心</button>
+  <button data-key="Study" aria-pressed="true">面部</button>
+  <button data-key="Eyes" aria-pressed="false">眼睛</button>
+  <button data-key="Base" aria-pressed="false">身形</button>
+  <i class="sep"></i>
+  <button data-key="Palm" aria-pressed="false">掌心</button>
   <button data-key="Dorsal" aria-pressed="false">手背</button>
   <i class="sep"></i>
   <button data-key="Instep" aria-pressed="false">脚背</button>
   <button data-key="FootTurn" aria-pressed="false">斜侧</button>
   <button data-key="Arch" aria-pressed="false">足弓</button>
   <button data-key="Sole" aria-pressed="false">足底</button>
+  <a id="mobileSheet" href="Comparison.png" target="_blank" rel="noopener">面部总图</a>
 </nav>
 <section id="panes" aria-label="同一视角下的实体和布线"></section>
 <section class="toolbar" aria-label="拖动分界线，同时对照两位角色">
   <button id="solid">全实体</button>
-  <input aria-label="左侧实体所占比例" type="range" id="balance" value="56" min="0" max="100">
+  <input aria-label="左侧实体所占比例" type="range" id="balance" value="100" min="0" max="100">
   <button id="wire">全布线</button>
   <button id="split">左右对照</button>
 </section>
@@ -208,24 +218,36 @@ const figures = ["Muguet","Rowan"].map((folder,index) => {
     if(box.hasPointerCapture(event.pointerId)) drag(event);
   };
   return button => {
+    const stem = button.dataset.key;
     images.forEach((image,i) => {
       const name = actor+button.textContent+(i?"布线":"实体");
-      const file = folder+"/"+button.dataset.key+(i?"Wire":"")+".png";
+      const front = ["Study","Base","Eyes"].includes(stem) ? "Front" : "";
+      const file = folder+"/"+stem+(i?"Wire":front)+".png";
       links[i].href = file;
       links[i].setAttribute("aria-label", "查看"+name+"原图");
       image.alt = name;
       image.src = file;
     });
+    fit();
   };
 });
 function showView(button){
   for(const view of views) view.setAttribute("aria-pressed",String(view===button));
-  document.querySelector("main").classList.toggle("wide",["Arch","Sole"].includes(button.dataset.key));
+  const key = button.dataset.key;
+  document.querySelector("main").classList.toggle("wide",["Eyes","Arch","Sole"].includes(key));
+  const chart = key==="Base" ? ["Foundation","身形总图"] :
+      key==="Eyes" ? ["Eyes","游戏眨眼"] :
+      key==="Study" ? ["Comparison","面部总图"] : ["Details","手脚总图"];
+  for(const link of [get("sheet"),get("mobileSheet")]){
+    link.href = chart[0]+".png";
+    link.textContent = chart[1];
+  }
   figures.forEach(show => show(button));
 }
 for(const view of views) view.onclick = () => showView(view);
-showView(views[0]);
-compare(56);
+const initial = views.find(button => button.dataset.key===location.hash.slice(1));
+showView(initial || views[0]);
+compare(100);
 
 const dialog = document.querySelector("dialog"), movie = document.querySelector("video");
 const frames = () => Math.round(movie.duration*24);

@@ -106,7 +106,7 @@ Shader "Kongling/Traveler" {
             #endif
             float3 base=_Surface==5.?float3(1.,.914,.70):ink.rgb;
             float3 diffuse=float3(.58,.536,.533)+float3(.39,.375,.345)*key+float3(.15,.165,.184)*bounce;
-            if(_Surface==0.)diffuse=float3(.71,.65,.64)+float3(.28,.267,.253)*key+float3(.13,.137,.149)*bounce;
+            if(_Surface==0.)diffuse=float3(.69,.588,.557)+float3(.35,.331,.305)*key+float3(.18,.15,.155)*bounce;
             if(_Surface==1.)diffuse=.97+.2*key;
             float3 c=base*diffuse;
             if(_Surface==2.){
@@ -116,7 +116,7 @@ Shader "Kongling/Traveler" {
                 c*=1.+pearl*(.065+.19*key);
                 c+=float3(.232,.23,.224)*(.8*pow(gloss,26.)+edge+.58*rim+.2);
             }
-            else c+=float3(1.,.96,.9)*((_Surface==1.?.084:.024)*pow(gloss,_Surface==1.?120.:32.)+.11*rim+.04*edge);
+            else c+=float3(1.,.96,.9)*((_Surface==1.?.056:.024)*pow(gloss,_Surface==1.?120.:32.)+.11*rim+.04*edge);
             if(_Surface==4.){
                 c=base*(.72+.48*key)+.17*edge;
                 c=lerp(c,pow(max(.001,_WingDye.rgb),1.75)*(.37+.9*dot(c,float3(.28,.57,.15)))+.12*edge,_WingDye.a);
@@ -124,22 +124,35 @@ Shader "Kongling/Traveler" {
             float3 paint=LinearToGammaSpace(max(0.,c));
             if(_Surface==0. || _Surface==3.){
                 float luma=dot(paint,float3(.27,.65,.08));
-                float pastel=smoothstep(.23,.71,luma);
-                paint=lerp(paint,luma,pastel*(_Surface==0.?.19:.10));
-                paint=(paint-.42)*(.94-.095*pastel)+.444;
+                // The atlas holds warm linear albedo. Roll the high values
+                // into the same peach midtones as the studio portrait.
+                float skin=smoothstep(.42,.78,paint.r)*smoothstep(.24,.496,luma);
+                float3 peach=float3(.663*paint.r+.263,
+                    .592*paint.g+.295*paint.r+.077,
+                    .683*paint.b+.247*paint.r+.075);
+                float shadeLift=1.-smoothstep(.45,.88,luma);
+                peach+=float3(.052,.052,.033)*shadeLift;
+                float blush=smoothstep(.40,.59,paint.r-paint.g)*(1.-smoothstep(.32,.46,paint.g));
+                peach=lerp(peach,paint*float3(.928,.985,.991),.38*blush);
                 if(_Surface==0.){
-                    paint+=float3(.036,.025,.033)*pastel;
-                    paint*=lerp(float3(.83,.73,.74),float3(1,1,1),smoothstep(.15,.56,luma));
-                    float warm=smoothstep(.39,.67,luma)*saturate((paint.r-paint.g)*5.);
-                    paint=lerp(paint,float3(.986,.876,.814),.24*warm);
+                    paint=lerp(paint*float3(.906,.851,.82)+.024,peach,skin);
+                }else{
+                    // Cloth and skin share this atlas. Preserve the shades
+                    // of the cream petals, lining and metal clasps.
+                    float flesh=smoothstep(.082,.232,base.r-base.g)*smoothstep(.14,.4,base.b);
+                    float pastel=smoothstep(.23,.71,luma);
+                    float3 fabric=lerp(paint,luma,pastel*.10);
+                    fabric=(fabric-.42)*(.94-.095*pastel)+.444;
+                    paint=lerp(fabric,peach*float3(1.,.984,.968),skin*flesh);
                 }
             }
             if(_Surface==1.){
-                // Keep the flecks bright, easing only the green mid-tones.
-                float leaf=saturate((paint.g-paint.b)*4.);
+                // Preserve the pupil and both glints while bringing the
+                // lower arc of the iris back into the olive range.
                 float value=dot(paint,float3(.26,.65,.09));
-                paint=lerp(paint,value*float3(1.14,1.06,.91),.28*leaf);
-                paint+=.038*leaf*(1.-value);
+                float leaf=saturate((paint.g-paint.b)*5.)*smoothstep(.12,.45,value);
+                paint=lerp(paint,value*float3(1.089,.948,.917),.4*leaf);
+                paint+=float3(.077,.073,.044)*(1.-smoothstep(.07,.54,value));
             }
             // Rose water warms the existing skin colours without drawing
             // marks or relying on the shape of either traveler's UV map.

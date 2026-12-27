@@ -11,9 +11,16 @@ from traveler_body import design
 
 
 def cut(male):
-    """Fit two softer jawlines while preserving the portrait's open eyes."""
+    """Fit the jawlines and the complete orbit in each facial expression."""
     eye = 273.4 if male else 275.3
-    def fit(v):
+    axis = 34.7 if male else 33.8
+    shift = -1.99 if male else -.93
+    inset = .924 if male else .97
+    drop = 1.28 if male else 1.25
+    narrow = .103 if male else .056
+    span = .952 if male else .973
+    target = m.iris_x+shift-(.11 if male else .075)
+    def fit(v,iris):
         x,y,z = design(v)
         a = abs(x)
         side = -1 if x<0 else 1
@@ -21,26 +28,49 @@ def cut(male):
         # A fuller cheekbone rolls into a short round chin. Ease the convex
         # underside back towards the neck in profile without flattening the lips.
         x *= 1-face*smooth((a-16)/19)*(
-            (.055 if male else .046)*G(z-308,24)+.047*G(z-326,8))
+            (.028 if male else .016)*G(z-308,24)+.037*G(z-326,8))
         x *= 1+.055*G(z-338,4.5)*G(a-13,10)
         y += (1.84*G(z-338,9.8)-1.41*G(z-330,7.2))*G(a,19)*face
         z += 1.36*G(x,12)*G(z-343,5.8)
         z -= (2.25 if male else 2.75)*smooth((z-309)/34)*smooth((648-y)/54)
+        z -= (3.55 if male else 1.18)*smooth((z-298)/14)*smooth((646-y)/45)
+        x *= 1.-(.032 if male else .026)*G(z-317,14)*smooth((a-21)/19)*face
         y -= 1.43*G(a-36,16)*G(z-294,10)*face
         # Lip volume, the valley above the chin and a shallower vermilion.
         lips = smooth((32-a)/15)*smooth((607-y)/26)
-        x *= 1-(.082 if male else .058)*G(z-316,12)*lips
+        x *= 1-(.067 if male else .037)*G(z-316,12)*lips
         z += (.32-.143*(z-313.5))*G(z-317,11)*lips
         y += (1.33*G(z-311.4,4.8)-1.18*G(z-319,3.16))*G(x,9)*lips
         # Soften the nasal tip and saddle in the profile. Preserve the small
         # highlight and the transition from the bridge to the inner canthus.
-        y += ((2.63 if male else 2.99)*G(z-294,5.95)-.87*G(z-288,7.6))*G(x,6.8)*face
+        y += ((1.98 if male else 2.25)*G(z-294,5.95)-.87*G(z-288,7.6))*G(x,6.8)*face
         y -= 1.13*G(z-279,13.5)*G(x,12)*face
-        # Lift the outer corner slightly. Both eyelids and the globe use this
-        # mapping, so the lathed iris never detaches during a blink.
-        orbit = G(z-eye,22)*smooth((a-3)/12)*smooth((67-a)/14)*face
-        x += side*.011*(a-33)*orbit
-        z -= .014*(a-33)*orbit
+        # Keep a slightly rounder, more open eye for Muguet. Rowan's
+        # shorter aperture and inset centres soften the wide-eyed stare.
+        # Map the entire socket, both lid margins and the blink keys together.
+        u = (a-axis)/17.5
+        h = z-eye
+        orbit = smooth((32-abs(h))/14)*smooth((a-1)/14)*smooth((69-a)/14)*face
+        # Shape the actual opening under the lid. A round inner return
+        # hugs the cornea, while the outer arcs converge on a diagonal.
+        nasal = smooth((-u-.34)/.64)
+        temple = smooth((u-.48)/.47)
+        tail = smooth((u-.81)/.36)
+        dz = drop+(.38-.27*u)*u-narrow*h-(2.21 if male else .32)*tail
+        dx = shift+(inset-1)*(a-axis)
+        dx += (.67 if male else .98)*nasal-1.38*tail
+        if not iris:
+            dx += temple*(.32*G(h+4,4.3)-.64*G(h-1.91,4.72))
+            dx += nasal*(.87*G(h-1,5.2)-.78*G(h-5,3.1))
+            dz += .85*nasal*G(h,4.5)-.28*temple*G(h,4.5)
+        # The iris is a little nearer the nose than the lid centre. Conform
+        # the re-centred cap to the depth of the sclera even on side glances.
+        if iris:
+            delta = target+(a-m.iris_x)*span-a-dx
+            y += .347*delta+.012*delta*(2*(a-32)+delta)
+            dx += delta
+        x += side*dx*orbit
+        z += dz*orbit
         return vec((x,y,z))
     for part in B[0]+B[1]:
         if part.name in ('Bell ear','Tragus'):
@@ -50,29 +80,85 @@ def cut(male):
                 x,y,z = design(p)
                 t = smooth((abs(x)-59)/72)
                 part.v[i] = vec((x*(1-.055*t), y+6.4*t, z+4.8*t+2.75*sin(pi*t)))
-                part.col[i] = mix(part.col[i],lin('f6c5a5'),.24*t)
+                rim = G(z-275,4.6)
+                shade = G(abs(x)-79,27)*G(z-288,13.7)
+                tone = mix(part.col[i],lin('f5aa88'),.19*t)
+                part.col[i] = tone*(.82-.537*shade+.09*rim)
             continue
         if part.name=='Neck':
             continue
-        part.v = [fit(p) for p in part.v]
+        iris = part.name in ('Iris • Peridot','Corneal light')
+        part.v = [fit(p,iris) for p in part.v]
         for label,key in part.keys.items():
-            part.keys[label] = {i:fit(p) for i,p in key.items()}
+            part.keys[label] = {i:fit(p,iris) for i,p in key.items()}
+    # Keep the model-space fibre bake centred on the fitted cap.
+    m.iris_x = target
+    m.iris_z += drop
+    m.iris_rx *= span
+    m.iris_rz *= 1.-narrow
+
+
+def glint(part):
+    """Reshape the reflection on the curved cap, in every expression."""
+    main = len(part.v)>80
+    def shine(points):
+        middle = sum(points,V((0,0,0)))/len(points)
+        for p in points:
+            x,y,z = design(p)
+            scale = .847 if main else .68
+            a = x+(scale-1)*(x-middle.x/m.unit)
+            if not main and 473-middle.z/m.unit<m.iris_z-4:
+                a += .98
+            b = z+(scale-1)*(z-473+middle.z/m.unit)+(.64 if main else .74)
+            p[:] = vec((a,y+m.cornea(a,b)-m.cornea(x,z),b))
+    shine(part.v)
+    for key in part.keys.values():
+        shine(key.values())
+    for i,c in enumerate(part.col):
+        part.col[i] = mix(c,lin('fffef4'),.79 if main else .24)
 
 
 def gaze(male):
-    # Preserve the original portrait's aperture, pupil boundary, highlights
-    # and pale lower arc. Let the shaded top of the iris pick up the sky.
+    """Layer the iris from the shaded limbus through to the lit lower arc."""
+    # Use the rings of the corneal cap, independent of the head's proportions.
+    # Keeping the pupil on whole rings avoids a jagged edge on side glances.
+    green = lin('70b435' if male else '629054')
+    honey = lin('bcf350' if male else 'e4db85')
+    still = lin('24351a' if male else '243532')
     for part in B[1]:
-        if part.name!='Iris • Peridot':
-            continue
-        for i,p in enumerate(part.v):
-            ring = i//48
-            v = (design(p).z-m.iris_z)/m.iris_rz
-            c = part.col[i]
-            if 5<=ring<=9:
-                c += lin('a3c6d5')*(.049 if male else .043)*G(v+.53,.18)
-                c = mix(c,lin('a2cc69' if male else '94b867'),.075*G(v-.31,.19))
-            part.col[i] = c
+        if part.name=='Corneal light':
+            glint(part)
+        elif part.name=='Sclera':
+            for i,p in enumerate(part.v):
+                v = (design(p).z-m.iris_z)/m.iris_rz
+                u = (abs(design(p).x)-m.iris_x)/17.49
+                shade = .45*smooth((.17-v)/.88)+.17*smooth((u-.43)/.54)
+                part.col[i] = mix(part.col[i],lin('965445'),shade)
+        elif part.name=='Iris • Peridot':
+            for i,p in enumerate(part.v):
+                ring,j = divmod(i,48)
+                angle = tau*j/48
+                v = (design(p).z-m.iris_z)/m.iris_rz
+                if ring<4:
+                    c = mix(lin('192219'),still,.25+.47*v)
+                    c += lin('89a796')*.086*G(v+.19,.197)
+                    c = mix(c,green,.215*smooth((v-.061)/.401))
+                else:
+                    c = mix(still,green,smooth((v+.36)/.86))
+                    c = mix(c,honey,.82*smooth((v-.21)/.61))
+                    c *= 1+.111*sin(11*angle+.12*ring)+.097*sin(19*angle+.26*ring)
+                    # A narrow amber collar and outer olive ring frame the
+                    # fibres. The upper arc reflects the cool sky under the lid.
+                    c += lin('ecb95e')*.165*G(ring-5.5,1.13)*G(v-.42,.29)
+                    c += lin('afcfcc')*(.065 if male else .086)*G(ring-7,1.92)*G(v+.54,.19)
+                    if ring==4:
+                        c = mix(c,still,.86 if male else .55)
+                    if ring>=9:
+                        edge = mix(lin('20191a'),lin('46462d'),smooth((v+.42)/1.42))
+                        c = mix(c,edge,(.275,.94,1.)[ring-9])
+                        c = mix(c,honey,.254*smooth((v-.24)/.66))
+                part.col[i] = c
+                part.prop[i] = (.18,0,.176+.169*max(0.,v))
 
 
 def porcelain(male):
@@ -86,34 +172,166 @@ def porcelain(male):
                 c = part.col[i]
                 # Local colour carries the contact shadows of the fringe,
                 # under-eye roll and chin through to the real-time albedo.
-                blush = G(a-40,17.8)*G(z-294,10)
-                c = mix(c,lin('fd7668' if male else 'ff8e8c'),(.30 if male else .39)*blush)
-                c = mix(c,lin('ffb797'),.29*G(a-3,3.1)*G(z-300,1.8))
-                c = mix(c,lin('ffd3bd'),.25*G(x,4.7)*G(z-295,4.3))
-                c = mix(c,lin('ffe6ce'),.22*G(a-15,12)*G(z-295,8))
-                c *= 1-.29*G(z-231-14*G(a,12),21)-.17*G(a-58,11)*G(z-277,37)
-                c *= 1-.11*G(a-40,19)*G(z-254,9)
-                c *= 1-.18*G(z-334+.48*a,6)
+                # Carry the peach midtone into the jaw and the centre of the
+                # face without flattening the shadows along the hairline.
+                blush = G(a-38,17.9)*G(z-296,12.1)
+                tint = lin('ffb18b' if male else 'ffbc99')
+                c = mix(c,tint,.126*G(z-292,42))
+                c *= 1.+lin('fffdfc')*.028*G(z-294,28)
+                c[1:] *= (.858,.756)
+                c = mix(c,lin('ff6c55' if male else 'ff7061'),(.391 if male else .491)*blush)
+                c = mix(c,lin('ffd4bb'),.153*G(a-14,10)*G(z-294,7))
+                # A small bounced highlight sits just above the warm nostril
+                # shadow. Keeping them separate gives the nose real relief.
+                nose = G(x,6.15)*G(z-295.9,6.4)
+                c = mix(c,lin('f08868' if male else 'ff9a85'),(.495 if male else .37)*nose)
+                c *= 1.-(.46 if male else .21)*G(x-2.3,3.15)*G(z-297.4,5.1)
+                c = mix(c,lin('c86957'),.38*G(x,4.63)*G(z-298.1,2.9))
+                c = mix(c,lin('ad6551'),.45*G(a-2.,1.93)*G(z-299.95,1.92))
+                c = mix(c,lin('ffae8f'),.41*G(x,3.96)*G(z-293.1,3.64))
+                c *= 1.-(.203 if male else .082)*G(x-1.32,3.8)*G(z-295.8,3.7)
+                c += lin('ffb68b')*.82*G(x+1.9,1.57)*G(z-294.4,1.91)
+                c *= 1-.442*G(z-237-14*G(a,12),20)-.241*G(a-58,12)*G(z-277,37)
+                c *= 1-.11*G(a-37,22)*G(z-254,9)
+                lid = G(a-32,17)*G(z-264-.018*(a-32)**2,4.2)
+                c = mix(c,lin('954e39'),.28*lid)
+                c = mix(c,lin('c8725e'),.16*G(a-31,14)*G(z-291,2.7))
+                c *= 1-.185*G(z-335+.48*a,6.6)
+                c *= 1-.39*G(a-35,15)*G(z-319,13)
+                c *= 1-.81*G(x,14)*G(z-(311.4 if male else 314),4.3)*smooth((y-554)/6)
                 if abs(x)<15 and 321<z<329 and y<563:
                     c += lin('ffd3bd')*.16*G(x+2.5,4.2)*G(z-325,2)
                 part.col[i] = c
         elif part.name=='Nostril':
-            part.col = [lin('d7967d')]*len(part.v)
+            part.col = [lin('b4786a')]*len(part.v)
+        elif part.name in ('Chestnut lashes','Waterline'):
+            lid_margin(part, male)
         elif part.name=='Soft brow':
             for i,p in enumerate(part.v):
                 x,y,z = design(p)
                 # Taper the ends into the temple. Rowan has straighter brows.
-                p.z -= m.unit*((1.28 if male else 1.54)-.51*G(abs(x)-36,12))
+                p.z -= m.unit*((4.24 if male else 2.5)-.51*G(abs(x)-36,12))
                 p.y += m.unit*(m.surface(x,473-p.z/m.unit)-m.surface(x,z)-.23)
                 part.col[i] = mix(lin('997969'),lin('6f5047'),G(abs(x)-30,14)*(.5 if male else .28))
         elif part.name=='Tongue':
-            part.col = [mix(c,lin('e78f85'),.21) for c in part.col]
+            part.col = [mix(c,lin('a62c39'),.34) for c in part.col]
+        elif part.name=='Silk lash':
+            part.col = [lin('3d201b')]*len(part.v)
+            root = sum(part.v[:7],V())/7
+            fan = smooth((abs(root.x)/m.unit-38)/9)
+            for points in (part.v,part.keys['Blink']):
+                # Shorten the spine, retaining the natural taper of each ring.
+                base = sum((points[k] for k in range(7)),V())/7
+                for i in range(0,len(points),7):
+                    centre = sum((points[i+k] for k in range(7)),V())/7
+                    aim = V((mix(base.x,centre.x,.57+.16*fan),
+                             mix(base.y,centre.y,.51),
+                             mix(base.z,centre.z,.69)-m.unit*(.41+.49*fan)*i/56))
+                    for k in range(i,i+7):
+                        points[k] = aim + (points[k]-centre)*.81
+
+
+def lid_margin(part, male):
+    """Follow the sculpted lid. Both arcs end on the same cross section."""
+    upper = part.name=='Chestnut lashes'
+    for i in range(0,len(part.v),8):
+        centre = sum(part.v[i:i+8],V())/8
+        x,y,z = design(centre)
+        side = -1 if x<0 else 1
+        j = 32-i//8
+        t = 1.-j/32
+        if upper:
+            roll = smooth((t-.58)/.30)
+            pigment = mix(lin('dfac95'),lin('291513'),smooth((t-.04)/.222))
+            width = .74+.21*smooth(t/.34)+.334*roll
+        else:
+            roll = smooth((t-.706)/.245)
+            pigment = mix(lin('e8b79a'),lin('42211b'),roll)
+            width = 1.+3.98*roll
+        for k in range(8):
+            p = part.v[i+k]
+            # Dark at the roots, soft chestnut where the rounded return
+            # meets the cheek. Mirror the colour with the lower half-ring.
+            angle = tau*k/8+pi/2
+            radial = side*(1 if upper else -1)*cos(angle)
+            edge = smooth((radial+.63)/1.57)*smooth((6-j)/5)
+            col = mix(lin('331916'),pigment,smooth(j/4))
+            part.col[i+k] = mix(col,lin('884236'),(.222 if upper else .344)*edge)
+            p[:] = centre+(p-centre)*width
+            p.y -= (.52 if upper else 1.46)*m.unit*roll
+            if j<7:
+                end = 3.19 if male else 2.67
+                outer = end-(.204 if upper else .399)*j+.32*G(j,2.24)
+                inner = 1.48+(.062 if upper else -.196)*j+.67*smooth(j/4)
+                dx = max(.35,outer)*radial if radial>0 else inner*radial
+                tip = vec((x+side*dx,y-1.86+1.12*dx+1.32*sin(angle),z))
+                p[:] = mix(p,tip,smooth((7-j)/5))
+
+
+def join_lids(male):
+    """One continuous rim with common normals and a single closed pose."""
+    uppers = [p for p in B[0] if p.name=='Chestnut lashes']
+    lowers = [p for p in B[0] if p.name=='Waterline']
+    assert len(uppers)==len(lowers)==2
+    for top,bottom in zip(uppers,lowers):
+        n = len(top.v)
+        assert n==len(bottom.v)==33*8
+        # Reuse the nose and temple rings, reversing the lower arc. Open
+        # the UV strip only at the inner corner, away from the dark return.
+        guide = [design(sum((top.keys['Blink'][i+k] for k in range(8)),V())/8)
+                 for i in range(0,n,8)]
+        mapping = [(-k)%8 for k in range(8)]+list(range(n,2*n-16))
+        mapping += [n-8+(-k)%8 for k in range(8)]
+        for src,dst in [(bottom.v,top.v),(bottom.col,top.col),(bottom.prop,top.prop)]:
+            dst.extend(src[8:-8])
+        top.fs.extend(tuple(mapping[i] for i in f) for f in bottom.fs)
+        top.seams.extend((mapping[a],mapping[b]) for a,b in bottom.seams)
+        top.seams.extend((i,(i+1)%8) for i in range(8))
+        # Ease the outermost five rings around the turn, including the
+        # join itself, so the lower margin rolls into the upper lashes.
+        for _ in range(6):
+            shifts = {}
+            for k in range(8):
+                row = list(range(22*8+k,n,8))
+                row += [mapping[j*8+(-k)%8] for j in range(31,21,-1)]
+                for a,b,c in zip(row,row[1:],row[2:]):
+                    strength = .305 if n-24<=b<n or b>=2*n-32 else .173
+                    shifts[b] = top.v[b]+strength*(top.v[a]+top.v[c]-2*top.v[b])
+            for i,p in shifts.items():
+                top.v[i] = p
+        # Flatten the aperture towards the sculpted crease. The mapping
+        # stays monotone through a blink, preserving the order of the two
+        # margins and retaining a thin band of upper lashes at full closure.
+        closed = top.keys['Blink']
+        for i,p in enumerate(top.v):
+            x,y,z = design(p)
+            a = abs(x)
+            j = next((k for k in range(1,33) if a<=abs(guide[k].x)),32)
+            left,right = guide[j-1],guide[j]
+            q = (a-abs(left.x))/(abs(right.x)-abs(left.x))
+            y0 = mix(left.y,right.y,q)+max(0,a-abs(right.x))
+            # A single parabola avoids a change of tangent at the temple
+            # when the two curves are only a fraction of a pixel apart.
+            u = (a-(32.8 if male else 33.2))/16.5
+            z0 = (277.74 if male else 279.94)-(.94 if male else .58)*u-1.71*u*u
+            h = z-(274.7 if male else 276.6)
+            depth = y0+.61*(y-y0-.0102*h*h)+.91*smooth(h/8)
+            closed[i] = vec((x,depth,z0+.62+.027*h+.00034*h**3))
+        B[0].remove(bottom)
 
 
 def refine(male):
+    # Join the margins themselves to form the temporal corner.
+    if not male:
+        ends = [p for p in B[0] if p.name=='Silk lash'][4::5]
+        B[0][:] = [p for p in B[0] if p not in ends]
     gaze(male)
+    # A reflection is already modelled on each cornea. Reduce the broad
+    # studio reflection over the pupil so it retains its forest-green core.
+    m.mats[1].node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = .106
     cut(male)
     porcelain(male)
+    join_lids(male)
     hairline(male)
     if not male:
         waves()
@@ -189,7 +407,10 @@ def waves():
 
 
 def wave(s,path,phase,tone,n=12):
-    path = [(s*x,y,z,w,d) for x,y,z,w,d in path]
+    def trail(x,y,z,w,d):
+        outer = smooth((x-84)/27)*smooth((z-357)/65)
+        return s*x,y+19.5*outer,z-6.*outer,w,d
+    path = [trail(*p) for p in path]
     m.guide(path,'Long wave')
     part = m.Part(2,'Long wave')
     part.steps = n

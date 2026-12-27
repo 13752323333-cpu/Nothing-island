@@ -25,7 +25,7 @@ def fold(points,top,male):
         w = ease((drop+80)/65)
         posed[:,0] += t*x*(.11+.14*w)
         posed[:,1] += t*(front*(43 if male else 17)+a*7)
-        posed[:,2] += t*((71 if male else 36)*front+14)+w*(drop+16)*.31
+        posed[:,2] += t*((71 if male else 47)*front+14)+w*(drop+16)*.31
         return posed,None
     # Longitudinal stations along the flower, from waist to petal tips.
     # Section centres and radii preserve a hollow volume under the lap.
@@ -50,7 +50,11 @@ def fold(points,top,male):
     z2 = up+lift*(crest-up)+back*(tail-up)+a*.47*ribs
     follow = ease((drop+46)/171)
     x2 = x*(1.+.306*ease((drop+70)/95)-.16*follow)+.065*follow*f2
+    # Lift the side petals with the wider thigh as the knee comes up.
+    cradle = ease((drop+74)/43)*(1.-follow)
+    x2 += .048*x*cradle
     z2 += 6.8*follow*front+4.7*front*ease((drop+105)/39)*(1.-follow)
+    z2 += (11.2*front+4.7*roundness)*cradle
     posed[:,0] += w*(x2-x)
     posed[:,1] += w*(f2-f)
     posed[:,2] += w*(z2-z)

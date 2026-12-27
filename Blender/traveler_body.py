@@ -32,33 +32,85 @@ def design(v):
     return V((v.x / unit, 632 + v.y / unit, 473 - v.z / unit))
 
 
+# Cross sections in portrait coordinates, from the neck to the heel.
+# Width and depth are independent. Keep the first and last sections fixed
+# where the head, wrists and feet attach to the continuous surface.
+#               row, half-width scale, depth scale, vertical correction
+SECTIONS = (
+    (305,1.,1.,0.), (349,.986,.977,-4.), (383,.986,.979,-14.),
+    (408,.992,1.015,-14.), (450,1.026,1.03,-12.),
+    (490,1.027,1.057,-10.), (524,.965,1.053,-8.),
+    (553,.956,.984,-7.), (594,.951,.949,-4.),
+    (624,.95,.929,-2.), (665,.962,.912,0.), (715,.974,.946,0.),
+    (764,.975,.972,0.), (830,.949,.968,0.), (913,.923,.944,0.),
+    (966,.908,.925,0.), (1015,.907*.982,.907,0.)
+) if BOY else (
+    (305,1.,1.,0.), (349,.897,.898,-4.), (383,.883,.908,-13.),
+    (408,.881,.952,-14.), (450,.885,.962,-12.),
+    (490,.893,.957,-11.), (524,.907,.97,-10.),
+    (552,.981,.931,-9.), (593,1.029,.952,-6.),
+    (624,1.053,.962,-4.), (666,1.067,.946,-1.), (715,1.043,.964,0.),
+    (764,.975,.993,0.), (830,.895,.974,0.), (912,.879,.944,0.),
+    (966,.839,.886,0.), (1015,.858*.959,.858,0.)
+)
+
+
+def section(z):
+    if z <= SECTIONS[0][0]:
+        return SECTIONS[0][1:]
+    for (a,x,y,h),(b,u,v,w) in zip(SECTIONS,SECTIONS[1:]):
+        if z <= b:
+            t = (z-a)/(b-a)
+            return mix(x,u,t),mix(y,v,t),mix(h,w,t)
+    return SECTIONS[-1][1:]
+
+
+def fit_arm(x,y,z):
+    """Anchor the shoulder to the chest, then roll the hand from the wrist."""
+    s = 1 if x>0 else -1
+    shoulder,depth,lift = section(408)
+    reach = max(0.,z-408)
+    scale = .907 if BOY else .858
+    shorten = .024 if BOY else .053
+    palm = ease_span((z-608)/60)
+    forearm = ease_span(reach/216)
+    # Keep the centreline independent of thickness and preserve the
+    # connection at both ends of the arm, including the forearm twist.
+    axis = 84+103*reach/260
+    wrist = 198 if BOY else 179.5
+    high = 598 if BOY else 587
+    radius = mix(shoulder,scale,forearm)
+    u = (abs(x)-axis)*radius+84*shoulder+(wrist-84*shoulder)*reach/260
+    base = 408+lift-shorten*(408+lift-342)
+    v = base+(z-408)*(high-base)/260
+    # Rotate the palm, its nails and all the finger joints together.
+    # Blending ends at the wrist so the fingertip pads remain rounded.
+    a = radians(17 if BOY else 20)
+    dx = scale*(abs(x)-187-.046*(z-668))
+    dz = .957*(1-shorten)*(z-668)
+    u = mix(u,wrist+dx*cos(a)+dz*sin(a),palm)
+    v = mix(v,high+dz*cos(a)-dx*sin(a),palm)
+    y = 632+(y-632)*mix(depth,scale,palm)-depth*3.4*G(408-463,69)*(1-forearm)
+    return V((s*u,y,v))
+
+
 def scale_body(p, arm=False):
-    """Shape the fitted skin, ornaments and skeleton in the same coordinates."""
-    x, y, z = p
+    """Apply one fitting map to body, clothing, fingernails and rig."""
+    x,y,z = p
     if arm:
-        reach = max(0.,z-437)
-        z -= .043*reach
-        x -= (1 if x>0 else -1)*.046*reach
-    a = ease_span((z-320)/64)
-    k = 1-(.093 if BOY else .142)*a
-    # Retain the shoulder hinges and the game's foot plane. Let the torso
-    # meet the hips slightly higher, leaving a longer arc down to the ankle.
-    neck = G(z-349,24)
-    torso = G(z-519,78)
-    limb = ease_span((z-656)/121)
-    width = 1-(.039 if BOY else .092)*neck
-    if not arm:
-        width -= (.057 if BOY else .083)*torso
-        width -= (.024 if BOY else .052)*G(z-686,86)
-        width -= (.018 if BOY else .041)*limb
-        y -= 3.4*G(z-463,69)-2.6*G(z-606,69)
-        z -= 5.5*ease_span((z-440)/178)*(1-ease_span((z-650)/420))
-    # Use the same length map for the joints, body and removable garments.
-    # The head retains its original portrait scale.
+        return fit_arm(x,y,z)
+    width,depth,adjust = section(z)
+    # Ease the free petals into a bell. The garment and the underlying
+    # surface share the same transform until they leave the body.
+    excess = max(0.,abs(x)-85)
+    x = x*width-(1 if x>0 else -1)*excess*(.088 if BOY else .268)*ease_span((z-512)/88)
+    y -= 3.4*G(z-463,69)-2.6*G(z-606,69)
+    y += (2.5*G(z-602,31)-3.9*G(z-626,14)+2.7*G(abs(x)-39,22)*G(z-626,19))*ease_span((y-647)/41)
+    y = 632+(y-632)*depth
+    z += adjust-5.5*ease_span((z-440)/178)*(1-ease_span((z-650)/420))
     z -= (.024 if BOY else .053)*max(0,z-342)
-    if not arm:
-        z += (.059 if BOY else .084)*max(0,z-649)
-    return V((x*k*width,632+(y-632)*k*(1-.053*neck),z))
+    z += (.059 if BOY else .084)*max(0,z-649)
+    return V((x,y,z))
 
 
 SOLE = scale_body((0,632,GROUND)).z
@@ -177,7 +229,7 @@ class Body:
         self.joints = {}
         self.shell = lin('fff9e2' if male else 'fffaea')
         self.sage = lin('95aa82')
-        self.tone = lin('ffdec4' if male else 'ffe1d1')
+        self.tone = lin('ffd0af' if male else 'ffd5b9')
         self.construct()
 
     def vertex(self, pos, tint, weights, finish=CLOTH, skin=0.):
@@ -266,7 +318,7 @@ class Body:
                 # The opaque, sleeveless base layer stays on the body when
                 # either garment is swapped, including at the arm openings.
                 pearl = ease_span((zz-366+3*cos(4*a))/18)
-                shade = .98-.417*G(z-333,20)
+                shade = .98-.79*G(z-333,26)
                 woven = self.lining*(.92+.061*cos(8*a+.004*z))
                 woven = mix(woven,lin('e3edcf'),.62*G(z-385,7))
                 col = mix(self.tone*shade,woven,pearl)
@@ -334,10 +386,10 @@ class Body:
                  (174,610,668,13.6,12.1,3)]
         for i,(cx,cy,z,w,d,tilt) in enumerate(rows):
             ring = []
-            slim = (.071 if self.male else .125)*ease_span((z-410)/57)
-            slim *= 1.-.67*ease_span((z-610)/58)
-            w *= 1-slim
-            d *= 1-.79*slim
+            # Keep softness through the elbow and taper only into the wrist.
+            roll = G(z-536,44)
+            w *= 1.+(.17 if self.male else .143)*roll-.069*G(z-636,35)
+            d *= 1.+.1*roll-.034*G(z-636,35)
             for j in range(24):
                 a = tau*(j-4-2.34*ease_span((z-593)/73))/24
                 px = cx + 13*ease_span((z-535)/131)
@@ -363,6 +415,40 @@ class Body:
             ref=hand_point(s,0,0,z)
             dx,dy=s*(x-ref.x),y-ref.y
             self.guides[i]=(.53*dx+.848*dy,.848*dx-.53*dy,z)
+
+    def shoulder_weights(self):
+        """Spread a shoulder lift across the joined armhole and sleeve."""
+        # Interpolate along the quad edges, with the trunk and upper arm
+        # as boundaries. Adjacent rows then rotate together at the armpit.
+        weights = self.base.influences
+        points = np.array([design(p) for p in self.base.v])
+        x,_,z = points.T
+        quads = np.asarray(self.base.fs)
+        pairs = np.column_stack((quads.ravel(),np.roll(quads,-1,axis=1).ravel()))
+        edges = pairs[(z[pairs[:,0]]>345)&(z[pairs[:,0]]<454)]
+        src,dst = edges.T
+        band,counts = np.unique(src,return_counts=True)
+        for s in (1,-1):
+            collar,arm,fore = [bone+side(s) for bone in ('Clavicle','UpperArm','Forearm')]
+            area = band[x[band]*s>0]
+            share = np.array([w.get(arm,0.)+w.get(fore,0.) for w in weights])
+            for _ in range(64):
+                avg = np.bincount(src,share[dst],minlength=len(share))
+                avg[band] /= counts
+                share[area] = .1*share[area]+.9*avg[area]
+            # The front of a deeply flexed elbow needs a long, nearly
+            # linear weight ramp to avoid folding back through itself.
+            elbow = fit_arm(137,632,555).z
+            for i,w in enumerate(weights):
+                if collar not in w and arm not in w and fore not in w:
+                    continue
+                total = sum(w.pop(key,0.) for key in (collar,arm,fore))
+                lift = min(total,share[i])
+                t = min(1.,max(0.,.5+(z[i]-elbow)/138))
+                bend = mix(t,ease_span(t),.08)
+                for bone,value in ((collar,total-lift),(arm,lift*(1.-bend)),(fore,lift*bend)):
+                    if value>1.e-6:
+                        w[bone] = value
 
     def detail_guides(self):
         mesh = self.base.o.data
@@ -598,9 +684,11 @@ class Body:
                  (62,637,1052,17.2,20.7)]
         for i,(cx,cy,z,w,d) in enumerate(rows):
             ring = []
-            taper = (.052 if self.male else .09)*G(z-807,110)
-            w *= 1-taper
-            d *= 1-.77*taper
+            # Give each leg its own centreline and volume. Preserve the
+            # negative space between the knees and the narrow ankle socket.
+            cx += (2.6 if self.male else 3.55)*G(z-686,53)
+            w *= 1.+(.022 if self.male else .056)*G(z-821,108)
+            d *= 1.+(.04 if self.male else .056)*G(z-823,54)
             for j in range(32):
                 a = tau*(j-4)/32
                 f = cos(a)
