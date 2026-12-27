@@ -43,6 +43,7 @@ internal sealed partial class WaysideCraft {
             case Feature.Pipes:Panpipes();break;
             case Feature.Geode:Vein();break;
             case Feature.Conch:Conch();break;
+            case Feature.Chimes:ChimeStand();break;
         }
     }
     internal Mesh Bake(string label,bool solid){

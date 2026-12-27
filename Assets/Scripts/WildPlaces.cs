@@ -10,6 +10,7 @@ internal sealed partial class WildPlaces : System.IDisposable {
     internal readonly BriarField field;
     readonly Meadow meadow;
     internal readonly SkyPorts ports;
+    internal readonly BanyanBells chimes=new BanyanBells();
     WaysideSoil survey;
     // HiddenCove is installed immediately after Meadow. Wait for the first
     // placement or frame so its jetty, gate and willows take part too.
@@ -21,7 +22,7 @@ internal sealed partial class WildPlaces : System.IDisposable {
     };
     static readonly string[] Names={
         "行舍","盛雨石","菌灯倒木","风巢","垂花门","煎茶篷","游云纸鸢","潮石塔","野蜜房","搁浅木舟",
-        "日影盘","抱露花","竹风琴","萤石簇","潮音螺"
+        "日影盘","抱露花","竹风琴","萤石簇","潮音螺","榕荫编钟"
     };
     static readonly string[] Greetings={
         "风在翻那本摊开的书。它会记得我们来过吗？",
@@ -46,7 +47,8 @@ internal sealed partial class WildPlaces : System.IDisposable {
         "你看，花正把藏在心里的露水捧给我们。",
         "竹筒有高有矮。风从中间穿过去，像在走楼梯。",
         "石头裂开了一道缝，里面还留着一整夜的星光。",
-        "把耳朵贴近一点。听得见浪花落下的声音吗？"
+        "把耳朵贴近一点。听得见浪花落下的声音吗？",
+        "沿着编钟慢慢走，让旅伴从另一头过来，听两串钟声在树下相遇。"
     };
     internal sealed class Scene {
         internal WildAtlas.Stop stop;
@@ -191,7 +193,8 @@ internal sealed partial class WildPlaces : System.IDisposable {
             if(s.post>=0)PostAir(s,t,d);
             else Breathe(s,t,d);
             if(s.showing && d<53*53 && (s.crowned || t-s.blessed<3.1f))Welcome(s,t);
-            if(!inside && s.response==0)continue;
+            bool ringing=s.stop.feature==Feature.Chimes && chimes.Step(s,feet,wake,t,audio,wind,response);
+            if(!inside && s.response==0 && !ringing)continue;
             float goal=inside?SmoothStep(.17f,1,1-dist/(reach*reach)):0;
             s.response=MoveTowards(s.response,goal,dt*(inside?2.172f:.56f));
             s.turn=Repeat(s.turn+dt*s.response,TauTurn);

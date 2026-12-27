@@ -7,7 +7,7 @@ using static UnityEngine.Mathf;
 // and the camera all use these same coordinates. All distances are metres.
 internal sealed class WildAtlas {
     internal enum Feature { Refuge, Nursery, MossLog, Birdhouse, StoneGate, Tea, Kites, Cairn, Apiary, Tidal,
-        Dial, MoonBloom, Pipes, Geode, Conch, Count }
+        Dial, MoonBloom, Pipes, Geode, Conch, Chimes, Count }
     internal enum Cover { Hazel, Fern, Grass, Blossom, Sapling, Reeds, Berries, Stones, Mushroom, Deadwood, Count }
     internal readonly struct Stop {
         internal readonly Vector3 point;
@@ -116,6 +116,14 @@ internal sealed class WildAtlas {
             Shelters();
             Colonies();
             CoastalGaps();
+            if(id==2){
+                // The open bank between the old banyan and the garden.
+                // The beam runs along a contour, with both faces accessible.
+                var bank=origin+new Vector3(-10.95f,0,7.85f);
+                bank.y=Surface(bank);
+                var facing=Quaternion.LookRotation(new Vector3(1,0,.38f));
+                sites.Add(new Stop(bank,facing,Feature.Chimes,id,5337,1));
+            }
             Understory();
             foreach(var cell in cells)cell.bounds.Expand(new Vector3(12,19,12));
             patches.Clear();trunks.Clear();
@@ -286,6 +294,7 @@ internal sealed class WildAtlas {
                 float d2=Distance2(q,site.point);
                 if(d2>(large?17*17:9*9))continue;
                 float clear=large?5.37f:site.size*(site.feature switch{
+                    Feature.Chimes=>3.12f,
                     Feature.Tea or Feature.Tidal or Feature.StoneGate=>2.09f,
                     Feature.Birdhouse or Feature.Cairn or Feature.Kites=>.762f,
                     _=>1.36f
@@ -357,6 +366,7 @@ internal sealed class WildAtlas {
                     var kind=site.feature switch{
                         Feature.Nursery=>j%2==0?Cover.Reeds:Cover.Fern,
                         Feature.MossLog=>j%2==0?Cover.Mushroom:id==5?Cover.Reeds:Cover.Fern,
+                        Feature.Chimes=>j%3==0?Cover.Fern:Cover.Blossom,
                         Feature.MoonBloom or Feature.Apiary or Feature.Tea=>j%2==0?Cover.Blossom:Cover.Berries,
                         Feature.Cairn or Feature.Geode or Feature.Conch or Feature.Tidal=>j%2==0?Cover.Stones:Cover.Reeds,
                         _=>picks[rng.Next(picks.Length)]

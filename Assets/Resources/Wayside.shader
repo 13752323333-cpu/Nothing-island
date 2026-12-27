@@ -10,16 +10,25 @@ Shader "Kongling/Wayside" {
         #include "BranchWake.cginc"
         float _Breeze;
         float4 _Answer;
+        float4 _BellLeft,_BellRight;
         float2x2 Rotary(float angle){
             float c=cos(angle),s=sin(angle);
             return float2x2(c,-s,s,c);
+        }
+        float BellSwing(float k){
+            int j=clamp((int)round(k)-24,0,6);
+            return j<4?_BellLeft[min(j,3)]:_BellRight[max(0,j-4)];
         }
         float3 WaysideVertex(appdata_full v,inout float3 normal){
             float k=v.texcoord.x;
             float3 q=v.vertex.xyz;
             float time=_Breeze+_Answer.z;
             float wake=_Answer.x;
-            if(abs(k-19.)<.25){
+            if(k>=23.5 && k<30.5){
+                float2x2 swing=Rotary(.215*BellSwing(k));
+                q.yz=mul(swing,q.yz-float2(2.84,0))+float2(2.84,0);
+                normal.yz=mul(swing,normal.yz);
+            }else if(abs(k-19.)<.25){
                 float u=v.texcoord1.x;
                 float open=.32+.68*wake+.043*sin(time*1.74+u*2.);
                 q.xz*=.75+.76*open*u;
@@ -115,7 +124,12 @@ Shader "Kongling/Wayside" {
                 float3 q=i.local;
                 float2 grain=float2(q.x*.47+q.z*.86,q.y+.12*q.x);
                 float3 patina=tex2D(_Bark,grain*.721).rgb;
-                if(k>21.5){
+                if(k>=23.5 && k<30.5){
+                    float age=abs(BellSwing(k));
+                    color*=.82+.43*patina;
+                    color+=fresnel*float3(.212,.146,.074);
+                    strength=.361;gloss=43.;glow=.38*age;
+                }else if(k>21.5){
                     float pulse=sin(_Breeze*2.42+q.y*4.14+_Answer.z);
                     float hue=dot(n,normalize(float3(.31,.628,.97)))+pulse*.168;
                     float3 caustic=.54+.21*cos(float3(.7,2.51,4.71)+5.*hue);

@@ -20,9 +20,39 @@ public static class WildChecks {
         var motor=new SpiritMotor(new GameObject("Survey").transform,world.pools);
         Physics.SyncTransforms();
         Coverage(world.wild);
+        Bells(world,motor);
         Tower(world,motor);
         Routes(world,motor);
         Visits(world,motor);
+    }
+    static void Bells(Meadow world,SpiritMotor motor){
+        var frame=System.Array.Find(world.wild.areas[2],s=>s.stop.feature==WildAtlas.Feature.Chimes);
+        Need(frame!=null,"missing banyan chimes");
+        var turn=frame.stop.rotation;
+        var lens=new GameObject("Bell view").AddComponent<Camera>();
+        lens.enabled=false;lens.transform.position=frame.where+turn*new Vector3(0,2,7);
+        int peak=0;
+        const float dt=1/60f;
+        float t=4;
+        for(int side=-1;side<=1;side+=2){
+            Vector3 At(float x,float z)=>frame.where+turn*new Vector3(x,0,z);
+            var p=motor.Reset(At(-3.46f*side,side*1.976f)+up*.831f,false);
+            bool floor=false;float lift=0;
+            for(int k=0;k<91;k++){
+                t+=dt;
+                p=motor.Glide(turn*right*(side*TravelPace.Walk),dt,false,false,ref floor,ref lift);
+                var other=At(side*(3.46f-k*dt*TravelPace.Walk),-side*1.924f)+up;
+                world.wake.Tick(t,dt,p,true,other);
+                world.wild.Step(lens.transform,p,world.wake,t);
+                peak=Max(peak,world.wild.RimMarks);
+                Need(world.wild.RimDrops==0,"chime particles");
+            }
+            var end=Quaternion.Inverse(turn)*(p-frame.where);
+            Need(end.x*side>2.53f,"blocked chime approach "+side+" at "+end);
+        }
+        Need(world.wild.chimes.Struck==127,"skipped a bell");
+        world.wake.Clear();
+        Debug.Log($"Wilderness: visitors passed both sides of all seven bells. Peak {peak} marks.");
     }
     static void Coverage(WildPlaces land){
         int sites=0,tufts=0,rigid=0;
