@@ -135,7 +135,8 @@ public sealed partial class IslandGame {
     }
     void DrawParcelBadge(float w){
         if(journalAnim>.1f || menuAnim>.1f)return;
-        if(current>=0 && current<7 && hearths!=null && (hearths.addresses[current].center-p).sqrMagnitude<10*10){
+        if(current>=0 && current<7 && hearths!=null && villagers!=null && villagers.AtResidence &&
+            villagers.Index==current && Time.time>=toastEnd){
             var yard=hearths.addresses[current];
             var card=new Rect(w*.5f-147,87,294,34);
             Pill(card,.9f,UiMistDeep,UiBorderGold);

@@ -23,7 +23,28 @@ internal sealed partial class HearthMap {
         }
         return false;
     }
-    void BuildAddresses(){
+    // The ferryman's previous patch of shore held one of the 18 lights.
+    // Preserve its position in the save bitset and the chart used for pickup,
+    // guidance and drawing. The old carpet would have covered its lower half.
+    static void MooringLight(ForestMesh m,Place seed,Vector3 center,Quaternion heading){
+        var old=Quaternion.Inverse(heading)*(seed.P-center);
+        if(Abs(old.x)>4.4f || Abs(old.z)>4.4f)return;
+        var baseAt=V(2.204f,.012f,-3.427f);
+        var lamp=center+heading*(baseAt+Y*1.387f);
+        seed.x=lamp.x;seed.y=lamp.y;seed.z=lamp.z;
+        // A spool, two turns of mooring line and an empty offering bowl
+        // stay at the foot of the stairs once the traveller takes the light.
+        void Turned(float lo,float hi,float r,float s,Color dye,int kind,bool solid=false)=>
+            m.Tube(baseAt+Y*lo,baseAt+Y*hi,r,s,dye,14,kind,solid);
+        Turned(-.019f,.089f,.354f,.326f,Beam,0,true);
+        Turned(.082f,.313f,.201f,.193f,Board,0,true);
+        for(int n=0;n<4;n++)m.Hoop(baseAt+Y*(.112f+n*.047f),X,Z,.207f,.026f,C(0xb58957),8,17);
+        Turned(.287f,.359f,.313f,.351f,Beam,0,true);
+        Turned(.351f,.382f,.353f,.34f,Brass,7);
+        Turned(.379f,.439f,.158f,.255f,C(0x408178),7);
+        m.Hoop(baseAt+Y*.441f,X,Z,.256f,.014f,Brass,7,21);
+    }
+    void BuildAddresses(Chart chart){
         for(int id=0;id<lots.Length;id++){
             Vector3 centre=lots[id];
             var turn=Quaternion.Euler(0,lots[id].w,0);
@@ -112,6 +133,7 @@ internal sealed partial class HearthMap {
             for(int i=0;i<2;i++)Box(1.64f+.296f*i,.957f,1.46f,.285f,.044f,.392f,C(0xffeab7),false,8);
             Box(0,.022f,-.096f,2.62f,.023f,1.56f,roof,false,8);
             for(int i=-1;i<=1;i+=2)Box(0,.037f,i*.674f-.096f,2.418f,.01f,.039f,Brass,false,8);
+            if(id==2)MooringLight(m,chart.seeds[id*3],centre,turn);
             YardCraft(m,id,roof);
             Eaves(m,id,roof,lift);
             var t=Build(m,name,centre,turn);

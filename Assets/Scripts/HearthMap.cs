@@ -72,7 +72,7 @@ internal sealed partial class HearthMap : System.IDisposable {
         world.wild.VisitBuildings(this);
         RestoreCrafts();
         foreach(var dock in world.wild.ports.docks)Cabin(dock.filter.transform);
-        if(residential)BuildAddresses();
+        if(residential)BuildAddresses(world.chart);
         Physics.SyncTransforms();
         foreach(var h in houses)if(h.wild!=null && !h.wild.Large){
             foreach(var spot in h.items)FitPath(spot,world.canopy);

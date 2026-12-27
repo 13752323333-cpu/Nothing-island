@@ -33,6 +33,17 @@ public sealed partial class IslandGame {
             Test(worker!=null,"work missing");
             Test(h.origin && h.items.Count==4 && h.name.Contains(IslandFolk.Names[i]),"initial ownership");
             Test(g.hearths.InYard(new Bounds(h.center,Vector3.one)),"yard protection");
+            foreach(var light in g.meadow.chart.seeds){
+                var local=h.origin.InverseTransformPoint(light.P);
+                Test(Mathf.Abs(local.x)>3.64f || local.z< -2.83f || local.z>2.95f,"light inside a room");
+            }
+            if(i==2){
+                var seed=g.meadow.chart.seeds[6].P;
+                var approach=g.motor.Reset(h.At(new Vector3(1.18f,0,-3.19f)));
+                Test((approach+Vector3.up-seed).sqrMagnitude<2.65f,"porch pickup");
+                Test(!Physics.CheckSphere(seed-Vector3.up*.18f,.615f,IslandContact.Obstacles,
+                    QueryTriggerInteraction.Ignore),"light lacks room to drift");
+            }
             int shapes=worker.root.GetComponentsInChildren<Collider>().Length;
             var street=h.At(Vector3.back*3.68f);
             var path=h.At(Vector3.back*6.34f);
