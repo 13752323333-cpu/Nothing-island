@@ -111,10 +111,13 @@ internal sealed partial class BreezeStage {
         Band(m,P(0,-.065f,.084f),.06f,.008f,Gold,1,18);
     }
     static void StarCarving(ForestMesh m,Color c){
-        Band(m,Vector3.zero,.177f,.019f,Gold,1,22);Dot(m,-Z*.021f,.124f,c);
+        Band(m,Vector3.zero,.177f,.019f,Gold,1,32);
+        Band(m,-Z*.029f,.139f,.013f,Jade,4,24);
+        Dot(m,-Z*.021f,.121f,c,4);
+        Dot(m,-Z*.073f,.056f,Milk,3);
         for(int j=0;j<4;j++){
             var dir=Ray(j*PI*.5f);
-            m.Vane(dir*.081f-Z*.053f,.168f*dir,Vector3.Cross(dir,Z)*.056f,Z*.026f,c,Milk,3);
+            m.Vane(dir*.078f-Z*.064f,.17f*dir,Vector3.Cross(dir,Z)*.054f,Z*.026f,c,Gold,1);
         }
     }
     static void Glow(ForestMesh m,Color c){

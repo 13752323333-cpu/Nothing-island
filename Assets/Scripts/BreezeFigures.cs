@@ -28,10 +28,22 @@ internal sealed partial class BreezeStage {
         for(int i=-1;i<=1;i++)Dot(m,P(i*.174f,-.058f,.091f),.056f,Red,4);
     }
     static void Chime(ForestMesh m,int id){
-        var body=id==0?Red:id==1?Sky:Gold;
-        Rod(m,P(0,.688f),P(0,1.69f),.022f,Gold);
+        var body=id==0?Red:id==1?IslandPigments.Jade:IslandPigments.Brass;
+        // A doubled braid is tied through the loop, under a short ferrule.
+        for(int s=-1;s<=1;s+=2){
+            Vector3 Twist(float v)=>P(s*.013f*Cos(21*v),.718f+.961f*v,s*.013f*Sin(21*v));
+            for(int j=0;j<22;j++)
+                Rod(m,Twist(j/22f),Twist((j+1)/22f),.014f,s<0?IslandPigments.Patina:Red,8);
+        }
+        for(int i=0;i<2;i++){
+            float at=i==0?.731f:1.564f;
+            m.Tube(Y*at,Y*(at+.12f),.047f,.039f,Gold,12,1,false);
+            m.Hoop(Y*(at+.073f),X,Z,.046f,.012f,Jade,4,15);
+        }
         Band(m,P(0,.65f),.117f,.028f,Gold);
-        Dot(m,P(0,-.52f),.108f,Milk,3);
+        m.Tube(-Y*.43f,-Y*.651f,.044f,.027f,Gold,12,1,false);
+        Dot(m,P(0,-.52f),.091f,Milk,4);
+        for(int i=0;i<3;i++)m.Hoop(-Y*(.587f+.024f*i),X,Z,.056f-.008f*i,.011f,Gold,1,16);
         m.Vane(P(0,-.58f),P(.09f,-.65f),X*.131f,Z*.048f,body,Gold,2);
         // Bell, raindrop and beehive are distinct even without colour.
         float R(float y){
@@ -39,10 +51,24 @@ internal sealed partial class BreezeStage {
             if(id==1)return .06f+.486f*Sin(PI*Pow(y,1.38f));
             return .11f+.43f*Pow(Max(0,Sin(y*PI)),.47f);
         }
-        for(int i=0;i<17;i++){
-            float a=i/17f,b=(i+1)/17f;
-            m.Tube(P(0,.568f-1.026f*a),P(0,.568f-1.026f*b),R(a),R(b),
-                i%6==2?Gold:body,26,i%6==2?1:4,false);
+        // Continuous raised body under the chasing. No internal discs or
+        // ridges at the old ring seams. A thin return closes the flared lip.
+        m.Enamel(27,42,(u,v)=>{
+            float a=Tau*v;
+            float f=RoundToInt(27*u)/27f;
+            float flute=1-.016f*Sin(PI*f)*Cos((id==0?8:id==1?12:10)*a);
+            return Y*(.568f-1.026f*f)+Rad(a)*(R(f)*flute);
+        },(u,v)=>{
+            float fluting=.052f*Cos(v*Tau*(id==0?8:id==1?12:10));
+            var baseColor=Color.Lerp(body,IslandPigments.Patina,.169f*(1-Cos(4*PI*u)));
+            return baseColor*(.81f+.18f*Sin(u*PI)+fluting);
+        },id==2?7:4,true);
+        m.Tube(Y*.551f,Y*.587f,R(0)+.012f,.069f,Gold,30,1,false);
+        m.Tube(Y*-.434f,Y*-.468f,R(1)+.018f,R(1)*.91f,IslandPigments.Brass,39,7,false);
+        m.Tube(Y*-.46f,Y*-.469f,R(1)*.839f,R(1)*.836f,Dark,39,4,false);
+        for(int i=0;i<3;i++){
+            float f=(2.5f+6*i)/17;
+            m.Hoop(Y*(.568f-1.026f*f),X,Z,R(f)+.005f,i==1?.022f:.016f,Gold,1,47);
         }
         for(int i=0;i<20;i++){
             float a=i*Tau/20;

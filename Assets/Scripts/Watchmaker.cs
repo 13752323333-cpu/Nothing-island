@@ -19,7 +19,7 @@ internal sealed partial class ForestMesh {
             int k=RoundToInt(uv[i].x);
             int finish=k switch{
                 0=>RelicWork.Timber, 1=>RelicWork.Gilt, 2=>RelicWork.Lining,
-                3=>RelicWork.Flame, 4=>RelicWork.Glaze, _=>RelicWork.Copper
+                3=>RelicWork.Flame, 4=>RelicWork.Glaze, 8=>RelicWork.Braid, _=>RelicWork.Copper
             };
             uv[i]=new Vector2(finish,hinge);
             grain[i]=new Vector2(at.x,at.y);
@@ -69,13 +69,14 @@ internal sealed partial class BreezeStage {
             var a=Point(edge.x);
             var b=Point(edge.y);
             int start=m.Mark;
-            Rod(m,a,b,.008f,Ice,3);
+            Rod(m,a,b,.0059f,IslandPigments.Jade,4);
+            Dot(m,Vector3.Lerp(a,b,.48f),.012f,Gold,1);
             m.Inlay(start,Vector3.zero,1,0);
         }
         for(int i=0;i<BreezeTrial.Stars.Length;i++){
             int start=m.Mark;
             StarCarving(m,i==5?Pink:Ice);
-            m.Inlay(start,Point(i)-Z*.044f,i==2 || i==5?.604f:.416f,0,22);
+            m.Inlay(start,Point(i)-Z*.044f,i==2 || i==5?.553f:.398f,0,22);
         }
     }
     internal static void Sides(ForestMesh m,Vector3 p,float scale){

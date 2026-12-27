@@ -29,7 +29,7 @@ public sealed partial class IslandGame {
         EndMail();
         trial=new BreezeTrial(island,replay,kin.Sites);
         trial.FitToGround(meadow);
-        trialStage=new BreezeStage(trial,meadow);
+        trialStage=new BreezeStage(trial,meadow,kin,p);
         if(!trial.ForestRun)kin.OnStage(island,true);
         witnessLens.Clear();
         uiClickE=uiClickF=uiWantCross=trialBack=false;

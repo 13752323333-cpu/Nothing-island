@@ -56,13 +56,13 @@ Shader "Kongling/BreezeStage" {
             float2 p=i.pos.xy;
             float t=_Hour;
             float3 c=i.tint;
-            if(k<4.5){
+            if(k<4.5 || (k>6.5 && k<8.5)){
                 // Use the same copper, lacquer, paper and glaze as the
                 // hand-held pieces. The board remains in a steady key light.
-                float material=k<.5?31.:k<1.5?27.:k<2.5?32.:k<3.5?34.:28.;
+                float material=k<.5?31.:k<1.5?27.:k<2.5?32.:k<3.5?34.:k<4.5?28.:k<7.5?26.:30.;
                 float3 sky=lerp(float3(.99,.87,.69),saturate(_IslandLight),.29);
                 float3 fired=Kiln(material,c,i.pos,n,float3(0.,0.,1.),key,sky,t,.81,3.);
-                float mix=k<.5?.92:k<1.5?.92:k<2.5?.78:k<3.5?.45:.82;
+                float mix=k<1.5?.92:k<2.5?.78:k<3.5?.45:.89;
                 c=lerp(c*(.83+.16*face),fired,mix);
                 if(k<.5)c*=.81+.34*wash(p*float2(9,41)+sin(p.yx*7)*.7);
                 if(abs(k-3.)<.2)c+=.081*c+.109*edge;

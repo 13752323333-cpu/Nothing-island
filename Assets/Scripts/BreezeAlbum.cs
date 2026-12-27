@@ -6,9 +6,9 @@ using static ForestMesh;
 // Its metal pieces sit above the binding and the pressed birch leaves.
 internal sealed partial class BreezeStage {
     static void Album(ForestMesh m){
-        var bark=C(0x6a3932);
-        var gilt=C(0xcd9053);
-        var paper=C(0xe2c08c);
+        var bark=IslandPigments.Heartwood;
+        var gilt=IslandPigments.Brass;
+        var paper=Color.Lerp(IslandPigments.Gilt,IslandPigments.Paper,.46f);
         for(int s=-1;s<=1;s+=2){
             Bar(m,4.11f*s,0,0,.22f,4.21f,bark,0);
             Bar(m,0,s*2.044f,0,8.51f,.141f,bark,0);

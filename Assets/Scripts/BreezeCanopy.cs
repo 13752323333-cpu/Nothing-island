@@ -6,7 +6,7 @@ internal sealed partial class BreezeStage {
     static void Arch(ForestMesh m){
         // A high curved lintel and three bronze hangers. Nothing opaque
         // behind the instruments. The grove fills the gaps in the joinery.
-        Color teak=C(0x703823),lacquer=C(0x8c3625),green=C(0x134d4f);
+        Color teak=IslandPigments.Heartwood,lacquer=IslandPigments.Cinnabar,green=IslandPigments.Pine;
         for(int s=-1;s<=1;s+=2){
             var left=P(4.27f*s,-3.4f);
             var right=P(4.27f*s,2.11f);

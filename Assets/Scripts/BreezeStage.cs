@@ -12,7 +12,7 @@ internal sealed partial class BreezeStage : System.IDisposable {
     readonly System.Collections.Generic.List<Mesh> meshes=new System.Collections.Generic.List<Mesh>();
     Part focus,token,outline;
     Vector3 lookout;
-    public bool Scenic=>game.Island>=2 && game.Island<=5;
+    public bool Scenic=>!game.ForestRun;
     float lastTime;
     readonly float[] angles=new float[4];
 
@@ -57,7 +57,7 @@ internal sealed partial class BreezeStage : System.IDisposable {
         set[0]=Make(label,build);
         for(int i=1;i<n;i++)set[i]=Copy(set[0]);
     }
-    public BreezeStage(BreezeTrial game,Meadow world){
+    public BreezeStage(BreezeTrial game,Meadow world,ShoreKin shore,Vector3 player){
         this.game=game;
         root.name=game.Title;
         mat.SetFloat("_Dialect",game.Island);
@@ -68,8 +68,8 @@ internal sealed partial class BreezeStage : System.IDisposable {
             return;
         }
         if(WaterSet)SetWater(world);
-        else if(Scenic)lookout=world.stories.spots[game.Island];
-        else Make("漆木嵌金",m=>Casing(m,game.Island));
+        else AtInstrument(shore,player);
+        if(game.Island==1 || game.Island==6)Make("漆木嵌金",m=>Casing(m,game.Island));
         switch(game.Island){
             case 1:
                 for(int i=0;i<4;i++){
@@ -126,17 +126,60 @@ internal sealed partial class BreezeStage : System.IDisposable {
                 break;
         }
     }
+    // Look away from the hand that opened the case. Staging at a fixed
+    // story marker used to put another puzzle, or even the player, behind
+    // the bells. The background now belongs to the chosen bend in the trail.
+    void AtInstrument(ShoreKin shore,Vector3 player){
+        if(game.ForestRun || WaterSet)return;
+        int id=BreezeTrial.Site(game.Island);
+        var seat=shore.Sites[id];
+        var away=seat-player;away.y=0;
+        var forward=-shore.Front(id);
+        if(away.sqrMagnitude>.09f && Vector3.Dot(away.normalized,forward)<-.14f)forward=away.normalized;
+        bool sky=game.Island==5;
+        if(game.Island==4)forward=Glade(shore,seat,away,forward);
+        float elevation=sky?3.51f:game.Island==4?2.36f:1.67f;
+        lookout=seat+Y*elevation+forward*.376f;
+        bearing=Atan2(forward.x,forward.z)*Rad2Deg;
+    }
+    // Bells hang best against distant trunks, not a bank two steps away.
+    // Sample the entire opening once, including the clappers at either side.
+    static Vector3 Glade(ShoreKin shore,Vector3 seat,Vector3 away,Vector3 preferred){
+        float best=float.NegativeInfinity;
+        var choice=preferred;
+        var perch=seat+Y*2.36f;
+        int toy=BreezeTrial.Site(shore.Island);
+        for(int i=0;i<28;i++){
+            var d=Quaternion.Euler(0,i*360f/28,0)*preferred;
+            if(away.sqrMagnitude>.09f && Vector3.Dot(d,away.normalized)<-.15f)continue;
+            float score=Vector3.Dot(preferred,d)*3;
+            for(int j=-2;j<=2;j++){
+                var ray=Quaternion.Euler(0,j*14,0)*d;
+                float depth=IslandContact.Reach(perch,ray,24,.52f);
+                float low=IslandContact.Reach(perch,(ray-Y*.205f).normalized,19,.38f);
+                score+=Min(depth,17)+.71f*low-Max(0,8-low)*2;
+            }
+            for(int j=0;j<shore.Sites.Length;j++){
+                if(j==toy)continue;
+                var delta=shore.Sites[j]-seat;delta.y=0;
+                if(Vector3.Dot(d,delta.normalized)>.741f)score-=Max(0,43-delta.magnitude);
+            }
+            if(score<=best)continue;
+            best=score;choice=d;
+        }
+        return choice;
+    }
+
+    float bearing;
     public float Frame(float aspect,ref Vector3 eye,ref Vector3 focus){
         if(WaterSet)return OverWater(aspect,ref eye,ref focus);
         float t=game.Age+game.FinishAge;
-        if(game.Island==5){
-            eye=lookout+P(0,2.47f,6.1f);
-            focus=eye+Quaternion.Euler(-22,92+1.81f*Sin(.31f*t),0)*Z;
-            return 56;
-        }
-        eye=lookout+P(0,2.47f,4.88f);
-        focus=eye+Quaternion.Euler(-7+1.32f*Sin(.58f*t),211,0)*Z;
-        return 54;
+        eye=lookout;
+        bool stars=game.Island==5,chimes=game.Island==4;
+        float pitch=stars?-38:chimes?-2.5f:13;
+        float breath=Sin(.38f*t);
+        focus=eye+Quaternion.Euler(pitch+.46f*breath,bearing+.83f*Sin(t*.28f),0)*Z;
+        return stars?49:chimes?45:44;
     }
 
     public bool Cursor(Camera eye,Vector3 screen,out float x){

@@ -213,6 +213,24 @@ internal static class RelicChecks {
                 int index=BreezeTrial.Site(island);
                 player=kin.Sites[index]+kin.Front(index)*2.27f;
                 int region=island==HiddenCove.Index?-1:island;
+                var opening=kin.Sites[index];
+                var slot=world.wild.ShoreSite(island,index);
+                Check((opening-slot).sqrMagnitude<.0001f,"detached setting "+island);
+                var play=new BreezeTrial(island,false,kin.Sites);
+                play.FitToGround(world);
+                kin.Inspect(false);
+                using(var stage=new BreezeStage(play,world,kin,player)){
+                    kin.OnStage(island,stage.Scenic);
+                    var at=player+Vector3.up*1.44f;
+                    var focus=play.ForestRun?play.Gates[0]:opening;
+                    float lens=stage.Scenic?stage.Frame(w/(float)h,ref at,ref focus):61;
+                    Check(float.IsFinite((focus-at).sqrMagnitude) && lens>20 && lens<85,"stage lens "+island);
+                    eye.fieldOfView=lens;
+                    eye.transform.SetPositionAndRotation(at,Quaternion.LookRotation(focus-at));
+                    stage.Show(eye);
+                    Shoot("play"+island,at,focus,lens,player,time,region);
+                    kin.OnStage(island,false);
+                }
                 for(int step=0;step<2;step++){
                     if(step==1)Check(story.Help(island,index),"play "+island);
                     for(int k=0;k<104;k++)kin.Animate(time+=.043f,.043f,story,visit,player);
@@ -295,7 +313,7 @@ internal static class RelicChecks {
             house.Step(0,reader,37,2,true,returned,127);
             Look("return",reader,0,37,doorstep.Study(false,true),doorstep.Study(true,true));
             eye.targetTexture=null;
-            foreach(string key in new[]{"TideGlass","Undersea","ShoreKin","RainLetter","RainKeeper"}){
+            foreach(string key in new[]{"TideGlass","Undersea","ShoreKin","RainLetter","RainKeeper","TrailSetting","BreezeStage","RainPaper"}){
                 var shader=Resources.Load<Shader>(key);
                 Check(shader && shader.isSupported && !ShaderUtil.ShaderHasError(shader),"shader "+key);
             }
