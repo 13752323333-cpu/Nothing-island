@@ -5,11 +5,13 @@ using UnityEngine;
 // including time on another island, and survive saving halfway through.
 internal sealed partial class DewLedger {
     public const int NearbyPatches=8, Varieties=4, Patches=NearbyPatches+Varieties, OrderGift=14;
-    internal const int FieldSlots=Patches+Varieties, ShootCount=7*FieldSlots;
-    // Keep all 84 original indices intact, including saves made in the
-    // middle of a regrowth timer. The 28 post-story plants follow them.
-    internal static int PatchIndex(int island,int slot)=>slot<Patches?
-        island*Patches+slot:7*Patches+island*Varieties+slot-Patches;
+    internal const int TrailSlots=Patches+Varieties, WildPatches=160;
+    internal const int FieldSlots=TrailSlots+WildPatches, ShootCount=7*FieldSlots;
+    // Append the wild patches after the 84 original and 28 trail timers.
+    // All blocks are multiples of four so Species works for slots and save ids.
+    internal static int PatchIndex(int island,int slot)=>slot<Patches?island*Patches+slot:
+        slot<TrailSlots?7*Patches+island*Varieties+slot-Patches:
+        7*TrailSlots+island*WildPatches+slot-TrailSlots;
     public const float Regrow=120;
     public const int HerbTrail=8+Sites, PickTrail=HerbTrail+7, RimTrail=PickTrail+Varieties, EndTrail=RimTrail+Varieties;
     public static readonly string[] Herbs={"绯露花","月白草","星灯穗","碧波叶"};

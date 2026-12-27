@@ -119,13 +119,8 @@ public sealed partial class IslandGame {
             flowerGuide=-1;
             butterflies.Hide();return;
         }
-        if(Seeking && MarkedHere){
-            // A marked lock has priority over incidental blooms. The
-            // butterflies and Y must agree even at the rim of the island.
-            flowerGuide=MissingPatch(current,dew.Suggested(current));
-            if(flowerGuide>=0 && (dew.shoots[grove.Patch(flowerGuide)]>0 ||
-               (grove.At(flowerGuide)-p).sqrMagnitude>(dew.makeup==4?26*26:18*18)))flowerGuide=-1;
-        }else flowerGuide=grove.Guide(dew,p,tracking,flowerGuide);
+        // Local blooms remain optional alongside a treasure route.
+        flowerGuide=grove.Guide(dew,p,tracking,flowerGuide);
         var eye=view.transform.rotation;
         var perch=p+Vector3.up*1.55f+eye*Vector3.right*.68f;
         var to=perch;

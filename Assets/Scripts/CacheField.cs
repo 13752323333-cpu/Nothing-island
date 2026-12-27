@@ -69,7 +69,8 @@ internal sealed class CacheField : IDisposable {
         internal const float HoverLimit=1.72f;
         internal bool Faces(Vector3 p){
             var q=root.InverseTransformPoint(p);
-            return q.z>=.78f && Abs(q.x)<1.79f && q.y>=-1.15f && q.y<=HoverLimit;
+            // A side approach is safe outside the lid sweep, up to the hinge line.
+            return (q.z>=.78f || q.z>=-.15f && Abs(q.x)>=1.3f) && q.y>=-1.15f && q.y<=HoverLimit;
         }
         internal bool SwingClear(Vector3? guest){
             if(!guest.HasValue)return true;
@@ -111,7 +112,9 @@ internal sealed class CacheField : IDisposable {
         }
         return false;
     }
-    readonly Transform[] drops=new Transform[9];
+    // The largest payout is the 16-coin cave plus the final 8-coin bonus.
+    readonly Transform[] drops=new Transform[24];
+    int coins;
     Material finish;
     BriarField cover;
     Transform group;
@@ -214,7 +217,7 @@ internal sealed class CacheField : IDisposable {
                 }
                 return tr;
             }
-            var body=Piece(key,m=>CacheArt.Base(m,island,fine),Y*.086f,true);
+            var body=Piece(key,m=>CacheArt.Base(m,island,fine),Y*CacheArt.BodyLift,true);
             var bottom=body.gameObject.AddComponent<BoxCollider>();
             bottom.size=new Vector3(1.52f,.68f,.978f);bottom.center=Y*.34f;
             item.lid=Piece(key+" 盖",m=>CacheArt.Lid(m,island,fine),new Vector3(0,.773f,-.458f),true);
@@ -226,7 +229,7 @@ internal sealed class CacheField : IDisposable {
             var crown=item.lid.gameObject.AddComponent<BoxCollider>();
             crown.size=new Vector3(1.48f,.18f,.715f);
             crown.center=new Vector3(0,.28f,.458f);
-            item.seal=Piece("花扣 "+island,m=>CacheArt.Seal(m,island),Y*.086f,false);
+            item.seal=Piece("花扣 "+island,m=>CacheArt.Seal(m,island),Y*CacheArt.BodyLift,false);
             item.glint=Piece("雨露星光",CacheArt.Spark,Y*1.38f,false);
             ResetBox(ledger,slot);
         }
@@ -245,12 +248,33 @@ internal sealed class CacheField : IDisposable {
         item.seal.gameObject.SetActive(fresh);
         item.glint.gameObject.SetActive(false);
     }
-    internal void Open(int slot){
+    internal void Open(int slot,int paid){
         if(opening>=0)foreach(var drop in drops)drop.gameObject.SetActive(false);
-        opening=slot;age=0;
+        opening=slot;age=0;coins=Min(paid,drops.Length);
         var item=boxes[slot];
         item.seal.gameObject.SetActive(false);
         item.glint.gameObject.SetActive(false);
+        Pour(item,item.Foot);
+    }
+    // Two rows, up to three layers. Lift the top coins first and keep
+    // the others on the insert until their turn to leave the chest.
+    void Pour(Box box,Vector3 feet){
+        int columns=Min(4,(coins+1)/2);
+        for(int j=0;j<coins;j++){
+            var tr=drops[j];
+            float u=Clamp01((age-.38f-.35f*j/Max(1,coins-1))/.76f);
+            bool lit=u<1;
+            if(lit!=tr.gameObject.activeSelf)tr.gameObject.SetActive(lit);
+            if(!lit)continue;
+            int k=coins-1-j;
+            float height=CacheArt.BodyLift+CacheArt.InsertTop+CacheArt.CoinHeight*(.5f+k/8);
+            var seat=new Vector3((k/2%columns-(columns-1)*.5f)*.287f,height,k%2==0?-.151f:.151f);
+            var start=box.root.TransformPoint(seat);
+            var lift=new Vector3(.56f*Sin(j*2.4f),1.19f+.13f*(j%3),.25f+.19f*Cos(j*2.4f));
+            tr.position=Vector3.Lerp(start,feet+Y*1.19f,u*u)+box.root.rotation*lift*Sin(u*PI);
+            tr.rotation=box.root.rotation*Quaternion.Euler(SmoothStep(-90,-17,u*4),540*u+53*j,26*Sin(PI*u));
+            tr.localScale=Vector3.one*SmoothStep(0,1,(1-u)*4);
+        }
     }
     internal int Nearby(DewLedger ledger,Vector3 feet){
         if(Island<0)return -1;
@@ -320,18 +344,7 @@ internal sealed class CacheField : IDisposable {
                 box.SetLid(1-Pow(1-f,3)+.055f*Sin(PI*Clamp01((age-.38f)/.37f)));
                 moved=true;
             }
-            for(int j=0;j<drops.Length;j++){
-                var tr=drops[j];
-                float u=Clamp01((age-.19f-j*.046f)/.83f);
-                bool lit=u>0 && u<1;
-                if(lit!=tr.gameObject.activeSelf)tr.gameObject.SetActive(lit);
-                if(!lit)continue;
-                var offset=ForestMesh.Rad(j*2.4f);
-                tr.position=Vector3.Lerp(box.Foot+Y*.62f,feet+Y*1.19f,u*u)
-                    +Sin(u*PI)*(offset*.66f+Y*(1.12f+.14f*(j%3)));
-                tr.rotation=box.root.rotation*Quaternion.Euler(-18,540*u+80*j,30);
-                tr.localScale=Vector3.one*SmoothStep(0,1,Min(u*7,(1-u)*4));
-            }
+            Pour(box,feet);
             if(age>1.52f){box.SetLid(1);opening=-1;moved=true;}
         }
         if(moved)Physics.SyncTransforms();

@@ -34,6 +34,8 @@ public sealed partial class IslandGame {
     }
     void CloseDew(){
         dewOpen=false;confirmBuy=-1;fitting?.Hide();
+        // Closing the map and interacting in the world must be separate taps.
+        noHuntFrame=Time.frameCount;pressedHunt=clickedHunt=default;
         if(craft.terrace)craft.Layout(dew);
         PlayUiTone(.1f,.96f);
     }
@@ -60,7 +62,7 @@ public sealed partial class IslandGame {
     }
     bool Pay(int id){
         if(dew.Has(id))return true;
-        if(dew.dew<DewLedger.Cost(id)){Notice("雨露不足，去山野寻珍或参加巡游吧");return false;}
+        if(dew.dew<DewLedger.Cost(id)){Notice("雨露不足");return false;}
         if(confirmBuy!=id){confirmBuy=id;return false;}
         confirmBuy=-1;
         return dew.Purchase(id);
@@ -136,26 +138,24 @@ public sealed partial class IslandGame {
         }
         if(dewTab==4 && styleChoice<6 && Input.GetKeyDown(KeyCode.F))TurnJewel();
         if(dewTab==4 || dewTab==5)fitYaw+=Axis(KeyCode.D,KeyCode.A)*Time.unscaledDeltaTime*84;
-        if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter))DewAction();
+        if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter) ||
+            dewTab==CachePage && Input.GetKeyDown(KeyCode.Z))DewAction();
     }
     void DewHud(float w,float h){
         bool full=FreeToVisit;
         float top=traceReturn || !full || WildWalk || MailRun || deep.Charting?152:96;
-        var label=new Rect(26,top,248,36);
+        if(CacheHud(top,full))return;
+        var label=new Rect(26,top,224,36);
         if(full){
-            if(ActionButton(label,"M   雨后手记      ·      雨露 "+dew.dew,false,false,.93f,15,!sailing))OpenDew();
+            if(ActionButton(label,"M   手记     雨露 "+dew.dew,false,false,.93f,15,!sailing))OpenDew();
         }else if(grove.Island>=0 || tracking>=DewLedger.HerbTrail){
-            if(ActionButton(label,"U   花草笺     ·     雨露 "+dew.dew,false,false,.89f,15))OpenDew(5);
+            if(ActionButton(label,"U   花草     雨露 "+dew.dew,false,false,.89f,15))OpenDew(5);
         }else return;
-        if(full && CacheHud(top)){
-            if(NearbyBox<0)HerbPrompt(top+30,true);
-            return;
-        }
         if(!sailing)HerbPrompt(top,full);
         if(sailing){
-            var help=new Rect(w*.5f-260,h-72,520,42);
+            var help=new Rect(w*.5f-161,h-72,322,42);
             Pill(help,.9f);
-            Label(help,"WASD 划船      V / 空格 下船      Tab 手记      C 随风      R 回岸",15);
+            Label(help,"WASD 划船      空格 下船      R 回岸",15);
         }
         string info=null,detail=null;
         int mark=NearbyMark();
@@ -208,11 +208,13 @@ public sealed partial class IslandGame {
         DewText(x+30,y+14,214,live?"树冠小屋":full?"雨 后 手 记":"花 草 笺",24);
         DewText(x+width-248,y+14,150,"雨露    "+dew.dew,19,UiGold);
         if(ActionButton(new Rect(x+width-93,y+13,70,34),"关闭",fontSize:15)){CloseDew();return;}
-        if(!full)DewText(x+30,y+58,976,"靠近草药按 Z 采摘，采过的草药会在两分钟后长好。调好的花露可以一直使用。",16,UiCeladon);
+        if(!full)DewText(x+30,y+58,976,"Z 采摘    2 分钟长好",16,UiCeladon);
         else for(int column=0;column<=DewTabs.Length;column++){
             float step=(width-48)/(DewTabs.Length+1);
             int i=column==0?CachePage:column-1;
-            string title=column==0?"山野寻珍":DewTabs[i];
+            string title=i switch{
+                CachePage=>"寻珍",0=>"来信",1=>"小屋",2=>"伙伴",3=>"巡游",4=>"工坊",5=>"花草",_=>DewTabs[i]
+            };
             string key=column==0?"T":column.ToString();
             if(TabButton(new Rect(x+24+column*step,y+60,step,39),live?title.Substring(title.Length-2):key+"   "+title,dewTab==i)){
                 if(i!=dewTab){SwitchDew(i);return;}
@@ -232,10 +234,13 @@ public sealed partial class IslandGame {
         Hairline(x+24,y+556,width-48);
         bool notice=dewNotice!=null && Time.unscaledTime<noticeUntil;
         string keys=live?"↑↓ 选位置    ←→ 选摆件    R 旋转    回车 放置":dewTab==5?"↑↓ 选栏目    ←→ 选择    回车 确认    A / D 转身    U 收起":dewTab==6?"1–7 翻页      回车 循墨      M / Esc 收起":dewTab==4?"1–7 翻页    方向键选择    A / D 转动    R 远近    回车 确认    M 收起":"1–7 翻页      方向键选择      回车确认      M / Esc 收起";
-        if(dewTab==CachePage)keys="↑↓ 选岛    ←→ 选箱    回车 追踪    5 工坊    U 花草笺    M 收起";
+        if(dewTab==CachePage)keys="↑↓ 换岛     ←→ 选箱     M 收起";
         DewText(x+30,y+567,width-54,notice?dewNotice:keys,15,notice?UiGold:UiMuted);
-        if(!live && tracking>=0 && ActionButton(new Rect(x+854,y+565,176,34),"停止当前指引",fontSize:15)){
-            tracking=-1;holdDew=0;dew.Save();Notice("已收起指引，进度保留");
+        if(!live && tracking>=0 && ActionButton(new Rect(x+854,y+565,176,34),"停止指引",fontSize:15)){
+            tracking=-1;holdDew=0;dew.Save();Notice("指引已停");
+        }else if(dewTab==CachePage && tracking<0 && dew.cachePin>0 &&
+            ActionButton(new Rect(x+854,y+565,176,34),"停止引路",fontSize:15)){
+            dew.cachePin=0;dew.Save();
         }
     }
     void DrawLetters(float x,float y,bool pets){

@@ -11,8 +11,7 @@ using static UnityEngine.Vector3;
 // Re-run after moving a trail, a story instrument or a stretch of coast.
 // The layout is kept as local authoring coordinates, never resampled during play.
 public static class CacheSurvey {
-    // Place each ingredient along the approach to an earlier chest. Each
-    // pair supplies a flower lock, even on a first arrival with empty bags.
+    // Keep the four original trail blooms and their saved species stable.
     public static void Herbs(){
         if(!Application.isBatchMode)throw new InvalidOperationException("Run the flower survey in batch mode.");
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
@@ -48,7 +47,7 @@ public static class CacheSurvey {
                     !Physics.CheckCapsule(hit.point+up*.86f,hit.point+up*1.97f,passage?.53f:.68f,mask,QueryTriggerInteraction.Ignore);
             }
             for(int path=0;path<plants.Length;path++){
-                int type=DewLedger.CacheHerb(i,path<2?2:4,path%2);
+                int type=(i+path+2)%DewLedger.Varieties;
                 var box=field.boxes[path];
                 var from=box.Mouth+box.root.forward*(box.Cave?.46f:2.45f);
                 Vector3 best=default;

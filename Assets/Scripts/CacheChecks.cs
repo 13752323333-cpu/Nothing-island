@@ -29,15 +29,11 @@ public static class CacheChecks {
                 }
                 trials++;
                 var d=new DewLedger();
+                int stock=trials%2==0?0:7;
+                for(int k=0;k<d.herbs.Length;k++)d.herbs[k]=stock;
                 foreach(int slot in order){
                     d.cachePin=island*5+slot+1;
                     Need(d.Suggested(island)==slot,"chosen site");
-                    if(d.NeedsHerbs(island,slot)){
-                        int a=DewLedger.CacheHerb(island,slot,0),b=DewLedger.CacheHerb(island,slot,1);
-                        d.herbs[a]++;
-                        Need(a!=b && d.Unseal(island,slot)==0 && d.herbs[a]==1 && d.MissingHerb(island,slot)==b,"partial seal");
-                        d.herbs[b]++;
-                    }
                     int before=d.dew;
                     int prize=d.Unseal(island,slot);
                     Need(prize>0 && d.cachePin==0 && d.Unseal(island,slot)==0 && d.dew==before+prize,"double collection");
@@ -47,13 +43,12 @@ public static class CacheChecks {
                 int visited=0;
                 for(int j=0;j<5;j++){
                     int n=d.Suggested(island);
-                    Need(d.CacheAvailable(island,n) && d.Unseal(island,n)==0,"no free repeats");
-                    for(int k=0;k<2;k++)d.herbs[DewLedger.CacheHerb(island,n,k)]++;
+                    Need(d.CacheAvailable(island,n),"renewed site");
                     Need(d.Unseal(island,n)==6 && d.Unseal(island,n)==0,"single spring chest");
                     visited|=1<<n;
                 }
                 Need(visited==31 && d.Surveyed==5 && d.springHarvest==5 && d.dew==84,"all five renewed");
-                foreach(int n in d.herbs)Need(n==0,"exact costs");
+                foreach(int n in d.herbs)Need(n==stock,"currency only, even on renewal");
                 Need(d.Purchase(0) && d.dew==84-DewLedger.Cost(0),"spend in original workshop");
             }
             Permute(0,0);
@@ -65,7 +60,7 @@ public static class CacheChecks {
     }
     // Start at the landing once per tour. Follow the real capsule and the
     // same ground route as the light trail. A cave's last stretch is on foot.
-    static void Tour(Meadow world,SpiritMotor motor,WalkRoute route,CacheField field,HerbGarden garden,int isle,bool reverse,bool fast){
+    static void Tour(Meadow world,SpiritMotor motor,WalkRoute route,CacheField field,int isle,bool reverse,bool fast){
         var home=isle==HiddenCove.Index?HiddenCove.Spawn:world.chart.Home(isle);
         var book=new DewLedger();
         var pos=motor.Reset(home);
@@ -96,13 +91,6 @@ public static class CacheChecks {
         for(int ix=0;ix<5;ix++){
             int slot=reverse?4-ix:ix;
             var box=field.boxes[slot];
-            int missing;
-            while((missing=book.MissingHerb(isle,slot))>=0){
-                int h=garden.Nearest(book,pos,missing);
-                Need(h>=0,"no local herbs");
-                Travel(garden.At(h),1.84f,"herb "+h);
-                Need(garden.Nearest(book,pos)==h && field.Nearby(book,pos)<0 && book.Pick(garden.Patch(h)),"picker "+isle+"/"+h);
-            }
             Travel(box.TrailEnd,.76f,"trail "+slot);
             if(box.Cave)Travel(box.Foot+box.root.forward*1.68f,.31f,"interior "+slot,false);
             if(field.Nearby(book,pos)!=slot || !box.Faces(pos) || !box.SwingClear(pos))
@@ -111,7 +99,7 @@ public static class CacheChecks {
                 "reach latch "+isle+"/"+slot+" at "+pos);
         }
         Travel(home,2.45f,"return");
-        Need(book.Spring(isle) && book.dew>=54,"complete tour");
+        Need(book.Spring(isle) && book.dew==54,"complete tour");
         Debug.Log($"Hunt tour {isle} reverse={reverse} fast={fast} legs={legs} length={length:F1}m");
     }
     public static void Run(){
@@ -138,10 +126,11 @@ public static class CacheChecks {
             shore.Bind(world,i,new RainStory(false,255,memory:4));
             Physics.SyncTransforms();
             garden.Step(craft,d,world,shore,i);
-            Need(garden.Count==DewLedger.Patches,"unopened trail "+i);
+            Need(garden.Count==DewLedger.FieldSlots,"wild flowers from arrival "+i+" "+garden.Count);
+            var sample=garden.At(garden.Count-1);
             field.Bind(world,craft,d,i);
-            garden.Step(craft,d,world,shore,i,true);
-            Need(garden.Count==DewLedger.FieldSlots,"post-story flowers "+i);
+            var sectors=new int[8];
+            var coast=world.wild.atlas.regions[i];
             var bag=new DewLedger();
             for(int h=0;h<garden.Count;h++){
                 int kind=DewLedger.Species(h);
@@ -151,7 +140,13 @@ public static class CacheChecks {
                     !Physics.CheckCapsule(herb+Vector3.up*.87f,herb+Vector3.up*1.91f,.62f,
                         1<<IslandContact.Layer,QueryTriggerInteraction.Ignore),"blocked plant "+plant);
                 Vector3 standing;
-                if(h<DewLedger.Patches)standing=motor.Reset(herb);
+                if(h>=DewLedger.TrailSlots){
+                    var v=herb-coast.origin;
+                    sectors[Mathf.FloorToInt((Mathf.Atan2(v.z,v.x)+Mathf.PI)*4/Mathf.PI)%8]++;
+                    standing=motor.Reset(herb);
+                    Need(field.Nearby(d,standing)<0 && coast.Edge(herb)>2.9f,"separate from chest and water "+plant);
+                    for(int k=0;k<h;k++)Need(WildAtlas.Region.Distance2(garden.At(k),herb)>30,"wild spacing "+plant);
+                }else if(h<DewLedger.Patches)standing=motor.Reset(herb);
                 else{
                     int path=(kind+2-i+8)%DewLedger.Varieties;
                     var box=field.boxes[path];
@@ -171,11 +166,13 @@ public static class CacheChecks {
                     garden.Guide(bag,standing,DewLedger.PickTrail+kind,-1)==h &&
                     bag.Pick(garden.Patch(h)),"stand and harvest "+plant);
             }
-            garden.Step(craft,d,world,shore,i);
-            Need(garden.Count==DewLedger.Patches,"pre-story return "+i);
-            garden.Step(craft,d,world,shore,i,true);
+            foreach(int amount in sectors)Need(amount>=4,"unplanted sector "+i);
+            Debug.Log("Forage "+i+" plants="+garden.Count+" by sector="+string.Join(",",sectors));
+            garden.Step(craft,d,world,shore,-1);
+            garden.Step(craft,d,world,shore,i,sample);
+            Need(garden.Count==DewLedger.FieldSlots && garden.At(garden.Count-1)==sample,"stable after return "+i);
             foreach(bool reverse in new[]{false,true})foreach(bool fast in new[]{false,true}){
-                try{Tour(world,motor,route,field,garden,i,reverse,fast);}
+                try{Tour(world,motor,route,field,i,reverse,fast);}
                 catch(InvalidOperationException e){Debug.LogError($"Hunt tour {i} reverse={reverse} fast={fast} {e.Message}");failedTours++;}
             }
             for(int j=0;j<field.boxes.Length;j++){
@@ -184,6 +181,10 @@ public static class CacheChecks {
                 var foot=box.Foot;
                 var f=box.root.forward;
                 Need(!box.Faces(foot-f*1.43f) && !box.SwingClear(foot-f*.71f),"hinge safety "+key);
+                foreach(int side in new[]{-1,1}){
+                    var edge=foot+box.root.right*(side*1.68f);
+                    Need(box.Faces(edge) && box.SwingClear(edge) && !box.Faces(edge-f*.65f),"side reach "+key);
+                }
                 var hover=foot+f*1.72f+Vector3.up*1.48f;
                 Need(box.Faces(hover) && field.Nearby(d,hover)==j,"low glide at latch "+key);
                 Need(!box.Faces(hover+Vector3.up*.7f) && field.Nearby(d,hover+Vector3.up*.7f)<0 &&
@@ -227,9 +228,24 @@ public static class CacheChecks {
                 Need(field.Discover(d,pos,lens)==j && field.Discover(d,pos,lens)<0,"first sight "+key);
                 var visited=DewLedger.Decode(JsonUtility.ToJson(d));
                 Need((visited.seenBoxes[i]&(1<<j))!=0 && visited.CacheAvailable(i,j),"seen before claim "+key);
-                d.herbs=new[]{2,2,2,2};
-                Need(d.Unseal(i,j)>0,"payment "+key);
-                field.Open(j);
+                int paid=d.Unseal(i,j);
+                Need(paid>0,"payment "+key);
+                field.Open(j,paid);
+                int contents=0;
+                Vector3[] disc=null;
+                foreach(Transform child in box.root.parent){
+                    if(child.name!="金雨露" || !child.gameObject.activeSelf)continue;
+                    disc??=child.GetComponent<MeshFilter>().sharedMesh.vertices;
+                    var toBox=box.root.worldToLocalMatrix*child.localToWorldMatrix;
+                    foreach(var vertex in disc){
+                        var v=toBox.MultiplyPoint3x4(vertex);
+                        if(Mathf.Abs(v.x)>.58f || Mathf.Abs(v.z)>.33f ||
+                            v.y<CacheArt.BodyLift+CacheArt.InsertTop-.0005f || v.y>.71f)
+                            Need(false,"coin clipping "+key+" "+v.ToString("F5"));
+                    }
+                    contents++;
+                }
+                Need(contents==paid,"one coin per dew "+key);
                 // A companion may move into the lid after the payment.
                 field.Tick(d,0,.1f,pos,pos+Vector3.up,foot-f*.62f);
                 Need(box.angle==0 && field.Animating && !d.CacheAvailable(i,j),"blocked lid "+key);
@@ -259,7 +275,7 @@ public static class CacheChecks {
         }
         UnityEngine.Object.DestroyImmediate(lens.gameObject);
         Need(failedTours==0,"unreachable treasure routes "+failedTours);
-        Debug.Log($"Treasure sites passed {routes} round trips, 35 sightings and lids, 14 hollows, 112 herbs and seven reloads");
+        Debug.Log($"Treasure sites passed {routes} round trips, 35 sightings and lids, 14 hollows, {DewLedger.ShootCount} herbs and seven reloads");
     }
 }
 #endif

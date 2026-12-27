@@ -50,7 +50,7 @@ public sealed partial class IslandGame {
         }
         tracking=id;holdDew=0;dew.Save();CloseDew();
         if(FreeToVisit && (current!=shore || deep.Active || aloft || OnDeck || grove.Island!=shore))Return(shore);
-        Say(NameOf(shore)+"    ·    Y 朝向目标    ·    Z 采摘或送出");
+        Say(NameOf(shore)+"    Z 采摘或送出");
     }
     static readonly string[] PickNames=System.Array.ConvertAll(DewLedger.Herbs,s=>"Z 采摘 · "+s);
     DewGoal HerbGoal(int index){
@@ -63,16 +63,7 @@ public sealed partial class IslandGame {
         string label=left>0?DewLedger.Herbs[type]+" · "+CeilToInt(left)+" 秒后长好":PickNames[type]+(j>=0 && dew.FirstSprig(grove.Patch(j))?" +3":"");
         return new DewGoal(i,j<0?p:grove.At(j),label,DewAct.Pick,2.68f);
     }
-    // The prompt and Z should agree when a small cluster puts multiple
-    // plants within arm's reach. A ready lock ingredient wins the tie.
-    int LocalSprig(){
-        if(Seeking && MarkedHere){
-            int herb=MissingPatch(current,dew.Suggested(current));
-            if(herb>=0 && dew.shoots[grove.Patch(herb)]<=0 &&
-                (grove.At(herb)-p).sqrMagnitude<=2.68f*2.68f)return herb;
-        }
-        return grove.Nearest(dew,p);
-    }
+    int LocalSprig()=>grove.Nearest(dew,p);
     void GatherHerbs(){
         if(grove.Island<0)return;
         bool order=tracking>=DewLedger.HerbTrail && tracking<DewLedger.PickTrail;
@@ -106,7 +97,7 @@ public sealed partial class IslandGame {
         sound.Reply(IslandSound.Fx.Chop,grove.At(slot),.32f,14);
         sound.Reply(IslandSound.Fx.Leaves,grove.At(slot),.2f,14);
         dew.Save();self.Cue(SpiritGestures.Gesture.CatchLight);Ring();
-        Say(DewLedger.Herbs[type]+" +1    ·    "+(first?"外环初采    雨露 +3":"共 "+dew.herbs[type]+" 株    ·    U 花草笺"));
+        Say(DewLedger.Herbs[type]+" +1"+(first?"    雨露 +3":""));
     }
     void HerbPrompt(float top,bool full){
         if(grove.Island<0)return;

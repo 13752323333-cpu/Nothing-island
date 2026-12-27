@@ -75,7 +75,7 @@ internal sealed class WildAtlas {
         internal float Trail(Vector3 p)=>FarTrails.Distance(id,radius,p.x-origin.x,p.z-origin.z);
         bool Blocked(Vector3 p,float r)=>land==null?route.Contains(p,r):paths.Blocked(id,p,r);
         internal bool Wet(Vector3 p)=>water.At(p)!=null;
-        bool Tree(Vector3 q,float limit){
+        internal bool Tree(Vector3 q,float limit){
             var c=Cell(q,10);
             int span=limit>6.65f?2:1;
             for(int j=-span;j<=span;j++)for(int k=-span;k<=span;k++){

@@ -5,6 +5,7 @@ using static ForestMesh;
 // The local +Z face carries the catch. The moving part is modeled around
 // its back hinge so every inlay follows the wood as the lid opens.
 internal static class CacheArt {
+    internal const float BodyLift=.086f,InsertTop=.451f,CoinHeight=.054f;
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
     static readonly Color Dark=C(0x352123), Cedar=C(0x9c482e),Light=C(0xd3843e),
         Brass=C(0xd79c41),Gold=C(0xffce64),Black=C(0x292633),Jade=C(0x19645f);
@@ -21,7 +22,12 @@ internal static class CacheArt {
         // The recessed bottom, lining and individual walls remain visible after looting.
         Plate(m,Y*.128f,1.53f,.12f,.98f,Dark,0);
         Plate(m,Y*.162f,1.55f,.039f,1,Brass);
-        Plate(m,Y*.195f,1.39f,.073f,.85f,C(0x5c2034),0);
+        // The velvet insert supports the discs just below the opening.
+        Plate(m,Y*(InsertTop-.03f),1.23f,.06f,.74f,C(0x692339),0);
+        for(int side=-1;side<=1;side+=2){
+            Plate(m,V(.59f*side,InsertTop,0),.012f,.005f,.69f,Brass);
+            Plate(m,V(0,InsertTop,.342f*side),1.18f,.005f,.012f,Brass);
+        }
         for(int s=-1;s<=1;s+=2){
             Plate(m,X*(s*.665f)+Y*.409f,.088f,.49f,.84f,Cedar,0);
             Plate(m,Y*.416f+Z*(.412f*s),1.42f,.486f,.076f,Dark,0);
@@ -124,12 +130,15 @@ internal static class CacheArt {
         }
     }
     internal static void Coin(ForestMesh m){
-        m.Tube(-Z*.026f,Z*.026f,.111f,.111f,Brass,18,1,false);
+        const float face=CoinHeight*.5f-.008f;
+        m.Tube(-Z*face,Z*face,.111f,.111f,Brass,18,1,false);
         for(int i=-1;i<=1;i+=2){
-            var o=Z*(i*.028f);
-            m.Hoop(o,X,Y,.086f,.011f,Gold,3,16);
-            m.Oval(o-Y*.018f,V(.036f,.043f,.013f),Gold,3);
-            m.Tube(o,o+Y*.061f,.032f,.002f,Gold,7,3,false);
+            var o=Z*(i*face);
+            m.Hoop(o,X,Y,.086f,.008f,Gold,3,16);
+            m.Oval(o-Y*.018f,V(.036f,.043f,.007f),Gold,3);
+            var basePt=o+Z*(i*.003f);
+            var tip=basePt+Y*.061f;
+            m.Quad(basePt-X*(i*.032f),basePt+X*(i*.032f),tip+X*(i*.002f),tip-X*(i*.002f),Gold,3);
         }
     }
     internal static void Spark(ForestMesh m){

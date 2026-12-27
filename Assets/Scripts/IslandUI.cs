@@ -416,6 +416,7 @@ public sealed partial class IslandGame {
             DrawKeyStrip(w,h,HeightKeys);
             return;
         }
+        if(Seeking && !rest && !swimming)return;
         if(clock>=40 && !aloft && !rest && !swimming && !deep.Active)return;
         var keys=rest?RestKeys:ride.Active?(ride.Seated?RideKeys:MountKeys):
             haven>=0 || aloft && grounded && SkyIslands.Nearby(p)>=0?HavenKeys:
@@ -425,22 +426,22 @@ public sealed partial class IslandGame {
         DrawKeyStrip(w,h,keys);
     }
     static readonly (string key,string label)[]
-        RestKeys={("F","起身"),("E","摇铃"),("Tab","手记"),("H","隐界面")},
-        RideKeys={("鼠标","环视"),("G","离开"),("空格","飞起"),("Shift","下降"),("R","回岛")},
-        MountKeys={("G","取消靠近"),("R","回岛")},
-        HavenKeys={("WASD","漫游"),("E","共鸣"),("F","坐下"),("空格","飞起"),("G","骑云鳐"),("Tab","海图")},
+        RestKeys={("F","起身"),("E","摇铃")},
+        RideKeys={("G","离开"),("空格/Shift","升降"),("R","回岛")},
+        MountKeys={("G","取消"),("R","回岛")},
+        HavenKeys={("E","共鸣"),("F","坐下"),("空格","飞起"),("G","骑云鳐")},
         HomeKeys={("R","回雾杉岛寻旧门"),("Tab","手记")},
         BellKeys={("WASD","移动"),("E","靠近红绳"),("空格","提绳"),("R","回岛")},
-        FlightKeys={("WASD","飞行"),("Q","乘风"),("G","骑云鳐"),("空格/Shift","升降"),("Tab","云图"),("R","回岛")},
-        ReturnKeys={("Q","加速"),("Shift/空格","潜浮"),("Tab","海图"),("B","返回潭口")},
-        DiveKeys={("Q","加速"),("Shift/空格","潜浮"),("E","共鸣"),("Tab","海图"),("B","返回潭口")},
-        SpringKeys={("长按 Shift","潜入深海"),("空格","上浮"),("E","摇铃")},
-        SealedKeys={("提示","净化岸上后可下潜"),("空格","上浮"),("E","摇铃")},
+        FlightKeys={("Q","乘风"),("空格/Shift","升降"),("G","骑云鳐"),("R","回岛")},
+        ReturnKeys={("Shift/空格","潜浮"),("Tab","海图"),("B","回潭口")},
+        DiveKeys={("Shift/空格","潜浮"),("E","共鸣"),("Tab","海图"),("B","回潭口")},
+        SpringKeys={("长按 Shift","下潜"),("空格","上浮")},
+        SealedKeys={("提示","净化后可下潜"),("空格","上浮")},
         RiseKeys={("空格","上浮"),("E","摇铃")},
         LiftKeys={("空格","飞起"),("E","摇铃")},
-        HeightKeys={("WASD","低飞"),("Q","加速"),("松开空格","悬停"),("Shift","下降")},
-        FreeKeys={("WASD","移动"),("空格/Shift","起落"),("E","回应"),("C","云海"),("F","坐下"),("Tab","手记")},
-        GlideKeys={("WASD","低飞"),("空格/Shift","升降"),("Q","加速"),("E","互动"),("Tab","手记"),("J","光路"),("C","随风")},
+        HeightKeys={("松开空格","悬停"),("Shift","下降")},
+        FreeKeys={("WASD","移动"),("空格/Shift","起落"),("E","回应"),("Tab","手记")},
+        GlideKeys={("WASD","移动"),("空格/Shift","升降"),("E","互动"),("J","光路")},
         CombatKeys={("按住 E","铃光"),("G","莲光法术"),("F","护翼反击"),("WASD","闪避"),("1","转向"),("长按 B","静听"),("R","离开")};
     (string key,string label)[] SwimKeys(){
         var pool=meadow.pools.At(p);

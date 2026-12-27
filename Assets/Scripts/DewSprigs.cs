@@ -144,7 +144,7 @@ internal sealed class HerbGarden {
         for(int j=0;j<Count;j++){
             var q=points[j];
             float d=(q-feet).sqrMagnitude;
-            if(d>=second)continue;
+            if(d>=second || !visible[j])continue;
             var contact=new Vector4(q.x,q.y,q.z,sprigs[j].localScale.x*(1-InverseLerp(81,324,d)));
             if(d<closest){second=closest;b=a;closest=d;a=contact;}
             else{second=d;b=contact;}
@@ -153,7 +153,9 @@ internal sealed class HerbGarden {
         Shader.SetGlobalVector(SprigB,b);
     }
     readonly Transform[] sprigs=new Transform[DewLedger.FieldSlots];
-    readonly Vector3[] points=new Vector3[DewLedger.FieldSlots];
+    readonly bool[] visible=new bool[DewLedger.FieldSlots];
+    readonly Vector3[][] plots=new Vector3[7][];
+    Vector3[] points=new Vector3[DewLedger.FieldSlots];
     internal int Count {get;private set;}
     public int Island {get;private set;}=-1;
     public Vector3 At(int j)=>points[j];
@@ -249,28 +251,102 @@ internal sealed class HerbGarden {
         }
     }
 #endif
-    public void Step(DewCraft art,DewLedger book,Meadow world,ShoreKin company,int shore,bool after=false){
-        int count=shore<0?0:after?DewLedger.FieldSlots:DewLedger.Patches;
-        if(shore!=Island || Count!=count){
-            Island=shore;
-            Count=count;
-            for(int j=0;j<sprigs.Length;j++){
-                if(j>=Count){
-                    if(sprigs[j])sprigs[j].gameObject.SetActive(false);
-                    continue;
+    // Jitter the paths first, then cover the whole shore. Each island has
+    // its own stream and cached layout. Neither harvesting nor the frame
+    // order advances Unity's global RNG or moves a regrowing shoot.
+    int Scatter(Meadow world,Vector3[] sites){
+        var area=world.wild.atlas.regions[Island];
+        var rng=new System.Random(57103+Island*7409);
+        var boxes=new Vector3[DewLedger.CacheCount];
+        for(int k=0;k<boxes.Length;k++)boxes[k]=CacheField.Site(world,Island,k);
+        var landing=Island==HiddenCove.Index?HiddenCove.Spawn:world.chart.Home(Island);
+        const int mask=1<<IslandContact.Layer;
+        float gap=Clamp(area.radius*.074f,6.2f,11.6f);
+        bool Clear(Vector3 q,int used,float spacing){
+            if(area.Edge(q)<3 || area.Wet(q) || area.Tree(q,1.22f) ||
+                WildAtlas.Region.Distance2(q,landing)<25)return false;
+            for(int k=0;k<used;k++)
+                if(WildAtlas.Region.Distance2(q,points[k])<spacing*spacing)return false;
+            for(int k=0;k<boxes.Length;k++)
+                if(WildAtlas.Region.Distance2(q,boxes[k])<(k>=3?121:49))return false;
+            foreach(var site in sites)if(WildAtlas.Region.Distance2(q,site)<16)return false;
+            if(area.Nearest(q)<4.1f)return false;
+            foreach(var place in area.sites)
+                if(WildAtlas.Region.Distance2(q,place.Door)<9)return false;
+            return true;
+        }
+        bool Crowded(Vector3 q){
+            foreach(var cell in area.cells){
+                if(cell.bounds.SqrDistance(q)>9)continue;
+                foreach(var bush in cell.plants){
+                    float clearance=bush.kind switch{
+                        WildAtlas.Cover.Grass=>.37f,WildAtlas.Cover.Sapling=>1.95f,
+                        WildAtlas.Cover.Deadwood=>1.7f,_=>1.1f
+                    };
+                    if(WildAtlas.Region.Distance2(q,bush.foot)<clearance*clearance)return true;
                 }
-                var sprig=sprigs[j];
-                if(!sprig)sprig=sprigs[j]=art.GrowSprig(DewLedger.Species(j));
-                points[j]=j<DewLedger.Patches?Find(world,company.Sites,j):TrailPlant(world,DewLedger.Species(j));
-                sprig.SetPositionAndRotation(points[j],Quaternion.Euler(0,24+131*j,0));
-                sprig.gameObject.SetActive(true);
+            }
+            return false;
+        }
+        int count=DewLedger.TrailSlots;
+        for(int patch=0;patch<DewLedger.WildPatches;patch++){
+            for(int attempt=0;attempt<160;attempt++){
+                float angle=(float)rng.NextDouble()*PI*2;
+                float r=(float)rng.NextDouble();
+                bool nearPath=patch<32 && attempt<20;
+                var origin=nearPath?area.existing[patch%area.existing.Count]:area.origin;
+                var q=origin+Rad(angle)*(nearPath?6+12*r:area.radius*1.25f*Sqrt(r));
+                if(!Clear(q,count,attempt<60?gap:5.8f))continue;
+                q.y=area.Surface(q);
+                if(!Physics.Raycast(q+Vector3.up*1.42f,Vector3.down,out var hit,3,mask,QueryTriggerInteraction.Ignore) ||
+                    hit.normal.y<.88f || Abs(hit.point.y-q.y)>.5f)continue;
+                q=hit.point;
+                if(Crowded(q) || Physics.CheckCapsule(q+Vector3.up*.87f,q+Vector3.up*1.91f,
+                    .69f,mask,QueryTriggerInteraction.Ignore))continue;
+                points[count++]=q;
+                break;
             }
         }
-        if(Island<0)return;
+        return count;
+    }
+    void Bind(Meadow world,ShoreKin company,int shore){
+        for(int j=0;j<Count;j++)if(visible[j]){
+            sprigs[j].gameObject.SetActive(false);
+            visible[j]=false;
+        }
+        Island=shore;
+        if(shore<0){Count=0;return;}
+        if(plots[shore]==null){
+            points=new Vector3[DewLedger.FieldSlots];
+            for(int j=0;j<DewLedger.TrailSlots;j++)
+                points[j]=j<DewLedger.Patches?Find(world,company.Sites,j):TrailPlant(world,DewLedger.Species(j));
+            int used=Scatter(world,company.Sites);
+            if(used<points.Length)System.Array.Resize(ref points,used);
+            plots[shore]=points;
+        }
+        points=plots[shore];
+        Count=points.Length;
+    }
+    public void Step(DewCraft art,DewLedger book,Meadow world,ShoreKin company,int shore,Vector3? viewer=null){
+        if(shore!=Island)Bind(world,company,shore);
+        // Only the current neighbourhood needs meshes. Every flower,
+        // including distant ones, still has its own position and timer.
         for(int j=0;j<Count;j++){
+            float range=viewer.HasValue?(points[j]-viewer.Value).sqrMagnitude:0;
+            if(range>=60*60 || !viewer.HasValue && j>=DewLedger.TrailSlots){
+                if(visible[j]){sprigs[j].gameObject.SetActive(false);visible[j]=false;}
+                continue;
+            }
+            var sprig=sprigs[j];
+            if(!visible[j]){
+                if(!sprig)sprig=sprigs[j]=art.GrowSprig(DewLedger.Species(j));
+                sprig.SetPositionAndRotation(points[j],Quaternion.Euler(0,24+131*j,0));
+                sprig.gameObject.SetActive(true);visible[j]=true;
+            }
             float left=book.shoots[Patch(j)];
             float size=left<=0?1:.17f+.47f*SmoothStep(0,1,1-left/DewLedger.Regrow);
-            if(Abs(sprigs[j].localScale.x-size)>.0001f)sprigs[j].localScale=Vector3.one*size;
+            if(range>44*44)size*=1-SmoothStep(0,1,InverseLerp(44*44,60*60,range));
+            if(Abs(sprig.localScale.x-size)>.0001f)sprig.localScale=Vector3.one*size;
         }
     }
     public int Guide(DewLedger book,Vector3 p,int trail,int last){

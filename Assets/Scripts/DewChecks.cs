@@ -37,33 +37,38 @@ internal static class DewChecks {
         Require(d.Pick(0) && d.follow!=0 && d.Pick(8) && d.follow==0 && d.dew==182,"outer patrol does not repay");
         d=DewLedger.Decode("{\"orders\":1,\"makeup\":4,\"follow\":27,\"herbs\":[-4,428],\"shoots\":[-1,140]}");
         Require(d.makeup==0 && d.follow==0 && d.herbs[0]==0 && d.herbs[1]==99 && d.shoots[1]==0 && d.shoots.Length==DewLedger.ShootCount,"herb migration");
-        foreach(int stride in new[]{8,12}){
+        foreach(int stride in new[]{8,12,16}){
             var old=new DewLedger{shoots=new float[7*stride],outer=0x54321};
             for(int j=0;j<old.shoots.Length;j++)old.shoots[j]=j+.25f;
             var next=RoundTrip(old);
-            Require(next.shoots.Length==112 && next.outer==old.outer,"vintage plant migration "+stride);
+            Require(next.shoots.Length==DewLedger.ShootCount && next.outer==old.outer,"vintage plant migration "+stride);
             for(int isle=0;isle<7;isle++)for(int j=0;j<DewLedger.FieldSlots;j++){
                 int patch=DewLedger.PatchIndex(isle,j);
-                Require(next.shoots[patch]==(j<stride?old.shoots[isle*stride+j]:0),"preserve original timer");
+                int legacyIndex=stride==16?patch:isle*stride+j;
+                Require(next.shoots[patch]==(j<stride?old.shoots[legacyIndex]:0),"preserve original timer");
             }
         }
         var trail=new DewLedger();
         for(int isle=0;isle<7;isle++){
-            for(int id=0;id<DewLedger.Varieties;id++){
-                int patch=DewLedger.PatchIndex(isle,DewLedger.Patches+id);
+            Array.Clear(trail.herbs,0,trail.herbs.Length);
+            for(int j=DewLedger.Patches;j<DewLedger.FieldSlots;j++){
+                int patch=DewLedger.PatchIndex(isle,j),id=DewLedger.Species(j);
                 trail.follow=1+DewLedger.RimTrail+id;
                 Require(DewLedger.Species(patch)==id && !trail.FirstSprig(patch) && trail.Pick(patch) &&
-                    !trail.Pick(patch) && trail.follow!=0 && trail.outer==0 && trail.herbs[id]==1 &&
-                    trail.dew==24*isle,"independent trail plant");
+                    !trail.Pick(patch) && trail.follow!=0 && trail.outer==0 && trail.dew==24*isle,"independent wild plant");
             }
-            Require(trail.Unseal(isle,2)==8 && trail.Unseal(isle,4)==16,"four species open both locks");
+            Require(trail.Unseal(isle,2)==8 && trail.Unseal(isle,4)==16,"currency chests");
             trail=RoundTrip(trail);
+            foreach(int n in trail.herbs)Require(n==(DewLedger.FieldSlots-DewLedger.Patches)/4,"no herbs spent");
         }
         trail.Grow(119);
         trail=RoundTrip(trail);
         for(int patch=84;patch<trail.shoots.Length;patch++)Require(trail.shoots[patch]==1 && !trail.Pick(patch),"new shoot reload");
         trail.Grow(1);
-        for(int patch=84;patch<trail.shoots.Length;patch++)Require(trail.Pick(patch),"new shoot regrowth");
+        for(int patch=84;patch<trail.shoots.Length;patch++){
+            if(patch%120==0)Array.Clear(trail.herbs,0,trail.herbs.Length);
+            Require(trail.Pick(patch),"new shoot regrowth");
+        }
     }
     static void CheckButterflies(){
         // The old active recipe and purchase bit must resolve without
