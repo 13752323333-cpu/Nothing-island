@@ -14,8 +14,10 @@ public sealed partial class IslandGame {
         pose.posePhase=visitPhase;
         if(s.Stairs)pose.pastime=1;
         else if(s.Sitting){
-            pose.pastime=(byte)(readingHere?4:2);
+            pose.pastime=(byte)(readingHere?4:s.use==Use.Row?8:s.swing?9:2);
+            if(s.swing)pose.posePhase=InverseLerp(-.432f,.432f,swingAngle);
             var anchor=Vector3.Lerp(p,s.mark+s.front*.133f,pose.poseAmount);
+            if(s.use==Use.Row)anchor.y+=.294f*Sin(PI*pose.poseAmount);
             pose.x=anchor.x;pose.y=anchor.y;pose.z=anchor.z;
         }else if(s.Reading)pose.pastime=3;
         else if(s.use==Use.Tea)pose.pastime=5;
@@ -46,12 +48,19 @@ public sealed partial class IslandGame {
 }
 
 internal sealed partial class HearthMap {
-    readonly Transform[,] carried=new Transform[2,2];
-    Transform HandProp(int actor,bool tea){
-        int id=tea?1:0;
+    readonly Transform[,] carried=new Transform[2,3];
+    Transform HandProp(int actor,int id){
         if(carried[actor,id])return carried[actor,id];
         var m=new ForestMesh(772+actor);
-        if(tea){
+        if(id==2){
+            // The shaft runs along local X. Its grip is centred between
+            // the palms so both hands and the blade travel on one arc.
+            m.Tube(-X*.294f,X*1.15f,.027f,.035f,Board,10,8,false);
+            m.Oval(-X*.31f,V(.043f,.048f,.049f),Brass,7);
+            m.Oval(X*1.19f,V(.383f,.026f,.109f),Board,8,11,6);
+            m.Oval(X*1.23f+Y*.023f,V(.319f,.009f,.026f),Ink,8);
+            for(int j=0;j<4;j++)m.Tube(X*(.413f+j*.027f),X*(.432f+j*.027f),.041f,.041f,Cord,10,9,false);
+        }else if(id==1){
             m.Tube(-Y*.07f,Y*.065f,.061f,.099f,C(0x81b2a0),13,7,false);
             m.Tube(Y*.065f,Y*.074f,.102f,.102f,Brass,14,7,false);
             m.Tube(Y*.074f,Y*.075f,.091f,.091f,C(0x964122),14,7,false);
@@ -72,7 +81,7 @@ internal sealed partial class HearthMap {
             }
             m.Box(V(.006f,.022f,-.059f),V(.014f,.003f,.283f),C(0xb13b2e),9,false);
         }
-        return carried[actor,id]=Build(m,tea?"青釉茶盏":"掌中小书",Vector3.zero,Quaternion.identity,false);
+        return carried[actor,id]=Build(m,id==2?"短木桨":id==1?"青釉茶盏":"掌中小书",Vector3.zero,Quaternion.identity,false);
     }
     static void Rotate(TravelerRig.Joint joint,Quaternion target,float weight){
         var before=joint.bone.localRotation;
@@ -98,9 +107,11 @@ internal sealed partial class HearthMap {
     }
     internal void Pose(Spirit spirit,BreezeRoom.Pose pose,int actor,float clock){
         int style=pose.pastime;
-        bool ladder=style==1,seat=style==2 || style==4,book=style==3 || style==4,tea=style==5;
-        for(int j=0;j<2;j++){
-            var item=carried[actor,j];bool show=(j==0?book:tea) && pose.poseAmount>.26f;
+        bool oar=style==8,swing=style==9,ladder=style==1,seat=style==2 || style==4 || oar || swing;
+        bool book=style==3 || style==4,tea=style==5;
+        int prop=book?0:tea?1:oar?2:-1;
+        for(int j=0;j<3;j++){
+            var item=carried[actor,j];bool show=prop==j && pose.poseAmount>.26f;
             if(item && item.gameObject.activeSelf!=show)item.gameObject.SetActive(show);
         }
         if(style==0 || pose.poseAmount<.001f)return;
@@ -110,7 +121,9 @@ internal sealed partial class HearthMap {
         if(seat && actor==0)root.position=V(pose.x,pose.y,pose.z);
         float breath=Sin(clock*1.95f+actor*3.46f);
         float f=pose.posePhase;
-        var tilt=Quaternion.Euler((seat?4:ladder?8:5)+1.31f*breath,0,ladder?Sin(f*2*PI)*2:0);
+        float pull=oar?Sin(f*2*PI):0;
+        float sway=swing?Lerp(-.432f,.432f,f):0;
+        var tilt=Quaternion.Euler((seat?4:ladder?8:5)+1.31f*breath+pull*7-38*sway,pull*-9,ladder?Sin(f*2*PI)*2:0);
         body.localRotation=Quaternion.Slerp(body.localRotation,tilt,b);
         if(seat || ladder){
             Vector3 hip=seat?Y*(.15f+.004f*breath):Y*(r.hip.y-.07f+.024f*Cos(4*PI*f))+Z*.082f;
@@ -121,6 +134,8 @@ internal sealed partial class HearthMap {
         float lift=tea?SmoothStep(0,1,Clamp01(f)):0;
         var page=V(0,seat?.395f:1.27f,.457f);
         var cup=V(.034f,Lerp(1.21f,1.53f,lift),Lerp(.44f,.264f,lift));
+        var grip=V(.133f,.397f+.056f*Cos(f*PI*2),.391f+.083f*pull);
+        var shaft=Quaternion.Euler(15,-19*pull,-16+11*Cos(f*PI*2))*X;
         for(int i=0;i<2;i++){
             int side=i*2-1;
             var a=r.sides[i];
@@ -128,7 +143,7 @@ internal sealed partial class HearthMap {
             Quaternion Flex(float x)=>Quaternion.AngleAxis(-x,X);
             if(seat){
                 Rotate(a.thigh,Quaternion.Euler(0,side*4,0)*Flex(94+side*2.3f),b);
-                Rotate(a.calf,Flex(-85+side*4+breath*2),b);
+                Rotate(a.calf,Flex(-85+side*4+breath*2+49*sway),b);
                 Rotate(a.foot,Flex(-18-side*5),b);
             }else if(ladder){
                 float cycle=Repeat(f+i*.5f,1);
@@ -141,7 +156,9 @@ internal sealed partial class HearthMap {
                 Reach(a.thigh.bone,a.calf.bone,a.foot.bone,a.Tip,foot,root.forward+root.right*side*.33f,b);
             }
             Vector3 hand;
-            if(book)hand=page+V(side*.207f,-.011f,-.074f);
+            if(swing)hand=V(.54f*side,.509f*Cos(sway),-.133f-.509f*Sin(sway));
+            else if(oar)hand=grip+shaft*(.178f*side);
+            else if(book)hand=page+V(side*.207f,-.011f,-.074f);
             else if(tea)hand=cup+V(side*.087f,-.026f,-.034f);
             else if(ladder)hand=V(side*.226f,1.453f+.164f*wave,.49f-.056f*Max(0,side*Cos(f*2*PI)));
             else if(seat)hand=V(side*.203f,.171f,.368f);
@@ -154,10 +171,15 @@ internal sealed partial class HearthMap {
             var elbow=root.TransformDirection(V(side*.63f,-1,-.43f));
             Reach(a.arm.bone,a.forearm.bone,a.palm.bone,a.Hand,root.TransformPoint(hand),elbow,b);
         }
-        if((tea || book) && b>.26f){
-            var item=HandProp(actor,tea);
+        if(prop>=0 && b>.26f){
+            var item=HandProp(actor,prop);
             item.localScale=Vector3.one*SmoothStep(0,1,InverseLerp(.26f,.89f,b));
             var center=(spirit.Palm(0)+spirit.Palm(1))*.5f;
+            if(oar){
+                var direction=spirit.Palm(1)-spirit.Palm(0);
+                item.SetPositionAndRotation(center,Quaternion.FromToRotation(root.right,direction)*root.rotation);
+                return;
+            }
             item.SetPositionAndRotation(center+root.TransformDirection(tea?V(0,.027f,.031f):V(0,.017f,.073f)),
                 root.rotation*Quaternion.Euler(tea?-27*lift:-23,0,breath));
         }

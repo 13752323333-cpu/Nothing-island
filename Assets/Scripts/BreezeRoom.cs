@@ -64,7 +64,7 @@ public sealed class BreezeRoom : IDisposable
                     int flags=data.Length>=43?r.ReadByte():0;
                     if(data.Length==46){
                         p.pastime=r.ReadByte();
-                        if(p.pastime>7)continue;
+                        if(p.pastime>9)continue;
                         p.poseAmount=r.ReadByte()/255f;
                         p.posePhase=r.ReadByte()/255f;
                     }

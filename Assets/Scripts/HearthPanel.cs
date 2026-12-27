@@ -114,6 +114,7 @@ public sealed partial class IslandGame {
             Pill(seat,.94f,UiMistDeep,UiBorderGold);
             DrawStyledText(new Rect(seat.x+19,seat.y,169,56),s.house.name,brushCenter,17,UiGold,1);
             if(s.volume>=0)VisitChip(seat.x+179,seat.y+8,186,"空格","取书来读",VisitKey.Action,true);
+            else if(s.use==Use.Row)VisitChip(seat.x+179,seat.y+8,186,"空格","划一桨",VisitKey.Action,true);
             else DrawStyledText(new Rect(seat.x+179,seat.y,186,56),s.swing?"W / S   荡秋千":"拖动环视",text,15,UiMuted,1);
             VisitChip(seat.x+363,seat.y+8,133,"I","起身",VisitKey.Done);
             return;

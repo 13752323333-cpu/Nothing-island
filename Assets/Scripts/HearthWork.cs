@@ -29,7 +29,6 @@ public sealed partial class IslandGame {
         Use.Clay=>new CraftStep("转坯","刷一层釉","取出小陶罐","釉面映出了你的眉毛。",Fx.Ceramic),
         Use.Birds=>new CraftStep("拣净谷壳","撒下谷粒","退后等一等","一声短啼。有人来吃早饭了。",Fx.Finch),
         Use.Honey=>new CraftStep("听蜂鸣","轻提蜜勺","收好蜜滴","浅金色的一滴，带着整片坡地的花香。",Fx.Bee),
-        Use.Row=>new CraftStep("扶起木桨","向后划","让桨归位","船没走远，桨底还记得水的力气。",Fx.Oar),
         _=>new CraftStep("松开线轴","放一段线","收紧风筝线","线绷直了，指尖也能摸到风。",Fx.String)
     };
     void WorkStroke(){
@@ -49,13 +48,8 @@ public sealed partial class IslandGame {
         else if(s.use==Use.Stoke && houseBeat==2)fx=Fx.Bark;
         CloseSound(fx,.224f,.823f+.109f*houseBeat);
         self.Cue(houseBeat==3?SpiritGestures.Gesture.Wonder:SpiritGestures.Gesture.CatchLight);
-        if(houseBeat==3){
-            lastWorkMask|=1<<(int)s.use;
-            PlayerPrefs.SetInt("isle.hearth.skills.1",lastWorkMask);
-            PlayerPrefs.Save();
-        }
+        if(houseBeat==3)hearths.FinishCraft(s);
     }
-    int lastWorkMask;
     void WorkStep(float dt){
         var t=visitAge-actionTime;
         if(houseSpot.use==Use.Tea)
@@ -67,10 +61,75 @@ public sealed partial class IslandGame {
 
 internal sealed partial class HearthMap {
     readonly Transform[] effects=new Transform[(int)Use.Kite+1];
-    Transform active;
+    Transform active,display;
     internal void ClearAction(){
         if(active)active.gameObject.SetActive(false);
-        active=null;
+        if(display)display.gameObject.SetActive(true);
+        active=display=null;
+    }
+    // Stable site IDs, independent of generation order or the language of the sign.
+    // The movable bamboo curtain and temporary story props never own a display.
+    internal static string Workshop(Spot s){
+        var scene=s.house.wild;
+        if(scene==null)return null;
+        switch(s.use){
+            case Use.Weave:return "isle.hearth.work.1.loom";
+            case Use.Write:return "isle.hearth.work.1.letter";
+            case Use.Print:case Use.Clay:return "isle.hearth.work.1.rim."+scene.post;
+            default:return null;
+        }
+    }
+    void RestoreCrafts(){
+        foreach(var h in houses)foreach(var s in h.items){
+            var key=Workshop(s);
+            if(key!=null && PlayerPrefs.GetInt(key,0)!=0)Mount(s);
+        }
+    }
+    internal void FinishCraft(Spot s){
+        if(s.piece)return;
+        var key=Workshop(s);
+        if(key==null)return;
+        Mount(s);
+        PlayerPrefs.SetInt(key,1);
+        PlayerPrefs.Save();
+    }
+    internal void Mount(Spot s){
+        if(s.piece)return;
+        var h=s.house;
+        var template=Effect(s.use);
+        var t=s.piece=Object.Instantiate(template,joinery,false);
+        t.name=h.name+" · "+s.verb;
+        Vector3 q;
+        float size;
+        var face=Quaternion.Euler(0,180,0);
+        var m=new ForestMesh(973);
+        switch(s.use){
+            case Use.Weave:
+                q=V(0,1.547f,-.889f);
+                face=Quaternion.Euler(13,180,0);
+                size=1.64f;
+                break;
+            case Use.Write:
+                q=V(.504f,2.438f,-2.137f);size=.86f;
+                for(int k=-1;k<=1;k+=2)
+                    m.Tube(q+V(.252f*k,.212f,0),V(.504f,3.404f,-2.322f),.013f,.015f,Cord,6,0,false);
+                break;
+            case Use.Print:
+                q=V(0,2.25f,-.559f);size=1.02f;
+                face*=Quaternion.Euler(0,0,90);
+                for(int k=-1;k<=1;k+=2)
+                    m.Tube(q+V(.212f*k,.38f,0),V(.212f*k,2.988f,-.976f),.016f,.016f,Brass,6,0,false);
+                break;
+            case Use.Clay:
+                q=V(1.237f,2.461f,-.394f);size=1.05f;
+                m.Box(q-Y*.054f,V(1.641f,.108f,.71f),Board,8,false);
+                break;
+            default:throw new System.ArgumentOutOfRangeException(nameof(s));
+        }
+        if(s.use!=Use.Weave)Build(m,h.name+" · 托架",h.center,h.origin.rotation,false).localScale=h.origin.lossyScale;
+        t.SetPositionAndRotation(h.At(q),h.origin.rotation*face);
+        t.localScale=h.origin.lossyScale*size;
+        t.gameObject.SetActive(true);
     }
     Transform Effect(Use use){
         if(effects[(int)use])return effects[(int)use];
@@ -114,10 +173,6 @@ internal sealed partial class HearthMap {
                 for(int k=0;k<5;k++)m.Hoop(Y*(.034f*k),X,Z,.27f-.012f*k,.018f,Cord,0,21);
                 m.Tube(X*.23f+Y*.143f,X*.4f-Y*.262f,.019f,.017f,Board,7,0,false);
                 break;
-            case Use.Row:
-                m.Tube(-Y*.46f,Y*.64f,.031f,.042f,Board,8,0,false);
-                m.Oval(-Y*.542f,V(.117f,.384f,.028f),Beam,0,9,6);
-                break;
             case Use.Light:
                 m.Tube(Vector3.zero,-Z*4.5f,.184f,.045f,C(0xffce70),9,3,false);
                 m.Oval(Vector3.zero,Vector3.one*.31f,C(0xffe182),3);
@@ -127,7 +182,9 @@ internal sealed partial class HearthMap {
                 m.Oval(Y*.361f,Vector3.one*.05f,linen,3);
                 break;
         }
-        return effects[(int)use]=Build(m,"手作 · "+use,Vector3.zero,Quaternion.identity,false);
+        var model=Build(m,"手作 · "+use,Vector3.zero,Quaternion.identity,false);
+        model.gameObject.SetActive(false);
+        return effects[(int)use]=model;
     }
     internal void Work(Spot spot,int beat,float age,float clock,float blend){
         var use=spot.use;
@@ -157,8 +214,6 @@ internal sealed partial class HearthMap {
                 size*=beat==3?1:.19f;break;
             case Use.Clay:
                 q+=Y*.097f-spot.front*.183f;rot*=Quaternion.Euler(0,clock*87,0);break;
-            case Use.Row:
-                rot*=Quaternion.Euler(29*Sin(age*4),0,-48+21*pulse);break;
             case Use.Rig:case Use.Kite:
                 q+=Y*(.22f*pulse+.02f)-spot.front*.38f;
                 rot*=Quaternion.Euler(32,clock*51,19*Sin(clock*3));break;
@@ -166,7 +221,20 @@ internal sealed partial class HearthMap {
                 q+=Y*.14f-spot.front*.364f;
                 rot*=Quaternion.Euler(17,age*62,clock*32);size*=.74f+.31f*pulse;break;
         }
+        var scale=Vector3.one*Max(.001f,size);
+        if(spot.piece){
+            if(!display){
+                display=spot.piece;
+                display.gameObject.SetActive(false);
+            }
+            if(beat==3){
+                float settle=SmoothStep(0,1,Clamp01((age-.41f)*1.25f));
+                q=Vector3.Lerp(q,display.position,settle)+Y*(.193f*Sin(PI*settle));
+                rot=Quaternion.Slerp(rot,display.rotation,settle);
+                scale=Vector3.Lerp(scale,display.localScale,settle);
+            }
+        }
         active.SetPositionAndRotation(q,rot);
-        active.localScale=Vector3.one*Max(.001f,size);
+        active.localScale=scale;
     }
 }

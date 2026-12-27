@@ -27,14 +27,37 @@ public sealed partial class IslandGame {
         float x=a.x-b.x,z=a.z-b.z;
         return x*x+z*z;
     }
-    static bool AisleOpen(Vector3 from,Vector3 to){
+    // A visitor can already be standing on the thwart or in the tea tent.
+    // Keep the capsule on that footing instead of walking out to sit back down.
+    static bool AtSeat(Spot s,Vector3 feet)=>s.Sitting &&
+        FlatDistance(feet,s.mark)<.36f && Abs(feet.y-s.mark.y)<.67f;
+    readonly RaycastHit[] aisleHits=new RaycastHit[8];
+    bool AisleOpen(Vector3 from,Spot spot){
         const int mask=1<<IslandContact.Layer;
+        var to=spot.at;
         // Probe both directions. A few of the canvas and wooden walls
         // have only one front face. A table top must not hide its own book.
         var a=from+Vector3.up*1.15f;
         var b=to+Vector3.up*1.15f;
-        return !Physics.Linecast(a,b,mask,QueryTriggerInteraction.Ignore) &&
-               !Physics.Linecast(b,a,mask,QueryTriggerInteraction.Ignore);
+        if(Physics.Linecast(a,b,mask,QueryTriggerInteraction.Ignore) ||
+           Physics.Linecast(b,a,mask,QueryTriggerInteraction.Ignore))return false;
+        if(!spot.Passage && !spot.Stairs && !spot.Sitting)return true;
+        // A knee-high gunwale, tea bench or narrow doorpost can leave the
+        // sight line clear. Check the walking corridor from the known free
+        // side too, in case the player starts flush against the furniture.
+        var delta=to-from;
+        var length=delta.magnitude;
+        var heading=delta/length;
+        bool Blocked(Vector3 feet,Vector3 direction){
+            int n=Physics.CapsuleCastNonAlloc(feet+Vector3.up*.593f,feet+Vector3.up*1.43f,.51f,
+                direction,aisleHits,length-.035f,mask,QueryTriggerInteraction.Ignore);
+            for(int i=0;i<n;i++){
+                var hit=aisleHits[i];
+                if(hit.normal.y<.608f && Vector3.Dot(direction,hit.normal)<-.016f)return true;
+            }
+            return false;
+        }
+        return !Blocked(from,heading) && !Blocked(to,-heading);
     }
     void FindOffers(){
         if(OnDeck)hearths.Home(craft,dew);
@@ -48,11 +71,12 @@ public sealed partial class IslandGame {
             if(range>h.reach || !h.origin || !h.origin.gameObject.activeInHierarchy)continue;
             foreach(var s in h.items){
                 var d=p-s.at;
-                float dist=d.x*d.x+d.z*d.z;
-                if(dist>s.radius*s.radius || d.y<-.64f || d.y>1.65f)continue;
+                bool onSeat=AtSeat(s,p);
+                float dist=onSeat?0:d.x*d.x+d.z*d.z;
+                if(!onSeat && (dist>s.radius*s.radius || d.y<-.64f || d.y>1.65f))continue;
                 if(s.Passage && Vector3.Dot(p-s.mark,s.front)>.12f)continue;
                 if(s.Stairs && Vector3.Dot(d,s.front)>(s.use==Use.Up?.37f:1.1f))continue;
-                if(dist>.065f && !AisleOpen(p,s.at))continue;
+                if(dist>.065f && !AisleOpen(p,s))continue;
                 if(n==offers.Length)break;
                 float rank=dist+.19f*Abs(d.y)+(s.use==Use.Leave?.57f:s.Stairs?-.29f:0);
                 if(s==offer)keep=n;
@@ -148,6 +172,10 @@ public sealed partial class IslandGame {
             }
             if(houseStep==VisitStep.Busy){
                 if(action && houseSpot.Sitting && houseSpot.volume>=0)OpenVolume(houseSpot.volume);
+                else if(action && houseSpot.use==Use.Row && visitAge-actionTime>1.15f){
+                    actionTime=visitAge;
+                    CloseSound(Fx.Oar,.21f,.98f+.036f*Sin(clock));
+                }
                 else if(action && !houseSpot.Sitting && !houseSpot.Lens)WorkStroke();
                 if(houseSpot.Lens)lensZoom=Clamp(lensZoom-Input.mouseScrollDelta.y*3-
                     Axis(KeyCode.W,KeyCode.S)*30*dt,15,51);
@@ -188,14 +216,17 @@ public sealed partial class IslandGame {
             // Approach perpendicular to the sill, even from the side.
             float along=Max(0,Vector3.Dot(p-s.at,s.front));
             visitGoal+=along*s.front;
+        }else if(AtSeat(s,p)){
+            visitGoal=p;
         }else if(!s.Stairs && !s.Sitting){
             // Work where the player actually stopped if a solid counter
             // occupies the nominal point on a steep or scaled foundation.
             visitGoal=p;
             visitGoal.y=s.at.y;
         }
-        float land=IslandContact.Surface(visitGoal,.58f);
-        if(!s.Stairs && land>visitGoal.y-1.14f && land<visitGoal.y+.46f)visitGoal.y=land;
+        bool slope=s.Passage && s.house.wild!=null && !s.house.wild.Large;
+        float land=IslandContact.Surface(visitGoal,slope?1.08f:.58f);
+        if(!s.Stairs && land>visitGoal.y-1.14f && land<visitGoal.y+(slope?1.02f:.46f))visitGoal.y=land;
         visitGoal+=Vector3.up*.038f;
         visitGoalYaw=DirectionOf(s.front);
         lensZoom=32;
@@ -203,8 +234,9 @@ public sealed partial class IslandGame {
     }
     bool VisitMove(float dt,float speed){
         var delta=visitGoal-p;
-        if(delta.sqrMagnitude<.005f || !houseSpot.Stairs && FlatDistance(visitGoal,p)<.014f &&
-            Abs(delta.y)<.23f && Abs(IslandContact.Surface(p)-p.y)<.19f){travelWait=0;return true;}
+        bool atFoot=houseStep==VisitStep.Approach && houseSpot.use==Use.Up;
+        if(delta.sqrMagnitude<.005f || (!houseSpot.Stairs || atFoot) && FlatDistance(visitGoal,p)<.014f &&
+           Abs(delta.y)<.23f && Abs(IslandContact.Surface(p)-p.y)<.19f){travelWait=0;return true;}
         var prior=p;
         p=motor.Displace(Vector3.ClampMagnitude(delta,dt*speed));
         if((p-visitGoal).sqrMagnitude>=delta.sqrMagnitude-.00002f)travelWait+=dt;
@@ -225,7 +257,7 @@ public sealed partial class IslandGame {
         face=MoveTowardsAngle(face,turn,dt*469);
         if(!lookAround){
             yaw=LerpAngle(yaw,visitGoalYaw,1-Exp(-dt*6.9f));
-            pitch=Lerp(pitch,s.Lens?-3:s.Stairs?3:9,1-Exp(-dt*6));
+            pitch=Lerp(pitch,s.Lens?-3:s.Stairs?3:s.use==Use.Row?18:9,1-Exp(-dt*6));
         }
         switch(houseStep){
             case VisitStep.Approach:
@@ -246,7 +278,7 @@ public sealed partial class IslandGame {
                     grounded=true;
                     if(s.Sitting){
                         bool lowRoof=s.house.wild?.stop.feature==WildAtlas.Feature.Tea;
-                        visitGoalYaw=turn+(lowRoof?186:Vector3.Dot(s.front,s.house.origin.right)>.1f?217:143);
+                        visitGoalYaw=turn+(lowRoof?186:s.use==Use.Row?222:Vector3.Dot(s.front,s.house.origin.right)>.1f?217:143);
                     }
                     else if(!s.Lens)visitGoalYaw=turn+52;
                     if(s.Reading)OpenVolume(s.volume);
@@ -291,7 +323,8 @@ public sealed partial class IslandGame {
                 }else if(climb<0 && p.y<=l.foot.y+.165f)EndVisit();
                 return;
             case VisitStep.Busy:
-                visitBlend=MoveTowards(visitBlend,1,dt*3.1f);
+            visitBlend=MoveTowards(visitBlend,1,dt*(s.use==Use.Row?2.08f:3.1f));
+                if(s.use==Use.Row)visitPhase=Clamp01((visitAge-actionTime)/1.15f);
                 if(!s.Sitting && !s.Reading && !s.Lens)WorkStep(dt);
                 return;
             case VisitStep.Stand:

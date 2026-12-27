@@ -18,10 +18,10 @@ internal sealed partial class HearthMap : System.IDisposable {
         internal int volume=-1;
         internal float radius;
         internal Ladder ladder;
-        internal Transform swing;
+        internal Transform swing,piece;
         internal bool Stairs=>ladder!=null;
         internal bool Passage=>use==Use.Enter || use==Use.Leave;
-        internal bool Sitting=>use==Use.Sit;
+        internal bool Sitting=>use==Use.Sit || use==Use.Row;
         internal bool Reading=>use==Use.Read;
         internal bool Lens=>use==Use.Look;
     }
@@ -70,6 +70,7 @@ internal sealed partial class HearthMap : System.IDisposable {
         for(int id=0;id<6;id++)Shelter(world.stories.shelters.Anchor(id),id);
         world.wild.OpenAisles();
         world.wild.VisitBuildings(this);
+        RestoreCrafts();
         foreach(var dock in world.wild.ports.docks)Cabin(dock.filter.transform);
         Physics.SyncTransforms();
         foreach(var h in houses)if(h.wild!=null && !h.wild.Large){
@@ -161,13 +162,19 @@ internal sealed partial class HearthMap : System.IDisposable {
             case Feature.Birdhouse:use=Use.Birds;name="添一把谷子";break;
             case Feature.Pipes:case Feature.Conch:use=Use.Play;name=kind==Feature.Conch?"听潮音":"试奏风琴";break;
             case Feature.Kites:use=Use.Kite;name="轻拽风筝线";break;
-            case Feature.Tidal:use=Use.Row;name="摇一摇船桨";break;
+            case Feature.Tidal:use=Use.Row;name="坐进木舟";break;
             case Feature.Dial:use=Use.Chart;name="读日影";break;
             case Feature.StoneGate:use=Use.Enter;name="穿过花门";break;
             default:return;
         }
         var site=Add(scene.Name,t,6,scene);
         if(kind==Feature.StoneGate)site.Door(Z*1.58f,-Z*1.58f,name);
+        else if(kind==Feature.Tidal){
+            // Leave the coil on the other thwart free. Step over the
+            // gunwale from the shore and sit facing the open bow.
+            var seat=site.Place(use,name,V(-.84f,0,1.62f),V(-.914f,.459f,.048f),1.94f);
+            seat.front=-t.right;
+        }
         else site.Place(use,name,Z*1.62f,Y*1.01f,2.04f);
     }
     void Refuge(House h,int id){
