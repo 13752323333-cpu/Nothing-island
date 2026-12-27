@@ -337,6 +337,26 @@ def check_jaw(mesh):
     bands=np.array(bands)
     assert np.ptp(bands,axis=0).max()<2.65, ('shelf above lip',bands)
     assert np.max(abs(np.diff(bands,2,axis=0)))<.31, ('crease above lip',bands)
+    # At these two oblique views the cheek and chin should form one
+    # arc. Trace both sides. A larger turn exposes the lip edge in the
+    # silhouette, which is checked independently in the sweep below.
+    x,y,z=pts.T
+    y=y-(nose[1]/unit+10.)
+    for yaw,pitch in ((48.,17.),(40.,21.)):
+        a,b=np.radians([yaw,pitch])
+        for side in (-1.,1.):
+            u=side*x*np.cos(a)+y*np.sin(a)
+            h=z*np.cos(b)+(y*np.cos(a)-side*x*np.sin(a))*np.sin(b)
+            lines=np.column_stack((u,h))
+            p,q=lines[edge[:,0]],lines[edge[:,1]]
+            outline=[]
+            for level in np.arange(12.,62.,2.5):
+                mask=(p[:,1]>level)!=(q[:,1]>level)
+                start=p[mask]
+                d=q[mask]-start
+                outline.append((start[:,0]+(level-start[:,1])*d[:,0]/d[:,1]).min())
+            bend=np.diff(outline,2)
+            assert bend.min()>-.13 and bend.max()<.61, ('oblique cheek',yaw,side,bend)
     # At partial opening the outline transfers from the middle of the
     # upper lip to the visible corner. Check the entire handoff, including
     # shapes that don't occur at the endpoints or the default smile.

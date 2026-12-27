@@ -1,4 +1,6 @@
-# 铃兰与花楸 · 第二十三版
+# 铃兰与花楸 · 第二十四版
+
+第二十四版保留正面五官与微笑的位置，沿两颊到下巴局部拟合曲面。只修改皮肤的前后深度，同一顶点在所有表情中得到相同的位移。校验程序在左右各两个斜侧角度检查下眼睑至下巴之间的轮廓。
 
 第二十三版重新拟合了两人的上唇与面颊。弧线从唇峰向两侧逐渐放缓，嘴角的颜色和阴影也随之淡出。导出 Unity 分件时，沿唇角外侧的皮肤平滑法线，避免微笑时出现亮边。校验程序在默认微笑下，沿上唇两侧共八条纵线检查九个高度的深度和曲率变化。
 
@@ -18,7 +20,7 @@
 
 ## 查看模型
 
-打开 `Orbit.html#jaw` 可从略低的斜侧角度检查两人的下颌。打开 `Orbit.html#smile` 可围绕唇部旋转。两个入口都暂停自动旋转，点击复位可回到完整头像。
+打开 `Orbit.html#jaw` 可从略低的斜侧角度检查两人的下颌。打开 `Orbit.html#smile` 可围绕唇部旋转。打开 `Orbit.html#cheek` 可在偏转 48°、俯视 17° 时对照脸颊到下巴的曲线。这些入口都暂停自动旋转，点击复位可回到完整头像。
 
 在本地生成的 `Overlay.html` 地址末尾加 `#hair` 可直接查看铃兰侧面的发量。`#smile` 打开正面唇形，`#mouth` 打开侧面唇形。比较嘴角和下唇时可切换「原图分辨率」，或用「高清细节」检查模型表面。
 
@@ -77,7 +79,7 @@ wardrobe.Restore(TravelerSlot.Top);
 在 `Kongling` 根目录运行以下 PowerShell 命令。需要 Blender 5.3、Python 和 Windows PowerShell。没有兼容显卡时可去掉 `--optix`。快速试形时用 `--draft --save --skip-render` 代替 `--final --glb`。重新生成会更新指定目录内同名文件。
 
 ```powershell
-$out='Build/Travelers23'
+$out='Build/Travelers24'
 $views='StudyFront,StudyTurn,StudySide,FullTurn,FullFront,FullProfile,FullBack,FullRear,BaseFront,BaseTurn,BaseProfile,BaseBack,Feet,Hand,Costume,FootSide,StudyBack'
 blender -b --factory-startup --python-exit-code 1 -P Blender/travelers.py -- "$out/Muguet" --optix --final --glb --views $views
 blender -b --factory-startup --python-exit-code 1 -P Blender/travelers.py -- "$out/Rowan" --male --optix --final --glb --views $views
@@ -122,7 +124,7 @@ Unity 以同样的正交相机直接渲染初始状态的游戏角色，保留�
 4. 在完成上述步骤后执行下列命令。打包脚本只读取指定文件，排除缓存、存档和原始参考图。
 
 ```powershell
-$out='Build/Travelers23'
+$out='Build/Travelers24'
 $check=(Get-ChildItem Build/Checks/Limbs-* -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 blender -b --factory-startup --python-exit-code 1 -P Blender/verify_travelers.py -- "$check/Muguet.limbs" "$check/Rowan.limbs"
 $orbit=Get-ChildItem Build/Photos/Orbit-* -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'Foot/Orbit0288.png') } | Sort-Object LastWriteTime -Descending | Select-Object -First 1

@@ -529,6 +529,50 @@ def round_smile(head,male):
             neutral.y=mix(neutral.y,p.y-.36*(neutral.z-p.z),blend)
 
 
+def fair_cheeks(head):
+    """Blend the cheek and chin without moving any front-view landmark."""
+    p=np.array([design(v) for v in head.v],dtype=np.float64)
+    fs=np.asarray(head.fs)
+    d=head.return_depth
+    def ramp(t):
+        t=np.clip(t,0.,1.)
+        return t*t*(3.-2.*t)
+    # Fair only depth, with a fixed view from the front. Work across
+    # the cheek on a sloping projection, so the denser concentric lip
+    # loops and steep sides of the chin do not dominate the fit.
+    x,y,z=p.T
+    x=np.abs(x)
+    side=ramp((x-13.)/8.)
+    shell=side+(1.-side)*ramp((z-324.)/8.)*ramp(x/14.)
+    # The throat is fitted by casting onto the underside of the jaw.
+    # Keep its support quads fixed, including the adjacent tangent sample.
+    mask=shell*ramp((z-286.)/11.)*ramp((344.-z)/6.)*ramp((584.-y)/10.)
+    mask*=ramp((-d-.1)/2.7)
+    mask*=np.maximum(ramp((x-15.75)/4.5),ramp((z-324.)/6.))
+    sample=(y<608.)&(z>276.)&(d<=-1.)&(x>3.)
+    # Area on this chart gives an equal vote to each patch of skin.
+    chart=np.column_stack((x+.54*(y-555.),z+.48*(y-555.)))
+    a,b=(chart[fs[:,i]]-chart[fs[:,i+2]] for i in range(2))
+    area=np.abs(a[:,0]*b[:,1]-b[:,0]*a[:,1])
+    area=np.bincount(fs.ravel(),np.repeat(area,4))*sample
+    ids=np.flatnonzero(area)
+    width=8.
+    for i in np.flatnonzero(mask):
+        u,v=((chart[ids]-chart[i])/width).T
+        w=area[ids]*np.exp(-.5*(u*u+v*v))
+        basis=np.stack((np.ones_like(u),u,v,u*u,u*v,v*v))
+        gram=basis*w
+        c=np.linalg.solve(gram@basis.T,gram@(y[ids]-y[i]))
+        offset=c[0]/max(.38,1.-(.54*c[1]+.48*c[2])/width)
+        # One displacement across all poses keeps the animation deltas
+        # intact. Fade out before the eyelid, nose, lip and jaw seams.
+        shift=m.unit*mask[i]*2.8*np.tanh(offset/2.8)
+        head.v[i].y+=shift
+        for points in head.keys.values():
+            if i in points:
+                points[i].y+=shift
+
+
 def refine_skin(male):
     head=m.head
     features=set(head.keys['Blink'])|set(head.keys['Lip contact'])
@@ -544,6 +588,7 @@ def refine_skin(male):
     silhouette(male)
     taper_jaw(head)
     round_smile(head,male)
+    fair_cheeks(head)
 
 def subdivide(head):
     """Bake one Catmull-Clark step on the connected facial skin only.

@@ -418,7 +418,8 @@ function draw(model,sign,shiftX,shiftY,xSize,ySize){
   else if(ui.focus && !ui.hover){
     // Keep the same anatomical landmark centred while the head turns.
     const jaw=ui.focus==="jaw";
-    gl.uniform3f(uniforms.origin,0,model.eyes-(jaw ? .066 : .057),jaw ? .068 : .121);
+    const drop=ui.focus==="cheek" ? .033 : jaw ? .066 : .057;
+    gl.uniform3f(uniforms.origin,0,model.eyes-drop,jaw ? .068 : .121);
   }
   else gl.uniform3f(uniforms.origin,0,focusY,(ui.close||ui.outfit||!ui.wings) ? 0 : -.251);
   function part(p,pass){
@@ -574,7 +575,9 @@ if(orbit){
   document.title="空灵岛 · 面部与手足 360°";
   document.querySelector("header small").textContent="KONGLING   /   360°";
   Object.assign(ui,{close:true,wings:false,face:"smile",yaw:0,pitch:0,spin:!matchMedia("(prefers-reduced-motion: reduce)").matches});
-  if(location.hash==="#jaw"||location.hash==="#smile"){
+  if(location.hash==="#cheek"){
+    Object.assign(ui,{focus:"cheek",spin:false,yaw:48,pitch:17,zoom:3.02});
+  }else if(location.hash==="#jaw"||location.hash==="#smile"){
     const jaw=location.hash==="#jaw";
     Object.assign(ui,{focus:location.hash.slice(1),spin:false,yaw:jaw?72:32,
       pitch:jaw?-13:-6,zoom:jaw?2.25:3.35});

@@ -1,7 +1,7 @@
 # Join four independent renders at native pixel size. No rescaling of the model.
 [CmdletBinding()]
 param(
-    [Parameter(Position=0)][string]$Directory = 'Build/Travelers23',
+    [Parameter(Position=0)][string]$Directory = 'Build/Travelers24',
     [ValidateSet('Head','Hand','Foot','Jaw')][string[]]$Part = @('Head','Hand','Foot'),
     [ValidateSet('Muguet','Rowan')][string[]]$Character = @('Muguet','Rowan'),
     [switch]$Draft
