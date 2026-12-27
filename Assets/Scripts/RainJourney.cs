@@ -97,6 +97,7 @@ public sealed partial class IslandGame {
         if(!deep.Active && !aloft && pinned>=0 && pinned!=current && rain.Open(pinned))
             return "按 C 随风去"+NameOf(pinned)+"，取消选岛可恢复主线指引";
         if(HomePending)return current==0?"尾声   ·   沿光路走近雾杉旧门":"尾声   ·   回雾杉旧门，试着敲两下";
+        if(Seeking)return CacheTask();
         if(rain.Healed)return RainLines.After;
         if(rain.Clear){
             if(deep.Active)return "按 B 返回潭口";
@@ -262,7 +263,7 @@ public sealed partial class IslandGame {
         ritual.Tick(dt,p,e,f,BrushInput(dt));
         if(!recalling && ritual.WindowAtBell)bell.PlayOneShot(chime,.31f);
         if(lastReply && FlightRules.Free(rain)){
-            Say("风托住了你    ·    现在可以飞越云层，C 前往云海");
+            Say("风托住了你    ·    M 再按 T 看藏宝图    ·    C 飞往云海");
         }
         if(wasKeyChoice && ritual.WaitingForWind)self.Cue(SpiritGestures.Gesture.CatchLight);
         if(ritual.LetterKnocks && ritual.Toll){

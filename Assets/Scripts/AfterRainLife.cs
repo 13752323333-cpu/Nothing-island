@@ -49,6 +49,7 @@ public sealed partial class IslandGame {
         Shader.SetGlobalVector(FriendGround,Vector4.zero);
         if(dew==null)return;
         if(Application.isPlaying)dew.Save();
+        caches.Dispose();
         fitting?.Dispose();craft.Dispose();landscapes?.Dispose();dew=null;
     }
     void OnApplicationPause(bool paused){if(paused)dew?.Save();}
@@ -70,9 +71,10 @@ public sealed partial class IslandGame {
             if(tracking>=0 && (FreeToVisit || tracking>=DewLedger.HerbTrail)){
                 TurnToDew();return true;
             }
-            if(tracking<0 && flowerGuide>=0 && grove.Island==current){
+            if(FollowButterfly){
                 FaceDewPoint(grove.At(flowerGuide));return true;
             }
+            if(Seeking && ByCaches && FreeToVisit){TurnToCache();return true;}
         }
         if(!FreeToVisit)return false;
         if(Input.GetKeyDown(KeyCode.M) && !Input.GetKeyDown(KeyCode.Tab)){
@@ -85,10 +87,8 @@ public sealed partial class IslandGame {
         bool loose=CanForage && !dewOpen && !sailing;
         bool play=DewPlaying;
         grove.Step(craft,dew,meadow,kin,kin.Island==current && !deep.Active && !aloft?kin.Island:-1);
-        if(loose){
-            dew.Grow(dt);
-            if(Input.GetKeyDown(KeyCode.Z))GatherHerbs();
-        }
+        if(loose)dew.Grow(dt);
+        CacheTick(dt,loose);
         if(!play)holdDew=0;
         if(play){
             if(dew.Tick(dt)){

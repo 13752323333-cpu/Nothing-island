@@ -18,6 +18,12 @@ public sealed partial class IslandGame {
                 int site=visitShore.Site;
                 id=current*9+site;
                 subject=kin.Sites[site]+Vector3.up*(site==3?1.35f:site==6?1.26f:site==8?.81f:1.06f);
+            }else if(ByCaches && !takingPhoto && !dewOpen && !study.Showing){
+                int slot=caches.InFrame(dew,p);
+                if(slot>=0){
+                    id=WitnessLens.FirstChest+current*DewLedger.CacheCount+slot;
+                    subject=caches.boxes[slot].Foot+Vector3.up*.79f;
+                }
             }
         }
         bool manual=Input.GetMouseButton(0)||Input.GetMouseButton(1)||Input.GetKey(KeyCode.LeftArrow)||
@@ -33,6 +39,7 @@ public sealed partial class IslandGame {
 }
 
 internal sealed class WitnessLens {
+    internal const int FirstChest=100;
     int previous=-1;
     float swivel,pitch,zoom,hand;
     Vector3 lead;
@@ -70,7 +77,10 @@ internal sealed class WitnessLens {
             Vector3 sight=Vector3.zero;
             if(can){
                 float delta=Vector3.SignedAngle(front,flat,Vector3.up);
-                float bend=Lerp(61,33,InverseLerp(1.4f,5.6f,d));
+                // A chest sits much lower than a witness. Favour an
+                // elevated shoulder angle inside the narrow rock shelter.
+                bool chest=id>=FirstChest;
+                float bend=chest?Lerp(44,30,InverseLerp(1.18f,2.78f,d)):Lerp(61,33,InverseLerp(1.4f,5.6f,d));
                 if(!decided && Abs(delta)<bend && speed<.94f){
                     side=delta>=0?1:-1;
                     float best=Clearance(pivot,back,distance,-side*bend+delta);
@@ -83,7 +93,7 @@ internal sealed class WitnessLens {
                         SmoothStep(0,1,InverseLerp(57,31,Abs(delta)))*
                         SmoothStep(0,1,InverseLerp(.47f,1.18f,d));
                     turn=Clamp(delta-side*bend,-66,66)*amount;
-                    tilt=Clamp(.16f-back.y,-.17f,.23f)*amount;
+                    tilt=Clamp((chest?.39f:.16f)-back.y,-.17f,.23f)*amount;
                     sight=Vector3.ClampMagnitude(gap*.49f,1.84f)*amount;
                     sight.y-=.135f*amount;
                 }

@@ -45,6 +45,16 @@ Shader "Kongling/VeiledShore" {
             float3 offset=PartLeaves(world,BranchRoot(basePoint))-world;
             if(kind>8.5)offset*=float3(.41,-.18,.41);
             p+=mul((float3x3)unity_WorldToObject,offset)*flex;
+            // In the cove the petals and stems belong to the fixed bank.
+            // Keep the narrow walk under the vault clear in both passes.
+            UNITY_BRANCH if(stem && _CacheFoot.w>0. && _CacheAxis.w>0.){
+                float3 d=world-_CacheFoot.xyz;
+                float z=dot(d.xz,_CacheAxis.xz);
+                float x=dot(d.xz,_CacheAxis.zx*float2(1,-1));
+                float center=1.-smoothstep(1.22,2.19,abs(x));
+                float path=smoothstep(-2.7,-.86,z)*(1.-smoothstep(_CacheAxis.w,_CacheAxis.w+1.46,z));
+                p.y-=2.43*_CacheFoot.w*center*path*(1.-smoothstep(1.94,3.01,abs(d.y-z*_CacheAxis.y)));
+            }
         }
         return p;
     }
@@ -102,7 +112,7 @@ Shader "Kongling/VeiledShore" {
             float3 n=normalize(i.n+.0001);
             if(dot(v,n)<0)n=-n;
             float k=i.kind;
-            if(abs(k-3)<.15)ClearCanopy(i.p,i.pos.xy);
+            if(abs(k-3)<.15 || (abs(i.leaf)>.5 && k<8.5))ClearCanopy(i.p,i.pos.xy);
             float3 sun=garden?_ShoreSun:normalize(float3(.61,1,-.44));
             float2 q=p.xz+float2(.43,.82)*p.y;
             float broad=brush(q*.41),fleck=brush(q*2.73),grain=brush(q*11);

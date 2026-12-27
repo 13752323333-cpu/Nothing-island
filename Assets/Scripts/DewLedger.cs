@@ -79,6 +79,7 @@ internal sealed partial class DewLedger {
         for(int i=0;i<4;i++)if(!Has(worn[i]) || worn[i]/3!=i)worn[i]=-1;
         if(!CanCall(active))active=-1;
         ValidateHerbs();
+        ValidateCaches();
         if(follow<0 || follow>EndTrail || follow>0 && follow<=7 && Finished(follow-1) ||
            follow==8 && gathered>=3)follow=0;
         if(weather<0 || weather>=7)weather=0;

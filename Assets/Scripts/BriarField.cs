@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 using UnityEngine.Rendering;
 using static UnityEngine.Mathf;
 using static ForestMesh;
@@ -9,6 +10,33 @@ using Kind=WildAtlas.Cover;
 // batched per species, distance and island, including in the shadow map.
 internal sealed class BriarField : System.IDisposable {
     const int Types=(int)Kind.Count,Limit=384;
+    readonly Dictionary<WildAtlas.Patch,List<WildAtlas.Plant>> trimmed=new();
+    // Only clip loose sprigs. A plant with a physical shell must remain
+    // visible, and the atlas kept by the island must survive scene changes.
+    internal void MakeRoom(WildAtlas.Region region,CacheField.Box[] boxes){
+        trimmed.Clear();
+        if(region==null)return;
+        foreach(var cell in region.cells){
+            bool near=false;
+            foreach(var box in boxes)if(cell.bounds.SqrDistance(box.Foot)<(box.Cave?144:25)){near=true;break;}
+            if(!near)continue;
+            for(int j=cell.plants.Count-1;j>=0;j--){
+                var plant=cell.plants[j];
+                if(shells[(int)plant.kind])continue;
+                float width=plant.kind==Kind.Hazel || plant.kind==Kind.Berries?2.49f:1.58f;
+                foreach(var box in boxes){
+                    if((plant.foot-box.Foot).sqrMagnitude>(box.Cave?144:25))continue;
+                    var delta=box.root.InverseTransformPoint(plant.foot);
+                    float z=delta.z-Clamp(delta.z,-.64f,box.Cave?7.74f:.94f);
+                    if(delta.x*delta.x+z*z>=width*width)continue;
+                    if(!trimmed.TryGetValue(cell,out var cut))
+                        trimmed.Add(cell,cut=new List<WildAtlas.Plant>(cell.plants));
+                    cut.RemoveAt(j);
+                    break;
+                }
+            }
+        }
+    }
     static readonly int[,] Colours={
         // low leaves / lit tips / blossom / reeds / shale / fruit
         {0x184437,0x87c957,0xfff6bc,0x83b36f,0x626d64,0xfc6250},
@@ -104,7 +132,7 @@ internal sealed class BriarField : System.IDisposable {
     void DrawPatches(Camera eye,Vector3 p,bool high,float far,Material pigment,System.Collections.Generic.List<WildAtlas.Patch> cells){
         foreach(var cell in cells){
             if(cell.bounds.SqrDistance(p)>far*far || !GeometryUtility.TestPlanesAABB(planes,cell.bounds))continue;
-            foreach(var plant in cell.plants){
+            foreach(var plant in trimmed.TryGetValue(cell,out var subset)?subset:cell.plants){
                 float dist=(plant.foot-p).sqrMagnitude;
                 int tier=Tier(plant.kind,dist,high);
                 if(tier<0)continue;

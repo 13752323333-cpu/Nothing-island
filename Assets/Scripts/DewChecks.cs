@@ -97,6 +97,7 @@ internal static class DewChecks {
     }
     [MenuItem("Kongling/Check After Rain")]
     internal static void Run(){
+        CacheChecks.Ledger();
         CheckFlowers();
         CheckButterflies();
         CheckOrnaments();

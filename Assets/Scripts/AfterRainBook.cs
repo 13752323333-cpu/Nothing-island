@@ -29,7 +29,7 @@ public sealed partial class IslandGame {
         if(!CanForage || sailing || !FreeToVisit && tab!=5)return;
         dewOpen=true;velocity=Vector3.zero;travelSpeed=up=0;holdDew=0;
         uiClickE=uiClickF=uiWantReturn=uiWantCross=false;
-        SwitchDew(tab<0?dewTab:tab);
+        SwitchDew(tab<0?(tracking<0 && !OnDeck?CachePage:dewTab):tab);
         PlayUiTone();
     }
     void CloseDew(){
@@ -42,6 +42,7 @@ public sealed partial class IslandGame {
         if(tab==1)PickPlot(plotChoice);
         else if(craft.terrace)craft.Layout(dew);
         if(tab==5)StartHerbPage();
+        if(tab==CachePage)OpenCachePage();
     }
     void PickPlot(int i){
         plotChoice=i;pieceChoice=dew.garden[i];pieceTurn=dew.turn[i];confirmBuy=-1;
@@ -59,7 +60,7 @@ public sealed partial class IslandGame {
     }
     bool Pay(int id){
         if(dew.Has(id))return true;
-        if(dew.dew<DewLedger.Cost(id)){Notice("雨露不足，去寻迹巡游吧");return false;}
+        if(dew.dew<DewLedger.Cost(id)){Notice("雨露不足，去山野寻珍或参加巡游吧");return false;}
         if(confirmBuy!=id){confirmBuy=id;return false;}
         confirmBuy=-1;
         return dew.Purchase(id);
@@ -90,6 +91,7 @@ public sealed partial class IslandGame {
             case 3:
                 FollowDew(landmark<0?WeatherTrail:ChartTrail+landmark);
                 break;
+            case CachePage:CacheAction();break;
             case 5:HerbAction();break;
             case 4:
                 if(!Pay(styleChoice) || !dew.Wear(styleChoice))break;
@@ -101,6 +103,7 @@ public sealed partial class IslandGame {
     }
     void DewKeys(){
         if(FreeToVisit)for(int i=0;i<DewTabs.Length;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i)))SwitchDew(i);
+        if(FreeToVisit && Input.GetKeyDown(KeyCode.T))SwitchDew(CachePage);
         if(readingAlbum){
             if(Input.GetKeyDown(KeyCode.Return)){if(photoChoice<0)readingAlbum=false;else photoChoice=-1;}
             return;
@@ -117,6 +120,10 @@ public sealed partial class IslandGame {
                 case 2:petChoice=(petChoice+dy+dx+7)%7;break;
                 case 3:landmark=(landmark+dy+dx+20)%19-1;break;
                 case 5:MoveHerbSelection(dx,dy);break;
+                case CachePage:
+                    if(dy!=0)SelectCacheShore(bookIsland+dy);
+                    if(dx!=0)bookBox=(bookBox+dx+DewLedger.CacheCount)%DewLedger.CacheCount;
+                    break;
                 case 4:SelectStyle((styleChoice+dx+dy*3+12)%12);break;
             }
             PlayUiTone(.09f);
@@ -139,6 +146,10 @@ public sealed partial class IslandGame {
         }else if(grove.Island>=0 || tracking>=DewLedger.HerbTrail){
             if(ActionButton(label,"U   花草笺     ·     雨露 "+dew.dew,false,false,.89f,15))OpenDew(5);
         }else return;
+        if(full && CacheHud(top)){
+            if(NearbyBox<0)HerbPrompt(top+30,true);
+            return;
+        }
         if(!sailing)HerbPrompt(top,full);
         if(sailing){
             var help=new Rect(w*.5f-260,h-72,520,42);
@@ -197,9 +208,12 @@ public sealed partial class IslandGame {
         DewText(x+width-248,y+14,150,"雨露    "+dew.dew,19,UiGold);
         if(ActionButton(new Rect(x+width-93,y+13,70,34),"关闭",fontSize:15)){CloseDew();return;}
         if(!full)DewText(x+30,y+58,976,"靠近草药按 Z 采摘，采过的草药会在两分钟后长好。调好的花露可以一直使用。",16,UiCeladon);
-        else for(int i=0;i<DewTabs.Length;i++){
-            float step=(width-48)/DewTabs.Length;
-            if(TabButton(new Rect(x+24+i*step,y+60,step,39),live?DewTabs[i].Substring(DewTabs[i].Length-2):(i+1)+"   "+DewTabs[i],dewTab==i)){
+        else for(int column=0;column<=DewTabs.Length;column++){
+            float step=(width-48)/(DewTabs.Length+1);
+            int i=column==0?CachePage:column-1;
+            string title=column==0?"山野寻珍":DewTabs[i];
+            string key=column==0?"T":column.ToString();
+            if(TabButton(new Rect(x+24+column*step,y+60,step,39),live?title.Substring(title.Length-2):key+"   "+title,dewTab==i)){
                 if(i!=dewTab){SwitchDew(i);return;}
             }
         }
@@ -210,11 +224,13 @@ public sealed partial class IslandGame {
             case 1:DrawTerrace(a,b,live);break;
             case 3:DrawSurvey(a,b);break;
             case 4:DrawStyles(a,b);break;
+            case CachePage:DrawCachePage(a,b);break;
             case 5:DrawHerbPage(a,b);break;
         }
         Hairline(x+24,y+556,width-48);
         bool notice=dewNotice!=null && Time.unscaledTime<noticeUntil;
         string keys=live?"↑↓ 选位置    ←→ 选摆件    R 旋转    回车 放置":dewTab==5?"↑↓ 选栏目    ←→ 选择    回车 确认    A / D 转身    U 收起":"1–6 翻页      方向键选择      回车确认      M / Esc 收起";
+        if(dewTab==CachePage)keys="↑↓ 选岛    ←→ 选箱    回车 追踪    5 工坊    U 花草笺    M 收起";
         DewText(x+30,y+567,width-54,notice?dewNotice:keys,15,notice?UiGold:UiMuted);
         if(!live && tracking>=0 && ActionButton(new Rect(x+854,y+565,176,34),"停止当前指引",fontSize:15)){
             tracking=-1;holdDew=0;dew.Save();Notice("已收起指引，进度保留");

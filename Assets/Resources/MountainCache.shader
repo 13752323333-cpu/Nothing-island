@@ -1,0 +1,100 @@
+Shader "Kongling/MountainCache" {
+ SubShader {
+  Tags { "RenderType"="Opaque" }
+  Cull Off
+  Pass {
+   Tags { "LightMode"="ForwardBase" }
+   CGPROGRAM
+   #pragma target 3.5
+   #pragma vertex vert
+   #pragma fragment frag
+   #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
+   #include "UnityCG.cginc"
+   #include "AutoLight.cginc"
+   #include "Contact.cginc"
+   #include "IslandAir.cginc"
+   sampler2D _Loam;
+   struct IO {
+       float4 pos:SV_POSITION;
+       float3 q:TEXCOORD0;
+       float3 p:TEXCOORD1;
+       float3 n:TEXCOORD2;
+       float3 tint:COLOR;
+       float k:TEXCOORD3;
+       SHADOW_COORDS(4)
+   };
+   IO vert(appdata_full v){
+       IO o;
+       o.q=v.vertex.xyz;
+       o.p=mul(unity_ObjectToWorld,v.vertex).xyz;
+       o.pos=UnityObjectToClipPos(v.vertex);
+       o.tint=v.color.rgb;
+       o.n=UnityObjectToWorldNormal(v.normal);
+       o.k=v.texcoord.x;
+       TRANSFER_SHADOW(o)
+       return o;
+   }
+   float4 frag(IO i):SV_Target{
+       float3 n=normalize(i.n+.00001);
+       float3 ray=_WorldSpaceCameraPos-i.p;
+       float d=length(ray);
+       float3 eye=ray/max(.001,d);
+       n=dot(n,eye)<0?-n:n;
+       float3 L=_IslandSun;
+       float sun=SHADOW_ATTENUATION(i);
+       float3 h=normalize(L+eye+.0001);
+       float edge=pow(1.-saturate(dot(n,eye)),3.);
+       float diffuse=saturate(dot(n,L));
+       float gloss=saturate(dot(n,h));
+       float3 tint=i.tint;
+       float k=i.k;
+       float2 uv=i.p.xz+i.p.y*float2(.57,.31);
+       float4 soil=tex2D(_Loam,uv*.73);
+       float fine=tex2D(_Loam,uv*3.7).b;
+       float detail=1.-smoothstep(5.,24.,d);
+       float grain=sin(i.q.y*157.+i.q.z*11.+3.*soil.b+1.4*sin(i.q.x*9.+soil.g*3.));
+       if(k<.5){
+           tint*=.98+.17*(soil.g-.5)+grain*.064*detail*(1.-smoothstep(.36,2.9,fwidth(i.q.y*157.)));
+       }else if(k>3.5 && k<6.5){
+           // Exposed rocks, moss, and the steep, thin leaves of the herb bed.
+           float tide=sin(5.3*i.p.y+1.15*i.p.x+.74*i.p.z+soil.g*3.8);
+           float lichen=smoothstep(.58,.84,soil.b*.62+fine*.27+n.y*.28);
+           if(k<4.5)tint=lerp(tint,tint*float3(.72,1.17,.62),lichen*.82);
+           tint*=.86+.19*soil.g+.14*(fine-.35)*detail+.073*tide;
+       }
+       float3 c=tint*(float3(.46,.53,.59)*(.84+.22*n.y)+_IslandLight*(.21+.69*diffuse)*sun);
+       if(k<3.5){
+           float metal=1.-step(.25,abs(k-1.));
+           float enamel=1.-step(.25,abs(k-2.));
+           float stripe=saturate(.49+dot(reflect(-eye,n),float3(-.33,.77,.17)));
+           float3 reflection=float3(1,.82,.48)*(.11+.41*stripe);
+           c+=metal*reflection*(.37+.52*edge+.26*sun);
+           c+=float3(.26,.46,.53)*enamel*(.6*edge+.17*stripe);
+           c+=_IslandLight*(.023+metal*.68+enamel*.41)*pow(gloss,36.)*sun;
+           c+=tint*(.10+.074*edge);
+       }
+       if(abs(k-3.)<.2 || k>6.5)c=tint*(1.08+.16*edge)+float3(.10,.062,.016);
+       c*=ShadeAtFeet(i.p);
+       float3 fog=IslandAir(FlightAir(c,i.p,d),i.p,d);
+       return float4(lerp(c,fog,smoothstep(.9,21.,d)),1.);
+   }
+   ENDCG
+  }
+  Pass {
+   Tags { "LightMode"="ShadowCaster" }
+   CGPROGRAM
+   #pragma vertex cast
+   #pragma fragment depth
+   #pragma multi_compile_shadowcaster
+   #include "UnityCG.cginc"
+   struct ShadowIO { V2F_SHADOW_CASTER; };
+   ShadowIO cast(appdata_base v){
+       ShadowIO o;
+       TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
+       return o;
+   }
+   float4 depth(ShadowIO i):SV_Target{ SHADOW_CASTER_FRAGMENT(i) }
+   ENDCG
+  }
+ }
+}

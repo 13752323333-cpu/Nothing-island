@@ -80,6 +80,27 @@ float TrampledAt(float3 p,float4 oval){
     float r=dot(d.xz,d.xz)*oval.w;
     return (oval.w>0. && abs(d.y)<2.6)?1.-smoothstep(.82,1.83,r):0.;
 }
+// Only the nearest cache is within the grass draw distance. _CacheAxis
+// points from the plinth to the opening, y is the rise per metre.
+float4 _CacheFoot,_CacheAxis;
+float CacheShadow(float3 p){
+    float3 v=p-_CacheFoot.xyz;
+    float shade=0.;
+    UNITY_BRANCH if(_CacheFoot.w>0. && dot(v,v)<121.){
+        float r=dot(v.xz,v.xz);
+        float ground=1.-smoothstep(.04,.44,v.y);
+        shade=ground*.57*exp2(-1.52*r);
+        UNITY_BRANCH if(_CacheAxis.w>0.){
+            float z=dot(v.xz,_CacheAxis.xz);
+            float x=dot(v.xz,_CacheAxis.zx*float2(1,-1));
+            float roof=smoothstep(-4.,-1.54,z)*(1.-smoothstep(_CacheAxis.w-3.4,_CacheAxis.w+.76,z));
+            float sides=1.-smoothstep(2.,3.51,abs(x));
+            float floorLight=1.-smoothstep(.17,2.12,abs(v.y-_CacheAxis.y*z));
+            shade=max(shade,.39*roof*sides*floorLight);
+        }
+    }
+    return shade*_CacheFoot.w;
+}
 float4 _HomeGround,_HomeFrame,_HomePads;
 // The table, nest and paired stands are under the same light as their
 // witness. Resolve both contacts, even when one object is behind the other.
@@ -101,7 +122,9 @@ float2 HomeContact(float3 p){
     return contact;
 }
 float TrampledGrass(float3 p){
-    float wear=max(max(TrampledAt(p,_LaidStones[0]),TrampledAt(p,_LaidStones[1])),
+    float3 v=p-_CacheFoot.xyz;
+    float bed=(1.-smoothstep(.99,2.12,dot(v.xz,v.xz)))*(1.-smoothstep(1.56,2.41,abs(v.y)));
+    float wear=max(max(_CacheFoot.w*bed,max(TrampledAt(p,_LaidStones[0]),TrampledAt(p,_LaidStones[1]))),
                    max(TrampledAt(p,_LaidStones[2]),TrampledAt(p,_LaidStones[3])));
     return max(wear,HomeContact(p).x);
 }
@@ -136,8 +159,8 @@ float FriendShade(float3 p){
     return amount;
 }
 float ShadeAtFeet(float3 p){
-    float a=0;
-    if(_WakeActors>.5)a=ContactAO(p,_BrushNow,_SoleL,_SoleR);
+    float a=CacheShadow(p);
+    if(_WakeActors>.5)a=max(a,ContactAO(p,_BrushNow,_SoleL,_SoleR));
     if(_WakeActors>1.5)a=max(a,ContactAO(p,_BrushGuest,_GuestL,_GuestR));
     return 1-max(max(a,HomeContact(p).y),max(WitnessShade(p),FriendShade(p)));
 }
