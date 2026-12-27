@@ -134,6 +134,7 @@ public sealed partial class IslandGame {
     void PackGrid(G.Frame frame){
         Card(frame.Box(203,82,729,554),.975f,14,UiBorderGold);
         PackText(frame.Box(223,101,329,46),packPage==0?"随身物品":I.Categories[packPage],25,UiIvory,textLeft);
+        if(ActionButton(frame.Box(578,102,151,38),"F6   牧场",fontSize:16))OpenRanch();
         if(packPage==0){
             if(ActionButton(frame.Box(777,102,137,38),"T   整理",false,false,1,16))TidyBag();
         }else if(ActionButton(frame.Box(756,102,158,38),"长按 B  轮盘",false,false,1,16))OpenPack(true,packPage,packRow);
@@ -256,6 +257,7 @@ public sealed partial class IslandGame {
         bool wheel=packMode==PackMode.Wheel;
         GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
             new Color(.025f,.075f,.072f,wheel?.38f:.56f),0,0);
+        if(packMode==PackMode.Ranch){DrawRanch(frame);return;}
         bool original=GUI.enabled;
         GUI.enabled=original && handSource<0;
         PackTabs(frame,wheel);

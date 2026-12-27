@@ -12,6 +12,11 @@ internal sealed partial class DewLedger {
         public int key;
     }
     public List<Nest> nests=new List<Nest>();
+    public int lured;
+    internal bool Housed(int key){
+        foreach(var n in nests)if(n.key==key)return true;
+        return false;
+    }
     public int penNumber;
     void ValidatePens(){
         nests??=new List<Nest>();
@@ -20,12 +25,14 @@ internal sealed partial class DewLedger {
         var cells=new HashSet<Cell>();
         for(int i=nests.Count-1;i>=0;i--){
             var pen=nests[i];
-            if(pen!=null && cells.Count<ParcelLand.MaxPets && (pen.key>>20)==(InkId.Plot<<4) &&
+            if(pen!=null && cells.Count<ParcelLand.MaxPets && ((pen.key>>20)==(InkId.Plot<<4) ||
+               WildPasture.Resident(pen.key) && (pen.key&7)==(int)pen.species-(int)Piece.Hare) &&
                pen.species>=Piece.Hare && pen.species<=Piece.Owl && !keys.Contains(pen.key) && cells.Add(pen.cell)){
                 keys.Add(pen.key);continue;
             }
             nests.RemoveAt(i);
         }
+        if(!WildPasture.Resident(lured) || keys.Contains(lured))lured=0;
         days.RemoveAll(a=>a.key>>24==InkId.Plot && !keys.Contains(a.key));
         for(int i=inkLives.Count-1;i>=0;i--){
             int id=inkLives[i].key;
@@ -46,11 +53,25 @@ internal sealed partial class DewLedger {
     }
     internal void ForgetPen(int key){
         nests.RemoveAll(n=>n.key==key);
-        if(byAnimal.Remove(key,out var old))inkLives.Remove(old);
+        if(!WildPasture.Resident(key) && byAnimal.Remove(key,out var old))inkLives.Remove(old);
     }
 }
 
 internal sealed partial class AnimalDays {
+    internal void Vacate(int key,Cell cell,ParcelLand.Edit edit){
+        if(WildPasture.Resident(key) && edit!=null){
+            edit.residents??=new Dictionary<Cell,int>();
+            edit.residents[cell]=key;
+        }
+        Forget(key);
+    }
+    internal void ReturnToPen(Cell cell,Piece species,ParcelLand.Edit edit){
+        if(edit?.residents==null || !edit.residents.TryGetValue(cell,out int key) ||
+           (key&7)!=(int)species-(int)Piece.Hare || book.Housed(key))return;
+        if(book.lured==key)book.lured=0;
+        pasture.Withdraw(key);
+        book.nests.Add(new DewLedger.Nest{key=key,cell=cell,species=species});
+    }
     internal void CheckLand(ParcelLand land){
         for(int i=book.nests.Count-1;i>=0;i--){
             var n=book.nests[i];
@@ -83,8 +104,11 @@ internal sealed partial class ParcelView {
             }
             return;
         }
-        if(minds.Remove(cell,out var retired) && !visiting)life.Forget(retired.key);
-        if(tile.Animal)Welcome(cell,tile);
+        if(minds.Remove(cell,out var retired) && !visiting)life.Vacate(retired.key,cell,land.applying);
+        if(tile.Animal){
+            if(!visiting)life.ReturnToPen(cell,tile.kind,land.applying);
+            Welcome(cell,tile);
+        }
     }
     void SettlePets(AnimalDays world,bool guest){
         if(world==life && guest==visiting)return;

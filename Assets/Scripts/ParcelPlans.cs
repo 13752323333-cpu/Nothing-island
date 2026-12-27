@@ -10,6 +10,7 @@ internal sealed partial class ParcelLand {
         internal readonly Dictionary<Cell,TileData> after=new Dictionary<Cell,TileData>(),before=new Dictionary<Cell,TileData>();
         internal int stock,was;
         internal string label;
+        internal Dictionary<Cell,int> residents;
         internal void Put(Cell q,TileData v)=>after[q]=v;
     }
     readonly List<Edit> undo=new List<Edit>(),redo=new List<Edit>();
@@ -186,8 +187,16 @@ internal sealed partial class ParcelLand {
         if(green>MaxLiving)return "种植格数已满";
         return null;
     }
+    // The same wild individual must return on undo/redo. The tile itself
+    // remains compatible with existing plot files and visiting clients.
+    internal Edit applying;
+    void ApplyEdit(Edit e,bool forward){
+        applying=e;
+        try{Apply(forward?e.after:e.before,forward?e.stock:e.was);}
+        finally{applying=null;}
+    }
     internal void Commit(Edit e){
-        Apply(e.after,e.stock);redo.Clear();undo.Add(e);
+        ApplyEdit(e,true);redo.Clear();undo.Add(e);
         if(undo.Count>40)undo.RemoveAt(0);
     }
     internal string Recall(bool forward,Func<Cell,TileData,bool> clear,out Dictionary<Cell,TileData> patch){
@@ -197,7 +206,7 @@ internal sealed partial class ParcelLand {
         var data=forward?e.after:e.before;
         foreach(var item in data)if(Solid(item.Value) && !clear(item.Key,item.Value))return "请先离开要恢复的位置";
         src.RemoveAt(src.Count-1);(forward?undo:redo).Add(e);
-        patch=data;Apply(data,forward?e.stock:e.was);
+        patch=data;ApplyEdit(e,forward);
         return null;
     }
 }

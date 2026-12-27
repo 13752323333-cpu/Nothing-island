@@ -237,6 +237,7 @@ public sealed partial class IslandGame {
         if(deep.Active)deep.SeekInk(inkSearch);
         else{
             plots?.SeekInk(inkSearch);
+            wildlife?.pasture.SeekInk(inkSearch);
             if(p.y<95){
                 meadow.SeekInk(inkSearch);
                 kin.SeekInk(inkSearch);

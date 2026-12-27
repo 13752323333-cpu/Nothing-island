@@ -27,7 +27,7 @@ internal sealed partial class AnimalDays {
         var temp=previous;previous=nearby;nearby=temp;nearby.Clear();
     }
     internal void Forget(int key){
-        if(byKey.Remove(key,out var day))book.days.Remove(day);
+        if(!WildPasture.Resident(key) && byKey.Remove(key,out var day))book.days.Remove(day);
         book.ForgetPen(key);
     }
     internal AnimalDay Get(int id,AnimalKind kind){
@@ -233,6 +233,8 @@ public sealed partial class IslandGame {
                 winds.Habits=craft.Habits=wildlife;
         }
         wildlife.Begin(PackBlocking || menu || dewOpen || journalOpen || takingPhoto || TalkingToLocal || ritual.Performing?0:dt,p,villageTime);
+        bool land=!deep.Active && !sailing && !swimming && !aloft && !Visiting;
+        wildlife.pasture.Step(meadow,craft,dew,wildlife,land?current:-1,land && (dew.lured==0 || NearGround));
     }
 }
 public sealed partial class Meadow {

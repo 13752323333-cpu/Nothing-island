@@ -64,7 +64,7 @@ internal static class PackGeometry {
 }
 
 public sealed partial class IslandGame {
-    enum PackMode:byte { Shut,Wheel,Bag }
+    enum PackMode:byte { Shut,Wheel,Bag,Ranch }
     enum PackKey:byte { None,Waiting,Tap,Hold }
     struct PackPress {
         bool tracking;
@@ -174,6 +174,15 @@ public sealed partial class IslandGame {
             EndPack();return true;
         }
         bool b=Input.GetKeyDown(KeyCode.B);
+        if(Input.GetKeyDown(KeyCode.F6)){
+            if(packMode==PackMode.Ranch)EndPack();else OpenRanch();
+            return true;
+        }
+        if(packMode==PackMode.Ranch){
+            if(Input.GetKeyDown(KeyCode.Escape))EndPack();
+            else if(b)OpenPack(false);
+            return true;
+        }
         bool wheel=packMode==PackMode.Wheel;
         var key=packPressB.Read(b && !wheel,Input.GetKey(KeyCode.B),Time.unscaledTime);
         if(Input.GetKeyDown(KeyCode.Escape)){key=PackKey.None;packPressB=default;}
