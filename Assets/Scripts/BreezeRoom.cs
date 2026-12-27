@@ -22,6 +22,16 @@ public sealed class BreezeRoom : IDisposable
     int own,other;
     uint seq,received;
     bool extended;
+    internal Action<byte[]> ParcelIn;
+    internal int Session {get;private set;}
+    const int ParcelTag=0x3148504b;
+    internal void ParcelOut(byte[] data){
+        if(!Paired || data.Length<13 || data.Length>1100)return;
+        using(var w=new BinaryWriter(new MemoryStream(data))){
+            w.Write(ParcelTag);w.Write(own);w.Write(other);
+        }
+        try{socket.Send(data,data.Length,partner);}catch(SocketException){}
+    }
     public bool Host {get;private set;}
     public bool Online => socket!=null;
     public bool Paired {get;private set;}
@@ -54,7 +64,12 @@ public sealed class BreezeRoom : IDisposable
         try {
             for(int n=0;n<24 && socket.Available>0;n++) {
                 IPEndPoint sender=null; byte[] data=socket.Receive(ref sender);
-                if((data.Length!=42 && data.Length!=43 && data.Length!=46) || !Lan(sender.Address) || partner!=null && !partner.Equals(sender))continue;
+                if(!Lan(sender.Address) || partner!=null && !partner.Equals(sender))continue;
+                if(Paired && data.Length>=13 && data.Length<=1100 && BitConverter.ToInt32(data,0)==ParcelTag){
+                    if(BitConverter.ToInt32(data,4)==other && BitConverter.ToInt32(data,8)==own)ParcelIn?.Invoke(data);
+                    continue;
+                }
+                if(data.Length!=42 && data.Length!=43 && data.Length!=46)continue;
                 using(var r=new BinaryReader(new MemoryStream(data))) {
                     if(r.ReadInt32()!=Protocol)continue;
                     int id=r.ReadInt32();uint s=r.ReadUInt32();
@@ -108,7 +123,7 @@ public sealed class BreezeRoom : IDisposable
             Dispose();Status="网络不可用，已回到单机";
         }
     }
-    void ForgetPeer(){partner=null;Paired=false;Friend=default;extended=false;}
+    void ForgetPeer(){Session++;partner=null;Paired=false;Friend=default;extended=false;}
     public void Dispose() {
         socket?.Close();socket=null;Host=false;ForgetPeer();
         Status="独自漫游";

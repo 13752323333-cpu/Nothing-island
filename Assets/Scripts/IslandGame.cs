@@ -136,6 +136,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     void Ring(){bell.PlayOneShot(chime,.46f);pulseTime=Time.time;}
     void Say(string s){toast=s;toastStart=Time.time;toastEnd=Time.time+3.2f;}
     void Return(int i){
+        CloseParcel();
         EndVisit();
         EndMail();
         sailing=false;
@@ -448,7 +449,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         float dt=Mathf.Min(Time.deltaTime,.06f);
         clock+=dt;
         StepUI(Mathf.Min(.1f,Time.unscaledDeltaTime));
-        bool lifeInput=FolkInput(dt,Visiting) || VisitInput(dt) || DewInput();
+        bool lifeInput=ParcelInput(dt) || FolkInput(dt,Visiting) || VisitInput(dt) || DewInput();
         if(!lifeInput && Input.GetKeyDown(KeyCode.Escape)){
             if(journalOpen && !menu){journalOpen=false;PlayUiTone(.11f,.96f);}
             else ToggleMenu();
@@ -496,6 +497,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             heard=v.call;
         }
         paired=room.Paired;
+        ParcelStep();
         hearths.Doors(p,together?(Vector3?)other:null,dt,sound);
         deep.Step(clock,p,together?(Vector3?)other:null);
         meadow.canopy.Draw(p,travelSpeed,clock,dt,meadow.trees.wood,
@@ -530,10 +532,10 @@ public sealed partial class IslandGame : MonoBehaviour {
             !deep.Active && !aloft && transfer<0 && !study.Showing && !ritual.Talking);
         // Keep the nearest stop, including the old underwater multiplier.
         // Only obstruction avoidance may shorten the player-controlled boom.
-        float distance=FlightRules.Close*(deep.Active?.9f:1);
+        float distance=landscaping?7.35f:FlightRules.Close*(deep.Active?.9f:1);
         view.fieldOfView=62;
         var back=rot*Vector3.back;
-        var look=Visiting?Vector3.zero:ObserveNearby(focus,ref back,distance,dt);
+        var look=Visiting || landscaping?Vector3.zero:ObserveNearby(focus,ref back,distance,dt);
         Vector3 eye=IslandContact.FollowPosition(focus,back,distance,dt,ref boom,ref cameraArm,focus-lastFocus);
         lastFocus=focus;
         if(lake!=null && !lake.shallow)
@@ -583,7 +585,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         meadow.stories.Step(resident,p,clock,Visiting || TalkingToLocal || menu || journalOpen || dewOpen || trial!=null?0:dt,narrator.Delivered,ritual,rain.Mask,ambientVolume);
         mirrors.Step(resident,trialStage!=null && trialStage.WaterSet?trialStage.Pond:p,face,travelSpeed,mode,clock,dt);
         int shore=current==HiddenCove.Index && p.y<HiddenCove.Floor(p)+16?current:resident;
-        RainStep(dewOpen || Visiting || TalkingToLocal?0:dt,shore);
+        RainStep(landscaping || dewOpen || Visiting || TalkingToLocal?0:dt,shore);
         DewStep(dt);
         StepWash(dt);
         int cloud=aloft && !ride.Active?CloudHavens.Nearby(p,2):-1;
@@ -776,6 +778,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
         GUI.matrix=Matrix4x4.Scale(Vector3.one*scale);
         float w=Screen.width/scale,h=Screen.height/scale;
+        if(landscaping){DrawParcels(w,h);return;}
         if(dewOpen){DrawDewBook(w,h);return;}
         if(Visiting && !menu){DrawVisit(w,h);return;}
         // Shader fallback for devices without image effects.
@@ -792,6 +795,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(!hidden && menuAnim<.95f && journalAnim<.95f){
             DrawHudTopLeft(w,h);
             DrawHudTopRight(w);
+            DrawParcelBadge(w);
             if(CanForage)DewHud(w,h);
             StudyBadge(w);
             if(!duel.Active)DrawTopBanners(w,h);
@@ -905,6 +909,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
 #endif
     void OnDestroy(){
+        DisposePlots();
         villagers?.Dispose();
         Shader.SetGlobalVector("_TravelerLens",Vector4.zero);
         hearths?.Dispose();
