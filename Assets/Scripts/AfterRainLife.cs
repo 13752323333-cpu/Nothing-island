@@ -37,7 +37,7 @@ public sealed partial class IslandGame {
     }
     void BeginDew(){
         dew.StartInk();
-        craft.BuildHome(meadow.stories.spots[0],dew);
+        craft.BuildHome(dew);
         if(dew.album!=0)ReadFrames();
         chapter=0;
         while(chapter<6 && dew.Finished(chapter))chapter++;
@@ -52,9 +52,9 @@ public sealed partial class IslandGame {
         if(!FreeToVisit)return;
         CloseDew();Return(0);
         craft.terrace.gameObject.SetActive(true);Physics.SyncTransforms();
-        p=motor.Reset(craft.Home-Vector3.forward*3.58f);
+        p=motor.Reset(craft.Landing);
         yaw=face=0;opening=0;pitch=11;
-        Say("树冠小屋    ·    长按 B 选摆件    ·    R 回到雾杉岛");
+        Say("林间花园    ·    长按 B 选摆件    ·    R 回到岛岸");
     }
     void SaveLiveDew(){
         if(Application.isPlaying && DewReady)dew.Save();
@@ -184,7 +184,7 @@ public sealed partial class IslandGame {
     int NearestPlot(){
         int id=-1;float best=2.4f*2.4f;
         for(int i=0;i<DewLedger.Plots;i++){
-            float d=(p-craft.Home-DewCraft.Plot(i)).sqrMagnitude;
+            float d=(p-craft.Home-craft.Plot(i)).sqrMagnitude;
             if(d<best){id=i;best=d;}
         }
         return id;
@@ -371,7 +371,7 @@ public sealed partial class IslandGame {
             finch.Perch(wildlife,keepsake.GetChild(keepsake.childCount-1),.21f,WildSize.Radius(3),"青羽雀");
         }
         if(dew.Finished(5) && deep.Active && deep.Isle==5)deep.WelcomeAnswer();
-        if(!nest && dew.story[0]>=3)nest=craft.Piece(6,craft.terrace,new Vector3(3.21f,0,-.28f));
-        if(!visitor && dew.Chapters==7)visitor=craft.Piece(3,craft.terrace,new Vector3(1.48f,0,-1.59f),1);
+        if(!nest && dew.story[0]>=3)nest=craft.Piece(6,craft.terrace,craft.OnGrass(new Vector3(3.21f,0,-.28f)));
+        if(!visitor && dew.Chapters==7)visitor=craft.Piece(3,craft.terrace,craft.OnGrass(new Vector3(1.48f,0,-1.59f)),1);
     }
 }

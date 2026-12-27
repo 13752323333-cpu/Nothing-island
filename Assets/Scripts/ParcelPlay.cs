@@ -109,7 +109,7 @@ public sealed partial class IslandGame {
         b.Expand(-.048f);
         bool Touch(Vector3 at)=>b.Intersects(new Bounds(at+Vector3.up*.97f,new Vector3(1.04f,1.92f,1.04f)));
         if((ParcelLand.Solid(tile) || tile.Tall) && (Touch(p) || room.Paired && Touch(GuestFeet)))return false;
-        if(Touch(HiddenCove.Spawn) || Touch(CloudFlight.Arrival) || craft.terrace && Touch(craft.Home))return false;
+        if(Touch(HiddenCove.Spawn) || Touch(CloudFlight.Arrival) || craft.terrace && Touch(craft.Landing))return false;
         for(int i=0;i<6;i++)if(Touch(meadow.chart.Home(i)) || Touch(meadow.stories.spots[i]))return false;
         if(hearths.InYard(b))return false;
         if(Site.Natural(q).Block)return true;

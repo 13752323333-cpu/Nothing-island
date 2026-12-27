@@ -245,7 +245,7 @@ public sealed partial class IslandGame {
                 "RootSpan","Laurel","Maple","Cherry","Fir","Elder","Chimes","林间 · Deadwood","林间 · Sapling",
                 "The old banyan","The winter cherry","Aerial roots","Bare limbs over the steps","Three bells in weathered timber",
                 "Door in the mist","A closing eye","Two cups beneath a redwood","Tea for two",
-                "雾杉 · 树冠小屋","金叶水车","水车轮缘","榕根灯廊","红杉守夜塔","月帆舟",
+                "金叶水车","水车轮缘","榕根灯廊","红杉守夜塔","月帆舟",
                 "垂柳与悬根","潭边 · 悬窗","煎茶篷","竹风琴","野蜜房","风巢","回风车","窗边的空椅"
             };
         Vector3 previous;

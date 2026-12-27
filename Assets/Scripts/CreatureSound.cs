@@ -123,7 +123,7 @@ public sealed partial class IslandGame {
         }
         if(OnDeck){
             for(int i=0;i<DewLedger.Plots;i++){
-                var q=craft.Home+DewCraft.Plot(i);
+                var q=craft.Home+craft.Plot(i);
                 if(dew.garden[i]==2)sound.Play(Fx.Bamboo,q+Vector3.up*1.6f,.128f,15,6.3f);
                 if(dew.garden[i]==5)sound.Play(Fx.Fire,q+Vector3.up,.06f,9,3.41f);
                 if(dew.garden[i]==8)sound.Play(Fx.Axle,q,.075f,10,4.1f);

@@ -44,7 +44,9 @@ public sealed partial class IslandGame {
         transfer=-1;
         rain=new RainStory(false,255,memory:4);
         ritual=new RainRitual(rain);
-        craft.BuildHome(Vector3.zero,dew);
+        craft.BuildHome(dew);
+        Check(!craft.terrace.GetComponent<Renderer>() && !craft.terrace.GetComponent<Collider>(),
+            "the garden does not create a deck or an invisible floor");
         Check(CanReadRain,"post-story gate");
         Key(KeyCode.M,BookPage.Rain);
         Key(KeyCode.Tab,BookPage.Map);

@@ -2,7 +2,7 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 
 public sealed partial class IslandGame {
-    static readonly string[] DewTabs={"七岛来信","树冠小屋","动物伙伴","寻迹巡游","雨露工坊","花草笺","净墨录"};
+    static readonly string[] DewTabs={"七岛来信","林间花园","动物伙伴","寻迹巡游","雨露工坊","花草笺","净墨录"};
 
     static readonly string[] DewIntro={
         "一阵雷响过，草窝又湿了。两只兔子一直抬头望着树梢。","信纸吸饱了水，边角冒出一粒嫩绿的芽。",
@@ -188,7 +188,7 @@ public sealed partial class IslandGame {
         }else if(OnDeck){
             int plot=NearestPlot();
             int k=plot<0?0:dew.garden[plot];
-            info=k==1?"V 浇水 · 苔花圃 "+dew.harvest+" / 3":k==2?"V 敲响竹风铃":k==3 || k==8?"V 休息":k==7?"V 翻阅来信":k==11?"V 看六岛相册":"V 布置小屋";
+            info=k==1?"V 浇水 · 苔花圃 "+dew.harvest+" / 3":k==2?"V 敲响竹风铃":k==3 || k==8?"V 休息":k==7?"V 翻阅来信":k==11?"V 看六岛相册":"V 布置花园";
         }else if(dew.Finished(2) && NearSkiff && !sailing)info="V 登上小船";
         else if(mark>=0 && (dew.circuit&(1<<mark))==0){
             info="E 寻迹 · "+DewSiteName(mark)+(dew.Marked(mark)?"":"  +"+DewLedger.First(mark));
@@ -218,7 +218,7 @@ public sealed partial class IslandGame {
             float step=(width-48)/DewTabs.Length;
             int i=column==0?CachePage:column>HerbTab?column:column-1;
             string title=i switch{
-                CachePage=>"寻珍",0=>"来信",1=>"小屋",2=>"伙伴",3=>"巡游",4=>"工坊",_=>DewTabs[i]
+                CachePage=>"寻珍",0=>"来信",1=>"花园",2=>"伙伴",3=>"巡游",4=>"工坊",_=>DewTabs[i]
             };
             string key=i==CachePage?"T":(i+1).ToString();
             if(TabButton(new Rect(x+24+column*step,y+64,step,35),live?(i==6?"净墨":title):key+"   "+title,dewTab==i)){

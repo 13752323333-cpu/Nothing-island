@@ -26,7 +26,7 @@ public sealed partial class IslandGame {
     static readonly string[] LightPrompt={"靠近光滴 · 1 / 3","靠近光滴 · 2 / 3","靠近光滴 · 3 / 3","已集齐光滴"};
     static readonly string[] WindPrompt={"","飞过风弦门 · 1 / 3","飞过风弦门 · 2 / 3","飞过风弦门 · 3 / 3"};
     static readonly string[][] DewLetters={
-        new[]{"雷还在响。两对耳朵都朝林子里转了转。","小兔挪过来一点，把一根干草放进你掌心。","它们趴在屋檐下。现在，可以一起听雨了。"},
+        new[]{"雷还在响。两对耳朵都朝林子里转了转。","小兔挪过来一点，把一根干草放进你掌心。","它们趴在干草上。现在，可以一起听雨了。"},
         new[]{"信上少了一角。水底的书库还替它留着一页。","一张纸游出了书架。它在你手里慢慢扎根。","树梢的第一片叶子，还留着铅笔的味道。"},
         new[]{"船还在。桥下那枚灯芯，或许也还在。","灯芯在水里燃起来了。把它带回榕树的潭边。","船底碰了一下石头。划向对岸的灯吧。"},
         new[]{"三只雏鸟把你的影子认作了翅膀。","有一只，已经敢往下看了。","第二只追上来了。","最小的那只绕了个弯，飞到了你前面。"},
@@ -63,7 +63,7 @@ public sealed partial class IslandGame {
         switch(index){
             case 0:
                 if(step==1)return new DewGoal(0,kin.Sites[6],"停下，按住 V 陪小兔等一等",DewAct.Wait);
-                if(step==2)return new DewGoal(0,craft.Home+Vector3.right*2.9f,"V 在屋檐下铺干草",DewAct.Home,3);
+                if(step==2)return new DewGoal(0,craft.Home+craft.OnGrass(Vector3.right*2.9f),"V 在花园里铺干草",DewAct.Home,3);
                 return new DewGoal(0,kin.Heart,"V 带两只小兔回家");
             case 1:
                 if(step==1)return MarkGoal(2);
@@ -99,10 +99,10 @@ public sealed partial class IslandGame {
     }
     bool Within(DewGoal goal)=>goal.act==DewAct.Mark?NearbyMark()==goal.site:
         InDewRegion(goal) && (p-goal.at).sqrMagnitude<goal.radius*goal.radius;
-    string RegionName(DewGoal g)=>g.act==DewAct.Home?"树冠小屋":g.Sky?"风眠云海":g.Below?DeepSea.Names[g.shore]:NameOf(g.shore);
+    string RegionName(DewGoal g)=>g.act==DewAct.Home?"林间花园":g.Sky?"风眠云海":g.Below?DeepSea.Names[g.shore]:NameOf(g.shore);
     string TravelHint(DewGoal g,out Vector3 point){
         point=g.at;
-        if(g.act==DewAct.Home && !OnDeck)return "Y 前往树冠小屋";
+        if(g.act==DewAct.Home && !OnDeck)return "Y 前往林间花园";
         if(InDewRegion(g))return g.prompt;
         if(!FlightRules.Free(rain) && (g.act==DewAct.Pick || g.act==DewAct.Offer)){
             point=p;

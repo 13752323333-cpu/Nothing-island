@@ -17,15 +17,8 @@ internal sealed partial class ShoreKin {
 }
 internal sealed partial class HearthMap {
     readonly House[] plots=new House[DewLedger.Plots];
-    House treeHome,returned;
+    House returned;
     internal void Home(DewCraft craft,DewLedger ledger){
-        if(treeHome==null){
-            treeHome=Add("树冠小屋",craft.terrace,11);
-            treeHome.Door(V(0,0,.12f),V(0,0,2.58f),"走进小屋");
-            // Reserve the window recess between the player's two rear plots.
-            craft.Piece(7,craft.terrace,V(0,0,5.16f));
-            treeHome.Place(Use.Read,"读窗下的书",V(0,0,4.01f),V(-.29f,1.13f,5.16f),1.55f,35);
-        }
         for(int i=0;i<plots.Length;i++){
             var t=craft.FurnishingAt(i);
             if(plots[i]!=null){

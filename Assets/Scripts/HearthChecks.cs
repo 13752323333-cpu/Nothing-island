@@ -24,10 +24,24 @@ public sealed partial class IslandGame {
         g.dew=new DewLedger();g.craft=new DewCraft();
         int[] types={2,3,7,8,9,3,8,7};
         for(int k=0;k<g.dew.garden.Length;k++){g.dew.garden[k]=types[k%types.Length];g.dew.turn[k]=k%4;}
-        g.craft.BuildHome(g.meadow.stories.spots[0],g.dew);
+        Physics.SyncTransforms();
+        var former=g.meadow.stories.spots[0]+new Vector3(-14,52,7);
+        float before=IslandContact.Surface(former);
+        g.craft.BuildHome(g.dew);
         g.hearths.Home(g.craft,g.dew);
         Physics.SyncTransforms();
         var issues=new List<string>();
+        if(Abs(before-IslandContact.Surface(former))>.01f || g.craft.terrace.GetComponentInChildren<Collider>(true))
+            issues.Add("Unexpected collision from garden furnishings or old platform");
+        var arrival=g.craft.Landing;
+        if(Abs(IslandContact.Surface(arrival)-arrival.y)>.025f || g.meadow.pools.At(arrival)!=null ||
+            Physics.CheckCapsule(arrival+Vector3.up*.54f,arrival+Vector3.up*1.48f,.48f,
+                IslandContact.Obstacles,QueryTriggerInteraction.Ignore))issues.Add("Blocked garden arrival");
+        for(int k=0;k<DewLedger.Plots;k++){
+            var pos=g.craft.FurnishingAt(k).position;
+            if(Abs(IslandContact.Surface(pos)-pos.y)>.025f)issues.Add("Floating furniture "+k);
+        }
+        Debug.Log($"Garden: arrival {arrival:F2}, old site floor {before:F2}, all plots sampled");
         var books=new HashSet<int>();
         var ladders=new HashSet<HearthMap.Ladder>();
         var exhibits=new HashSet<string>();

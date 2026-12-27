@@ -4,11 +4,11 @@ using static UnityEngine.Mathf;
 public sealed partial class IslandGame {
     void DrawTerrace(float x,float y,bool live){
         if(!live){
-            DewText(x,y,490,"雾杉岛的树梢上",24);
+            DewText(x,y,490,"雾杉岛的林间花园",24);
             DewCopy(x,y+65,475,97,"这儿有八处空位给你安放喜欢的东西。摆件只需兑换一次。试摆不会扣钱，收起以后还能再放回来。",18);
             DewCopy(x,y+174,470,134,"花圃和风铃可以直接使用。摆好苔花圃，走近按 V 浇水。每过一分钟可以再浇一次，第三次花就开了。",17);
             DewText(x,y+327,504,"初次摆放每种设计    ·    雨露 +3",16,UiGold);
-            DewText(x,y+368,510,"R 可以从树冠回到岸上。",16,UiMuted);
+            DewText(x,y+368,510,"按 R 回到雾杉岛岸边。",16,UiMuted);
             x+=584;
         }
         DewText(x,y,400,"选择位置    ·    第 "+(plotChoice+1)+" 处",17,UiGold);
@@ -25,7 +25,7 @@ public sealed partial class IslandGame {
         if(ActionButton(new Rect(x,y+268,402,52),"长按 B    选择摆件",false,false,1,17))
             OpenPack(true,IslandItems.HomePage,pieceChoice==0 || pieceChoice>6?1:0);
         if(!live){
-            if(ActionButton(new Rect(x,y+356,402,48),"回到树冠小屋",true))DewAction();
+            if(ActionButton(new Rect(x,y+356,402,48),"前往林间花园",true))DewAction();
             return;
         }
         if(ActionButton(new Rect(x,y+356,128,48),"转向 "+pieceTurn*90+"°")){

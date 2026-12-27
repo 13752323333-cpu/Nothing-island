@@ -92,8 +92,8 @@ public sealed partial class IslandGame {
                 "\n对话按 J 购买\n"+BuildingTrade.Materials(plan);
         }
         if(I.Garden(id)){
-            if(id==I.Clear)return "选择树冠小屋中的位置，收起原有摆件。以后仍可放回。";
-            return "树冠小屋 · 可重复摆放。\n先选位置试摆，按 R 转向。";
+            if(id==I.Clear)return "选择林间花园中的位置，收起原有摆件。以后仍可放回。";
+            return "林间花园 · 可重复摆放。\n先选位置试摆，按 R 转向。";
         }
 
         if(id<I.Pet)return DewLedger.Scent[id-I.Flower]+"。\n可反复使用。";

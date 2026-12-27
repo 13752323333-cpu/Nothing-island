@@ -44,7 +44,7 @@ public sealed partial class IslandGame {
         if(id==0)return "打开背包";
         if(PackLock(id)!=null)return "未解锁";
         if(I.Terrain(id))return id>=41?"按图营造":id>=26 && id<=29?"播种":"选用";
-        if(I.Garden(id))return OnDeck?"试摆":"去树屋试摆";
+        if(I.Garden(id))return OnDeck?"试摆":"去花园试摆";
         if(id<I.Herb)return OnBody(id)?"取下":"穿戴";
         if(I.Stackable(id))return "服用一株";
         if(id<I.Pet)return OnBody(id)?"停用":"使用";

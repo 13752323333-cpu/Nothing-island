@@ -9,7 +9,7 @@ internal static class IslandItems {
     internal const int SeaHerb=102,Last=SeaHerb+DewLedger.SeaKinds-1;
     internal const int TravelPage=1, PlantsPage=2, OutfitPage=3, PetPage=4,
         BuildPage=5, FarmPage=6, PlanPage=7, HomePage=8, ToolPage=9;
-    internal static readonly string[] Categories={"随身","旅具","花草","首饰","伙伴","建材","田园","图纸","树屋","工具"};
+    internal static readonly string[] Categories={"随身","旅具","花草","首饰","伙伴","建材","田园","图纸","花园","工具"};
     internal readonly struct Section {
         internal readonly int first,count;
         internal readonly string name;
