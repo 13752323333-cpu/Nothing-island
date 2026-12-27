@@ -328,6 +328,13 @@ public sealed partial class IslandGame {
         DrawStyledText(new Rect(pill.x+30,pill.y,lw+8,38),label,textLeft,14,UiIvory,.94f);
         Keycap(pill.xMax-56,pill.y+6,"Esc","",.92f,hover,25);
         if(GUI.Button(pill,GUIContent.none,GUIStyle.none))ToggleMenu();
+        if(!WantsCursorFree && !MouseLookCaptured){
+            const string tip="左键进入自由视角";
+            float tw=MeasureWidth(tip,smallLabel,13)+26;
+            var tipRect=new Rect(w-tw-26,StudyNearby()<0?108:153,tw,26);
+            Pill(tipRect,.82f,UiMistDeep,UiBorderGold);
+            DrawStyledText(tipRect,tip,text,13,UiGold,.94f);
+        }
     }
     void DrawTopBanners(float w,float h){
         float nextY=22;
@@ -627,7 +634,7 @@ public sealed partial class IslandGame {
             ("X","面向墨影"),("长按 B",duel.Wild?"静听八秒":"静听四秒"),
             ("R",duel.Wild?"原地收手":"回岛"),("Esc","继续净化")
         }:new[]{
-            ("鼠标 / 方向键","环视（固定近景）"),
+            ("鼠标 / 方向键","环视 · 按住 Alt 显示光标"),
             ("Tab / J","风的手记 / 光路指引"),
             ("Q / G",FlightRules.Free(rain)?"高空乘风 / 骑乘云鳐":"低飞加速 / 面向光路"),
             ("R / H / F8","回岛 / 隐界面 / 拍照")

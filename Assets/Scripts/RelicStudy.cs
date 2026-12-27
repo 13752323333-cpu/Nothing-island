@@ -38,7 +38,7 @@ public sealed partial class IslandGame {
             return true;
         }
         if(!study.Showing)witnessLens.Clear();
-        bool drag=Input.GetMouseButton(0)||Input.GetMouseButton(1);
+        bool drag=MouseLookReady || (!MouseLookCaptured && (Input.GetMouseButton(0)||Input.GetMouseButton(1)));
         float x=Axis(KeyCode.D,KeyCode.A)*dt*72;
         float y=Axis(KeyCode.W,KeyCode.S)*dt*48;
         if(drag){
@@ -147,6 +147,6 @@ public sealed partial class IslandGame {
         if(CanReadAgain)action+="     F 重读来信";
         if(ReadingToy)action+=rain.Restored(current,study.Site)?"     F 再玩一次":"     F 开始玩";
         DrawStyledText(new Rect(card.x+14,card.y+46,width-28,36),
-            "拖动 / WASD 调角度     滚轮 缩放     "+action+"     F8 留影     松开 T 返回",text,14,UiCeladon,.93f);
+            "鼠标 / WASD 调角度     滚轮 缩放     "+action+"     F8 留影     松开 T 返回",text,14,UiCeladon,.93f);
     }
 }

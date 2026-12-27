@@ -155,7 +155,7 @@ public sealed partial class IslandGame {
     }
     void MoveSkiff(float dt){
         if(Input.GetKeyDown(KeyCode.V) || Input.GetKeyDown(KeyCode.Space)){LeaveSkiff();return;}
-        if(Input.GetMouseButton(1)||Input.GetMouseButton(0))yaw+=Input.GetAxisRaw("Mouse X")*3.1f*mouseSensitivity;
+        if(MouseLookReady)yaw+=Input.GetAxisRaw("Mouse X")*2.45f*mouseSensitivity;
         var move=Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(new Vector3(Axis(KeyCode.D,KeyCode.A),0,Axis(KeyCode.W,KeyCode.S)),1);
         if(move.sqrMagnitude>.01f)face=skiffAngle=LerpAngle(skiffAngle,Atan2(move.x,move.z)*Rad2Deg,1-Exp(-dt*6));
         var center=Spring(2)+Vector3.up*DewSkiff.Seat;

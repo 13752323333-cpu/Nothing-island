@@ -88,7 +88,7 @@ public sealed partial class IslandGame {
             tideResponse.Reset();return;
         }
         if(deep.Isle!=TideMoment.Bubbles && deep.Isle!=TideMoment.Whale)return;
-        bool steer=travelSpeed>1.2f || Input.GetMouseButton(0) || Input.GetMouseButton(1) ||
+        bool steer=travelSpeed>1.2f || MouseLooking ||
             Input.GetKey(KeyCode.LeftArrow)||Input.GetKey(KeyCode.RightArrow)||
             Input.GetKey(KeyCode.UpArrow)||Input.GetKey(KeyCode.DownArrow);
         float field=view.fieldOfView;

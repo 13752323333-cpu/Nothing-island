@@ -40,6 +40,15 @@ public sealed partial class IslandGame : MonoBehaviour {
     float up,yaw,pitch=HomePitch,face,otherFace,clock,toastEnd,pulseTime=-9,opening;
     int mask,home,current,resident=-1;
     bool grounded,rest,menu,quiet,hidden,paired;
+    bool WantsCursorFree=>landscaping || menu || journalOpen || dewOpen || Visiting || TalkingToLocal ||
+        menuAnim>.01f || journalAnim>.01f || ritual==null || ritual.Talking ||
+        (trial!=null && !trial.ForestRun) || transfer>=0 || takingPhoto ||
+        Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+    void OnApplicationFocus(bool focused){
+        if(!focused){
+            ReleaseMouseLook();
+        }
+    }
     LowView lowView;
     bool ShoreHover=>!aloft && !deep.Active && !swimming && current>=0 && (motor.Gliding || !FlightRules.Free(rain));
     bool NearGround=>grounded || ShoreHover && p.y-GroundForFlight(p)<1.7f;
@@ -102,6 +111,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         mask=PlayerPrefs.GetInt(SaveKey,0)&262143;
         LoadMail();
         Sound();LoadPreferences();BeginRain();StartShores();forestLife=new QuietGrove(meadow);Return(rain.Clear?0:rain.Frontier);
+        ReleaseMouseLook();
 #if UNITY_EDITOR
     }
     void Restore(PlayState state){
@@ -319,9 +329,9 @@ public sealed partial class IslandGame : MonoBehaviour {
             else if(resident==0&&!aloft)forestLife.Listen(p,view.transform.forward);
         }
         if(trial==null && !duel.Active && Input.GetKeyDown(KeyCode.F)&&NearGround&&!swimming)rest=!rest;
-        if(Input.GetMouseButton(1)){
-            yaw+=Input.GetAxisRaw("Mouse X")*3.1f*mouseSensitivity;
-            pitch-=Input.GetAxisRaw("Mouse Y")*2.2f*mouseSensitivity*(invertY?-1:1);
+        if(MouseLookReady){
+            yaw+=Input.GetAxisRaw("Mouse X")*2.45f*mouseSensitivity;
+            pitch-=Input.GetAxisRaw("Mouse Y")*1.85f*mouseSensitivity*(invertY?-1:1);
         }
         yaw=(yaw+Axis(KeyCode.RightArrow,KeyCode.LeftArrow)*dt*91)%360;
         pitch=Mathf.Clamp(pitch+Axis(KeyCode.DownArrow,KeyCode.UpArrow)*dt*60,deep.Active?-62:-23,deep.Active?75:61);
@@ -341,7 +351,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         }
         if(ride.Active){FollowRay(dt);return;}
         if(move.sqrMagnitude>.01f || rise || sink)rest=false;
-        if(move.sqrMagnitude>.01f||rise||rest||Input.GetMouseButton(0)||Input.GetMouseButton(1)||
+        if(move.sqrMagnitude>.01f||rise||rest||MouseLooking||
             yaw!=0||pitch!=HomePitch||opening<1)
             opening=Mathf.MoveTowards(opening,0,dt*1.08f);
         bool fly=FlightRules.Free(rain);
@@ -454,6 +464,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         StepVillageTime(dt);
         HandClock(dt);
         StepUI(Mathf.Min(.1f,Time.unscaledDeltaTime));
+        StepCursorCapture();
         bool building=ParcelInput(dt);
         bool lifeInput=FolkInput(dt,Visiting || building) || building || VisitInput(dt) || DewInput();
         if(!lifeInput && Input.GetKeyDown(KeyCode.Escape)){
@@ -786,6 +797,11 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
     void OnGUI(){
         if(takingPhoto || meadow==null || Event.current.type==EventType.Layout)return;
+        DrawGameUI();
+        FocusWorld();
+        CheckHudClick();
+    }
+    void DrawGameUI(){
         if(text==null)Styles();
         float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
         GUI.matrix=Matrix4x4.Scale(Vector3.one*scale);
@@ -887,7 +903,6 @@ public sealed partial class IslandGame : MonoBehaviour {
         }
         if(journalAnim>.01f && !menu)DrawJournal(w,h);
         if(menuAnim>.01f)DrawMenu(w,h);
-        CheckHudClick();
     }
 #if UNITY_EDITOR
     public void AuditMap(){
@@ -924,6 +939,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
 #endif
     void OnDestroy(){
+        UnlockMouseLook();
         DisposePlots();
         EndVillageTime();
         villagers?.Dispose();

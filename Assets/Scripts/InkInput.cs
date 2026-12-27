@@ -1,18 +1,16 @@
 using UnityEngine;
 using static UnityEngine.Mathf;
 
-// With a visible pointer, let IMGUI claim the down event first. A captured
-// mouse can strike immediately. Holding a button across an overlay never
-// starts firing when the player returns to the world.
+// A press that captured the pointer or crossed an overlay is never a shot.
+// The next distinct press can fire immediately, including a very short tap.
 internal sealed class InkTrigger {
-    bool pending,held;
+    bool held;
     float tap;
-    internal void Cancel(){pending=held=false;tap=0;}
+    internal void Cancel(){held=false;tap=0;}
     internal bool Read(bool down,bool pressed,bool locked,float dt){
-        bool hit=pending || down && locked;
-        pending=down && !locked;
-        held=(held || hit) && pressed;
-        tap=hit?.21f:Max(0,tap-dt);
+        if(!locked){Cancel();return false;}
+        held=(held || down) && pressed;
+        tap=down?.21f:Max(0,tap-dt);
         return held || tap>0;
     }
     internal void Fired(){tap=0;}
@@ -94,7 +92,7 @@ public sealed partial class IslandGame {
         }
         int slot=NumberKey();
         bool shot=trigger.Read(Input.GetMouseButtonDown(0),Input.GetMouseButton(0),
-            Cursor.lockState==CursorLockMode.Locked,dt);
+            MouseLookCaptured && mouseLockGrace<2,dt);
         PlayHands(slot,shot);
     }
     void PlayHands(int slot,bool shot){
