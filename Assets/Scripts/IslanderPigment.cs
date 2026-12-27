@@ -11,20 +11,21 @@ internal sealed partial class Islander {
         readonly float[] longitude=new float[size],latitude=new float[size],breadth=new float[size];
         readonly Color32[] pixels=new Color32[size*size];
         readonly float bottom,span;
+        readonly Color32 baseColor;
         internal PortraitPaint(Islander face){
             bottom=face.JawY+.0001f;
             span=.2669f-bottom;
-            var baseColor=(Color32)face.skin;
+            baseColor=(Color32)face.skin;
             for(int i=0;i<size;i++){
                 float t=(i+.5f)/size;
-                longitude[i]=Sin((t-.5f)*PI);
+                longitude[i]=Sin(Clamp((t-.5f)/PortraitSpan,-.5f,.5f)*PI);
                 latitude[i]=bottom+span*t;
                 breadth[i]=face.Width(latitude[i]);
             }
             for(int i=0;i<pixels.Length;i++)pixels[i]=baseColor;
         }
         int U(float x,float width)=>
-            Clamp(FloorToInt(size*(.5f+Asin(Clamp(x/width,-1,1))/PI)),0,size-1);
+            Clamp(FloorToInt(size*(.5f+PortraitSpan*Asin(Clamp(x/width,-1,1))/PI)),0,size-1);
         int VRow(float y)=>Clamp(FloorToInt(size*(y-bottom)/span),0,size-1);
         internal void Brush(float x,float y,float w,float h,Color tone,float opacity,float slope=0){
             var ink=(Color32)tone;
@@ -60,7 +61,39 @@ internal sealed partial class Islander {
                 Brush(v.x,v.y,r*(.673f+.327f*pressure),r,c,amount*pressure);
             }
         }
+        // Short, close-cropped stubble. Following the jaw in face UVs
+        // keeps the cut edge continuous at both sideburns.
+        internal void Beard(Islander a,Color charcoal){
+            var seed=new System.Random(411);
+            for(int j=0;j<size;j++){
+                float y=latitude[j];
+                if(y>.019f)break;
+                for(int i=0;i<size;i++){
+                    float x=Abs(longitude[i]*breadth[j]);
+                    float edge=-.194f+Max(0,x-.027f)*.99f+Max(0,x-.103f)*.713f;
+                    float beard=SmoothStep(0,1,InverseLerp(.036f,-.033f,y-edge));
+                    float moustache=Hill((y+.128f+.024f*Pow(x/.079f,2))/.018f)*Hill(Pow(x/.087f,3));
+                    float tuft=Hill(x/.034f)*Hill((y+.175f)/.012f);
+                    float amount=Max(beard,.831f*moustache+.602f*tuft);
+                    if(amount<.004f)continue;
+                    int k=i+j*size;
+                    float fibre=Lerp(.476f,(float)seed.NextDouble(),InverseLerp(.995f,.946f,Abs(longitude[i])));
+                    float depth=InverseLerp(-.116f,a.JawY,y);
+                    pixels[k]=(Color32)Color.Lerp(pixels[k],charcoal,amount*(.482f+.297f*fibre+.131f*depth));
+                }
+            }
+        }
+
         internal Texture2D Finish(int id){
+            const int margin=(int)(size*(1-PortraitSpan)/2);
+            for(int row=0;row<size;row++){
+                int first=row*size,last=first+size-1;
+                for(int i=0;i<margin;i++){
+                    float f=SmoothStep(0,1,i/(float)margin);
+                    pixels[first+i]=Color32.Lerp(baseColor,pixels[first+margin],f);
+                    pixels[last-i]=Color32.Lerp(baseColor,pixels[last-margin],f);
+                }
+            }
             var map=new Texture2D(size,size,TextureFormat.RGBA32,true){
                 name=IslandFolk.Names[id]+" · 面部叠彩",
                 wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=2
@@ -71,9 +104,9 @@ internal sealed partial class Islander {
         }
     }
 
-    float EyeSpacing=>Cheek*(id switch{0=>.449f,1=>.426f,2=>.442f,3=>.434f,4=>.406f,5=>.45f,_=>.442f});
-    float EyeWidth=>id switch{0=>.048f,1=>.041f,2=>.043f,3=>.055f,4=>.041f,5=>.042f,_=>.045f};
-    float EyeHeight=>id switch{0=>.0231f,1=>.0172f,2=>.0151f,3=>.0381f,4=>.0169f,5=>.0147f,_=>.0191f};
+    float EyeSpacing=>id switch{0=>.091f,1=>.081f,2=>.078f,3=>.101f,4=>.073f,5=>.086f,_=>.086f};
+    float EyeWidth=>id switch{0=>.044f,1=>.036f,2=>.033f,3=>.048f,4=>.035f,5=>.039f,_=>.045f};
+    float EyeHeight=>id switch{0=>.021f,1=>.014f,2=>.0097f,3=>.0438f,4=>.012f,5=>.0159f,_=>.0228f};
 
     Texture2D PaintPortrait(){
         bool child=id==3,smith=id==4;
@@ -87,47 +120,59 @@ internal sealed partial class Islander {
         var hairline=Color.Lerp(hair,Dye(0x865347),elder?.83f:.69f);
 
         // Forehead, temples and reflected light across the cheek planes.
-        p.Brush(0,.18f,.318f,.149f,hairline,child?.729f:.533f);
-        p.Brush(0,.087f,.113f,.074f,light,.274f);
+        p.Brush(0,child?.179f:id==4?.101f:.199f,.318f,.121f,hairline,child?.668f:id==4?.718f:.53f);
+        p.Brush(0,.085f,.11f,.072f,light,smith?.115f:.257f);
         p.Brush(0,JawY,.179f,.092f,shadow,.352f);
-        p.Brush(0,-MouthY-.044f,.068f,.041f,light,child?.175f:.304f);
+        p.Brush(0,-MouthY-.044f,.068f,.041f,light,child?.156f:.278f);
+        if(id==1||id==6)p.Brush(0,-MouthY-.026f,.036f,.011f,shadow,.248f);
         for(int s=-1;s<=1;s+=2){
             float eye=s*EyeSpacing;
             float x=s*Cheek;
-            p.Brush(x,.013f,.089f,.269f,shadow,.512f);
+            p.Brush(x,.013f,.062f,.26f,shadow,child?.282f:smith?.611f:.41f);
             p.Brush(x*.898f,.077f,.084f,.172f,hairline,.338f);
             p.Brush(x*.759f,-.129f,.087f,.091f,shadow,child?.116f:.23f,s*.529f);
             p.Brush(x*.578f,-.08f,.117f,.076f,warm,child?.359f:.17f);
-            p.Brush(x*.527f,-.06f,.072f,.044f,rouge,
-                child?.386f:id==0?.246f:elder?.201f:.104f,s*.073f);
-            p.Brush(x*.631f,-.041f,.041f,.017f,light,child?.277f:.218f,s*.19f);
+            p.Brush(x*.527f,-.06f,.069f,.042f,rouge,
+                child?.258f:id==0?.187f:elder?.174f:.082f,s*.073f);
+            p.Brush(x*.631f,-.041f,.041f,.019f,light,child?.209f:.266f,s*.19f);
 
             // Socket, lower lid bounce and soft contact from the lashes.
-            p.Brush(eye,.014f,EyeWidth*1.592f,.052f,lid,child?.313f:.373f,s*.113f);
-            p.Brush(eye,.046f,.078f,.027f,hairline,smith?.366f:.132f,s*.088f);
+            p.Brush(eye,.013f,EyeWidth*1.717f,.056f,lid,child?.231f:elder?.533f:.471f,s*.113f);
+            p.Brush(eye,smith?.02f:.05f,.078f,smith?.051f:.027f,hairline,smith?.553f:.127f,s*.14f);
             float h=EyeHeight;
+            // A second soft crease under the folded lid is strongest
+            // on Tao and Lu, and quieter behind the bookbinder's frames.
+            if(!child){
+                float strength=elder?.263f:smith?.217f:.12f;
+                p.Stroke(new(eye-s*.033f,h+.002f),new(eye,h+.022f),
+                    new(eye+s*.042f,h-.003f),.0045f,umber,strength);
+                p.Stroke(new(eye-s*.03f,h+.012f),new(eye,h+.031f),
+                    new(eye+s*.045f,h+.002f),.008f,light,strength*.82f);
+            }
             p.Stroke(new(eye-s*EyeWidth,0),new(eye,.012f+2*h),
-                new(eye+EyeWidth*s,.004f),.014f,lid,child?.208f:.27f);
+                new(eye+EyeWidth*s,.004f),.015f,lid,child?.199f:.323f);
             p.Stroke(new(eye-s*EyeWidth,-.004f),new(eye,-1.94f*h),
                 new(eye+EyeWidth*s,-.002f),elder?.013f:.008f,shadow,elder?.239f:.137f);
             p.Stroke(new(eye-s*EyeWidth*.781f,-.01f),new(eye,-1.92f*h-.011f),
-                new(eye+EyeWidth*s,-.008f),.0045f,light,child?.092f:elder?.19f:.255f);
+                new(eye+EyeWidth*s,-.008f),.0068f,light,child?.066f:elder?.172f:.088f);
             p.Brush(eye+s*.019f,h+.018f,.041f,.012f,light,.359f,s*.147f);
             // Tear duct, nose bridge and alae.
             p.Brush(eye-s*EyeWidth,-.003f,.016f,.013f,rouge,.281f);
-            p.Brush(s*.026f,-.032f,.024f,.065f,shadow,child?.093f:.192f,-s*.221f);
-            p.Brush(s*.02f,-.074f,.022f,.019f,warm,child?.238f:.184f);
-            p.Brush(s*.021f,-.081f,.011f,.0059f,umber,child?.109f:.38f,s*.196f);
-            if(!child)p.Brush(s*.018f,-.081f,.0078f,.0034f,umber,.617f,s*.214f);
-            p.Brush(s*.034f,-.082f,.01f,.01f,shadow,child?.035f:.259f);
-            p.Brush(s*.013f,-MouthY+.022f,.008f,.022f,light,.151f,-s*.16f);
+            float wing=elder||smith?.032f:.023f;
+            float baseY=-NoseY-.009f;
+            p.Brush(s*.026f,-NoseY*.49f,.024f,.069f,shadow,child?.088f:smith?.36f:.19f,-s*.196f);
+            p.Brush(s*wing,-NoseY-.004f,.022f,.021f,warm,child?.238f:.172f);
+            p.Brush(s*wing,baseY,.013f,.0067f,umber,child?.195f:.421f,s*.195f);
+            if(!child)p.Brush(s*(wing-.005f),baseY,.009f,.0044f,umber,elder||smith?.719f:.578f,s*.214f);
+            p.Brush(s*(wing+.012f),baseY,.009f,.011f,shadow,child?.027f:.212f);
+            p.Brush(s*.013f,-MouthY+.022f,.008f,.022f,light,.132f,-s*.165f);
             p.Brush(s*LipWidth,-MouthY+.004f,.017f,.014f,umber,elder?.356f:.214f);
-            if(elder){
+            if(elder || smith){
                 // Laugh lines, crow's feet and the hollow below the brow.
-                p.Stroke(new(s*.034f,-.077f),new(s*.067f,-.098f),
-                    new(s*.07f,-.161f),.009f,umber,.188f);
-                p.Stroke(new(s*.041f,-.077f),new(s*.074f,-.099f),
-                    new(s*.076f,-.15f),.0074f,light,.137f);
+                p.Stroke(new(s*.041f,-NoseY+.002f),new(s*.081f,-.108f),
+                    new(s*.085f,-.173f),.009f,umber,smith?.173f:.321f);
+                p.Stroke(new(s*.047f,-NoseY),new(s*.089f,-.107f),
+                    new(s*.091f,-.164f),.0085f,light,smith?.181f:.223f);
                 for(int j=0;j<3;j++){
                     float v=-.008f*j-.002f;
                     p.Stroke(new(eye+s*.036f,v),new(eye+s*.053f,v-.006f*j),
@@ -137,13 +182,25 @@ internal sealed partial class Islander {
                     .0035f,shadow,.188f);
             }
         }
-        p.Brush(0,-.033f,.012f,.063f,light,child?.113f:.282f);
-        p.Brush(0,-.069f,.036f,.021f,warm,child?.406f:.261f);
-        p.Brush(-.004f,-.063f,.014f,.009f,pearl,child?.444f:.368f);
-        p.Brush(0,-.086f,.024f,.012f,shadow,child?.124f:.273f);
+        p.Brush(0,-NoseY*.49f,.016f,.061f,light,child?.135f:.351f);
+        p.Brush(0,-NoseY,.037f,.023f,warm,child?.397f:.257f);
+        p.Brush(-.004f,-NoseY+.005f,.016f,.009f,pearl,child?.397f:.406f);
+        p.Brush(0,-NoseY-.014f,.033f,.012f,shadow,child?.137f:.361f);
         p.Brush(0,-MouthY,.077f,.032f,rouge,child?.173f:id==0?.218f:.132f);
-        p.Brush(0,-MouthY-.017f,.041f,.011f,shadow,.213f);
-        p.Brush(0,-MouthY+.013f,.021f,.007f,light,.207f);
+        p.Brush(0,-MouthY-(child?.035f:.019f),.041f,.011f,shadow,child?.179f:.305f);
+        p.Brush(0,-MouthY+.013f,.021f,.007f,light,.206f);
+        if(id==1 || id==2 || smith){
+            for(int s=-1;s<=1;s+=2){
+                p.Brush(s*.051f,-.052f,.025f,.074f,shadow,smith?.432f:.228f,s*.28f);
+                p.Stroke(new(s*.024f,.034f),new(s*.022f,-.038f),new(s*.038f,-NoseY),
+                    .011f,shadow,smith?.321f:.193f);
+                if(smith)p.Brush(s*.107f,-.122f,.048f,.061f,umber,.461f,s*.306f);
+            }
+        }
+        if(id==3){
+            p.Brush(0,-.159f,.036f,.018f,rouge,.353f);
+            p.Brush(0,-.079f,.024f,.0069f,umber,.644f);
+        }
         if(elder){
             for(int i=0;i<3;i++){
                 float y=.079f+.017f*i;
@@ -151,23 +208,35 @@ internal sealed partial class Islander {
             }
         }
         if(id==2){
+            // Sun-kissed cheeks and a hat shadow that clears the brows.
+            p.Brush(0,.17f,.316f,.174f,Dye(0x4d2d25),.936f);
+            p.Brush(0,-.235f,.098f,.05f,Dye(0xb3a58f),.882f);
             for(int s=-1;s<=1;s+=2){
-                p.Brush(s*.094f,-.158f,.119f,.057f,hairline,.627f,s*.667f);
-                p.Brush(s*.066f,-.135f,.062f,.03f,shadow,.256f,-s*.366f);
+                p.Brush(s*.106f,-.067f,.069f,.037f,light,.31f,s*.39f);
+                p.Brush(s*.141f,-.082f,.03f,.12f,hair,.531f,s*1.36f);
+                p.Stroke(new(s*.021f,-.103f),new(s*.058f,-.104f),new(s*.052f,-.08f),.0067f,umber,.371f);
+                p.Stroke(new(s*.048f,-.098f),new(s*.092f,-.112f),new(s*.096f,-.179f),.009f,umber,.367f);
+                p.Stroke(new(s*.024f,-.062f),new(s*.019f,.033f),new(s*.043f,.041f),.012f,shadow,.352f);
+                p.Stroke(new(s*.038f,-.024f),new(s*.075f,-.065f),new(s*.136f,-.038f),
+                    .004f,umber,.277f);
+                p.Stroke(new(s*.039f,-.122f),new(s*.073f,-.137f),new(s*.083f,-.182f),
+                    .004f,shadow,.236f);
             }
         }
         if(smith){
-            p.Brush(0,-.194f,.188f,.078f,hair,.47f);
+            p.Beard(this,Dye(0x473832));
             for(int s=-1;s<=1;s+=2){
-                p.Brush(s*.147f,-.113f,.066f,.079f,hair,.346f,s*.893f);
-                p.Brush(s*.093f,-.1f,.041f,.023f,shadow,.151f,s*.46f);
+                p.Brush(s*.019f,.022f,.02f,.047f,umber,.486f,s*.18f);
+                p.Brush(s*.104f,-.135f,.039f,.078f,shadow,.389f,-s*.471f);
+                p.Stroke(new(s*.006f,.007f),new(s*.009f,.033f),new(s*.021f,.054f),.0041f,umber,.39f);
+                p.Brush(s*.102f,-.061f,.049f,.021f,light,.336f,s*.361f);
             }
         }
         // Deterministic, asymmetric sun marks and stubble. Never advance the
         // gameplay random stream or generate a different face on a revisit.
         var random=new System.Random(71+id*311);
         float Sample()=> (float)random.NextDouble();
-        int dots=id switch{0=>11,1=>5,2=>69,3=>19,4=>138,5=>32,_=>13};
+        int dots=id switch{0=>11,1=>5,2=>51,3=>0,4=>16,5=>14,_=>13};
         for(int j=0;j<dots;j++){
             float side=Sample()>.5f?1:-1;
             float x=side*Lerp(.056f,.145f,Sample());
@@ -175,9 +244,8 @@ internal sealed partial class Islander {
             float r=Lerp(.0012f,elder?.0046f:.0034f,Sample());
             p.Brush(x,y,r,r*(smith?1.59f:.848f),smith?hair:shadow,.124f+Sample()*(elder?.246f:.196f));
         }
-        if(id==0 || id==1 || id==6){
-            float x=id==0?.107f:id==1?-.119f:.052f;
-            float y=id==0?-.035f:id==1?-.048f:-.102f;
+        if(id==0){
+            float x=.107f,y=-.035f;
             p.Brush(x,y,.0035f,.0033f,umber,.786f);
         }
         return p.Finish(id);

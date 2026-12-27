@@ -23,14 +23,15 @@ internal sealed class VillageMesh {
 
     internal void Surface(int rows,int cols,Func<float,float,Vector3> point,Color pigment,int kind,
                           Func<float,float,Color> tint=null,bool wrap=true){
+#if UNITY_EDITOR
+        if((uint)kind>Complexion)throw new ArgumentOutOfRangeException(nameof(kind),kind,"Unknown villager material");
+#endif
         int start=vertices.Count,stride=cols+1;
         for(int i=0;i<=rows;i++)for(int j=0;j<=cols;j++){
             float u=j/(float)cols,t=i/(float)rows;
             vertices.Add(point(u,t));
             colors.Add(tint==null?pigment:tint(u,t));
-            // Reserve the texture width for the front half of the face.
-            // Both ends of the unwrap meet at the nape, under the hair.
-            uv.Add(V(kind==Complexion?Clamp01(2*u-.5f):u,t,kind));
+            uv.Add(V(kind==Complexion?PortraitU(u):u,t,kind));
             if(i==0 || j==0)continue;
             int a=start+(i-1)*stride+j-1,b=a+stride;
             indices.Add(a);indices.Add(a+1);indices.Add(b);
@@ -96,6 +97,15 @@ internal sealed class VillageMesh {
             tilt[i]=normals[i]-tilt[i];
         }
         mesh.AddBlendShapeFrame(label,100,delta,tilt,null);
+    }
+
+    // Reserve a strip on each side for the nape. A clamped projection
+    // would pull the last line of stubble all the way across the skull.
+    internal const float PortraitSpan=.8125f;
+    static float PortraitU(float u){
+        float s=u-.5f;
+        return Abs(s)<=.25f?.5f+2*s*PortraitSpan:
+            .5f+Sign(s)*(.5f*PortraitSpan+2*(Abs(s)-.25f)*(1-PortraitSpan));
     }
 
     internal int Count=>vertices.Count;

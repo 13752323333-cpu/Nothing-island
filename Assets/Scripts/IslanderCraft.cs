@@ -7,7 +7,6 @@ internal sealed partial class Islander {
     static readonly Vector3 lanternAxis=V(.652f,.017f,.758f).normalized;
     static readonly Vector3 lanternOffset=lanternAxis*.197f-Y*.392f;
     static readonly Vector3 hammerAxis=V(.109f,-.44f,.892f).normalized;
-    static readonly Vector3 chiselAxis=V(.11f,-.968f,-.196f).normalized;
     static readonly Color iron=Dye(0x544d46);
     Vector3 ToolOrigin=>id switch{1=>V(0,1.221f,.347f),3=>V(0,1.334f,.421f),
         5=>V(0,1.368f,.398f),_=>Grip(ToolSide)};
@@ -30,7 +29,7 @@ internal sealed partial class Islander {
             case 3:Basket(m,p);break;
             case 4:Mallet(m,p);break;
             case 5:Armillary(m,p);break;
-            default:Chisel(m,p);break;
+            default:BrassKey(m,p);break;
         }
     }
 
@@ -140,18 +139,24 @@ internal sealed partial class Islander {
         }
     }
 
-    static void Chisel(VillageMesh m,Vector3 p){
-        var d=chiselAxis;
-        var rot=Quaternion.LookRotation(d);
-        var steel=Dye(0x6c777d);
-        m.Rod(p-d*.078f,p+d*.13f,.024f,wood,Wood,14);
-        m.Egg(p-d*.076f,Vector3.one*.026f,ochre,Wood);
-        foreach(float t in new[]{-.067f,.116f,.126f})
-            m.Ring(p+d*t,rot*X*.025f,rot*Y*.025f,.006f,gold);
-        Block(m,p+d*.192f,V(.015f,.011f,.07f),rot,iron,Glaze);
-        m.Surface(12,16,(u,t)=>p+d*(.217f+.137f*t)+rot*V(Sin(Tau*u)*(.018f+.021f*t),
-                Cos(Tau*u)*(.013f-.011f*t*t),0),steel,Glaze);
-        m.Rod(p+d*.354f-rot*X*.039f,p+d*.354f+rot*X*.039f,.0035f,Dye(0xd6d5bd),Gold);
+    // The fingers close over the top of the bow. Keep the negative
+    // spaces in the bit open even at the conversation camera's distance.
+    static void BrassKey(VillageMesh m,Vector3 p){
+        var bronze=Dye(0xb87c43);
+        var shaded=Dye(0x77442a);
+        var bevel=Dye(0xe4b572);
+        var bow=p-Y*.055f;
+        m.Ring(bow,X*.043f,Y*.055f,.0129f,bronze,Gold,41);
+        m.Ring(bow+Z*.0117f,X*.043f,Y*.055f,.0021f,bevel,Gold,41);
+        m.Rod(p-Y*.107f,p-Y*.346f,.0152f,bronze,Gold,18);
+        foreach(float y in new[]{.109f,.124f,.145f,.254f,.339f}){
+            m.Ring(p-Y*y,X*.0153f,Z*.0153f,y==.124f?.0061f:.0043f,
+                y==.145f?shaded:bevel,Gold,18);
+        }
+        m.Egg(p-Y*.344f,V(.017f,.009f,.017f),bronze,Gold);
+        Block(m,p-Y*.296f+X*.018f,V(.018f,.036f,.01f),Quaternion.identity,bronze,Gold);
+        foreach(float y in new[]{.269f,.314f})
+            Block(m,p-Y*y+X*.041f,V(.016f,.011f,.011f),Quaternion.identity,bronze,Gold);
     }
 
     static void Basket(VillageMesh m,Vector3 p){

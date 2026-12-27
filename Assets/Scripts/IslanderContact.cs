@@ -34,8 +34,8 @@ internal sealed partial class Islander {
         if(id==2){
             Solid(spine,V(0,.232f,-.061f),.234f,.964f,0);
             for(int i=0;i<10;i++)
-                Solid(hat,V(0,.42f,-.025f)+Rad(Tau*i/10)*.366f,.159f,.32f);
-            Solid(hat,V(0,.531f,-.026f),.172f,.347f);
+                Solid(hat,V(0,.321f,-.025f)+Rad(Tau*i/10)*.347f+Z*.016f,.134f,.337f);
+            Solid(hat,V(0,.486f,-.026f),.142f,.285f);
         }
         for(int s=-1;s<=1;s+=2){
             var sleeve=s>0?upper:other;
@@ -71,7 +71,8 @@ internal sealed partial class Islander {
                 Solid(tool,Vector3.zero,.176f,.356f);
                 break;
             default:
-                Segment(tool,-chiselAxis*.104f,chiselAxis*.339f,.041f);
+                Solid(tool,-Y*.053f,.054f,.128f);
+                Segment(tool,-Y*.089f,-Y*.338f,.027f);
                 break;
         }
         joints=root.GetComponentsInChildren<CapsuleCollider>(true);

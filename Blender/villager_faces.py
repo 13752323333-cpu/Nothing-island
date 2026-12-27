@@ -3,7 +3,8 @@
     python Blender/villager_faces.py Build/Before Build/Villagers
 
 Optionally pass --reference path/to/turnaround.png to include the original
-832 x 1248 design sheet for private review. Keep that HTML local to Build.
+832 x 1248 design sheet for private review. --portraits accepts the six
+1344 x 756 plates for villagers 02 to 07, in order. Keep the HTML local to Build.
 """
 import argparse
 import base64
@@ -68,6 +69,19 @@ section{width:min(100%,510px);display:flex;flex-direction:column}header{display:
 h2{font-size:24px}.info{margin:0}.controls,.compare{margin-top:9px}.compare{padding-top:6px}
 button{font-size:14px;padding:6px 10px}#hint{margin-top:3px}}
 @media(max-width:382px){.group{gap:2px}button{padding:5px 7px}#cast{gap:1px}#cast button{font-size:12px}}
+[hidden]{display:none!important}
+#board{width:min(98vw,1344px);margin:auto;color:var(--gold);padding:2% 2.8%;background:radial-gradient(ellipse at top,#32474d,#17252c)}
+#board h2{display:block;text-align:center;font-size:clamp(19px,3.82vw,54px);letter-spacing:.13em}
+.row,.columns{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6%;padding:0}
+.columns{margin:1.7% 0 .6%;font-size:clamp(12px,1.75vw,25px);text-align:center;color:var(--muted)}
+.row{color:inherit;border:0;background:transparent;padding:0 0 1.5%;margin:0}
+.row>span{position:relative;overflow:hidden;isolation:isolate;border:1px solid var(--line);aspect-ratio:3/4;
+--back:radial-gradient(ellipse,#52686b,#20323b)}
+.row:hover>span{border-color:var(--gold)}
+.caption{display:flex;gap:1vw;align-items:center;font:bold clamp(13px,1.94vw,28px) SimSun,serif;margin:1.15% 0}
+.caption:after{content:"";height:1px;flex:1;background:#c09d7066}
+.caption small{font:normal clamp(10px,1.42vw,20px) "Microsoft YaHei UI",sans-serif}
+#return{position:fixed;bottom:18px;right:20px;color:var(--gold);border-color:var(--gold);background:#1b2a30eb;z-index:2}
 </style>
 <main>
 <div id="stage">
@@ -85,7 +99,7 @@ button{font-size:14px;padding:6px 10px}#hint{margin-top:3px}}
 </div>
 <div class="controls">
     <div class="group" role="group" id="origin" aria-label="对照图"></div>
-    <button id="half">居中</button>
+    <button id="all">七人同看</button><button id="half">居中</button>
 </div>
 <div class="compare">
     <button id="beforeBtn">精修前</button>
@@ -95,12 +109,17 @@ button{font-size:14px;padding:6px 10px}#hint{margin-top:3px}}
 <p id="hint"></p>
 </section>
 </main>
+<div id="board" hidden>
+    <h2>空灵岛 · 正脸叠图</h2>
+    <div class="columns"><span id="original">样图</span><span>重合 50%</span><span>模型</span></div>
+</div>
+<button id="return" hidden>返回</button>
 <script>
 const [before,after,ref]=__DATA__;
 const people=['苔青','沈简','陶伯','阿棠','洪九','陆婆婆','闻榫'];
 const jobs=['守苔人','装帧师','老船夫','花匠','铸铃匠','观星人','木匠'];
 const $=id=>document.getElementById(id);
-const state={cast:0,angle:0,mode:0,origin:0};
+const state={cast:ref?3:0,angle:0,mode:ref?1:0,origin:ref?1:0};
 const buttons={};
 function group(id,labels){
     buttons[id]=labels.map((name,k)=>{
@@ -115,7 +134,7 @@ function group(id,labels){
         el.onclick=()=>{
             state[id]=k;
             if(id==='origin'&&k){state.angle=0;state.mode=1;}
-            if(id==='origin'&&(+ $('slider').value===0||+ $('slider').value===100))split(50);
+            if(id==='origin'&&[0,100].includes(Number($('slider').value)))split(50);
             if(id==='angle'&&k)state.origin=0;
             display();
         };
@@ -147,19 +166,76 @@ function display(){
     $('job').textContent=jobs[i];
     $('name').textContent=people[i];
     $('after').src=after[i][a];
-    $('base').src=r?ref:before[i][a];
+    $('base').src=r?(ref[i]||ref[0]):before[i][a];
     $('base').alt=$('beforeBtn').textContent=r?'原图':'精修前';
     $('base').removeAttribute('style');
-    if(r){
-        // Original front-view eye centres. The Unity camera looks at a
-        // point 0.042 above the eyes, with an orthographic height of 0.868.
-        const [x,y,scale]=[[119.8,186.6,34],[119.8,340.4,31],[119.9,501.2,32],
-            [119.9,661.0,48],[119.9,802.4,33],[119.6,961.6,40],[119.7,1115.8,33]][i];
-        Object.assign($('base').style,{left:'50%',top:(50+4.2/.868)+'%',
-            width:(83200/(.651*scale))+'%',transform:'translate('+(-100*x/832)+'%,'+(-100*y/1248)+'%)'});
-    }
+    if(r)align($('base'),i);
     split($('slider').value);
 }
+function align(image,i){
+        // Original front-view eye centres. The Unity camera looks at a
+        // point 0.042 above the eyes, with an orthographic height of 0.868.
+        const plate=ref.length===7&&i>0;
+        const [w,h]=plate?[1344,756]:[832,1248];
+        // One uniform scale per plate. The facial proportions remain
+        // independent of the reference and differences stay visible.
+        const [x,y,scale]=plate?
+            [null, [193.35,178.4,148], [191.01,191.28,174], [206.58,243.6,250],
+             [185.03,169.12,164], [195.95,184.05,188], [187.44,176.88,168]][i]:
+            [[120.12,186.85,35.6], [120.2,340.3,30.2], [119.62,497.64,36],
+             [119.97,661.17,50], [119.8,802.55,34], [119.87,961.45,36.7], [120,1115.9,34]][i];
+        Object.assign(image.style,{left:'50%',top:(50+4.2/.868)+'%',
+            width:(w*100/(.651*scale))+'%',transform:'translate('+(-100*x/w)+'%,'+(-100*y/h)+'%)'});
+}
+
+function showList(visible){
+    document.querySelector('main').hidden=visible;
+    $('board').hidden=$('return').hidden=!visible;
+    window.scrollTo(0,0);
+    if(!visible||$('board').querySelector('.row'))return;
+    if(!ref)$('original').textContent='精修前';
+    people.forEach((name,i)=>{
+        const label=document.createElement('div');
+        label.className='caption';
+        const job=document.createElement('small');
+        job.textContent=jobs[i];
+        label.append('0'+(i+1)+'  '+name,job);
+        const row=document.createElement('button');
+        row.className='row';
+        row.setAttribute('aria-label','查看'+name);
+        row.onclick=()=>{
+            buttons.cast[i].click();
+            buttons.angle[0].click();
+            buttons.origin[ref?1:0].click();
+            buttons.mode[1].click();
+            split(50);
+            showList(false);
+        };
+        for(const alpha of [0,.5,1]){
+            const cell=document.createElement('span');
+            for(const isModel of [false,true]){
+                if((isModel&&alpha===0)||(!isModel&&alpha===1))continue;
+                const wrapper=document.createElement('span');
+                wrapper.className='layer';
+                const image=new Image();
+                image.alt='';
+                if(isModel){
+                    image.src=after[i][0];
+                    wrapper.style.opacity=alpha;
+                }else if(ref){
+                    image.src=ref[i]||ref[0];
+                    align(image,i);
+                }else image.src=before[i][0];
+                wrapper.append(image);
+                cell.append(wrapper);
+            }
+            row.append(cell);
+        }
+        $('board').append(label,row);
+    });
+}
+$('all').onclick=()=>showList(true);
+$('return').onclick=()=>showList(false);
 function drag(e){
     const box=$('stage').getBoundingClientRect();
     split(100*(e.clientX-box.left)/box.width);
@@ -174,7 +250,13 @@ $('slider').oninput=e=>split(e.target.value);
 $('beforeBtn').onclick=()=>split(100);
 $('afterBtn').onclick=()=>split(0);
 $('half').onclick=()=>split(50);
-document.onkeydown=e=>{if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&/^[1-7]$/.test(e.key))buttons.cast[+e.key-1].click();};
+document.onkeydown=e=>{
+    if(e.key==='Escape')showList(false);
+    if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&/^[1-7]$/.test(e.key)){
+        buttons.cast[+e.key-1].click();
+        showList(false);
+    }
+};
 display();
 </script>
 </html>"""
@@ -185,8 +267,13 @@ if __name__ == "__main__":
     parser.add_argument("before", type=Path)
     parser.add_argument("after", type=Path)
     parser.add_argument("--reference", type=Path)
+    parser.add_argument("--portraits", type=Path, nargs=6)
     args = parser.parse_args()
-    reference = png(args.reference, (832, 1248)) if args.reference else None
+    reference = [png(args.reference, (832, 1248))] if args.reference else None
+    if args.portraits:
+        if not reference:
+            parser.error("--portraits needs --reference for the first villager")
+        reference.extend(png(f, (1344, 756)) for f in args.portraits)
     data = [views(args.before), views(args.after), reference]
     out = args.after / "面部叠图.html"
     out.write_text(PAGE.replace("__DATA__", json.dumps(data)), encoding="utf-8")

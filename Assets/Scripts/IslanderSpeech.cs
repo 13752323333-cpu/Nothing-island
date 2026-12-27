@@ -6,8 +6,8 @@ internal sealed partial class Islander {
     // The cavity, the two lips and their soft edges share one continuous
     // mesh. Each shape is evaluated back on the cheek, even in profile.
     const int lipRows=16,lipColumns=36;
-    float MouthY=>id switch{0=>.134f,1=>.139f,3=>.111f,5=>.126f,6=>.128f,_=>.132f};
-    float LipWidth=>id switch{0=>.044f,1=>.046f,2=>.052f,3=>.045f,4=>.055f,5=>.052f,_=>.046f};
+    float MouthY=>id switch{0=>.155f,1=>.153f,2=>.159f,3=>.118f,4=>.146f,5=>.148f,_=>.146f};
+    float LipWidth=>id switch{0=>.051f,1=>.061f,2=>.069f,3=>.056f,4=>.079f,5=>.072f,_=>.067f};
     Vector3 speechPivot=>H-Y*MouthY;
     SkinnedMeshRenderer expression;
     Vector3 inflection;
@@ -17,34 +17,35 @@ internal sealed partial class Islander {
         float core=Max(0,1-f*f);
         float taper=Pow(core,id==3?.584f:.69f);
         float x=f*LipWidth*(1+.063f*grin-.187f*rounded);
-        float smile=id==3?.0098f:id==4?.0021f:id==1?.0051f:id==5?.0111f:elder?.009f:.0081f;
+        float smile=id==3?.0053f:id==4?-.0114f:id==1?.0027f:id==5?.0122f:id==2?.0086f:.0075f;
         float y=-MouthY+(smile+.0058f*grin)*f*f+(id==6?.002f*f:0);
-        y+=(id==3?.0006f:.0018f)*Sin(PI*Abs(f)*2)*core;
+        y+=(id==3?.0003f:id==6?.0001f:.00084f)*Sin(PI*Abs(f)*2)*core;
         float step=t*lipRows;
-        float open=((id==3?.022f:.0028f)+.0185f*jaw+.014f*rounded)*taper;
+        float open=((id==3?.0366f:id==4?.0049f:id==6?.0031f:.004f)+.0185f*jaw+.014f*rounded)*taper;
         float lower=Clamp01(1-step*.25f),upper=Clamp01((step-12)*.25f);
-        float bow=(id==3?.0004f:female?.0032f:.0018f)*Hill((Abs(f)-.31f)/.21f);
-        y+=open*(Clamp01((step-4)/8)-.79f)+((.0067f+bow)*upper-.0091f*lower)*taper*(id==3?.553f:1);
+        float bow=(id==3?.0001f:female?.0017f:.0012f)*Hill((Abs(f)-.31f)/.21f);
+        y+=open*(Clamp01((step-4)/8)-.79f)+((.0079f+bow)*upper-.0119f*lower)*taper*(id==3?.561f:id==6?.617f:id==4?1.074f:1);
         float edge=lower+upper;
         float roll=Sin(PI*edge);
-        float z=(elder?.00148f:.00107f)+taper*(.0045f*(1-edge)+.0039f*roll+.0042f*rounded);
+        float z=(elder?.00148f:.00107f)+taper*(.0041f*(1-edge)+.0024f*roll+.0042f*rounded);
         return OnSkin(x,y,z);
     }
 
     Color LipTone(float u,float t){
         float f=Abs(2*u-1);
         int row=RoundToInt(t*lipRows);
-        var tone=Color.Lerp(skin,Dye(elder?0x934739:id==3?0xd65f51:0xb54446),id==3?.51f:female?.861f:.653f);
-        var shade=Color.Lerp(Dye(id==3?0x642533:0x391922),tone,id==3?.181f:.126f);
+        var tone=Color.Lerp(skin,Dye(elder?0x944536:id==3?0xda5047:id==4?0x703f32:0xa44842),
+            id==3?.441f:id==0?.592f:id==4?.481f:id==6?.244f:.489f);
+        var shade=Color.Lerp(Dye(id==3?0x441922:0x572b24),tone,id==3?.061f:.163f);
         if(row<4 || row>12){
             float edge=Abs(row-8)*.125f;
-            var lip=row<4?Color.Lerp(tone,skin,.337f):tone*.912f;
-            float glint=row==2?.371f*Hill((f-.211f)/.36f):0;
+            var lip=row<4?Color.Lerp(tone,skin,.184f):tone*.883f;
+            float glint=row==2?.237f*Hill((f-.211f)/.36f):0;
             return Color.Lerp(lip,skin,Clamp01(glint+.68f*Pow(edge,6)+.3f*f*f));
         }
-        if(row>=10)return Color.Lerp(shade,Dye(id==3?0xffe5bc:0xe8b598),
-            (row==11?.894f:id==3?.636f:.296f)*(1-SmoothStep(0,1,InverseLerp(.45f,.84f,f))));
-        if(row==5 || row==6)return Color.Lerp(shade,tone,(1-f*f)*(id==3?.87f:.44f));
+        if(row>=10 && id==3)return Color.Lerp(shade,Dye(0xffedd0),
+            .994f*(1-SmoothStep(0,1,InverseLerp(.45f,.84f,f))));
+        if(row==5 || row==6)return Color.Lerp(shade,id==3?Dye(0xeb7465):tone,(1-f*f)*(id==3?.907f:.16f));
         return shade;
     }
 

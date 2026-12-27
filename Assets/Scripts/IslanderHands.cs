@@ -159,13 +159,14 @@ internal sealed partial class Islander {
         m.Egg(c,Vector3.one*(.756f*r),skin,Skin,9,6);
     }
     void Grasp(VillageMesh m,int s,Vector3 p,Vector3 arm,float f){
-        Vector3 axis=id switch{0=>lanternAxis,1=>scrollAxis,2=>Y,4=>hammerAxis,_=>chiselAxis};
+        Vector3 axis=id switch{0=>lanternAxis,1=>scrollAxis,2=>Y,4=>hammerAxis,_=>X};
         var outer=Vector3.ProjectOnPlane(X*s-arm*.21f,axis).normalized;
         if(id==0 || id==4)outer=Vector3.ProjectOnPlane(-arm+X*.38f,axis).normalized;
         if(id==1)outer=Vector3.ProjectOnPlane(X*s-Y*.81f-Z*.53f,axis).normalized;
+        if(id==6)outer=Vector3.ProjectOnPlane(-arm-Z*.319f,axis).normalized;
         var curl=Vector3.Cross(axis,outer).normalized;
         if(curl.z<0)curl=-curl;
-        float r=id==1?.046f:.024f*f;
+        float r=id==1?.046f:id==6?.014f:.024f*f;
         var palmCenter=p+outer*(r+.018f*f)-curl*.004f;
         m.Egg(palmCenter,V(.052f,.061f,.032f)*f,skin,Skin,18,12,Quaternion.LookRotation(outer,axis));
         m.Egg(Vector3.Lerp(p-arm*(.059f*f),palmCenter,.48f),V(.046f,.044f,.049f)*f,skin,Skin,17,10);

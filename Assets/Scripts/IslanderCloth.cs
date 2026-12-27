@@ -228,7 +228,7 @@ internal sealed partial class Islander {
 
     // The front and back of the shirt share this cross-section with the
     // overlying bib and lapels, including the breadth of the smith's chest.
-    float NeckRadius=>id switch{0=>.058f,1=>.066f,2=>.078f,3=>.088f,4=>.099f,5=>.071f,_=>.069f};
+    float NeckRadius=>id switch{0=>.057f,1=>.053f,2=>.068f,3=>.073f,4=>.081f,5=>.064f,_=>.058f};
     Vector3 Bodice(float a,float t){
         float chest=Sin(2.119f*t);
         float shoulder=SmoothStep(0,1,InverseLerp(.731f,1,t));

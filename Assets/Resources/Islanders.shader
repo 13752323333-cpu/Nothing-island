@@ -71,7 +71,8 @@ Shader "Kongling/Islanders" {
                 }
             }else if(k==1.){
                 float root=q.x+.019*sin(q.y*8.)+.003*sin(q.y*19.);
-                c*=.921+.067*cos(root*49.)+weave*.124*cos(root*216.);
+                float fibre=1.-.541*smoothstep(.56,.87,c.g);
+                c*=.929+fibre*(.059*cos(root*49.)+weave*.113*cos(root*216.));
             }else if(k==7.){
                 c*=.886+.08*cos(142.*q.x+2.*cos(q.y*7.))+.084*cos(36.*q.x+sin(8.*q.y));
             }
@@ -85,14 +86,18 @@ Shader "Kongling/Islanders" {
             if(k==2.){
                 // A soft warm bounce from the collar under the jaw.
                 float wrap=smoothstep(-.5,1.,dot(n,normalize(.38*key+.91*fill)));
-                float3 portrait=c*(float3(.632,.571,.557)+wrap*float3(.442,.467,.459));
-                col=lerp(col,portrait,.633);
-                col*=.883+.117*saturate(.36+.76*dot(n,v)+.507*n.y);
+                // Broad frontal bounce keeps the far cheek readable. The
+                // nose and brow still cast local shading as the head turns.
+                float facing=saturate(.28+.72*dot(n,v));
+                float3 portrait=c*(float3(.659,.614,.61)+wrap*float3(.221,.234,.224)
+                    +float3(.139,.163,.165)*facing);
+                col=lerp(col,portrait,.804);
+                col*=.899+.101*saturate(.39+.74*dot(n,v)+.391*n.y);
                 col+=float3(.184,.089,.065)*rim*(.52+.76*edge);
-                col+=float3(.071,.043,.028)*pow(saturate(dot(n,normalize(fill+v))),22.);
+                col+=float3(.034,.027,.023)*pow(saturate(dot(n,normalize(fill+v))),19.);
             }else if(k==1.){
                 float shine=pow(saturate(1.-abs(q.y-.61+.06*sin(q.x*8.))),10.);
-                col+=float3(.088,.076,.084)*shine*(.23+.77*h)+rim*.043;
+                col+=float3(.084,.074,.079)*shine*(.23+.77*h)+rim*.038;
                 col+=float3(.084,.057,.055)*pow(saturate(1.-abs(n.y-.29)),7.)*saturate(dot(v,n))*.59;
             }else if(k==3. || k==4.){
                 float brass=k==3.?1.:0.;

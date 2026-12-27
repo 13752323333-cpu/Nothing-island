@@ -120,6 +120,8 @@ def part(f, nodes, index, rig, palette):
     obj.parent = rig
     for slot in palette:
         geom.materials.append(slot)
+    if np.any(verts["material"] >= len(palette)):
+        raise ValueError("Invalid material slot on " + nodes[index][0])
     types = verts["material"][faces[:, 0]].astype(np.int32)
     geom.polygons.foreach_set("material_index", types)
     geom.polygons.foreach_set("use_smooth", np.ones(len(faces), dtype=bool))

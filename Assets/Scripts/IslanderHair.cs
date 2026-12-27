@@ -5,17 +5,18 @@ using static VillageMesh;
 internal sealed partial class Islander {
     void Coiffure(VillageMesh m){
         bool girl=id==3,smith=id==4,granny=id==5,elf=id==0;
-        float part=granny||girl?0:id==1?.047f:id==6?-.038f:.014f;
-        float high=girl?.306f:smith?.274f:granny?.299f:.287f;
+        float part=granny||girl||elf?0:id==1?.016f:id==6?-.034f:.012f;
+        float high=girl?.345f:smith?.272f:granny?.292f:id==1?.302f:.285f;
         Vector3 Crown(float a,float t){
             float front=Cos(a);
-            float brow=Lerp(girl?-.174f:smith?-.083f:-.113f,girl?.092f:granny?.132f:.118f,
-                SmoothStep(0,1,InverseLerp(-.286f,.907f,front)));
-            brow+=.014f*Sin(a*4+id)*Max(0,front)+.025f*Sin(a*3+.89f*id)*Max(0,-front);
+            float hairline=id switch{0=>.169f,1=>.15f,2=>.171f,3=>.166f,4=>.121f,5=>.19f,_=>.143f};
+            float brow=Lerp(girl?-.083f:smith?-.044f:id==1?-.059f:-.091f,hairline,
+                SmoothStep(0,1,InverseLerp(-.176f,id==1||id==2?.744f:.944f,front)));
+            brow+=.007f*Sin(a*4+id)*Max(0,front)+.025f*Sin(a*3+.89f*id)*Max(0,-front);
             float angle=Lerp(Asin(brow/high),PI*.4999f,t);
             var d=Rad(a+part*Sin(PI*t));
-            float r=Cos(angle);
-            return H+V(d.x*(Cheek+(girl?.042f:.022f))*r,high*Sin(angle),-.018f+d.z*(girl?.266f:.24f)*r);
+            float r=Cos(angle)*(girl?1-.139f*Pow(1-t,6)*Max(0,-front):1);
+            return H+V(d.x*(Cheek+(girl?.061f:smith?.005f:id==6?.011f:granny?.044f:.025f))*r,high*Sin(angle),-.018f+d.z*(girl?.266f:smith?.228f:.24f)*r);
         }
         m.Surface(28,61,(u,t)=>Crown(u*Tau,t),hair,Hair,(u,t)=>hair*
             (.78f+.21f*Sin(t*2.37f)+.038f*Sin(Tau*29*u+3*t)));
@@ -24,6 +25,7 @@ internal sealed partial class Islander {
         int count=smith?29:24;
         for(int j=0;j<count;j++){
             float a=Tau*(j+.149f)/count;
+            if(granny && Cos(a)>.062f)continue;
             float side=Sign(Sin(a));
             float thickness=1+.146f*Sin(17.17f*j);
             Vector3 Lock(float t){
@@ -35,35 +37,40 @@ internal sealed partial class Islander {
                 (.061f+Sin(PI*Pow(t,.736f))),Rad(a+PI*.5f),tone,Hair,17,8);
         }
         if(girl)Fringe(m);
-        for(int k=0;k<19;k++){
+        if(id==1 || smith)Forelock(m,smith);
+        if(elf || id==6 || id==2)for(int k=0;k<19;k++){
             float a=PI*.513f+PI*.974f*k/18;
             var q=Crown(a,.046f);
             var d=Rad(a);
-            var tip=Crown(a-.048f,0)-Y*((girl?.03f:.027f)+.022f*Sin(k*8))+d*.006f;
+            var tip=Crown(a-.048f,0)-Y*(.016f+.013f*Sin(k*8))+d*.006f;
             m.Sweep(t=>Arc(q,q+d*.026f-Y*.031f,tip,t),
                 t=>new Vector2(.023f,.007f)*(.037f+1-t*t),
                 Vector3.Cross(Y,d),hair*(.944f+.063f*Sin(k*9)),Hair,9,6);
         }
         for(int s=-1;s<=1;s+=2){
-            if(!girl && !smith && id!=6){
-                int strands=granny?5:id==2?2:4;
+            if(granny)SilverPart(m,s);
+            if(elf || girl){
+                const int strands=4;
                 for(int j=0;j<strands;j++){
                     float f=j/(float)(strands-1);
-                    var start=H+V(part,.18f+.082f*f,.154f-.067f*f);
-                    var mid=H+V(s*(.135f+.11f*f),.152f+.13f*f,.251f-.063f*f);
-                    var end=H+V(s*(Cheek+.009f),.013f-.084f*f,.069f-.111f*f);
-                    if(!granny && id!=2){
-                        mid.y-=(s>0 || elf?.041f:.025f)*(1-f);
-                        mid.z+=.024f*(1-f);
-                    }
+                    var start=H+V(part+s*.001f,(girl?.248f:.174f)+.099f*f,.153f-.045f*f);
+                    var mid=H+V(s*((girl?.207f:.143f)+.074f*f),(girl?.247f:.189f)+.106f*f,
+                        .239f-.068f*f);
+                    var end=H+V(s*(Cheek+(girl?.047f:.025f)),
+                        (girl?.005f:-.013f)-.054f*f,.069f-.158f*f);
                     m.Sweep(t=>Arc(start,mid,end,t),
-                        t=>new Vector2(granny?.041f:.053f,.024f)*(.063f+Sin(PI*Pow(t,1.39f))),
-                        Y,hair*(1.079f-.036f*j),Hair,22,10);
+                        t=>new Vector2(girl?.047f:.037f,.026f)*(.063f+Sin(PI*Pow(t,1.28f))),
+                        Y,hair*(1.036f-.018f*j),Hair,24,11);
+                    if(elf){
+                        var wave=Color.Lerp(hair,Dye(0xad8452),.119f);
+                        m.Curve(start,mid+V(0,.012f,.063f),end-Y*.009f,
+                            .0018f,.00026f,wave,Hair,25);
+                    }
                 }
             }
-            int n=elf || girl?3:granny?2:1;
+            int n=elf || granny?2:id==2?0:1;
             for(int j=0;j<n;j++){
-                float length=elf?.327f:girl?.231f:granny?.136f:smith?.157f:.138f;
+                float length=elf?.253f:girl?.295f:granny?.311f:smith?.173f:id==1?.271f:.184f;
                 var start=H+V((Cheek-.027f)*s,.137f,.137f-.011f*j);
                 var tip=H+V((Cheek-.017f+.011f*j)*s,.106f-length+.037f*j,.093f-.025f*j);
                 if(smith || id==6){
@@ -71,9 +78,20 @@ internal sealed partial class Islander {
                     tip.z-=.013f;
                 }
                 var mid=H+V((Cheek+.027f+.009f*j)*s,.021f,.106f-.019f*j);
+                if(granny){
+                    start=H+V(s*(.142f+.013f*j),.155f,.072f);
+                    mid=H+V(s*(.225f+.011f*j),-.009f,.081f-.018f*j);
+                    tip=H+V(s*(.153f+.008f*j),-.158f+.029f*j,.024f-.021f*j);
+                }
+                if(id==1){
+                    start=H+V(.115f*s,.157f,.082f);
+                    mid=H+V(.172f*s,.032f,.118f);
+                    tip=H+V(.137f*s,-.132f,.089f);
+                }
+                if(girl){tip.x-=s*.026f;tip.z+=.019f;mid.x+=s*.009f;}
                 if(smith || id==6)mid=H+V((Cheek+.009f)*s,.044f,.103f);
-                m.Sweep(t=>Arc(start,mid,tip,t)+X*(s*.01f*Sin(Tau*t)),t=>
-                    new Vector2(girl?.026f:.019f,.014f)*(.05f+1-t*t),X,hair*(1.093f-.121f*j),Hair,18,8);
+                m.Sweep(t=>Arc(start,mid,tip,t)+X*(s*.01f*Sin(Tau*t))+(granny?Z*(.017f*Sin(t*Tau)):Vector3.zero),t=>
+                    new Vector2(girl?.016f:granny?.007f:id==1?.006f:.012f,.011f)*(.05f+1-t*t),X,hair*(1.093f-.121f*j),Hair,18,8);
             }
         }
         if(id==2)return;
@@ -81,14 +99,20 @@ internal sealed partial class Islander {
         if(smith)return;
         if(girl){
             for(int s=-1;s<=1;s+=2){
-                var b=H+V(.232f*s,.157f,-.092f);
-                Bun(m,b,.112f);
-                Bun(m,b+V(.026f*s,-.151f,-.024f),.071f);
-                var pos=b+V(s*.029f,.007f,.101f);
+                var b=H+V(.242f*s,.241f,-.068f);
+                Bun(m,b,.108f);
+                Vector3 Loop(float t)=>b+V(s*(.065f*Sin(t*Tau)+.034f*Sin(t*PI)),
+                    -.314f*Sin(t*PI),-.051f*Sin(t*PI)+.073f*Sin(t*Tau));
+                m.Sweep(Loop,t=>new Vector2(.036f,.028f)*(.841f+.183f*Sin(t*Tau)),Z,hair,Hair,40,12);
+                for(int j=0;j<4;j++){
+                    float a=j*1.727f;
+                    m.Line(t=>Loop(t)+V(.011f*Cos(a),.023f*Sin(a),.023f),.009f,.002f,hair*(.93f+.047f*j),Hair,28,6);
+                }
+                var pos=b+V(-s*.036f,-.026f,.173f);
                 for(int j=0;j<4;j++){
                     float a=j*.836f;
-                    var p=pos+V(.057f*s*Sin(a),.068f*Cos(a),-.023f*Sin(a));
-                    Blossom(m,p,Quaternion.Euler(-6,s*27,17*j),j%2==0?Dye(0xffae94):Dye(0xffdfad),j==1?.045f:.034f);
+                    var p=pos+V(.048f*s*Sin(a),.073f*Cos(a),-.023f*Sin(a));
+                    Blossom(m,p,Quaternion.Euler(-6,s*27,17*j),j%2==0?Dye(0xffae94):Dye(0xffdfad),j==1?.052f:.033f);
                 }
                 m.Curve(pos,pos+V(.11f*s,.011f,-.076f),pos+V(.061f*s,-.104f,-.052f),.0041f,.0021f,gold);
                 m.Egg(pos+V(.061f*s,-.105f,-.052f),Vector3.one*.012f,pearl,Glaze);
@@ -96,8 +120,8 @@ internal sealed partial class Islander {
             return;
         }
         var knot=H+(granny?V(0,-.051f,-.234f):elf?V(0,.284f,-.149f):
-            id==1?V(0,.214f,-.191f):V(0,.276f,-.138f));
-        float radius=elf?.127f:granny?.132f:.093f;
+            id==1?V(0,.279f,-.159f):V(0,.293f,-.138f));
+        float radius=elf?.143f:granny?.132f:.096f;
         Bun(m,knot,radius);
         var tie=granny?Dye(0x89899a):elf?lining:id==1?hide:indigo;
         m.Ring(knot+V(0,granny?.024f:-.048f,.016f),X*(radius*.943f),
@@ -119,14 +143,61 @@ internal sealed partial class Islander {
                     m.Egg(p+V(s*.028f*k,.014f*Sin(7*k),.031f),Vector3.one*.013f,k==3?pearl:gold,Gold,10,6);
             }
         }else if(granny){
-            var d=V(.224f,.052f,.005f);
-            m.Rod(knot-d,knot+d,.0063f,gold);
-            m.Egg(knot-d,V(.017f,.016f,.012f),pearl,Glaze,14,9);
+            var end=knot+V(-.222f,.106f,-.028f);
+            m.Rod(knot,end,.0057f,gold);
+            m.Sweep(t=>end+V(-.012f*Cos(PI*t),.034f*Sin(PI*t*1.5f),-.032f*Cos(PI*t*1.5f)),
+                t=>new Vector2(.0089f,.007f)*(.031f+Sin(PI*t)),Y,gold,Gold,24,7);
+            var star=end-Y*.103f;
+            m.Rod(end-Y*.028f,star,.0022f,gold);
+            for(int k=0;k<5;k++){
+                var ray=Quaternion.Euler(k*72,0,0)*Y;
+                m.Line(t=>star+ray*(.026f*t),.008f,.0007f,gold,Gold,6,6);
+            }
         }else if(id==6){
-            var stick=V(.247f,.027f,-.026f);
-            m.Rod(knot-stick,knot+stick,.0093f,straw,Wood,9);
-            m.Line(t=>knot+stick*(1+.131f*t),.0093f,.002f,indigo,Felt,4);
-            m.Ring(knot-stick*.741f,Y*.011f,Z*.011f,.0039f,gold);
+            // Pencil is tucked behind the carpenter's right ear, with
+            // the sharpened tip clear of his headband.
+            var start=H+V(.163f,-.018f,-.074f);
+            var end=H+V(.238f,.103f,.093f);
+            var lead=end+(end-start).normalized*.039f;
+            m.Rod(start,end,.0117f,wood,Wood,8);
+            m.Line(t=>Vector3.Lerp(end,lead,t),.0117f,.001f,straw,Wood,5,8);
+            m.Line(t=>Vector3.Lerp(end,lead,.803f+.197f*t),.0033f,.0006f,dark,Felt,3,6);
+            for(int s=-1;s<=1;s+=2){
+                var q=H+V(s*.062f,.233f,.108f);
+                m.Sweep(t=>Arc(q,H+V(s*.14f,.214f,.193f),H+V(s*.13f,.133f,.164f),t),
+                    t=>new Vector2(.012f,.008f)*(.062f+Sin(PI*t)),X,hair,Hair,18,7);
+            }
+        }
+    }
+    // The silver hair is parted along a single seam. The front edge
+    // rolls under the hairline and each comb stroke follows the skull.
+    void SilverPart(VillageMesh m,int s){
+        float Section(float u)=>s>0?1-u:u;
+        float Groove(float f,float t)=>Tau*(7.66f*f+.123f*Sin(PI*t*1.19f+f*5)+.039f*s);
+        Vector3 Draped(float f,float t){
+            float arch=Clamp01((f-.084f)/.916f);
+            float a=t*(1.477f-.382f*arch);
+            float q=.584f+1.432f*arch+(.193f*Sin(PI*t*1.287f)-.263f*t*t)*(1-arch);
+            float roll=SmoothStep(0,1,Min(1,f/.098f));
+            float crown=SmoothStep(0,1,Min(1,(1-f)*4.1f));
+            float sweep=Sin(PI*Pow(t,.626f));
+            float furrow=.0022f*Cos(Groove(f,t))+.00041f*Sin(17*PI*f+t*3);
+            float fullness=(.012f+furrow+.013f*sweep)*crown*roll;
+            float tuck=.025f*(1-roll)+.022f*(1-crown)+.021f*Pow(t,11);
+            float r=fullness-tuck;
+            float x=Sin(a)*(.225f+r)-.0017f*(1-t);
+            return H+V(s*x,(.289f+r)*Sin(q)*Cos(a),-.018f+(.24f+r)*Cos(q)*Cos(a));
+        }
+        Color Tint(float u,float t){
+            float f=Section(u);
+            float lift=.886f+.105f*Sin(PI*t)+.041f*Cos(Groove(f,t));
+            return hair*(lift-.126f*Hill(t/.075f)-.049f*Hill(f/.087f));
+        }
+        m.Surface(36,62,(u,t)=>Draped(Section(u),t),hair,Hair,Tint,false);
+        for(int k=0;k<9;k++){
+            float f=.102f+.077f*k;
+            m.Line(t=>Draped(f+.009f*Sin(t*7+k),.027f+.949f*t),
+                .0016f,.0005f,hair*(.974f+.069f*Sin(k*13)),Hair,30,5);
         }
     }
     void Bun(VillageMesh m,Vector3 at,float r){
@@ -143,28 +214,55 @@ internal sealed partial class Islander {
         }
     }
 
+    void Forelock(VillageMesh m,bool smith){
+        Vector3 Brush(float f,float t){
+            float edge=Abs(f),v=1-t;
+            var root=V(.151f*f,(smith?.179f:.156f)+.007f*Sin(PI*edge)-.019f*f*f-.081f*Pow(edge,4),.153f-.086f*f*f);
+            var lift=V(.171f*f+.006f,(smith?.289f:.272f)-.124f*f*f,.186f-.091f*f*f);
+            var high=V(.143f*f-(smith?.029f:.013f),(smith?.274f:.328f)-.108f*f*f,.037f);
+            var knot=V(.095f*f-.021f,.251f-.037f*f*f,-.148f);
+            return H+v*v*v*root+3*t*v*v*lift+3*t*t*v*high+t*t*t*knot;
+        }
+        m.Surface(27,42,(u,t)=>Brush(u*2-1,t),hair,Hair,null,false);
+        for(int i=-10;i<=10;i++){
+            float f=i/10f;
+            float lift=.008f+.006f*Sin(i*10.92f+2.3f);
+            Vector3 Tress(float t)=>Brush(f,t)+Y*(lift*Sin(PI*t));
+            m.Sweep(Tress,t=>new Vector2(.019f,.009f)*(.082f+Sin(PI*Pow(t,.822f))),
+                X,hair*(1+.068f*Sin(i*8)),Hair,21,9);
+            if(smith && Abs(i)<9){
+                var start=Tress(.126f);
+                var tip=Tress(.457f)+V(-.014f,.011f+.013f*Sin(i*8),.023f);
+                m.Sweep(t=>Arc(start,Tress(.348f)+V(.019f,.013f,.018f),tip,t),
+                    t=>new Vector2(.013f,.009f)*(.019f+Sin(PI*Pow(t,.778f))),X,hair*1.129f,Hair,16,8);
+            }
+        }
+    }
+
     void Fringe(VillageMesh m){
-        for(int i=-5;i<=5;i++){
-            float f=i/5f;
-            float x=.182f*f;
-            float h=.069f+.009f*Sin(7*i)+.027f*Pow(Abs(f),5);
-            var start=H+V(.36f*x,.293f,.052f);
-            var mid=H+V(x*.889f,.234f,.285f-.069f*f*f);
-            var end=H+V(x,h,.229f-.077f*f*f);
-            m.Sweep(t=>Arc(start,mid,end,t),t=>new Vector2(.031f,.015f)*
-                (.101f+Sin(PI*Pow(t,1.87f)*.837f)),X,hair*(.962f+.096f*Sin(9*i)),Hair,22,9);
-            m.Egg(end,V(.019f,.006f,.009f),hair,Hair,11,7);
+        // The middle locks fall straight and the outer two part above
+        // the eyebrows, leaving the ears and peach blossoms visible.
+        for(int i=-3;i<=3;i++){
+            float f=i/3f;
+            float x=.079f*f-.005f*Sin(PI*f)+.002f*Cos(1.7f*i);
+            float h=.099f+.0029f*Sin(2.3f*i)+.023f*Pow(Abs(f),5);
+            var start=H+V(.36f*x,.332f,.052f);
+            var mid=H+V(x*1.073f+.008f*Cos(2.26f*i),.241f,.275f-.024f*f*f);
+            var end=H+V(x,h,.203f-.018f*f*f);
+            m.Sweep(t=>Arc(start,mid,end,t),t=>new Vector2(.024f,.015f)*
+                (.041f+Sin(PI*Pow(t,1.81f)*(Abs(i)==2?.921f:.791f))),X,hair*(.966f+.075f*Sin(9*i)),Hair,22,9);
+            m.Egg(end,V(Abs(i)==2?.006f:.015f,.003f,.007f),hair,Hair,11,7);
         }
     }
 
     void Headband(VillageMesh m){
         bool smith=id==4;
-        var cloth=smith?Dye(0x933325):Dye(0x293c53);
+        var cloth=smith?Dye(0xb54534):Dye(0x50688e);
         Vector3 Wrap(float u,float t){
             var a=u*Tau;
-            float y=.092f+.074f*t+.024f*Cos(a)-.044f*Pow(Max(0,-Cos(a)),2)+.01f*Sin(a+.917f);
+            float y=(smith?.025f:.058f)+.112f*t+(smith?.059f:.048f)*Cos(a)-.025f*Pow(Max(0,-Cos(a)),2)+.005f*Sin(2*a+.17f);
             float r=Sqrt(Max(.1f,1-Pow(y/.311f,2)));
-            return H+V((Cheek+.049f)*Sin(a)*r,y,.27f*Cos(a)*r-.019f);
+            return H+V((Cheek+(smith?.021f:.044f))*Sin(a)*r,y,.267f*Cos(a)*r-.019f);
         }
         m.Surface(9,54,Wrap,cloth,Linen,(u,t)=>cloth*(.931f+.119f*Sin(14*t+2*Tau*u)));
         foreach(float t in new[]{0f,.92f})
@@ -195,11 +293,11 @@ internal sealed partial class Islander {
         m.Egg(at+turn*Z*(.15f*r),Vector3.one*(r*.314f),gold,Gold,11,8);
     }
     void StrawHat(VillageMesh m){
-        var peak=H+Y*.447f-Z*.027f;
-        Vector3 Brim(float a,float r)=>peak+Rad(a)*r+Y*(-.769f*r+.385f*r*r+
-            r*.081f*Cos(a)+r*.017f*Sin(a*5));
+        var peak=H+Y*.371f-Z*.027f;
+        Vector3 Brim(float a,float r)=>peak+Rad(a)*r+Y*(-.772f*r+.314f*r*r+
+            r*.235f*Cos(a)+r*.009f*Sin(a*5));
         var fiber=Dye(0xc09153);
-        const float width=.512f;
+        const float width=.465f;
         m.Surface(23,83,(u,t)=>Brim(u*Tau,t*width),fiber,Wood,
             (u,t)=>fiber*(.997f+.073f*Sin(Tau*58*u)+.064f*Cos(61*t)));
         m.Surface(11,64,(u,t)=>Brim(u*Tau,t*width)-Y*.012f,hide,Wood);
