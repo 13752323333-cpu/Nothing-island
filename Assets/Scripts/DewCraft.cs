@@ -22,6 +22,7 @@ internal sealed partial class DewCraft : System.IDisposable {
         paint.SetColor("_Tint",new Color(.32f,.26f,.17f));
     }
     public void TimeOfDay(float time){
+        if(sprigPaint)sprigPaint.SetFloat("_WindTime",time);
         paint.SetFloat("_WindTime",time);aurora.SetFloat("_WeatherTime",time);
         for(int i=0;i<silkWings.Length;i++)if(silkWings[i])silkWings[i].SetFloat("_DewTime",time);
     }
@@ -55,6 +56,7 @@ internal sealed partial class DewCraft : System.IDisposable {
         foreach(var shape in shapes.Values)IslandResources.Free(shape);
         IslandResources.Free(paint);IslandResources.Free(wood);IslandResources.Free(aurora);
         IslandResources.Free(jewels);
+        IslandResources.Free(sprigPaint);HerbGarden.ClearShade();
         foreach(var wing in silkWings)if(wing)IslandResources.Free(wing);
     }
     static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);

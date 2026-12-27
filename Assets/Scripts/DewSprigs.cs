@@ -2,77 +2,156 @@ using UnityEngine;
 using static ForestMesh;
 using static UnityEngine.Mathf;
 
+// Each blade has a turned rim, a centre crease and its own colour ramp.
+// A single shared mesh carries the foliage, stems, petals and ripe marker.
+internal sealed partial class ForestMesh {
+    internal void HerbBlade(Vector3 at,Vector3 span,Vector3 side,Vector3 bow,Color baseColor,Color tipColor,bool petal=false){
+        var axis=side.normalized;
+        float width=side.magnitude;
+        for(int row=0;row<=4;row++){
+            float t=row*.25f;
+            float s=4*t*(1-t);
+            var mid=at+span*t+bow*s;
+            var normal=FacetNormal(span+bow*(4-8*t),side);
+            if(Vector3.Dot(normal,Vector3.Cross(span,side))<0)normal=-normal;
+            float breadth=petal?(row switch{0=>.14f,1=>.52f,2=>.91f,3=>1,_=>.43f}):
+                (row switch{0=>.1f,1=>.78f,2=>1,3=>.62f,_=>.025f});
+            for(int col=-1;col<=1;col++){
+                float edge=Abs(col);
+                var q=mid+side*(col*breadth)+normal*(edge*width*breadth*(petal?.32f:.19f));
+                if(petal && row==4)q-=span*(edge*.114f);
+                var n=(normal-axis*(col*.31f)).normalized;
+                Color c=Color.Lerp(baseColor,tipColor,t)*(1+edge*(petal?.07f:-.09f));
+                int v=Point(q,n,c,petal?4:1);
+                grain[v]=new Vector2(col,t);
+                if(row==0 || col<0)continue;
+                Face(v-4,v-1,v,false);Face(v-4,v,v-3,false);
+            }
+        }
+    }
+}
+
 internal sealed partial class DewCraft {
-    // Reuse one set of plants. The rosette, bells, seed head and frond have
-    // different silhouettes and remain identifiable without their colors.
+    Material sprigPaint;
     public Transform GrowSprig(int id){
+        if(!sprigPaint)sprigPaint=new Material(Resources.Load<Shader>("DewSprig"));
         return Make("药草 · "+DewLedger.Herbs[id],root,m=>{
             var pigment=C(DewLedger.Petal[id]);
-            float height=id==1?.86f:id==2?1.13f:id==3?.68f:.77f;
-            for(int s=0;s<15;s++){
-                var outwards=Rad(s*2.4f);
-                var tip=outwards*m.Range(.22f,.48f)+Y*m.Range(.12f,.38f);
-                var width=Vector3.Cross(Y,outwards)*m.Range(.056f,.139f);
-                var green=Color.Lerp(Tile,Leaf,m.Range(.15f,.84f));
-                m.BankLeaf(-Y*.06f,tip,width,green,1);
-                m.Tube(Y*.02f,tip*.86f,.016f,.006f,Mint,5,1,false);
+            float height=id==1?.86f:id==2?1.13f:id==3?.78f:.77f;
+            for(int j=0;j<15;j++){
+                var d=Rad(j*2.399963f);
+                float size=m.Range(.81f,1.06f);
+                var tip=(d*Lerp(.51f,.16f,j/14f)+Y*Lerp(.14f,.48f,j/14f))*size;
+                var normal=Vector3.Cross(Y,d)*m.Range(.052f,.113f);
+                m.HerbBlade(-Y*.066f,tip,normal,Y*.084f-d*.054f,C(0x194331),Color.Lerp(Leaf,Mint,m.Range(.03f,.56f)));
             }
             for(int i=0;i<4;i++){
-                var side=Rad(i*2.4f+.7f);
-                var cap=side*(i==0?.03f:.23f)+Y*height*(1-i*.117f);
-                Vector3 before=-Y*.08f;
-                for(int seg=1;seg<=6;seg++){
-                    var joint=cap*(seg/6f)+side*(.066f*Sin(seg*PI/6));
-                    m.Tube(before,joint,.017f,.014f,Leaf,7,2,false);
-                    if(seg==2 || seg==3){
+                var side=Rad(i*2.399963f+.7f);
+                var cross=Vector3.Cross(Y,side);
+                float size=1-.084f*i;
+                var cap=side*(i==0?.042f:id==3?.35f:.244f)+Y*height*(1-i*.121f);
+                var before=-Y*.077f;
+                int count=id==3?11:6;
+                for(int seg=1;seg<=count;seg++){
+                    float t=(float)seg/count;
+                    var joint=cap*t+side*((id==3?-.052f:.056f)*Sin(t*PI));
+                    m.Tube(before,joint,.015f,.012f,Color.Lerp(Tile,Leaf,t),7,2,false);
+                    if(id==3 && seg>=3){
+                        // Feathering alternates on the curved rib. Keep a
+                        // few beads at the tips instead of a continuous bar.
+                        float edge=Sin((t-.17f)*PI/.91f);
                         for(int k=-1;k<=1;k+=2){
-                            var length=side*k*.175f+Y*.142f;
-                            m.BankLeaf(joint,length,Vector3.Cross(Y,side)*.067f,Mint,2);
+                            var root=k<0?joint:Vector3.Lerp(before,joint,.45f);
+                            var span=cross*(k*(.054f+.166f*edge)*size)+Y*(.068f+edge*.045f)+side*.067f;
+                            var width=Vector3.Cross(Y,span).normalized*(.032f+edge*.023f);
+                            m.HerbBlade(root,span,width,Y*.027f,C(0x116960),Color.Lerp(pigment,C(0xc5fff0),t*.49f));
+                            if((seg+2*i+k)%6==0)m.Oval(root+span,Y*.006f+Vector3.one*.017f,C(0xbffff6),5,7,4);
                         }
+                    }else if(id!=3 && (seg==2 || seg==3)){
+                        var across=cross*(seg==2?1:-1);
+                        var span=across*.195f+side*.079f+Y*.117f;
+                        m.HerbBlade(joint,span,Vector3.Cross(Y,span).normalized*.073f,Y*.042f,Tile,Mint);
                     }
                     before=joint;
                 }
                 if(id==0){
-                    for(int j=0;j<8;j++){
-                        var d=Rad(j*PI/4);
-                        var a=cap+d*.087f+Y*.033f;
-                        m.Oval(a,V(.073f,.054f,.077f),j%2==0?pigment:C(0xf05b7a),2,8,5);
-                        m.Oval(a+Y*.031f-d*.043f,V(.047f,.038f,.046f),C(0xffcabb),2,7,4);
+                    for(int ring=0;ring<2;ring++){
+                        int petals=ring==0?8:6;
+                        for(int j=0;j<petals;j++){
+                            var d=Rad(2*PI*j/petals+.38f*ring+i*.34f);
+                            var span=d*(ring==0?.168f:.108f)+Y*((ring==0?.032f:.092f)+.014f*Sin(3.3f*j));
+                            var half=Vector3.Cross(Y,d)*(ring==0?.081f:.058f);
+                            m.HerbBlade(cap,size*span,half*size,-Y*(ring==0?.015f:.026f),
+                                ring==0?C(0x9b204f):C(0xd53962),ring==0?pigment:C(0xffbfb4),true);
+                        }
                     }
-                    m.Oval(cap+Y*.091f,Vector3.one*.048f,Gold,3);
+                    var heart=cap+Y*.049f*size;
+                    m.Oval(heart,V(.051f,.036f,.051f)*size,Gold,3,10,5);
+                    for(int j=0;j<7;j++){
+                        var tip=heart+(Rad(j*.898f)*.046f+Y*.041f)*size;
+                        m.Tube(heart,tip,.005f,.003f,Gold,5,2,false);
+                        m.Oval(tip,Vector3.one*.011f,Pale,3,6,3);
+                    }
                 }else if(id==1){
                     for(int j=0;j<3;j++){
-                        var d=Rad(j*2.09f+i);
-                        var tip=cap+d*.134f-Y*.061f;
-                        m.Tube(cap,tip,.021f,.012f,Mint,6,2,false);
-                        m.Tube(tip,tip-Y*.096f,.036f,.086f,pigment,10,1,false);
-                        for(int k=0;k<5;k++)m.Oval(tip-Y*.097f+Rad(k*1.257f)*.066f,Vector3.one*.031f,pigment,3,7,4);
-                        m.Oval(tip-Y*.141f,Vector3.one*.026f,Gold,3);
+                        var d=Rad(j*2.0944f+i);
+                        var bend=cap+d*.088f+Y*.049f;
+                        var top=cap+d*.147f-Y*(.022f+.028f*j);
+                        m.Tube(cap,bend,.013f,.009f,Leaf,6,2,false);
+                        m.Tube(bend,top,.01f,.008f,Mint,6,2,false);
+                        m.Tube(top,top-Y*.098f,.026f,.074f,pigment,12,2,false);
+                        for(int k=0;k<6;k++){
+                            var outwards=Rad(k*PI/3);
+                            m.HerbBlade(top+outwards*.052f-Y*.058f,outwards*.047f-Y*.071f,
+                                Vector3.Cross(Y,outwards)*.047f,-outwards*.013f,C(0xf9dfa4),pigment,true);
+                        }
+                        var bell=top-Y*.156f;
+                        m.Tube(top,bell,.005f,.004f,Gold,5,2,false);
+                        m.Oval(bell,Vector3.one*.019f,Gold,3,8,4);
                     }
                 }else if(id==2){
-                    for(int j=0;j<15;j++){
-                        var d=Rad(j*2.4f);
-                        var q=cap-Y*(j*.021f)+d*(.052f-.028f*Cos(j*.34f));
-                        m.Oval(q,V(.044f,.069f,.041f),j%4==0?Pale:pigment,j%3==0?3:1,7,4);
-                    }
-                }else{
-                    for(int j=0;j<7;j++)for(int k=-1;k<=1;k+=2){
-                        var q=cap-(cap+side*.027f)*(.078f*j);
-                        var length=.102f+.024f*j;
-                        m.BankLeaf(q,side*k*length+Y*.097f,Vector3.Cross(side,Y)*.064f,pigment,2);
-                        m.Oval(q+side*k*length+Y*.098f,Vector3.one*.025f,Pale,3,6,4);
+                    for(int j=0;j<16;j++){
+                        var d=Rad(j*2.399963f);
+                        float off=.029f+.041f*Sin(j*.2f);
+                        var root=cap-Y*(j*.022f);
+                        var q=root+d*off;
+                        m.HerbBlade(root-Y*.044f,d*(off+.015f)+Y*.096f,Vector3.Cross(Y,d)*.036f,
+                            d*.012f,C(0xa65718),pigment,true);
+                        m.Oval(q,V(.03f,.049f,.03f),j%4==0?Pale:pigment,2,7,4);
+                        m.Tube(q+Y*.02f,q+d*.04f+Y*.108f,.006f,.001f,Gold,5,3,false);
                     }
                 }
             }
             var light=Y*(height+.29f);
-            m.Oval(light,Vector3.one*.051f,pigment,3,8,6);
-            m.Tube(light,light+Y*.112f,.04f,.004f,Pale,7,3,false);
-            for(int i=0;i<6;i++)m.Oval(light+Rad(i*1.047f)*.124f-Y*(.05f+.077f*Cos(i*2.4f)),Vector3.one*.019f,Pale,3,5,3);
-        });
+            m.Oval(light,Vector3.one*.039f,pigment,6,9,6);
+            m.Tube(light,light+Y*.088f,.034f,.002f,Pale,7,6,false);
+            for(int i=0;i<5;i++)m.Oval(light+Rad(i*2.4f)*.112f-Y*(.047f+.063f*Cos(i*2.4f)),Vector3.one*.012f,Pale,6,6,4);
+        },finish:sprigPaint);
     }
 }
 
 internal sealed class HerbGarden {
+    static readonly int SprigA=Shader.PropertyToID("_SprigA"),SprigB=Shader.PropertyToID("_SprigB");
+    public static void ClearShade(){
+        Shader.SetGlobalVector(SprigA,Vector4.zero);
+        Shader.SetGlobalVector(SprigB,Vector4.zero);
+    }
+    // Two contacts cover an entire cluster within picking distance.
+    // Fade with growth and distance. No separate shadow renderer per plant.
+    public void Shade(Vector3 feet){
+        float closest=18*18,second=closest;
+        Vector4 a=default,b=default;
+        for(int j=0;j<Count;j++){
+            var q=points[j];
+            float d=(q-feet).sqrMagnitude;
+            if(d>=second)continue;
+            var contact=new Vector4(q.x,q.y,q.z,sprigs[j].localScale.x*(1-InverseLerp(81,324,d)));
+            if(d<closest){second=closest;b=a;closest=d;a=contact;}
+            else{second=d;b=contact;}
+        }
+        Shader.SetGlobalVector(SprigA,a);
+        Shader.SetGlobalVector(SprigB,b);
+    }
     readonly Transform[] sprigs=new Transform[DewLedger.FieldSlots];
     readonly Vector3[] points=new Vector3[DewLedger.FieldSlots];
     internal int Count {get;private set;}

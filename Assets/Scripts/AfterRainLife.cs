@@ -87,6 +87,7 @@ public sealed partial class IslandGame {
         bool loose=CanForage && !dewOpen && !sailing;
         bool play=DewPlaying;
         grove.Step(craft,dew,meadow,kin,kin.Island==current && !deep.Active && !aloft?kin.Island:-1,FlightRules.Free(rain));
+        grove.Shade(p);
         if(loose)dew.Grow(dt);
         CacheTick(dt,loose);
         if(!play)holdDew=0;

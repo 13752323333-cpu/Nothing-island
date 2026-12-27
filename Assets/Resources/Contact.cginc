@@ -122,6 +122,13 @@ float2 HomeContact(float3 p){
     return contact;
 }
 float4 _VillageSoles,_VillageAxis,_VillageWork;
+float4 _SprigA,_SprigB;
+float SprigContact(float3 p,float4 root){
+    float3 d=p-root.xyz;
+    float r=dot(d.xz,d.xz)+.54*d.y*d.y;
+    float spread=root.w*root.w;
+    return root.w*saturate(1.-r/(.017+.219*spread));
+}
 float TrampledGrass(float3 p){
     float3 v=p-_CacheFoot.xyz;
     float bed=(1.-smoothstep(.99,2.12,dot(v.xz,v.xz)))*(1.-smoothstep(1.56,2.41,abs(v.y)));
@@ -129,7 +136,8 @@ float TrampledGrass(float3 p){
                    max(TrampledAt(p,_LaidStones[2]),TrampledAt(p,_LaidStones[3])));
     float3 boot=p-_VillageSoles.xyz;
     float step=max(TrampledAt(p,_VillageWork),_VillageSoles.w*(1.-smoothstep(.16,.72,dot(boot,boot))));
-    return max(step,max(wear,HomeContact(p).x));
+    float roots=max(SprigContact(p,_SprigA),SprigContact(p,_SprigB));
+    return max(roots,max(step,max(wear,HomeContact(p).x)));
 }
 float4 _WitnessGround,_WitnessFrame,_WitnessFeet;
 float WitnessShade(float3 p){
@@ -179,7 +187,8 @@ float VillageShade(float3 p){
     return amount;
 }
 float ShadeAtFeet(float3 p){
-    float a=CacheShadow(p);
+    float root=max(SprigContact(p,_SprigA),SprigContact(p,_SprigB));
+    float a=max(CacheShadow(p),.42*root*root);
     if(_WakeActors>.5)a=max(a,ContactAO(p,_BrushNow,_SoleL,_SoleR));
     if(_WakeActors>1.5)a=max(a,ContactAO(p,_BrushGuest,_GuestL,_GuestR));
     return 1-max(max(max(a,VillageShade(p)),HomeContact(p).y),max(WitnessShade(p),FriendShade(p)));
