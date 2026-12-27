@@ -44,6 +44,22 @@ public sealed partial class IslandGame {
                 Test(!Physics.CheckSphere(seed-Vector3.up*.18f,.615f,IslandContact.Obstacles,
                     QueryTriggerInteraction.Ignore),"light lacks room to drift");
             }
+            // Probe the actual exterior mesh. Work stays to the left of
+            // the clear aisle. A ring should block at its rim, not in mid-air.
+            var walls=h.origin.GetComponent<Collider>();
+            bool Exterior(float x,float y,float z,Vector3 dir,float range)=>
+                walls.Raycast(new Ray(h.At(new Vector3(x,y,z)),h.origin.TransformDirection(dir)),out _,range);
+            for(int side=-1;side<=1;side+=2){
+                Test(Exterior(side*2.779f,2.394f,-3.76f,Vector3.forward,.58f),"porch lamp");
+                Test(Exterior(side*2.34f,.654f,4.64f,Vector3.back,.8f),"rear rail");
+                Test(Exterior(side*4.222f,.37f,1.295f,Vector3.down,.39f),"stone edge");
+                Test(!Exterior(side*.606f,1.11f,-5.08f,Vector3.forward,2.56f),"doorway approach");
+            }
+            float shelf=i switch {0 or 3=>.213f,1=>.362f,2=>.916f,4=>.943f,5=>1.526f,_=>.834f};
+            Test(Exterior(-2.35f,shelf,-3.836f,Vector3.forward,.649f),"outdoor craft");
+            if(i==2){
+                Test(!Exterior(-2.35f,.564f,-3.836f,Vector3.forward,.656f),"life ring filled");
+            }
             int shapes=worker.root.GetComponentsInChildren<Collider>().Length;
             var street=h.At(Vector3.back*3.68f);
             var path=h.At(Vector3.back*6.34f);

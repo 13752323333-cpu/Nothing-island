@@ -18,7 +18,10 @@ Shader "Kongling/IslandWood" {
     float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
     if(v.texcoord.x==1)p.x+=sin(_Breeze*1.4+p.x*1.74+p.z*.83)*.068*(1-.88*_GroveCalm)*smoothstep(.21,4,v.vertex.y);
     if(v.texcoord.x==9)p.z+=.033*sin(_Breeze*1.88+p.y*4+p.x);
-    if(v.texcoord.x==1 || v.texcoord.x==5)p=PartLeaves(p,BranchRoot(v.texcoord2.xyz));
+    if(v.texcoord.x==1 || v.texcoord.x==5 || v.texcoord.x==11){
+        float flex=v.texcoord.x==11?saturate(abs(v.texcoord.y)-1):1;
+        p=lerp(p,PartLeaves(p,BranchRoot(v.texcoord2.xyz)),flex);
+    }
     return p;
  }
  ENDCG
@@ -150,7 +153,7 @@ Shader "Kongling/IslandWood" {
         c+=float3(.051,.059,.014)*veins*shadow;
         c+=pigment*saturate(-dot(n,sun))*(.29+.21*paint.r)*shadow;
     }
-    if(abs(i.type-5)<.1)c+=pigment*.34*saturate(-dot(n,sun));
+    if(abs(i.type-5)<.1 || abs(i.type-11)<.1)c+=pigment*.34*saturate(-dot(n,sun));
     if(abs(i.type-7)<.1 || abs(i.type-2)<.1){
         float rim=pow(1-saturate(dot(n,v)),3);
         float stripe=pow(saturate(dot(normalize(float3(.34,.16,-.98)),reflect(-v,n))),17);
@@ -170,7 +173,7 @@ Shader "Kongling/IslandWood" {
     }
     if(abs(i.type-9)<.1)c+=pigment*.47;
     if(abs(i.type-10)<.1)c=pigment*(1.46+.11*sin(_Breeze*1.52));
-    if(i.type==3)c=pigment*(1.8+.068*sin(_Breeze*5.24));
+    if(abs(i.type-3)<.1)c=pigment*(1.8+.068*sin(_Breeze*5.24));
     float aerial=(1-_IslandPresence)*smoothstep(9,29,_WorldSpaceCameraPos.y);
     if(abs(i.type-1)<.1){
         float soft=tex2D(_Rough,i.local.zx*.19+i.local.y*.137).b;

@@ -54,18 +54,18 @@ internal sealed partial class HearthMap {
             var timber=Color.Lerp(Board,Beam,.22f);
             void Box(float x,float y,float z,float w,float h,float d,Color ink,bool solid=true,int kind=0)=>
                 m.Box(V(x,y,z),V(w,h,d),ink,kind,solid);
-            // A single soil slab underlies the rooms and private garden.
-            Box(0,-1.31f,0,8.64f,2.49f,8.33f,C(0x795636),true,8);
-            Box(0,-.062f,0,8.68f,.124f,8.35f,C(0x89a950),true,8);
+            // Keep a continuous walkable core below the cut stone and planks.
+            Box(0,-1.31f,0,8.64f,2.49f,8.33f,C(0x554b42),true,6);
+            Box(0,-.062f,0,8.68f,.124f,8.35f,C(0x675e51),true,6);
             for(int j=0;j<21;j++)
                 Box(0,-.004f,j*.258f-2.89f,6.22f,.037f,.254f,timber*m.Range(.9f,1.09f),false);
-            for(int j=0;j<3;j++)Box(0,.007f,-3.25f-j*.366f,2.12f,.027f,.324f,C(0xc4bda1),false,8);
+            for(int j=0;j<3;j++)Box(0,.007f,-3.25f-j*.366f,2.12f,.027f,.324f,C(0xad9e83),false,6);
             float gap=centre.y-IslandContact.Surface(centre-turn*Z*5.46f,1.45f);
             gap=Clamp(gap+.14f,.42f,1.55f);
             int steps=CeilToInt(gap/.153f);
             for(int k=0;k<steps;k++){
                 float top=-k*gap/steps;
-                Box(0,top-.64f,-4.23f-k*.225f,2.46f,1.28f,.232f,Board);
+                Box(0,top-.64f,-4.23f-k*.225f,2.46f,1.28f,.232f,C(0x665548),true,6);
             }
             for(int side=-1;side<=1;side+=2){
                 float x=side*2;
@@ -79,8 +79,6 @@ internal sealed partial class HearthMap {
                     Box(side*2.993f,1.54f,z,.247f,3.08f,.253f,Beam);
                 Box(side*1.058f,1.463f,-1.938f,.122f,2.926f,.198f,Beam);
                 Box(side*2.779f,1.496f,-2.811f,.133f,2.992f,.133f,timber);
-                Box(side*2.779f,2.54f,-2.824f,.319f,.568f,.316f,Brass,false,3);
-                Box(side*2.779f,2.214f,-2.824f,.409f,.082f,.409f,Beam,false);
                 // Low rail around each private yard, open toward the footpath.
                 foreach(float z in new[]{-3.97f,-1.99f,0,2,3.97f})
                     Box(4.13f*side,.455f,z,.115f,.91f,.115f,timber);
@@ -134,9 +132,12 @@ internal sealed partial class HearthMap {
             Box(0,.022f,-.096f,2.62f,.023f,1.56f,roof,false,8);
             for(int i=-1;i<=1;i+=2)Box(0,.037f,i*.674f-.096f,2.418f,.01f,.039f,Brass,false,8);
             if(id==2)MooringLight(m,chart.seeds[id*3],centre,turn);
-            new Cottage(m,id,roof).Furnish();
+            var cottage=new Cottage(m,id,roof);
+            cottage.Furnish();
             YardCraft(m,id,roof);
+            if(id==0 || id==3)cottage.Planter();
             Eaves(m,id,roof,lift);
+            cottage.Landscape(chart,centre,turn,steps,gap,lift);
             var t=Build(m,name,centre,turn);
             RoomLights(t);
             var house=addresses[id]=Add(name,t,9);
@@ -148,30 +149,13 @@ internal sealed partial class HearthMap {
         Physics.SyncTransforms();
     }
     static void Eaves(ForestMesh m,int id,Color ink,float lift){
-        var cream=C(0xffeaba);var green=C(0x5c9249);
+        var cream=C(0xffeaba);
         float ridge=3.156f+lift;
         var sun=V(0,3.53f,-2.56f);
         void Line(Vector3 a,Vector3 b,float width,Color tint)=>
             m.Tube(a,b,width,width,tint,8,8,false);
         void Post(Vector3 a,float h,Color tint)=>m.Box(a+Y*h*.5f,V(.09f,h,.09f),tint,0,false);
-        if(id==0 || id==3){
-            int blossoms=id==3?7:0;
-            for(int j=0;j<94;j++){
-                int side=j%2==0?1:-1;
-                float x=m.Range(.72f,3.55f);
-                float y=ridge-(ridge-2.912f)*x/3.615f;
-                var point=V(side*x,y+.049f,id==0?m.Range(-3.27f,2.57f):m.Range(-3.31f,-2.65f));
-                m.Oval(point,V(.28f,.126f,.262f),green*m.Range(.76f,1.36f),5,7,4);
-                if(j%4==0 && id==0)m.Oval(point+Y*.148f,V(.057f,.11f,.059f),Brass,3,6,4);
-                for(int k=0;k<blossoms;k++)m.Oval(point+Y*.145f+Rad(k*.898f)*.098f,V(.081f,.084f,.081f),
-                    j%3==0?cream:C(0xfb7893),8,5,3);
-            }
-            for(int side=-1;side<=1;side+=2)for(int i=0;i<21;i++){
-                var leaf=V((3.2f+i%3*.106f)*side,3.05f-i*.078f,-3.247f);
-                m.Oval(leaf,V(.149f,.181f,.132f),i%3==0?green:green*1.24f,5,6,4);
-                if(id==3 && i%3==0)m.Oval(leaf-Z*.106f,Vector3.one*.129f,C(0xff9fae),8,7,4);
-            }
-        }else if(id==1){
+        if(id==1){
             // Drying paper hung between the two rafters.
             for(int side=-1;side<=1;side+=2){
                 var start=V(side*.966f,3.649f,-3.36f);
@@ -211,21 +195,21 @@ internal sealed partial class HearthMap {
             for(int k=-2;k<=2;k++){
                 var head=V(k*.721f,ridge-.38f-Abs(k)*.286f,-3.367f);
                 Line(head,head-Y*.335f,.017f,Cord);
-                m.Tube(head-Y*.307f,head-Y*.676f,.094f,.201f,Brass,11,8,false);
+                m.Tube(head-Y*.307f,head-Y*.676f,.094f,.201f,Brass,11,8,true);
                 m.Oval(head-Y*.71f,Vector3.one*.068f,Beam,0,7,4);
             }
         }else if(id==5){
             var axis=V(0,ridge+.85f,-.292f);
             Post(axis-Y*.9f,.9f,Brass);
-            m.Hoop(axis,X,Y,.994f,.046f,Brass,8,32);
-            m.Hoop(axis,X,(Y+Z*2).normalized,.882f,.037f,cream,8,29);
-            m.Hoop(axis,(X+Y).normalized,Z,.732f,.041f,Brass,8,27);
-            m.Oval(axis,Vector3.one*.207f,cream,3,11,6);
+            m.FittedRing(axis,X,Y,.994f,.046f,Brass,8,32);
+            m.FittedRing(axis,X,(Y+Z*2).normalized,.882f,.037f,cream,8,29);
+            m.FittedRing(axis,(X+Y).normalized,Z,.732f,.041f,Brass,8,27);
+            m.Oval(axis,Vector3.one*.207f,cream,3,11,6,true);
             for(int i=0;i<11;i++){
                 float a=i*.5712f;
                 m.Oval(axis+X*Cos(a)+Y*Sin(a),Vector3.one*(i%3==0?.104f:.079f),Brass,3,6,4);
             }
-        }else{
+        }else if(id==6){
             for(int j=0;j<3;j++){
                 var roof=V(0,3.18f+j*.23f,-3.44f);
                 float width=4.97f-j*.916f;
@@ -237,7 +221,7 @@ internal sealed partial class HearthMap {
                 }
             }
         }
-        if(id!=2){
+        if(id!=2 && id!=6){
             m.Hoop(sun-Z*.044f,X,Y,.359f,.046f,Brass,8,20);
             for(int k=-1;k<=1;k++)Line(sun+X*.137f*k-Y*.301f,sun+X*.137f*k+Y*.301f,.022f,ink);
         }
@@ -247,31 +231,20 @@ internal sealed partial class HearthMap {
         var c=V(-2.35f,.078f,-3.45f);
         m.Box(c,V(1.31f,.156f,.686f),Board);
         switch(id){
-            case 0:
-            case 3:
-                for(int i=0;i<11;i++){
-                    var at=c+V(m.Range(-.57f,.57f),.097f,m.Range(-.258f,.258f));
-                    m.Oval(at,V(.126f,.139f,.129f),C(0x729c41),5,7,4);
-                    var flower=at+Y*m.Range(.26f,.6f);
-                    m.Tube(at,flower,.021f,.011f,C(0x407043),5,5,false);
-                    if(id==0)m.Oval(flower,V(.066f,.114f,.071f),Brass,3,7,4);
-                    else for(int k=0;k<5;k++)m.Oval(flower+Rad(k*1.2566f)*.057f,V(.054f,.078f,.056f),C(i%2==0?0xff786d:0xffe6b7),8,7,4);
-                }
-                break;
             case 1:
                 for(int i=0;i<9;i++){
                     var book=c+X*((i-4)*.128f)+Y*.083f;
                     float height=m.Range(.35f,.588f);
-                    m.Box(book+Y*(height*.5f),V(.116f,height,.38f),i%2==0?ink:Beam,8,false);
+                    m.Box(book+Y*(height*.5f),V(.116f,height,.38f),i%2==0?ink:Beam,8,true);
                     m.Box(book+Y*(height*.7f)-Z*.193f,V(.092f,.081f,.01f),Brass,8,false);
                 }
                 break;
             case 2:
-                m.Hoop(c+Y*.486f,X,Y,.352f,.045f,C(0xb84f35),8,18);
+                m.FittedRing(c+Y*.486f,X,Y,.352f,.045f,C(0xb84f35),8,18);
                 for(int j=-1;j<=1;j+=2){
                     var blade=c+X*(.468f*j)+Y*.93f;
-                    m.Tube(c+Y*.096f,blade,.032f,.022f,Beam,8,0,false);
-                    m.Oval(blade,V(.132f,.29f,.044f),Board,0,9,5);
+                    m.Tube(c+Y*.096f,blade,.032f,.022f,Beam,8,0,true);
+                    m.Oval(blade,V(.132f,.29f,.044f),Board,0,9,5,true);
                 }
                 break;
             case 4:
@@ -280,19 +253,19 @@ internal sealed partial class HearthMap {
                 for(int j=-1;j<=1;j++){
                     var top=c+X*(j*.336f)+Y*1.04f;
                     m.Tube(top+Y*.273f,top,.019f,.019f,Board,6,0,false);
-                    m.Tube(top,top-Y*.336f,.072f,.134f,Brass,9,8,false);
+                    m.Tube(top,top-Y*.336f,.072f,.134f,Brass,9,8,true);
                 }
                 break;
             case 5:
                 var middle=c+Y*.764f;
-                for(int i=0;i<3;i++)m.Tube(middle,c+Rad(i*2.094f)*.33f+Y*.078f,.032f,.044f,Board,6,0,false);
-                m.Hoop(middle+Y*.286f,X,Y,.398f,.025f,Brass,8,21);
-                m.Hoop(middle+Y*.286f,X,(Y+Z).normalized,.29f,.021f,Brass,8,21);
-                m.Oval(middle+Y*.286f,Vector3.one*.132f,ink,8,9,5);break;
+                for(int i=0;i<3;i++)m.Tube(middle,c+Rad(i*2.094f)*.33f+Y*.078f,.032f,.044f,Board,6,0,true);
+                m.FittedRing(middle+Y*.286f,X,Y,.398f,.025f,Brass,8,21);
+                m.FittedRing(middle+Y*.286f,X,(Y+Z).normalized,.29f,.021f,Brass,8,21);
+                m.Oval(middle+Y*.286f,Vector3.one*.132f,ink,8,9,5,true);break;
             case 6:
                 for(int j=0;j<3;j++){
                     var log=c+Y*(.236f+j*.26f);
-                    m.Tube(log-X*.54f,log+X*.54f,.139f,.138f,Board,9,0,false);
+                    m.Tube(log-X*.54f,log+X*.54f,.139f,.138f,Board,9,0,true);
                     m.Tube(log-X*.559f,log-X*.541f,.117f,.117f,Brass,9,8,false);
                 }
                 break;
