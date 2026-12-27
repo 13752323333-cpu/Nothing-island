@@ -217,9 +217,15 @@ public sealed class WindGarden : IDisposable {
     Mesh gate,frame,animal,farAnimal;
     readonly MeshFilter[] rayMeshes=new MeshFilter[RayVoyage.Count];
     Material silk,trace;
-    Transform Show(Mesh m,Transform parent){
+    Transform Show(Mesh m,Transform parent,Mesh hull=null){
         var go=new GameObject(m.name);
         go.transform.SetParent(parent,false);
+        // A new MeshCollider first tries the mesh already on the filter.
+        // The harp artwork has no CPU copy in the Windows player.
+        if(hull){
+            go.layer=IslandContact.Layer;
+            go.AddComponent<MeshCollider>().sharedMesh=hull;
+        }
         go.AddComponent<MeshFilter>().sharedMesh=m;
         var r=go.AddComponent<MeshRenderer>();
         r.sharedMaterial=silk;r.shadowCastingMode=ShadowCastingMode.Off;
@@ -246,9 +252,7 @@ public sealed class WindGarden : IDisposable {
         trace=new Material(Resources.Load<Shader>("WindTrail"));
         gate=Harp(out frame);animal=Manta(true);farAnimal=Manta(false);
         for(int i=0;i<gates.Length;i++){
-            var harp=gates[i]=Show(gate,root.transform);
-            harp.gameObject.layer=IslandContact.Layer;
-            harp.gameObject.AddComponent<MeshCollider>().sharedMesh=frame;
+            gates[i]=Show(gate,root.transform,frame);
         }
         for(int i=0;i<school.Length;i++){
             school[i]=Show(farAnimal,root.transform);
