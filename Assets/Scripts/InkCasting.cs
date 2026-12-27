@@ -3,26 +3,29 @@ using static UnityEngine.Mathf;
 
 internal sealed partial class InkDuel {
     internal int UsedSign {get;private set;}
+    internal float GuardLength {get;private set;}
+    internal bool PreciseGuard=>Guard>0 && Guard>GuardLength-StrongGuard;
     internal float Frost {get;private set;}
     // A ward or an unopened flower belongs to the traveller, even when
     // the stain rises one beat after the gesture.
     internal void Carry(InkSigns hands){
-        Guard=Max(Guard,hands.Warding);
+        if(hands.Warding>Guard){Guard=hands.Warding;GuardLength=hands.WardLength;}
         Frost=hands.Cold;Lull=Max(Lull,Frost);
         Grace=Max(Grace,hands.Protection);
-        if(hands.Seed>0)Gather(2);
+        if(hands.Seed>0)Gather(hands.SeedPetals);
         Fired=Max(Fired,hands.Interval);
         hands.Warding=hands.Cold=hands.Protection=hands.Seed=0;
     }
     // A shorter guard or mist screen must never trim a pre-cast ward.
     void RaiseGuard(float duration){
-        Guard=Max(Guard,duration);
+        if(duration>Guard)Guard=GuardLength=duration;
         Rest=Max(Rest,GuardDelay);
     }
     void HandSign(int id,Vector3 hand,Vector3 aim){
-        if(!Arts.Grants(id))return;
+        var jewel=Arts.Equipped(id);
+        if(jewel==null)return;
         if(InkSigns.Offensive(id)){
-            int count=id==InkSigns.Stars?2:5;
+            int count=(int)jewel.Power;
             int free=0;
             foreach(var bolt in Sparks)if(bolt.Life<=0)free++;
             if(free<count)return;
@@ -42,13 +45,13 @@ internal sealed partial class InkDuel {
                 bolt.Friendly=bolt.Returned=true;bolt.Owner=to;bolt.Power=2;
                 bolt.Life=3;bolt.Sign=id;
             }
-            RaiseGuard(1.5f);
+            RaiseGuard(jewel.Power);
         }else if(id==InkSigns.Frost){
-            Frost=2.4f;Lull=Max(Lull,Frost);
+            Frost=jewel.Power;Lull=Max(Lull,Frost);
         }else if(id==InkSigns.Dew){
             Hearts=Min(Arts.Hearts,Hearts+1);
-            Grace=Max(Grace,2);
-        }else if(id==InkSigns.Lotus)Gather(2);
+            Grace=Max(Grace,jewel.Power);
+        }else if(id==InkSigns.Lotus)Gather((int)jewel.Power);
         UsedSign=id;Fired=Max(Fired,.24f);
     }
 }

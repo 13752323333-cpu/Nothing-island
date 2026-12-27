@@ -76,26 +76,26 @@ internal sealed partial class InkDuel {
     }
     void Sing(Vector3 chest,Vector3 aim){
         int next=strokes+1;
-        int power=Arts.Has(2) && next%4==0?3:1;
+        int power=Arts.Has(2) && next%4==0?5:1;
         if(!Emit(chest,aim*29,Target,true,power))return;
         strokes=next;
-        if(Arts.Has(1) && strokes%3==0)
+        if(Arts.Has(1) && strokes%2==0)
             Emit(chest,right*8+Vector3.up*4,NextOpen(Target),true,1,false,true);
         Shot=true;Fired=Arts.Delay;
     }
     void Release(Vector3 chest,Vector3 aim){
         int skill=Arts.Skill;
+        // A mist screen can reuse enemy bolts, but only clear them on success.
+        int count=Arts.Volley;
+        int open=0;
+        foreach(var dart in Sparks)if(dart.Life<=0 || skill==1 && !dart.Friendly)open++;
+        if(open<count)return;
         if(skill==1)for(int i=0;i<Sparks.Length;i++)
             if(!Sparks[i].Friendly)Sparks[i].Life=0;
-        // Reserve the whole flower. Never consume charge for a partial cast.
-        int count=skill==0?1:skill==2?5:3;
-        int open=0;
-        foreach(var dart in Sparks)if(dart.Life<=0)open++;
-        if(open<count)return;
         Petals=0;Blossomed=true;Bloom=.84f;Fired=Max(Fired,.28f);
-        if(Arts.Has(5))Hearts=Min(Arts.Hearts,Hearts+1);
-        if(skill==1)RaiseGuard(Arts.Guard);
-        if(skill==3)Lull=Max(2,Lull);
+        if(Arts.Has(5))Hearts=Min(Arts.Hearts,Hearts+2);
+        if(skill==1)RaiseGuard(2.4f);
+        if(skill==3)Lull=Max(3.5f,Lull);
         int at=Target;
         for(int i=0;i<count;i++){
             float angle=i*PI*2/count;

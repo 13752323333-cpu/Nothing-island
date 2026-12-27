@@ -8,19 +8,16 @@ internal sealed partial class InkSigns {
 
     internal static readonly string[] Names={"空位","双星","回风","凝霜","花雨","凝露","点莲"};
     internal static readonly string[] Motions={"","并指","拂掌","展指","结印","掬水","捻花"};
-    internal static readonly string[] Details={
-        "佩戴对应部位的首饰激活。",
-        "两道铃光交错飞出，追向露出的墨影。",
-        "弹回飞来的墨刺，再护住自己 1.5 秒。",
-        "冻住墨影和飞行中的墨刺 2.4 秒。",
-        "五片花光散开，分别追向露出的墨影。",
-        "补回一点心光，受击保护持续 2 秒。",
-        "聚起两瓣莲光。莲光满时按 G 施法。"
-    };
-    internal static readonly float[] Seconds={0,3,7,9,12,11,8};
     internal static readonly int[] Tints={0xbbc9c1,0xffd891,0x81f7d4,0x92cdff,0xffadbc,0xa3edb0,0xe0b1ff};
     internal static bool Offensive(int id)=>id==Stars || id==Rain;
     readonly int[] slots=new int[4];
+    InkArts equipped;
+    // Keep the original duration for the HUD, even after changing jewelry.
+    readonly float[] duration=new float[Count+1];
+    internal float CooldownLength(int id)=>duration[id];
+    internal int ManaCost(int id)=>equipped.ManaCost(id);
+    internal float WardLength {get;private set;}
+    internal int SeedPetals {get;private set;}
     readonly float[] left=new float[Count+1];
     internal float Interval {get;private set;}
     internal float Show {get;private set;}
@@ -32,6 +29,7 @@ internal sealed partial class InkSigns {
     internal int this[int index]=>index>=0 && index<4?slots[index]:0;
     internal float Remaining(int id)=>id>0 && id<=Count?left[id]:0;
     internal void Sync(InkArts arts){
+        equipped=arts;
         for(int i=0;i<4;i++)slots[i]=arts.At(i);
         if(slots[1]!=Return)Warding=0;
         if(slots[2]!=Frost)Cold=0;
@@ -48,7 +46,7 @@ internal sealed partial class InkSigns {
     internal void Performed(int id,float delay){
         Last=id;Pulse=id==0?.48f:.79f;
         Interval=Max(Interval,delay);
-        if(id>0)left[id]=Seconds[id];
+        if(id>0)left[id]=duration[id]=equipped.Equipped(id).Seconds;
         Note=0;Miss=-1;
         Show=3.1f;
     }
@@ -81,13 +79,15 @@ internal sealed partial class InkSigns {
     }
     internal readonly Light[] shots=new Light[14];
     internal void FreeCast(int id,Vector3 hand,Vector3 aim,InkArts arts){
-        if(id!=0 && !arts.Grants(id))return;
+        var jewel=arts.Equipped(id);
+        if(id!=0 && jewel==null)return;
+        Sync(arts);
         Performed(id,id==0?arts.Delay:.24f);
-        if(id==Return){Warding=1.5f;return;}
-        if(id==Frost){Cold=2.4f;return;}
-        if(id==Dew){Protection=2;return;}
-        if(id==Lotus){Seed=8;return;}
-        int n=id==Stars?2:id==Rain?5:1;
+        if(id==Return){Warding=WardLength=jewel.Power;return;}
+        if(id==Frost){Cold=jewel.Power;return;}
+        if(id==Dew){Protection=jewel.Power;return;}
+        if(id==Lotus){Seed=8;SeedPetals=(int)jewel.Power;return;}
+        int n=id==0?1:(int)jewel.Power;
         var right=Vector3.Cross(Vector3.up,aim);
         if(right.sqrMagnitude<.01f)right=Vector3.right;
         right.Normalize();

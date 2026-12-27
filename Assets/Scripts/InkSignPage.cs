@@ -86,9 +86,9 @@ public sealed partial class IslandGame {
             Card(r,.90f*a,9,hot || j==signChoice?UiBorderGold:UiBorderSoft,UiMistCard);
             PackIcon(item,new Rect(r.x+10,r.y+15,67,67));
             Line(547,top+4,154,DewLedger.Clothes[style],19,UiIvory);
-            Line(707,top+4,338,InkSigns.Names[id]+"    ·    冷却 "+InkSigns.Seconds[id]+" 秒",16,SignColor(id));
+            Line(707,top+4,338,InkSigns.Names[id]+"    ·    "+InkArts.Jewels[style].Timing,16,SignColor(id));
             Line(1081,top+4,109,worn?"取下":own?"佩戴":"未兑换",16,own?UiGold:UiMuted);
-            Line(547,top+32,649,InkSigns.Details[id]+"   "+InkArts.Effects[style],13,UiCeladon);
+            Line(547,top+32,649,InkArts.Jewels[style].Action+"   ·   "+InkArts.Jewels[style].Passive,13,UiCeladon);
             Line(547,top+61,640,own?worn?"佩戴中    ·    取下后技能消失":"已拥有    ·    点此佩戴":
                 Vendor(item)+"    ·    "+VillageMarket.Cost(item),15,worn?UiGold:UiIvory);
             if(GUI.Button(r,GUIContent.none,GUIStyle.none)){

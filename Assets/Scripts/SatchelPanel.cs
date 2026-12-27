@@ -61,8 +61,13 @@ public sealed partial class IslandGame {
     string PackDescribe(int id){
         if(id==0)return "选分类查看货品。与村民交谈按 J，用雨露兑换。";
         if(I.Stackable(id))return MedicineDescription(id);
-        if(!dew.Owns(id))return Vendor(id)+"   对话按 J\n"+VillageMarket.Cost(id)+
-            (I.Page(id)==I.OutfitPage?"\n"+InkArts.Bonus(id-I.Wear):"");
+        if(id>=I.Wear && id<I.Herb){
+            int style=id-I.Wear;
+            var jewel=InkArts.Jewels[style];
+            string stats=$"{style/3+1} 键 {InkSigns.Names[jewel.Sign]} · {jewel.Action}\n{jewel.Timing}\n{jewel.Passive}";
+            return dew.Owns(id)?stats:stats+"\n"+Vendor(id)+" · "+VillageMarket.Cost(id);
+        }
+        if(!dew.Owns(id))return Vendor(id)+"   对话按 J\n"+VillageMarket.Cost(id);
         if(id<=16)return "可逐格放置或框选铺设。选好后用 C 给已有地块换材质。";
         if(id<=40)return id switch{
             17=>"铺出台阶，接起高低错落的地面。R 改变朝向。",
@@ -90,7 +95,6 @@ public sealed partial class IslandGame {
             if(id==I.Clear)return "选择树冠小屋中的位置，收起原有摆件。以后仍可放回。";
             return "树冠小屋 · 可重复摆放。\n先选位置试摆，按 R 转向。";
         }
-        if(id<I.Herb)return InkArts.Bonus(id-I.Wear)+"\n"+InkArts.Effects[id-I.Wear];
 
         if(id<I.Pet)return DewLedger.Scent[id-I.Flower]+"。\n可反复使用。";
         if(id<I.Bell)return DewFriends[id-I.Pet]+"\n"+(OnBody(id)?"正在同行。":"唤来后可以一起旅行。");

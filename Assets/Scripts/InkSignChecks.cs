@@ -26,13 +26,49 @@ public sealed partial class IslandGame {
             return new InkArts(DewLedger.Decode(JsonUtility.ToJson(d)));
         }
         for(int slot=0;slot<4;slot++)Expect(s.Request(slot)==0 && s.Miss==slot,"no starter skills");
+        var prices=new System.Collections.Generic.HashSet<int>();
+        var cooldowns=new System.Collections.Generic.HashSet<int>();
+        var costs=new System.Collections.Generic.HashSet<int>();
+        int total=0;
         for(int style=0;style<12;style++){
             var single=Wear(style);
             s.Sync(single);
+            int sign=s[style/3],price=VillageMarket.Price(IslandItems.Wear+style);
+            var jewel=single.Equipped(sign);
+            Expect(price>0 && price==jewel.Price && prices.Add(price),"unique price");
+            Expect(jewel.Seconds>0 && cooldowns.Add(jewel.Seconds),"unique cooldown");
+            var meter=new TravelerVitals{mana=jewel.Mana-1};
+            Expect(jewel.Mana>0 && costs.Add(jewel.Mana) && !meter.Pay(s.ManaCost(sign)),"unique mana and no overdraft");
+            meter.mana++;
+            Expect(meter.Pay(single.ManaCost(sign)) && meter.mana==0,"exact payment");
+            total+=price;
+            var cast=new InkSigns();
+            cast.FreeCast(sign,chest,gaze,single);
+            Expect(cast.Remaining(sign)==jewel.Seconds && cast.CooldownLength(sign)==jewel.Seconds,"cast timer");
+            var encounter=new InkDuel();
+            encounter.Begin(Roaming,p+gaze*6,p,gaze,single);
+            encounter.Step(.02f,p,gaze,false,false,false,false,chest,sign,false);
+            Expect(encounter.UsedSign==sign,"equipped gesture");
+            if(sign==InkSigns.Return)Expect(cast.Warding==jewel.Power && encounter.Guard==jewel.Power,"ward power");
+            if(sign==InkSigns.Frost)Expect(cast.Cold==jewel.Power && encounter.Frost==jewel.Power,"freeze power");
+            if(sign==InkSigns.Lotus)Expect(cast.SeedPetals==jewel.Power && encounter.Petals==jewel.Power,"petal power");
+            if(style>=3){
+                int slot=style/3;
+                var other=Wear(slot*3+(style+1)%3);
+                cast.Sync(other);cast.Tick(.5f);
+                Expect(cast.Request(slot)==0 && cast.CooldownLength(sign)==jewel.Seconds &&
+                    cast.Remaining(sign)==jewel.Seconds-.5f,"swap preserves cast timer");
+                encounter.Begin(Roaming,p+gaze*6,p,gaze,other);
+                encounter.Carry(cast);
+                if(sign==InkSigns.Lotus)Expect(encounter.Petals==jewel.Power,"precast uses original petals");
+                cast.Tick(jewel.Seconds-.5f);
+                Expect(cast.Request(slot)==sign && cast.ManaCost(sign)==other.ManaCost(sign),"swap after timer");
+            }
             for(int j=0;j<4;j++)Expect(s[j]==(style/3==j?InkArts.Sign(style):0),"one jewel per key");
             s.Sync(default);
             Expect(s.Request(style/3)==0,"removed on unequip");
         }
+        Expect(total==396,"complete set price");
         var stars=Wear(0,5,8,9);
         var rainGear=Wear(1,5,8,9);
         var support=Wear(2,5,8,9);
@@ -152,17 +188,17 @@ public sealed partial class IslandGame {
             var fixedAt=d.Foes[0].Position;
             for(int i=0;i<2/dt;i++)Tick();
             Expect(!d.InDanger(p) && d.Frost>0 && d.Sparks[0].At==thorn.At && d.Foes[0].Position==fixedAt,"freeze");
-            for(int i=0;i<1/dt;i++)Tick();
+            for(int i=0;i<2.75f/dt;i++)Tick();
             Expect(d.Frost==0 && d.Hearts==2,"thaw");
             Tick(InkSigns.Dew);Expect(d.Hearts==3 && d.Grace>1.9f,"restore");
-            Tick(InkSigns.Lotus);Expect(d.Petals==2,"gather");
+            Tick(InkSigns.Lotus);Expect(d.Petals==1,"gather");
             Begin();s=new InkSigns();
             s.FreeCast(InkSigns.Dew,chest,gaze,support);s.FreeCast(InkSigns.Return,chest,gaze,support);
             s.FreeCast(InkSigns.Lotus,chest,gaze,support);s.FreeCast(InkSigns.Frost,chest,gaze,support);
             s.Tick(.5f);d.Carry(s);
-            Expect(d.Guard==1 && d.Frost>1.8f && d.Grace==1.5f && d.Petals==2,"carry between areas");
+            Expect(d.Guard==2.5f && d.GuardLength==3 && !d.PreciseGuard && d.Frost>3.6f && d.Grace==1.5f && d.Petals==1,"carry between areas");
             d.Step(dt,p,gaze,false,true,false);
-            Expect(Mathf.Abs(d.Guard-(1-dt))<.0001f && d.Rest>0,"guard preserves longer pre-cast ward");
+            Expect(Mathf.Abs(d.Guard-(2.5f-dt))<.0001f && d.Rest>0,"guard preserves longer pre-cast ward");
             Begin();d.Carry(s);
             Expect(d.Guard==0 && d.Frost==0 && d.Petals==0,"single carry");
             for(int mood=0;mood<7;mood++){

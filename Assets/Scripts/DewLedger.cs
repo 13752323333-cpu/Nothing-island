@@ -26,7 +26,7 @@ internal sealed partial class DewLedger {
     public static readonly string[] Slots={"手饰","发饰","胸针","翼饰"};
     public static readonly int[] Hues={0x65eed8,0xff82ac,0xaaa0ff,0xfff3cb,0xffbb44,0xff7897,
         0x47c6ad,0xeb6a84,0x6559ac,0x5aedcd,0xfe8eab,0x8b92ff};
-    public static int Cost(int id)=>id<12 ? 12+id%3*12+id/3*6 : Prices[id-12];
+    public static int Cost(int id)=>id<12 ? InkArts.Jewels[id].Price : Prices[id-12];
     public static int Count(int bits){
         int n=0;
         while(bits>0){bits&=bits-1;n++;}

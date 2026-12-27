@@ -57,7 +57,7 @@ internal sealed partial class InkDuel {
         Stop();Chapter=chapter;Origin=origin;
         Age=Guard=Rest=Grace=Peace=Fired=Hurt=Retry=0;
         Shot=Hit=Parried=false;
-        Arts=arts;Petals=arts.Has(3)?2:0;strokes=UsedSign=0;Blossomed=false;Frost=Lull=Bloom=0;
+        Arts=arts;Petals=arts.StartPetals;strokes=UsedSign=0;Blossomed=false;Frost=Lull=Bloom=0;
         Hearts=arts.Hearts;
         Mood=Wild?Clamp(mood,0,6):-1;
         layers=Wild?Clamp(rounds,0,2):0;
@@ -159,7 +159,7 @@ internal sealed partial class InkDuel {
             if((Protected && sender==0) || Foes[sender].Hearts<=0)sender=Pick(chest,aim);
             if(sender>=0){
                 Parried=true;shot.Friendly=shot.Returned=true;shot.Owner=sender;shot.Life=3;
-                shot.Power=Guard>Arts.Guard-StrongGuard?3:2;
+                shot.Power=PreciseGuard?3:2;
                 Gather(1);
             }
         }else if(Grace<=0 && Hearts>0){

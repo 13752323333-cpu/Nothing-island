@@ -51,7 +51,7 @@ internal sealed partial class InkDuel {
 // Hearts remain the combat model's damage units, including the extra heart
 // from an accessory. Carry missing hearts across fights until healed.
 internal sealed class TravelerVitals {
-    internal const int SignCost=20,BloomCost=30;
+    internal const int BloomCost=30;
     internal float energy=100,mana=100;
     float winded,focus,quiet;
     bool spent;

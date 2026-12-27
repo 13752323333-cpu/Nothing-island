@@ -1,43 +1,61 @@
 using UnityEngine;
 using static UnityEngine.Mathf;
 
+// Style indices are shared with DewLedger and existing saves. Power is the
+// bolt count, protection/freeze time in seconds, or number of lotus petals.
+internal sealed class InkJewel {
+    internal readonly int Sign,Price,Seconds,Mana;
+    internal readonly float Power;
+    internal readonly string Timing,Action,Passive;
+    internal InkJewel(int sign,int price,int seconds,int mana,float power,string passive){
+        Sign=sign;Price=price;Seconds=seconds;Mana=mana;Power=power;Passive=passive;
+        Timing=$"{seconds} 秒冷却 · {mana} 法力";
+        switch(sign){
+            case InkSigns.Stars:case InkSigns.Rain:Action=$"追踪 {power} 束";break;
+            case InkSigns.Return:Action=$"反弹并护身 {power} 秒";break;
+            case InkSigns.Frost:Action=$"冰封墨影与飞刺 {power} 秒";break;
+            case InkSigns.Dew:Action=$"回复 1 点心光，护身 {power} 秒";break;
+            case InkSigns.Lotus:Action=$"积攒 {power} 瓣莲光";break;
+        }
+    }
+}
+
 // Only the four pieces actually worn at the start of a clash can change its rules.
-// Empty slots and previews never grant an active or passive skill.
 internal readonly struct InkArts {
-    internal static readonly string[] Effects={
-        "涟漪    铃光间隔从 0.77 秒缩到 0.60 秒",
-        "并蒂    每三次铃光，多飞出一瓣追踪花光",
-        "星芒    每四次铃光，第四次净墨力增至三倍",
-        "月初    开场就有两瓣莲光",
-        "结穗    三瓣莲光就能施放大法术，平常需四瓣",
-        "花信    施放大法术时，补回一点心光",
-        "新芽    心光上限从三点增至四点",
-        "余晖    护翼多维持 0.25 秒",
-        "夜幕    受击后多获得 0.9 秒保护",
-        "G   晨雾屏    化去飞刺，护住自己并送出三束光",
-        "G   落英雨    放出五片花光，分别追向尚未散去的墨",
-        "G   月海潮    定住所有墨影两秒，送出三束光"
+    // Gesture, price, cooldown, mana, power, passive or G effect.
+    internal static readonly InkJewel[] Jewels={
+        new InkJewel(InkSigns.Stars, 12, 3, 8,2,   "普攻间隔 0.48 秒"),
+        new InkJewel(InkSigns.Rain,  24,10,26,5,   "每 2 次普攻追加 1 束"),
+        new InkJewel(InkSigns.Dew,   40,14,30,2,   "每 4 次普攻触发 5 倍威力"),
+        new InkJewel(InkSigns.Return,15, 5,12,1,   "开场带 3 瓣莲光"),
+        new InkJewel(InkSigns.Return,28, 9,20,1.9f,"G 只需 2 瓣莲光"),
+        new InkJewel(InkSigns.Return,48,13,32,3,   "G 回复 2 点心光"),
+        new InkJewel(InkSigns.Frost, 18, 6,14,1.5f,"心光上限增至 5 点"),
+        new InkJewel(InkSigns.Frost, 32,11,24,2.8f,"F 护翼延长至 1.1 秒"),
+        new InkJewel(InkSigns.Frost, 56,16,38,4.2f,"受击保护 2.8 秒"),
+        new InkJewel(InkSigns.Lotus, 21, 4,10,1,   "G 晨雾屏 · 2 束，清刺护身 2.4 秒"),
+        new InkJewel(InkSigns.Lotus, 38, 8,18,2,   "G 落英雨 · 7 束追踪"),
+        new InkJewel(InkSigns.Lotus, 64,12,28,3,   "G 月海潮 · 4 束，定身 3.5 秒")
     };
     static readonly string[] Spells={"净莲","晨雾屏","落英雨","月海潮"};
-    static readonly int[] Signs={
-        InkSigns.Stars,InkSigns.Rain,InkSigns.Dew,
-        InkSigns.Return,InkSigns.Return,InkSigns.Return,
-        InkSigns.Frost,InkSigns.Frost,InkSigns.Frost,
-        InkSigns.Lotus,InkSigns.Lotus,InkSigns.Lotus
-    };
-    internal static int Sign(int id)=>id>=0 && id<Signs.Length?Signs[id]:0;
-    internal static string Bonus(int id)=>(id/3+1)+" 键  "+InkSigns.Names[Sign(id)]+"    ·    "+Effects[id];
+    internal static int Sign(int id)=>id>=0 && id<Jewels.Length?Jewels[id].Sign:0;
+    internal static string Bonus(int id){
+        var jewel=Jewels[id];
+        return $"{id/3+1} 键 {InkSigns.Names[jewel.Sign]} · {jewel.Timing} · {jewel.Passive}";
+    }
     internal bool Active=>worn!=0;
     internal int At(int slot){
         if(slot<0 || slot>=4)return 0;
         for(int i=slot*3;i<slot*3+3;i++)if(Has(i))return Sign(i);
         return 0;
     }
-    internal bool Grants(int sign){
-        if(sign<=0)return false;
-        for(int i=0;i<4;i++)if(At(i)==sign)return true;
-        return false;
+    internal InkJewel Equipped(int sign){
+        if(sign>0)for(int i=0;i<Jewels.Length;i++)
+            if(Has(i) && Jewels[i].Sign==sign)return Jewels[i];
+        return null;
     }
+    internal bool Grants(int sign)=>Equipped(sign)!=null;
+    internal int ManaCost(int sign)=>Equipped(sign)?.Mana??0;
     readonly int worn;
     internal InkArts(DewLedger data){
         worn=0;
@@ -47,15 +65,17 @@ internal readonly struct InkArts {
             if(id>=0 && id/3==i && data.Has(id))worn|=1<<id;
         }
     }
-    internal bool Has(int id)=>id>=0 && id<12 && (worn&(1<<id))!=0;
-    internal int Hearts=>Has(6)?4:3;
-    internal int Petals=>Has(4)?3:4;
-    internal float Guard=>InkDuel.GuardTime+(Has(7)?.25f:0);
-    internal float Safety=>Has(8)?1.98f:1.08f;
-    internal float Delay=>Has(0)?.60f:.77f;
+    internal bool Has(int id)=>id>=0 && id<Jewels.Length && (worn&(1<<id))!=0;
+    internal int Hearts=>Has(6)?5:3;
+    internal int Petals=>Has(4)?2:4;
+    internal int StartPetals=>Has(3)?3:0;
+    internal float Guard=>Has(7)?1.1f:InkDuel.GuardTime;
+    internal float Safety=>Has(8)?2.8f:1.08f;
+    internal float Delay=>Has(0)?.48f:.77f;
     internal int Skill=>Has(9)?1:Has(10)?2:Has(11)?3:0;
+    internal int Volley=>Has(9)?2:Has(10)?7:Has(11)?4:1;
     internal string Spell=>Active?Spells[Skill]:"未佩戴";
-    internal string Gift=>!Active?"佩戴任意首饰后获得护翼反击和净莲。翼饰会改变莲光法术。":Skill==0?"G   净莲    一束强光追向目标，也为其余墨影洗去一层墨":Effects[Skill+8];
+    internal string Gift=>!Active?"佩戴任意首饰后获得护翼反击和净莲。翼饰会改变莲光法术。":Skill==0?"G   净莲    一束强光追向目标，也为其余墨影洗去一层墨":Jewels[Skill+8].Passive;
 }
 
 internal static class InkMood {

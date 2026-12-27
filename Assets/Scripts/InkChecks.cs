@@ -109,13 +109,13 @@ internal static class InkChecks {
         var fast=Equip(0,3,6,9);
         var twin=Equip(1,4,7,10);
         var star=Equip(2,5,8,11);
-        Assert(fast.Delay==.6f && fast.Hearts==4 && fast.Skill==1,"mist");
-        Assert(twin.Petals==3 && twin.Guard>GuardTime+.24f && twin.Skill==2,"petals");
-        Assert(star.Safety>1.97f && star.Skill==3,"tide");
+        Assert(fast.Delay==.48f && fast.Hearts==5 && fast.Skill==1,"mist");
+        Assert(twin.Petals==2 && twin.Guard==1.1f && twin.Guard<GuardDelay && twin.Skill==2,"petals");
+        Assert(star.Safety==2.8f && star.Skill==3,"tide");
         foreach(var arts in new[]{fast,twin,star,Equip(0)}){
             var duel=new InkDuel();
             duel.Begin(Roaming,Start+Look*6,Start,Look,arts,InkMood.Blame);
-            Assert(duel.Hearts==arts.Hearts && duel.Petals==(arts.Has(3)?2:0),"opening spell");
+            Assert(duel.Hearts==arts.Hearts && duel.Petals==(arts.Has(3)?3:0),"opening spell");
             var dart=new Spark{At=Start+Vector3.up,Life=1,Owner=1};
             duel.Sparks[0]=dart;
             duel.Step(.02f,Start,Look,false,false,false,true);
@@ -123,18 +123,19 @@ internal static class InkChecks {
             bool bonus=false;
             for(int k=0;k<230 && !duel.Ready;k++){
                 duel.Step(.02f,Start,Look,true,false,false);
-                foreach(var s in duel.Sparks)if(s.Life>0 && s.Friendly && (s.Power==3 || s.Swing))bonus=true;
+                foreach(var s in duel.Sparks)if(s.Life>0 && s.Friendly && (s.Power==5 || s.Swing))bonus=true;
             }
             Assert(duel.Ready && (!arts.Has(1) && !arts.Has(2) || bonus),"charge and empowered bolts");
             duel.Sparks[24]=new Spark{At=Start+Look*9,Life=1,Owner=1};
+            if(arts.Has(5))duel.RestoreHearts(1);
             int hp=duel.Hearts;
             duel.Step(.02f,Start,Look,false,false,false,true);
             Assert(duel.Blossomed && duel.Petals==0,"activation");
             int petals=0;
             foreach(var s in duel.Sparks)if(s.Life>0 && s.Lotus)petals++;
-            Assert(petals==(arts.Skill==0?1:arts.Skill==2?5:3),"volley");
-            if(arts.Skill==1)Assert(duel.Guard>0 && duel.Sparks[24].Life==0,"mist screen");
-            if(arts.Skill==3)Assert(duel.Lull==2 && duel.Hearts==hp+1,"tide and healing");
+            Assert(petals==(arts.Skill==0?1:arts.Skill==1?2:arts.Skill==2?7:4),"volley");
+            if(arts.Skill==1)Assert(duel.Guard==2.4f && duel.Sparks[24].Life==0,"mist screen");
+            if(arts.Skill==3)Assert(duel.Lull==3.5f && duel.Hearts==hp+2,"tide and healing");
             duel.Step(.02f,Start,Look,false,false,false,true);
             Assert(!duel.Blossomed,"no free recast");
         }

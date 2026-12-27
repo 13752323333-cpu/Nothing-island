@@ -83,9 +83,9 @@ internal sealed partial class WindMotes {
     void Defend(InkDuel fight,Vector3 chest,Color warning){
         float t=fight.Age;
         if(fight.Guard>0){
-            float u=1-Clamp01(fight.Guard/fight.Arts.Guard);
+            float u=1-Clamp01(fight.Guard/fight.GuardLength);
             float strength=.36f+.56f*SmoothStep(0,1,(1-u)*4.38f);
-            bool precise=fight.Guard>fight.Arts.Guard-InkDuel.StrongGuard;
+            bool precise=fight.PreciseGuard;
             var hue=precise?C(0x4cefe9):C(0x479aff);
             float radius=1.203f+.141f*Sin(PI*u);
             brush.Shell(chest,radius,t*.859f,hue,strength);

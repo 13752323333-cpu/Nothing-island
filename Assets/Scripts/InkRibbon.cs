@@ -2,7 +2,7 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 
 public sealed partial class IslandGame {
-    static readonly string[] SecondMarks={"","1","2","3","4","5","6","7","8","9","10","11","12"};
+    static readonly string[] SecondMarks={"","1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16"};
     void HandBar(float w,float h,bool fighting){
         if(!HandsFree || Event.current.type!=EventType.Repaint)return;
         float a=fighting || wash.Revealed || clock<16?1:Clamp01(signs.Show*3);
@@ -42,8 +42,8 @@ public sealed partial class IslandGame {
             SignSeal(l+57,y+16,id,a*(wait>0?.58f:1),11);
             DrawStyledText(new Rect(l+76,y+3,51,26),InkSigns.Names[id],textLeft,16,color,a);
             if(wait>0){
-                DrawStyledText(new Rect(l+116,y+3,34,26),SecondMarks[Clamp(CeilToInt(wait),1,12)],text,14,UiGold,a);
-                ProgressBar(new Rect(l+45,y+29,95,2),1-wait/InkSigns.Seconds[id],color,a);
+                DrawStyledText(new Rect(l+116,y+3,34,26),SecondMarks[Clamp(CeilToInt(wait),1,SecondMarks.Length-1)],text,14,UiGold,a);
+                ProgressBar(new Rect(l+45,y+29,95,2),1-wait/signs.CooldownLength(id),color,a);
             }
         }
         Hairline(l+13,top+174,width-26);

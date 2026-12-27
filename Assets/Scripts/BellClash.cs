@@ -31,7 +31,7 @@ public sealed partial class IslandGame {
         var state=duel.Step(dt,p,view.transform.forward,Input.GetKey(KeyCode.E),
             Input.GetKeyDown(KeyCode.F),Input.GetKey(KeyCode.B),bloom,self.Palm(0),pressedSign,primaryFire);
         vitals.Record(duel);
-        if(duel.UsedSign>0){vitals.Pay(TravelerVitals.SignCost);GestureBeat(duel.UsedSign);}
+        if(duel.UsedSign>0){vitals.Pay(duel.Arts.ManaCost(duel.UsedSign));GestureBeat(duel.UsedSign);}
         else if(duel.Shot)PrimaryBeat(duel.Arts.Delay);
         if(!charged && duel.Ready && state==InkDuel.End.Playing)CloseSound(IslandSound.Fx.String,.2f,1.51f);
         if(duel.Blossomed){
@@ -73,7 +73,7 @@ public sealed partial class IslandGame {
 
         ChargeRow(r);
         DrawStyledText(new Rect(r.x+24,r.y+10,276,30),duel.Title,textLeft,19,UiIvory,1);
-        DrawStyledText(new Rect(r.xMax-186,r.y+12,72,26),"心光",text,14,UiMuted,.92f);
+        DrawStyledText(new Rect(r.xMax-202,r.y+12,52,26),"心光",text,14,UiMuted,.92f);
         for(int hIdx=0;hIdx<duel.Arts.Hearts;hIdx++){
             InkFlower(r.xMax-36+(hIdx-duel.Arts.Hearts+1)*25,r.y+25,11,UiGold,hIdx<duel.Hearts?1:.24f);
         }
@@ -84,7 +84,7 @@ public sealed partial class IslandGame {
         DrawStyledText(new Rect(r.x+20,r.y+48,r.width-40,30),help,text,15,helpCol,1);
 
         if(duel.Peace>0)ProgressBar(new Rect(r.x+28,r.yMax-14,r.width-56,6),duel.Peace,UiGold,1);
-        else if(duel.Guard>0)ProgressBar(new Rect(r.x+28,r.yMax-14,r.width-56,6),Mathf.Clamp01(duel.Guard/duel.Arts.Guard),UiCeladon,1);
+        else if(duel.Guard>0)ProgressBar(new Rect(r.x+28,r.yMax-14,r.width-56,6),Mathf.Clamp01(duel.Guard/duel.GuardLength),UiCeladon,1);
         else if(duel.Rest>0)ProgressBar(new Rect(r.x+28,r.yMax-14,r.width-56,6),1-Mathf.Clamp01(duel.Rest/InkDuel.GuardDelay),UiMuted,.7f);
 
         DrawInkLayers(w,h,r);
