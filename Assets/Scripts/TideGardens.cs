@@ -6,7 +6,7 @@ using Object=UnityEngine.Object;
 
 // One garden per real basin. The central dive lane stays clear as the
 // capsule and camera follow the same stonework on both sides of the water.
-public sealed class TideGardens : IDisposable {
+public sealed partial class TideGardens : IDisposable {
     public static readonly string[] Titles={"候潮花","昨日时钟","相思枝","送花亭","守夜灯","星镜","苇间潭"};
     static readonly int[] Deep={0x0e5264,0x235775,0x174e47,0x2a5261,0x134253,0x183052,0x0b493c,0x1c524a};
     static readonly int[] Kelp={0x27bea9,0x4bbac0,0x45b78a,0x9878c3,0x189898,0x456cce,0x518457};
@@ -54,7 +54,7 @@ public sealed class TideGardens : IDisposable {
         foreach(var bed in beds)bed?.Dispose();
     }
 
-    sealed class Bed {
+    sealed partial class Bed {
         readonly Pool l;
         readonly int id;
         readonly Color dark,leaf,bud,glow;

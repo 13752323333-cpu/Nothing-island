@@ -95,7 +95,8 @@ public sealed partial class IslandGame {
                 }
             }
         }
-        DewText(x,y+317,604,"A / D 转动    ·    R 全身或细节    ·    试穿免费，兑换后立即穿戴",15,UiMuted);
+        bool equipped=dew.worn[styleChoice/3]==styleChoice;
+        DewText(x,y+317,606,(equipped?"生效中    /    ":"穿戴后    /    ")+InkArts.Effects[styleChoice],16,equipped?UiGold:UiCeladon);
         bool worn=dew.worn[styleChoice/3]==styleChoice,have=dew.Has(styleChoice);
         if(!have && dew.dew<DewLedger.Cost(styleChoice)){
             if(ActionButton(new Rect(x,y+360,606,46),"还差 "+(DewLedger.Cost(styleChoice)-dew.dew)+" 雨露    ·    去寻迹巡游",true))SwitchDew(3);

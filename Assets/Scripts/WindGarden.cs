@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 
 // A continuous, repeating flight space. All geometry is generated once. The
 // same chart and clock drive the currents and animals for both travellers.
-public sealed class WindGarden : IDisposable {
+public sealed partial class WindGarden : IDisposable {
     sealed class Form {
         readonly List<Vector3> vertices=new List<Vector3>();
         readonly List<Vector2> uv=new List<Vector2>();

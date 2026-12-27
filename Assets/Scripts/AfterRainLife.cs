@@ -26,6 +26,7 @@ public sealed partial class IslandGame {
         if(tracking>=DewLedger.HerbTrail)dewTab=5;
     }
     void BeginDew(){
+        dew.StartInk();
         craft.BuildHome(meadow.stories.spots[0],dew);
         if(dew.album!=0)ReadFrames();
         chapter=0;
@@ -46,6 +47,9 @@ public sealed partial class IslandGame {
         Say("树冠小屋    ·    M 布置    ·    R 回到雾杉岛");
     }
     void DisposeDew(){
+        if(lotusStamp)Destroy(lotusStamp);
+        if(dewStamp)Destroy(dewStamp);
+        if(emptyStamp)Destroy(emptyStamp);
         Shader.SetGlobalVector(FriendGround,Vector4.zero);
         if(dew==null)return;
         if(Application.isPlaying)dew.Save();
@@ -58,6 +62,8 @@ public sealed partial class IslandGame {
         leftSkiff=false;
         if(dew==null)BeginHerbs();
         if(!craft.terrace && FlightRules.Free(rain))BeginDew();
+        bool seek=inkRequest;
+        inkRequest=false;
         if(dewOpen){
             if(Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.Escape) || dewTab==5 && Input.GetKeyDown(KeyCode.U))CloseDew();
             else if(Input.GetKeyDown(KeyCode.U))SwitchDew(5);
@@ -77,6 +83,7 @@ public sealed partial class IslandGame {
             if(Seeking && ByCaches && FreeToVisit){TurnToCache();return true;}
         }
         if(!FreeToVisit)return false;
+        if(seek || Input.GetKeyDown(KeyCode.Alpha1))return SeekInk();
         if(Input.GetKeyDown(KeyCode.M) && !Input.GetKeyDown(KeyCode.Tab)){
             OpenDew();return true;
         }
@@ -125,9 +132,9 @@ public sealed partial class IslandGame {
         bool show=p.y>craft.Home.y-38 && (p-craft.Home).sqrMagnitude<125*125;
         if(craft.terrace.gameObject.activeSelf!=show)craft.terrace.gameObject.SetActive(show);
         if(show && (p-craft.Home).sqrMagnitude<30*30)craft.HomeFriends(dew,clock);
-        StepPet(dt,scene);
-        StepWeather(play,scene);
-        StepReturns(scene);
+        StepPet(dt,scene || duel.Wild);
+        StepWeather(play,scene || duel.Wild);
+        StepReturns(scene || duel.Wild);
     }
     void DewGuide(bool play){
         bool guide=play && tracking>=0;

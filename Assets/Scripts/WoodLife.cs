@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Animate the forest in world space. All the light sprites share one dynamic mesh.
-public sealed class WoodLife {
+public sealed partial class WoodLife {
     sealed class Animal {
         public ForestFriends.Body body;
         public Transform shadow;
@@ -325,7 +325,9 @@ public sealed class WoodLife {
     const int Span=21,Half=Span/2;
     const float Pitch=2.13f;
     struct Firefly {
-        public Vector3 origin;
+        public Vector3 origin,lit;
+        public int seen;
+        public InkGlimmer link;
         public int x,z,island;
         public float phase,way,rate,blink,glint;
     }
@@ -337,6 +339,7 @@ public sealed class WoodLife {
         return pool==null?floor:Mathf.Max(floor,pool.level);
     }
     void Fireflies(float t,Vector3 p,int index,float presence){
+        int frame=Time.frameCount;
         var island=chart.islands[index];
         Vector3 local=p-island.P;
         int cx=Mathf.RoundToInt(local.x/Pitch),cz=Mathf.RoundToInt(local.z/Pitch);
@@ -344,6 +347,7 @@ public sealed class WoodLife {
             ref var f=ref swarm[((x%Span+Span)%Span)*Span+(z%Span+Span)%Span];
             if(f.island!=index+1 || f.x!=x || f.z!=z){
                 f.island=index+1;f.x=x;f.z=z;
+                f.link=null;f.seen=-1;
                 float seed=x*43.539f+z*12.374f+index*4.331f;
                 f.phase=seed+1.53f*Mathf.Sin(2.6f*seed);
                 f.way=Mathf.Sin(f.phase*3.41f);
@@ -373,6 +377,10 @@ public sealed class WoodLife {
             if(!airborne && insect){
                 Glow(q,.48f,light,.22f*pulse*fade,1);
                 q.y+=.046f*Mathf.Sin(phase+t);
+            }
+            if(insect && fade>.17f){
+                f.lit=q;f.seen=frame;
+                f.link?.Move(q,frame);
             }
             float size=(insect?.235f:.123f)*(.83f+.32f*blink);
             Glow(q,size,light,fade*pulse*(insect?1:.79f),insect?4+.24f*Mathf.Sin(t*23+phase):0);

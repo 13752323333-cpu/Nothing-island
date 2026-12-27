@@ -144,6 +144,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(!rain.Open(i))i=rain.Frontier;
         uiWantReturn=uiWantCross=uiClickE=uiClickF=false;
         transfer=-1;visitShore.Reset();pinned=optional=-1;traceReturn=false;ritual.Cancel();duel.Stop();
+        inkRequest=false;wash.Leave(1.2f);
         deep.Close();passage.Clear();
         ride.End();haven=-1;flight.Reset();aloft=false;
         home=current=i;
@@ -226,7 +227,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         meadow.wake.Clear();Say("回到"+NameOf(home)+"的潭口");
     }
     void Explore(float x,float z,bool rise,bool sink,float dt){
-        if(passage.Returning || Input.GetKeyDown(KeyCode.B)){
+        if(passage.Returning || !duel.Active && Input.GetKeyDown(KeyCode.B)){
             travelSpeed=0;
             if(passage.Ascend(true,dt))Resurface();
             return;
@@ -267,8 +268,8 @@ public sealed partial class IslandGame : MonoBehaviour {
             if(PlayTrial(dt))return;
         }else if(uiWantReturn){
             Return(aloft && HomePending?0:home);return;
-        }else if(duel.Active && !journalOpen){
-            if(PlayClash(dt))return;
+        }else if(duel.Active){
+            if(journalOpen || PlayClash(dt))return;
         }else{
             bool wantC=uiWantCross;
             uiWantCross=false;
@@ -539,6 +540,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             eye=SpringTransit.SubmergedEye(focus,eye,lake.level-(deep.Active?.42f:0),depth);
         var followEye=eye;
         focus+=look*Mathf.InverseLerp(.54f,1.89f,(eye-focus).magnitude);
+        FrameInk(eye,ref focus);
         mirrors.Insert(ritual.AtWindow || ritual.Threshold || trial!=null && !trial.ForestRun);
         if(trialStage!=null && trialStage.Scenic){
             view.fieldOfView=trialStage.Frame(view.aspect,ref eye,ref focus);
@@ -583,6 +585,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         int shore=current==HiddenCove.Index && p.y<HiddenCove.Floor(p)+16?current:resident;
         RainStep(dewOpen || Visiting || TalkingToLocal?0:dt,shore);
         DewStep(dt);
+        StepWash(dt);
         int cloud=aloft && !ride.Active?CloudHavens.Nearby(p,2):-1;
         int place=WindStory.Place(shore,deep.Isle,aloft,cloud);
         var visit=new WindStory.Visit {
@@ -793,7 +796,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             StudyBadge(w);
             if(!duel.Active)DrawTopBanners(w,h);
             float subtitleBottom=h-76;
-            if(deep.Active && !journalOpen){
+            if(deep.Active && !journalOpen && !duel.Active){
                 var story=deep.Story;
                 bool pending=!rain.Free(deep.Isle);
                 string task=rain.Hint(story,deep.EchoWindow);
@@ -859,6 +862,7 @@ public sealed partial class IslandGame : MonoBehaviour {
                 DrawClash(w,h);
             }else{
                 DrawShore(w,h);
+                if(wash.Revealed && CanSeekInk)ShowStain(w,h);
                 string prompt=LocalPrompt?villagers.Prompt:RainPrompt()??(CanAnswerDoor?"E   回应门里的孩子":CanTakeName()?"E   叫自己「铃兰」":CanCallWind?"E   试着回答风":null);
                 if(!sailing && !VisitPrompt(w,h,prompt))DrawBottomBar(w,h,prompt);
             }

@@ -53,12 +53,13 @@ internal sealed partial class WindMotes {
         var side=Vector3.Cross(lens.up,dir).normalized;
         if(side.sqrMagnitude<.1f)side=lens.right;
         var rise=Vector3.Cross(dir,side);
-        bool reflected=bolt.Power>1;
-        var tint=friendly?(reflected?light:C(0x48fafa)):warning;
+        bool reflected=bolt.Power>1 || bolt.Lotus;
+        var tint=bolt.Lotus?C(fight.Arts.Skill switch{1=>0x72ffdd,2=>0xff93bf,3=>0x93b0ff,_=>0xffdd74}):
+            friendly?(reflected?light:C(0x48fafa)):warning;
         var edge=friendly?C(0x527bff):C(0x790b52);
         float life=SmoothStep(0,1,bolt.Life*3);
-        float size=reflected?1.29f:1;
-        float len=Min(friendly?2.126f:1.713f,((reflected?3:4.5f)-bolt.Life+.013f)*(friendly?29:6)+.28f);
+        float size=reflected?1.29f:!friendly && fight.Mood==InkMood.Grief?1.42f:1;
+        float len=Min(friendly?2.126f:1.713f,((bolt.Returned?3:4.5f)-bolt.Life+.013f)*(friendly?29:6)+.28f);
         var tail=p-dir*len;
         Ray(tail,p,Vector3.zero,.197f*size,edge,tint,.922f*life,0,9);
         // Two ribbons wrap the moving dart. Their bases narrow at the
@@ -82,9 +83,9 @@ internal sealed partial class WindMotes {
     void Defend(InkDuel fight,Vector3 chest,Color warning){
         float t=fight.Age;
         if(fight.Guard>0){
-            float u=1-fight.Guard/InkDuel.GuardTime;
+            float u=1-fight.Guard/fight.Arts.Guard;
             float strength=.36f+.56f*SmoothStep(0,1,(1-u)*4.38f);
-            bool precise=fight.Guard>InkDuel.GuardTime-InkDuel.StrongGuard;
+            bool precise=fight.Guard>fight.Arts.Guard-InkDuel.StrongGuard;
             var hue=precise?C(0x4cefe9):C(0x479aff);
             float radius=1.203f+.141f*Sin(PI*u);
             brush.Shell(chest,radius,t*.859f,hue,strength);
@@ -162,16 +163,17 @@ internal sealed partial class WindMotes {
             if(foe.Hearts<=0)continue;
             if(j==0 && fight.Protected){
                 var violet=C(0xad4ace);
-                brush.Shell(q,2.23f,-t*.412f,violet,.721f);
+                float shellSize=fight.Wild?1.36f:2.23f;
+                brush.Shell(q,shellSize,-t*.412f,violet,.721f);
                 for(int k=1;k<fight.Count;k++){
                     if(fight.Foes[k].Hearts<=0)continue;
                     var to=fight.Foes[k].Position;
-                    var from=q+(to-q).normalized*2.23f;
+                    var from=q+(to-q).normalized*shellSize;
                     Ray(from,to,-Y*.628f,.092f,violet,warning,.762f,.21f*k,20);
                     Dot(from,.273f,warning,.956f,Ink.Spark);
                 }
             }
-            if(foe.Charging)Forecast(foe,t,warning,fight.Sky && j==0);
+            if(foe.Charging && fight.Lull<=0)Forecast(foe,t,warning,fight.Fan && j==0);
         }
         foreach(var bolt in fight.Sparks)if(bolt.Life>0)Dart(bolt,fight,t,warning);
         Defend(fight,chest,warning);

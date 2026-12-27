@@ -316,9 +316,9 @@ internal static partial class RelicWork {
             Leaf(m,root,root+d*.12f+Y*.121f,petalTip,Vector3.Cross(Y,d)*.085f,Y*.031f,
                 i%4==0?Red:Pink,i%3==0?Pink:Ivory,Petal,false,7);
         }
-        Hatchling(m,at+Y*.386f-X*.364f,.804f,151,Teal,true);
-        Hatchling(m,at+Y*.401f+Z*.099f,.949f,181,Peach,true);
-        Hatchling(m,at+Y*.381f+X*.353f,.782f,223,Azure,true);
+        Hatchling(m,ChickFoot(3,0),.804f,151,Teal,true);
+        Hatchling(m,ChickFoot(3,1),.949f,181,Peach,true);
+        Hatchling(m,ChickFoot(3,2),.782f,223,Azure,true);
         var stalk=at+Z*.484f-X*.623f;
         var bud=at+Y*1.173f+Z*.41f-X*.128f;
         Line(m,u=>Vector3.Lerp(stalk,bud,u)-X*.32f*Sin(PI*u),.023f,.013f,Moss,Petal,17);
@@ -381,11 +381,16 @@ internal static partial class RelicWork {
             Tassel(m,Cap(1,s==1?.875f:.622f),.241f,.28f*s);
         }
     }
+    static Vector3 ChickBranch(float u)=>X*(2.37f*u-1.17f)+Y*(.584f+.279f*u+.053f*Sin(PI*2*u))+Z*(.114f*Cos(6*u));
+    internal static Vector3 ChickFoot(int island,int i){
+        if(island==5)return ChickBranch(.303f+.219f*i)+Y*(.111f-.019f*i);
+        var at=Y*.046f;
+        return i==0?at+Y*.386f-X*.364f:i==1?at+Y*.401f+Z*.099f:at+Y*.381f+X*.353f;
+    }
     static void FrontRow(ForestMesh m){
-        Vector3 Limb(float u)=>X*(2.37f*u-1.17f)+Y*(.584f+.279f*u+.053f*Sin(PI*2*u))+Z*(.114f*Cos(6*u));
-        Line(m,Limb,.137f,.051f,Maple,Timber,27,11);
+        Line(m,ChickBranch,.137f,.051f,Maple,Timber,27,11);
         for(int i=0;i<2;i++){
-            var root=Limb(.202f+i*.634f);
+            var root=ChickBranch(.202f+i*.634f);
             // The bend returns to the foot before the roots branch. Keep a
             // solid trunk across the collar even on the low side of a slope.
             Vector3 Stem(float t){
@@ -409,7 +414,7 @@ internal static partial class RelicWork {
                 float u=(root.y-.178f-.024f*j)/1.17f;
                 Band(m,Stem(u),Lerp(.076f,.137f,u),.014f,j==1?Red:Brass,Braid,15);
             }
-            var q=Limb(.061f+.911f*i);
+            var q=ChickBranch(.061f+.911f*i);
             var b=q+Y*.331f+X*(i==0?-.123f:.086f);
             Rail(m,q,b,.031f,Wood,Timber);
             for(int k=-1;k<=1;k+=2){
@@ -418,12 +423,11 @@ internal static partial class RelicWork {
             }
         }
         for(int i=0;i<3;i++){
-            var p=Limb(.303f+.219f*i);
-            Hatchling(m,p+Y*(.111f-.019f*i),i==1?1.091f:.866f,158+i*28,
+            Hatchling(m,ChickFoot(5,i),i==1?1.091f:.866f,158+i*28,
                 i==0?Azure:i==1?Teal:Maple,false);
         }
         var top=Y*1.779f+Z*.283f+X*.816f;
-        var hook=Limb(.939f);
+        var hook=ChickBranch(.939f);
         Line(m,t=>Vector3.Lerp(hook,top,t)+X*.329f*Sin(t*PI),.043f,.021f,Wood,Timber,16);
         Lantern(m,top-Y*.272f,.219f);
     }

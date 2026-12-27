@@ -209,6 +209,7 @@ internal sealed partial class WindMotes : System.IDisposable {
         bool reading=submerged && water.ReadingPage;
         if(submerged)Currents(water,t);
         if(fight==null || !fight.Active)lastDuel=null;
+        DrawWash(fight,t,player);
         if(fight!=null && fight.Active)Clash(fight,p+Y);
         else if(scene!=null && scene.Active && scene.Site>=0 && kin.Island>=0)TraceScene(world,kin,scene,p,t,player);
         if(kin.Island>=0 && fog>.001f)Smoke(kin,story,p,t,fog,guide,destination);

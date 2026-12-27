@@ -98,6 +98,9 @@ internal sealed partial class ShoreKin {
 // Only the surfaces belonging to the object under examination may lie
 // between its focus and the eye. A terrain shelf, a neighbouring prop or
 // the back wall of a cave can still shorten the camera arm.
+// The shared raycast buffer holds only value data. Reach reads precisely
+// the hit count returned by the current query, even across play sessions.
+[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 internal readonly struct RelicSubject {
     readonly Transform body,hinge,inlay;
     internal RelicSubject(Transform body,Transform hinge=null,Transform inlay=null){

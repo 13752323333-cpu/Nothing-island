@@ -85,7 +85,13 @@ public sealed partial class IslandGame {
         if(traceReturn && OnHealedShore)return "雨后回访    ·    "+RainLines.ReturnTitles[current]+"    ·    Tab + K 取消";
         if(ritual.AtKey)return "落英海    ·    "+ritual.Prompt;
         if(ritual.Raising && !duel.Active)return "走上中央的升降台，按住空格提绳";
-        if(duel.Active)return duel.Title+"   ·   E 铃光    F 护翼    长按 B 安抚";
+        if(duel.Active)return duel.Chapter switch{
+            0=>"第一束光    ·    帮小野兔赶走惊惧之墨",
+            2=>"归途灯    ·    让灯下的影子散去",
+            5=>"枝头的歌    ·    把声音还给蓝尾雀",
+            InkDuel.Bell=>"雨钟    ·    解开拽住绳子的墨结",
+            _=>duel.Title+"    ·    净化附身的墨"
+        };
         if(deep.Charting && !PauseWay){
             var course=deep.Course;
             string name=deep.GardenName(deep.ChartTarget);

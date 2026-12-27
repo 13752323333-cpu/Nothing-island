@@ -441,7 +441,7 @@ public sealed partial class IslandGame {
         HeightKeys={("WASD","低飞"),("Q","加速"),("松开空格","悬停"),("Shift","下降")},
         FreeKeys={("WASD","移动"),("空格/Shift","起落"),("E","回应"),("C","云海"),("F","坐下"),("Tab","手记")},
         GlideKeys={("WASD","低飞"),("空格/Shift","升降"),("Q","加速"),("E","互动"),("Tab","手记"),("J","光路"),("C","随风")},
-        CombatKeys={("按住 E","铃光"),("F","护翼反击"),("WASD/空格","闪避"),("长按 B","安抚"),("R","离开")};
+        CombatKeys={("按住 E","铃光"),("G","莲光法术"),("F","护翼反击"),("WASD","闪避"),("1","转向"),("长按 B","静听"),("R","离开")};
     (string key,string label)[] SwimKeys(){
         var pool=meadow.pools.At(p);
         if(pool!=null && !pool.shallow)return rain.CanDive(pool.isle)?SpringKeys:SealedKeys;
@@ -459,7 +459,7 @@ public sealed partial class IslandGame {
         Pill(strip,combat?.82f:.62f,UiMistDeep,danger?UiBorderAlert:UiBorderSoft);
         float x=strip.x+(combat?19:(size-width)*.5f);
         for(int i=0;i<keys.Length;i++)
-            x+=Keycap(x,strip.y+(combat?7:6),keys[i].key,keys[i].label,combat?1:.92f,danger && i==1)+gap;
+            x+=Keycap(x,strip.y+(combat?7:6),keys[i].key,keys[i].label,combat?1:.92f,danger && keys[i].key=="F")+gap;
     }
     void DrawMenu(float w,float h){
         if(menuAnim<=.002f)return;
@@ -613,13 +613,19 @@ public sealed partial class IslandGame {
         // Compact 2-column control sheet
         float ky=y+142;
         DrawStyledText(new Rect(x,ky,w,22),"操作速查",textLeft,14,UiGold,a);
-        var leftKeys=new[]{
+        var leftKeys=duel.Active?new[]{
+            ("WASD","移动闪避"),("按住 E","追踪铃光"),
+            ("F","护翼反击"),("G",duel.Arts.Spell+"   "+duel.Petals+" / "+duel.Arts.Petals)
+        }:new[]{
             ("WASD",FlightRules.Free(rain)?"漂浮 / 自由飞行":"低空飞行 / 游泳"),
             ("空格 / Shift",AtBellStage?"升台 / 降台":FlightRules.Free(rain)?"上升 / 下降与下潜":"升降，松开悬停"),
             ("E / F","互动摇铃 / 坐下护翼"),
             ("C / B",FlightRules.Free(rain)?"前往云海 / 离开深海":"随风 / 离开深海")
         };
-        var rightKeys=new[]{
+        var rightKeys=duel.Active?new[]{
+            ("1","面向墨影"),("长按 B",duel.Wild?"静听八秒":"静听四秒"),
+            ("R",duel.Wild?"原地收手":"回岛"),("Esc","继续净化")
+        }:new[]{
             ("鼠标 / 方向键","环视（固定近景）"),
             ("Tab / J","风的手记 / 光路指引"),
             ("Q / G",FlightRules.Free(rain)?"高空乘风 / 骑乘云鳐":"低飞加速 / 面向光路"),

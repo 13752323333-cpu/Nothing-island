@@ -122,8 +122,8 @@ public sealed partial class IslandGame {
             if(id%3==2 && v.Chapter<0 && !wasReply)Ring();
         }
         if(done){
-            if(v.Chapter==TideMoment.Ship || v.Chapter==TideMoment.Whale){
-                BeginClash(current,kin.Sites[id]);
+            if(v.Chapter==TideMoment.Shell || v.Chapter==TideMoment.Ship || v.Chapter==TideMoment.Whale){
+                BeginClash(current,kin.Sites[id],v.Light);
                 return true;
             }
             GrantShore(current,id,v.Light,false);
@@ -140,7 +140,8 @@ public sealed partial class IslandGame {
         Ring();unchecked{calls++;}
         self.Cue(SpiritGestures.Gesture.Wonder);
         bool required=id==BreezeTrial.Site(island) || id==ShoreVisit.Heart(island);
-        Say(BreezeTrial.Target(island,id)+"    ·    "+(required?
+        bool purified=battle || island==0 && id==ShoreVisit.Heart(0);
+        Say((purified?"已净化    ·    ":"")+BreezeTrial.Target(island,id)+"    ·    "+(required?
             rain.CanDive(island)?"潭口已开，沿光路下潜":"岸上主线  1 / 2":"支线相遇  "+(rain.Helped(island)-rain.MainSteps(island))+" / 7"));
         string line=quietVictory?(island==2?"你听，墨影里有脚步声。它不过也想借一点灯光回家。":
             "它一直在学小雀唱歌。你听完了，它就肯把声音还回来。"):
@@ -267,7 +268,8 @@ public sealed partial class IslandGame {
         }
         if(deep.Active && !deep.Charting && path && !deep.Story.InReach &&
             (p-deep.Encounter).sqrMagnitude>11*11)dest+=Vector3.back*7+Vector3.up*4;
-        shadows?.Show(duel,p);
+        shadows?.Show(duel,p,view.transform.position);
+        motes.Wash=wash;
         bool insert=TalkingToLocal || study.Showing || ritual.Visiting || ritual.AtLetter || ritual.AtKnocker || ritual.Bloom;
         motes.Show(!insert);
         if(insert)return;

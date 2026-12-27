@@ -7,7 +7,11 @@ using static ForestMesh;
 internal sealed class InkMasks : System.IDisposable {
     readonly Transform[] face=new Transform[3],wings=new Transform[6];
     readonly Material ink;
-    readonly Mesh mask,wing;
+    readonly Transform[] drops=new Transform[3];
+    readonly Mesh mask,wing,drop;
+    readonly Material pool;
+    readonly MeshRenderer[] wet=new MeshRenderer[3];
+    readonly MaterialPropertyBlock stroke=new MaterialPropertyBlock();
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
     public InkMasks(){
         Color midnight=C(0x171329),indigo=C(0x483569),gold=C(0xe9a477),red=C(0xff7260);
@@ -45,6 +49,8 @@ internal sealed class InkMasks : System.IDisposable {
             w.Tube(ridge,tip,.022f,.002f,k==0?gold:indigo,5,2,false);
         }
         wing=w.Bake("逆雨 · 翅");
+        drop=new ForestMesh(421).InkDrop();
+        pool=new Material(Resources.Load<Shader>("InkBlot"));
         Transform Part(Transform parent,Mesh shape){
             var go=new GameObject(shape.name);
             go.transform.SetParent(parent,false);
@@ -54,6 +60,10 @@ internal sealed class InkMasks : System.IDisposable {
             return go.transform;
         }
         for(int i=0;i<3;i++){
+            drops[i]=Part(null,drop);
+            wet[i]=drops[i].GetComponent<MeshRenderer>();
+            wet[i].sharedMaterial=pool;
+            drops[i].gameObject.SetActive(false);
             face[i]=Part(null,mask);
             for(int k=0;k<2;k++){
                 var o=wings[2*i+k]=Part(face[i],wing);
@@ -62,14 +72,32 @@ internal sealed class InkMasks : System.IDisposable {
             face[i].gameObject.SetActive(false);
         }
     }
-    public void Show(InkDuel duel,Vector3 player){
+    public void Show(InkDuel duel,Vector3 player,Vector3 eye){
         ink.SetFloat("_WindTime",duel.Age);
         for(int i=0;i<3;i++){
             var body=face[i];
             var foe=duel.Foes[i];
             bool active=duel.Active && i<duel.Count && foe.Hearts>0;
-            if(body.gameObject.activeSelf!=active)body.gameObject.SetActive(active);
+            bool liquid=duel.Wild || duel.Chapter==0;
+            if(body.gameObject.activeSelf!=(active && !liquid))body.gameObject.SetActive(active && !liquid);
+            var blot=drops[i];
+            if(blot.gameObject.activeSelf!=(active && liquid))blot.gameObject.SetActive(active && liquid);
             if(!active)continue;
+            if(liquid){
+                float phase=duel.Age*2.4f+i*1.37f;
+                float pulse=1+.035f*Sin(phase)+.12f*foe.Warning-foe.Flash;
+                float scale=duel.Count==1?.98f:duel.Protected && i==0?1.12f:.79f;
+                blot.position=foe.Position;
+                if((eye-blot.position).sqrMagnitude>.0001f)
+                    blot.rotation=Quaternion.LookRotation(eye-blot.position)*Quaternion.Euler(0,9*Cos(phase),11*Sin(phase));
+                blot.localScale=Vector3.one*(scale*pulse*SmoothStep(.01f,1,duel.Age*1.68f));
+                stroke.SetColor("_Hue",C(InkMood.Hue[duel.Wild?duel.Mood:InkMood.Fear]));
+                stroke.SetFloat("_Flow",duel.Age+i*2.58f);
+                stroke.SetFloat("_Warning",duel.Lull>0?0:foe.Warning);
+                stroke.SetFloat("_Flash",foe.Flash*3.5f);
+                wet[i].SetPropertyBlock(stroke);
+                continue;
+            }
             Vector3 to=player+Y-foe.Position;
             if(to.sqrMagnitude>.001f)body.rotation=Quaternion.LookRotation(to);
             body.position=foe.Position;
@@ -82,6 +110,8 @@ internal sealed class InkMasks : System.IDisposable {
     }
     public void Dispose(){
         foreach(var f in face)if(f)Object.Destroy(f.gameObject);
+        foreach(var blot in drops)if(blot)Object.Destroy(blot.gameObject);
+        Object.Destroy(drop);Object.Destroy(pool);
         Object.Destroy(mask);Object.Destroy(wing);Object.Destroy(ink);
     }
 }

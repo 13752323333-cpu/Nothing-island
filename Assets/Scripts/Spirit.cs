@@ -19,6 +19,7 @@ public sealed class Spirit {
     float smile,curiosity,focus;
     bool airborne;
     internal float leafBrush;
+    internal InkDuel Casting;
     public Spirit(Meadow world,bool guest=false):this(world,guest,guest){}
     public Spirit(bool male,IslandPools water=null):this(null,false,male){lakes=water;}
     public Spirit(Meadow world,bool guest,bool male){
@@ -236,6 +237,19 @@ public sealed class Spirit {
             var gesture=i==0?acting.left:acting.right;
             shoulder+=gesture.lift;elbow+=gesture.fold;spread+=gesture.spread;
             palm+=gesture.palm;wrist+=gesture.roll;
+            if(Casting!=null && Casting.Active){
+                // Reach with one open hand on a bell beat, both hands on
+                // a full flower. Keep the swimming and flight cycles below.
+                float castPulse=Ease(.02f,.34f,Casting.Fired);
+                float flower=Ease(.04f,.47f,Casting.Bloom);
+                float stroke=Mathf.Max(i==0?castPulse:0,flower);
+                shoulder=Mathf.Lerp(shoulder,79+12*flower,stroke);
+                elbow=Mathf.Lerp(elbow,19+8*flower,stroke);
+                spread=Mathf.Lerp(spread,7+23*flower,stroke);
+                palm=Mathf.Lerp(palm,-23,stroke);wrist=Mathf.Lerp(wrist,7,stroke);
+                gesture.across*=1-stroke;gesture.open=Mathf.Lerp(gesture.open,1,stroke);
+                gesture.turn=Mathf.Lerp(gesture.turn,37-18*flower,stroke);
+            }
             locks=Mathf.Max(locks,Ease(4,35,shoulder));
             float invite=i==0?reach:0;
             float cup=s*(gesture.turn+65*invite-8*swim-32*sit);

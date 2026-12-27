@@ -2,7 +2,7 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 
 public sealed partial class IslandGame {
-    static readonly string[] DewTabs={"七岛来信","树冠小屋","动物伙伴","寻迹巡游","雨露工坊","花草笺"};
+    static readonly string[] DewTabs={"七岛来信","树冠小屋","动物伙伴","寻迹巡游","雨露工坊","花草笺","净墨录"};
     static readonly string[] DewGifts={"兔子窝","回信树","花灯笼与渡船","叶秋千","星光伞","观星镜与鲸群","相片架"};
     static readonly string[] DewIntro={
         "一阵雷响过，草窝又湿了。两只兔子一直抬头望着树梢。","信纸吸饱了水，边角冒出一粒嫩绿的芽。",
@@ -93,6 +93,7 @@ public sealed partial class IslandGame {
                 break;
             case CachePage:CacheAction();break;
             case 5:HerbAction();break;
+            case 6:CloseDew();inkRequest=true;break;
             case 4:
                 if(!Pay(styleChoice) || !dew.Wear(styleChoice))break;
                 if(jewelOnly)TurnJewel();
@@ -226,10 +227,11 @@ public sealed partial class IslandGame {
             case 4:DrawStyles(a,b);break;
             case CachePage:DrawCachePage(a,b);break;
             case 5:DrawHerbPage(a,b);break;
+            case 6:DrawInkPage(a,b);break;
         }
         Hairline(x+24,y+556,width-48);
         bool notice=dewNotice!=null && Time.unscaledTime<noticeUntil;
-        string keys=live?"↑↓ 选位置    ←→ 选摆件    R 旋转    回车 放置":dewTab==5?"↑↓ 选栏目    ←→ 选择    回车 确认    A / D 转身    U 收起":"1–6 翻页      方向键选择      回车确认      M / Esc 收起";
+        string keys=live?"↑↓ 选位置    ←→ 选摆件    R 旋转    回车 放置":dewTab==5?"↑↓ 选栏目    ←→ 选择    回车 确认    A / D 转身    U 收起":dewTab==6?"1–7 翻页      回车 循墨      M / Esc 收起":dewTab==4?"1–7 翻页    方向键选择    A / D 转动    R 远近    回车 确认    M 收起":"1–7 翻页      方向键选择      回车确认      M / Esc 收起";
         if(dewTab==CachePage)keys="↑↓ 选岛    ←→ 选箱    回车 追踪    5 工坊    U 花草笺    M 收起";
         DewText(x+30,y+567,width-54,notice?dewNotice:keys,15,notice?UiGold:UiMuted);
         if(!live && tracking>=0 && ActionButton(new Rect(x+854,y+565,176,34),"停止当前指引",fontSize:15)){

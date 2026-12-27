@@ -5,19 +5,29 @@ using UnityEngine;
 public sealed partial class IslandGame {
     readonly InkDuel duel=new InkDuel();
     InkMasks shadows;
-    void BeginClash(int chapter,Vector3 origin){
+    void BeginClash(int chapter,Vector3 origin,int gift=0){
         if(shadows==null)shadows=new InkMasks();
         visitShore.Reset();rest=hidden=false;
-        duel.Begin(chapter,origin,p,view.transform.forward);
+        StartWash(chapter,origin,gift);
+        self.Casting=duel;
         narrator.Listen(duel.Warning);
         velocity=Vector3.zero;travelSpeed=up=0;
         self.Cue(SpiritGestures.Gesture.Listen);
     }
     bool PlayClash(float dt){
+        if(duel.Wild && (Input.GetKeyDown(KeyCode.R) || deep.Isle!=waterAtStart)){
+            wash.Leave(8);duel.Stop();Say("收起铃光    ·    靠近动物按 1 再循墨");return true;
+        }
         if(Input.GetKeyDown(KeyCode.R)){Return(home);return true;}
+        if(Input.GetKeyDown(KeyCode.Alpha1))LookAtInk(duel.Target>=0?duel.Foes[duel.Target].Position:duel.Origin,true);
         if(Input.GetKeyDown(KeyCode.F) && duel.Rest<=0)self.Cue(SpiritGestures.Gesture.Stretch);
+        bool charged=duel.Ready;
         var state=duel.Step(dt,p,view.transform.forward,Input.GetKey(KeyCode.E),
-            Input.GetKeyDown(KeyCode.F),Input.GetKey(KeyCode.B));
+            Input.GetKeyDown(KeyCode.F),Input.GetKey(KeyCode.B),Input.GetKeyDown(KeyCode.G),self.Palm(0));
+        if(!charged && duel.Ready && state==InkDuel.End.Playing)CloseSound(IslandSound.Fx.String,.2f,1.51f);
+        if(duel.Blossomed){
+            CloseSound(IslandSound.Fx.String,.41f,1.14f);Ring();
+        }
         if(duel.Shot){bell.PlayOneShot(chime,.25f);pulseTime=Time.time;CloseSound(IslandSound.Fx.Swoop,.15f,1.36f);}
         if(duel.Parried)CloseSound(IslandSound.Fx.String,.23f,1.31f);
         if(duel.Hurt>0 && duel.Hurt>=.35f)sound.Play(IslandSound.Fx.Bark,p,.19f,14,.94f,.67f);
@@ -26,59 +36,48 @@ public sealed partial class IslandGame {
         if(state==InkDuel.End.Playing)return false;
         bool skyFight=duel.Sky;
         int chapter=duel.Chapter;
+        FreeInk(state);
         duel.Stop();
         if(state==InkDuel.End.Retreat){
             if(skyFight)ritual.Cancel();
             Say("风    没关系，想好了再回来。");
+        }else if(chapter==InkDuel.Roaming){
+            return true;
         }else if(skyFight){
             rain.SootheBell(state==InkDuel.End.Soothed?RainStory.Manner.Listen:RainStory.Manner.Bell);Ring();
+            Say("缚钟者    ·    墨结已净化");
             narrator.Listen(state==InkDuel.End.Soothed?"你看它手上的印子。跟我的一样。我们一起松手吧。":
                 "两边的翅膀散开了。里面那个一直拽着绳子的人……是我。");
         }else{
-            GrantShore(chapter,ShoreVisit.Heart(chapter),0,state==InkDuel.End.Soothed);
+            GrantShore(chapter,ShoreVisit.Heart(chapter),firstGift,chapter!=0 && state==InkDuel.End.Soothed);
         }
         return true;
     }
     void DrawClash(float w,float h){
-        bool danger=false;
-        for(int i=0;i<duel.Count;i++)if(duel.Foes[i].Hearts>0 && duel.Foes[i].Charging){danger=true;break;}
+        bool danger=duel.InDanger(p);
         bool showBar=duel.Peace>0 || duel.Guard>0 || duel.Rest>0;
         float bh=showBar?98:86;
         var r=new Rect(w*.5f-276,20,552,bh);
         Color border=danger?UiBorderAlert:duel.Peace>0?UiBorderGold:duel.Guard>0?new Color(.52f,.96f,.90f,.82f):UiBorderSoft;
         Card(r,.88f,16,border,UiMistDeep);
 
-        // Title + 3 glowing heart-light diamonds
+        ChargeRow(r);
         DrawStyledText(new Rect(r.x+24,r.y+10,276,30),duel.Title,textLeft,19,UiIvory,1);
-        DrawStyledText(new Rect(r.xMax-176,r.y+12,72,26),"心光",text,14,UiMuted,.92f);
-        for(int hIdx=0;hIdx<3;hIdx++){
-            DiamondDot(r.xMax-92+hIdx*26,r.y+25,7,UiGold,hIdx<duel.Hearts,1);
+        DrawStyledText(new Rect(r.xMax-186,r.y+12,72,26),"心光",text,14,UiMuted,.92f);
+        for(int hIdx=0;hIdx<duel.Arts.Hearts;hIdx++){
+            InkFlower(r.xMax-36+(hIdx-duel.Arts.Hearts+1)*25,r.y+25,11,UiGold,hIdx<duel.Hearts?1:.24f);
         }
         Hairline(r.x+24,r.y+44,r.width-48);
 
-        string help=duel.Retry>0?"风在护着你，等一等我们再来":
-            duel.Peace>0?"收起铃声，静静听它把话说完    "+Mathf.RoundToInt(100*duel.Peace)+"%":
-            duel.Protected?"先松开两侧的墨翼":
-            duel.Guard>0?"护翼正在反响":
-            duel.Rest>0?"护翼恢复中":
-            danger?"红光袭来！立刻按 F 护翼回击":"红光靠近时按 F 回击，或长按 B 安抚";
+        string help=InkHelp(danger);
         Color helpCol=danger?UiCoral:duel.Peace>0?UiGold:duel.Guard>0?UiCeladon:UiIvory;
         DrawStyledText(new Rect(r.x+20,r.y+48,r.width-40,30),help,text,15,helpCol,1);
 
         if(duel.Peace>0)ProgressBar(new Rect(r.x+28,r.yMax-14,r.width-56,6),duel.Peace,UiGold,1);
-        else if(duel.Guard>0)ProgressBar(new Rect(r.x+28,r.yMax-14,r.width-56,6),Mathf.Clamp01(duel.Guard/.55f),UiCeladon,1);
-        else if(duel.Rest>0)ProgressBar(new Rect(r.x+28,r.yMax-14,r.width-56,6),1-Mathf.Clamp01(duel.Rest/.9f),UiMuted,.7f);
+        else if(duel.Guard>0)ProgressBar(new Rect(r.x+28,r.yMax-14,r.width-56,6),Mathf.Clamp01(duel.Guard/duel.Arts.Guard),UiCeladon,1);
+        else if(duel.Rest>0)ProgressBar(new Rect(r.x+28,r.yMax-14,r.width-56,6),1-Mathf.Clamp01(duel.Rest/InkDuel.GuardDelay),UiMuted,.7f);
 
-        // Enemy overhead diamonds (visible dark outline instead of invisible pure black)
-        for(int i=0;i<duel.Count;i++){
-            var f=duel.Foes[i];if(f.Hearts==0)continue;
-            var pt=view.WorldToViewportPoint(f.Position);
-            if(pt.z<=0 || pt.x<.04f || pt.x>.96f || pt.y<.22f || pt.y>.82f)continue;
-            float x=w*pt.x,y=h*(1-pt.y);
-            Color c=f.Charging?UiCoral:duel.Target==i?UiGold:UiIvory;
-            for(int j=0;j<f.MaxHearts;j++)
-                DiamondDot(x+(j-(f.MaxHearts-1)*.5f)*16,y-46,4.6f,c,j<f.Hearts,1);
-        }
+        DrawInkLayers(w,h,r);
 
         DrawKeyStrip(w,h,CombatKeys,true,danger);
     }

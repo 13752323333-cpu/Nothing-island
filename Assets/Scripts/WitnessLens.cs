@@ -32,6 +32,12 @@ public sealed partial class IslandGame {
                 }
             }
         }
+        // Keep ordinary interactions and manual orbit in charge. At rest
+        // the same gentle framing also shows a nearby animal bearing ink.
+        if(id<0 && wash.Revealed && CanSeekInk && !aloft && !deep.Active && wash.Host.Body &&
+            wash.Host.Body!=buddy && (wash.Host.Point-pivot).sqrMagnitude<6*6){
+            id=80;subject=wash.Host.Point;
+        }
         bool manual=Input.GetMouseButton(0)||Input.GetMouseButton(1)||Input.GetKey(KeyCode.LeftArrow)||
             Input.GetKey(KeyCode.RightArrow)||Input.GetKey(KeyCode.UpArrow)||Input.GetKey(KeyCode.DownArrow);
         float speed=Max(travelSpeed,Abs(up));

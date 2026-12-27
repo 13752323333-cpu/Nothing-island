@@ -74,7 +74,7 @@ using System.IO.Compression;
         return -100;
     }
 }
-public sealed class Meadow {
+public sealed partial class Meadow {
     readonly Dictionary<string,Mesh> shapes=new Dictionary<string,Mesh>();
     readonly Material[] ink=new Material[13];
     readonly Material soil,stone,timber,fern;
