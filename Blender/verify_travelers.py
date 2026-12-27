@@ -320,6 +320,23 @@ def check_jaw(mesh):
             reference = widths
         else:
             assert max(abs(reference-widths))<.12, 'Smile distorts the jaw contour'
+    # Trace parallel sections just above the open upper lip. A smooth
+    # profile along the centre can hide a horizontal groove on both sides.
+    pts=(rest+.94*(smile-rest))/unit
+    pts[:,2]-=base/unit
+    p,q=pts[edge[:,0]],pts[edge[:,1]]
+    bands=[]
+    for height in np.arange(33.,42.,1.):
+        crossing=(p[:,2]>height)!=(q[:,2]>height)
+        a=p[crossing]
+        d=q[crossing]-a
+        cut=a+d*((height-a[:,2])/d[:,2])[:,None]
+        cut=cut[cut[:,1]<-45.]
+        cut=cut[np.argsort(cut[:,0])]
+        bands.append(np.interp([-24,-20,-16,-12,12,16,20,24],cut[:,0],cut[:,1]))
+    bands=np.array(bands)
+    assert np.ptp(bands,axis=0).max()<2.65, ('shelf above lip',bands)
+    assert np.max(abs(np.diff(bands,2,axis=0)))<.31, ('crease above lip',bands)
     # At partial opening the outline transfers from the middle of the
     # upper lip to the visible corner. Check the entire handoff, including
     # shapes that don't occur at the endpoints or the default smile.

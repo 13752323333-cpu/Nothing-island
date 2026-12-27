@@ -1,4 +1,6 @@
-# 铃兰与花楸 · 第二十二版
+# 铃兰与花楸 · 第二十三版
+
+第二十三版重新拟合了两人的上唇与面颊。弧线从唇峰向两侧逐渐放缓，嘴角的颜色和阴影也随之淡出。导出 Unity 分件时，沿唇角外侧的皮肤平滑法线，避免微笑时出现亮边。校验程序在默认微笑下，沿上唇两侧共八条纵线检查九个高度的深度和曲率变化。
 
 两人的下颌从下巴底缘向耳下逐渐抬高、收窄，颈部上缘沿新的下颌曲面取样。唇角和下唇改用连续的浅弧，牙齿、舌面和口腔内壁共用一套补光参数。离线转台从 GLB 读取这些参数，转头时能看到和游戏一致的下颌反光和口腔渐变。GLB 的第一组 UV 仍用于贴图，脸部另存一组口腔数据。脸和身体的最后两组 UV 储存颈部过渡参数。Unity 分件继续用顶点颜色传递颈部参数。
 
@@ -75,7 +77,7 @@ wardrobe.Restore(TravelerSlot.Top);
 在 `Kongling` 根目录运行以下 PowerShell 命令。需要 Blender 5.3、Python 和 Windows PowerShell。没有兼容显卡时可去掉 `--optix`。快速试形时用 `--draft --save --skip-render` 代替 `--final --glb`。重新生成会更新指定目录内同名文件。
 
 ```powershell
-$out='Build/Travelers22'
+$out='Build/Travelers23'
 $views='StudyFront,StudyTurn,StudySide,FullTurn,FullFront,FullProfile,FullBack,FullRear,BaseFront,BaseTurn,BaseProfile,BaseBack,Feet,Hand,Costume,FootSide,StudyBack'
 blender -b --factory-startup --python-exit-code 1 -P Blender/travelers.py -- "$out/Muguet" --optix --final --glb --views $views
 blender -b --factory-startup --python-exit-code 1 -P Blender/travelers.py -- "$out/Rowan" --male --optix --final --glb --views $views
@@ -120,7 +122,7 @@ Unity 以同样的正交相机直接渲染初始状态的游戏角色，保留�
 4. 在完成上述步骤后执行下列命令。打包脚本只读取指定文件，排除缓存、存档和原始参考图。
 
 ```powershell
-$out='Build/Travelers22'
+$out='Build/Travelers23'
 $check=(Get-ChildItem Build/Checks/Limbs-* -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 blender -b --factory-startup --python-exit-code 1 -P Blender/verify_travelers.py -- "$check/Muguet.limbs" "$check/Rowan.limbs"
 $orbit=Get-ChildItem Build/Photos/Orbit-* -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'Foot/Orbit0288.png') } | Sort-Object LastWriteTime -Descending | Select-Object -First 1

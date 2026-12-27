@@ -138,6 +138,11 @@ def loose_hair(hair,body,ground):
         print('Collar clearance',obj.name,count,flush=True)
 
 
+def smooth(t):
+    t=min(1.,max(0.,t))
+    return t*t*(3.-2.*t)
+
+
 def shade_throat(face,body,ground):
     """Fade the separate skin materials through the same junction.
 
@@ -150,9 +155,6 @@ def shade_throat(face,body,ground):
     unit=.0015
     surface=BVHTree.FromPolygons([v.co for v in face.data.vertices],
                                   [p.vertices[:] for p in face.data.polygons])
-    def smooth(t):
-        t=min(1.,max(0.,t))
-        return t*t*(3.-2.*t)
 
     seam=KDTree(144)
     for i in range(144):
@@ -300,7 +302,7 @@ def smile_levels(face,ground,male):
         if i not in inner and 12.<x<21. and 546.<y<562. and 310.<z<324.:
             line=315.6 if male else 318.3
             falloff=((x-16.1)/1.55)**2+((y-551.9)/5.1)**2+((z-line)/1.24)**2
-            levels[i]=(.34*exp(-falloff),.09)
+            levels[i]=(.11*exp(-falloff),.12)
     surfaces=0
     for piece in pieces:
         x,y,z=local(piece[0])
@@ -359,6 +361,32 @@ def preview_light(face,body,ground,male):
         mesh.uv_layers.active_index=0
 
 
+def soften_lip_normals(face,ground,male):
+    """Keep the exported cheek normals continuous around the moving lip."""
+    mesh=face.data
+    opened=mesh.shape_keys.key_blocks['Open smile']
+    # Only soften the skin outside the aperture. An inner ring pointing
+    # into the mouth must not turn up in the portrait light.
+    uv=mesh.uv_layers['Smile']
+    inside={loop.vertex_index for loop in mesh.loops if uv.data[loop.index].uv.x>.5}
+    # Blender keeps the original normals wherever a zero vector is supplied.
+    normals=[(0.,0.,0.)]*len(mesh.vertices)
+    for i in max(components(face),key=len):
+        p=opened.data[i].co/.0015
+        x=abs(p.x)
+        q=ground-p.z-(315.15 if male else 317.83)
+        if i in inside or x>27. or abs(q)>14. or p.y>-66.:
+            continue
+        # The cheek turns gently outwards at the corner, then under the lip.
+        f=smooth((27.-x)/7.)*smooth((14.-abs(q))/7.)
+        f*=smooth((-66.-p.y)/6.)*smooth((x-4.)/9.)
+        f*=1.-.32*smooth((q-2.)/6.)
+        if f>0.:
+            n=Vector((p.x*(.0084+.012*smooth((x-12.)/13.)),-1.,-.145-.12*smooth((q+3.)/14.)))
+            normals[i]=mesh.vertices[i].normal.lerp(n.normalized(),.93*f).normalized()
+    mesh.normals_split_custom_set_from_vertices(normals)
+
+
 def export(name,root,dest):
     source = root/name/(name+'-Full.blend')
     target = dest/name
@@ -396,6 +424,7 @@ def export(name,root,dest):
             obj.data.attributes.remove(fill)
     shade_throat(meshes[0],meshes[3],ground)
     shade_smile(meshes[0],ground,name=='Rowan')
+    soften_lip_normals(meshes[0],ground,name=='Rowan')
     expressions(meshes[0],meshes[1],ground)
     meshes[0].data.shape_keys.key_blocks['Open smile'].value = default_smile
     if name=='Muguet':

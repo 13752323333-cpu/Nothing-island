@@ -1,5 +1,5 @@
 """Continuous brows, cheeks and vermilion for the full-size traveler head."""
-from math import sin, cos, tau
+from math import sin, cos, tau, exp, log1p
 import numpy as np
 from mathutils import Vector as V
 import muguet as m
@@ -286,8 +286,8 @@ def lips(male):
             blend=amount*(.5+.5*abs(v)) if h<=3 else amount
             if h<5:
                 blend*=.53 if male else .59
-            head.col[i]=mix(mix(head.col[i],lin('ffc4a1'),.39),colour,blend)
-            shade=(.0,.027,.107,.276,.74,.92)[h]*G(v,.29)
+            head.col[i]=mix(mix(head.col[i],lin('ffc4a1'),.39*smooth(h/3.)),colour,blend)
+            shade=(.0,.006,.021,.09,.39,.72)[h]*G(v,.25)
             head.col[i]=mix(head.col[i],lin('6d342f'),shade)
             if not top and h==3:
                 head.col[i]+=lin('ffe6bb')*(.09 if male else .16)*G(u+.165,.22)
@@ -458,9 +458,9 @@ def silhouette(male):
         turn=smooth((y-547.4)/3.12)*smooth((565.45-y)/4.8)
         line=(315.91 if male else 319.12)-(1.59 if male else .95)*smooth((y-551.)/10.)
         corner=G(abs(x)-(16.43 if male else 15.92),2.66)*turn
-        head.col[i]=mix(head.col[i],lin('5f2622'),.57*corner*G(z-line,1.24)*smooth((17.51-abs(x))/2.5))
+        head.col[i]=mix(head.col[i],lin('5f2622'),.24*corner*G(z-line,1.24)*smooth((17.51-abs(x))/2.5))
         # Pick up reflected light on the roll just under the contact.
-        head.col[i]+=lin('ffd9b7')*.085*corner*G(z-line-2.45,1.66)
+        head.col[i]+=lin('ffd9b7')*.022*corner*G(z-line-2.45,1.66)
     for label,points in head.keys.items():
         head.keys[label]={i:cheekbone(p) for i,p in points.items()}
 
@@ -500,22 +500,27 @@ def round_smile(head,male):
     for i,p in enumerate(head.v):
         x,y,z=design(p)
         a=abs(x)
-        if a>=34. or y>573. or not 303.<z<341.:
+        if a>=34. or y>580. or not 290.<z<341.:
             continue
         # A shallow arch across the mouth. The underside rolls in
         # before the chin, with the same tangent on the two sides.
         depth=head.return_depth[i]
         q=z-(315.15 if male else 317.83)
-        u=max(q,0.)
-        plane=(548.06 if male else 547.41)+.146*(q+4.1)
-        plane+=2.87*smooth((q+1.59)/3.17)+.196*u
-        plane+=.0042*x*x+.0108*max(0.,a-13.)**2
-        plane-=.19*G(q+2.78,2.91)*smooth(a/16.)
-        plane+=.57*smooth((q-5.)/5.7)
+        # Broaden the roll as it leaves the corners. A single narrow
+        # step across the full width makes two ridges over the smile.
+        fade=smooth((a-14.95)/9.5)
+        spread=3.06+10.9*fade
+        plane=(548.05 if male else 547.48)+.148*(q+4.1)
+        plane+=2.82*smooth(.5+q/spread)+.258*log1p(exp(.8*q))
+        plane+=.0042*x*x+.019*max(0.,a-13.5)**2
+        plane+=fade*(.34+.87*smooth((1.-q)/7.))+.5*smooth((q-5.)/5.7)
         plane+=max(0.,depth)*2.36
-        f=smooth((q+11.)/6.)*smooth((19.2-q)/9.2)*smooth((32.-a)/14.)
-        f*=smooth((572.-y)/9.)*smooth((3.-depth)/2.3)
-        p.y=m.unit*(mix(y,plane,f*.94)-632.)
+        # Let the philtrum turn gradually towards the nose. Blend over
+        # a longer distance over the cheeks than on the midline.
+        nose=smooth((q+13.5+.32*a)/(8.3+.27*a))
+        f=nose*smooth((19.2-q)/9.2)*smooth((34.-a)/12.)
+        f*=smooth((580.-y)/12.)*smooth((3.-depth)/2.3)
+        p.y=m.unit*(mix(y,plane,f*.978)-632.)
         # Keep the outer contact rings on the same curved surface at
         # rest. A depth step here leaves a bright outline as normals blend.
         neutral=head.keys['Lip contact'].get(i)
