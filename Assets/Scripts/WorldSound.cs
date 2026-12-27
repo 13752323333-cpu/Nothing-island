@@ -114,9 +114,10 @@ public sealed partial class IslandGame {
         // the stroke or tug that happened while the world was quiet.
         if(deep.Active)deep.ListenToFins(sound,p,still || audibleSea!=deep.Isle);
         if(!still){
-            if(sailing){localNoise.Reset();RowBoat(skiff,true);}
+            if(Visiting)localNoise.Reset();
+            else if(sailing){localNoise.Reset();RowBoat(skiff,true);}
             else localNoise.Move(this,p,grounded&&!rest&&!ride.Active,swimming,under>.45f,false);
-            if(together && room.Friend.mode!=2)guestNoise.Move(this,other,guestLow,false,deep.Active,true);
+            if(together && room.Friend.pastime==0 && room.Friend.mode!=2)guestNoise.Move(this,other,guestLow,false,deep.Active,true);
             else{
                 guestNoise.Reset();
                 if(together)RowBoat(guestSkiff,false);

@@ -93,6 +93,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         cove=new HiddenCove(meadow.pools,meadow.canopy);
         reefs=new TideGardens(meadow);
         memories=new Keepsakes(meadow,deep);
+        hearths=new HearthMap(meadow);
         motor=new SpiritMotor(transform,meadow.pools){branches=meadow.canopy};
         prints=new Footprints(meadow);
         mirrors=new IslandMirror(meadow,view,self,friend);
@@ -135,6 +136,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     void Ring(){bell.PlayOneShot(chime,.46f);pulseTime=Time.time;}
     void Say(string s){toast=s;toastStart=Time.time;toastEnd=Time.time+3.2f;}
     void Return(int i){
+        EndVisit();
         EndMail();
         sailing=false;
         witnessLens.Clear();
@@ -445,7 +447,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         float dt=Mathf.Min(Time.deltaTime,.06f);
         clock+=dt;
         StepUI(Mathf.Min(.1f,Time.unscaledDeltaTime));
-        bool lifeInput=DewInput();
+        bool lifeInput=VisitInput(dt) || DewInput();
         if(!lifeInput && Input.GetKeyDown(KeyCode.Escape)){
             if(journalOpen && !menu){journalOpen=false;PlayUiTone(.11f,.96f);}
             else ToggleMenu();
@@ -461,8 +463,10 @@ public sealed partial class IslandGame : MonoBehaviour {
         }else if(ride.Active)FollowRay(dt);
         bool gliding=!grounded && ShoreHover && !motor.Wings;
         int mode=ride.Seated?RayVoyage.FirstMode+ride.Index:rest?2:!grounded && !gliding?1:opening>.35f||Time.time-pulseTime<1?3:0;
-        room.Tick(new BreezeRoom.Pose{x=p.x,y=p.y,z=p.z,yaw=face,speed=travelSpeed,
-            time=clock,seeds=mask,mode=(byte)mode,call=calls,male=self.Male},Time.realtimeSinceStartupAsDouble);
+        var pose=new BreezeRoom.Pose{x=p.x,y=p.y,z=p.z,yaw=face,speed=travelSpeed,
+            time=clock,seeds=mask,mode=(byte)mode,call=calls,male=self.Male};
+        if(Visiting)VisitPose(ref pose);
+        room.Tick(pose,Time.realtimeSinceStartupAsDouble);
         var guest=room.Friend;
         bool together=room.Paired && DeepSea.Region(new Vector3(guest.x,guest.y,guest.z))==deep.Isle;
         friend.root.gameObject.SetActive(together);
@@ -491,6 +495,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             heard=v.call;
         }
         paired=room.Paired;
+        hearths.Doors(p,together?(Vector3?)other:null,dt,sound);
         deep.Step(clock,p,together?(Vector3?)other:null);
         meadow.canopy.Draw(p,travelSpeed,clock,dt,meadow.trees.wood,
             !grounded && !aloft && !swimming && !deep.Active && !ride.Active && !menu && transfer<0);
@@ -505,10 +510,12 @@ public sealed partial class IslandGame : MonoBehaviour {
             self.root.position+=Vector3.up*DewSkiff.Bob(clock);
             self.root.localRotation*=Quaternion.Euler(0,0,DewSkiff.Roll(clock));
         }
+        hearths.Pose(self,pose,0,clock);
+        hearths.Pose(friend,together?guest:default,1,clock);
         if(dew!=null)dress.Pose(self,craft,dew);
         bool guestLow=together && !guest.hopping && (guest.mode==0 || guest.mode==3) &&
             Mathf.Abs(other.y-IslandContact.Surface(other))<.115f;
-        prints.Step(dt,self,grounded&&!rest&&!swimming&&!AtBellStage,friend,together,guestLow);
+        prints.Step(dt,self,grounded&&!rest&&!Visiting&&!swimming&&!AtBellStage,friend,together,guestLow);
         var lake=meadow.pools.At(p);
         float depth=lake==null?0:Mathf.Max(0,lake.level-p.y);
         float dive=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.25f,1.85f,depth));
@@ -517,6 +524,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(deep.Active)angle=pitch;
         var rot=Quaternion.Euler(angle,yaw,0);
         var focus=p+Vector3.up*Mathf.Lerp(ride.Seated?.91f:rest?.98f:1.54f,1.04f,dive);
+        if(Visiting)focus=VisitFocus(focus);
         focus=lowView.Follow(focus,menu || journalOpen?0:dt,(!FlightRules.Free(rain) || p.y<FlightRules.CoastLimit) &&
             !deep.Active && !aloft && transfer<0 && !study.Showing && !ritual.Talking);
         // Keep the nearest stop, including the old underwater multiplier.
@@ -524,7 +532,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         float distance=FlightRules.Close*(deep.Active?.9f:1);
         view.fieldOfView=62;
         var back=rot*Vector3.back;
-        var look=ObserveNearby(focus,ref back,distance,dt);
+        var look=Visiting?Vector3.zero:ObserveNearby(focus,ref back,distance,dt);
         Vector3 eye=IslandContact.FollowPosition(focus,back,distance,dt,ref boom,ref cameraArm,focus-lastFocus);
         lastFocus=focus;
         if(lake!=null && !lake.shallow)
@@ -548,6 +556,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             view.fieldOfView=lens;
         }
         StudyCamera(dt,ref eye,ref focus);
+        if(Visiting)VisitCamera(ref eye,ref focus);
         if(dewOpen && dewTab==1 && OnDeck)TerraceView(ref eye,ref focus);
         view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(focus-eye));
         Shader.SetGlobalVector("_TravelerLens",eye==followEye && !study.Showing ?
@@ -568,11 +577,11 @@ public sealed partial class IslandGame : MonoBehaviour {
         sea.SetHeight(eye.y,clock);
         sea.SetRainSky(RainFinale.Weather(ritual));
         winds.Step(clock,p,face,travelSpeed,paired,other,otherFace,paired?room.Friend.speed:0);
-        memories.Step(p,clock,!ride.Active && !menu && !study.Showing && passage.Cover<.01f,view);
-        meadow.stories.Step(resident,p,clock,menu || journalOpen || dewOpen || trial!=null?0:dt,narrator.Delivered,ritual,rain.Mask,ambientVolume);
+        memories.Step(p,clock,!Visiting && !ride.Active && !menu && !study.Showing && passage.Cover<.01f,view);
+        meadow.stories.Step(resident,p,clock,Visiting || menu || journalOpen || dewOpen || trial!=null?0:dt,narrator.Delivered,ritual,rain.Mask,ambientVolume);
         mirrors.Step(resident,trialStage!=null && trialStage.WaterSet?trialStage.Pond:p,face,travelSpeed,mode,clock,dt);
         int shore=current==HiddenCove.Index && p.y<HiddenCove.Floor(p)+16?current:resident;
-        RainStep(dewOpen?0:dt,shore);
+        RainStep(dewOpen || Visiting?0:dt,shore);
         DewStep(dt);
         int cloud=aloft && !ride.Active?CloudHavens.Nearby(p,2):-1;
         int place=WindStory.Place(shore,deep.Isle,aloft,cloud);
@@ -581,7 +590,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             moving=ride.Seated || travelSpeed>.45f || Mathf.Abs(up)>.7f,
             rest=rest,swimming=swimming,riding=ride.Seated,together=together,seeds=Count()
         };
-        narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),menu || journalOpen || dewOpen || study.Showing || trial!=null,passage.Cover>.05f,quiet,RainVoice);
+        narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),Visiting || menu || journalOpen || dewOpen || study.Showing || trial!=null,passage.Cover>.05f,quiet,RainVoice);
         ListenToWorld(dt,shore,cloud,dive,together,guestLow);
     }
     bool takingPhoto;
@@ -769,6 +778,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         GUI.matrix=Matrix4x4.Scale(Vector3.one*scale);
         float w=Screen.width/scale,h=Screen.height/scale;
         if(dewOpen){DrawDewBook(w,h);return;}
+        if(Visiting && !menu){DrawVisit(w,h);return;}
         // Shader fallback for devices without image effects.
         if(passage.Cover>.001f && !covered)
             GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.035f,.19f,.245f,passage.Cover),0,0);
@@ -853,7 +863,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             }else{
                 DrawShore(w,h);
                 string prompt=RainPrompt()??(CanAnswerDoor?"E   回应门里的孩子":CanTakeName()?"E   叫自己「铃兰」":CanCallWind?"E   试着回答风":null);
-                if(!sailing)DrawBottomBar(w,h,prompt);
+                if(!sailing && !VisitPrompt(w,h,prompt))DrawBottomBar(w,h,prompt);
             }
         }
         if(journalAnim>.01f && !menu)DrawJournal(w,h);
@@ -895,6 +905,8 @@ public sealed partial class IslandGame : MonoBehaviour {
 #endif
     void OnDestroy(){
         Shader.SetGlobalVector("_TravelerLens",Vector4.zero);
+        hearths?.Dispose();
+        if(hearthPlate)Destroy(hearthPlate);
         DisposeDew();
         meadow?.wake.Clear();
         meadow?.sky.Dispose();

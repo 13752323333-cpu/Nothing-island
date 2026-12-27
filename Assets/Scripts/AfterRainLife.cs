@@ -13,7 +13,7 @@ public sealed partial class IslandGame {
     Transform buddy,friendStar,vista,droplet,beacon,keepsake,lamp,visitor,nest;
     bool FreeToVisit=>CanForage && craft.terrace && FlightRules.Free(rain);
     bool DewPlaying=>FreeToVisit && !dewOpen;
-    bool CanForage=>dew!=null && !menu && !journalOpen && CanOpenJournal &&
+    bool CanForage=>!Visiting && dew!=null && !menu && !journalOpen && CanOpenJournal &&
         !duel.Active && !ritual.Talking && !ritual.Raising && !study.Showing && !ride.Active &&
         !visitShore.Active && passage.Cover<.01f && !Surfacing && !takingPhoto;
     bool OnDeck=>craft!=null && craft.terrace && Abs(p.y-craft.Home.y)<3.6f &&
@@ -158,7 +158,9 @@ public sealed partial class IslandGame {
         }else if(type==11){OpenDew(0);chapter=6;readingAlbum=true;}
         else if(type==7)OpenDew(0);
         else if(type==3 || type==8){
-            rest=!rest;Say(rest?"坐下来听风    ·    移动起身":"和风说一声再见");
+            hearths.Home(craft,dew);
+            var seat=hearths.SeatAt(plot);
+            if(seat!=null)BeginVisit(seat);
         }else if(type==2){CloseSound(IslandSound.Fx.Bamboo,.28f);Ring();Say("一缕风从竹管里钻过去了。");}
         else{plotChoice=plot;OpenDew(1);}
     }

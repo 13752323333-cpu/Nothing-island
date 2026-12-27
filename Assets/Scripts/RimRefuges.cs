@@ -311,7 +311,7 @@ internal sealed partial class WaysideCraft {
                 var p=V(1.978f*s,y,1.782f*k);
                 Pier(p,3.756f,Bark);
                 if(k<0 || s==1)Timber(p+Y*.48f,p+Y*3.462f-X*s*1.562f,.128f,Oak);
-                if(s==-1)Timber(p+Y*.46f,p+Y*3.538f-Z*k*2.73f,.116f,Oak);
+                if(s==-1 && j==0)Timber(p+Y*.46f,p+Y*3.538f-Z*k*2.73f,.116f,Oak);
             }
             var q=Y*(y+3.796f);
             BoardBox(q,V(4.836f,.246f,4.681f),Oak);
@@ -331,11 +331,14 @@ internal sealed partial class WaysideCraft {
                 Timber(bow+Y*.881f,bow-X*s*1.544f+Y*.881f,.076f,Cedar);
                 Timber(bow-X*s*1.544f,bow-X*s*1.544f+Y*.881f,.051f,Oak);
                 if(s==(j==0?-1:1)){
-                    Timber(post+Y*.913f,bow+Y*.913f,.076f,Cedar);
-                    Cord(post+Y*.62f,bow+Y*.62f,.19f,.034f,Rope);
-                    if(fine)for(int k=1;k<=4;k++){
-                        var a=Vector3.Lerp(post,bow,.2f*k);
-                        Timber(a,a+Y*.93f,.034f,Oak,false);
+                    // Leave a full capsule-width gate for each side ladder.
+                    for(int k=-1;k<=1;k+=2){
+                        var end=q+V(s*2.24f,0,k*.85f);
+                        var corner=k<0?post:bow;
+                        Timber(corner+Y*.913f,end+Y*.913f,.076f,Cedar);
+                        Timber(end,end+Y*1.064f,.064f,Oak);
+                        Cord(corner+Y*.62f,end+Y*.62f,.097f,.034f,Rope);
+                        if(fine)Orb(end+Y*1.071f,.085f,Gold,Metal);
                     }
                 }
                 if(fine){
@@ -343,16 +346,8 @@ internal sealed partial class WaysideCraft {
                     Chime(bow+Y*.893f-X*s*.343f+Z*.116f,.107f,Gold);
                 }
             }
-            if(fine){
-                for(int s=-1;s<=1;s+=2){
-                    var leg=V(2.12f+s*.344f,y+.179f,.762f);
-                    Timber(leg,leg+Y*3.51f,.063f,Bark);
-                }
-                for(int k=0;k<10;k++){
-                    var a=V(2.12f,y+.386f+k*.336f,.762f);
-                    Timber(a-X*.341f,a+X*.34f,.043f,Cedar,false);
-                }
-            }
+            // The rungs and handholds are built from the same route as the
+            // player motion in HearthMap.Tower, outside the solid floors.
         }
         // The hover limit is relative to the soil, even when standing on a
         // deck. A walkable, inclined gangway behind the tower joins the two

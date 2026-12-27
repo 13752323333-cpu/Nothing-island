@@ -100,6 +100,7 @@ internal sealed partial class DewCraft : System.IDisposable {
         if(kind==0)return null;
         var t=Make(DewLedger.Furniture[kind]+(kind==1?bloom.ToString():""),parent,m=>Furnish(m,kind,bloom),at,true);
         t.localRotation=Quaternion.Euler(0,90*turn,0);
+        if(kind==8)HangSwing(t);
         return t;
     }
     static void Furnish(ForestMesh m,int kind,int bloom){
@@ -158,11 +159,11 @@ internal sealed partial class DewCraft : System.IDisposable {
         case 8:
             for(int i=-1;i<=1;i+=2){
                 m.Tube(X*.921f*i,V(i*.84f,2.66f,0),.11f,.093f,Bark);
-                m.Tube(V(i*.54f,2.64f,0),V(i*.54f,.58f,0),.023f,.028f,Pale);
+                // Rope and board pivot together on the crossbar.
                 Blossom(m,V(i*.84f,2.66f,-.09f),.244f,Rose,true);
             }
             m.Tube(V(-1.04f,2.64f,0),V(1.04f,2.64f,0),.097f,.081f,Beam);
-            m.Box(Y*.55f,V(1.33f,.1f,.48f),Tile);
+
             break;
         case 9:
             for(int i=0;i<3;i++)m.Tube(Rad(i*2.0944f)*.53f,Y*1.25f,.046f,.07f,Bark);
