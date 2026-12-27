@@ -63,6 +63,16 @@ public sealed partial class IslandGame {
         string label=left>0?DewLedger.Herbs[type]+" · "+CeilToInt(left)+" 秒后长好":PickNames[type]+(j>=0 && dew.FirstSprig(grove.Patch(j))?" +3":"");
         return new DewGoal(i,j<0?p:grove.At(j),label,DewAct.Pick,2.68f);
     }
+    // The prompt and Z should agree when a small cluster puts multiple
+    // plants within arm's reach. A ready lock ingredient wins the tie.
+    int LocalSprig(){
+        if(Seeking && MarkedHere){
+            int herb=MissingPatch(current,dew.Suggested(current));
+            if(herb>=0 && dew.shoots[grove.Patch(herb)]<=0 &&
+                (grove.At(herb)-p).sqrMagnitude<=2.68f*2.68f)return herb;
+        }
+        return grove.Nearest(dew,p);
+    }
     void GatherHerbs(){
         if(grove.Island<0)return;
         bool order=tracking>=DewLedger.HerbTrail && tracking<DewLedger.PickTrail;
@@ -78,7 +88,7 @@ public sealed partial class IslandGame {
                 return;
             }
         }
-        int slot=grove.Nearest(dew,p);
+        int slot=LocalSprig();
         if(tracking>=DewLedger.HerbTrail){
             var goal=HerbGoal(tracking);
             if(goal.act==DewAct.Pick && Within(goal)){
@@ -100,7 +110,7 @@ public sealed partial class IslandGame {
     }
     void HerbPrompt(float top,bool full){
         if(grove.Island<0)return;
-        int j=grove.Nearest(dew,p);
+        int j=LocalSprig();
         if(j<0 || dew.shoots[grove.Patch(j)]>0)return;
         if(tracking>=DewLedger.HerbTrail && Within(HerbGoal(tracking)))return;
         int id=DewLedger.Species(j);

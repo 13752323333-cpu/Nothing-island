@@ -5,6 +5,11 @@ using UnityEngine;
 // including time on another island, and survive saving halfway through.
 internal sealed partial class DewLedger {
     public const int NearbyPatches=8, Varieties=4, Patches=NearbyPatches+Varieties, OrderGift=14;
+    internal const int FieldSlots=Patches+Varieties, ShootCount=7*FieldSlots;
+    // Keep all 84 original indices intact, including saves made in the
+    // middle of a regrowth timer. The 28 post-story plants follow them.
+    internal static int PatchIndex(int island,int slot)=>slot<Patches?
+        island*Patches+slot:7*Patches+island*Varieties+slot-Patches;
     public const float Regrow=120;
     public const int HerbTrail=8+Sites, PickTrail=HerbTrail+7, RimTrail=PickTrail+Varieties, EndTrail=RimTrail+Varieties;
     public static readonly string[] Herbs={"绯露花","月白草","星灯穗","碧波叶"};
@@ -33,7 +38,7 @@ internal sealed partial class DewLedger {
         {1,0,0,1},{0,2,1,0},{0,0,2,1},{2,1,0,0},{1,0,1,0},{0,0,1,2},{1,1,1,1}
     };
     public int[] herbs=new int[Varieties];
-    public float[] shoots=new float[7*Patches];
+    public float[] shoots=new float[ShootCount];
     public int pigments,makeup,orders,outer;
     public static int Species(int patch)=>patch%Varieties;
     public bool Made(int i)=>i>=0 && i<4 && (pigments&(1<<i))!=0;
@@ -41,9 +46,9 @@ internal sealed partial class DewLedger {
     void ValidateHerbs(){
         if(herbs==null || herbs.Length!=Varieties)Array.Resize(ref herbs,Varieties);
         if(shoots!=null && shoots.Length==7*NearbyPatches){
-            var old=shoots;shoots=new float[7*Patches];
+            var old=shoots;shoots=new float[ShootCount];
             for(int i=0;i<7;i++)Array.Copy(old,i*NearbyPatches,shoots,i*Patches,NearbyPatches);
-        }else if(shoots==null || shoots.Length!=7*Patches)Array.Resize(ref shoots,7*Patches);
+        }else if(shoots==null || shoots.Length!=ShootCount)Array.Resize(ref shoots,ShootCount);
         for(int i=0;i<herbs.Length;i++)herbs[i]=Mathf.Clamp(herbs[i],0,99);
         for(int i=0;i<shoots.Length;i++)if(!(shoots[i]>=0 && shoots[i]<=Regrow))shoots[i]=0;
         orders&=127;outer&=(1<<(7*Varieties))-1;
@@ -54,7 +59,7 @@ internal sealed partial class DewLedger {
     public void Grow(float dt){
         for(int i=0;i<shoots.Length;i++)if(shoots[i]>0)shoots[i]=Mathf.Max(0,shoots[i]-dt);
     }
-    static int OuterMark(int patch)=>patch%Patches<NearbyPatches?0:1<<(patch/Patches*Varieties+Species(patch));
+    static int OuterMark(int patch)=>patch>=7*Patches || patch%Patches<NearbyPatches?0:1<<(patch/Patches*Varieties+Species(patch));
     public bool FirstSprig(int patch)=>patch>=0 && patch<shoots.Length && (OuterMark(patch)&~outer)!=0;
     public bool Pick(int patch){
         if(patch<0 || patch>=shoots.Length || shoots[patch]>0)return false;

@@ -57,11 +57,19 @@ internal sealed class CacheField : IDisposable {
         internal Vector3 Latch=>root.TransformPoint(new Vector3(0,.61f,.59f));
         internal bool Cave;
         internal Vector3 Mouth;
+        internal Vector3 TrailEnd=>Cave?Mouth:Foot+root.forward*2.05f;
+        internal bool Inside(Vector3 feet){
+            var q=root.InverseTransformPoint(feet);
+            return q.z>=-1.95f && q.z<=(Mouth-Foot).magnitude && Abs(q.x)<2.6f && Abs(q.y)<3 && CanSee(feet);
+        }
         internal Mesh display,solid;
         internal float angle;
+        // The idle glide retains up to 1.06 m above the local soil. On a
+        // sloping doorstep that soil may sit above the centre of the chest.
+        internal const float HoverLimit=1.72f;
         internal bool Faces(Vector3 p){
             var q=root.InverseTransformPoint(p);
-            return q.z>=.78f && Abs(q.x)<1.79f && q.y>=-1.15f && q.y<1.40f;
+            return q.z>=.78f && Abs(q.x)<1.79f && q.y>=-1.15f && q.y<=HoverLimit;
         }
         internal bool SwingClear(Vector3? guest){
             if(!guest.HasValue)return true;
@@ -86,6 +94,23 @@ internal sealed class CacheField : IDisposable {
     }
     internal int Island {get;private set;}=-1;
     internal readonly Box[] boxes=new Box[DewLedger.CacheCount];
+    // A hollow is narrower than two columns of the outdoor path grid.
+    // Leave along its surveyed aisle before planning across the island.
+    internal bool ExitStep(Vector3 feet,Vector3 destination,out Vector3 step){
+        step=destination;
+        for(int j=3;j<boxes.Length;j++){
+            var box=boxes[j];
+            if((feet-box.Foot).sqrMagnitude>110 || (destination-box.Mouth).sqrMagnitude<.25f ||
+                !box.Inside(feet))continue;
+            var exit=box.Mouth+box.root.forward*.65f;
+            var d=exit-feet;
+            d.y=0;
+            if(d.sqrMagnitude<1.18f*1.18f)continue;
+            step=Vector3.Lerp(feet,exit,Min(1,2.9f/d.magnitude));
+            return true;
+        }
+        return false;
+    }
     readonly Transform[] drops=new Transform[9];
     Material finish;
     BriarField cover;
@@ -232,7 +257,7 @@ internal sealed class CacheField : IDisposable {
         for(int i=0;i<boxes.Length;i++){
             var d=feet-boxes[i].Foot;
             if(d.sqrMagnitude<=2.78f*2.78f && boxes[i].angle==0 && ledger.CacheAvailable(Island,i) &&
-               Abs(d.y)<=1.42f && boxes[i].CanSee(feet))return i;
+               d.y>=-1.42f && d.y<=Box.HoverLimit && boxes[i].CanSee(feet))return i;
         }
         return -1;
     }

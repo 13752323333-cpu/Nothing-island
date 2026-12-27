@@ -184,6 +184,9 @@ internal sealed class WalkRoute {
         }
     }
     internal void Hide(){mostRecent=false;}
+    // A newly opened hollow changes the physical surface without changing
+    // the island. Re-sample the next time a route is requested.
+    internal void Invalidate(){Hide();island=-1;}
     internal void Guide(Meadow meadow,int index,Vector3 p,Vector3 target,int budget=34){
         if(index<0 || index>HiddenCove.Index){Hide();return;}
         if(index!=island || world!=meadow){

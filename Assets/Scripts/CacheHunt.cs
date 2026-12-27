@@ -68,7 +68,9 @@ public sealed partial class IslandGame {
         if(unsealTime>=.62f)CollectCache(slot);
     }
     void CacheTick(float dt,bool loose){
-        caches.Bind(meadow,craft,dew,FlightRules.Free(rain) && !deep.Active && !aloft?current:-1);
+        int region=FlightRules.Free(rain) && !deep.Active && !aloft?current:-1;
+        if(caches.Island!=region)footpath.Invalidate();
+        caches.Bind(meadow,craft,dew,region);
         if(caches.Island>=0)caches.Tick(dew,clock,loose?dt:0,p,view.transform.position,OtherScout);
         if(loose && ByCaches){
             int slot=caches.Discover(dew,p,view);
@@ -84,15 +86,31 @@ public sealed partial class IslandGame {
         int need=dew.MissingHerb(shore,slot);
         return need<0 || grove.Island!=shore?-1:grove.Nearest(dew,p,need);
     }
-    Vector3 HintPoint(int slot,out string hint){
+    // The path only appears for an explicit pin. Unseen caves lead to
+    // an opening, keeping the final steps inside the mountain unmarked.
+    bool CacheTrail(out Vector3 dest){
+        dest=default;
+        if(!Seeking || !MarkedHere || !DewPlaying)return false;
+        int slot=dew.Suggested(current);
         int patch=MissingPatch(current,slot);
+        var box=caches.boxes[slot];
+        bool leaving=caches.ExitStep(p,patch>=0?grove.At(patch):box.TrailEnd,out dest);
+        dest+=Vector3.up;
+        if(patch<0 && box.Cave && box.Inside(p))return false;
+        return leaving || (dest-p-Vector3.up).sqrMagnitude>2.4f*2.4f;
+    }
+    bool CacheRouted=>compass && CacheTrail(out var dest) && footpath.For(dest);
+    Vector3 HintPoint(int slot,out string hint,out bool leaving){
+        int patch=MissingPatch(current,slot);
+        var box=caches.boxes[slot];
+        leaving=caches.ExitStep(p,patch>=0?grove.At(patch):box.TrailEnd,out var step);
+        if(leaving){hint="先走出洞口";return step;}
         if(patch>=0){
             int species=DewLedger.Species(patch);
             float left=dew.shoots[grove.Patch(patch)];
             hint=DewLedger.Herbs[species]+(left>0?" · "+CeilToInt(left)+" 秒":" · Z 采摘");
             return grove.At(patch);
         }
-        var box=caches.boxes[slot];
         if(box.Cave && (box.Mouth-p).sqrMagnitude>12 && !box.CanSee(p)){
             hint=slot==3?"找发光菌旁的洞口":"找晶簇旁的洞口";
             return box.Mouth;
@@ -107,9 +125,10 @@ public sealed partial class IslandGame {
             int id=current*DewLedger.CacheCount+slot+1;
             if(dew.cachePin!=id){dew.cachePin=id;dew.Save();}
         }
-        var target=HintPoint(slot,out string hint);
-        FaceDewPoint(target);
-        Say(hint+"    ·    约 "+CeilToInt(Vector3.Distance(target,p))+" 米");
+        var target=HintPoint(slot,out string hint,out bool leaving);
+        bool routed=MarkedHere && slot==dew.Suggested(current) && CacheRouted;
+        FaceDewPoint(routed?footpath.Aim:target);
+        Say(leaving?hint:hint+"    ·    约 "+CeilToInt(routed?footpath.Distance:Vector3.Distance(target,p))+" 米");
     }
     void BeginSearch(){
         if(!FreeToVisit || !dew.CacheAvailable(bookIsland,bookBox))return;

@@ -36,14 +36,16 @@ public sealed partial class IslandGame {
             first="引蝶寻药    ·    Y 转向";
             next=DewLedger.Herbs[plant]+"   "+CeilToInt(Vector3.Distance(grove.At(flowerGuide),p))+" 米    ·    M 选宝箱";
         }else{
-            Vector3 aim=HintPoint(slot,out var hint);
-            var d=aim-p;
+            Vector3 aim=HintPoint(slot,out var hint,out bool leaving);
+            bool routed=CacheRouted;
+            var d=(routed?footpath.Aim:aim)-p;
             int turn=RoundToInt(DeltaAngle(yaw,Atan2(d.x,d.z)*Rad2Deg));
             string side=Abs(turn)<16?"前方":Abs(turn)>145?"身后":turn>0?"右侧":"左侧";
-            first=(dew.Spring(current)?"回春寻珍":("山野寻珍   "+dew.Finds(current)+" / 5"))+"     Y 转向";
+            first=(dew.Spring(current)?"回春寻珍":("山野寻珍   "+dew.Finds(current)+" / 5"))+"     Y 转向"+
+                (MarkedHere?(compass?"    J 收起光路":"    J 引路"):"");
             if(newFind==current*DewLedger.CacheCount+slot && clock-foundAt<2.6f)
                 first="已发现"+DewLedger.CacheTitles[slot]+"    ·    已记入藏宝图";
-            next=hint+"   "+side+" "+CeilToInt(d.magnitude)+" 米";
+            next=leaving?hint+"    ·    "+side:hint+"   "+side+" "+CeilToInt(routed?footpath.Distance:d.magnitude)+" 米";
         }
         float width=Max(MeasureWidth(first,textLeft,15),MeasureWidth(next,textLeft,14));
         var r=new Rect(26,top+43,Max(269,width+37),67);
@@ -130,15 +132,46 @@ public sealed partial class IslandGame {
                 bookBox=j;PlayUiTone(.09f);return;
             }
         }
-        if(present){
-            GlowDot(you.x,you.y,6,UiCeladon);
-            RingAt(you,8,1.5f,UiIvory);
-        }
-        DewText(frame.x+16,y+371,447,"?  传闻范围        宝箱  已发现        青点  你的位置",14,UiCeladon);
-        float a=x+690;
         bool live=dew.CacheAvailable(bookIsland,bookBox);
         bool again=dew.Spring(bookIsland);
         bool herb=dew.NeedsHerbs(bookIsland,bookBox);
+        string legend="?  传闻范围      宝箱  已发现      青点  你的位置";
+        // One bloom, for the missing ingredient only. It has no button
+        // and never changes the positions of the selectable treasure pins.
+        int patch=present && live && herb?MissingPatch(bookIsland,bookBox):-1;
+        if(patch>=0){
+            int species=DewLedger.Species(patch);
+            var root=page+huntMap.Project(grove.At(patch));
+            var flower=root;
+            for(int n=0;n<24;n++){
+                bool free=(flower-you).sqrMagnitude>21*21;
+                foreach(var spot in cacheMarks)if((spot-flower).sqrMagnitude<35*35)free=false;
+                if(free)break;
+                flower=root+new Vector2(Cos(n*2.4f),Sin(n*2.4f))*(25+n*1.36f);
+                flower.x=Clamp(flower.x,frame.x+17,frame.xMax-17);flower.y=Clamp(flower.y,frame.y+49,frame.yMax-52);
+            }
+            Color petal=ForestMesh.C(DewLedger.Petal[species]);
+            float left=dew.shoots[grove.Patch(patch)];
+            if(left>0)petal=UiMuted;
+            if(flower!=root)for(int i=1;i<6;i++){
+                var dot=Vector2.Lerp(root,flower,i*.15f);
+                GlowDot(dot.x,dot.y,1.3f,petal);
+            }
+            GlowDot(flower.x,flower.y,12,UiMistDeep);
+            for(int i=0;i<5;i++){
+                float r=i*PI*.4f;
+                GlowDot(flower.x+Sin(r)*5.4f,flower.y-Cos(r)*5.4f,3.45f,petal);
+            }
+            GlowDot(flower.x,flower.y,2.35f,UiGold);
+            legend="?  传闻    宝箱  已发现    青点  你    花朵  "+DewLedger.Herbs[species]+
+                (left>0?" · "+CeilToInt(left)+" 秒":"");
+        }
+        if(present){
+            GlowDot(you.x,you.y,6,new Color(.17f,.94f,.87f));
+            RingAt(you,8,1.5f,UiIvory);
+        }
+        DewText(frame.x+16,y+371,447,legend,14,UiCeladon);
+        float a=x+690;
         CacheIcon(new Vector2(a+22,y+25),1.34f,!live,true);
         LabelColored(new Rect(a+52,y+5,255,38),dew.CacheName(bookIsland,bookBox),23,UiIvory,1,brushLeft);
         string price=live?"雨露  +"+dew.CacheValue(bookIsland,bookBox):"已开启";
@@ -154,11 +187,20 @@ public sealed partial class IslandGame {
                 GlowDot(a+10+151*i,y+242,5,ForestMesh.C(DewLedger.Petal[type]));
                 DewText(a+23+151*i,y+226,132,DewLedger.Herbs[type]+" ×"+n,15,n>0?UiIvory:UiGold);
             }
-        }else DewCopy(a,y+195,304,64,live?"走到花扣正面，按 Z 开启。雨露可在工坊换取装扮和摆件。":"可以继续寻找其他宝箱。集齐本岛五只后，回春匣会轮换位置。",16);
-        DewCopy(a,y+271,305,62,again?"本岛已寻齐。每次开匣后，另一处会长出新的花锁。":"每岛五处。Y 朝向线索，缺药时会先指向可采摘的药草。",15);
+        }else{
+            string action=live?"走到花扣正面，按 Z 开启。雨露可在工坊换取装扮和摆件。":
+                again?"这处已经寻过。回春匣现在藏在「"+DewLedger.CacheTitles[dew.springBoxes[bookIsland]]+"」的位置。":
+                "这处已经寻过。本岛还剩 "+(5-dew.Finds(bookIsland))+" 处，集齐后另得 8 雨露。";
+            DewCopy(a,y+195,304,64,action,16);
+        }
+        string guidance=again?"七岛已开 "+dew.springHarvest+" 只回春匣。每次得 6 雨露，开匣后换到本岛另一处。":
+            !live?"选择下一处传闻，或在左侧换岛继续寻找。":
+            herb?"选中追踪后，按 Y 转向、J 引路。缺药时先去采摘，再回来开锁。":
+            "追踪后按 Y 转向、J 引路。路边的药草可以留着解花锁。";
+        DewCopy(a,y+271,305,62,guidance,15);
         var go=new Rect(a,y+348,307,52);
         string follow=current==bookIsland && ByCaches?"追踪这只宝箱":"前往"+NameOf(bookIsland)+"寻找";
-        if(ActionButton(go,live?follow:"查看下一只",true))CacheAction();
+        if(ActionButton(go,live?follow:again?"查看回春匣":"查看下一只",true))CacheAction();
     }
     void CacheAction(){
         if(!dew.CacheAvailable(bookIsland,bookBox)){bookBox=dew.Suggested(bookIsland);return;}

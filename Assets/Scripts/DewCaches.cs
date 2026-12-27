@@ -42,7 +42,8 @@ internal sealed partial class DewLedger {
     internal string CacheName(int island,int slot)=>Spring(island) && CacheAvailable(island,slot)?"回春匣":CacheTitles[slot];
     internal int CacheValue(int island,int slot)=>!CacheAvailable(island,slot)?0:
         Spring(island)?6:CachePay[slot]+(Finds(island)==CacheCount-1?8:0);
-    internal static int CacheHerb(int island,int slot,int side)=>(island+slot+(side==0?0:slot==4?3:1))%Varieties;
+    // The two story locks on a shore consume one of each species in total.
+    internal static int CacheHerb(int island,int slot,int side)=>(island+slot+side)%Varieties;
     internal int MissingHerb(int island,int slot){
         if(NeedsHerbs(island,slot)){
             for(int k=0;k<2;k++){

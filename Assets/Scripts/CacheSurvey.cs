@@ -11,6 +11,89 @@ using static UnityEngine.Vector3;
 // Re-run after moving a trail, a story instrument or a stretch of coast.
 // The layout is kept as local authoring coordinates, never resampled during play.
 public static class CacheSurvey {
+    // Place each ingredient along the approach to an earlier chest. Each
+    // pair supplies a flower lock, even on a first arrival with empty bags.
+    public static void Herbs(){
+        if(!Application.isBatchMode)throw new InvalidOperationException("Run the flower survey in batch mode.");
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+        var world=new Meadow();
+        using var cove=new HiddenCove(world.pools,world.canopy);
+        using var shore=new ShoreKin();
+        using var art=new DewCraft();
+        using var field=new CacheField();
+        var garden=new HerbGarden();
+        var ledger=new DewLedger();
+        var result=new StringBuilder();
+        const int mask=1<<IslandContact.Layer;
+        for(int i=0;i<7;i++){
+            shore.Bind(world,i,new RainStory(false,255,memory:4));
+            Physics.SyncTransforms();
+            garden.Step(art,ledger,world,shore,i);
+            field.Bind(world,art,ledger,i);
+            Physics.SyncTransforms();
+            var coast=world.wild.atlas.regions[i];
+            var soil=GameObject.Find(i==HiddenCove.Index?HiddenCove.Name:"Field"+i).GetComponent<Collider>();
+            var used=new List<Vector3>(shore.Sites){i==HiddenCove.Index?HiddenCove.Spawn:world.chart.Home(i)};
+            used.AddRange(coast.existing);
+            for(int h=0;h<DewLedger.Patches;h++)used.Add(garden.At(h));
+            foreach(var stop in coast.sites){used.Add(stop.point);used.Add(stop.Door);}
+            foreach(var seed in world.chart.seeds)used.Add(seed.P);
+            var plants=new Vector3[DewLedger.Varieties];
+            bool Ground(Vector3 p,out RaycastHit hit,bool passage=false){
+                // Walkable shoulders can be steeper than the ground the
+                // roots need. Keep the full clearance at the plant itself.
+                return soil.Raycast(new Ray(p+up*28,down),out hit,56) && hit.normal.y>(passage?.76f:.91f) &&
+                    !coast.Wet(hit.point) && world.pools.At(hit.point)==null && coast.Edge(hit.point)>2.65f &&
+                    Abs(coast.Surface(hit.point)-hit.point.y)<.55f &&
+                    !Physics.CheckCapsule(hit.point+up*.86f,hit.point+up*1.97f,passage?.53f:.68f,mask,QueryTriggerInteraction.Ignore);
+            }
+            for(int path=0;path<plants.Length;path++){
+                int type=DewLedger.CacheHerb(i,path<2?2:4,path%2);
+                var box=field.boxes[path];
+                var from=box.Mouth+box.root.forward*(box.Cave?.46f:2.45f);
+                Vector3 best=default;
+                float top=float.NegativeInfinity;
+                int ground=0,space=0,sight=0;
+                for(int n=0;n<1580;n++){
+                    if(n==520 && !float.IsNegativeInfinity(top))break;
+                    float yaw=Sin(n*2.399963f)*(n<350?52:n<520?83:116);
+                    float radius=n<520?(box.Cave?3.6f:6.2f)+n%19*.24f:(box.Cave?2.42f:6.1f)+n%35*.24f;
+                    var v=box.Mouth+Quaternion.Euler(0,yaw,0)*box.root.forward*radius;
+                    if(!Ground(v,out var dirt))continue;
+                    ground++;
+                    var q=dirt.point;
+                    if(used.Exists(x=>WildAtlas.Region.Distance2(q,x)<14) ||
+                        Array.Exists(field.boxes,b=>WildAtlas.Region.Distance2(q,b.Foot)<34))continue;
+                    space++;
+                    if(Physics.Linecast(q+up*.69f,from+up*1.24f,IslandContact.Obstacles,QueryTriggerInteraction.Ignore))continue;
+                    sight++;
+                    bool clear=true;
+                    for(int t=1;t<10;t++)if(!Ground(Vector3.Lerp(from,q,t*.1f),out _,true)){clear=false;break;}
+                    if(!clear)continue;
+                    float score=5*dirt.normal.y-Abs(Abs(yaw)-24)*.018f-Abs(Distance(from,q)-5.35f)*.18f;
+                    foreach(var cell in coast.cells){
+                        if(cell.bounds.SqrDistance(q)>36)continue;
+                        foreach(var bush in cell.plants){
+                            float gap=Distance(q,bush.foot);
+                            if(bush.kind==WildAtlas.Cover.Sapling)score-=Max(0,3.24f-gap);
+                            else score-=Max(0,1.08f-gap)*(bush.kind==WildAtlas.Cover.Grass?.19f:.87f);
+                        }
+                    }
+                    if(score>top){top=score;best=q;}
+                }
+                if(float.IsNegativeInfinity(top))throw new InvalidOperationException(
+                    $"No ground for plant {i}/{path} near {from}, ground {ground}, space {space}, sight {sight}");
+                plants[type]=best-coast.origin;
+                used.Add(best);
+                Debug.Log($"BLOOM {i}/{path} {type} score={top:F2} approach={Distance(from,best):F2} at {best:F2}");
+            }
+            foreach(var p in plants)result.AppendLine(FormattableString.Invariant($"        new Vector2({p.x:F3}f,{p.z:F3}f),"));
+        }
+        Directory.CreateDirectory("Build");
+        File.WriteAllText("Build/trail-plants.txt",result.ToString());
+        Debug.Log("BLOOM DONE");
+    }
+
     public static void Run(){
         if(!Application.isBatchMode)throw new InvalidOperationException("Run the terrain survey in batch mode.");
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
