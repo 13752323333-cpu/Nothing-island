@@ -59,13 +59,7 @@ public static class RimChecks {
     static void CheckSpacing(Chart chart){
         var source=JsonUtility.FromJson<Chart>(Resources.Load<TextAsset>("Isles").text);
         IslandRelief.SpaceIslands(source);
-        var banks=new List<Vector3>();
-        for(int i=0;i<512;i++){
-            float angle=i*(2*PI/512);
-            var dir=new Vector3(Cos(angle),0,Sin(angle));
-            banks.Add(HiddenCove.Center+dir*HiddenCove.Coast(angle));
-            foreach(var land in chart.islands)banks.Add(land.P+dir*land.relief.Coast(dir.x,dir.z));
-        }
+        var banks=RimSurface.Banks(chart,512);
         float Gap(RimSurface rim,Vector3 center){
             float gap=float.PositiveInfinity;
             foreach(var bank in banks){
@@ -80,7 +74,7 @@ public static class RimChecks {
             if(field.isle>=0 || field.n!="Field1")continue;
             var rim=chart.rim[n++];
             float oldGap=Gap(rim,field.P),newGap=Gap(rim,rim.Center);
-            Need(newGap>=100 && newGap<oldGap,"sea crossing "+rim.index+" "+oldGap+" -> "+newGap);
+            Need(newGap>=42 && newGap<=65 && newGap<oldGap,"sea crossing "+rim.index+" "+oldGap+" -> "+newGap);
             Need(Angle(ProjectOnPlane(field.P,up),ProjectOnPlane(rim.Center,up))<.1f,"bearing "+rim.index);
             before+=oldGap;after+=newGap;closest=Min(closest,newGap);
         }

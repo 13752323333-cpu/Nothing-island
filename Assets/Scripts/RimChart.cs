@@ -6,7 +6,7 @@ using static UnityEngine.Mathf;
 // of a letter that has yet to be found.
 public sealed partial class IslandGame {
     static readonly Vector2 RimCenter=new Vector2(250,221);
-    const float RimScale=.164f;
+    const float RimScale=.18f;
     static Vector2 MailPoint(Vector3 q)=>RimCenter+new Vector2(q.x,-q.z)*RimScale;
     static Vector2 MailMarker(Vector3 q)=>RimCenter+Vector2.ClampMagnitude(MailPoint(q)-RimCenter,158);
     void ChangeMailChart(){
@@ -22,7 +22,7 @@ public sealed partial class IslandGame {
     }
     int PickPost(Vector2 cursor){
         int pick=-1;
-        float best=17.9f*17.9f;
+        float best=14.5f*14.5f;
         foreach(var r in meadow.chart.rim){
             float d=(MailPoint(r.Center)-cursor).sqrMagnitude;
             if(d>=best)continue;
@@ -32,7 +32,7 @@ public sealed partial class IslandGame {
     }
     int PickDeck(Vector2 cursor){
         int best=-1;
-        float radius=9.23f*9.23f;
+        float radius=7.7f*7.7f;
         var docks=meadow.wild.ports.docks;
         for(int i=0;i<docks.Length;i++){
             float d=(MailPoint(docks[i].landing)-cursor).sqrMagnitude;
@@ -95,15 +95,15 @@ public sealed partial class IslandGame {
             var q=MailPoint(isles[i].Center);
             bool read=rimMail.Read(i);
             Color ink=i==goal?honey:read?sea:white;
-            if(active==i || goal==i)Halo(q,16.5f,1.74f,i==goal?honey:white);
-            Dot(q,13.1f,ink);
-            if(!read)Dot(q,11.8f,night);
+            if(active==i || goal==i)Halo(q,13.2f,1.47f,i==goal?honey:white);
+            Dot(q,10.7f,ink);
+            if(!read)Dot(q,9.5f,night);
             DrawStyledText(page.Box(q.x-13,q.y-12,26,24),(i+1).ToString(),text,13,read?UiMistDeep:ink,a);
         }
         for(int i=0;i<ports.docks.Length;i++){
             var dock=ports.docks[i];var q=MailPoint(dock.landing);
-            if(i==boat||i==deck)Halo(q,8.93f,1.56f,i==boat?honey:white);
-            float r=i==deck?5.65f:4.73f;
+            if(i==boat||i==deck)Halo(q,7.5f,1.29f,i==boat?honey:white);
+            float r=i==deck?4.9f:4.1f;
             Dot(q,r+.79f,night);
             Dot(q,r,honey);
             Dot(q-Vector2.up*r,1.36f,honey);

@@ -46,6 +46,11 @@ internal sealed class SkyPorts : System.IDisposable {
     static Color Spool(int i){
         return i/6==0?ForestMesh.C(0xf1bd8b):i/6==1?ForestMesh.C(0x93c3b7):ForestMesh.C(0xef9a81);
     }
+    // Metres off each mail leg, positive seaward. Where two headlands
+    // enclose the route, berth on the inside to keep the ship near land.
+    static readonly float[] BerthOffset={
+        78,-30,-74,50,32,-74, 31,32,-36,32,-60,32, -31,-52,32,32,32,32
+    };
     internal SkyPorts(Chart chart,Transform root){
         for(int k=0;k<SailBarge.Styles;k++){
             var model=new SailBarge(k,true);
@@ -58,10 +63,10 @@ internal sealed class SkyPorts : System.IDisposable {
             var a=chart.rim[i].landing;var b=chart.rim[(i+1)%Count].landing;
             var heading=ProjectOnPlane(b-a,up).normalized;
             var off=Cross(up,heading);
-            var mid=(a+b)*.5f;
+            var mid=Lerp(a,b,i==2?.395f:i==5?.43f:.5f);
             if(Dot(off,mid)<0)off=-off;
-            mid+=off*(30.5f+2.5f*Cos(i*3.79f));
-            mid.y=77+4.7f*Sin(2.153f*i);
+            mid+=off*BerthOffset[i];
+            mid.y=51+4.7f*Sin(2.153f*i);
             float swing=.245f*Sin(1.919f*i+.28f);
             var dock=docks[i]=new Mooring{origin=mid,yaw=Quaternion.LookRotation(heading+off*swing)};
             dock.landing=dock.At(0,0,SailBarge.Mooring);

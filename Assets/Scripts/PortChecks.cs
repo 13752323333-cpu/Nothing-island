@@ -19,9 +19,15 @@ public static class PortChecks {
         var motor=new SpiritMotor(new GameObject("Landing").transform,world.pools){branches=world.canopy};
         Physics.SyncTransforms();
         int samples=0;
+        var banks=RimSurface.Banks(world.chart,512);
+        float closest=float.PositiveInfinity,farthest=0;
         float clearance=10000;
         for(int i=0;i<SkyPorts.Count;i++){
             var m=ports.docks[i];var end=m.landing;
+            float gap=float.PositiveInfinity;
+            foreach(var bank in banks)gap=Min(gap,ProjectOnPlane(m.origin-bank,up).magnitude);
+            Need(gap>18 && gap<100,"mooring too close to shore or offshore "+i+" gap "+gap);
+            closest=Min(closest,gap);farthest=Max(farthest,gap);
             var r=world.chart.rim[i].landing;
             var next=world.chart.rim[(i+1)%SkyPorts.Count].landing;
             var front=ProjectOnPlane(next-r,up).normalized;
@@ -42,6 +48,7 @@ public static class PortChecks {
             Need(!world.chart.NeedsRescue(end) && !m.OnDeck(end+up*4),"false alarm "+i);
         }
         Need(clearance>12f,"direct crossing "+clearance);
+        Debug.Log($"PORT shore distances {closest:F1} to {farthest:F1} m");
         Debug.Log($"PORT {samples} open approaches; narrowest clear margin {clearance:F2} m");
         foreach(int hz in new[]{30,60,120})Trip(world,motor,hz);
         float t=0;int peak=0;

@@ -25,8 +25,7 @@ internal sealed partial class WildPlaces {
             }
             regions.Add(group);
         }
-        // The nearest two outer shores are more than 300 m apart. Keep a
-        // single flock, with individual phase, gait and alarm histories.
+        // A single flock serves the nearest strait. Keep individual gait and alarm histories.
         for(int j=0;j<rimFlock.Length;j++){
             var body=rimFlock[j]=world.friends.Spawn(j<=4?3:j-5,Vector3.zero);
             body.root.SetParent(root,false);
@@ -46,8 +45,11 @@ internal sealed partial class WildPlaces {
     }
     void Roam(Vector3 eye,Vector3 feet,MeadowWake wake,float t){
         int id=-1;
+        float best=128*128;
         foreach(var rim in atlas.rims){
-            if((eye-rim.Center).sqrMagnitude<89*89){id=rim.index;break;}
+            float d=Min((eye-rim.channel).sqrMagnitude,(eye-rim.Center).sqrMagnitude);
+            if(d>=best)continue;
+            best=d;id=rim.index;
         }
         bool change=id!=flockAt;
         if(!change && id<0)return;
@@ -68,12 +70,10 @@ internal sealed partial class WildPlaces {
             Vector3 q,dir;
             float hop=0;
             if(bird){
-                float w=4.16f/(size*.819f)+.012f*i;
-                float a=phase+t*w;
-                // Birds pass in front of the houses, outside the roof line.
-                float circle=Max(10.62f,size*(.729f+.061f*i));
+                float circle=10.6f+1.13f*i;
+                float a=phase+t*(4.16f/circle+.012f*i);
                 var radial=r.facing*Cos(a)+r.east*Sin(a);
-                q=r.Center+radial*circle+Y*(5.364f+.49f*i+.873f*Sin(3*a+phase));
+                q=r.channel+radial*circle+Y*(5.364f+.49f*i+.873f*Sin(3*a+phase));
                 dir=r.east*Cos(a)-r.facing*Sin(a)+Y*(.214f*Cos(3*a+phase));
                 var player=wake.Nearest(q,feet,out _);
                 float lift=1-InverseLerp(2.16f,10.91f,(q-player).magnitude);

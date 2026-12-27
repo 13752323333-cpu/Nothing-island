@@ -11,7 +11,7 @@ internal sealed partial class RimSurface {
     readonly Place rock;
     internal readonly int index,season;
     internal readonly float radius;
-    internal readonly Vector3 facing,east,lodge,landing;
+    internal readonly Vector3 facing,east,lodge,landing,channel;
     internal readonly Quaternion rotation;
     internal Vector3 Box=>lodge+rotation*new Vector3(0,1.097f,1.483f)*PostScale;
     internal Vector3 Center=>shelf.P;
@@ -24,7 +24,7 @@ internal sealed partial class RimSurface {
     static readonly int[] Turf={0x478954,0xaba054,0x65955b,0x949360,0xa96c39,0x507480,0x47927a};
     static readonly int[] Crag={0x4e615d,0x907556,0x5f6f60,0x99757a,0x976453,0x536685,0x457777};
     internal const int Count=18;
-    internal RimSurface(int id,Place a,Place b,Place trunk,float sourceRadius){
+    internal RimSurface(int id,Place a,Place b,Place trunk,float sourceRadius,Vector3 bank){
         index=id;shelf=a;rock=b;tree=trunk;
         season=Palettes[id];radius=sourceRadius*a.s;
         facing=Quaternion.Euler(0,Sin(id*3.89f)*17,0)*ProjectOnPlane(-a.P,up).normalized;
@@ -39,28 +39,47 @@ internal sealed partial class RimSurface {
         lodge=Center+facing*offset;
         landing=lodge+facing*Min(6.67f,radius*.295f);
         trunk.y=a.y-.046f;
+        // Fly above the channel between the two beaches, clear of the roofs.
+        var toward=ProjectOnPlane(bank-Center,up);
+        channel=Center+(toward+toward.normalized*radius)*.5f;
+        channel.y=Max(a.y,bank.y);
     }
-    // Keep the mail route's bearings. Shorten the open water, leaving
-    // room for the closer banks and moving each exported shell as a unit.
-    static void MoveInshore(Chart chart,Place field,Place cliff,Place tree,float radius){
-        var p=field.P;
-        var delta=ProjectOnPlane(p-HiddenCove.Center,up);
-        float gap=delta.magnitude-HiddenCove.Coast(Atan2(delta.z,delta.x));
-        foreach(var land in chart.islands){
-            delta=ProjectOnPlane(p-land.P,up);
-            gap=Min(gap,delta.magnitude-land.relief.Coast(delta.x,delta.z));
+    internal static List<Vector3> Banks(Chart chart,int samples){
+        var banks=new List<Vector3>(samples*(chart.islands.Length+1));
+        for(int i=0;i<samples;i++){
+            float angle=i*(Tau/samples);
+            var dir=Rad(angle);
+            banks.Add(HiddenCove.Center+dir*HiddenCove.Coast(angle));
+            foreach(var land in chart.islands)banks.Add(land.P+dir*land.relief.Coast(dir.x,dir.z));
         }
-        gap-=radius;
-        float travel=Max(0,Min(.38f*gap,gap-125));
-        var shift=ProjectOnPlane(p,up).normalized*travel;
+        return banks;
+    }
+    // Approach along the original bearing. The first contact with a circle
+    // around any bank leaves the same channel even beside a narrow headland.
+    static Vector3 MoveInshore(List<Vector3> banks,Place field,Place cliff,Place tree,float radius){
+        var p=ProjectOnPlane(field.P,up);
+        var dir=p.normalized;
+        var side=Cross(up,dir);
+        float reach=radius+55,outer=0;
+        var nearest=zero;
+        foreach(var bank in banks){
+            float across=Dot(side,bank);
+            if(Abs(across)>=reach)continue;
+            float along=Dot(dir,bank)+Sqrt(reach*reach-across*across);
+            if(along<=outer)continue;
+            outer=along;nearest=bank;
+        }
+        var shift=p-dir*outer;
         field.x-=shift.x;field.z-=shift.z;
         cliff.x-=shift.x;cliff.z-=shift.z;
         tree.x-=shift.x;tree.z-=shift.z;
+        return nearest;
     }
     internal static RimSurface[] Layout(Chart chart){
         float sourceRadius=chart.islands[1].relief.SourceRadius;
         var list=new List<RimSurface>();
         var fields=chart.outliers;
+        var banks=Banks(chart,256);
         foreach(var a in chart.props){
             if(a.isle>=0 || a.n!="Field1")continue;
             Place cliff=null,tree=null;
@@ -70,8 +89,8 @@ internal sealed partial class RimSurface {
                 if(b.n=="Laurel")tree=b;
             }
             if(cliff==null || tree==null || list.Count>=Count)throw new System.IO.InvalidDataException("Missing islet shell");
-            MoveInshore(chart,a,cliff,tree,sourceRadius*a.s);
-            var rim=new RimSurface(list.Count,a,cliff,tree,sourceRadius);
+            var bank=MoveInshore(banks,a,cliff,tree,sourceRadius*a.s);
+            var rim=new RimSurface(list.Count,a,cliff,tree,sourceRadius,bank);
             fields.Add(a);
             rim.Sow();
             list.Add(rim);
