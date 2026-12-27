@@ -543,7 +543,6 @@ public sealed partial class IslandGame : MonoBehaviour {
         var followEye=eye;
         focus+=look*Mathf.InverseLerp(.54f,1.89f,(eye-focus).magnitude);
         FrameInk(eye,ref focus);
-        mirrors.Insert(ritual.AtWindow || ritual.Threshold || trial!=null && !trial.ForestRun);
         if(trialStage!=null && trialStage.Scenic){
             view.fieldOfView=trialStage.Frame(view.aspect,ref eye,ref focus);
         }else if(ritual.Threshold){
@@ -560,6 +559,10 @@ public sealed partial class IslandGame : MonoBehaviour {
             view.fieldOfView=lens;
         }
         if(!FolkCamera(ref eye,ref focus))StudyCamera(dt,ref eye,ref focus);
+        // A portrait or detail shot can also put the lens inside the other
+        // traveller's wings. Match the close view on this camera only.
+        mirrors.Insert(!self.root.gameObject.activeSelf || ritual.AtWindow || ritual.Threshold ||
+            trial!=null && !trial.ForestRun);
         if(Visiting)VisitCamera(ref eye,ref focus);
         if(dewOpen && dewTab==1 && OnDeck)TerraceView(ref eye,ref focus);
         view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(focus-eye));
