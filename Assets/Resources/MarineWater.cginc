@@ -1,5 +1,23 @@
 #ifndef KONGLING_MARINE_WATER
 #define KONGLING_MARINE_WATER
+// MarineLight projects the solid scene twice. R stores height looking
+// along the refracted ray, G stores overhead cover in the same metre units.
+float2 MarineProjection(float3 q,float3 sun,float scale){
+    return .5+(q.xz-(q.y+40)*sun.xz/sun.y)*scale;
+}
+float MarineKey(sampler2D atlas,float3 q,float3 sun,float scale,float texel){
+    float2 uv=MarineProjection(q,sun,scale);
+    float2 off=float2(.71,.42)*texel;
+    float4 h=float4(tex2Dlod(atlas,float4(uv+off,0,0)).r,
+                    tex2Dlod(atlas,float4(uv-off,0,0)).r,
+                    tex2Dlod(atlas,float4(uv+float2(-off.y,off.x),0,0)).r,
+                    tex2Dlod(atlas,float4(uv+float2(off.y,-off.x),0,0)).r);
+    return dot(1-smoothstep(.16,.83,h-q.y),float4(.25,.25,.25,.25));
+}
+float MarineSky(sampler2D atlas,float3 q,float scale){
+    float roof=tex2Dlod(atlas,float4(.5+q.xz*scale,0,0)).g;
+    return 1-smoothstep(.35,2.1,roof-q.y);
+}
 // x is vertical displacement, yz the exact surface gradient, w curvature.
 // Spatial frequencies in radians per metre, deep water dispersion w²=gk.
 float4 GravityTrain(float2 p,float time,float2 dir,float k,float a,float phase){

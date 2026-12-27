@@ -8,6 +8,17 @@ internal static class IslandResources {
         else Object.DestroyImmediate(item);
     }
 
+    // Only for our own CreateDynamicFontFromOSFont instances. Unity
+    // creates an individual material and atlas that outlive the font.
+    internal static void FreeRuntimeFont(Font font){
+        if(!font)return;
+        var ink=font.material;
+        var sheet=ink?ink.mainTexture:null;
+        Free(font);
+        Free(ink);
+        Free(sheet);
+    }
+
     // Only for hierarchies which own their generated meshes. A shoal or a
     // collision hull can reference the same mesh from several components.
     internal static void FreeMeshes(Transform root,bool colliders=false){

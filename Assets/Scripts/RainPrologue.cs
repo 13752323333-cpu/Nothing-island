@@ -164,7 +164,7 @@ public sealed class RainPrologue : MonoBehaviour {
     void OnDisable(){Restore();}
     void OnDestroy(){
         Restore();
-        if(letters)Destroy(letters);
+        IslandResources.FreeRuntimeFont(letters);
     }
     void OnGUI(){
         if(!active || !game)return;

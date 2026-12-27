@@ -92,6 +92,7 @@ public sealed partial class DeepSea : IDisposable {
         }
         isle=index;
         root.gameObject.SetActive(true);
+        BindWaterLight();
         ResetStory();
         echo=-100;answering=-1;
         Array.Clear(routes,0,routes.Length);
@@ -102,6 +103,7 @@ public sealed partial class DeepSea : IDisposable {
     }
     public void Close(){
         ClearChart();
+        UnbindWaterLight();
         if(root)root.gameObject.SetActive(false);
         isle=-1;
     }
@@ -127,9 +129,8 @@ public sealed partial class DeepSea : IDisposable {
     }
     public void Step(float t,Vector3 p,Vector3? guest=null){
         if(!Active)return;
-        partner=guest;
+        PlaceSwimmers(p,guest);
         mat.SetFloat("_T",t);mat.SetFloat("_Lit",Progress);
-        mat.SetVector("_Diver",p);
         School(t,p-Origin);
         VisitNeighbors(t,p-Origin);
         AdvanceStory(t,p);
@@ -147,11 +148,12 @@ public sealed partial class DeepSea : IDisposable {
         return motor.Dive(ref drift,dt);
     }
     void Clear(){
+        UnbindWaterLight();
         ferryLights.Clear();
         IslandResources.FreeMeshes(root,true);
         IslandResources.Free(glass);glass=null;
         IslandResources.Free(veil);veil=null;
-        IslandResources.Free(letterInk);letterInk=null;
+        IslandResources.FreeRuntimeFont(letterInk);letterInk=null;
         IslandResources.Free(whaleCall);whaleCall=null;voice=answer=null;
         IslandResources.Free(sediment);sediment=null;
         IslandResources.Free(lightMap);IslandResources.Free(mat);built=-1;

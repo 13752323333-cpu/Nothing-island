@@ -204,7 +204,7 @@ public sealed class TravelerEntrance : MonoBehaviour {
     void Release(){
         if(stage)Destroy(stage);
         if(glade)Destroy(glade);
-        if(titleFont)Destroy(titleFont);
-        if(textFont)Destroy(textFont);
+        IslandResources.FreeRuntimeFont(titleFont);titleFont=null;
+        IslandResources.FreeRuntimeFont(textFont);textFont=null;
     }
 }

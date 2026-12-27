@@ -6,6 +6,13 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 public static class DeepCheck {
+    internal static void CheckShaders(){
+        foreach(string name in new[]{"Undersea","Traveler"}){
+            var shader=Resources.Load<Shader>(name);
+            if(!shader || !shader.isSupported || ShaderUtil.ShaderHasError(shader))
+                throw new InvalidDataException("Cannot render dive with "+name+" on "+SystemInfo.graphicsDeviceType);
+        }
+    }
     [MenuItem("Kongling/Check Deep Seas")]
     public static void Capture(){
         if(EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)throw new Exception("Use Edit mode");
@@ -15,6 +22,7 @@ public static class DeepCheck {
         bool async=ShaderUtil.allowAsyncCompilation;
         try{
             ShaderUtil.allowAsyncCompilation=false;
+            CheckShaders();
             SceneManager.SetActiveScene(scene);
             var world=new Meadow();
             using var cove=new HiddenCove(world.pools);
@@ -54,6 +62,11 @@ public static class DeepCheck {
             }
             for(int i=0;i<DeepSea.Names.Length;i++){
                 sea.Open(i);
+                var cell=Shader.GetGlobalVector("_SwimCell");
+                var sun=Shader.GetGlobalVector("_SwimSun");
+                if((Vector3)cell!=sea.Origin || cell.w<=0 || sun.y<.66f ||
+                   !Shader.GetGlobalTexture("_SwimDepth"))
+                    throw new Exception("Traveler light not bound to sea "+i);
                 sea.CheckGardens(motor);
                 var b=sea.Ruin;float t=18+i*1.14f;
                 sea.Step(t,b);
@@ -76,6 +89,7 @@ public static class DeepCheck {
                 Shot("Cave"+i,sea.Passage(.365f),sea.Pearl,t+3,5);
                 Shot("Entry"+i,sea.Passage(0)+new Vector3(-1,1,-9),sea.Passage(.035f),t+1,5);
             }
+            CheckShaders(); // Some variants compile only on the first draw.
             Debug.Log("Deep water photos "+path);
         }finally{
             RenderTexture.active=original;ShaderUtil.allowAsyncCompilation=async;
@@ -184,6 +198,8 @@ public static class DeepCheck {
                     throw new Exception("Escaped water volume");
             }
             sea.Close();
+            if(Shader.GetGlobalVector("_SwimCell").w!=0 || Shader.GetGlobalTexture("_SwimDepth"))
+                throw new Exception("Sea lighting leaked into the spring");
             var exit=motor.Reset(sea.Exit,false);
             if((exit-water).magnitude>1.3f || world.pools.At(exit)!=pool)throw new Exception("Wrong exit");
             Debug.Log("Deep swim pass "+springs+" island "+pool.isle);

@@ -18,6 +18,11 @@ Shader "Kongling/Traveler" {
         #pragma fragment frag
         #include "UnityCG.cginc"
         #include "LumenAtmosphere.hlsl"
+        #include "MarineWater.cginc"
+        sampler2D _SwimDepth;
+        float4 _SwimCell,_SwimSun,_SwimTint;
+        float3 _SwimCore,_SwimGate;
+        float4 _SwimLamps[4];
         sampler2D _MainTex;
         float _Surface;
         float4 _WingDye;
@@ -35,6 +40,52 @@ Shader "Kongling/Traveler" {
             o.normal=UnityObjectToWorldNormal(v.normal);
             o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
             return o;
+        }
+        // Keep the portrait fill, but let the same roof and refracted sun
+        // that light the surrounding water reach the hair, skin and wings.
+        float3 DiveLight(float3 paint,float3 p,float3 n,float rim){
+            float3 q=p-_SwimCell.xyz;
+            float3 sun=_SwimSun.xyz;
+            float depth=max(0.,-q.y);
+            float sky=MarineSky(_SwimDepth,q+n*.16,_SwimCell.w);
+            float beam=MarineKey(_SwimDepth,q+n*.12,sun,_SwimCell.w,_SwimTint.w);
+            float2 hit=q.xz+depth*sun.xz/sun.y;
+            float focus=FocusedLight(hit,depth,_SkyClock);
+            float up=saturate(.5+.5*n.y);
+            float facing=saturate(dot(n,sun));
+            float3 spectrum=lerp(float3(.99,1.,1.),float3(.855,.94,1.),smoothstep(6.,68.,depth));
+            float3 ambient=lerp(float3(.80,.855,.936),float3(.957,.981,1.),sky);
+            float3 tint=spectrum*ambient*(.90+.10*_SwimSun.w);
+            // A little subsurface warmth survives on the face and hands.
+            float flesh=(_Surface==0. || _Surface==3.)?saturate((paint.r-paint.b)*6.+.24):0.;
+            float3 color=paint*lerp(tint,1.,.47*flesh);
+            // Retain the fine folds and the silhouette against a luminous
+            // grotto. Transparent wing membranes keep their silver edges.
+            float fold=smoothstep(.08,.63,rim);
+            if(_Surface<4. && _Surface!=1.)
+                color*=.9+.13*up-.205*fold*(1.-.56*sky);
+            float3 rays=paint*float3(.72,.95,1.)*beam*facing*(.044+.32*focus)*_SwimSun.w;
+            // Light from the pearl and the ruin can reach the underside
+            // of a sleeve even when the chamber blocks the sky.
+            float3 toPearl=_SwimCore-p,toGate=_SwimGate-p;
+            float a=dot(toPearl,toPearl),b=dot(toGate,toGate);
+            float glow=(.37+.63*saturate(dot(n,toPearl)*rsqrt(a+.01)))*8.6/(7.+a)
+                      +(.21+.79*saturate(dot(n,toGate)*rsqrt(b+.01)))*2.3/(6.+b);
+            // Match the throw and falloff used by ForestMesh.LightPools.
+            [unroll] for(int j=0;j<4;j++){
+                float3 v=_SwimLamps[j].xyz-q;
+                float r=dot(v,v);
+                float incident=saturate(dot(v,n)*rsqrt(.08+r));
+                float fade=saturate(1.-r/24.);
+                glow+=_SwimLamps[j].w*fade*fade*(.23+.77*incident)/(1.+.71*r);
+            }
+            float3 lamp=_SwimTint.rgb;
+            float3 spill=lamp*lamp*glow*(.16+paint*.64);
+            spill+=lamp*(.023+.061*rim)*(1.-sky)*(.6+.4*up);
+            // Compress the added energy smoothly near white. The shallow
+            // wave crests should not erase the garment seams or wing veins.
+            float3 extra=rays+spill,room=max(.002,.98-color);
+            return color+room*extra/(room+extra);
         }
         float4 frag(io i):SV_Target{
             ClearNearLens(i.pos.xy,i.world);
@@ -102,6 +153,9 @@ Shader "Kongling/Traveler" {
             float3 scene=LumenLight(paint,LinearToGammaSpace(base),n,view,i.world,weight);
             float shade=_Surface==1.?.02:_Surface==2.?.058:_Surface>=4.?.16:.043;
             paint=max(scene,paint-shade*(1.+1.5*saturate(_WaterView)));
+            if(_SwimCell.w>0 && _WaterView>0 && unity_OrthoParams.w<.5 &&
+               all(abs(i.world-_SwimCell.xyz)<float3(132,112,132)))
+                paint=lerp(paint,DiveLight(paint,i.world,n,edge),saturate(_WaterView));
             #ifndef UNITY_COLORSPACE_GAMMA
                 paint=GammaToLinearSpace(paint);
             #endif

@@ -19,6 +19,7 @@ Shader "Kongling/Undersea" {
     float4 _Memory,_MemoryColor,_Fires[4],_RuinBeam,_CaveBeam;
     float4 _RainScar;
     float3 _Origin,_Diver,_Ruin,_Core;
+    float4 _SwimPartner;
     float _T,_Lit,_Calf;
     float4 _Song;
     struct io{float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float kind:TEXCOORD2;float4 c:COLOR;float warm:TEXCOORD3;float3 skin:TEXCOORD4;float2 ink:TEXCOORD5;float3 reef:TEXCOORD6;};
@@ -76,20 +77,13 @@ Shader "Kongling/Undersea" {
         return exp(-sigma*max(0,path));
     }
     float2 Projected(float3 q){
-        return .5+(q.xz-(q.y+40)*_SeaSun.xz/_SeaSun.y)*_Atlas.x;
+        return MarineProjection(q,_SeaSun.xyz,_Atlas.x);
     }
     float Shadow(float3 q){
-        float2 uv=Projected(q);
-        float2 off=float2(.71,.42)*_Atlas.y;
-        float4 h=float4(tex2Dlod(_MarineDepth,float4(uv+off,0,0)).r,
-                        tex2Dlod(_MarineDepth,float4(uv-off,0,0)).r,
-                        tex2Dlod(_MarineDepth,float4(uv+float2(-off.y,off.x),0,0)).r,
-                        tex2Dlod(_MarineDepth,float4(uv+float2(off.y,-off.x),0,0)).r);
-        return dot(1-smoothstep(.16,.83,h-q.y),float4(.25,.25,.25,.25));
+        return MarineKey(_MarineDepth,q,_SeaSun.xyz,_Atlas.x,_Atlas.y);
     }
     float SkyAccess(float3 q){
-        float roof=tex2Dlod(_MarineDepth,float4(.5+q.xz*_Atlas.x,0,0)).g;
-        return 1-smoothstep(.35,2.1,roof-q.y);
+        return MarineSky(_MarineDepth,q,_Atlas.x);
     }
     // Approximate forward scatter in the short, lit water column around
     // a pearl. Stop at the first opaque surface, including the near wall.
@@ -121,6 +115,23 @@ Shader "Kongling/Undersea" {
             glow.y=shaft*saturate((1600-range2)/700);
         }
         return glow;
+    }
+    // An analytic penumbra from the swimmer's capsule on nearby solid
+    // surfaces. Broaden the footprint with depth below the swimmer.
+    float2 SwimShade(float3 foot,float3 receiver,float3 light){
+        float3 v=foot-receiver;
+        float r2=dot(v,v);
+        if(r2>=81.)return 0.;
+        float contact=.32*exp2(-1.21*r2);
+        v.y+=1.;
+        float t=dot(v,light);
+        float3 delta=v-t*light;
+        float3 axis=float3(0,1,0)-light.y*light;
+        delta-=axis*clamp(dot(axis,delta)/max(.06,dot(axis,axis)),-.55,.55);
+        float width=.34+.13*max(0.,t);
+        float projected=exp2(-1.5*dot(delta,delta)/(width*width));
+        float fade=smoothstep(.1,.82,t)*(1.-smoothstep(1.3,7.8,t));
+        return float2(contact,.73*projected*fade);
     }
     float3 WaterPath(float3 scene,float3 q,float3 dir,float distanceToEye){
         float3 eye=_WorldSpaceCameraPos-_Origin;
@@ -182,7 +193,12 @@ Shader "Kongling/Undersea" {
         float bloom=litCore.x+.77*litGate.x;
         float beams=litCore.y+litGate.y;
         float3 glint=lerp(_Lamp.rgb*_Lamp.rgb,float3(.53,.86,1),.23);
-        return scene*trans+radiance*(1-trans)+glint*bloom*.32+accent*beams*.54;
+        float3 water=scene*trans+radiance*(1-trans)+glint*bloom*.32+accent*beams*.54;
+        // Adapt once for the whole view near the brighter pearls, keeping
+        // the narrow light shaft distinct from the surrounding stone.
+        float close=1.-smoothstep(16.,225.,dot(toPearl,toPearl));
+        float bright=smoothstep(.40,.86,dot(accent,float3(.24,.68,.08)));
+        return water*(1.-.35*close*bright);
     }
     float3 Ceiling(float3 q,float3 ray){
         float4 swell=SeaWaves(q.xz,_T);
@@ -308,6 +324,9 @@ Shader "Kongling/Undersea" {
         float3 slope=ddx(relief)*r1+ddy(relief)*r2;
         n=normalize(n-clamp(slope*sign(det)/max(1e-6,abs(det)),-.42,.42)*nearDetail);
         float shadow=Shadow(q+n*.12);
+        float2 swimmer=SwimShade(_Diver,i.p,L);
+        if(_SwimPartner.w>.5)swimmer=max(swimmer,SwimShade(_SwimPartner.xyz,i.p,L));
+        shadow*=1.-swimmer.y;
         float open=SkyAccess(q+n*.16);
         // The broad skylight reaches into blue shadow. The narrow transmitted
         // lobe keeps some green at the shallow end of the descending path.
@@ -458,6 +477,7 @@ Shader "Kongling/Undersea" {
         c+=spill*(diffuse+.042)*i.warm*(1-.92*step(16.5,k)*(1-step(19.5,k)));
         float3 torch=_Diver-i.p;
         c+=float3(.39,.512,.56)*diffuse*(k>12.5?.28:1)*(.1+.9*saturate(dot(normalize(torch+.0001),n)))/(1+dot(torch,torch)*.24);
+        c*=1.-swimmer.x*(1.-beacon);
         // Local, reversible ink in the actual water column. Leave the light
         // path, cave exits and the rest of the sea visible in both states.
         [branch] if(i.reef.x>.5){

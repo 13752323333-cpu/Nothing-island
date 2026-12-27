@@ -360,6 +360,6 @@ internal sealed partial class ShoreKin : System.IDisposable {
         Release(petal);
         foreach(var tr in models)Release(tr);
         foreach(var tr in returned)Release(tr);
-        Free(script);Free(ink);
+        IslandResources.FreeRuntimeFont(script);Free(ink);
     }
 }

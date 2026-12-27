@@ -22,6 +22,31 @@ public sealed partial class DeepSea {
         throw new Exception("Stalled following garden route "+Names[isle]+" / "+GardenName(ChartTarget)+" at "+(pos-Origin));
     }
     public void CheckGardens(SpiritMotor motor){
+        if(isle==TideMoment.Letter){
+            var second=RelicWork.Hand();
+            second.RequestCharactersInTexture(RelicWork.SeatLine,96,FontStyle.Normal);
+            var ink=second.material;
+            var sheet=ink.mainTexture;
+            if(ink==letterInk.material || sheet==letterInk.material.mainTexture)
+                throw new Exception("Letter and shore must have independent writing materials");
+            IslandResources.FreeRuntimeFont(second);
+            if(second || ink || sheet || !letterInk.material.mainTexture)
+                throw new Exception("Letter font atlas lifetime");
+        }
+        var local=GardenPin(0);
+        var other=GardenPin(1);
+        PlaceSwimmers(local,other);
+        if((Vector3)mat.GetVector("_Diver")!=local || mat.GetVector("_SwimPartner").w!=1 ||
+           (Vector3)mat.GetVector("_SwimPartner")!=other)
+            throw new Exception("Missing second swimmer "+Names[isle]);
+        PlaceSwimmers(local,Arrival((isle+1)%Names.Length));
+        if(partner.HasValue || mat.GetVector("_SwimPartner")!=Vector4.zero)
+            throw new Exception("Visitor outside the cell casts a shadow");
+        PlaceSwimmers(local,other);
+        Close();
+        Open(built);
+        if((Vector3)mat.GetVector("_Diver")!=Arrival(isle) || mat.GetVector("_SwimPartner")!=Vector4.zero)
+            throw new Exception("Reopened sea kept the previous swimmers");
         if(windowCount!=windows.Length)throw new Exception("Missing sea passage "+Names[isle]);
         // The side ledges descend with the channel. Check both flanks
         // independently from the centreline used by the swimming test.
