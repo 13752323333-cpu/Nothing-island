@@ -4,151 +4,179 @@ using static VillageMesh;
 
 internal sealed partial class Islander {
     void Coiffure(VillageMesh m){
-        float split=id==5?.032f:id==6?-.048f:id==3?-.029f:id==1?.051f:.013f;
+        bool girl=id==3,smith=id==4,granny=id==5,elf=id==0;
+        float part=granny||girl?0:id==1?.047f:id==6?-.038f:.014f;
+        float high=girl?.306f:smith?.274f:granny?.299f:.287f;
         Vector3 Crown(float a,float t){
             float front=Cos(a);
-            float brow=Lerp(-.127f,.129f,SmoothStep(0,1,InverseLerp(-.21f,.86f,front)));
-            brow+=.017f*Sin(a*4+id)*Max(0,front);
-            float angle=Lerp(Asin((brow-.002f)/.284f),1.57f,t);
-            var q=Rad(a+split*Sin(PI*t));
-            return H+V(q.x*(Cheek+.025f)*Cos(angle),.002f+.284f*Sin(angle),-.021f+q.z*.241f*Cos(angle));
+            float brow=Lerp(girl?-.174f:smith?-.083f:-.113f,girl?.092f:granny?.132f:.118f,
+                SmoothStep(0,1,InverseLerp(-.286f,.907f,front)));
+            brow+=.014f*Sin(a*4+id)*Max(0,front)+.025f*Sin(a*3+.89f*id)*Max(0,-front);
+            float angle=Lerp(Asin(brow/high),PI*.4999f,t);
+            var d=Rad(a+part*Sin(PI*t));
+            float r=Cos(angle);
+            return H+V(d.x*(Cheek+(girl?.042f:.022f))*r,high*Sin(angle),-.018f+d.z*(girl?.266f:.24f)*r);
         }
-        m.Surface(21,57,(u,t)=>Crown(Tau*u,t),hair,Hair,(u,t)=>hair*(.69f+t*.42f));
-        // Locks comb back from the temples. The final few at either side
-        // turn around the ear rather than ending at a straight hairline.
-        int count=id==2?16:24;
+        m.Surface(28,61,(u,t)=>Crown(u*Tau,t),hair,Hair,(u,t)=>hair*
+            (.78f+.21f*Sin(t*2.37f)+.038f*Sin(Tau*29*u+3*t)));
+        // Brushed sections narrow at the crown. The temples curve back past
+        // the ears, leaving a readable hairline below a bun or a headband.
+        int count=smith?29:24;
         for(int j=0;j<count;j++){
-            float a=Tau*(j+.12f)/count;
-            float angle=DeltaAngle(0,a*Rad2Deg)*Deg2Rad;
-            float tilt=Sin(a*2+id)*.12f-Sign(angle)*.22f;
-            float body=1+.19f*Sin(17.17f*j);
+            float a=Tau*(j+.149f)/count;
+            float side=Sign(Sin(a));
+            float thickness=1+.146f*Sin(17.17f*j);
             Vector3 Lock(float t){
-                float d=a+tilt*t;
-                return Crown(d,t)+Rad(d)*(.009f*body*Sin(PI*t))+Y*(.007f*Sin(PI*t));
+                float angle=a+(.092f*Sin(2*a+id)-side*(granny?.397f:.231f))*Sin(t*PI);
+                return Crown(angle,t)+Rad(angle)*(.006f*thickness*Sin(t*PI))+Y*(.004f*Sin(PI*t));
             }
-            var dye=hair*(.865f+.231f*Cos(3.81f*j));
-            if(id==4 && j%6==0)dye=Color.Lerp(dye,pearl,.138f);
-            m.Sweep(Lock,t=>new Vector2(.034f*body*Cos(1.42f*t),.018f)*(.12f+Sin(PI*Pow(t,.64f))),
-                Rad(a+PI*.5f),dye,Hair,15,8);
+            var tone=hair*(.943f+.093f*Cos(j*3.71f));
+            m.Sweep(Lock,t=>new Vector2(.034f*thickness*Cos(1.41f*t),smith?.01f:.014f)*
+                (.061f+Sin(PI*Pow(t,.736f))),Rad(a+PI*.5f),tone,Hair,17,8);
+        }
+        if(girl)Fringe(m);
+        for(int k=0;k<19;k++){
+            float a=PI*.513f+PI*.974f*k/18;
+            var q=Crown(a,.046f);
+            var d=Rad(a);
+            var tip=Crown(a-.048f,0)-Y*((girl?.03f:.027f)+.022f*Sin(k*8))+d*.006f;
+            m.Sweep(t=>Arc(q,q+d*.026f-Y*.031f,tip,t),
+                t=>new Vector2(.023f,.007f)*(.037f+1-t*t),
+                Vector3.Cross(Y,d),hair*(.944f+.063f*Sin(k*9)),Hair,9,6);
         }
         for(int s=-1;s<=1;s+=2){
-            int countBangs=id==2||id==5?2:4;
-            for(int j=0;j<countBangs;j++){
-                float b=j/(float)countBangs;
-                Vector3 start=H+V(split,.218f+.023f*b,.111f-.061f*b);
-                Vector3 finish=H+V((Cheek+.005f)*s,.061f-.184f*b,.048f+.052f*b);
-                Vector3 mid=H+V(s*(.177f+.039f*b),.109f+.181f*b,.244f-.065f*b);
-                if(id==1 || id==6)mid.y-=.041f*(s==1?1:.53f);
-                m.Sweep(t=>Arc(start,mid,finish,t),t=>new Vector2(.055f,.028f)*(.09f+Sin(PI*Pow(t,1.14f))),
-                    Y,hair*(1.24f-.113f*j),Hair,21,10);
-            }
-            if(female){
-                var start=H+V((Cheek-.019f)*s,.103f,.093f);
-                m.Sweep(t=>Arc(start,H+V(.174f*s,-.031f,.141f),H+V(.163f*s,-.19f,.117f),t)+X*(.014f*Sin(t*Tau)*s),
-                    t=>new Vector2(.024f,.013f)*(.025f+1-t*t),X,hair*1.19f,Hair,19,8);
-                m.Egg(H+V(s*.072f,-.069f,-.176f),V(.116f,.216f,.082f),hair*.93f,Hair,22,18);
-            }
-        }
-        if(id!=2 && id!=5){
-            // A tapered parting and a few loose wisps soften the meeting
-            // of the two combed sections without covering the eyebrows.
-            for(int j=0;j<4;j++){
-                float sign=id==0 || id==3?-1:1;
-                float f=j/3f;
-                var a=H+V(-sign*.078f,.226f,.112f);
-                var b=H+V(sign*(.054f+.089f*f),.091f+.006f*j,.18f-.093f*f);
-                var mid=H+V(sign*.012f,.115f+.074f*f,.272f);
-                m.Sweep(t=>Arc(a,mid,b,t),t=>new Vector2(.036f,.016f)*(.026f+.91f*Sin(PI*t)),
-                    X,hair*(.978f+.134f*Sin(7*j)),Hair,21,9);
-            }
-        }
-        if(id==1){
-            // The narrow copper frames rest on the contours of the nose.
-            m.Curve(H+V(-.025f,.002f,.205f),H+V(0,.024f,.22f),H+V(.025f,.002f,.205f),.0049f,.0049f,gold,Gold);
-            for(int s=-1;s<=1;s+=2){
-                var center=H+V(s*.085f,-.007f,.199f);
-                var axis=V(.067f*s,0,-.013f);
-                m.Ring(center,axis,Y*.058f,.0043f,ochre,Gold,42);
-                m.Line(t=>center+axis*Cos(PI*t)+Y*(.058f*Sin(PI*t)),.0051f,.0045f,hide,Wood,23);
-                m.Rod(center+axis,H+V(s*.193f,.017f,.148f),.0046f,gold,Gold);
-                m.Curve(H+V(s*.193f,.017f,.148f),H+V(.222f*s,.032f,.039f),H+V(s*.19f,-.027f,-.031f),.0053f,.0061f,ochre,Wood);
-                m.Egg(center+axis,V(.008f,.008f,.009f),gold,Gold,13,9);
-            }
-        }
-        if(id==0 || id==3){
-            // Buds and leaves sit on a comb just behind the front locks.
-            var bloom=id==0?Dye(0xe3dab3):Dye(0xffcf9d);
-            int side=id==0?-1:1;
-            var baseOfComb=H+V(side*.185f,.156f,.099f);
-            m.Rod(baseOfComb-V(.037f*side,.066f,0),baseOfComb+V(.054f*side,.087f,0),.0068f,wood,Wood);
-            for(int i=0;i<6;i++){
-                var d=V(side*Cos(.84f*i),Sin(.84f*i),-.35f);
-                var end=baseOfComb+d*(.098f+.044f*Sin(9*i));
-                m.Sweep(t=>Arc(baseOfComb,baseOfComb+d*.08f+Y*.038f,end,t),
-                    t=>new Vector2(.024f*(.03f+Sin(t*PI)),.007f),V(-d.y,d.x,.1f),
-                    i%2==0?lichen:jade,Silk,11,7);
-            }
-            Bloom(m,baseOfComb+Z*.014f,bloom,.071f);
-            Bloom(m,baseOfComb+V(-.054f*side,.036f,.03f),id==0?pearl:robe,.037f);
-            for(int i=0;i<2;i++){
-                var a=baseOfComb+X*(i*side*.036f);
-                var b=a+V(side*.044f,-.081f-i*.059f,.012f);
-                m.Curve(a,a+V(side*.039f,0,.011f),b,.0031f,.0025f,gold,Gold);
-                m.Egg(b,V(.009f,.019f,.009f),pearl,Glaze,10,8);
-            }
-        }
-        if(id==5){
-            var pin=H+V(.186f,.093f,.102f);
-            m.Rod(pin+V(-.071f,-.058f,-.088f),pin+V(.064f,.083f,.028f),.0062f,gold,Gold);
-            m.Ring(pin,X*.04f-Z*.016f,Y*.045f,.0049f,gold);
-            m.Egg(pin,V(.027f,.036f,.018f),jade,Glaze,18,14);
-        }
-        if(id==6){
-            var p=H+V(-.209f,.033f,.018f);
-            var d=V(-.18f,-.2f,-1).normalized;
-            m.Rod(p-d*.146f,p+d*.171f,.012f,straw,Wood);
-            m.Line(t=>p+d*(.171f+.034f*t),.013f,.002f,indigo,Felt,4);
-            m.Ring(p-d*.068f,X*.014f,Y*.014f,.0037f,red,Silk);
-        }
-        if(id==2)return;
-        if(id==4 || id==6){
-            var cloth=id==4?red:indigo;
-            m.Surface(5,48,(u,t)=>H+Y*(.112f+t*.066f+.022f*Sin(Tau*u))+Rad(Tau*u)*(id==4?.242f-.032f*t:.232f-.031f*t)-Z*.018f,
-                      cloth,Silk);
-            for(int i=-1;i<=1;i+=2){
-                var p=H+V(id==4?-.219f:-.207f,.124f,-.083f);
-                m.Sweep(t=>p+V(-.107f*t,-.313f*t,-.174f*t)+V(.037f,.003f,.082f*i)*Sin(PI*t),
-                    t=>new Vector2(.028f+.014f*t,.006f),X,cloth,Silk);
-            }
-        }
-        var bun=H+V((id==0?.062f:0),id==5?.117f:.272f,-.111f);
-        int bunches=id==3?2:1;
-        for(int j=0;j<bunches;j++){
-            var b=bunches==1?bun:H+V(j==0?-.166f:.166f,.18f,-.077f);
-            var r=id==3?.095f:id==5?.149f:female?.124f:.091f;
-            m.Egg(b,V(r,r*.93f,r*.94f),hair,Hair,26,18);
-            for(int k=0;k<7;k++){
-                float d=(k-3)*.204f;
-                float size=Sqrt(1-d*d)*r;
-                m.Ring(b+Y*(d*r),X*size,Z*(size*.95f),r*.098f,hair*(.89f+.22f*Sin(k*14)),Hair,23);
-            }
-            m.Ring(b-Y*(r*.44f),X*(r*.949f),Z*(r*.94f),.013f,red,Silk);
-            var stick=V(.189f,.042f,-.067f);
-            m.Rod(b-stick,b+stick,.008f,gold);
-            m.Egg(b-stick,V(.019f,.025f,.021f),jade,Glaze);
-            if(female){
-                var tip=b+V(j==0?.089f:-.089f,.037f,.063f);
-                Bloom(m,tip,id==3?red:jade,.058f);
-                for(int k=0;k<3;k++){
-                    var a=tip+X*(k*.017f);
-                    var last=a-Y*(.078f+k*.026f);
-                    m.Rod(a,last,.0024f,gold);
-                    m.Egg(last,V(.009f,.017f,.009f),pearl,Glaze,12,8);
+            if(!girl && !smith && id!=6){
+                int strands=granny?5:id==2?2:4;
+                for(int j=0;j<strands;j++){
+                    float f=j/(float)(strands-1);
+                    var start=H+V(part,.18f+.082f*f,.154f-.067f*f);
+                    var mid=H+V(s*(.135f+.11f*f),.152f+.13f*f,.251f-.063f*f);
+                    var end=H+V(s*(Cheek+.009f),.013f-.084f*f,.069f-.111f*f);
+                    if(!granny && id!=2){
+                        mid.y-=(s>0 || elf?.041f:.025f)*(1-f);
+                        mid.z+=.024f*(1-f);
+                    }
+                    m.Sweep(t=>Arc(start,mid,end,t),
+                        t=>new Vector2(granny?.041f:.053f,.024f)*(.063f+Sin(PI*Pow(t,1.39f))),
+                        Y,hair*(1.079f-.036f*j),Hair,22,10);
                 }
             }
+            int n=elf || girl?3:granny?2:1;
+            for(int j=0;j<n;j++){
+                float length=elf?.327f:girl?.231f:granny?.136f:smith?.157f:.138f;
+                var start=H+V((Cheek-.027f)*s,.137f,.137f-.011f*j);
+                var tip=H+V((Cheek-.017f+.011f*j)*s,.106f-length+.037f*j,.093f-.025f*j);
+                if(smith || id==6){
+                    start=H+V((Cheek-.055f)*s,.149f,.073f);
+                    tip.z-=.013f;
+                }
+                var mid=H+V((Cheek+.027f+.009f*j)*s,.021f,.106f-.019f*j);
+                if(smith || id==6)mid=H+V((Cheek+.009f)*s,.044f,.103f);
+                m.Sweep(t=>Arc(start,mid,tip,t)+X*(s*.01f*Sin(Tau*t)),t=>
+                    new Vector2(girl?.026f:.019f,.014f)*(.05f+1-t*t),X,hair*(1.093f-.121f*j),Hair,18,8);
+            }
+        }
+        if(id==2)return;
+        if(smith || id==6)Headband(m);
+        if(smith)return;
+        if(girl){
+            for(int s=-1;s<=1;s+=2){
+                var b=H+V(.232f*s,.157f,-.092f);
+                Bun(m,b,.112f);
+                Bun(m,b+V(.026f*s,-.151f,-.024f),.071f);
+                var pos=b+V(s*.029f,.007f,.101f);
+                for(int j=0;j<4;j++){
+                    float a=j*.836f;
+                    var p=pos+V(.057f*s*Sin(a),.068f*Cos(a),-.023f*Sin(a));
+                    Blossom(m,p,Quaternion.Euler(-6,s*27,17*j),j%2==0?Dye(0xffae94):Dye(0xffdfad),j==1?.045f:.034f);
+                }
+                m.Curve(pos,pos+V(.11f*s,.011f,-.076f),pos+V(.061f*s,-.104f,-.052f),.0041f,.0021f,gold);
+                m.Egg(pos+V(.061f*s,-.105f,-.052f),Vector3.one*.012f,pearl,Glaze);
+            }
+            return;
+        }
+        var knot=H+(granny?V(0,-.051f,-.234f):elf?V(0,.284f,-.149f):
+            id==1?V(0,.214f,-.191f):V(0,.276f,-.138f));
+        float radius=elf?.127f:granny?.132f:.093f;
+        Bun(m,knot,radius);
+        var tie=granny?Dye(0x89899a):elf?lining:id==1?hide:indigo;
+        m.Ring(knot+V(0,granny?.024f:-.048f,.016f),X*(radius*.943f),
+            (granny?Y:Z)*radius,.012f,tie,Silk,25);
+        if(elf){
+            var twig=V(.249f,.072f,-.043f);
+            m.Rod(knot-twig,knot+twig,.007f,wood,Wood);
+            for(int s=-1;s<=1;s+=2){
+                var p=knot+V(s*.108f,-.031f,.042f);
+                for(int i=0;i<5;i++){
+                    float a=.197f+i*.351f;
+                    var end=p+V(s*(.067f+.103f*Sin(a)),.117f*Cos(a),.087f*Sin(a*2));
+                    Vector3 Leaf(float t)=>Arc(p,Vector3.Lerp(p,end,.49f)+Y*.066f,end,t);
+                    m.Sweep(Leaf,t=>new Vector2(.029f*(.036f+Sin(t*PI)),.008f),Y,
+                        i%2==0?lichen:jade*.74f,Silk,11,7);
+                    m.Line(t=>Leaf(t)+Z*.005f,.0039f,.0006f,accent,Silk,9,5);
+                }
+                for(int k=0;k<4;k++)
+                    m.Egg(p+V(s*.028f*k,.014f*Sin(7*k),.031f),Vector3.one*.013f,k==3?pearl:gold,Gold,10,6);
+            }
+        }else if(granny){
+            var d=V(.224f,.052f,.005f);
+            m.Rod(knot-d,knot+d,.0063f,gold);
+            m.Egg(knot-d,V(.017f,.016f,.012f),pearl,Glaze,14,9);
+        }else if(id==6){
+            var stick=V(.247f,.027f,-.026f);
+            m.Rod(knot-stick,knot+stick,.0093f,straw,Wood,9);
+            m.Line(t=>knot+stick*(1+.131f*t),.0093f,.002f,indigo,Felt,4);
+            m.Ring(knot-stick*.741f,Y*.011f,Z*.011f,.0039f,gold);
         }
     }
-    static void Bloom(VillageMesh m,Vector3 at,Color c,float r){
+    void Bun(VillageMesh m,Vector3 at,float r){
+        m.Egg(at,V(r,r*.958f,r*.976f),hair,Hair,26,16);
+        for(int i=0;i<9;i++){
+            float a=i*Tau/9;
+            Vector3 Lock(float t){
+                var q=Rad(a+t*2.099f);
+                float x=Sin(PI*t);
+                return at+r*V(q.x*x,-Cos(PI*t)*.908f,q.z*x);
+            }
+            m.Sweep(Lock,t=>new Vector2(.253f,.123f)*r*(.083f+Sin(t*PI)),
+                Rad(a+PI*.5f),hair*(.91f+.127f*Sin(i*7)),Hair,16,7);
+        }
+    }
+
+    void Fringe(VillageMesh m){
+        for(int i=-5;i<=5;i++){
+            float f=i/5f;
+            float x=.182f*f;
+            float h=.069f+.009f*Sin(7*i)+.027f*Pow(Abs(f),5);
+            var start=H+V(.36f*x,.293f,.052f);
+            var mid=H+V(x*.889f,.234f,.285f-.069f*f*f);
+            var end=H+V(x,h,.229f-.077f*f*f);
+            m.Sweep(t=>Arc(start,mid,end,t),t=>new Vector2(.031f,.015f)*
+                (.101f+Sin(PI*Pow(t,1.87f)*.837f)),X,hair*(.962f+.096f*Sin(9*i)),Hair,22,9);
+            m.Egg(end,V(.019f,.006f,.009f),hair,Hair,11,7);
+        }
+    }
+
+    void Headband(VillageMesh m){
+        bool smith=id==4;
+        var cloth=smith?Dye(0x933325):Dye(0x293c53);
+        Vector3 Wrap(float u,float t){
+            var a=u*Tau;
+            float y=.092f+.074f*t+.024f*Cos(a)-.044f*Pow(Max(0,-Cos(a)),2)+.01f*Sin(a+.917f);
+            float r=Sqrt(Max(.1f,1-Pow(y/.311f,2)));
+            return H+V((Cheek+.049f)*Sin(a)*r,y,.27f*Cos(a)*r-.019f);
+        }
+        m.Surface(9,54,Wrap,cloth,Linen,(u,t)=>cloth*(.931f+.119f*Sin(14*t+2*Tau*u)));
+        foreach(float t in new[]{0f,.92f})
+            m.Line(u=>Wrap(u,t),.0068f,.0068f,cloth*.83f,Linen,53,6);
+        var knot=Wrap(.521f,.341f);
+        m.Egg(knot,V(.044f,.037f,.024f),cloth,Silk);
+        for(int s=-1;s<=1;s+=2)
+            m.Sweep(t=>knot+V(s*.089f*t,-(.17f+.044f*s)*t,-.035f*Sin(PI*t)-.051f*t),
+                t=>new Vector2(.032f-.008f*t,.008f),X,cloth,Silk,15);
+    }
+
+    static void Blossom(VillageMesh m,Vector3 at,Quaternion turn,Color c,float r){
         for(int k=0;k<5;k++){
             float a=Tau*k/5;
             var d=V(Cos(a),Sin(a));
@@ -158,28 +186,33 @@ internal sealed partial class Islander {
                 float x=2*u-1;
                 float width=Pow(Max(0,Sin(PI*v)),.54f)*(.6f+.52f*v);
                 var lift=.11f*x*x+.19f*v*v+.071f*Sin(PI*v)-.049f*Hill(x*3.5f)*v;
-                return at+r*(d*(.077f+.99f*v-.09f*v*v*Hill(x*2.89f))+
-                    side*(x*.447f*width)+Z*lift);
+                return at+turn*(r*(d*(.077f+.99f*v-.09f*v*v*Hill(x*2.89f))+
+                    side*(x*.447f*width)+Z*lift));
             }
-            m.Surface(9,7,Petal,c,Silk,(u,v)=>Color.Lerp(c*.694f,Color.Lerp(c,pearl,.253f),v),false);
-            m.Line(t=>Petal(.5f,.02f+.83f*t)+Z*.0012f,r*.018f,r*.006f,Color.Lerp(c,pearl,.379f),Silk,8,5);
+            m.Surface(7,6,Petal,c,Silk,(u,v)=>Color.Lerp(c*.694f,Color.Lerp(c,pearl,.253f),v),false);
+            m.Line(t=>Petal(.5f,.02f+.83f*t)+turn*Z*.0012f,r*.018f,r*.006f,Color.Lerp(c,pearl,.379f),Silk,8,5);
         }
-        m.Egg(at+Z*(.15f*r),Vector3.one*(r*.314f),gold,Gold,11,8);
+        m.Egg(at+turn*Z*(.15f*r),Vector3.one*(r*.314f),gold,Gold,11,8);
     }
     void StrawHat(VillageMesh m){
-        var hat=H+Y*.394f-Z*.022f;
-        Vector3 Rim(float a,float r)=>hat+Rad(a)*r+Y*(-.647f*r+.184f*r*r+.009f*Sin(5*a)*r+r*.078f*Cos(a));
-        var straw=Dye(0xb27a39);
-        m.Surface(12,66,(u,t)=>Rim(u*Tau,t*.507f),straw,Wood,(u,t)=>straw*(.91f+.07f*Sin(110*u)+.09f*Cos(31*t)));
-        for(int i=1;i<=13;i++){
-            float radius=.507f*i/13;
-            m.Line(t=>Rim(Tau*t,radius),i==13?.013f:.0039f,i==13?.013f:.0039f,i==13?dark:straw*.733f,Wood,57,6);
+        var peak=H+Y*.447f-Z*.027f;
+        Vector3 Brim(float a,float r)=>peak+Rad(a)*r+Y*(-.769f*r+.385f*r*r+
+            r*.081f*Cos(a)+r*.017f*Sin(a*5));
+        var fiber=Dye(0xc09153);
+        const float width=.512f;
+        m.Surface(23,83,(u,t)=>Brim(u*Tau,t*width),fiber,Wood,
+            (u,t)=>fiber*(.997f+.073f*Sin(Tau*58*u)+.064f*Cos(61*t)));
+        m.Surface(11,64,(u,t)=>Brim(u*Tau,t*width)-Y*.012f,hide,Wood);
+        for(int i=1;i<=18;i++){
+            float r=width*i/18;
+            m.Line(t=>Brim(Tau*t,r),i==18?.012f:.0043f,i==18?.012f:.0043f,
+                i==18?ochre:fiber*.878f,Wood,61,5);
         }
-        for(int k=0;k<29;k++){
-            float a=Tau*k/29;
-            m.Line(t=>Rim(a,.506f*t),.0056f,.003f,straw*.8f,Wood,6,5);
+        for(int k=0;k<33;k++){
+            float a=Tau*k/33;
+            m.Line(t=>Brim(a,width*t)-Y*.013f,.0061f,.004f,fiber*.781f,Wood,9,5);
         }
-        for(int s=-1;s<=1;s+=2)m.Curve(H+V(.237f*s,.144f,.055f),H+V(.156f*s,-.10f,.095f),
-            H+V(0,-.274f,.159f),.0041f,.0054f,dark,Linen,24);
+        for(int s=-1;s<=1;s+=2)m.Curve(H+V(.228f*s,.14f,.041f),H+V(.181f*s,-.104f,.071f),
+            H+V(0,-.261f,.135f),.0041f,.0054f,hide,Linen,24);
     }
 }

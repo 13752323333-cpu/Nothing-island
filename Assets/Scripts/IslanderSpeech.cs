@@ -6,45 +6,61 @@ internal sealed partial class Islander {
     // The cavity, the two lips and their soft edges share one continuous
     // mesh. Each shape is evaluated back on the cheek, even in profile.
     const int lipRows=16,lipColumns=36;
-    static Vector3 speechPivot=>H-Y*.132f;
+    float MouthY=>id switch{0=>.134f,1=>.139f,3=>.111f,5=>.126f,6=>.128f,_=>.132f};
+    float LipWidth=>id switch{0=>.044f,1=>.046f,2=>.052f,3=>.045f,4=>.055f,5=>.052f,_=>.046f};
+    Vector3 speechPivot=>H-Y*MouthY;
     SkinnedMeshRenderer expression;
     Vector3 inflection;
 
     Vector3 LipPoint(float u,float t,float jaw,float rounded,float grin){
         float f=u*2-1;
         float core=Max(0,1-f*f);
-        float taper=Pow(core,.69f);
-        float width=id==0?.036f:id==1?.038f:id==2?.052f:id==3?.041f:id==4?.049f:id==5?.04f:.046f;
-        float x=f*width*(1+.063f*grin-.187f*rounded);
-        float smile=id==3?.0072f:id==4?-.001f:id==1?.0019f:elder?.0044f:.0038f;
-        float y=-.132f+(smile+.0058f*grin)*f*f+(id==6?.002f*f:0);
-        y+=.0018f*Sin(PI*Abs(f)*2)*core;
+        float taper=Pow(core,id==3?.584f:.69f);
+        float x=f*LipWidth*(1+.063f*grin-.187f*rounded);
+        float smile=id==3?.0098f:id==4?.0021f:id==1?.0051f:id==5?.0111f:elder?.009f:.0081f;
+        float y=-MouthY+(smile+.0058f*grin)*f*f+(id==6?.002f*f:0);
+        y+=(id==3?.0006f:.0018f)*Sin(PI*Abs(f)*2)*core;
         float step=t*lipRows;
-        float open=(.002f+.0185f*jaw+.014f*rounded)*taper;
+        float open=((id==3?.022f:.0028f)+.0185f*jaw+.014f*rounded)*taper;
         float lower=Clamp01(1-step*.25f),upper=Clamp01((step-12)*.25f);
-        float bow=.0033f*Hill((Abs(f)-.31f)/.21f);
-        y+=open*(Clamp01((step-4)/8)-.79f)+((.0056f+bow)*upper-.0083f*lower)*taper;
+        float bow=(id==3?.0004f:female?.0032f:.0018f)*Hill((Abs(f)-.31f)/.21f);
+        y+=open*(Clamp01((step-4)/8)-.79f)+((.0067f+bow)*upper-.0091f*lower)*taper*(id==3?.553f:1);
         float edge=lower+upper;
         float roll=Sin(PI*edge);
-        float z=(elder?.00129f:.00081f)+taper*(.0045f*(1-edge)+.0039f*roll+.0042f*rounded);
+        float z=(elder?.00148f:.00107f)+taper*(.0045f*(1-edge)+.0039f*roll+.0042f*rounded);
         return OnSkin(x,y,z);
     }
 
     Color LipTone(float u,float t){
         float f=Abs(2*u-1);
         int row=RoundToInt(t*lipRows);
-        var tone=Color.Lerp(skin,Dye(elder?0x9c5949:0xad4143),female?.75f:.59f);
-        var shade=Color.Lerp(Dye(0x391922),tone,.15f);
+        var tone=Color.Lerp(skin,Dye(elder?0x934739:id==3?0xd65f51:0xb54446),id==3?.51f:female?.861f:.653f);
+        var shade=Color.Lerp(Dye(id==3?0x642533:0x391922),tone,id==3?.181f:.126f);
         if(row<4 || row>12){
             float edge=Abs(row-8)*.125f;
-            var lip=row<4?Color.Lerp(tone,skin,.21f):tone*.97f;
-            float glint=row==2?.19f*Hill((f-.24f)/.31f):0;
+            var lip=row<4?Color.Lerp(tone,skin,.337f):tone*.912f;
+            float glint=row==2?.371f*Hill((f-.211f)/.36f):0;
             return Color.Lerp(lip,skin,Clamp01(glint+.68f*Pow(edge,6)+.3f*f*f));
         }
-        if(row>=10)return Color.Lerp(shade,Dye(0xe8b598),
-            (row==11?.72f:.15f)*(1-SmoothStep(0,1,InverseLerp(.45f,.84f,f))));
-        if(row==5 || row==6)return Color.Lerp(shade,tone,(1-f*f)*.44f);
+        if(row>=10)return Color.Lerp(shade,Dye(id==3?0xffe5bc:0xe8b598),
+            (row==11?.894f:id==3?.636f:.296f)*(1-SmoothStep(0,1,InverseLerp(.45f,.84f,f))));
+        if(row==5 || row==6)return Color.Lerp(shade,tone,(1-f*f)*(id==3?.87f:.44f));
         return shade;
+    }
+
+    static SkinnedMeshRenderer BindFeature(Transform piece,Mesh mesh,Material material,Bounds bounds){
+        var weights=new BoneWeight[mesh.vertexCount];
+        for(int i=0;i<weights.Length;i++)weights[i].weight0=1;
+        mesh.bindposes=new[]{Matrix4x4.identity};
+        mesh.boneWeights=weights;
+        var renderer=piece.gameObject.AddComponent<SkinnedMeshRenderer>();
+        renderer.rootBone=piece;
+        renderer.bones=new[]{piece};
+        renderer.localBounds=bounds;
+        renderer.sharedMesh=mesh;
+        renderer.sharedMaterial=material;
+        renderer.quality=SkinQuality.Bone1;
+        return renderer;
     }
 
     void BindSmile(Material mat){
@@ -64,17 +80,7 @@ internal sealed partial class Islander {
             Shape("开口",1,0,0);
             Shape("圆唇",0,1,0);
             Shape("微笑",0,0,1);
-            var weights=new BoneWeight[rest.Length];
-            for(int i=0;i<rest.Length;i++)weights[i].weight0=1;
-            mesh.bindposes=new[]{Matrix4x4.identity};
-            mesh.boneWeights=weights;
-            expression=piece.gameObject.AddComponent<SkinnedMeshRenderer>();
-            expression.rootBone=piece;
-            expression.bones=new[]{piece};
-            expression.localBounds=new Bounds(Z*.152f,new Vector3(.22f,.18f,.23f));
-            expression.sharedMesh=mesh;
-            expression.sharedMaterial=material;
-            expression.quality=SkinQuality.Bone1;
+            expression=BindFeature(piece,mesh,material,new Bounds(Z*.152f,new Vector3(.22f,.18f,.23f)));
         });
     }
 

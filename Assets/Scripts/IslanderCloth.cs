@@ -3,154 +3,262 @@ using static UnityEngine.Mathf;
 using static VillageMesh;
 
 internal sealed partial class Islander {
-    float Shoulder=>id==4?.292f:female?.221f:.245f;
-    float Waist=>id==4?.218f:female?.157f:.185f;
-    float Hem=>female?.337f:id==2?.292f:.254f;
-    float RimY=>female?.161f:id==4?.849f:id==6?.789f:.526f;
+    float Shoulder=>id switch{0=>.208f,1=>.232f,2=>.235f,3=>.198f,4=>.298f,5=>.217f,_=>.242f};
+    float Waist=>id switch{0=>.156f,1=>.191f,2=>.208f,3=>.195f,4=>.276f,5=>.202f,_=>.196f};
+    float Depth=>id switch{0=>.132f,1=>.151f,2=>.167f,3=>.173f,4=>.209f,5=>.172f,_=>.162f};
+    bool Artisan=>id==4 || id==6;
 
     void Lower(VillageMesh m){
-        for(int s=-1;s<=1;s+=2){
-            var foot=X*(s*.157f)+Z*(s*.038f);
-            // Leg wraps sit inside the cuff. Rolled soles have an independent
-            // contour so both feet keep their weight planted on the ground.
-            var sole=foot+Z*.055f;
-            var turn=Quaternion.Euler(0,s*8,0);
-            m.Egg(sole+Y*.042f,V(.105f,.05f,.191f),dark,Wood,23,10,turn);
-            m.Egg(sole+Y*.093f,V(.101f,.081f,.179f),indigo,Felt,22,14,turn);
-            m.Ring(sole+Y*.064f,turn*X*.103f,turn*Z*.188f,.0083f,id==2?ochre:pearl,Linen);
-            m.Line(t=>foot+turn*(Y*(.182f-.077f*t)+Z*(.027f+.189f*t)),.019f,.006f,accent,Silk,10);
-            if(female){
-                m.Rod(foot+Y*.084f,foot+Y*.306f,.073f,indigo,Felt,20);
-                continue;
-            }
-            m.Sweep(t=>foot+Y*(.078f+.439f*t),t=>new Vector2(.086f+.024f*t,.099f+.008f*t),
-                X,indigo,Felt,10,18);
-            for(int j=0;j<4;j++){
-                float height=.194f+j*.066f;
-                m.Ring(foot+Y*height,X*(.095f+j*.004f)+Y*(j%2==0?.015f:-.015f),Z*.108f,.0088f,
-                       j==3?gold:accent,Linen,22);
-            }
-            // End the trousers just inside the lower coat, never through it.
-            m.Sweep(t=>foot+Y*Lerp(.431f,RimY+.096f,t)-X*(s*.032f*t)-Z*(t*(s*.038f)),
-                t=>new Vector2(.105f+.024f*Sin(PI*t)-.022f*t,.108f+.03f*Sin(PI*t)),X,dark,Linen,14,21);
-        }
+        for(int s=-1;s<=1;s+=2)Footwear(m,s);
         hemStart=m.Count;
-        float folds=female?23:15;
-        Vector3 Cut(float u,float t){
-            float a=u*Tau;
-            float wave=(.65f*Sin(a*folds+.79f*t)+.41f*Sin(a*(folds-3)-.74f*t))*(1-.69f*t);
-            float w=Lerp(Hem,Waist+.013f,t)+.033f*Sin(t*2.7f)+.014f*wave;
-            float y=Lerp(RimY,1.238f,t)+(.019f*Sin(a*4)+.05f*Cos(a+.44f))*(1-t);
-            float z=(w*(female?.77f:.851f)+.019f)*Cos(a);
-            return V(w*Sin(a),y,z-.019f);
+        if(female)Dress(m);
+        else{
+            CoatTails(m);
+            if(Artisan)Apron(m);
         }
-        Color DyePanel(float u,float t){
-            float fold=Sin(Tau*folds*u+.8f*t);
-            bool second=u<.09f || u>.826f;
-            Color c=female?(second?robe:lining):(second?lining:robe);
-            if(t<.087f)c=accent;
-            return c*(.866f+.145f*fold+.052f*t);
-        }
-        m.Surface(22,120,Cut,robe,Silk,DyePanel);
-        foreach(float v in new[]{0,.069f,.094f})
-            m.Line(u=>Cut(u,v),v==0?.011f:.005f,v==0?.011f:.005f,v==0?lining:gold,v==0?Silk:Gold,118,6);
-        for(int j=-1;j<=1;j+=2){
-            m.Line(t=>Cut(j==1?.089f:.826f,t),.008f,.005f,accent,Silk,22,6);
-        }
-        // Two stitched vine repeats growing out of the woven border.
-        // Work in the skirt's own (u,t) coordinates so the leaves wrap the
-        // actual pleats. The carpenter's apron takes a stamped mark instead.
-        if(id!=4 && id!=6)for(int s=-1;s<=1;s+=2){
-            Vector3 Needle(float u,float t){
-                var q=Cut(u,t);
-                return q+Vector3.ProjectOnPlane(q,Y).normalized*.006f;
-            }
-            float start=s==1?.071f:-.068f;
-            float length=female?.193f:.134f;
-            Vector3 Vine(float t)=>Needle(start-s*.039f*Sin(t*PI*.76f),.088f+t*length);
-            m.Line(Vine,.0043f,.0021f,gold,Gold,19,6);
+        Belt(m);
+    }
+
+    void Footwear(VillageMesh m,int s){
+        var foot=V(s*Stance,0,s*.038f);
+        var turn=Quaternion.Euler(0,s*(id==4?13:8),0);
+        var toe=turn*Z;
+        var across=turn*X;
+        var low=foot+toe*.059f;
+        bool boat=id==2,child=id==3,smith=id==4;
+        float breadth=smith?.108f:child?.078f:female?.084f:.09f;
+        float length=child?.15f:female?.161f:smith?.211f:.185f;
+        var leather=child?Dye(0xe48982):id==1?Dye(0x302829):smith?Dye(0x583c2e):Dye(0x5d4132);
+        var trim=boat?straw:child?Dye(0xffcdb5):smith?ochre:leather*1.39f;
+        Block(m,low+Y*.026f,V(breadth,.027f,length),turn,boat?ochre:child?trim:dark,boat?Wood:Felt,.53f);
+        m.Ring(low+Y*.044f,across*breadth,toe*length,.0076f,trim,Linen,27);
+        if(boat){
+            m.Egg(low+Y*.08f,V(.083f,.052f,.171f),skin,Skin,22,14,turn);
             for(int j=0;j<5;j++){
-                float t=.116f+.172f*j;
-                float u=start-s*.039f*Sin(t*PI*.76f);
-                float d=s*(j%2==0?1:-1);
-                float v=.088f+t*length;
-                var end=Needle(u+d*.012f,v+.031f);
-                m.Sweep(x=>Arc(Vine(t),Needle(u+d*.016f,v+.018f),end,x),
-                    x=>new Vector2(.0087f*(Sin(PI*x)+.023f),.0026f),X,
-                    j%2==0?gold:pearl,Silk,7,6);
+                var offset=across*(s*(.031f*j-.058f))+toe*(.165f-.006f*j);
+                m.Egg(low+offset+Y*.072f,V(.022f-.0021f*j,.023f,.029f),skin,Skin,11,8,turn);
             }
-            m.Egg(Vine(1),V(.011f,.014f,.011f),s==1?jade:pearl,Glaze,10,7);
+            for(int k=-1;k<=1;k+=2){
+                var anchor=low+across*(k*.082f)-toe*.04f+Y*.046f;
+                m.Curve(anchor,low+across*(k*.083f)+Y*.192f+toe*.07f,
+                    low+Y*.102f+toe*.139f,.018f,.01f,hide,Linen,16);
+            }
+            m.Sweep(t=>foot+Y*(.081f+t*.36f),t=>new Vector2(.054f+.022f*t,.063f+.018f*t),
+                across,skin,Skin,14,19,(u,t)=>skin*(.96f-.21f*t*t));
+            m.Ring(foot+Y*.137f,across*.066f,toe*.071f,.012f,hide,Linen);
+        }else{
+            Block(m,low+Y*.08f,V(breadth*.98f,.051f,length*.971f),turn,leather,Felt,.69f);
+            m.Egg(foot+Y*.113f+toe*.021f,V(breadth*.94f,.081f,length*.617f),leather,Felt,22,14,turn);
+            if(female){
+                var sock=child?Dye(0xffded4):id==0?lining:indigo;
+                m.Sweep(t=>foot+Y*(.122f+.294f*t),t=>new Vector2(.053f+.009f*t,.058f+.014f*t),
+                    across,sock,Linen,9,16);
+                m.Ring(foot+Y*.136f,across*(breadth*.91f),toe*(length*.585f),.0089f,trim,Linen,23);
+                if(child){
+                    for(int k=-1;k<=1;k+=2)m.Egg(low+Y*.138f+toe*.046f+across*(k*.021f),
+                        V(.024f,.009f,.014f),pearl,Silk,11,7,turn);
+                    m.Egg(low+Y*.143f+toe*.048f,Vector3.one*.013f,gold,Gold,11,7);
+                }
+                return;
+            }
+            float top=smith?.346f:id==1?.481f:.39f;
+            Vector3 Boot(float u,float t){
+                float r=breadth*(.94f+.17f*t-.09f*Sin(PI*2*t)+.038f*Sin(24*t+Tau*u*2));
+                return foot+Y*Lerp(.091f,top,t)+turn*V(r*Sin(Tau*u),0,1.094f*r*Cos(Tau*u)+.031f*Pow(1-t,5));
+            }
+            m.Surface(22,29,Boot,leather,Felt,(u,t)=>leather*(.793f+.19f*t+.17f*Sin(24*t+u*Tau*2)));
+            m.Line(u=>Boot(u,.996f),.012f,.012f,leather*1.22f,Felt,29,7);
+            if(Artisan){
+                for(int i=0;i<(smith?4:2);i++){
+                    float f=.201f+.166f*i;
+                    m.Line(u=>Boot(u,f+.048f*Sin(Tau*u+i*3)),.013f,.013f,i%2==0?leather*.84f:leather*1.24f,Felt,31,7);
+                }
+                Block(m,Boot(s==1?.178f:.822f,.4f),V(.014f,.016f,.021f),turn,gold,Gold);
+            }
         }
-        // The smith and carpenter wear a shorter split work apron.
-        if(id==4 || id==6){
-            Vector3 Apron(float u,float t){
-                float y=Lerp(.621f+.045f*(u-.5f)*(u-.5f),1.219f,t);
-                return V((u-.5f)*(.491f-.093f*t),y,.313f-.073f*t-.113f*(u-.5f)*(u-.5f)+.004f*Sin(u*11));
-            }
-            m.Surface(15,18,Apron,id==4?ochre:indigo,Felt,null,false);
-            m.Line(u=>Apron(u,.037f),.006f,.006f,pearl,Linen,20);
-            for(int j=0;j<4;j++){
-                var a=Apron(.121f+j*.233f,.819f)+Z*.019f;
-                m.Rod(a-Y*.124f,a+Y*.102f,.017f,j%2==0?wood:gold,j%2==0?Wood:Gold);
-            }
-            m.Surface(4,18,(u,t)=>Apron(u,.544f+.232f*t)+Z*.041f,lining,Linen,null,false);
-            foreach(float row in new[]{.554f,.765f})
-                m.Line(u=>Apron(u,row)+Z*.044f,.0045f,.0045f,ochre,Linen,24);
-            m.Ring(Apron(.234f,.663f)+Z*.053f,X*.029f,Y*.029f,.004f,gold);
-            m.Egg(Apron(.234f,.663f)+Z*.057f,V(.016f,.016f,.007f),id==4?red:jade,Glaze);
+        float y0=boat?.372f:smith?.318f:id==1?.441f:.355f;
+        float y1=id==1?.516f:boat?.946f:1.095f;
+        var trouser=smith?Dye(0x483831):id==6?Dye(0x364b5b):id==1?indigo:Dye(0x364758);
+        Vector3 Trouser(float u,float t){
+            float a=Tau*u;
+            float r=(smith?.119f:.097f)+.021f*Sin(t*PI)+.016f*t+
+                .012f*Sin(27*t+2*a)*Hill((t-.266f)/.213f)+.006f*Sin(7*a+2*t);
+            if(id==1)r*=.86f-.17f*t;
+            if(smith)r*=.962f;
+            float pull=SmoothStep(0,1,InverseLerp(.5f,1,t));
+            return foot+V(Sin(a)*r-s*Stance*.29f*pull,Lerp(y0,y1,t),
+                Cos(a)*r*1.055f+(id==1?0:.016f)*Sin(PI*t)-s*.038f*pull);
+        }
+        m.Surface(29,32,Trouser,trouser,Linen,(u,t)=>trouser*(.945f+.14f*Wrinkle(Tau*u,t)-.22f*Pow(t,6)));
+        m.Line(t=>Trouser(s==1?.25f:.75f,t),.0029f,.0029f,trouser*1.21f,Linen,21,6);
+        if(boat){
+            var faded=Dye(0x74818a);
+            for(int k=0;k<4;k++)
+                m.Line(u=>Trouser(u,k*.026f),.014f,.014f,k==3?trouser:faded,Linen,30,6);
+            float center=s==1?.074f:.962f;
+            Vector3 Patch(float u,float t)=>Trouser(center+.122f*(u-.5f)+.016f*t,.341f+.177f*t+.036f*u)+Z*.004f;
+            m.Surface(7,6,Patch,trouser*1.27f,Linen,null,false);
+            for(int j=0;j<5;j++)
+                m.Rod(Patch(.21f*j,.93f)+Z*.003f,Patch(.21f*j+.08f,.93f)+Z*.003f,.0022f,straw,Linen,6);
         }
     }
 
+    void Dress(VillageMesh m){
+        bool moss=id==0,girl=id==3;
+        float bottom=moss?.121f:girl?.217f:.114f;
+        float width=moss?.312f:girl?.442f:.362f;
+        float folds=girl?18:22;
+        var baseDye=moss?Dye(0x415535):girl?robe:Dye(0x263453);
+        float Pleat(float a,float t)=>.68f*Sin(a*folds+.619f*t)+.29f*Sin(a*(folds-5)-.914f*t)+.29f*Cos(a*7+1.37f*t);
+        Vector3 Cut(float u,float t){
+            float a=u*Tau;
+            float wave=Pleat(a,t);
+            float w=Waist+.006f+(width-Waist)*(1-t)+.026f*Sin(t*PI)+.014f*wave*(1-.64f*t);
+            float y=Lerp(bottom,1.222f,t)+(.013f*Sin(4*a)+.016f*Cos(a)+.006f*wave)*(1-t);
+            return V(w*Sin(a),y,(w*.767f+.018f)*Cos(a)-.018f*(1-t));
+        }
+        Color Tone(float u,float t){
+            float a=Tau*u;
+            var c=girl?Color.Lerp(Dye(0xe97b79),Dye(0xffcfbd),.12f+.76f*Pow(t,.712f)):baseDye;
+            float shade=.924f+.087f*Pleat(a,t)+.061f*Sin(8*a+1.21f*t)-.079f*Pow(t,7);
+            return c*shade;
+        }
+        m.Surface(30,128,Cut,baseDye,girl?Linen:Silk,Tone);
+        var thread=girl?Dye(0xffddb6):moss?Dye(0x778055):Dye(0x617299);
+        m.Line(u=>Cut(u,0),.008f,.008f,girl?robe:lining,Silk,127,6);
+        m.Line(u=>Cut(u,.034f),.003f,.003f,thread,Silk,127,5);
+        if(girl){
+            m.Surface(3,112,(u,t)=>Cut(u,.018f+.087f*t)+Rad(Tau*u)*.0033f,
+                robe,Silk,(u,t)=>Color.Lerp(robe,lining,.28f)*(.91f+.079f*Pleat(u*Tau,t*.1f)));
+            for(int k=0;k<19;k++){
+                float u=(k+.5f)/19;
+                var d=Rad(u*Tau);
+                var f=Cut(u,.132f+.025f*Sin(k*7))+d*.008f;
+                var q=Quaternion.LookRotation(d);
+                for(int j=0;j<5;j++){
+                    float a=j*Tau/5;
+                    m.Egg(f+q*V(.013f*Sin(a),.013f*Cos(a),0),V(.007f,.012f,.003f),
+                        thread,Silk,7,5,q*Quaternion.Euler(0,0,-a*Rad2Deg));
+                }
+                m.Egg(f,Vector3.one*.0056f,gold,Gold,8,5);
+            }
+            for(int j=-1;j<=1;j+=2)
+                m.Line(t=>Cut(j*(.066f+.005f*Sin(PI*t)),.104f+.895f*t),.0043f,.0031f,lining,Silk,24,6);
+            return;
+        }
+        if(!moss){
+            for(int j=-1;j<=1;j+=2){
+                m.Line(t=>Cut(j*.052f,t),.008f,.006f,lining,Silk,25,6);
+                m.Line(t=>Cut(j*.056f,t),.0027f,.0027f,thread,Silk,25,6);
+            }
+            return;
+        }
+        // The top layer wraps across the waist, then parts off centre. Its
+        // open edge rises on one side to reveal the darker underskirt.
+        Vector3 Over(float u,float t){
+            float start=.079f*(1-t)-.009f*t;
+            float a=Tau*(start+u*(.918f+.082f*t));
+            float edge=.238f+.211f*Pow(1-u,5)+.087f*Cos(a+.64f);
+            float y=Lerp(edge,1.191f,t)+.008f*Sin(6*a)*(1-t);
+            float w=Lerp(.361f,Waist+.019f,t)+.029f*Sin(t*PI)+.011f*Pleat(a,t)*(1-.63f*t);
+            return V(w*Sin(a),y,(w*.784f+.021f)*Cos(a)-.011f*(1-t));
+        }
+        m.Surface(28,106,Over,robe,Linen,(u,t)=>{
+            float light=.944f+.094f*Sin(121*u+1.1f*t)+.046f*Cos(56*u)-.17f*t*t;
+            return Color.Lerp(lining,robe,.57f+.43f*Sin(t*2.76f))*light;
+        },false);
+        for(int k=0;k<2;k++){
+            m.Line(t=>Over(k,t),.008f,.006f,lining,Silk,32,6);
+            m.Line(t=>Over(k==0?.011f:.989f,t),.0032f,.0032f,thread,Silk,32,6);
+        }
+        m.Line(u=>Over(u,.002f),.006f,.006f,lining,Linen,105,6);
+        m.Line(u=>Over(u,.023f),.0029f,.0029f,thread,Silk,105,5);
+    }
+
+    void CoatTails(VillageMesh m){
+        float y0=id==1?.37f:id==2?.832f:id==4?.902f:.873f;
+        float width=id==1?.343f:id==2?.301f:id==4?.351f:.273f;
+        Vector3 Panel(float u,float t){
+            float a=Tau*u;
+            float wave=.57f*Cos(a*16+1.33f*t)+.38f*Sin(11*a-3*t);
+            float w=Lerp(width,Waist+.012f,t)+.023f*Sin(PI*t)+.01f*wave*(1-.71f*t);
+            float thick=Lerp(width*.764f,Depth+.01f,t)+.02f*Sin(t*PI)+.009f*wave;
+            float cut=Pow(Abs(Sin(a)),17)*(id==1?.158f:.093f)+.015f*Sin(3*a+.7f);
+            return V(w*Sin(a),Lerp(y0+cut,1.208f,t),thick*Cos(a));
+        }
+        var shade=id==1?Dye(0x56667a):robe;
+        m.Surface(24,96,Panel,shade,Linen,(u,t)=>Color.Lerp(shade,robe,.21f+.69f*t)*
+            (.92f+.096f*Sin(Tau*u*13+t*2)+.071f*Cos(Tau*u*9-.66f*t)-.17f*Pow(t,6)));
+        m.Line(u=>Panel(u,0),.008f,.008f,shade*.71f,Linen,98,6);
+        m.Line(u=>Panel(u,.039f),.0027f,.0027f,shade*1.21f,Linen,98,5);
+        if(Artisan)return;
+        // Side vents on the long blue coat and a folded placket at the front.
+        for(int s=-1;s<=1;s+=2){
+            float angle=.061f*s;
+            m.Line(t=>Panel(angle,t)+Z*.001f,.0056f,.0029f,shade*.76f,Linen,23);
+            float v=s*.25f;
+            m.Line(t=>Panel(v,.854f*t),.006f,.0022f,lining,Linen,24);
+        }
+        m.Line(t=>Panel(.982f,t),.008f,.005f,shade*.56f,Linen,21);
+        m.Line(t=>Panel(.986f,t),.003f,.003f,shade*1.22f,Linen,21);
+    }
+
+    void Apron(VillageMesh m){
+        bool smith=id==4;
+        var cloth=smith?Dye(0x78482f):lining;
+        Vector3 Flap(float u,float t){
+            float a=(2*u-1)*(smith?1.26f:1.139f);
+            float x=Lerp(smith?.418f:.314f,Waist+.056f,t);
+            float z=Lerp(smith?.353f:.287f,Depth+.033f,t);
+            return V(Sin(a)*x,Lerp(smith?.595f:.666f,1.193f,t)+.027f*a*a*(1-t),
+                z*Cos(a)+.006f*Sin(28*u+2*t)+.019f*Sin(t*PI));
+        }
+        m.Surface(30,44,Flap,cloth,smith?Felt:Linen,(u,t)=>cloth*(.914f+.074f*Cos(26*u-2*t)+
+            .046f*Sin(49*u+17*t)-.161f*Pow(t,6)+.122f*Pow(1-t,6)),false);
+        var seam=smith?ochre:Dye(0x62717d);
+        foreach(float side in new[]{.016f,.984f})
+            m.Line(t=>Flap(side,t),.004f,.004f,seam,Linen,22,6);
+        m.Line(u=>Flap(u,0),.009f,.009f,cloth*.73f,Felt,39,6);
+        m.Line(u=>Flap(u,.036f),.0029f,.0029f,seam,Linen,39,6);
+        if(smith)for(int i=0;i<19;i++){
+            float u=Repeat(.17f+.681f*i,1),t=.18f+.411f*Repeat(i*.37f,1);
+            m.Line(v=>Flap(u+.021f*v,t+.029f*v)+Z*.0019f,.0022f,.0006f,cloth*1.26f,Felt,4,5);
+        }
+    }
+
+    // The front and back of the shirt share this cross-section with the
+    // overlying bib and lapels, including the breadth of the smith's chest.
+    float NeckRadius=>id switch{0=>.058f,1=>.066f,2=>.078f,3=>.088f,4=>.099f,5=>.071f,_=>.069f};
+    Vector3 Bodice(float a,float t){
+        float chest=Sin(2.119f*t);
+        float shoulder=SmoothStep(0,1,InverseLerp(.731f,1,t));
+        float front=Max(0,Cos(a));
+        float w=Waist+.011f+(Shoulder+.031f-Waist)*chest;
+        float z=Depth+.008f+.04f*Sin(PI*t);
+        float gap=id switch{4=>.115f,6=>.083f,0=>.073f,_=>.042f};
+        w=Lerp(w,NeckRadius+.046f,shoulder);
+        z=Lerp(z,NeckRadius+.016f+gap*front*.907f,shoulder);
+        float y=1.142f+.628f*t-shoulder*(gap*Pow(front,5)+.014f*Sin(a)*Sin(a));
+        float wrinkle=.0073f*Wrinkle(a,t)*Sin(t*PI);
+        return V((w+wrinkle)*Sin(a),y,(z+wrinkle)*Cos(a));
+    }
     void Jacket(VillageMesh m){
         Collar(m);
-        // Wrap the right and left lapels over the shaped body. Their trim
-        // follows the fit at each height rather than hovering above a cone.
-        float Breadth(float t)=>Waist+.021f+(Shoulder-Waist+.027f)*Sin(t*1.93f)-.174f*Pow(t,9);
-        float Depth(float t)=>.158f+.041f*Sin(t*3)-.052f*Pow(t,8);
-        const float lo=1.133f;
-        const float hi=1.764f;
-        Vector3 Body(float u,float t){
-            float a=Tau*u;
-            float r=1+.029f*Sin(11*a+4*t)*Sin(PI*t);
-            return V(Breadth(t)*Sin(a)*r,Lerp(lo,hi,t),Depth(t)*Cos(a)*r);
-        }
-        m.Surface(26,73,Body,robe,Linen,(u,t)=>robe*(.95f+.069f*Sin(8*Tau*u-t*3)));
-        if(id!=6)for(int j=1;j>=-1;j-=2){
-            // The lining is sewn into the collar and emerges under the fold.
-            Vector3 Fold(float u,float t){
-                float y=Lerp(1.742f,1.186f,t)+.027f*(.5f-u);
-                float s=Clamp01((y-lo)/(hi-lo));
-                float x=j*(Lerp(-.093f,(id==1?Waist*.72f:Waist+.013f),t)+.084f*(u-.5f));
-                float z=Depth(s)*Sqrt(Max(.12f,1-Pow(x/Breadth(s),2)));
-                z+=.014f+(j==1?0:.016f)+.029f*Sin(PI*t);
-                if(t<.19f)z=Lerp(.077f,z,t/.19f);
-                return V(x,y,z);
+        var cloth=id==3?Dye(0xf8beb4):robe;
+        m.Surface(28,76,(u,t)=>Bodice(u*Tau,t),cloth,Linen,(u,t)=>cloth*
+            (.923f+.088f*Wrinkle(Tau*u,t)-.157f*Pow(1-t,7)-.092f*Pow(t,5)-.121f*Pow(Abs(Sin(Tau*u)),8)));
+        if(id==0 || id==1 || id==2 || id==5){
+            var edge=id==0?lining:id==1?Dye(0x51637b):id==2?Dye(0x364958):Dye(0x192541);
+            for(int s=-1;s<=1;s+=2){
+                Vector3 Lapel(float u,float t){
+                    float a=Lerp(s*.97f,-s*(id==0?.39f:.63f),t)+.252f*(u-.5f);
+                    var f=Lerp(.971f,s>0?.326f:.11f,t);
+                    return Bodice(a,f)+Rad(a)*(s==1?.008f:.015f);
+                }
+                m.Surface(24,5,Lapel,edge,Linen,null,false);
+                m.Line(t=>Lapel(s==1?.065f:.935f,t),.0032f,.0029f,id==0?accent:edge*1.39f,Silk,23);
             }
-            m.Surface(33,7,Fold,j==1?pearl:accent,Silk,null,false);
-            m.Line(t=>Fold(.11f,t),.006f,.004f,gold,Gold,31);
-            m.Line(t=>Fold(.97f,t),.009f,.007f,lining,Linen,32);
         }
         Mantle(m);
-        float girth=Waist+.061f;
-        m.Surface(8,48,(u,t)=>V(Sin(Tau*u)*girth,1.113f+.152f*t+.017f*Sin(Tau*u),Cos(Tau*u)*.21f),indigo,Felt);
-        for(int j=0;j<3;j++)
-            m.Ring(Y*(1.142f+.049f*j),X*girth+Y*(.014f*j-.011f),Z*.213f,j==1?.023f:.008f,
-                j==1?accent:gold,j==1?Silk:Gold,39);
-        var clasp=V(.053f,1.189f,id==4||id==6?.255f:.218f);
-        m.Egg(clasp,V(.064f,.047f,.022f),gold,Gold);
-        m.Egg(clasp+Z*.018f,V(.036f,.028f,.018f),jade,Glaze);
-        m.Ring(clasp+Z*.032f,X*.029f,Y*.023f,.0027f,pearl,Glaze);
-        for(int j=0;j<2;j++){
-            var a=clasp-X*.046f;
-            var b=a+V(-.109f-j*.047f,-.243f-j*.083f,.049f);
-            m.Curve(a,a-X*.13f-Y*.039f+Z*.056f,b,.009f,.007f,accent,Silk,24);
-            m.Egg(b,V(.021f,.026f,.021f),jade,Glaze);
-            m.Ring(b-Y*.025f,X*.016f,Z*.016f,.006f,gold);
-            for(int k=0;k<9;k++){
-                var d=Rad(Tau*k/9);
-                m.Curve(b-Y*.026f,b-Y*.077f+d*.018f,b-Y*.132f+d*.029f,
-                        .007f,.004f,red*(1+.12f*Sin(k*14)),Silk,9);
-            }
-        }
     }
 }

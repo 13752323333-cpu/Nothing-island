@@ -1,4 +1,7 @@
 Shader "Kongling/Islanders" {
+ Properties {
+    [PerRendererData] _Portrait ("Face paint", 2D) = "white" {}
+ }
  SubShader {
     Tags { "RenderType"="Opaque" "Queue"="Geometry" }
     Pass {
@@ -14,6 +17,7 @@ Shader "Kongling/Islanders" {
         #include "LumenAtmosphere.hlsl"
         #include "WindowLight.cginc"
         float4 _HandLamp;
+        sampler2D _Portrait;
         struct io {
             float4 pos:SV_POSITION;
             float3 world:TEXCOORD0;
@@ -37,22 +41,33 @@ Shader "Kongling/Islanders" {
             float3 n=normalize(i.n+.00001);
             if(dot(v,n)<0)n=-n;
             float3 key=normalize(lerp(float3(.42,.76,.47),_IslandSun,saturate(_IslandPresence))+.001);
+            // A broad fill from above the viewer's left brings out small
+            // forms in shade, including faces under the straw hat.
+            float3 fill=normalize(.62*v-.46*UNITY_MATRIX_V[0].xyz+.68*UNITY_MATRIX_V[1].xyz);
+            float soft=smoothstep(-.56,1.,dot(n,fill));
+            float edge=saturate(dot(n,normalize(-.5*v+UNITY_MATRIX_V[0].xyz+.23*UNITY_MATRIX_V[1].xyz)));
             float h=saturate(dot(n,normalize(v+key+.0001)));
             float rim=pow(1.-saturate(dot(v,n)),3);
             float diffuse=smoothstep(-.72,.96,dot(n,key));
             float k=round(i.uv.z);
             float2 q=i.uv.xy;
             float3 c=i.c;
+            UNITY_BRANCH if(k==10.){
+                c=tex2D(_Portrait,q).rgb;
+                k=2.;
+            }
             float shadow=SHADOW_ATTENUATION(i);
             float weave=1.-smoothstep(.003,.026,max(fwidth(q.x),fwidth(q.y)));
             // Keep the fibres locked to each lock, panel or length of wood.
             if(k==0. || k==8. || k==9.){
                 float2 f=q*float2(527.79,394.88);
-                c*=.983+weave*(.023*cos(f.x+.5*cos(f.y))+.021*sin(f.y));
+                c*=.986+weave*(.025*cos(f.x+.5*cos(f.y))+.019*sin(f.y));
+                float fold=sin(q.x*72.36+.42*cos(q.y*9.41)+.17*sin(q.x*115.));
+                c*=1.+.019*fold*smoothstep(0.,.27,q.y)*(1.-smoothstep(.79,1.,q.y));
                 if(k==8.){
                     float scallop=sin(q.x*100.53+1.54*cos(q.y*25.13));
                     float thread=smoothstep(.65,.98,cos(q.y*110.+2.38*scallop));
-                    c*=.95+.114*thread*weave;
+                    c*=.981+.058*thread*weave;
                 }
             }else if(k==1.){
                 float root=q.x+.019*sin(q.y*8.)+.003*sin(q.y*19.);
@@ -60,29 +75,34 @@ Shader "Kongling/Islanders" {
             }else if(k==7.){
                 c*=.886+.08*cos(142.*q.x+2.*cos(q.y*7.))+.084*cos(36.*q.x+sin(8.*q.y));
             }
-            float3 lit=c*(.67+.37*diffuse+.05*n.y);
+            float3 lit=c*(.489+.349*diffuse+.204*soft+.077*n.y);
+            lit+=c*float3(.061,.053,.048)*edge;
             float3 col=LumenLight(lit,c,n,v,i.world,.78);
-            col*=lerp(k==2.?.872:.714,1.,shadow);
+            col*=lerp(k==2.?.867:.684,1.,shadow);
+            col*=.892+.155*soft;
+            col+=float3(.096,.115,.129)*rim*edge;
             float glint=pow(h,41.);
             if(k==2.){
                 // A soft warm bounce from the collar under the jaw.
-                float wrap=smoothstep(-.61,1.,dot(n,normalize(.51*v+key)));
-                float3 portrait=c*(float3(.69,.65,.666)+wrap*float3(.36,.378,.362));
-                col=lerp(col,portrait,.61);
-                col*=.907+.093*saturate(.41+.8*dot(n,v)+.63*n.y);
-                col+=float3(.139,.067,.047)*(rim+.38*glint);
+                float wrap=smoothstep(-.5,1.,dot(n,normalize(.38*key+.91*fill)));
+                float3 portrait=c*(float3(.632,.571,.557)+wrap*float3(.442,.467,.459));
+                col=lerp(col,portrait,.633);
+                col*=.883+.117*saturate(.36+.76*dot(n,v)+.507*n.y);
+                col+=float3(.184,.089,.065)*rim*(.52+.76*edge);
+                col+=float3(.071,.043,.028)*pow(saturate(dot(n,normalize(fill+v))),22.);
             }else if(k==1.){
                 float shine=pow(saturate(1.-abs(q.y-.61+.06*sin(q.x*8.))),10.);
-                col+=float3(.105,.092,.107)*shine*(.29+.71*h)+rim*.064;
+                col+=float3(.088,.076,.084)*shine*(.23+.77*h)+rim*.043;
                 col+=float3(.084,.057,.055)*pow(saturate(1.-abs(n.y-.29)),7.)*saturate(dot(v,n))*.59;
             }else if(k==3. || k==4.){
                 float brass=k==3.?1.:0.;
                 col+=float3(1.,.837,.556)*(.55*glint+.098*rim+.064*pow(h,5.))*(.41+.59*brass);
                 col+=float3(.088,.148,.151)*rim;
             }else if(k==5.){
-                col=c*(1.03+.132*sin(3.*_SkyClock+i.world.y*2.));
+                col=c*(1.057+.083*sin(3.*_SkyClock+i.world.y*2.))*(1.-.205*rim);
             }else if(k==6.)col=lerp(c,col,.42);
-            else col+=float3(.95,.87,.69)*((k==8.?.09:.036)*glint+rim*.058);
+            else col+=float3(.95,.87,.69)*((k==8.?.086:.036)*glint+rim*.042);
+            if(k==9.)col+=float3(.098,.069,.042)*pow(h,13.);
             // Local reflected light on the lamp bearer and her sleeves.
             float3 light=_HandLamp.xyz-i.world;
             float radius2=dot(light,light);

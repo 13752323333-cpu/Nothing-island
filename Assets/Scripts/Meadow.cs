@@ -518,11 +518,22 @@ public sealed partial class Meadow {
             petalsVisible=falling;
         }
         if(!falling)return;
+        var lens=cam.position;
+        var axis=cam.forward;
         for(int i=0;i<petals.Length;i++) {
             float x=Mathf.Repeat(37.21f*i+t*1.05f-p.x,26)-13+p.x;
             float z=Mathf.Repeat(53.77f*i-p.z+.6f*Mathf.Sin(t+i),26)-13+p.z;
             float y=Mathf.Repeat(17.21f*i-.72f*t-p.y,12)-3+p.y;
-            petals[i].SetPositionAndRotation(new Vector3(x,y,z),Quaternion.Euler(43*i,60*t+i,54*t));
+            var point=new Vector3(x,y,z);
+            petals[i].SetPositionAndRotation(point,Quaternion.Euler(43*i,60*t+i,54*t));
+            // Ease foreground petals out of a close portrait. Keep the
+            // surrounding fall and each petal's original flight path intact.
+            var delta=point-lens;
+            float along=Mathf.Max(0,Vector3.Dot(delta,axis));
+            float gap=(delta-axis*along).sqrMagnitude;
+            float open=Mathf.Max(Mathf.InverseLerp(.16f,.57f,gap),Mathf.InverseLerp(2.41f,3.39f,along));
+            float size=Mathf.SmoothStep(.001f,1,open);
+            if(size<1 || petals[i].localScale.x<1)petals[i].localScale=Vector3.one*size;
         }
     }
 }

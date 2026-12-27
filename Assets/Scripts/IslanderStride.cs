@@ -6,8 +6,7 @@ using static VillageMesh;
 // its landing point, including when the resident turns to greet someone.
 internal sealed partial class Islander {
     int hemStart;
-    Mesh lowerMesh;
-    readonly Feet leftFoot=new Feet(-1),rightFoot=new Feet(1);
+    readonly Feet leftFoot,rightFoot;
     Transform drape;
     static readonly int LeftSole=Shader.PropertyToID("_VillageLeft");
     static readonly int RightSole=Shader.PropertyToID("_VillageRight");
@@ -25,11 +24,11 @@ internal sealed partial class Islander {
         Quaternion from,to;
         float phase;
         internal float Lift{get;private set;}
-        internal Feet(int side){
+        internal Feet(int side,float stance){
             sign=side;
-            hip=V(side*.131f,1.098f,0);
-            knee=V(side*.154f,.571f,.083f+side*.019f);
-            ankle=V(side*.157f,.126f,side*.038f);
+            hip=V(side*stance*.83f,1.098f,0);
+            knee=V(side*stance*.97f,.571f,.083f+side*.019f);
+            ankle=V(side*stance,.126f,side*.038f);
         }
         static Vector3 Land(Vector3 q,out Vector3 up){
             up=Y;
@@ -83,7 +82,6 @@ internal sealed partial class Islander {
     }
 
     void BindLegs(Transform actor,Mesh mesh,Material material){
-        lowerMesh=mesh;
         Transform Bone(string name,Vector3 p){
             var bone=new GameObject(name).transform;
             bone.SetParent(actor,false);
@@ -180,7 +178,7 @@ internal sealed partial class Islander {
         lean=Lerp(lean,step*31,blend);
         roll=Lerp(roll,walk*Sin(beat),blend);
         var gait=Abs(step)+.23f*walk;
-        float length=1+gait*(female?1.81f:2.06f);
+        float length=1+gait*(female?1.61f:1.43f);
         drape.localScale=V(1+.22f*gait,1,length);
         drape.localRotation=Quaternion.Euler(-1.4f*roll,lean*2.35f,-lean*.39f);
     }

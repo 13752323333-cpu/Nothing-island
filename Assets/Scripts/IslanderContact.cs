@@ -15,57 +15,63 @@ internal sealed partial class Islander {
             body.radius=radius;
             body.height=Max(2*radius,height);
         }
-        Solid(root,Y*1.17f,.402f,2.408f);
-        Solid(root,V(0,.114f,.041f),.348f,.847f,0);
-        // Keep the fringe of the cape and the knot at the back of the hair
-        // separate from the body so their empty corners stay passable.
-        Solid(spine,V(0,.292f,0),.254f,id==2?1.069f:.864f,0);
-        Solid(head,V(0,.374f,-.08f),.326f,.66f);
-        Solid(head,V(0,.237f,.031f),.298f,.606f);
-        if(female)Solid(head,V(0,.374f,.081f),.162f,.73f,0);
-        if(id==3)Solid(head,V(0,.417f,-.094f),.151f,.862f,0);
-        if(id==4 || id==6)Solid(head,V(-.272f,.164f,-.188f),.156f,.346f);
+        void Segment(Transform parent,Vector3 start,Vector3 end,float radius){
+            var frame=new GameObject("随动碰撞").transform;
+            frame.SetParent(parent,false);
+            var along=end-start;
+            frame.SetLocalPositionAndRotation((start+end)*.5f,Quaternion.FromToRotation(Y,along));
+            Solid(frame,Vector3.zero,radius,along.magnitude+2*radius);
+        }
+        float tall=1.81f+HeadSize*.462f;
+        Solid(root,Y*(tall*.5f),Max(.402f,.318f/scale),tall);
+        Solid(root,V(0,.114f,.041f),.339f,Max(.717f,Stance*2+.448f),0);
+        Solid(spine,V(0,.296f,0),id==4?.261f:.213f,2*Shoulder+.307f,0);
+        Solid(head,V(0,.286f,-.019f),.242f,.572f);
+        Solid(head,V(0,.204f,.07f),.184f,.398f);
+        if(id==0 || id==1 || id==6)Solid(head,V(0,.479f,-.163f),.129f,.271f);
+        if(id==3)Solid(head,V(0,.332f,-.087f),.121f,.697f,0);
+        if(id==5)Solid(head,V(0,.193f,-.229f),.145f,.301f);
         if(id==2){
-            Solid(spine,V(0,.124f,-.063f),.262f,1.071f,0);
-            for(int i=0;i<8;i++)
-                Solid(hat,V(0,.368f,-.022f)+Rad(Tau*i/8)*.36f,.25f,.5f);
-
+            Solid(spine,V(0,.232f,-.061f),.234f,.964f,0);
+            for(int i=0;i<10;i++)
+                Solid(hat,V(0,.42f,-.025f)+Rad(Tau*i/10)*.366f,.159f,.32f);
+            Solid(hat,V(0,.531f,-.026f),.172f,.347f);
         }
         for(int s=-1;s<=1;s+=2){
             var sleeve=s>0?upper:other;
             var wrist=s>0?elbow:palm;
             var d=Grip(s)-Bend(s);
-            Solid(sleeve,(Bend(s)-Arm(s))*.55f,.185f,.675f);
-            Solid(wrist,d*.357f,.183f,.495f,2);
-            Solid(wrist,d+(s>0?X*.01f:d.normalized*.025f),.143f,.308f,2);
+            Segment(sleeve,Vector3.zero,Bend(s)-Arm(s),id==4?.149f:.127f);
+            Segment(wrist,Vector3.zero,d*.87f,id==3?.139f:Paired?.112f:.092f);
+            Solid(wrist,d,.087f,.197f,2);
         }
         switch(id){
             case 0:
-                Solid(tool,-Y*.385f,.171f,.787f);
+                Solid(tool,lanternOffset,.121f,.413f);
+                Segment(tool,lanternAxis*.197f,lanternOffset,.032f);
                 break;
             case 1:
-                Solid(tool,V(.121f,.197f,.044f),.129f,.502f,0);
-                Solid(tool,-Y*.16f,.071f,.452f);
+                Segment(tool,-scrollAxis*.319f,scrollAxis*.319f,.051f);
                 break;
             case 2:
-                Solid(tool,Y*.057f,.078f,1.478f);
-                Solid(tool,V(0,-.878f,.023f),.135f,.678f);
+                Solid(tool,-Y*.043f,.032f,1.423f);
+                Solid(tool,Y*.642f,.029f,.192f,0);
+                Solid(tool,-Y*.999f,.091f,.602f);
                 break;
             case 3:
-                Solid(tool,Y*.295f,.302f,.627f);
-                Solid(tool,-Y*.095f,.064f,.481f);
+                Solid(tool,Y*.083f,.231f,.612f,0);
                 break;
             case 4:
-                Solid(tool,Y*.126f,.074f,.716f);
-                Solid(tool,V(.017f,.391f,0),.122f,.618f,0);
+                Segment(tool,-hammerAxis*.186f,hammerAxis*.331f,.034f);
+                var c=hammerAxis*.314f;
+                var direction=Quaternion.LookRotation(hammerAxis)*Y;
+                Segment(tool,c-direction*.119f,c+direction*.119f,.101f);
                 break;
             case 5:
-                Solid(tool,Y*.369f,.226f,.449f);
-                Solid(tool,-Y*.086f,.09f,.612f);
+                Solid(tool,Vector3.zero,.176f,.356f);
                 break;
             default:
-                Solid(tool,Y*.368f,.126f,.258f);
-                Solid(tool,V(.034f,.063f,0),.114f,.769f);
+                Segment(tool,-chiselAxis*.104f,chiselAxis*.339f,.041f);
                 break;
         }
         joints=root.GetComponentsInChildren<CapsuleCollider>(true);
@@ -95,10 +101,11 @@ internal sealed partial class Islander {
             if(part==root || !joint.enabled || !part.gameObject.activeInHierarchy)continue;
             var c=part.TransformPoint(joint.center);
             var axis=joint.direction==1?part.up:joint.direction==2?part.forward:part.right;
-            var extent=axis*(scale*Max(0,.5f*joint.height-joint.radius));
+            float size=part==head || part==hat?scale*HeadSize:scale;
+            var extent=axis*(size*Max(0,.5f*joint.height-joint.radius));
             float distance=Separation(c-extent,c+extent,feet);
             if(friend.HasValue)distance=Min(distance,Separation(c-extent,c+extent,friend.Value));
-            depth=Max(depth,joint.radius*scale+.532f-Sqrt(distance));
+            depth=Max(depth,joint.radius*size+.532f-Sqrt(distance));
         }
         return depth;
     }

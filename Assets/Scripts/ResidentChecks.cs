@@ -69,7 +69,22 @@ internal sealed partial class IslandFolk {
             int record=story.Snapshot;
             Require(village.Choose(Choice.Next,story),"greeting");
             string first=village.Line;
-            var lips=a.root.Find("衣襟与佩饰/面容与发髻/唇").GetComponent<SkinnedMeshRenderer>();
+            var head=a.root.Find("衣襟与佩饰/面容与发髻");
+            var paint=new MaterialPropertyBlock();
+            head.GetComponent<MeshRenderer>().GetPropertyBlock(paint);
+            Require(a.facePaint && paint.GetTexture("_Portrait")==a.facePaint &&
+                a.facePaint.width==512 && a.facePaint.height==512,"portrait texture");
+            var lids=head.Find("眼睑").GetComponent<SkinnedMeshRenderer>();
+            Require(lids && lids.sharedMesh.GetBlendShapeIndex("闭眼")==0,"eyelid shape");
+            bool open=false,closed=false;
+            for(int n=0;n<138;n++){
+                a.Pose(31+n*dt,dt,p,true,0,false);
+                float blink=lids.GetBlendShapeWeight(0);
+                open|=blink<1;
+                closed|=blink>97;
+            }
+            Require(open && closed && lids.transform.localScale==Vector3.one,"incomplete blink");
+            var lips=head.Find("唇").GetComponent<SkinnedMeshRenderer>();
             Require(lips && lips.sharedMesh.blendShapeCount==3,"unbound expression");
             for(int sample=0;sample<5;sample++)a.Speak("我",.086f,false,dt);
             Require(lips.GetBlendShapeWeight(1)>66,"rounded reply");
@@ -197,7 +212,7 @@ internal sealed partial class IslandFolk {
             village.Bind(world,shore,-1);
             Require(!a.root.gameObject.activeInHierarchy && !village.Speaking,"depart");
         }
-        Debug.Log("Island residents passed. Seven approaches, 63 dialogue frames, 56 body rays, 756 gestures, seven dual views, seven interrupted walks and seven revisits.");
+        Debug.Log("Island residents passed. Seven portraits and blinks, seven approaches, 63 dialogue frames, 56 body rays, 756 gestures, seven dual views, seven interrupted walks and seven revisits.");
     }
 }
 #endif

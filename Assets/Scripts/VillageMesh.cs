@@ -7,7 +7,7 @@ using static UnityEngine.Mathf;
 // All parts are cut in the same upright pose (+Z is forward). A pivot can
 // therefore carry the cloth, hand and its tool without a skinning seam.
 internal sealed class VillageMesh {
-    internal const int Linen=0,Hair=1,Skin=2,Gold=3,Glaze=4,Wick=5,Eye=6,Wood=7,Silk=8,Felt=9;
+    internal const int Linen=0,Hair=1,Skin=2,Gold=3,Glaze=4,Wick=5,Eye=6,Wood=7,Silk=8,Felt=9,Complexion=10;
     internal const float Tau=2*PI;
     internal static Vector3 V(float x,float y,float z=0)=>new Vector3(x,y,z);
     internal static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
@@ -28,7 +28,9 @@ internal sealed class VillageMesh {
             float u=j/(float)cols,t=i/(float)rows;
             vertices.Add(point(u,t));
             colors.Add(tint==null?pigment:tint(u,t));
-            uv.Add(V(u,t,kind));
+            // Reserve the texture width for the front half of the face.
+            // Both ends of the unwrap meet at the nape, under the hair.
+            uv.Add(V(kind==Complexion?Clamp01(2*u-.5f):u,t,kind));
             if(i==0 || j==0)continue;
             int a=start+(i-1)*stride+j-1,b=a+stride;
             indices.Add(a);indices.Add(a+1);indices.Add(b);
@@ -83,7 +85,28 @@ internal sealed class VillageMesh {
     internal void Ring(Vector3 at,Vector3 a,Vector3 b,float radius,Color c,int kind=Gold,int steps=28)=>
         Line(t=>at+a*Cos(Tau*t)+b*Sin(Tau*t),radius,radius,c,kind,steps,7);
 
+    // Both states are generated with identical topology, including the
+    // lashes. Keep the baked normals so the crease moves with the eyelid.
+    internal void AddShape(Mesh mesh,Vector3 pivot,string label){
+        if(mesh.vertexCount!=vertices.Count)throw new InvalidOperationException("Mismatched facial topology");
+        var delta=mesh.vertices;
+        var tilt=mesh.normals;
+        for(int i=0;i<vertices.Count;i++){
+            delta[i]=vertices[i]-pivot-delta[i];
+            tilt[i]=normals[i]-tilt[i];
+        }
+        mesh.AddBlendShapeFrame(label,100,delta,tilt,null);
+    }
+
     internal int Count=>vertices.Count;
+#if UNITY_EDITOR
+    // A batch export reads the finished weights and expression deltas once.
+    // Normal editor sessions and players discard the CPU copy as before.
+    internal static bool exporting;
+    internal static bool Discard=>!exporting;
+#else
+    internal const bool Discard=true;
+#endif
     internal Transform Place(Transform parent,Vector3 pivot,string name,Material mat,
             Action<Transform,Mesh,Material> rig=null){
         var t=new GameObject(name).transform;
@@ -96,10 +119,10 @@ internal sealed class VillageMesh {
         mesh.SetTriangles(indices,0);
         if(rig!=null){
             rig(t,mesh,mat);
-            mesh.UploadMeshData(true);
+            mesh.UploadMeshData(Discard);
             return t;
         }
-        mesh.UploadMeshData(true);
+        mesh.UploadMeshData(Discard);
         t.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
         var r=t.gameObject.AddComponent<MeshRenderer>();
         r.sharedMaterial=mat;r.shadowCastingMode=ShadowCastingMode.TwoSided;

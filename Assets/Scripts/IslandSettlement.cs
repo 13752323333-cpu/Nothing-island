@@ -215,13 +215,14 @@ internal sealed partial class IslandFolk : System.IDisposable {
     }
     internal void Frame(float aspect,ref Vector3 eye,ref Vector3 focus,out float fov){
         var person=Actor;
-        // Stay on the free-hand side: a raised bouquet, scroll, paddle or
-        // astrolabe remains in the shot without covering the speaker's face.
+        // Keep props below the chin and leave room for the florist's buns
+        // and the boatman's hat in the close portrait.
         bool lamp=Index==0 && Showing!=Page.Memory;
-        float lift=Showing==Page.Memory?.115f:lamp?-.143f:-.027f;
+        bool close=Showing==Page.Memory;
+        float lift=close?(Index==3?.215f:Index==2?.151f:.115f):lamp?-.143f:Index==3?.029f:-.027f;
         focus=person.Foot+Vector3.up*(person.scale*(1.594f+lift))+person.root.right*.073f;
         var baseDir=person.Forward;
-        float want=person.scale*(Showing==Page.Memory?2.013f:2.794f);
+        float want=person.scale*(close?(Index==3?2.237f:2.013f):2.794f);
         float best=-1;
         eye=focus+baseDir*want;
         for(int j=0;j<9;j++){
@@ -237,7 +238,7 @@ internal sealed partial class IslandFolk : System.IDisposable {
             if(reach>=want)break;
         }
         listener=eye;
-        float height=(Showing==Page.Memory?1.67f:lamp?2.798f:2.48f)*person.scale*Max(1,1.05f/aspect);
+        float height=(close?(Index==3?1.922f:1.67f):lamp?2.798f:Index==3?2.58f:2.48f)*person.scale*Max(1,1.05f/aspect);
         fov=Clamp(2*Atan(.5f*height/Max(.42f,Vector3.Distance(eye,focus)))*Rad2Deg,33,71);
     }
 
@@ -265,7 +266,7 @@ internal sealed partial class Islander {
     }
     internal void FaceTo(Vector3 facing,float dt){
         var turn=Quaternion.RotateTowards(root.rotation,Quaternion.LookRotation(facing),dt*(elder?111:128));
-        var step=turn*VillageMesh.V(.157f,0,.038f)*scale;
+        var step=turn*VillageMesh.V(Stance,0,.038f)*scale;
         float left=IslandContact.Surface(basePoint-step,.48f),right=IslandContact.Surface(basePoint+step,.48f);
         float height=.5f*(left+right);
         if(Abs(height-basePoint.y)>.16f)height=basePoint.y;
