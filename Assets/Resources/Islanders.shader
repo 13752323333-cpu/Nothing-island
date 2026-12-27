@@ -60,8 +60,10 @@ Shader "Kongling/Islanders" {
             float weave=1.-smoothstep(.003,.026,max(fwidth(q.x),fwidth(q.y)));
             // Keep the fibres locked to each lock, panel or length of wood.
             if(k==0. || k==8. || k==9.){
-                float2 f=q*float2(527.79,394.88);
-                c*=.986+weave*(.025*cos(f.x+.5*cos(f.y))+.019*sin(f.y));
+                float2 f=q*float2(967.61,788.53);
+                // Fade the fine weave before a thread becomes subpixel.
+                float threadFade=1.-smoothstep(1.2,3.1,max(fwidth(f.x),fwidth(f.y)));
+                c*=.987+threadFade*(.016*cos(f.x+.6*cos(f.y))+.013*sin(f.y));
                 float fold=sin(q.x*72.36+.42*cos(q.y*9.41)+.17*sin(q.x*115.));
                 c*=1.+.019*fold*smoothstep(0.,.27,q.y)*(1.-smoothstep(.79,1.,q.y));
                 if(k==8.){
@@ -91,7 +93,7 @@ Shader "Kongling/Islanders" {
                 float facing=saturate(.28+.72*dot(n,v));
                 float3 portrait=c*(float3(.659,.614,.61)+wrap*float3(.221,.234,.224)
                     +float3(.139,.163,.165)*facing);
-                col=lerp(col,portrait,.804);
+                col=lerp(col,portrait,.754);
                 col*=.899+.101*saturate(.39+.74*dot(n,v)+.391*n.y);
                 col+=float3(.184,.089,.065)*rim*(.52+.76*edge);
                 col+=float3(.034,.027,.023)*pow(saturate(dot(n,normalize(fill+v))),19.);

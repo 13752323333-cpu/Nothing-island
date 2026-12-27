@@ -3,11 +3,11 @@ using static UnityEngine.Mathf;
 using static VillageMesh;
 
 internal sealed partial class Islander : System.IDisposable {
-    static readonly int[] coats={0x879359,0x758599,0x4e657b,0xf69b9d,0xa34c3b,0x313f64,0x93bdb3};
+    static readonly int[] coats={0x849057,0x7d8b99,0x50637a,0xf79e9c,0x9e4a38,0x334461,0x96bfb9};
     static readonly int[] linings={0x384e35,0x304362,0x303e4e,0xffdcc6,0x653f2d,0x212c4c,0x2b4357};
     static readonly int[] bands={0xb8b575,0x90a7bb,0xac8a5a,0x94b58a,0xb48356,0xd2b578,0x597d83};
-    static readonly int[] faces={0xf6cfaf,0xf0ccaf,0xdb9467,0xffd8bd,0xd09370,0xf6c8ad,0xffcfa6};
-    static readonly int[] tresses={0x352e24,0x342622,0x948a7e,0x4b2e2a,0x3d2c25,0xd6d2d0,0x28272a};
+    static readonly int[] faces={0xf6cfaf,0xf0ccaf,0xcc9169,0xffd8bd,0xd09370,0xf6c8ad,0xffcfa6};
+    static readonly int[] tresses={0x292623,0x332622,0x948a7e,0x4b2e2a,0x3d2c25,0xd6d2d0,0x28272a};
     static readonly Color gold=Dye(0xc69855),pearl=Dye(0xffedcd),dark=Dye(0x271e20),
         wood=Dye(0x996138),jade=Dye(0x65946c),indigo=Dye(0x202b3d),ochre=Dye(0xa87548);
     readonly Color skin,hair,robe,accent,lining;
@@ -23,7 +23,7 @@ internal sealed partial class Islander : System.IDisposable {
     internal Vector3 Forward=>root.forward;
     internal Vector3 Hand=>tool.position;
     internal Vector3 WickPosition=>tool.TransformPoint(lanternOffset);
-    float HeadSize=>id switch{0=>.715f,1=>.574f,2=>.712f,3=>1.199f,4=>.638f,5=>.751f,_=>.662f};
+    float HeadSize=>id switch{0=>.72f,1=>.611f,2=>.741f,3=>1.173f,4=>.715f,5=>.782f,_=>.687f};
     float Stance=>id switch{0=>.11f,1=>.144f,2=>.177f,3=>.091f,4=>.199f,5=>.124f,_=>.155f};
     bool Paired=>id==1 || id==3 || id==5;
     int ToolSide=>id==2?-1:1;

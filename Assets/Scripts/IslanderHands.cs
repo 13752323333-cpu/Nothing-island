@@ -3,9 +3,9 @@ using static UnityEngine.Mathf;
 using static VillageMesh;
 
 internal sealed partial class Islander {
-    Vector3 Arm(int s)=>V(Shoulder*s,id==4?1.574f:1.59f);
+    Vector3 Arm(int s)=>V(Shoulder*s,id==4?1.584f:1.59f);
     Vector3 Bend(int s){
-        float wide=id switch{0=>.289f,1=>.304f,2=>.336f,3=>.309f,4=>.409f,5=>.294f,_=>.314f};
+        float wide=id switch{0=>.299f,1=>.284f,2=>.336f,3=>.302f,4=>.401f,5=>.294f,_=>.314f};
         return V(s*wide,id==3?1.354f:Paired?1.273f:1.267f,Paired?.089f:s==ToolSide?.029f:-.013f);
     }
     Vector3 Grip(int s){
@@ -42,7 +42,9 @@ internal sealed partial class Islander {
             float end=(v-.213f-.599f*t)*(v<.213f?7.366f:8.34f);
             float wave=Sin(PI*t);
             float r=size*(1+.083f*wave-.082f*t)+.009f*Wrinkle(a,t)*(.16f+wave);
-            var p=Vector3.Lerp(shoulder,elbowAt,hem*t)+X*(s*.011f*wave);
+            var p=Vector3.Lerp(shoulder,elbowAt,hem*t)+X*(s*.009f*wave);
+            // Round the sleeve head into the sloping shoulder instead of two domes.
+            if(Artisan)p-=X*(s*(smith?.084f:.053f)*Pow(1-Clamp01(v/.508f),2));
             return p+axis*(Sin(end)*(rolled && v>.7f?.041f:size))+
                 (right*(r*Cos(a))+front*((r+.009f)*Sin(a)))*Cos(end);
         }
@@ -87,7 +89,7 @@ internal sealed partial class Islander {
         part.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.TwoSided;
     }
 
-    void SmithArm(VillageMesh m,int s,Vector3 joint,Vector3 wrist,Vector3 side){
+    void SmithArm(VillageMesh m,int s,Vector3 joint,Vector3 wrist,Vector3 hand,Vector3 side){
         var start=Vector3.Lerp(Arm(s),joint,.526f);
         Vector3 Center(float t){
             var a=Vector3.Lerp(start,joint,Min(1,t/.39f));
@@ -96,12 +98,17 @@ internal sealed partial class Islander {
             return Vector3.Lerp(straight,Arc(start,joint,wrist,t),.319f*Hill((t-.39f)/.19f));
         }
         Vector2 Shape(float t){
-            float r=.115f+.009f*Hill((t-.164f)/.147f)-.023f*SmoothStep(0,1,InverseLerp(.16f,.397f,t))+
-                .014f*Hill((t-.593f)/.145f)-.03f*SmoothStep(0,1,InverseLerp(.642f,.991f,t));
+            float r=.108f+.008f*Hill((t-.164f)/.147f)-.024f*SmoothStep(0,1,InverseLerp(.16f,.397f,t))+
+                .012f*Hill((t-.566f)/.147f)-.027f*SmoothStep(0,1,InverseLerp(.602f,.984f,t));
             return new Vector2(r,r*(1+.094f*Hill((t-.216f)/.178f)));
         }
-        m.Sweep(Center,Shape,side,skin,Skin,35,28,(u,t)=>skin*
-            (.956f-.216f*Hill(t/.173f)+.038f*Sin(Tau*u*3+2*t)-.063f*Hill((t-.399f)/.071f)));
+        m.Sweep(t=>t<.8f?Center(t/.8f):Vector3.Lerp(wrist,hand,(t-.8f)*5),
+            t=>t<.8f?Shape(t/.8f):Vector2.Lerp(Shape(1),new Vector2(.051f,.055f),(t-.8f)*5),
+            side,skin,Skin,45,28,(u,v)=>{
+            float t=Min(1,v/.8f);
+            return skin*
+            (.956f-.216f*Hill(t/.173f)+.038f*Sin(Tau*u*3+2*t)-.063f*Hill((t-.399f)/.071f));
+        });
     }
 
     void Cuff(VillageMesh m,int s){
@@ -115,21 +122,28 @@ internal sealed partial class Islander {
         float length=(b-a).magnitude;
         var wrist=b-dir*(.086f*scale);
         float elbowSize=rolled?(smith?.086f:.065f):id==3?.114f:id==0?.087f:.098f;
-        float hem=rolled?.05f*scale:id switch{0=>.069f,3=>.108f,5=>.098f,_=>.072f};
+        float hem=rolled?.05f*scale:id switch{0=>.103f,3=>.126f,5=>.123f,_=>.099f};
         Color tint=rolled?skin:SleeveDye;
         Vector3 Center(float t)=>Vector3.Lerp(a,wrist,t)-Y*((rolled?.004f:.022f)*Sin(t*PI));
         float Radius(float t)=>Lerp(elbowSize,hem,t)+(rolled?.022f*scale:.009f)*Sin(Pow(t,.82f)*PI);
-        if(smith)SmithArm(m,s,a,wrist,side);
+        if(smith)SmithArm(m,s,a,wrist,b,side);
         else{
             m.Egg(a,V(elbowSize,elbowSize,elbowSize*1.06f),tint,rolled?Skin:Linen,21,13);
-            m.Sweep(Center,t=>new Vector2(Radius(t),Radius(t)*(rolled?1.024f:1.088f)),
-                side,tint,rolled?Skin:Linen,18,24,(u,t)=>tint*(rolled?
-                .977f-.048f*Hill(t/.22f)+.039f*Sin(Tau*u*3+1.3f*t):
-                .951f+.085f*Wrinkle(u*Tau,t)-.12f*Pow(t,4)));
+            if(rolled){
+                // Keep the exposed wrist continuous with the forearm as the palm turns.
+                m.Sweep(t=>Vector3.Lerp(a,b,t)-Y*(.004f*Sin(t*PI)),t=>{
+                    float f=SmoothStep(0,1,InverseLerp(.48f,.835f,t));
+                    float r=Lerp(elbowSize,hem,t)+.016f*Hill((t-.32f)/.231f)-.007f*f;
+                    return new Vector2(r,r*(1.024f+.048f*f));
+                },side,skin,Skin,27,24,(u,t)=>skin*(.977f-.048f*Hill(t/.22f)+.034f*Sin(Tau*u*3+1.3f*t)));
+            }else{
+                m.Sweep(Center,t=>new Vector2(Radius(t),Radius(t)*1.088f),side,tint,Linen,18,24,
+                    (u,t)=>tint*(.951f+.085f*Wrinkle(u*Tau,t)-.12f*Pow(t,4)));
+            }
         }
         if(!rolled){
-            var edge=id switch{0=>lining,1=>Dye(0x593d32),3=>Dye(0xffb3a2),_=>lining};
-            float first=id==1?.453f:.755f;
+            var edge=id switch{0=>Dye(0x645438),1=>Dye(0x607385),3=>Dye(0xffb3a2),_=>Dye(0x4b5a78)};
+            float first=id==1?.697f:.755f;
             Vector3 Band(float u,float t){
                 float v=Lerp(first,1,t);
                 float r=Radius(v)+.004f+.004f*Sin(t*PI);
@@ -138,16 +152,15 @@ internal sealed partial class Islander {
             m.Surface(9,29,Band,edge,id==1?Felt:Silk);
             foreach(float v in new[]{.04f,.89f})
                 m.Line(u=>Band(u,v),.0037f,.0037f,id==1?ochre:id==3?pearl:accent,Silk,29,6);
-            if(id==1)for(int i=0;i<3;i++){
-                float f=.143f+i*.297f;
-                m.Line(u=>Band(u,f+.221f*u),.005f,.005f,hide,Linen,25,6);
-                m.Egg(Band(s==1?.037f:.49f,f+.127f),Vector3.one*.0065f,gold,Gold,9,6);
-            }
-            m.Egg(wrist,V(hem+.005f,hem*1.09f+.004f,.009f),edge*.59f,Felt,25,9,Quaternion.LookRotation(dir,up));
+            // Roll the cloth back inside the bell. The dark lining is recessed
+            // towards the forearm so the wrist sits inside an opening.
+            m.Surface(6,30,(u,t)=>Vector3.Lerp(Band(u,1),wrist-dir*.034f,t*.62f),
+                edge,Linen,(u,t)=>Color.Lerp(edge*.64f,edge*.44f,t));
+            m.Egg(wrist-dir*.022f,V(hem*.52f,hem*.58f,.006f),edge*.48f,Felt,25,9,Quaternion.LookRotation(dir,up));
         }
-        m.Sweep(t=>Vector3.Lerp(wrist-dir*Min(.068f,length*.25f),b,t),
-            t=>new Vector2(.049f-.009f*t,.046f)*scale,side,skin,Skin,8,17,
-            (u,t)=>skin*(.79f+.2f*t));
+        if(!rolled)m.Sweep(t=>Vector3.Lerp(wrist-dir*Min(.068f,length*.25f),b,t),
+            t=>new Vector2(.048f-.006f*t,.046f)*scale,side,skin,Skin,12,22,
+            (u,t)=>skin*(.75f+.249f*t));
         if(Paired && id!=1)Cradle(m,s,b,dir);
         else if(id==1 || s==ToolSide)Grasp(m,s,b,dir,scale);
         else Relax(m,s,b,dir,scale);
@@ -193,13 +206,13 @@ internal sealed partial class Islander {
         Finger(m,p-dir*.043f+Z*.027f,p+Z*.09f-X*s*.006f,p+Z*.063f+dir*.031f-X*s*.033f,.019f*f);
     }
     void Cradle(VillageMesh m,int s,Vector3 p,Vector3 dir){
-        var into=V(-s*.6f,0,.8f);
+        var into=V(-s*.73f,0,.685f);
         var across=Vector3.Cross(Y,into);
         m.Egg(p-dir*.021f,V(.058f,.037f,.076f),skin,Skin,22,12,Quaternion.LookRotation(into));
         for(int j=0;j<4;j++){
-            var q=p+across*(.036f-.024f*j);
+            var q=p+Y*(.0315f-.021f*j)+across*.006f;
             float reach=.105f-.011f*Abs(j-1);
-            Finger(m,q,q+into*.079f-Y*.007f,q+into*reach+Y*(id==3?.04f:.028f),.0141f);
+            Finger(m,q,q+into*.083f+Z*.022f,q+into*reach+Y*(id==3?.008f:.004f),.0131f);
         }
         Finger(m,p+V(s*.019f,-.012f,-.051f),p+V(s*.063f,.052f,.018f),
             p+V(s*.029f,.063f,.055f),.0193f);

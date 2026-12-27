@@ -104,9 +104,9 @@ internal sealed partial class Islander {
         }
     }
 
-    float EyeSpacing=>id switch{0=>.091f,1=>.081f,2=>.078f,3=>.101f,4=>.073f,5=>.086f,_=>.086f};
-    float EyeWidth=>id switch{0=>.044f,1=>.036f,2=>.033f,3=>.048f,4=>.035f,5=>.039f,_=>.045f};
-    float EyeHeight=>id switch{0=>.021f,1=>.014f,2=>.0097f,3=>.0438f,4=>.012f,5=>.0159f,_=>.0228f};
+    float EyeSpacing=>id switch{0=>.09f,1=>.081f,2=>.079f,3=>.101f,4=>.075f,5=>.084f,_=>.087f};
+    float EyeWidth=>id switch{0=>.041f,1=>.034f,2=>.034f,3=>.049f,4=>.036f,5=>.037f,_=>.043f};
+    float EyeHeight=>id switch{0=>.026f,1=>.0154f,2=>.0113f,3=>.0446f,4=>.0132f,5=>.0166f,_=>.0214f};
 
     Texture2D PaintPortrait(){
         bool child=id==3,smith=id==4;
@@ -245,8 +245,23 @@ internal sealed partial class Islander {
             p.Brush(x,y,r,r*(smith?1.59f:.848f),smith?hair:shadow,.124f+Sample()*(elder?.246f:.196f));
         }
         if(id==0){
+            // A cinnabar dot on the forehead, distinct from the small cheek mole.
+            p.Brush(0,.092f,.0117f,.0124f,Dye(0xbc5140),.631f);
+            p.Brush(0,.092f,.0087f,.0092f,Dye(0x842c23),1);
+            p.Brush(-.0022f,.095f,.0028f,.0026f,pearl,.489f);
             float x=.107f,y=-.035f;
             p.Brush(x,y,.0035f,.0033f,umber,.786f);
+        }
+        for(int s=-1;s<=1;s+=2){
+            float x=s*(smith||elder?.024f:.017f);
+            p.Brush(x,-NoseY-.013f,.0083f,.004f,umber,child?.174f:id==0?.28f:.421f,-s*.23f);
+            if(!elder)continue;
+            for(int j=0;j<3;j++){
+                float y=-.103f-.013f*j;
+                p.Stroke(new(s*.097f,y),new(s*.126f,y+.014f),new(s*.139f,y+.035f),
+                    .0023f,shadow,id==2?.244f:.129f);
+            }
+            p.Brush(s*.052f,-MouthY+.005f,.031f,.016f,warm,.144f,s*.24f);
         }
         return p.Finish(id);
     }

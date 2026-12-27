@@ -53,9 +53,14 @@ internal sealed partial class Islander {
             var amber=Color.Lerp(Dye(0xf69b31),Dye(0xffe48a),Pow(Sin(PI*Clamp(t,0,.9999f)),.68f));
             return Color.Lerp(amber,pearl,.32f*Sin(PI*t)*(.64f+.36f*Sin(u*8*Tau)));
         });
+        // Translucent paper is tensioned between thin horizontal bamboo ribs.
+        for(int j=1;j<13;j++){
+            float h=j/13f;
+            m.Line(u=>Shade(u,h)+Rad(u*Tau)*.0014f,.00142f,.00142f,Dye(0xd69c4c),Silk,36,5);
+        }
         for(int j=0;j<8;j++){
             float u=j/8f;
-            m.Line(t=>Shade(u,t)+Rad(u*Tau)*.0021f,.0032f,.0032f,cord,Silk,25,6);
+            m.Line(t=>Shade(u,t)+Rad(u*Tau)*.0021f,.0021f,.0021f,cord,Silk,25,6);
         }
         for(int s=-1;s<=1;s+=2){
             var q=c+Y*(s*.156f);
@@ -126,17 +131,20 @@ internal sealed partial class Islander {
         m.Egg(p-d*.202f,Vector3.one*.032f,hide,Wood);
         for(int i=0;i<7;i++)
             m.Ring(p+d*(.076f+i*.013f),rot*X*.028f,across*.028f,.0059f,hide,Linen,18);
-        Block(m,q,V(.077f,.156f,.071f),rot,iron,Gold);
+        var timber=Dye(0x926444);
+        m.Sweep(t=>q+across*(.342f*t-.171f),t=>new Vector2(.079f,.078f)*(.967f+.042f*Sin(PI*t)),
+            d,timber,Wood,15,24,(u,t)=>timber*(.959f+.112f*Sin(Tau*17*u+t*2)));
         for(int s=-1;s<=1;s+=2){
-            var cap=q+across*(.142f*s);
-            Block(m,cap,V(.085f,.036f,.079f),rot,Dye(0x766055),Gold);
-            Block(m,cap+across*(.035f*s),V(.077f,.012f,.069f),rot,Dye(0x958274),Gold);
+            var cap=q+across*(.17f*s);
+            m.Egg(cap,V(.077f,.012f,.076f),Dye(0xb38155),Wood,24,8,rot);
+            m.Ring(cap,d*.073f,rot*X*.073f,.0052f,ochre,Wood);
         }
-        for(int i=0;i<7;i++){
-            var center=q+across*(.026f*i-.073f);
-            m.Ring(center,rot*V(.092f,.021f,0),d*.084f,.0165f,
-                i%2==0?Dye(0xb69268):Dye(0x917458),Linen,20);
+        for(int i=-1;i<=1;i+=2)for(int j=0;j<3;j++){
+            var center=q+across*(.016f*(j-1));
+            m.Ring(center,rot*V(.084f,i*.052f,0),d*.083f,.0094f,
+                i==1?Dye(0xbc9a75):Dye(0x9e815f),Linen,31);
         }
+        m.Egg(q+d*.083f,V(.033f,.032f,.015f),hide,Wood,16,9,rot);
     }
 
     // The fingers close over the top of the bow. Keep the negative

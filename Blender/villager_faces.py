@@ -3,8 +3,8 @@
     python Blender/villager_faces.py Build/Before Build/Villagers
 
 Optionally pass --reference path/to/turnaround.png to include the original
-832 x 1248 design sheet for private review. --portraits accepts the six
-1344 x 756 plates for villagers 02 to 07, in order. Keep the HTML local to Build.
+832 x 1248 design sheet for private review. --portraits accepts seven
+1344 x 756 plates in order, or 02 to 07 with --reference. Keep the HTML local to Build.
 """
 import argparse
 import base64
@@ -115,11 +115,11 @@ button{font-size:14px;padding:6px 10px}#hint{margin-top:3px}}
 </div>
 <button id="return" hidden>返回</button>
 <script>
-const [before,after,ref]=__DATA__;
+const [before,after,ref,allPlates]=__DATA__;
 const people=['苔青','沈简','陶伯','阿棠','洪九','陆婆婆','闻榫'];
 const jobs=['守苔人','装帧师','老船夫','花匠','铸铃匠','观星人','木匠'];
 const $=id=>document.getElementById(id);
-const state={cast:ref?3:0,angle:0,mode:ref?1:0,origin:ref?1:0};
+const state={cast:ref&&!allPlates?3:0,angle:0,mode:ref?1:0,origin:ref?1:0};
 const buttons={};
 function group(id,labels){
     buttons[id]=labels.map((name,k)=>{
@@ -175,12 +175,12 @@ function display(){
 function align(image,i){
         // Original front-view eye centres. The Unity camera looks at a
         // point 0.042 above the eyes, with an orthographic height of 0.868.
-        const plate=ref.length===7&&i>0;
+        const plate=allPlates||(ref.length===7&&i>0);
         const [w,h]=plate?[1344,756]:[832,1248];
         // One uniform scale per plate. The facial proportions remain
         // independent of the reference and differences stay visible.
         const [x,y,scale]=plate?
-            [null, [193.35,178.4,148], [191.01,191.28,174], [206.58,243.6,250],
+            [[195.1,205.4,169], [193.35,178.4,148], [191.01,191.28,174], [206.58,243.6,250],
              [185.03,169.12,164], [195.95,184.05,188], [187.44,176.88,168]][i]:
             [[120.12,186.85,35.6], [120.2,340.3,30.2], [119.62,497.64,36],
              [119.97,661.17,50], [119.8,802.55,34], [119.87,961.45,36.7], [120,1115.9,34]][i];
@@ -267,14 +267,17 @@ if __name__ == "__main__":
     parser.add_argument("before", type=Path)
     parser.add_argument("after", type=Path)
     parser.add_argument("--reference", type=Path)
-    parser.add_argument("--portraits", type=Path, nargs=6)
+    parser.add_argument("--portraits", type=Path, nargs="+")
     args = parser.parse_args()
     reference = [png(args.reference, (832, 1248))] if args.reference else None
+    all_plates = bool(args.portraits and len(args.portraits) == 7)
     if args.portraits:
-        if not reference:
-            parser.error("--portraits needs --reference for the first villager")
+        if all_plates:
+            reference = []
+        elif not reference or len(args.portraits) != 6:
+            parser.error("supply 7 portraits, or 6 with --reference")
         reference.extend(png(f, (1344, 756)) for f in args.portraits)
-    data = [views(args.before), views(args.after), reference]
+    data = [views(args.before), views(args.after), reference, all_plates]
     out = args.after / "面部叠图.html"
     out.write_text(PAGE.replace("__DATA__", json.dumps(data)), encoding="utf-8")
     print(out, out.stat().st_size)

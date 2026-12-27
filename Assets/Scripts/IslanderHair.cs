@@ -84,15 +84,21 @@ internal sealed partial class Islander {
                     tip=H+V(s*(.153f+.008f*j),-.158f+.029f*j,.024f-.021f*j);
                 }
                 if(id==1){
-                    start=H+V(.115f*s,.157f,.082f);
-                    mid=H+V(.172f*s,.032f,.118f);
-                    tip=H+V(.137f*s,-.132f,.089f);
+                    start=H+V(.105f*s,.157f,.151f);
+                    mid=H+V(.168f*s,.032f,.142f);
+                    tip=H+V(.136f*s,-.143f,.113f);
                 }
                 if(girl){tip.x-=s*.026f;tip.z+=.019f;mid.x+=s*.009f;}
                 if(smith || id==6)mid=H+V((Cheek+.009f)*s,.044f,.103f);
                 m.Sweep(t=>Arc(start,mid,tip,t)+X*(s*.01f*Sin(Tau*t))+(granny?Z*(.017f*Sin(t*Tau)):Vector3.zero),t=>
                     new Vector2(girl?.016f:granny?.007f:id==1?.006f:.012f,.011f)*(.05f+1-t*t),X,hair*(1.093f-.121f*j),Hair,18,8);
             }
+        }
+        if(elf)for(int s=-1;s<=1;s+=2){
+            var root=H+V(.127f*s,.108f,.141f);
+            var tip=H+V(.151f*s,-.233f,.062f);
+            m.Sweep(t=>Arc(root,H+V(s*.196f,-.013f,.098f),tip,t)+X*(s*.009f*Sin(PI*2*t)),
+                t=>new Vector2(.011f,.006f)*(.013f+1-t*t),X,hair,Hair,23,7);
         }
         if(id==2)return;
         if(smith || id==6)Headband(m);
@@ -108,45 +114,60 @@ internal sealed partial class Islander {
                     float a=j*1.727f;
                     m.Line(t=>Loop(t)+V(.011f*Cos(a),.023f*Sin(a),.023f),.009f,.002f,hair*(.93f+.047f*j),Hair,28,6);
                 }
-                var pos=b+V(-s*.036f,-.026f,.173f);
+                var pos=b+V(-s*.024f,-.019f,.196f);
                 for(int j=0;j<4;j++){
                     float a=j*.836f;
                     var p=pos+V(.048f*s*Sin(a),.073f*Cos(a),-.023f*Sin(a));
-                    Blossom(m,p,Quaternion.Euler(-6,s*27,17*j),j%2==0?Dye(0xffae94):Dye(0xffdfad),j==1?.052f:.033f);
+                    Blossom(m,p,Quaternion.Euler(-6,s*27,17*j),j%2==0?Dye(0xffae94):Dye(0xffdfad),j==1?.060f:.039f);
+                }
+                for(int j=0;j<3;j++){
+                    var end=pos+V(s*(.096f+.012f*Sin(6.2f*j)),-.068f-j*.033f,-.047f);
+                    m.Curve(pos,pos+V(.052f*s,-.102f,-.033f),end,.0041f,.0026f,ochre,Wood);
+                    m.Egg(end,V(.018f,.009f,.009f),j==1?pearl:Dye(0xefaa81),Silk,9,6,Quaternion.Euler(0,0,-s*26));
                 }
                 m.Curve(pos,pos+V(.11f*s,.011f,-.076f),pos+V(.061f*s,-.104f,-.052f),.0041f,.0021f,gold);
                 m.Egg(pos+V(.061f*s,-.105f,-.052f),Vector3.one*.012f,pearl,Glaze);
             }
             return;
         }
-        var knot=H+(granny?V(0,-.051f,-.234f):elf?V(0,.284f,-.149f):
-            id==1?V(0,.279f,-.159f):V(0,.293f,-.138f));
-        float radius=elf?.143f:granny?.132f:.096f;
+        var knot=H+(granny?V(0,-.051f,-.234f):elf?V(0,.303f,-.149f):
+            id==1?V(0,.261f,-.166f):V(0,.293f,-.138f));
+        float radius=elf?.135f:granny?.132f:.096f;
         Bun(m,knot,radius);
         var tie=granny?Dye(0x89899a):elf?lining:id==1?hide:indigo;
         m.Ring(knot+V(0,granny?.024f:-.048f,.016f),X*(radius*.943f),
             (granny?Y:Z)*radius,.012f,tie,Silk,25);
         if(elf){
-            var twig=V(.249f,.072f,-.043f);
-            m.Rod(knot-twig,knot+twig,.007f,wood,Wood);
+            // Crossed hazel pins, with a cushion of moss following the bun.
+            var bark=Dye(0x684438);
+            Vector3 Moss(float a)=>knot+V(.142f*Sin(a),-.024f+.013f*Sin(2*a),.179f*Cos(a)+.051f);
+            m.Line(t=>Moss(t*Tau),.019f,.019f,Dye(0x485833),Felt,44);
+            for(int j=0;j<54;j++){
+                float a=Tau*j/54;
+                var p=Moss(a)+Y*(.008f*Sin(j*29))+Rad(a)*.009f;
+                var tint=Color.Lerp(Dye(0x42582b),Dye(0x96a959),.47f+.46f*Cos(j*7.9f));
+                m.Egg(p,V(.014f,.018f+.006f*Cos(j*4),.014f),tint,Felt,7,5);
+            }
             for(int s=-1;s<=1;s+=2){
-                var p=knot+V(s*.108f,-.031f,.042f);
+                var p=knot+V(.058f*s,-.02f,.019f);
+                var tip=knot+V(.253f*s,s==1?.068f:.026f,.052f);
+                m.Line(t=>Vector3.Lerp(knot+V(-s*.293f,-.114f,-.011f),tip,t),.004f,.013f,bark,Wood,16);
+                var end=tip+V(.019f*s,s==1?-.145f:.044f,.023f);
+                Vector3 Stem(float t)=>Arc(p,tip-Y*.026f,end,t);
+                m.Line(Stem,.0043f,.0016f,lining,Linen,15,6);
                 for(int i=0;i<5;i++){
-                    float a=.197f+i*.351f;
-                    var end=p+V(s*(.067f+.103f*Sin(a)),.117f*Cos(a),.087f*Sin(a*2));
-                    Vector3 Leaf(float t)=>Arc(p,Vector3.Lerp(p,end,.49f)+Y*.066f,end,t);
-                    m.Sweep(Leaf,t=>new Vector2(.029f*(.036f+Sin(t*PI)),.008f),Y,
-                        i%2==0?lichen:jade*.74f,Silk,11,7);
-                    m.Line(t=>Leaf(t)+Z*.005f,.0039f,.0006f,accent,Silk,9,5);
+                    var root=Stem(.39f+.147f*i);
+                    var v=V(s*(i%2==0?.051f:-.012f),s==1?-.057f:.051f,.027f);
+                    m.Sweep(t=>root+v*t+Z*(.011f*Sin(t*PI)),
+                        t=>new Vector2(.014f*(.016f+Sin(t*PI)),.0034f),X,
+                        i%2==0?lichen:jade*.88f,Silk,8,5);
                 }
-                for(int k=0;k<4;k++)
-                    m.Egg(p+V(s*.028f*k,.014f*Sin(7*k),.031f),Vector3.one*.013f,k==3?pearl:gold,Gold,10,6);
             }
         }else if(granny){
-            var end=knot+V(-.222f,.106f,-.028f);
+            var end=knot+V(-.241f,.128f,.016f);
             m.Rod(knot,end,.0057f,gold);
             m.Sweep(t=>end+V(-.012f*Cos(PI*t),.034f*Sin(PI*t*1.5f),-.032f*Cos(PI*t*1.5f)),
-                t=>new Vector2(.0089f,.007f)*(.031f+Sin(PI*t)),Y,gold,Gold,24,7);
+                t=>new Vector2(.0105f,.009f)*(.031f+Sin(PI*t)),Y,gold,Gold,24,7);
             var star=end-Y*.103f;
             m.Rod(end-Y*.028f,star,.0022f,gold);
             for(int k=0;k<5;k++){
@@ -293,10 +314,10 @@ internal sealed partial class Islander {
         m.Egg(at+turn*Z*(.15f*r),Vector3.one*(r*.314f),gold,Gold,11,8);
     }
     void StrawHat(VillageMesh m){
-        var peak=H+Y*.371f-Z*.027f;
+        var peak=H+Y*.377f-Z*.027f;
         Vector3 Brim(float a,float r)=>peak+Rad(a)*r+Y*(-.772f*r+.314f*r*r+
-            r*.235f*Cos(a)+r*.009f*Sin(a*5));
-        var fiber=Dye(0xc09153);
+            r*.177f*Cos(a)+r*.009f*Sin(a*5));
+        var fiber=Dye(0xc89f69);
         const float width=.465f;
         m.Surface(23,83,(u,t)=>Brim(u*Tau,t*width),fiber,Wood,
             (u,t)=>fiber*(.997f+.073f*Sin(Tau*58*u)+.064f*Cos(61*t)));

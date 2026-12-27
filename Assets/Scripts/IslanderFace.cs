@@ -7,13 +7,13 @@ internal sealed partial class Islander {
     static float Hill(float x)=>Exp(-x*x);
     // Local origin at the eye line. The jaw, lids and derived pigment
     // landmarks share these dimensions through all poses.
-    float Cheek=>id switch{0=>.18f,1=>.165f,2=>.169f,3=>.199f,4=>.166f,5=>.179f,_=>.163f};
-    float Taper=>id switch{0=>.184f,1=>.082f,2=>.054f,3=>.037f,4=>.018f,5=>.05f,_=>.079f};
-    float JawY=>id switch{0=>-.239f,1=>-.256f,2=>-.251f,3=>-.202f,4=>-.266f,5=>-.243f,_=>-.246f};
+    float Cheek=>id switch{0=>.175f,1=>.162f,2=>.172f,3=>.204f,4=>.173f,5=>.175f,_=>.165f};
+    float Taper=>id switch{0=>.149f,1=>.117f,2=>.072f,3=>.046f,4=>.054f,5=>.076f,_=>.106f};
+    float JawY=>id switch{0=>-.223f,1=>-.249f,2=>-.246f,3=>-.199f,4=>-.263f,5=>-.241f,_=>-.243f};
     float NoseY=>id switch{0=>.089f,1=>.096f,2=>.096f,3=>.066f,4=>.086f,5=>.089f,_=>.094f};
     float Span(float y)=>Sqrt(Max(.0001f,1-Pow((y-.009f)/(y<.009f?.009f-JawY:.258f),2)));
     float Width(float y){
-        float wedge=id switch{1=>.874f,2=>.827f,3=>1.014f,4=>1-.703f*Hill((y+.16f)/.095f),5=>.867f,6=>.97f,_=>.876f};
+        float wedge=id switch{1=>.97f,2=>.904f,3=>.98f,4=>1-.521f*Hill((y+.16f)/.098f),5=>.949f,6=>.92f,_=>.942f};
         float span=Span(y);
         return Cheek*(y<.009f?Pow(span,wedge):span)*(1-Taper*SmoothStep(0,1,InverseLerp(-.047f,-.228f,y)));
     }
@@ -21,7 +21,7 @@ internal sealed partial class Islander {
         // A continuous jaw curve keeps light from breaking into a straight
         // band where the cheek transitions into the lower lip.
         float q=Clamp01((.003f-y)/(.003f-JawY));
-        return -.008f+(id==3?.091f:id==4?.14f:id==1?.106f:id==6?.119f:.106f)*q*q*q;
+        return -.008f+(id==3?.087f:id==4?.122f:id==1?.099f:id==6?.11f:.095f)*q*q*q;
     }
     float Front(float x,float y){
         float u=x/Max(.0001f,Width(y));
@@ -34,10 +34,10 @@ internal sealed partial class Islander {
             Hill((a-EyeSpacing)/.054f)*Hill((y-(id==4?.031f:.049f))/.027f);
         float lid=(id==3?-.004f:id==2?-.017f:id==4?-.021f:-.011f)*
             Hill((a-EyeSpacing)/.041f)*Hill(y/.036f);
-        float cheek=(id==3?.024f:elder?.022f:id==4?.019f:.012f)*Hill((a-.093f)/.063f)*Hill((y+.064f)/.055f);
-        float bridge=(id==3?.009f:id==1||id==2?.037f:female?.022f:.031f)*
+        float cheek=(id==3?.019f:elder?.021f:id==4?.022f:.014f)*Hill((a-.093f)/.063f)*Hill((y+.064f)/.055f);
+        float bridge=(id==3?.01f:id==1||id==2?.039f:id==0?.018f:id==5?.024f:.032f)*
             Hill(x/(id==4?.032f:.026f))*Hill((y+NoseY*.48f)/(.041f+NoseY*.44f));
-        float nose=(id==2?.033f:id==3?.012f:id==4?.034f:id==5?.028f:.023f)*
+        float nose=(id==2?.036f:id==3?.014f:id==4?.037f:id==5?.029f:id==0?.020f:.026f)*
             Hill(x/(id==2||id==4?.033f:.026f))*Hill((y+NoseY)/.023f);
         float wing=(id==3?.004f:id==4||elder?.018f:.013f)*
             Hill((a-(id==4||elder?.032f:.023f))/.016f)*Hill((y+NoseY+.008f)/.014f);
@@ -51,7 +51,13 @@ internal sealed partial class Islander {
             hollow=.0039f*Hill((a-fold)/.011f)*Hill((y+.125f)/.047f)
                 +.0026f*Hill((a-EyeSpacing)/.053f)*Hill((y+.029f)/.013f);
         }
-        return brow+lid+cheek+bridge+nose+wing+lip+jaw-dimple-hollow;
+        // The philtrum, nostrils and chin crease stay on the animated lip surface.
+        float philtrum=(id==3?.0011f:.0027f)*(Hill((a-.011f)/.007f)-.51f*Hill(a/.009f))
+            *Hill((y+.5f*(MouthY+NoseY))/.018f);
+        float nostril=(id==3?.0016f:id==0?.0024f:.0042f)*
+            Hill((a-(id==4||elder?.024f:.017f))/.008f)*Hill((y+NoseY+.013f)/.0058f);
+        float crease=(id==3?.0015f:id==4?.005f:.0033f)*Hill(a/.046f)*Hill((y+MouthY+.026f)/.011f);
+        return brow+lid+cheek+bridge+nose+wing+lip+jaw+philtrum-dimple-hollow-nostril-crease;
     }
     Vector3 OnSkin(float x,float y,float z=.002f)=>H+V(x,y,Front(x,y)+z);
     void Portrait(VillageMesh m){
@@ -60,19 +66,21 @@ internal sealed partial class Islander {
             float y=Lerp(JawY+.0001f,.2669f,t),c=Cos(a),x=Width(y)*Sin(a);
             return H+V(x,y,Chin(y)+.196f*Span(y)*c+Features(x,y)*SmoothStep(0,1,Clamp01(c*4)));
         }
-        m.Surface(94,128,Shape,Color.white,Complexion);
+        m.Surface(112,144,Shape,Color.white,Complexion);
         Color shade=Color.Lerp(skin,Dye(0x8a4639),.58f);
         for(int s=-1;s<=1;s+=2){
             var ear=H+V(s*Cheek*(id==0?.954f:.998f),-.034f,.007f);
             if(id==0){
                 // Taper the helix to a leaf point. Both the rim and the
                 // recessed inner fold continue behind the temple.
-                Vector3 Pin(float t)=>ear+V(s*(.162f*t-.017f),.044f*t*t+.057f*t,-.069f*t);
+                Vector3 Pin(float t)=>ear+V(s*(.149f*t-.017f),.038f*t*t+.046f*t,-.073f*t);
                 m.Sweep(Pin,t=>new Vector2(.066f*(1-t*t),.031f*(1-t))+.001f*Vector2.one,Y,
                     skin,Skin,17,17,(u,t)=>Color.Lerp(skin,Dye(0xec9d80),.36f*t));
                 m.Sweep(t=>Pin(t*.837f)+Z*(.027f*(1-t*.8f)+.003f),
                     t=>new Vector2(.039f*(.012f+Sin(PI*t)),.0071f),Y,shade,Skin,14,8);
-                m.Line(t=>Pin(t)+V(0,.044f*(1-t),.012f*(1-t)),.009f,.0016f,skin,Skin,16,6);
+                m.Line(t=>Pin(t)+V(0,.048f*(1-t*t),.016f*(1-t)),.008f,.0016f,skin,Skin,16,6);
+                m.Curve(Pin(.049f)+Z*.03f-Y*.028f,Pin(.27f)+Y*.021f+Z*.038f,
+                    Pin(.689f)+Z*.022f,.0058f,.0012f,Color.Lerp(skin,shade,.28f),Skin,17);
             }else{
                 m.Egg(ear,V(.039f,.062f,.035f),skin,Skin,21,14,Quaternion.Euler(0,0,-s*21));
                 m.Egg(ear+V(.011f*s,0,.019f),V(.022f,.04f,.019f),shade,Skin);
@@ -86,15 +94,15 @@ internal sealed partial class Islander {
             }
             // Brush-shaped brows, a shallow fold and a few individual hairs.
             Vector3 Brow(float t){
-                float start=id==4?.012f:id==3?.062f:id==6?.031f:.026f;
+                float start=id==4?.014f:id==3?.056f:id==6?.029f:id==0?.031f:.026f;
                 float end=id==3?.164f:id==0?.148f:id==6?.149f:.134f;
-                float rise=id switch{0=>.041f,1=>.042f,2=>.053f,3=>.084f,4=>.011f,5=>.061f,_=>.043f};
-                float tilt=id switch{1=>.002f,2=>-.01f,3=>-.017f,4=>.037f,5=>-.016f,_=>.008f};
+                float rise=id switch{0=>.05f,1=>.043f,2=>.051f,3=>.082f,4=>.018f,5=>.058f,_=>.04f};
+                float tilt=id switch{0=>.004f,1=>-.004f,2=>-.011f,3=>-.019f,4=>.029f,5=>-.014f,_=>.009f};
                 float y=rise+tilt*t+(id==3?.018f:id==4?.012f:id==6?.016f:.011f)*Sin(PI*t);
                 return OnSkin(s*Lerp(start,end,t),y,.003f);
             }
             var brow=elder?Color.Lerp(hair,Dye(0x604341),id==2?.148f:.299f):Color.Lerp(hair,skin,id==4?.023f:.048f);
-            m.Sweep(Brow,t=>new Vector2((id==4?.0152f:id==6?.0102f:elder?.0097f:female?.0063f:.0077f)*(.13f+.87f*Sin(PI*(.23f+.77f*t))),.004f)*Lerp(.064f,1,SmoothStep(0,1,Min(1,t*16))),Y,brow,Hair,21);
+            m.Sweep(Brow,t=>new Vector2((id==4?.0131f:id==6?.0096f:elder?.0085f:id==0?.0049f:female?.0056f:.0066f)*(.13f+.87f*Sin(PI*(.23f+.77f*t))),.004f)*Lerp(.064f,1,SmoothStep(0,1,Min(1,t*16))),Y,brow,Hair,21);
             for(int j=0;j<11;j++){
                 float start=.069f*j;
                 float lift=(female?.0064f:.0114f)*(1-.47f*start);
@@ -112,7 +120,7 @@ internal sealed partial class Islander {
         var brass=Dye(0x634530);
         var edge=Dye(0xbd915a);
         for(int s=-1;s<=1;s+=2){
-            Vector3 Rim(float a)=>H+V(s*(.081f+.055f*Cos(a)),-.019f+.053f*Sin(a),
+            Vector3 Rim(float a)=>H+V(s*(.081f+.055f*Cos(a)),-.01f+.052f*Sin(a),
                 .205f-.029f*Cos(a)-.0026f*Sin(a));
             m.Line(t=>Rim(t*Tau),.0031f,.0031f,brass,Gold,57,8);
             m.Line(t=>Rim(.246f+t*1.611f)+Z*.0024f,.001f,.00044f,edge,Gold,19,5);
@@ -180,21 +188,22 @@ internal sealed partial class Islander {
     // almond-shaped opening and highlights close together on each blink.
     void Gaze(VillageMesh m,bool shut){
         float span=EyeWidth,height=EyeHeight,separation=EyeSpacing;
-        float radius=id switch{0=>.0237f,1=>.0184f,2=>.0157f,3=>.0367f,4=>.0148f,5=>.0196f,_=>.0242f};
+        float radius=id switch{0=>.0273f,1=>.0197f,2=>.0161f,3=>.0384f,4=>.0162f,5=>.0198f,_=>.0239f};
         var line=elder?Dye(0x664637):Dye(id==3?0x4f2d25:0x35221e);
-        var hue=Dye(id==0?0x586646:id==1?0x5a3526:id==2?0x574033:id==3?0x975021:id==4?0x523427:id==5?0x59807b:0x398673);
+        var hue=Dye(id==0?0x318452:id==1?0x5a3526:id==2?0x574033:id==3?0xa35c1e:id==4?0x523427:id==5?0x59807b:0x398673);
         for(int s=-1;s<=1;s+=2){
             Vector3 At(float u,float t){
                 float a=2*u-1,b=Max(0,1-a*a);
                 float x=s*(separation+a*span);
-                float slope=a*(elder?-.003f:id==1?-.002f:id==4?.005f:id==3?.0005f:id==6?.002f:.004f);
+                float slope=a*(elder?-.003f:id==1?-.002f:id==4?.005f:id==3?.0005f:id==6?.002f:id==0?.0025f:.004f);
                 if(shut){
                     // The lash edge settles onto the lower lid. Sink the
                     // cornea just below it instead of squashing the highlights.
                     float crease=slope-(id==3?.016f:.007f)*b+(id==3?-.004f:0);
                     return OnSkin(x,crease+.00031f*t,.0019f-.019f*b*t*(1-t));
                 }
-                float y=slope+height*Sqrt(b)*Lerp(id==3?-.886f:-.75f,1,t);
+                float arch=Sqrt(b)*(1-.078f*a);
+                float y=slope+height*arch*Lerp(id==3?-.884f:id==0?-.84f:-.736f,1+.064f*a,t);
                 if(id==5)y+=.0007f*b;
                 if(id==3)y+=.002f*b-.003f;
                 if(id==4)y-=.004f*b;
@@ -209,7 +218,7 @@ internal sealed partial class Islander {
                 float ring=Atan2(a,b);
                 float grain=.047f*Sin(ring*27+4*r)+.036f*Sin(ring*53-7*r);
                 var c=Color.Lerp(hue*(id==3?1.401f:1.309f),hue*.389f,Clamp01(.484f+b*.739f));
-                var iris=Color.Lerp(c,Dye(id==0||id==6||id==5?0xb8cf9b:id==3?0xf8ba46:0xe6a260),(id==3?.497f:.289f)*Hill((r-.701f)/.23f)*Clamp01(-b));
+                var iris=Color.Lerp(c,Dye(id==0||id==6||id==5?0xb8cf9b:id==3?0xf8ba46:0xe6a260),(id==3?.551f:id==0||id==6?.441f:.319f)*Hill((r-.701f)/.23f)*Clamp01(-b));
                 iris*=1+grain;
                 iris=Color.Lerp(iris,Dye(0x281a1a),SmoothStep(0,1,InverseLerp(.774f,.942f,r)));
                 iris=Color.Lerp(Dye(0x1e151a),iris,SmoothStep(0,1,InverseLerp(id==3?.525f:.399f,id==3?.654f:.516f,r)));
@@ -231,7 +240,7 @@ internal sealed partial class Islander {
             }
             if(female)m.Curve(At(.81f,1),At(1,1)+Y*.007f,At(1,1)+V((id==5?.007f:.012f)*s,id==5?.004f:.012f,-.005f),id==5?.002f:.0044f,.0003f,line,Felt);
             var lamp=At(.46f+s*.093f,.719f)+Z*(shut?-.014f:.0013f);
-            m.Egg(lamp,Vector3.one*(id==3?.0068f:id==2||id==4?.0017f:.0034f),Dye(0xfff6dc),Wick,11,8);
+            m.Egg(lamp,Vector3.one*(id==3?.0074f:id==2||id==4?.0023f:id==0?.0045f:.0038f),Dye(0xfff6dc),Wick,11,8);
             m.Egg(At(.47f-s*.119f,.317f)+Z*(shut?-.012f:.001f),Vector3.one*(id==3?.004f:.0023f),pearl,Eye,8,6);
         }
     }
