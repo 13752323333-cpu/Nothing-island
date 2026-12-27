@@ -13,6 +13,8 @@ public sealed class BreezeRoom : IDisposable
         public byte pastime;
         public float poseAmount,posePhase;
         public bool male,hopping;
+        internal bool hasDay;
+        internal float village;
     }
     public const int Port=42186;
     const int Protocol=0x33444c4b;
@@ -21,7 +23,7 @@ public sealed class BreezeRoom : IDisposable
     double nextSend,lastSeen;
     int own,other;
     uint seq,received;
-    bool extended;
+    bool extended,dayPeer;
     internal Action<byte[]> ParcelIn;
     internal int Session {get;private set;}
     const int ParcelTag=0x3148504b;
@@ -69,7 +71,7 @@ public sealed class BreezeRoom : IDisposable
                     if(BitConverter.ToInt32(data,4)==other && BitConverter.ToInt32(data,8)==own)ParcelIn?.Invoke(data);
                     continue;
                 }
-                if(data.Length!=42 && data.Length!=43 && data.Length!=46)continue;
+                if(data.Length!=42 && data.Length!=43 && data.Length!=46 && data.Length!=50)continue;
                 using(var r=new BinaryReader(new MemoryStream(data))) {
                     if(r.ReadInt32()!=Protocol)continue;
                     int id=r.ReadInt32();uint s=r.ReadUInt32();
@@ -77,11 +79,16 @@ public sealed class BreezeRoom : IDisposable
                     var p=new Pose{x=r.ReadSingle(),y=r.ReadSingle(),z=r.ReadSingle(),yaw=r.ReadSingle(),
                         speed=r.ReadSingle(),time=r.ReadSingle(),seeds=r.ReadInt32(),mode=r.ReadByte(),call=r.ReadByte()};
                     int flags=data.Length>=43?r.ReadByte():0;
-                    if(data.Length==46){
+                    if(data.Length>=46){
                         p.pastime=r.ReadByte();
                         if(p.pastime>9)continue;
                         p.poseAmount=r.ReadByte()/255f;
                         p.posePhase=r.ReadByte()/255f;
+                    }
+                    if(data.Length==50){
+                        p.village=r.ReadSingle();
+                        if(!(p.village>=0 && p.village<DayPlan.Cycle))continue;
+                        p.hasDay=true;
                     }
                     if(flags>3)continue;
                     p.male=(flags&1)!=0;p.hopping=(flags&2)!=0;
@@ -89,7 +96,7 @@ public sealed class BreezeRoom : IDisposable
                         (p.y>=-13 || DeepSea.Region(new UnityEngine.Vector3(p.x,p.y,p.z))>=0) && p.y<=CloudFlight.Ceiling+1 &&
                         Math.Abs(p.yaw)<10000 && p.speed>=0 && p.speed<80 && p.time>=0 && p.time<10000000
                         && p.mode<RayVoyage.FirstMode+RayVoyage.Count && p.seeds>=0 && p.seeds<262144))continue;
-                    extended|=data.Length>=43;
+                    extended|=data.Length>=43;dayPeer|=p.hasDay;
                     other=id;received=s;partner=sender;Friend=p;lastSeen=now;Paired=true;Status="两人同行";
                 }
             }
@@ -99,7 +106,7 @@ public sealed class BreezeRoom : IDisposable
             }
             if(partner==null || now<nextSend)return;
             nextSend=now+.05;
-            using(var m=new MemoryStream(46))
+            using(var m=new MemoryStream(50))
             using(var w=new BinaryWriter(m)) {
                 w.Write(Protocol);w.Write(own);w.Write(++seq);
                 w.Write(me.x);w.Write(me.y);w.Write(me.z);w.Write(me.yaw%360);w.Write(me.speed);w.Write(me.time);
@@ -107,11 +114,16 @@ public sealed class BreezeRoom : IDisposable
                 w.Write((byte)((me.male?1:0)|(me.hopping?2:0)));
                 // A visiting pose travels first. Clients without furniture support
                 // still accept the ordinary packet at the same sequence number.
-                if(me.pastime!=0){
+                if(me.pastime!=0 || me.hasDay){
                     w.Write(me.pastime);
                     w.Write((byte)(me.poseAmount*255));
                     w.Write((byte)(me.posePhase*255));
-                    socket.Send(m.GetBuffer(),46,partner);
+                    if(me.hasDay){
+                        w.Write(me.village);
+                        socket.Send(m.GetBuffer(),50,partner);
+                        if(dayPeer)return;
+                    }
+                    if(me.pastime!=0)socket.Send(m.GetBuffer(),46,partner);
                 }
                 byte[] b=m.GetBuffer();socket.Send(b,43,partner);
                 // Old builds listen only for the 42-byte prefix. Both copies
@@ -123,7 +135,7 @@ public sealed class BreezeRoom : IDisposable
             Dispose();Status="网络不可用，已回到单机";
         }
     }
-    void ForgetPeer(){Session++;partner=null;Paired=false;Friend=default;extended=false;}
+    void ForgetPeer(){Session++;partner=null;Paired=false;Friend=default;extended=dayPeer=false;}
     public void Dispose() {
         socket?.Close();socket=null;Host=false;ForgetPeer();
         Status="独自漫游";

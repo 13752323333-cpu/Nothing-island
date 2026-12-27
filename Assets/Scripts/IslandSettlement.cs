@@ -131,6 +131,7 @@ internal sealed partial class IslandFolk : System.IDisposable {
 
     internal void Bind(Meadow world,ShoreKin kin,int index){
         if(index==Index)return;
+        LeaveAddress();
         if(Actor!=null)Actor.root.gameObject.SetActive(false);
         if(Index>=0 && stalls[Index])stalls[Index].gameObject.SetActive(false);
         CanSpeak=false;Close();Distance=float.MaxValue;waiting=true;saluteAt=-90;
@@ -139,11 +140,11 @@ internal sealed partial class IslandFolk : System.IDisposable {
         mat.SetVector(HandLamp,Vector4.zero);
         Index=index;
         if(index<0)return;
-        if(Actor==null){
+        if(errands[index]==null){
             if(!ChooseSite(world,kin,index,out var at,out var direction,out var workplace))return;
             facing[index]=direction;
             errands[index]=FindWalk(world,kin,index,at,direction,workplace);
-            var human=people[index]=new Islander(index,mat);
+            var human=people[index]??=new Islander(index,mat);
             human.Stand(at,direction);
             Physics.SyncTransforms();
             stalls[index]=Station(workplace);
@@ -165,6 +166,10 @@ internal sealed partial class IslandFolk : System.IDisposable {
     bool waiting;
     internal void Tick(Vector3 visitor,float time,float dt,bool available,Vector3? friend=null){
         if(Actor==null)return;
+        if(scheduled && (Sleeping || OffIsland || InWind)){
+            CanSpeak=false;Distance=OffIsland?float.MaxValue:Vector3.Distance(visitor,Actor.Face);
+            return;
+        }
         var at=Actor.Foot;
         Distance=Vector3.Distance(at,visitor);
         if(Distance>15)waiting=true;
@@ -181,20 +186,29 @@ internal sealed partial class IslandFolk : System.IDisposable {
         CanSpeak=available && clear && Distance<3.52f;
         if(Speaking && (!clear || !available || Distance>4.2f))Close();
         if(Speaking)Age+=dt;
-        Routine(visitor,inSight && (clear || time-saluteAt<3.5f),available,dt,friend);
+        if(!scheduled && !AtResidence || atBench)
+            Routine(visitor,inSight && (clear || time-saluteAt<3.5f),available,dt,friend);
+        else{
+            var foot=Actor.Foot;
+            Shader.SetGlobalVector(Steps,new Vector4(foot.x,foot.y,foot.z,1));
+        }
         Actor.SoleShadows();
         var f=Actor.Forward;
         Shader.SetGlobalVector(Direction,new Vector4(f.x,f.z,Actor.scale,0));
         bool showing=Showing==Page.Craft;
-        float speech=Actor.Speak(Speaking?Line:null,Age,showing,dt);
+        if(scheduled)Actor.Equip(showing || atBench);
+        bool chatting=!Speaking && Chatting;
+        if(chatting)look=Guest.Face;
+        bool answering=chatting && Speaker==Index;
+        float speech=Actor.Speak(Speaking?Line:answering?Said:null,answering?PhraseAge:Age,showing,dt);
         // In the close view the visitor becomes the eye of the camera.
         // Following their hovering feet here would tip the chin into the sky.
         float gaze=SmoothStep(0,1,InverseLerp(0,.29f,Age));
         if(Speaking && listener.HasValue)look=Vector3.Lerp(look,listener.Value,gaze);
-        Actor.Meet(time,dt,look,Speaking,speech,showing,inSight?time-saluteAt:10,visitor,friend);
+        Actor.Meet(time,dt,look,Speaking || chatting,speech,showing,inSight && !chatting?time-saluteAt:10,visitor,friend);
         if(Distance<8.2f || friend.HasValue && Horizontal(friend.Value,at)<24)
             Physics.SyncTransforms();
-        if(Index==0){
+        if(Index==0 && Actor.Equipped){
             var flame=Actor.WickPosition;
             mat.SetVector(HandLamp,new Vector4(flame.x,flame.y,flame.z,.96f+.04f*Sin(6.7f*time)));
         }
@@ -243,8 +257,9 @@ internal sealed partial class IslandFolk : System.IDisposable {
 internal sealed partial class Islander {
     Vector3 basePoint;
     internal void Stand(Vector3 at,Vector3 facing){
+        Wake();
         basePoint=at;
-        Contacts();
+        if(joints==null)Contacts();
         FaceTo(facing,2);
         Arrive();
     }

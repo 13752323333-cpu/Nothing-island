@@ -448,8 +448,10 @@ public sealed partial class IslandGame : MonoBehaviour {
 #endif
         float dt=Mathf.Min(Time.deltaTime,.06f);
         clock+=dt;
+        StepVillageTime(dt);
         StepUI(Mathf.Min(.1f,Time.unscaledDeltaTime));
-        bool lifeInput=ParcelInput(dt) || FolkInput(dt,Visiting) || VisitInput(dt) || DewInput();
+        bool building=ParcelInput(dt);
+        bool lifeInput=FolkInput(dt,Visiting || building) || building || VisitInput(dt) || DewInput();
         if(!lifeInput && Input.GetKeyDown(KeyCode.Escape)){
             if(journalOpen && !menu){journalOpen=false;PlayUiTone(.11f,.96f);}
             else ToggleMenu();
@@ -466,7 +468,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         bool gliding=!grounded && ShoreHover && !motor.Wings;
         int mode=ride.Seated?RayVoyage.FirstMode+ride.Index:rest?2:!grounded && !gliding?1:opening>.35f||Time.time-pulseTime<1?3:0;
         var pose=new BreezeRoom.Pose{x=p.x,y=p.y,z=p.z,yaw=face,speed=travelSpeed,
-            time=clock,seeds=mask,mode=(byte)mode,call=calls,male=self.Male};
+            time=clock,seeds=mask,mode=(byte)mode,call=calls,male=self.Male,hasDay=true,village=villageTime};
         if(Visiting)VisitPose(ref pose);
         room.Tick(pose,Time.realtimeSinceStartupAsDouble);
         var guest=room.Friend;
@@ -498,7 +500,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         }
         paired=room.Paired;
         ParcelStep();
-        hearths.Doors(p,together?(Vector3?)other:null,dt,sound);
+        hearths.Doors(p,together?(Vector3?)other:null,dt,sound,villagers);
         deep.Step(clock,p,together?(Vector3?)other:null);
         meadow.canopy.Draw(p,travelSpeed,clock,dt,meadow.trees.wood,
             !grounded && !aloft && !swimming && !deep.Active && !ride.Active && !menu && transfer<0);
@@ -599,6 +601,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             rest=rest,swimming=swimming,riding=ride.Seated,together=together,seeds=Count()
         };
         narrator.Step(visit,Mathf.Min(.25f,Time.unscaledDeltaTime),Visiting || TalkingToLocal || menu || journalOpen || dewOpen || study.Showing || trial!=null,passage.Cover>.05f,quiet,RainVoice);
+        neighbours.Hear(villagers,view.transform,quiet || !TownSquare || !narrator.RoomForSpeech || landscaping?0:ambientVolume);
         ListenToWorld(dt,shore,cloud,dive,together,guestLow);
     }
     bool takingPhoto;
@@ -913,6 +916,7 @@ public sealed partial class IslandGame : MonoBehaviour {
 #endif
     void OnDestroy(){
         DisposePlots();
+        EndVillageTime();
         villagers?.Dispose();
         Shader.SetGlobalVector("_TravelerLens",Vector4.zero);
         hearths?.Dispose();
@@ -931,7 +935,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         sound?.Dispose();
         rainSound?.Dispose();shadows?.Dispose();kin?.Dispose();motes?.Dispose();rainBell?.Dispose();
         meadow?.stories.threshold.Dispose();
-        narrator?.Dispose();
+        neighbours.Dispose();narrator?.Dispose();
         if(sea){sea.enabled=false;Destroy(sea);}
         shores.Release();memories?.Dispose();cove?.Dispose();deep.Dispose();reefs?.Dispose();winds?.Dispose();mirrors?.Dispose();forestLife?.Dispose();room.Dispose();
     }

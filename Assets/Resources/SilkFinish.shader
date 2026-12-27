@@ -10,6 +10,7 @@ Shader "Hidden/Kongling/Silk Finish" {
             #include "UnityCG.cginc"
             sampler2D _MainTex;
             float4 _MainTex_TexelSize;
+            float4 _VillageLight;
 
             // Camera colours in this project are already gamma encoded.
             // Retain the blue in deep water and leave moonlit blacks open.
@@ -44,6 +45,13 @@ Shader "Hidden/Kongling/Silk Finish" {
                 float3 pigment=c/max(.0001,peak);
                 pigment=lerp(pigment,ecru,smoothstep(.717,1.41,peak)*.284);
                 c=pigment*paper;
+                // Leave candle flames, fireflies and warm windows luminous.
+                // This grade runs before the journal and text are composited.
+                half warm=smoothstep(.46,.84,c.r)*smoothstep(.04,.27,c.r-c.b);
+                half light=max(warm,smoothstep(.77,.93,max(c.r,max(c.g,c.b))));
+                c*=1.+_VillageLight.y*half3(.065,-.031,-.094);
+                half moon=_VillageLight.x*(1.-.69*light)*(1.-.48*_VillageLight.z);
+                c=lerp(c,c*half3(.41,.56,.79)+half3(.012,.032,.065),moon);
                 return float4(c,src.a);
             }
             ENDCG

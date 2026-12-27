@@ -56,8 +56,8 @@ public sealed partial class IslandGame {
         caches.Dispose();
         fitting?.Dispose();craft.Dispose();landscapes?.Dispose();dew=null;
     }
-    void OnApplicationPause(bool paused){if(paused){KeepPlots();dew?.Save();}}
-    void OnApplicationQuit(){KeepPlots();dew?.Save();}
+    void OnApplicationPause(bool paused){if(paused){RememberDay();KeepPlots();dew?.Save();}}
+    void OnApplicationQuit(){RememberDay();KeepPlots();dew?.Save();}
     bool DewInput(){
         leftSkiff=false;
         if(dew==null)BeginHerbs();

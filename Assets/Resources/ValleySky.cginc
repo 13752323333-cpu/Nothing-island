@@ -2,6 +2,7 @@
 #define KONGLING_VALLEY_SKY
  #include "UpperSky.cginc"
  float _Dusk,_Woods,_GroveMix,_WaterView;
+ float4 _VillageLight;
  float3 _GroveFog;
  float SkyHash(float2 p){
     float3 q=frac(p.xyx*float3(.1031,.103,.0973));
@@ -89,6 +90,19 @@
    float above=smoothstep(.036,.17,n.y)*(1-smoothstep(25,76,_WorldSpaceCameraPos.y));
    above*=(1-.87*_IslandPresence)*(1-_WaterView);
    UNITY_BRANCH if(above>.001)sky=Overhead(sky,n,above);
+   UNITY_BRANCH if(_VillageLight.x>.001){
+       float2 uv=n.xz/(1.08+max(0.,n.y))*122.;
+       float star=SkyHash(floor(uv));
+       float spark=smoothstep(.971,.998,star)*(1.-smoothstep(.012,.136,length(frac(uv)-.5)));
+       spark*=smoothstep(.05,.38,n.y)*(.77+.23*sin(_Time.y*1.8+star*1562.));
+       float t=_VillageLight.w;
+       float3 moon=normalize(float3(sin(t),.69-.42*abs(t),cos(t)));
+       float r=distance(n,moon);
+       float3 blue=lerp(float3(.13,.23,.34),float3(.034,.062,.157),smoothstep(-.1,.68,n.y));
+       blue+=float3(.72,.87,1.)*(.68*spark+.32*exp(-9.*r));
+       blue+=float3(1.,.92,.74)*(1.-smoothstep(.041,.044,r));
+       sky=lerp(sky,blue,_VillageLight.x*smoothstep(-.21,.038,n.y));
+   }
    return sky;
  }
 #endif

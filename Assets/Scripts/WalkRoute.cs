@@ -5,21 +5,32 @@ using static UnityEngine.Mathf;
 // The ground and the collision hulls stay put when a renderer changes LOD.
 // Explore just the part of that surface the traveller needs, one shore at a
 // time. A search never moves the player's collider, even for a test step.
-internal sealed class WalkRoute {
+internal sealed partial class WalkRoute {
     // The longest headland is 219 m from its centre. Keep the original
     // 1.3 m cells and the same capsule precision all the way out to the lip.
-    const int Side=352, Count=Side*Side, Mask=1<<IslandContact.Layer;
-    const float Cell=1.3f;
+    const int Mask=1<<IslandContact.Layer;
+    readonly int Side,Count;
+    readonly float Cell;
+    readonly bool onFoot;
     static readonly Vector3 Y=Vector3.up;
-    static readonly int[] Step={1,1+Side,Side,Side-1,-1,-1-Side,-Side,1-Side};
+    readonly int[] Step;
+    internal WalkRoute(bool pedestrian=false){
+        onFoot=pedestrian;
+        Side=onFoot?128:352;
+        Cell=onFoot?.68f:1.3f;
+        Count=Side*Side;
+        Step=new[]{1,1+Side,Side,Side-1,-1,-1-Side,-Side,1-Side};
+        map=new CellData[Count];
+        open=new int[Count];
+    }
     struct CellData {
         internal Vector3 foot;
         internal int status,parent,heap;
         internal float cost,rank;
         internal byte terrain,checkedEdges,passable;
     }
-    readonly CellData[] map=new CellData[Count];
-    readonly int[] open=new int[Count];
+    readonly CellData[] map;
+    readonly int[] open;
     readonly List<Vector3> path=new List<Vector3>(128);
     readonly List<Vector3> trace=new List<Vector3>(128);
     Meadow world;
@@ -32,12 +43,13 @@ internal sealed class WalkRoute {
     internal float Distance {get;private set;}
     internal bool For(Vector3 target)=>Ready && Flat(target-goal)<.18f;
     static float Flat(Vector3 v)=>Sqrt(v.x*v.x+v.z*v.z);
-    static int Index(int x,int z)=>z*Side+x;
+    int Index(int x,int z)=>z*Side+x;
     int Nearest(Vector3 p){
         var d=(p-origin)/Cell;
         return Index(Clamp(RoundToInt(d.x),2,Side-3),Clamp(RoundToInt(d.z),2,Side-3));
     }
     bool Ground(ref Vector3 q){
+        if(onFoot)return DryGround(ref q);
         if(ShoreVisit.Margin(world.chart,q,island)>-1.4f)return false;
         float h=island==HiddenCove.Index?HiddenCove.Floor(q):world.chart.islands[island].Floor(q);
         q.y=h;
@@ -68,9 +80,11 @@ internal sealed class WalkRoute {
         }
         return cell.terrain==1;
     }
-    static bool Across(Vector3 a,Vector3 b){
+    bool Across(Vector3 a,Vector3 b){
         var d=b-a;
         if(Abs(d.y)>Flat(d)*.88f+.11f)return false;
+        if(onFoot)return !Physics.CapsuleCast(a+Y*.77f,a+Y*1.94f,.573f,d.normalized,d.magnitude,
+            IslandContact.Obstacles,QueryTriggerInteraction.Ignore);
         float clearance=.727f+.13f*InverseLerp(.25f,.51f,Abs(d.normalized.y));
         return !Physics.CapsuleCast(a+Y*clearance,a+Y*2.41f,.575f,d.normalized,d.magnitude,IslandContact.Obstacles,QueryTriggerInteraction.Ignore);
     }
@@ -143,7 +157,7 @@ internal sealed class WalkRoute {
     void Finish(int end){
         trace.Clear();front=0;
         for(int i=end;i!=-1;i=map[i].parent)trace.Add(map[i].foot);
-        if(Flat(trace[trace.Count-1]-source)>.32f)path.Add(trace[trace.Count-1]+Y);
+        if(onFoot || Flat(trace[trace.Count-1]-source)>.32f)path.Add(trace[trace.Count-1]+Y);
         for(int i=trace.Count-1;i>0;){
             int next=i-1;
             for(int j=Max(0,i-6);j<i-1;j++){
@@ -162,7 +176,7 @@ internal sealed class WalkRoute {
             }
             return;
         }
-        if(path.Count>0 && Flat(path[path.Count-1]-goal)<.38f)path.RemoveAt(path.Count-1);
+        if(!onFoot && path.Count>0 && Flat(path[path.Count-1]-goal)<.38f)path.RemoveAt(path.Count-1);
         path.Add(goal);
     }
     void Search(int budget){
@@ -170,7 +184,9 @@ internal sealed class WalkRoute {
             if(++processed>12288){front=0;return;}
             int a=Pop();
             ref var current=ref map[a];
-            if(approach?(current.foot+Y-goal).sqrMagnitude<=2.18f*2.18f:Flat(current.foot-goal)<=1.3f){Finish(a);return;}
+            if(onFoot){
+                if(Flat(current.foot-goal)<1.48f && Clear(current.foot,goal)){Finish(a);return;}
+            }else if(approach?(current.foot+Y-goal).sqrMagnitude<=2.18f*2.18f:Flat(current.foot-goal)<=1.3f){Finish(a);return;}
             for(int dir=0;dir<8;dir++){
                 int b=a+Step[dir];
                 ref var other=ref map[b];

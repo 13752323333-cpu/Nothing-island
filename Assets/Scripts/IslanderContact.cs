@@ -28,7 +28,7 @@ internal sealed partial class Islander {
         if(id==2){
             Solid(spine,V(0,.124f,-.063f),.262f,1.071f,0);
             for(int i=0;i<8;i++)
-                Solid(head,V(0,.368f,-.022f)+Rad(Tau*i/8)*.36f,.25f,.5f);
+                Solid(hat,V(0,.368f,-.022f)+Rad(Tau*i/8)*.36f,.25f,.5f);
 
         }
         for(int s=-1;s<=1;s+=2){
@@ -92,7 +92,7 @@ internal sealed partial class Islander {
         float depth=0;
         foreach(var joint in joints){
             var part=joint.transform;
-            if(part==root)continue;
+            if(part==root || !joint.enabled || !part.gameObject.activeInHierarchy)continue;
             var c=part.TransformPoint(joint.center);
             var axis=joint.direction==1?part.up:joint.direction==2?part.forward:part.right;
             var extent=axis*(scale*Max(0,.5f*joint.height-joint.radius));

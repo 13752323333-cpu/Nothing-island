@@ -56,7 +56,7 @@ internal static class IslandVoice {
         for(int i=0;i<pcm.Length;i++)samples[i]=pcm[i]/32768f;
         return samples;
     }
-    internal static float[] Render(string line){
+    internal static float[] Render(string line,int speed=-1){
         int init=CoInitializeEx(IntPtr.Zero,0);
         if(init!=unchecked((int)0x80010106))Check(init); // already in a different COM apartment
         IntPtr voice=IntPtr.Zero,token=IntPtr.Zero,stream=IntPtr.Zero,memory=IntPtr.Zero;
@@ -66,7 +66,7 @@ internal static class IslandVoice {
             const string huihui=@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech\Voices\Tokens\TTS_MS_ZH-CN_HUIHUI_11.0";
             Check(Method<SetId>(token,15)(token,IntPtr.Zero,huihui,0));
             Check(Method<SetVoice>(voice,18)(voice,token));
-            Check(Method<SetRate>(voice,28)(voice,-1));
+            Check(Method<SetRate>(voice,28)(voice,speed));
             Check(CreateStreamOnHGlobal(IntPtr.Zero,1,out memory));
             stream=Create("715D9C59-4442-11D2-9605-00C04F8EE628","12E3CCA9-7518-44C5-A5E7-BA5A79CB929E");
             var format=new Guid("C31ADBAE-527F-4FF5-A230-F62BB61FF70C");
@@ -81,6 +81,6 @@ internal static class IslandVoice {
         }
     }
 #else
-    internal static float[] Render(string line)=>null;
+    internal static float[] Render(string line,int speed=-1)=>null;
 #endif
 }

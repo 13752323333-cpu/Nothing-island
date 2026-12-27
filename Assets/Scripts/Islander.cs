@@ -14,7 +14,7 @@ internal sealed partial class Islander : System.IDisposable {
     readonly int id;
     readonly bool female,elder;
     internal readonly Transform root;
-    readonly Transform spine,head,eyes,upper,elbow,other,palm,tool;
+    readonly Transform spine,head,eyes,upper,elbow,other,palm,tool,hat;
     readonly Vector3 neck;
     internal readonly float scale;
     internal Vector3 Face=>eyes.position;
@@ -39,6 +39,7 @@ internal sealed partial class Islander : System.IDisposable {
         }
         spine=Piece(root,Y*1.19f,"衣襟与佩饰",Jacket);
         head=Piece(spine,Y*1.829f,"面容与发髻",m=>{Portrait(m);Coiffure(m);});
+        if(id==2)hat=Piece(head,Y*1.829f,"斗笠",StrawHat);
         eyes=Piece(head,H,"眼睑",Gaze);
         BindSmile(mat);
         upper=Piece(spine,Arm(1),"右袖",m=>Sleeve(m,1));
@@ -168,7 +169,7 @@ internal sealed partial class Islander : System.IDisposable {
         talk=Lerp(talk,speech,1-Exp(-dt*17));
         float wave=t*1.84f+id*3.17f;
         float breath=Sin(wave);
-        float work=1-attention;
+        float work=tool.gameObject.activeSelf?1-attention:0;
         float beat=SmoothStep(0,1,InverseLerp(.32f,.83f,Cos(wave*.48f)));
         float yaw=Clamp(Atan2(v.x,Max(.02f,v.z))*Rad2Deg,-54,54);
         float pitch=Clamp(Atan2(2.06f-v.y,Max(.03f,new Vector2(v.x,v.z).magnitude))*Rad2Deg,-17,18);
@@ -217,6 +218,11 @@ internal sealed partial class Islander : System.IDisposable {
         palm.localRotation=Quaternion.Euler(0,0,waveUp*(15*Sin(callAge*11)-8))*
             Quaternion.Euler(-69*waveUp-open*(rest+gesture*(reach+4*Sin(wave))),0,0)*
             Quaternion.Euler(0,-48*waveUp+open*fan,open*(id==1?13:id==5?6:0));
+        if(!tool.gameObject.activeSelf){
+            upper.localRotation=Quaternion.Euler(14*roll,0,1.5f);
+            elbow.localRotation=Quaternion.Euler(53-23*talk+2*breath,-11,-4);
+            if(waveUp<.03f)palm.localRotation=Quaternion.Euler(35-8*talk,23,5);
+        }
         tool.localRotation=Quaternion.Euler(lift*(id==4?.38f:.904f),id==5?wave*13:(id==1||id==6?24:7)*Sin(wave*.78f),3*Sin(.636f*wave)+(id==4?-12:id==6?-8:id==2?-4:0));
     }
 

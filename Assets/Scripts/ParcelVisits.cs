@@ -64,9 +64,10 @@ public sealed partial class IslandGame {
             var street=h.At(Vector3.back*3.68f);
             var path=h.At(Vector3.back*6.34f);
             var work=worker.Foot;
+            folk.Address(h);
             foreach(var bystander in new[]{work,h.At(Vector3.left*3.6f),h.At(Vector3.right*3.6f),
                 h.At(Vector3.up*5.1f),h.At(Vector3.forward*2.95f),path}){
-                folk.NearResidence(h,bystander);
+                folk.Tick(bystander,.1f,.016f,true);
                 Test(!folk.AtResidence && (worker.Foot-work).sqrMagnitude<.00001f,"premature move");
             }
             bool PanelAt(float x){
@@ -88,7 +89,9 @@ public sealed partial class IslandGame {
             Test(h.origin.InverseTransformPoint(g.p).z> -4.16f,"walk to porch "+h.origin.InverseTransformPoint(g.p));
             g.p=g.motor.Reset(street);
             Test(Mathf.Abs(g.p.y-h.center.y)<.09f,"porch "+g.p);
-            folk.NearResidence(h,g.p);
+            folk.Tick(g.p,.2f,.016f,true);
+            Test(!folk.AtResidence,"porch must not summon a working resident");
+            folk.MoveToAddress(true);
             Test(folk.AtResidence && folk.Actor==worker,"owner arrives");
             g.hearths.Doors(g.p,null,1,null);
             foreach(var door in h.doors){
@@ -120,7 +123,6 @@ public sealed partial class IslandGame {
                 "house revisit");
             Test(g.CanBuyPlan && BuildingTrade.Stock(i)>=0,"trade after story");
             g.VisitAddress(i);
-            folk.NearResidence(h,g.p);
             Test(!folk.AtResidence && !folk.Speaking,"back to work");
             folk.Tick(g.p,5,.033f,true);
             Test(folk.CanSpeak && folk.Choose(IslandFolk.Choice.Next,g.rain),"talk at work "+g.p+" "+worker.Foot);

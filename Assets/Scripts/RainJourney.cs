@@ -73,7 +73,7 @@ public sealed partial class IslandGame {
         return spot;
     }
     string Objective(){
-        if(FindingResident)return "找"+IslandFolk.Names[current]+"    ·    沿光路走近，按 E 搭话";
+        if(FindingResident)return ResidentHint();
         if(MailRun)return MailTask();
         if(WildWalk){
             var walk=meadow.wild.circuit;
@@ -119,7 +119,7 @@ public sealed partial class IslandGame {
         q=default;name=null;
         if(ritual.AtKey || duel.Active || ritual.Performing)return false;
         if(FindingResident){
-            q=villagers.Actor.Foot+Vector3.up;
+            q=villagers.GuidePoint+Vector3.up;
             name=IslandFolk.Roles[current]+" · "+IslandFolk.Names[current];
             return true;
         }
@@ -212,6 +212,7 @@ public sealed partial class IslandGame {
     // teleport the character, collect a souvenir, ring a bell, or advance the narrative.
     bool RainInput(float dt){
         if(journalOpen){
+            if(DayKeys())return true;
             if(Input.GetKeyDown(KeyCode.F) && CanLocateResident && !ReadingRim && !ReadingField){
                 SeekResident();return true;
             }

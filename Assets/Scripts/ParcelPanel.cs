@@ -135,13 +135,7 @@ public sealed partial class IslandGame {
     }
     void DrawParcelBadge(float w){
         if(journalAnim>.1f || menuAnim>.1f)return;
-        if(current>=0 && current<7 && hearths!=null && villagers!=null && villagers.AtResidence &&
-            villagers.Index==current && Time.time>=toastEnd){
-            var yard=hearths.addresses[current];
-            var card=new Rect(w*.5f-147,87,294,34);
-            Pill(card,.9f,UiMistDeep,UiBorderGold);
-            DrawStyledText(card,yard.name,text,16,UiIvory,1);
-        }
+        DrawVillageLife(w);
         if(!CanLandscape)return;
         if(ActionButton(new Rect(w-190,StudyNearby()<0?67:112,164,34),parcelRoom.Guest?"P    访友营造":"P    营造家园",false,false,.91f,15))
             OpenParcel();

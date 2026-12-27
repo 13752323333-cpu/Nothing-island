@@ -445,6 +445,7 @@ public sealed partial class Meadow {
 #endif
     public Transform Panel(bool dark) => Make("Mist",quad,dark?shadow:glow);
     internal readonly SkyIslands sky;
+    internal float? villageDusk;
     public void Step(float t,Transform cam,Vector3 p,int mask,int onIsland) {
         sky.Follow(p);
         int visible=IslandWeather.Nearby(chart,p,onIsland);
@@ -453,7 +454,7 @@ public sealed partial class Meadow {
         beacons.Step(t,p,wake,Sound);
         wild.Step(cam,p,wake,t,Sound);
         Shader.SetGlobalFloat("_SkyClock",t);
-        Shader.SetGlobalFloat("_Dusk",.5f-.5f*Mathf.Cos(t*.021f));
+        Shader.SetGlobalFloat("_Dusk",villageDusk??(.5f-.5f*Mathf.Cos(t*.021f)));
         float presence=IslandWeather.Set(chart,p,visible);
         foreach(var garden in gardens)garden.Step(p,cam.position,t);
         if(visible>=0){

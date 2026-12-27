@@ -110,9 +110,7 @@ internal sealed partial class Islander {
             m.Line(t=>p+d*(.171f+.034f*t),.013f,.002f,indigo,Felt,4);
             m.Ring(p-d*.068f,X*.014f,Y*.014f,.0037f,red,Silk);
         }
-        if(id==2){
-            StrawHat(m);return;
-        }
+        if(id==2)return;
         if(id==4 || id==6){
             var cloth=id==4?red:indigo;
             m.Surface(5,48,(u,t)=>H+Y*(.112f+t*.066f+.022f*Sin(Tau*u))+Rad(Tau*u)*(id==4?.242f-.032f*t:.232f-.031f*t)-Z*.018f,

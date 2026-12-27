@@ -78,6 +78,8 @@ public sealed partial class IslandGame {
             for(int frame=0;frame<hz*9 && g.Visiting && g.houseStep!=VisitStep.Busy;frame++){
                 var previous=g.p;
                 g.StepVisit(dt,sign);
+                // Use the same sliding panels and timing as IslandGame.Update.
+                if(spot.house.doors!=null)g.hearths.Doors(g.p,null,dt,null,g.villagers);
                 if((g.p-previous).sqrMagnitude>1){Fail("discontinuity");break;}
             }
             var goal=spot.Stairs?(spot.use==Use.Up?spot.ladder.landing:spot.ladder.foot):spot.Passage?spot.goal:footing;

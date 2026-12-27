@@ -38,6 +38,7 @@ internal sealed class IslandNarrator : IDisposable {
     int origin;
     bool paused,fading,unavailable;
     public string Caption {get;private set;}
+    internal bool RoomForSpeech=>mode==Mode.Speech && !unavailable && !paused && Caption==null && waiting==null && requested==null;
     public float Opacity=>Mathf.Min(fade,Mathf.Clamp01(Mathf.Min(age*5,(length-age)*2.5f)));
     public float Mix=>1-.48f*duck;
     public string Setting=>mode==Mode.Off?"旁白已关":mode==Mode.Captions?"仅字幕":unavailable?"旁白缺少语音":"旁白和字幕";

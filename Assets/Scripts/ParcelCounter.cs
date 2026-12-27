@@ -51,6 +51,7 @@ public sealed partial class IslandGame {
     }
     void VisitAddress(int i){
         if(!TalkingToLocal || current!=i || i<0 || i>=7)return;
+        if(!villagers.CanEscort){Say("等这趟串门结束，再一起走吧");return;}
         bool back=villagers.AtResidence;
         var house=hearths.addresses[i];
         var target=back?villagers.WorkApproach:house.At(new Vector3(0,0,-3.64f));
@@ -75,7 +76,9 @@ public sealed partial class IslandGame {
         return true;
     }
     void FolkShopButtons(Rect r){
-        if(ActionButton(new Rect(r.xMax-349,r.y+10,150,32),villagers.AtResidence?"H   回工坊":"H   去你家做客",false,false,1,15))
+        if(!villagers.CanEscort)
+            DrawStyledText(new Rect(r.xMax-349,r.y+10,150,32),"正有约在身",text,15,UiMuted,1);
+        else if(ActionButton(new Rect(r.xMax-349,r.y+10,150,32),villagers.AtResidence?"H   回工坊":"H   去你家做客",false,false,1,15))
             askForVisit=true;
         if(CanBuyPlan && ActionButton(new Rect(r.xMax-186,r.y+10,150,32),"J   买图纸",false,true,1,15))
             askForTrade=true;

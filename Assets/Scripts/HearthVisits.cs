@@ -70,6 +70,7 @@ public sealed partial class IslandGame {
             if(h.landmark && range<42*42 && h.origin && h.origin.gameObject.activeInHierarchy)guideNear=true;
             if(range>h.reach || !h.origin || !h.origin.gameObject.activeInHierarchy)continue;
             foreach(var s in h.items){
+                if(s.Sitting && villagers!=null && villagers.BedTaken(h))continue;
                 var d=p-s.at;
                 bool onSeat=AtSeat(s,p);
                 float dist=onSeat?0:d.x*d.x+d.z*d.z;

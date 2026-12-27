@@ -34,15 +34,19 @@ public sealed partial class IslandGame {
         if(villagers.Index!=shore){
             villageClick=Answer.None;
             askForVisit=askForTrade=tradeOpen=false;
-            villagers.LeaveAddress();
             villagers.Bind(meadow,kin,shore);
         }
         bool before=TalkingToLocal;
-        if(!before){
-            tradeOpen=false;
-            if(shore>=0 && hearths!=null)villagers.NearResidence(hearths.addresses[shore],p);
+        if(!before)tradeOpen=false;
+        Vector3? friendAt=room.Paired?(Vector3?)other:null;
+        if(shore>=0 && hearths!=null){
+            var house=hearths.addresses[shore];
+            bool seated=houseSpot!=null && houseSpot.house==house && houseSpot.Sitting;
+            villagers.Live(meadow,house,villageTime,clock,dt,p,friendAt,seated,sound,Site?.revision??0,newDayView);
+            newDayView=false;
         }
-        villagers.Tick(p,clock,dt,!indoors && TownSquare,room.Paired?(Vector3?)other:null);
+        villagers.Tick(p,clock,dt,!indoors && TownSquare,friendAt);
+        if(indoors && !before){villageClick=Answer.None;return false;}
         if(residentTrip>=0 && (!FindingResident || LocalPrompt))residentTrip=-1;
         if(!before && !LocalPrompt){villageClick=Answer.None;return false;}
         if(before && !TalkingToLocal){tradeOpen=false;villageClick=Answer.None;return true;}

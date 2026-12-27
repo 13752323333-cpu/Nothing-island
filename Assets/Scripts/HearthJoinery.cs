@@ -60,13 +60,17 @@ internal sealed partial class HearthMap {
     }
     // These doors open before a running traveller reaches the sill, even
     // when the player simply walks through or their companion is coming out.
-    internal void Doors(Vector3 player,Vector3? friend,float dt,IslandSound sound){
+    internal void Doors(Vector3 player,Vector3? friend,float dt,IslandSound sound,IslandFolk villagers=null){
         bool moved=false;
         for(int i=0;i<6+addresses.Length;i++){
             var h=i<6?houses[i]:addresses[i-6];
             if(h?.doors==null)continue;
             float distance=DoorRange(h,player);
             if(friend.HasValue)distance=Min(distance,DoorRange(h,friend.Value));
+            if(i>=6 && villagers!=null && villagers.Index==i-6){
+                if(villagers.Passing)distance=Min(distance,DoorRange(h,villagers.Actor.Foot));
+                if(villagers.Guest!=null && villagers.GuestPassing)distance=Min(distance,DoorRange(h,villagers.Guest.Foot));
+            }
             float target=distance<(h.swing>0?3.52f:2.94f)?1:0;
             float a=h.swing;
             h.swing=MoveTowards(a,target,dt*(target==1?3.43f:1.71f));

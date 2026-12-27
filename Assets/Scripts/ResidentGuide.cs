@@ -23,7 +23,7 @@ public sealed partial class IslandGame {
             markedPort=pinned;markedWindow=traceReturn;
             markedStory=landTarget;markedSide=optional;
             residentTrip=current;compass=true;
-            Say(NameOf(current)+"   ·   沿光路去找"+IslandFolk.Roles[current]+IslandFolk.Names[current]);
+            Say(ResidentHint());
         }
         PlayUiTone(.122f,1.13f);
         journalOpen=false;
