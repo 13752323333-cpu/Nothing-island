@@ -4,18 +4,18 @@ using UnityEngine;
 // Shared visual language, animated widgets, settings persistence and the Esc menu.
 // All dimensions are authored in IslandGame's 1280 x 720 reference space.
 public sealed partial class IslandGame {
-    // Palette tuned to Kongling's misty teal forests, lantern gold and celadon air.
-    static readonly Color UiMistDeep=new Color(.039f,.118f,.162f,1);
-    static readonly Color UiMistCard=new Color(.058f,.166f,.218f,1);
-    static readonly Color UiBorderSoft=new Color(.64f,.91f,.90f,.26f);
-    static readonly Color UiBorderGold=new Color(1,.84f,.50f,.72f);
-    static readonly Color UiBorderAlert=new Color(1,.46f,.42f,.82f);
-    static readonly Color UiIvory=new Color(1,.988f,.928f,1);
-    static readonly Color UiCeladon=new Color(.79f,.99f,.965f,1);
-    static readonly Color UiMuted=new Color(.72f,.86f,.88f,1);
-    static readonly Color UiGold=new Color(1,.83f,.45f,1);
-    static readonly Color UiCoral=new Color(1,.45f,.42f,1);
-    static readonly Color UiJade=new Color(.42f,.95f,.76f,1);
+    // Pine ink, unbleached silk and muted brass. Small labels stay in the UI face.
+    static readonly Color UiMistDeep=new Color(.089f,.148f,.142f,1);
+    static readonly Color UiMistCard=new Color(.146f,.212f,.194f,1);
+    static readonly Color UiBorderSoft=new Color(.817f,.784f,.58f,.354f);
+    static readonly Color UiBorderGold=new Color(.901f,.746f,.471f,.74f);
+    static readonly Color UiBorderAlert=new Color(.935f,.531f,.423f,.82f);
+    static readonly Color UiIvory=new Color(.951f,.895f,.771f,1);
+    static readonly Color UiCeladon=new Color(.801f,.877f,.778f,1);
+    static readonly Color UiMuted=new Color(.745f,.803f,.727f,1);
+    static readonly Color UiGold=new Color(.936f,.772f,.484f,1);
+    static readonly Color UiCoral=new Color(.946f,.534f,.409f,1);
+    static readonly Color UiJade=new Color(.55f,.825f,.671f,1);
 
     // Cached styles (created lazily in Styles()).
     GUIStyle textLeft,prose,proseCenter,keycapStyle,smallLabel;
@@ -84,6 +84,9 @@ public sealed partial class IslandGame {
         Font font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","SimHei","PingFang SC","Noto Sans CJK SC","Arial"},36);
         text=new GUIStyle(GUI.skin.label){font=font,alignment=TextAnchor.MiddleCenter,richText=false};
         textLeft=new GUIStyle(text){alignment=TextAnchor.MiddleLeft};
+        var title=Font.CreateDynamicFontFromOSFont(new[]{"KaiTi","STKaiti","Kaiti SC","SimSun","Songti SC","Microsoft YaHei"},36);
+        brushLeft=new GUIStyle(textLeft){font=title?title:font};
+        brushCenter=new GUIStyle(text){font=title?title:font};
         prose=new GUIStyle(text){alignment=TextAnchor.UpperLeft,wordWrap=true};
         proseCenter=new GUIStyle(text){alignment=TextAnchor.MiddleCenter,wordWrap=true};
         keycapStyle=new GUIStyle(text){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
@@ -100,18 +103,20 @@ public sealed partial class IslandGame {
     static Color WithAlpha(Color c,float a)=>new Color(c.r,c.g,c.b,c.a*Mathf.Clamp01(a));
     void Card(Rect r,float opacity=.78f,float radius=14f,Color? border=null,Color? fill=null){
         if(opacity<=.002f)return;
-        float rad=Mathf.Min(radius,Mathf.Min(r.width,r.height)*.5f);
+        bool page=r.width>=288 && r.height>=196;
+        float rad=Mathf.Min(page?8:radius,Mathf.Min(r.width,r.height)*.5f);
         // Subtle drop halo keeps translucent cards legible over bright clouds and snow.
         GUI.DrawTexture(new Rect(r.x-1,r.y+2,r.width+2,r.height+2),Texture2D.whiteTexture,
-            ScaleMode.StretchToFill,true,0,new Color(.01f,.04f,.07f,.26f*opacity),0,rad+1);
+            ScaleMode.StretchToFill,true,0,new Color(.046f,.039f,.024f,.29f*opacity),0,rad+1);
         Color bg=fill??UiMistDeep;
         bg.a*=opacity;
         GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,bg,0,rad);
         // Subtle top luminous rim.
         if(r.height>=28 && r.width>=40){
             GUI.DrawTexture(new Rect(r.x+rad,r.y+1,Mathf.Max(0,r.width-rad*2),1),Texture2D.whiteTexture,
-                ScaleMode.StretchToFill,true,0,new Color(.88f,.98f,.97f,.11f*opacity),0,0);
+                ScaleMode.StretchToFill,true,0,new Color(.901f,.803f,.619f,.1f*opacity),0,0);
         }
+        if(page)CornerScroll(r,opacity);
         Color rim=border??UiBorderSoft;
         if(rim.a>.001f){
             rim.a*=Mathf.Clamp01(opacity*1.25f);
@@ -129,14 +134,16 @@ public sealed partial class IslandGame {
     }
     void DrawStyledText(Rect r,string s,GUIStyle style,int size,Color color,float alpha){
         if(alpha<=.002f || string.IsNullOrEmpty(s))return;
+        if(size>=19 && (style==textLeft || style==text))style=style==textLeft?brushLeft:brushCenter;
         style.fontSize=size;
-        style.normal.textColor=new Color(.02f,.07f,.11f,.48f*alpha);
+        style.normal.textColor=new Color(.056f,.052f,.042f,.53f*alpha);
         GUI.Label(new Rect(r.x,r.y+1.2f,r.width,r.height),s,style);
         style.normal.textColor=WithAlpha(color,alpha);
         GUI.Label(r,s,style);
     }
     float MeasureWidth(string s,GUIStyle style,int size){
         if(string.IsNullOrEmpty(s))return 0;
+        if(size>=19 && (style==textLeft || style==text))style=style==textLeft?brushLeft:brushCenter;
         style.fontSize=size;
         measureContent.text=s;
         return style.CalcSize(measureContent).x;
@@ -145,11 +152,11 @@ public sealed partial class IslandGame {
         if(alpha<=.002f)return 0;
         float kw=Mathf.Max(26,MeasureWidth(key,keycapStyle,13)+16);
         var cap=new Rect(x,y,kw,height);
-        Color capBg=accent?new Color(.82f,.57f,.25f,.86f*alpha):new Color(.12f,.31f,.37f,.82f*alpha);
-        Color capRim=accent?WithAlpha(UiGold,.95f*alpha):new Color(.72f,.94f,.93f,.44f*alpha);
+        Color capBg=accent?new Color(.613f,.369f,.153f,.92f*alpha):new Color(.196f,.32f,.286f,.875f*alpha);
+        Color capRim=accent?WithAlpha(UiGold,.95f*alpha):new Color(.747f,.863f,.75f,.463f*alpha);
         GUI.DrawTexture(cap,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,capBg,0,7);
         GUI.DrawTexture(cap,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,capRim,1.1f,7);
-        DrawStyledText(cap,key,keycapStyle,13,accent?new Color(1,.99f,.92f,1):UiCeladon,alpha);
+        DrawStyledText(cap,key,keycapStyle,13,accent?UiIvory:UiCeladon,alpha);
         float consumed=kw;
         if(!string.IsNullOrEmpty(label)){
             float lw=MeasureWidth(label,textLeft,14)+6;
@@ -166,10 +173,10 @@ public sealed partial class IslandGame {
     bool ActionButton(Rect r,string s,bool primary=false,bool active=false,float alpha=1,int fontSize=16,bool available=true){
         bool hover=available && r.Contains(Event.current.mousePosition);
         if(!available)alpha*=.45f;
-        Color bg=primary?(hover?new Color(.86f,.59f,.28f,.94f):new Color(.70f,.46f,.22f,.88f)):
-            active?(hover?new Color(.24f,.58f,.60f,.94f):new Color(.17f,.46f,.50f,.90f)):
-            (hover?new Color(.16f,.42f,.47f,.92f):new Color(.09f,.24f,.30f,.84f));
-        Color rim=primary||hover?UiBorderGold:active?new Color(.56f,.95f,.88f,.62f):UiBorderSoft;
+        Color bg=primary?(hover?new Color(.687f,.397f,.195f,.971f):new Color(.554f,.338f,.163f,.937f)):
+            active?(hover?new Color(.254f,.461f,.401f,.94f):new Color(.183f,.362f,.322f,.944f)):
+            (hover?new Color(.247f,.382f,.326f,.92f):new Color(.168f,.263f,.235f,.864f));
+        Color rim=primary||hover?UiBorderGold:active?new Color(.679f,.834f,.649f,.62f):UiBorderSoft;
         Card(r,alpha,Mathf.Min(12,r.height*.5f),rim,bg);
         DrawStyledText(r,s,text,fontSize,primary||hover||active?UiIvory:UiMuted,alpha);
         bool hit=available && GUI.Button(r,GUIContent.none,GUIStyle.none);
@@ -179,7 +186,7 @@ public sealed partial class IslandGame {
     bool TabButton(Rect r,string label,bool selected,float alpha=1){
         bool hover=r.Contains(Event.current.mousePosition);
         if(selected || hover){
-            Color bg=selected?new Color(.14f,.38f,.44f,.72f*alpha):new Color(.10f,.27f,.33f,.45f*alpha);
+            Color bg=selected?new Color(.216f,.367f,.32f,.72f*alpha):new Color(.179f,.286f,.254f,.45f*alpha);
             GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,bg,0,9);
         }
         DrawStyledText(r,label,text,16,selected?UiIvory:hover?UiCeladon:UiMuted,alpha);
@@ -276,7 +283,7 @@ public sealed partial class IslandGame {
         Card(card,.72f,15,UiBorderSoft);
         DrawStyledText(new Rect(card.x+16,card.y+7,nameW+8,30),region,textLeft,22,UiIvory,1);
         var badge=new Rect(card.x+24+nameW,card.y+11,themeW,22);
-        Pill(badge,.78f,new Color(.11f,.33f,.38f,.78f),new Color(.64f,.94f,.92f,.42f));
+        Pill(badge,.78f,new Color(.205f,.339f,.301f,.781f),new Color(.807f,.886f,.748f,.42f));
         DrawStyledText(badge,theme,text,13,atLimit?UiGold:UiCeladon,1);
         Hairline(card.x+16,card.y+41,card.width-32);
         if(flying){
@@ -315,8 +322,8 @@ public sealed partial class IslandGame {
         float pillW=Mathf.Max(164,lw+94);
         var pill=new Rect(w-pillW-26,22,pillW,38);
         bool hover=pill.Contains(Event.current.mousePosition);
-        Pill(pill,.70f,hover?new Color(.11f,.30f,.36f,.85f):UiMistDeep,hover?UiBorderGold:UiBorderSoft);
-        Color dot=room.Paired?UiJade:room.Online?UiGold:new Color(.56f,.82f,.84f,.8f);
+        Pill(pill,.70f,hover?new Color(.196f,.303f,.269f,.85f):UiMistDeep,hover?UiBorderGold:UiBorderSoft);
+        Color dot=room.Paired?UiJade:room.Online?UiGold:new Color(.695f,.803f,.682f,.8f);
         GlowDot(pill.x+18,pill.y+19,4,dot);
         DrawStyledText(new Rect(pill.x+30,pill.y,lw+8,38),label,textLeft,14,UiIvory,.94f);
         Keycap(pill.xMax-56,pill.y+6,"Esc","",.92f,hover,25);
@@ -458,7 +465,7 @@ public sealed partial class IslandGame {
         if(menuAnim<=.002f)return;
         float a=Mathf.SmoothStep(0,1,menuAnim);
         GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
-            new Color(.015f,.055f,.085f,.52f*a),0,0);
+            new Color(.063f,.079f,.066f,.52f*a),0,0);
         float mw=656,mh=528;
         float mx=(w-mw)*.5f,my=(h-mh)*.5f+(1-a)*14;
         var panelRect=new Rect(mx,my,mw,mh);

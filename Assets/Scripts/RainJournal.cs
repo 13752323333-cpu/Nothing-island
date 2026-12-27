@@ -8,7 +8,7 @@ public sealed partial class IslandGame {
     }
     void Hairline(float x,float y,float length){
         GUI.DrawTexture(new Rect(x,y,length,1),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
-            new Color(.62f,.91f,.92f,.24f),0,0);
+            new Color(.898f,.782f,.542f,.279f),0,0);
     }
     void SelectJournalIsland(int i){
         if(!rain.Open(i)){Say("墨雨未散   ·   先去"+NameOf(rain.Frontier));PlayUiTone(.10f,.82f);return;}
@@ -170,7 +170,7 @@ public sealed partial class IslandGame {
         float a=Mathf.SmoothStep(0,1,journalAnim);
         // Backdrop scrim; clicking outside the journal closes it.
         GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
-            new Color(.014f,.052f,.080f,.56f*a),0,0);
+            new Color(.061f,.077f,.067f,.56f*a),0,0);
 
         const float totalW=1220,totalH=528;
         // OnGUI has already fitted the reference canvas to the device.
@@ -203,8 +203,8 @@ public sealed partial class IslandGame {
             bool hover=row.Contains(Event.current.mousePosition);
             if(selected || hover){
                 Card(row,(selected?.92f:.62f)*a,10,
-                    isPinned?UiBorderGold:selected?new Color(.64f,.95f,.93f,.58f):UiBorderSoft,
-                    selected?new Color(.11f,.31f,.38f,.92f):new Color(.08f,.22f,.28f,.72f));
+                    isPinned?UiBorderGold:selected?new Color(.69f,.821f,.731f,.573f):UiBorderSoft,
+                    selected?new Color(.211f,.362f,.319f,.92f):new Color(.173f,.301f,.262f,.72f));
             }
             Color tint=ForestMesh.C(RainBell.Pigment(i));
             GlowDot(row.x+18,row.y+21,7,WithAlpha(tint,open?a:.35f*a));
@@ -214,7 +214,7 @@ public sealed partial class IslandGame {
             DrawStyledText(new Rect(row.x+140,row.y,68,42),DeepSea.Themes[i],textLeft,14,UiCeladon,(open?.9f:.45f)*a);
             string status=free?"已归还":open?"主线 "+rain.MainSteps(i)+" / 2":"封岸";
             var badge=new Rect(row.xMax-72,row.y+9,64,24);
-            Pill(badge,.72f*a,free?new Color(.34f,.27f,.12f,.82f):open?new Color(.09f,.28f,.33f,.76f):new Color(.06f,.13f,.18f,.62f),
+            Pill(badge,.72f*a,free?new Color(.34f,.27f,.12f,.82f):open?new Color(.172f,.303f,.249f,.812f):new Color(.133f,.202f,.176f,.62f),
                 free?new Color(1,.84f,.50f,.55f):UiBorderSoft);
             DrawStyledText(badge,status,text,12,free?UiGold:open?UiCeladon:UiMuted,a);
             if(GUI.Button(row,GUIContent.none,GUIStyle.none))SelectJournalIsland(i);

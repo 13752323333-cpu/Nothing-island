@@ -903,6 +903,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         meadow?.friends.Dispose();
         StopTrial();
         if(panel)Destroy(panel);
+        if(corner)Destroy(corner);
         if(chime)Destroy(chime);
         meadow?.canopy.Dispose();
         sound?.Dispose();
