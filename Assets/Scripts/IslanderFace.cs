@@ -23,7 +23,15 @@ internal sealed partial class Islander {
         float bridge=(id==3?.016f:id==1||id==2?.034f:female?.021f:.028f)*Hill(x/.026f)*Hill((y+.027f)/.072f);
         float nose=(elder?.035f:.026f)*Hill(x/.026f)*Hill((y+.067f)/.022f);
         float wing=.018f*Hill((a-.023f)/.014f)*Hill((y+.077f)/.013f);
-        return brow+lid+cheek+bridge+nose+wing+.009f*Hill(x/.056f)*Hill((y+.132f)/.027f);
+        float lip=.009f*Hill(x/.056f)*Hill((y+.132f)/.027f);
+        float dimple=(id==3?.005f:.002f)*Hill((a-.051f)/.013f)*Hill((y+.127f)/.016f);
+        float hollow=0;
+        if(elder){
+            float fold=.029f-.376f*(y+.066f);
+            hollow=.004f*Hill((a-fold)/.009f)*Hill((y+.108f)/.042f)
+                +.003f*Hill((a-.096f)/.053f)*Hill((y+.029f)/.009f);
+        }
+        return brow+lid+cheek+bridge+nose+wing+lip-dimple-hollow;
     }
     Vector3 OnSkin(float x,float y,float z=.002f)=>H+V(x,y,Front(x,y)+z);
     void Portrait(VillageMesh m){
@@ -45,7 +53,14 @@ internal sealed partial class Islander {
             float philtrum=Hill(x/.008f)*Hill((y+.109f)/.019f);
             float jaw=Hill((y+.153f)/.009f)*Hill(x/.047f);
             c=Color.Lerp(c,Dye(0xa26150),.22f*side+.42f*shade+.31f*fold+.079f*philtrum+.22f*jaw);
-            return point.z<0?skin:c*Lerp(.865f,1,InverseLerp(-.255f,-.146f,y));
+            if(elder){
+                float laugh=Hill((x-.029f+.376f*(y+.066f))/.008f)*Hill((y+.111f)/.044f);
+                float underEye=Hill((x-.093f)/.047f)*Hill((y+.031f)/.013f);
+                float temple=Hill((x-.139f)/.022f)*Hill((y+.042f)/.051f);
+                c=Color.Lerp(c,Dye(0x89493e),.26f*laugh+.22f*underEye+.17f*temple);
+            }
+            var jawLight=Color.Lerp(c,Dye(0xf6b293),.106f*Hill((y+.189f)/.023f));
+            return point.z<0?skin:jawLight*Lerp(.82f,1,InverseLerp(-.255f,-.146f,y));
         }
         m.Surface(87,108,Shape,skin,Skin,Blush);
         Color shade=Color.Lerp(skin,Dye(0x8a4639),.58f);
@@ -67,12 +82,17 @@ internal sealed partial class Islander {
                 float y=.052f+(id==4?.026f:elder?-.006f:id==0?.009f:id==6?.02f:.014f)*t+(id==3?.019f:id==6?.006f:.013f)*Sin(PI*t);
                 return OnSkin(x,y,.003f);
             }
-            var brow=elder?Color.Lerp(hair,Dye(0x4e4143),.68f):hair*.89f;
-            m.Sweep(Brow,t=>new Vector2((female?.008f:.013f)*(.13f+.87f*Sin(PI*(.23f+.77f*t))),.004f)*Lerp(.064f,1,SmoothStep(0,1,Min(1,t*16))),Y,brow,Hair,21);
+            var brow=elder?Color.Lerp(hair,Dye(0x5f4643),.42f):hair*.89f;
+            m.Sweep(Brow,t=>new Vector2((female?.007f:.0117f)*(.13f+.87f*Sin(PI*(.23f+.77f*t))),.004f)*Lerp(.064f,1,SmoothStep(0,1,Min(1,t*16))),Y,brow,Hair,21);
             if(elder){
+                var fold=Color.Lerp(skin,shade,.42f);
+                m.Line(t=>OnSkin(s*(.041f+t*.076f),-.017f-.013f*Sin(PI*t)-.004f*t,.0011f),
+                    .00045f,.0013f,fold,Skin,13,5);
+                m.Line(t=>OnSkin(s*(.031f+.028f*t),-.083f-.058f*t,.0012f),
+                    .0014f,.00041f,fold,Skin,13,5);
                 for(int j=0;j<2;j++)
                     m.Line(t=>OnSkin(s*(.115f+t*.026f),-.015f-.012f*j-.016f*t+.008f*t*j,.0014f),
-                        .0015f,.0003f,Color.Lerp(skin,shade,.57f),Skin,9,5);
+                        .00148f,.00051f,Color.Lerp(skin,shade,.62f),Skin,9,5);
             }
         }
         if(!female && (id==2 || id==4)){
@@ -129,18 +149,5 @@ internal sealed partial class Islander {
             m.Egg(lamp,Vector3.one*.0059f,Dye(0xfff6dc),Wick,11,8);
             m.Egg(At(.47f-s*.119f,.317f)+Z*.001f,Vector3.one*.0028f,pearl,Eye,8,6);
         }
-    }
-    void Lips(VillageMesh m){
-        float span=id==0?.036f:id==1?.038f:id==2?.052f:id==3?.041f:id==4?.049f:id==5?.04f:.046f;
-        Vector3 Bow(float t){
-            float x=2*t-1;
-            float smile=id==3?.01f:id==4?.002f:id==1?.004f:.007f;
-            return OnSkin(span*x,-.132f+smile*x*x+(id==6?.002f*x:0),.003f);
-        }
-        var tone=Color.Lerp(skin,Dye(0xa03b3b),female?.76f:.57f);
-        m.Sweep(Bow,t=>new Vector2(.0042f*Sin(PI*t)+.00032f,.002f),Y,Dye(0x622e2c),Felt,22);
-        m.Line(t=>Bow(t)+Y*(.0022f+.0026f*Abs(Sin(2*PI*t)))+Z*.001f,.002f,.002f,tone,Skin,23);
-        m.Sweep(t=>Bow(t)-Y*(.0051f*Sin(PI*t))+Z*.0016f,t=>new Vector2(.004f,.0034f)*(.01f+Sin(PI*t)),
-            Y,Color.Lerp(tone,skin,.35f),Skin,22);
     }
 }

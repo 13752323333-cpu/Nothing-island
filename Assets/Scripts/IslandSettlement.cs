@@ -185,8 +185,8 @@ internal sealed partial class IslandFolk : System.IDisposable {
         Actor.SoleShadows();
         var f=Actor.Forward;
         Shader.SetGlobalVector(Direction,new Vector4(f.x,f.z,Actor.scale,0));
-        bool showing=Showing==Page.Craft || Showing==Page.Memory;
-        float speech=Speaking?1-SmoothStep(0,1,InverseLerp(.29f+.093f*Line.Length,.63f+.093f*Line.Length,Age)):0;
+        bool showing=Showing==Page.Craft;
+        float speech=Actor.Speak(Speaking?Line:null,Age,showing,dt);
         // In the close view the visitor becomes the eye of the camera.
         // Following their hovering feet here would tip the chin into the sky.
         float gaze=SmoothStep(0,1,InverseLerp(0,.29f,Age));

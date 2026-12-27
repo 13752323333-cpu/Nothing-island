@@ -14,7 +14,7 @@ internal sealed partial class Islander : System.IDisposable {
     readonly int id;
     readonly bool female,elder;
     internal readonly Transform root;
-    readonly Transform spine,head,eyes,mouth,upper,elbow,other,palm,tool;
+    readonly Transform spine,head,eyes,upper,elbow,other,palm,tool;
     readonly Vector3 neck;
     internal readonly float scale;
     internal Vector3 Face=>eyes.position;
@@ -40,7 +40,7 @@ internal sealed partial class Islander : System.IDisposable {
         spine=Piece(root,Y*1.19f,"衣襟与佩饰",Jacket);
         head=Piece(spine,Y*1.829f,"面容与发髻",m=>{Portrait(m);Coiffure(m);});
         eyes=Piece(head,H,"眼睑",Gaze);
-        mouth=Piece(head,H-Y*.132f,"唇",Lips);
+        BindSmile(mat);
         upper=Piece(spine,Arm(1),"右袖",m=>Sleeve(m,1));
         elbow=Piece(upper,Bend(1),"腕与指节",m=>Cuff(m,1));
         other=Piece(spine,Arm(-1),"左袖",m=>Sleeve(m,-1));
@@ -190,7 +190,7 @@ internal sealed partial class Islander : System.IDisposable {
         float phase=Repeat(t+id*.7f,3.19f+id*.179f);
         float blink=SmoothStep(0,1,InverseLerp(.012f,.102f,Abs(phase-.113f)));
         eyes.localScale=V(1,Lerp(.072f,1,blink),1);
-        mouth.localScale=V(1+.039f*talk,1+talk*(.58f+.33f*Sin(t*23)+.23f*Sin(t*31)),1);
+
         float idle=id switch{
             0=>13*Sin(wave*.7f),1=>23*beat,2=>-9*Cos(wave*.43f),3=>45*beat,
             4=>20*beat*(.67f+.75f*Sin(wave*3)),5=>44*beat,_=>13*Sin(wave)
@@ -223,6 +223,7 @@ internal sealed partial class Islander : System.IDisposable {
     public void Dispose(){
         if(!root)return;
         foreach(var part in root.GetComponentsInChildren<MeshFilter>(true))IslandResources.Free(part.sharedMesh);
+        IslandResources.Free(expression.sharedMesh);
         IslandResources.Free(lowerMesh);
         IslandResources.Free(root.gameObject);
     }

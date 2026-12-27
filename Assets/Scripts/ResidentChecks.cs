@@ -19,6 +19,31 @@ internal sealed partial class IslandFolk {
             var a=village.Actor;
             Require(a!=null,"unplaced");
             Require(i==0 || i==2 || village.stalls[i],"no dry spot for tools");
+            if(village.stalls[i]){
+                var place=village.stalls[i];
+                var solids=place.GetComponentsInChildren<Collider>();
+                float high=i==3?.313f:i==5?1.37f:.736f;
+                var center=place.position+Vector3.up*high;
+                for(int n=0;n<32;n++){
+                    var dir=ForestMesh.Rad(n*Mathf.PI/16);
+                    var ray=new Ray(center+dir*1.52f,-dir);
+                    bool found=false;
+                    foreach(var part in solids)if(part.enabled && !part.isTrigger &&
+                        part.gameObject.layer==IslandContact.MovingLayer && part.Raycast(ray,out _,1.515f)){
+                        found=true;break;
+                    }
+                    Require(found,"missing work surface "+n);
+                }
+                if(i==5){
+                    for(int n=0;n<3;n++){
+                        var contact=LegEnd(place.position,place.rotation,n);
+                        var q=place.TransformPoint(contact);
+                        float d=float.MaxValue;
+                        foreach(var part in solids)d=Mathf.Min(d,(part.ClosestPoint(q)-q).sqrMagnitude);
+                        Require(d<.0001f,"unsupported tripod leg "+n);
+                    }
+                }
+            }
             var foot=a.Foot;
             var lane=world.trees.paths.Route(i);
             Require(lane.Wear(foot)<.5f && Mathf.Abs(IslandContact.Surface(foot,1)-foot.y)<.064f,"stance");
@@ -44,6 +69,12 @@ internal sealed partial class IslandFolk {
             int record=story.Snapshot;
             Require(village.Choose(Choice.Next,story),"greeting");
             string first=village.Line;
+            var lips=a.root.Find("衣襟与佩饰/面容与发髻/唇").GetComponent<SkinnedMeshRenderer>();
+            Require(lips && lips.sharedMesh.blendShapeCount==3,"unbound expression");
+            for(int sample=0;sample<5;sample++)a.Speak("我",.086f,false,dt);
+            Require(lips.GetBlendShapeWeight(1)>66,"rounded reply");
+            for(int sample=0;sample<6;sample++)a.Speak("。",.05f,false,dt);
+            Require(lips.GetBlendShapeWeight(1)<1 && lips.GetBlendShapeWeight(0)<1,"punctuation");
             foreach(var choice in new[]{Choice.Next,Choice.Next,Choice.Guide}){
                 Require(village.Choose(choice,story),"option "+choice);
                 Require(!string.IsNullOrEmpty(village.Line) && village.Line!=first,"empty reply");
