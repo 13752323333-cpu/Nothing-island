@@ -34,6 +34,7 @@ internal sealed class SkyPorts : System.IDisposable {
             return landing+up*Lerp(1.04f,115-landing.y,height);
         }
     }
+    internal readonly SkyShoal shoal;
     internal readonly Mooring[] docks=new Mooring[Count];
     internal int Total {get;private set;}
     internal int Deck {get;private set;}=-1;
@@ -52,6 +53,7 @@ internal sealed class SkyPorts : System.IDisposable {
             near[k]=model.Bake();
             distant[k]=new SailBarge(k,false).Bake();
         }
+        shoal=new SkyShoal(chart,this,root);
         for(int i=0;i<Count;i++){
             var a=chart.rim[i].landing;var b=chart.rim[(i+1)%Count].landing;
             var heading=ProjectOnPlane(b-a,up).normalized;
@@ -119,6 +121,7 @@ internal sealed class SkyPorts : System.IDisposable {
             if(aboard)Steps(p,dock,t,0);
             if(other)Steps(guest,dock,t,1);
         }
+        shoal.Step(eye,p,wake,t,sound);
         wakeArt.Flush();
     }
     void Beacons(Mooring d,float t,int i){
@@ -155,7 +158,7 @@ internal sealed class SkyPorts : System.IDisposable {
         }
     }
     public void Dispose(){
-        wakeArt.Dispose();
+        shoal.Dispose();wakeArt.Dispose();
         IslandResources.Free(textile);
         for(int k=0;k<near.Length;k++){
             IslandResources.Free(shell[k]);IslandResources.Free(near[k]);IslandResources.Free(distant[k]);

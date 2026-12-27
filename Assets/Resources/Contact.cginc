@@ -84,6 +84,7 @@ float4 _HomeGround,_HomeFrame,_HomePads;
 // The table, nest and paired stands are under the same light as their
 // witness. Resolve both contacts, even when one object is behind the other.
 float2 HomeContact(float3 p){
+    float2 contact=0.;
     float3 d=p-_HomeGround.xyz;
     UNITY_BRANCH if(_HomeGround.w>0. && dot(d,d)<4.84){
         float2 q=float2(dot(d.xz,_HomeFrame.yx*float2(1,-1)),dot(d.xz,_HomeFrame.xy));
@@ -95,9 +96,9 @@ float2 HomeContact(float3 p){
         float cover=exp2(-1.43*r);
         // Retain small tufts between the two umbrella sockets.
         float wear=max((1.-smoothstep(.55,1.21,r))*_HomePads.z,1.-smoothstep(.019,.096,foot));
-        return float2(wear,(.365*_HomePads.z*cover+.45*lerp(close,cover,_HomePads.w))*falloff);
+        contact=float2(wear,(.365*_HomePads.z*cover+.45*lerp(close,cover,_HomePads.w))*falloff);
     }
-    return 0.;
+    return contact;
 }
 float TrampledGrass(float3 p){
     float wear=max(max(TrampledAt(p,_LaidStones[0]),TrampledAt(p,_LaidStones[1])),
