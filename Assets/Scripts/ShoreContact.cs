@@ -112,7 +112,7 @@ internal sealed partial class ShoreKin {
             if(Island==0)smallHare=tr.position;
             else{
                 if(!tr.TryGetComponent<MeshCollider>(out var c))c=Fixture(tr);
-                c.sharedMesh=Hull(tr,Vector4.zero,0).shell;
+                c.sharedMesh=Hull(tr,homeFeet,0).shell;
                 c.enabled=c.sharedMesh!=null;
             }
         }

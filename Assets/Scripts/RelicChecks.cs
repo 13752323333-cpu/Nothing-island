@@ -6,6 +6,41 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+internal sealed partial class ShoreKin {
+    internal void CheckHome(){
+        if(!HasVisit(Island) || Island<2)return;
+        var tr=returned[Island];
+        var c=tr.GetComponent<MeshCollider>();
+        var skin=tr.GetComponent<Renderer>();
+        var block=new MaterialPropertyBlock();
+        skin.GetPropertyBlock(block);
+        if(!c || !c.enabled || !c.sharedMesh || c.isTrigger ||
+           block.GetVector("_Floor")!=homeFeet || Shader.GetGlobalVector(HomeGround).w==0)
+            throw new InvalidOperationException("Return fixture missing on "+Island);
+        void Base(float x,float z,float reach){
+            int corner=(x<0?0:1)+(z<0?0:2);
+            var p=tr.TransformPoint(x,homeFeet[corner],z);
+            var floor=IslandContact.Surface(p,.74f);
+            if(Mathf.Abs(p.y-floor)>.052f)
+                throw new InvalidOperationException("Return foot "+Island+"/"+corner+" at "+p+" floor "+floor);
+            // Probe the actual welded support at ankle height. A decorative
+            // shadow or nearby (unrelated) terrain cannot satisfy this ray.
+            var from=p+Vector3.up*.049f-tr.forward*reach;
+            if(!c.Raycast(new Ray(from,tr.forward),out _,2*reach))
+                throw new InvalidOperationException("No solid support "+Island+"/"+corner+" at "+p);
+        }
+        switch(Island){
+            case 2:
+                foreach(float x in new[]{-.636f,.636f})foreach(float z in new[]{-.382f,.382f})Base(x,z,.19f);
+                break;
+            case 3:Base(0,0,.68f);break;
+            case 4:Base(-.627f,-.067f,.32f);Base(.627f,.067f,.32f);break;
+            case 5:Base(-.69f,.04f,.34f);Base(.811f,.034f,.34f);break;
+            case 6:Base(0,-.633f,.31f);Base(0,.633f,.31f);break;
+        }
+    }
+}
+
 // Recreate the player's two framing choices and check the live materials.
 // The scene is temporary. No player preferences or packaged stills are used.
 internal static class RelicChecks {
@@ -241,6 +276,7 @@ internal static class RelicChecks {
                 kin.Bind(world,island,healed);
                 Landing(world,kin,island);
                 Check(kin.HasVisit(island),"aftermath "+island);
+                kin.CheckHome();
                 player=kin.Sites[id]+kin.Front(id)*2.186f;
                 var visitAct=new RainRitual(healed);
                 Check(visitAct.Visit(island),"enter aftermath");

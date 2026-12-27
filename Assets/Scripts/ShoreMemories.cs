@@ -5,12 +5,62 @@ using static ForestMesh;
 // A returned witness stays beside the original one. The dialogue points
 // its lens at the actual things on the slope, even after a save is loaded.
 internal sealed partial class ShoreKin {
+    Vector4 homeFeet;
+    static readonly int HomeGround=Shader.PropertyToID("_HomeGround");
+    static readonly int HomeFrame=Shader.PropertyToID("_HomeFrame");
+    static readonly int HomePads=Shader.PropertyToID("_HomePads");
+
+    // The restored objects have different supports from the original clues.
+    // Keep the four corners in the same order as the vertex and hull passes.
+    void SetHome(Transform tr,int island){
+        homeFeet=Vector4.zero;
+        if(island<2)return; // moving leveret, letter already on the seat
+        float Foot(float x,float z){
+            var p=tr.TransformPoint(x,0,z);
+            return Clamp(IslandContact.Surface(p,.86f)-p.y,-.49f,.166f);
+        }
+        Vector2 size,pad;
+        if(island==2){
+            pad=new Vector2(.636f,.382f);
+            size=new Vector2(.914f,.568f);
+            homeFeet=new Vector4(Foot(-pad.x,-pad.y),Foot(pad.x,-pad.y),
+                                 Foot(-pad.x,pad.y),Foot(pad.x,pad.y));
+        }else if(island==3){
+            pad=Vector2.zero;
+            size=new Vector2(.609f,.504f);
+            // A single woven base should stay continuous across its axes.
+        }else if(island==6){
+            pad=new Vector2(0,.633f);
+            size=new Vector2(.249f,.893f);
+            float a=Foot(0,-pad.y),b=Foot(0,pad.y);
+            homeFeet=new Vector4(a,a,b,b);
+        }else{
+            bool birds=island==5;
+            pad=new Vector2(birds?.752f:.627f,birds?.034f:.067f);
+            size=new Vector2(birds?1.123f:.98f,birds?.362f:.308f);
+            float a=birds?Foot(-.69f,.04f):Foot(-pad.x,-pad.y);
+            float b=birds?Foot(.811f,.034f):Foot(pad.x,pad.y);
+            homeFeet=new Vector4(a,b,a,b);
+        }
+        var skin=tr.GetComponent<Renderer>();
+        skin.GetPropertyBlock(props);
+        props.SetVector("_Floor",homeFeet);
+        skin.SetPropertyBlock(props);
+        var p=tr.position;
+        var f=tr.forward;
+        Shader.SetGlobalVector(HomeGround,new Vector4(p.x,p.y,p.z,1));
+        Shader.SetGlobalVector(HomeFrame,new Vector4(f.x,f.z,1/size.x,1/size.y));
+        Shader.SetGlobalVector(HomePads,new Vector4(pad.x,pad.y,island==4?.41f:1,island==3?1:0));
+    }
+
     Transform BuildReturn(int island){
         var m=new ForestMesh(8341+island,ForestMesh.Detail.Close);
         RelicWork.HomeThings(m,island);
         var tr=m.Place("雨后 · "+RainLines.ReturnTitles[island],ink,Vector3.zero,false);
         props.Clear();props.SetFloat("_Ease",1);
-        tr.GetComponent<Renderer>().SetPropertyBlock(props);
+        var skin=tr.GetComponent<Renderer>();
+        skin.SetPropertyBlock(props);
+        skin.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
         return tr;
     }
     internal bool HasVisit(int island)=>island>=0 && island==Island && returned[island] &&
@@ -141,6 +191,8 @@ internal static partial class RelicWork {
                 var foot=u*.636f+Z*(.382f*j);
                 Turning(m,foot,1,Wood,Timber,13,(-.286f,.069f),(.109f,.076f),(.14f,.051f),
                     (.207f,.048f),(.263f,.076f),(.305f,.089f),(.347f,.056f));
+                Turning(m,foot,1,Aged,Copper,14,(-.123f,.081f),(.038f,.097f),(.059f,.094f),(.083f,.073f));
+                Band(m,foot+Y*.064f,.089f,.008f,Brass,Gilt,15);
                 Band(m,foot+Y*.256f,.079f,.008f,Gold,Gilt,13);
             }
             var p=tray+u*.331f+Y*.069f+v*.046f;
@@ -226,7 +278,33 @@ internal static partial class RelicWork {
         m.Tube(Point(0,.337f,.209f),Point(0,.313f,.299f),.054f*size,.008f*size,Gold,12,Copper,false);
         m.Pivot(start,25,at);
     }
+    static void ReedBase(ForestMesh m){
+        // Flatten a bundle of willow into the wet hollow. The outer coils
+        // turn up into the basket rim, and hide the seam on a cross-slope.
+        Vector3 Rim(float a)=>X*(Cos(a)*.451f)+Z*(Sin(a)*.372f);
+        m.Enamel(4,42,(u,t)=>Rim(Tau*t)*(.93f+.041f*Sin(PI*u))+Y*(u*.303f-.226f),
+            (u,t)=>Color.Lerp(Bark,Maple,u),Timber,true);
+        for(int i=0;i<4;i++){
+            float h=-.037f+i*.028f;
+            float sign=(i&1)==0?1:-1;
+            Line(m,t=>Rim(Tau*t)*(1+.018f*sign*Sin(14*Tau*t))+Y*(h+.008f*Cos(7*Tau*t)),
+                 .019f,.019f,i==2?Maple:Wood,Braid,84,6);
+        }
+        for(int i=0;i<14;i++){
+            float a=Tau*i/14;
+            Line(m,t=>Rim(a+.049f*t)*(1.035f+.023f*Sin(PI*t))+Y*(t*.099f-.026f),
+                 .014f,.014f,i%3==1?Red:Brass,Braid,7,5);
+        }
+        // Run two bent canes from the basket up to the broad sheltering leaf.
+        var stem=Y*.046f+Z*.484f-X*.623f;
+        for(int j=-1;j<=1;j+=2){
+            var start=Rim(2.43f+j*.41f)+Y*.034f;
+            var b=stem+Y*.092f-X*.041f;
+            Line(m,t=>Vector3.Lerp(start,b,t)-Y*(.063f*Sin(PI*t)),.024f,.018f,Wood,Braid,13);
+        }
+    }
     static void Nest(ForestMesh m){
+        ReedBase(m);
         var at=Y*.046f;
         Weave(m,at,.42f,.433f,.686f,.553f);
         for(int i=0;i<63;i++){
@@ -255,11 +333,21 @@ internal static partial class RelicWork {
             bool red=s==-1;
             float r=red?.671f:.729f;
             var pole=X*(s*.627f)+Z*(s*.067f);
+            // A glazed drain socket catches the drips from each paper canopy.
+            var ceramic=red?Teal:Red;
+            Turning(m,pole,1,ceramic,Glaze,22,(-.207f,.129f),(.018f,.162f),(.044f,.178f),
+                (.074f,.173f),(.113f,.132f),(.139f,.089f),(.178f,.073f),(.179f,.028f));
+            Band(m,pole+Y*.052f,.176f,.008f,Brass,Gilt,23);
+            Band(m,pole+Y*.176f,.072f,.011f,Gold,Gilt,19);
+            for(int k=0;k<8;k++){
+                var d=Rad(Tau*k/8);
+                Rail(m,pole+Y*.092f+d*.155f,pole+Y*.126f+d*.112f,.009f,Brass,Gilt,5);
+            }
             var up=(Y+X*(s*.118f)-Z*.153f).normalized;
             var side=Vector3.Cross(up,Z).normalized;
             var across=Vector3.Cross(side,up);
             var tip=pole+up*(red?1.526f:1.773f);
-            m.Tube(pole-Y*.347f,tip+up*.104f,.026f,.021f,Maple,11,Timber,false);
+            m.Tube(pole-up*.347f,tip+up*.104f,.026f,.021f,Maple,11,Timber,false);
             m.Oval(tip+up*.052f,Vector3.one*.069f,Brass,Gilt,13,7);
             for(int j=0;j<3;j++){
                 var bottom=pole+up*(.188f+j*.334f);
@@ -298,7 +386,29 @@ internal static partial class RelicWork {
         Line(m,Limb,.137f,.051f,Maple,Timber,27,11);
         for(int i=0;i<2;i++){
             var root=Limb(.202f+i*.634f);
-            Line(m,t=>Vector3.Lerp(root,root-Y*1.17f,t)+X*(.114f*Sin(i*3+PI*t)),.076f,.137f,Wood,Timber,13);
+            // The bend returns to the foot before the roots branch. Keep a
+            // solid trunk across the collar even on the low side of a slope.
+            Vector3 Stem(float t){
+                float y=root.y-1.17f*t;
+                float curve=Sin(PI*t)*SmoothStep(0,1,InverseLerp(.023f,.328f,y));
+                return root-Y*(1.17f*t)+X*((i==0?.093f:-.093f)*curve);
+            }
+            Line(m,Stem,.076f,.137f,Wood,Timber,24,10);
+            // Fork the planted ends of the driftwood instead of sawing them
+            // off in mid-air. Each root follows the leg's own patch of shore.
+            var foot=new Vector3(root.x,0,root.z);
+            for(int j=0;j<4;j++){
+                float a=.37f*i+Tau*(j+.26f)/4;
+                var d=Rad(a);
+                float spread=.298f+.057f*Cos(a*1.4f);
+                Line(m,t=>foot+d*(.062f+spread*t)+Y*(.178f-.308f*t-.044f*Sin(PI*t))+
+                     Rad(a+PI*.5f)*(.051f*Sin(PI*t)),.081f,.027f,j==2?Maple:Wood,Timber,10,7);
+            }
+            for(int j=0;j<3;j++)
+            {
+                float u=(root.y-.178f-.024f*j)/1.17f;
+                Band(m,Stem(u),Lerp(.076f,.137f,u),.014f,j==1?Red:Brass,Braid,15);
+            }
             var q=Limb(.061f+.911f*i);
             var b=q+Y*.331f+X*(i==0?-.123f:.086f);
             Rail(m,q,b,.031f,Wood,Timber);
@@ -320,6 +430,8 @@ internal static partial class RelicWork {
     static void ShadeWeave(ForestMesh m){
         for(int s=-1;s<=1;s+=2){
             var post=Z*(s*.633f);
+            Turning(m,post,1,Ash,Rock,10,(-.27f,.132f),(.047f,.186f),(.113f,.134f),(.118f,.066f));
+            Band(m,post+Y*.123f,.079f,.016f,Brass,Gilt,16);
             Turning(m,post,1,Wood,Timber,13,(-.263f,.062f),(.193f,.061f),(.221f,.086f),(.274f,.058f),
                 (2.28f,.043f),(2.3f,.079f),(2.361f,.061f));
             for(int j=0;j<8;j++)Band(m,post+Y*(.286f+.284f*j),.06f,.008f,Gold,Gilt,14);

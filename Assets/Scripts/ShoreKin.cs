@@ -183,6 +183,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
         Unseat();
         if(Island>=0 && returned[Island])returned[Island].gameObject.SetActive(false);
         Shader.SetGlobalVector(Ground,Vector4.zero);
+        Shader.SetGlobalVector(HomeGround,Vector4.zero);
         Exchange(Island,i);
         Island=i;
         petal.gameObject.SetActive(false);trill=catchTime=0;
@@ -258,6 +259,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
         }
         tr.SetPositionAndRotation(at,Quaternion.LookRotation(i==0?sightline:-sightline,Y));
         tr.localScale=Vector3.one*(i==0?.54f:1);
+        SetHome(tr,i);
         tr.gameObject.SetActive(true);
         Settle();
     }
@@ -352,6 +354,7 @@ internal sealed partial class ShoreKin : System.IDisposable {
             Free(tr.gameObject);
         }
         Shader.SetGlobalVector(Ground,Vector4.zero);
+        Shader.SetGlobalVector(HomeGround,Vector4.zero);
         FreeSettings();
         FreeHulls();
         Exchange(Island,-1);

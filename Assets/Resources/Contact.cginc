@@ -80,9 +80,29 @@ float TrampledAt(float3 p,float4 oval){
     float r=dot(d.xz,d.xz)*oval.w;
     return (oval.w>0. && abs(d.y)<2.6)?1.-smoothstep(.82,1.83,r):0.;
 }
+float4 _HomeGround,_HomeFrame,_HomePads;
+// The table, nest and paired stands are under the same light as their
+// witness. Resolve both contacts, even when one object is behind the other.
+float2 HomeContact(float3 p){
+    float3 d=p-_HomeGround.xyz;
+    UNITY_BRANCH if(_HomeGround.w>0. && dot(d,d)<4.84){
+        float2 q=float2(dot(d.xz,_HomeFrame.yx*float2(1,-1)),dot(d.xz,_HomeFrame.xy));
+        float2 v=q*_HomeFrame.zw;
+        float2 offset=abs(q)-_HomePads.xy;
+        float r=dot(v,v),foot=dot(offset,offset);
+        float falloff=1.-smoothstep(.06,.49,abs(d.y)-.47*length(q));
+        float close=exp2(-35*foot);
+        float cover=exp2(-1.43*r);
+        // Retain small tufts between the two umbrella sockets.
+        float wear=max((1.-smoothstep(.55,1.21,r))*_HomePads.z,1.-smoothstep(.019,.096,foot));
+        return float2(wear,(.365*_HomePads.z*cover+.45*lerp(close,cover,_HomePads.w))*falloff);
+    }
+    return 0.;
+}
 float TrampledGrass(float3 p){
-    return max(max(TrampledAt(p,_LaidStones[0]),TrampledAt(p,_LaidStones[1])),
-               max(TrampledAt(p,_LaidStones[2]),TrampledAt(p,_LaidStones[3])));
+    float wear=max(max(TrampledAt(p,_LaidStones[0]),TrampledAt(p,_LaidStones[1])),
+                   max(TrampledAt(p,_LaidStones[2]),TrampledAt(p,_LaidStones[3])));
+    return max(wear,HomeContact(p).x);
 }
 float4 _WitnessGround,_WitnessFrame,_WitnessFeet;
 float WitnessShade(float3 p){
@@ -118,6 +138,6 @@ float ShadeAtFeet(float3 p){
     float a=0;
     if(_WakeActors>.5)a=ContactAO(p,_BrushNow,_SoleL,_SoleR);
     if(_WakeActors>1.5)a=max(a,ContactAO(p,_BrushGuest,_GuestL,_GuestR));
-    return 1-max(a,max(WitnessShade(p),FriendShade(p)));
+    return 1-max(max(a,HomeContact(p).y),max(WitnessShade(p),FriendShade(p)));
 }
 #endif
