@@ -276,7 +276,8 @@ public sealed partial class IslandGame {
         // Keep the route calculated while speaking distance is framed.
         // Only its glowing ribbon would cross the resident's face.
         motes.Draw(meadow,kin,rain,p,view.transform,windClock,dt,fog,path && !witnessLens.BesideResident,dest,
-            !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise,visitShore,duel,ritual,rest,answerAge,self,footpath,deep);
+            !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise,visitShore,duel,ritual,rest,answerAge,self,footpath,deep,
+            TownSquare && villagers!=null && villagers.Distance<7.6f?villagers.Actor:null);
     }
     bool PauseWay=>deep.Active && !rain.Free(deep.Isle) &&
         ((deep.Isle==TideMoment.Pearl && rain.Promise && !rain.Away) ||

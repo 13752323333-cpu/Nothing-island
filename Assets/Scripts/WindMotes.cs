@@ -147,7 +147,32 @@ internal sealed partial class WindMotes : System.IDisposable {
             }
         }
     }
-    void Wind(Vector3 from,Vector3 aim,float t,float dt,bool speaking,bool still){
+    // Measure separation at the wisp's depth. The resident may stand on a
+    // stair or behind the visitor, so comparing world X alone is misleading.
+    static float FaceGap(Vector3 screen,Vector3 person,float radius){
+        if(person.z<.12f || screen.z<.12f)return 10;
+        var ratio=screen.z/person.z;
+        var dx=screen.x-ratio*person.x;
+        var dy=screen.y-ratio*person.y;
+        return Sqrt(dx*dx+dy*dy)-radius*ratio;
+    }
+    float shoulder=1;
+    void Wind(Vector3 from,Vector3 aim,float t,float dt,bool speaking,bool still,Islander resident){
+        var inverse=Quaternion.Inverse(lens.rotation);
+        var eye=lens.position;
+        var face=Vector3.zero;
+        var guest=Vector3.zero;
+        if(resident!=null){
+            face=inverse*(resident.Face-eye);
+            guest=inverse*(from+Y*.618f-eye);
+            if(face.z>.12f && guest.z>.12f){
+                float side=guest.x-face.x*guest.z/face.z;
+                if(Abs(side)>.294f)shoulder=Sign(side);
+                float range=(from-resident.Foot).magnitude;
+                var outside=from+Y*.605f+lens.right*(1.23f*shoulder)+lens.forward*.193f;
+                aim=Vector3.Lerp(aim,outside,1-SmoothStep(0,1,InverseLerp(3.9f,7.38f,range)));
+            }
+        }else shoulder=1;
         // Retain the last half second of real travel. A warp resets the
         // curve instead of leaving a streak across the entire island.
         bool cut=traceTime<0 || (companion-aim).sqrMagnitude>64 || dt>.3f;
@@ -161,6 +186,14 @@ internal sealed partial class WindMotes : System.IDisposable {
             traceTime-=.032f;
             for(int i=trace.Length-1;i>0;i--)trace[i]=trace[i-1];
             trace[0]=w;
+        }
+        float glow=1,tail=1;
+        if(resident!=null){
+            var point=inverse*(w-eye);
+            var room=Min(FaceGap(point,face,.356f),FaceGap(point,guest,.319f));
+            glow=SmoothStep(0,1,InverseLerp(.414f,.779f,room));
+            if(glow<=.003f)return;
+            tail=glow;
         }
         var x=lens.right;var up=lens.up;
         var dir=Vector3.Lerp((from-w)*.284f,trace[trace.Length-1]-w,.391f);
@@ -177,32 +210,42 @@ internal sealed partial class WindMotes : System.IDisposable {
                 q+=u*(dir*.918f-Y*(.336f+.33f*u));
                 strand[j]=q+(x*Sin(a)+lens.forward*Cos(a))*(.147f*Sin(PI*u));
             }
+            // Check the curling trail itself when the camera changes
+            // shoulders. The wisp can be clear a few frames before its tail.
+            if(resident!=null){
+                float gap=10;
+                for(int j=1;j<trace.Length;j++){
+                    var sample=inverse*(strand[j]-eye);
+                    gap=Min(gap,Min(FaceGap(sample,face,.413f),FaceGap(sample,guest,.353f)));
+                }
+                tail=Min(tail,glow*SmoothStep(0,1,InverseLerp(.102f,.557f,gap)));
+            }
             Flow(strand,trace.Length,.048f,pale,side<0?light:C(0x5097d8),
-                side<0?.839f:.513f,phase);
+                (side<0?.839f:.513f)*tail,phase);
             for(int j=1;j<trace.Length;j+=3){
                 float u=j/(trace.Length-1f);
-                Dot(strand[j],.078f,pale,(1-u)*.69f,Ink.Spark,phase+u*4);
+                Dot(strand[j],.078f,pale,(1-u)*.69f*tail,Ink.Spark,phase+u*4);
             }
             // A pair of articulated, veined translucent wings. Rotate
             // about the hinge in depth, with a lag in the shorter foil.
             var spread=x*(side*(.282f-.038f*flap));
             var sweep=lens.forward*(.127f*flap);
             var tip=spread+up*(.166f+.071f*flap)+sweep;
-            brush.Lobe(w,tip,up*.042f,up*.079f,pale,C(0x6bc4ff),.906f,phase,10);
+            brush.Lobe(w,tip,up*.042f,up*.079f,pale,C(0x6bc4ff),.906f*glow,phase,10);
             var hind=spread*.691f-up*(.092f-.047f*Sin(t*10.68f-.79f))+sweep*.38f;
-            brush.Lobe(w,hind,-up*.018f,up*.058f,shell,C(0x72ffe1),.813f,-phase,9);
-            Dot(w+tip,.064f,shell,.851f,Ink.Star,.213f);
+            brush.Lobe(w,hind,-up*.018f,up*.058f,shell,C(0x72ffe1),.813f*glow,-phase,9);
+            Dot(w+tip,.064f,shell,.851f*glow,Ink.Star,.213f);
         }
         float pulse=speaking?.5f+.5f*Sin(13*t):0;
-        Dot(w,.438f+.084f*pulse,pale,.271f+.174f*pulse);
-        Dot(w,.174f+.038f*pulse,light,1,Ink.Star,.142f);
-        Dot(w,.093f,Color.white);
-        if(speaking)brush.Arc(w,x,up,.19f+.11f*pulse,t*3.12f,1.46f*PI,.021f,shell,.697f);
+        Dot(w,.438f+.084f*pulse,pale,(.271f+.174f*pulse)*glow);
+        Dot(w,.174f+.038f*pulse,light,glow,Ink.Star,.142f);
+        Dot(w,.093f,Color.white,glow);
+        if(speaking)brush.Arc(w,x,up,.19f+.11f*pulse,t*3.12f,1.46f*PI,.021f,shell,.697f*glow);
     }
     public void Draw(Meadow world,ShoreKin kin,RainStory story,Vector3 p,Transform camera,float t,float dt,
         float fog,bool guide,Vector3 destination,bool surface,bool speaking,Vector3 flare,int isle,float age,bool wide,
         ShoreVisit scene=null,InkDuel fight=null,RainRitual ritual=null,bool resting=false,float replyAge=10,Spirit player=null,WalkRoute route=null,
-        DeepSea water=null){
+        DeepSea water=null,Islander resident=null){
         lens=camera;
         brush.Begin(camera.position,t);
         bool submerged=water!=null && water.Active;
@@ -267,7 +310,7 @@ internal sealed partial class WindMotes : System.IDisposable {
                 at=Vector3.Lerp(hand,at,RainFinale.Ease(replyAge,.26f,1.47f));
                 Answer(at,camera,replyAge,pale);
             }
-            Wind(p+Y*1.14f,at,t,dt,speaking,still);
+            Wind(p+Y*1.14f,at,t,dt,speaking,still,resident);
         }
         else traceTime=-1;
         brush.Flush();
