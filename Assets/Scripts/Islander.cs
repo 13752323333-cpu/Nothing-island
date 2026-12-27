@@ -141,7 +141,7 @@ internal sealed partial class Islander : System.IDisposable {
             1.2f*Sin(.79f*wave)+(id==3?-2.32f:0)*gesture);
         head.localPosition=neck+Y*(.0068f*breath);
         head.localRotation=Quaternion.Euler(Lerp(down,pitch,attention)-stoop+
-            2.84f*talk*Sin(t*5.94f)+7*near,Lerp(aside,yaw*.74f,attention)+11*near,Sin(t*1.176f)*2.56f-gesture*3.51f);
+            2.12f*talk*Sin(t*5.94f)+12*near,Lerp(aside,yaw*.74f,attention)+18*near,Sin(t*1.176f)*2.56f-gesture*3.51f);
         float phase=Repeat(t+id*.7f,3.19f+id*.179f);
         float blink=SmoothStep(0,1,InverseLerp(.012f,.102f,Abs(phase-.113f)));
         eyes.localScale=V(1,Lerp(.072f,1,blink),1);
@@ -152,6 +152,7 @@ internal sealed partial class Islander : System.IDisposable {
         };
         float lift=gesture*(id==4?21+10*Sin(wave*2):24)+4.3f*Sin(.637f*wave)+work*idle;
         if(id==2 || id==3 || id==5)lift*=.46f;
+        if(id==0)lift+=attention*13;
         upper.localRotation=Quaternion.Euler(-2.4f*breath-gesture*8,1.6f*Sin(wave*.7f),gesture*3.4f);
         float tilt=id switch{0=>8*Sin(t),1=>-26*beat,2=>-11,3=>-30*beat,4=>7,5=>-14*beat,_=>-13};
         elbow.localRotation=Quaternion.Euler(-lift,2+gesture*11+3.7f*Sin(.83f*wave)+work*tilt,-3);

@@ -75,13 +75,7 @@ public sealed partial class HiddenCove {
             }
             for(int j=0;j<3;j++){
                 var a=Curve(s>0?.48f+.17f*j:PI-.48f-.17f*j,7.92f);
-                var b=a-Y*(1.62f+.34f*j);
-                inlay.Tube(a,b,.032f,.032f,Brass,5,6,false);
-                if(j==1)Lamp(inlay,b,.91f);
-                else{
-                    inlay.Tube(b,b-Y*.49f,.081f,.16f,Brass,9,6,false);
-                    inlay.Oval(b-Y*.53f,Vector3.one*.064f,Gold,4);
-                }
+                Hang(a,1.62f+.34f*j,j==1?.91f:0);
             }
         }
         for(int j=0;j<44;j++){
@@ -92,9 +86,7 @@ public sealed partial class HiddenCove {
         var lattice=inlay.Place("月门 · 铜铃和旧路",paint,Center,false);
         lattice.SetParent(root,true);
         var high=o+Y*8;
-        m.Tube(high-Y*1.24f,high,.048f,.061f,Brass,6,6,false);
-        m.Hoop(high-Y*2.55f,X,Y,1.33f,.086f,Brass,6,38);
-        Lamp(m,high-Y*2.55f,1.8f);
+        Hang(high,2.55f,1.8f,true);
     }
     static void Bluffs(ForestMesh m){
         // Vertical, fluted outriders break the outline above and below the shore.

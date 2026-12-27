@@ -142,7 +142,7 @@ internal sealed partial class IslandFolk {
         return site==BreezeTrial.Site(Index)?toyHint[Index]:heartHint[Index];
     }
     internal void Close(){
-        Showing=Page.Closed;Line=null;Age=0;
+        Showing=Page.Closed;Line=null;Age=0;listener=null;
     }
     internal bool Choose(Choice choice,RainStory story,bool letterComplete=false,int marked=-1){
         if(choice==Choice.None || Index<0)return false;

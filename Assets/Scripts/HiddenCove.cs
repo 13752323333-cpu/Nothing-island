@@ -80,10 +80,16 @@ public sealed partial class HiddenCove : IDisposable {
         distant=canopy.GetComponent<MeshRenderer>();
         distant.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         distant.enabled=false;
-        Understory(fine,root.GetComponent<MeshCollider>());
+        // Keep the hanging foliage and the water's edge in separate
+        // upload buffers. Continue the same seed so the plants do not move.
+        var bank=fine.NextBatch();
+        Understory(bank,root.GetComponent<MeshCollider>());
         close=fine.Place("灯草、浮叶与细柳",paint,Center,false);
         close.SetParent(root,true);
         close.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        var fringe=bank.Place("潭岸 · 灯草与浮叶",paint,Center,false);
+        fringe.SetParent(close,true);
+        fringe.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         Pond(pools);
         Physics.SyncTransforms();
     }
@@ -134,10 +140,12 @@ public sealed partial class HiddenCove : IDisposable {
         lake.renderer.sharedMaterial=pools.all[0].renderer.sharedMaterial;
         lake.renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
     }
-    public void Step(float t){
+    public void Step(float t)=>Step(t,null);
+    internal void Step(float t,Meadow world){
         paint.SetFloat("_T",t);
         Vector3 p=Shader.GetGlobalVector("_Traveller");
         float d=(p-Center).sqrMagnitude;
+        Sway(t,p,world);
         float around=Size+(close.gameObject.activeSelf?54:44);
         bool near=d<around*around;
         bool middle=d<(dense.enabled?224*224:210*210);

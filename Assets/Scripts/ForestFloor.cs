@@ -103,9 +103,9 @@ internal static class ForestFloor {
         foreach(var a in chart.props){
             if(a.isle<0 || (a.n!="Fern" && a.n!="Sedge" && a.n!="Mistcap" && a.n!="Honeycap"))continue;
             var ray=new Ray(a.P+Vector3.up*12,Vector3.down);
-            if(!fields[a.isle].Raycast(ray,out var hit,30))continue;
+            if(!fields[a.isle].Raycast(ray,out var hit,30)){a.tilt=default;continue;}
             a.y=hit.point.y-.015f;
-            if(a.n=="Sedge" && hit.normal.y>.5f)a.tilt=Quaternion.FromToRotation(Vector3.up,hit.normal);
+            a.tilt=Quaternion.FromToRotation(Vector3.up,hit.normal);
         }
     }
 }

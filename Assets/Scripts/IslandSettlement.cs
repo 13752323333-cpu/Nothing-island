@@ -144,6 +144,7 @@ internal sealed partial class IslandFolk : System.IDisposable {
         Shader.SetGlobalVector(Steps,new Vector4(foot.x,foot.y,foot.z,1));
         Physics.SyncTransforms();
     }
+    Vector3? listener;
     float saluteAt=-90;
     bool waiting;
     internal void Tick(Vector3 visitor,float time,float dt,bool available,Vector3? friend=null){
@@ -175,13 +176,18 @@ internal sealed partial class IslandFolk : System.IDisposable {
         Shader.SetGlobalVector(Direction,new Vector4(f.x,f.z,Actor.scale,0));
         bool showing=Showing==Page.Craft || Showing==Page.Memory;
         float speech=Speaking?1-SmoothStep(0,1,InverseLerp(.29f+.093f*Line.Length,.63f+.093f*Line.Length,Age)):0;
+        // In the close view the visitor becomes the eye of the camera.
+        // Following their hovering feet here would tip the chin into the sky.
+        float gaze=SmoothStep(0,1,InverseLerp(0,.29f,Age));
+        if(Speaking && listener.HasValue)look=Vector3.Lerp(look,listener.Value,gaze);
         Actor.Pose(time,dt,look,Speaking,speech,showing,inSight?time-saluteAt:10);
     }
     internal void Frame(float aspect,ref Vector3 eye,ref Vector3 focus,out float fov){
         var person=Actor;
         // Stay on the free-hand side: a raised bouquet, scroll, paddle or
         // astrolabe remains in the shot without covering the speaker's face.
-        float lift=Showing==Page.Memory?.115f:0;
+        bool lamp=Index==0 && Showing!=Page.Memory;
+        float lift=Showing==Page.Memory?.115f:lamp?-.143f:-.027f;
         focus=person.Foot+Vector3.up*(person.scale*(1.594f+lift))+person.root.right*.073f;
         var baseDir=person.Forward;
         float want=person.scale*(Showing==Page.Memory?2.013f:2.794f);
@@ -199,7 +205,8 @@ internal sealed partial class IslandFolk : System.IDisposable {
             if(merit>best){best=merit;eye=q;}
             if(reach>=want)break;
         }
-        float height=(Showing==Page.Memory?1.67f:2.46f)*person.scale*Max(1,1.05f/aspect);
+        listener=eye;
+        float height=(Showing==Page.Memory?1.67f:lamp?2.798f:2.48f)*person.scale*Max(1,1.05f/aspect);
         fov=Clamp(2*Atan(.5f*height/Max(.42f,Vector3.Distance(eye,focus)))*Rad2Deg,33,71);
     }
 

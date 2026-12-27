@@ -10,6 +10,8 @@ public sealed class IslandDetail {
         public Place place;
         public float range;
         public Transform view;
+        public Vector3 full;
+        public float growth;
     }
     readonly List<Prop>[] groups;
     readonly Dictionary<string,Stack<Transform>> pool=new Dictionary<string,Stack<Transform>>();
@@ -35,7 +37,16 @@ public sealed class IslandDetail {
         if(a.isle<0)return false;
         if(a.n=="Stone")return true; // Batched together with the rigid world.
         bool herb=a.n=="Sedge" || a.n=="Fern" || a.n=="Mistcap" || a.n=="Honeycap";
-        if(herb && (a.isle==5 || TrailShelters.Beneath(world.chart,a)))return true;
+        if(herb && !Rooted(world,a))return true;
+        // The profile of the bridge, river and falls should not change when
+        // 'Nearby' crosses the flight limit. Leave these on the land itself.
+        if(a.n=="RootSpan" || a.n=="Banks" || a.n=="Cascade" || a.n=="Pads"){
+            var fixedPart=world.Part(a.n,null,a.P);
+            world.BindDetail(fixedPart,a);
+            fixedPart.rotation=Quaternion.Euler(0,a.r,0);
+            fixedPart.localScale=new Vector3(a.s,a.h,a.s);
+            return true;
+        }
         if(a.n=="Chimes"){GroveCarvings.Gate(a,world.trees.wood,chimes);return true;}
         bool tree=a.n=="Fir"||a.n=="Elder"||a.n=="Cherry"||a.n=="Laurel"||a.n=="Maple";
         if(tree){
@@ -52,12 +63,18 @@ public sealed class IslandDetail {
                 near=elder?Mathf.Clamp(13.6f*a.s,12,18):34,
                 reach=width*Mathf.Clamp(Mathf.Sqrt(a.s),.85f,1.23f)});
         }else{
-            bool wide=a.n=="RootSpan"||a.n=="Cascade"||a.n=="Banks"||a.n=="Pool"||a.n=="Pads"||a.n.StartsWith("Grass");
+            bool wide=a.n.StartsWith("Grass");
             if(!wide && !herb)return false;
             float radius=wide?200:a.n=="Sedge"||a.n=="Fern"?23:31;
             groups[a.isle].Add(new Prop{place=a,range=radius});
         }
         return true;
+    }
+    internal static bool Rooted(Meadow world,Place a){
+        if(a.isle==5 || TrailShelters.Beneath(world.chart,a))return false;
+        if(a.tilt.w<=0 || (a.tilt*Vector3.up).y<.55f)return false;
+        var water=world.pools.At(a.P);
+        return water==null || a.y>=water.level-(a.n=="Sedge"?.131f:.024f);
     }
     void Show(Prop prop){
         var a=prop.place;
@@ -65,12 +82,14 @@ public sealed class IslandDetail {
         var o=stash.Count==0?world.Part(a.n,null,a.P):stash.Pop();
         world.BindDetail(o,a);
         var turn=Quaternion.Euler(0,a.r,0);
-        if(a.n=="Sedge" && a.tilt.w>0)turn=a.tilt*turn;
+        if(a.n=="Sedge")turn=a.tilt*turn;
+        else if(a.n=="Fern")turn=Quaternion.Slerp(Quaternion.identity,a.tilt,.65f)*turn;
         o.SetPositionAndRotation(a.P,turn);
         float size=1;
         if(a.n=="Mistcap"||a.n=="Honeycap")size=.26f+.16f*Mathf.PerlinNoise(a.x,a.z);
         if((a.n=="Sedge"||a.n=="Fern") && world.trees.paths.LowCover(a.isle,a.P))size=.52f;
-        o.localScale=new Vector3(a.s,a.h,a.s)*size;o.gameObject.SetActive(true);
+        prop.full=new Vector3(a.s,a.h,a.s)*size;prop.growth=1;
+        o.localScale=prop.full;o.gameObject.SetActive(true);
         prop.view=o;visible.Add(prop);
     }
     void Hide(int i){
@@ -133,13 +152,40 @@ public sealed class IslandDetail {
             for(int j=visible.Count-1;j>=0;j--)Hide(j);
             Active=index;
             if(index<0)return;
-        }else if(index<0||(p-last).sqrMagnitude<2.25f)return;
-        last=p;
-        for(int j=visible.Count-1;j>=0;j--){
-            var prop=visible[j];float r=prop.range+4;
-            if((prop.place.P-p).sqrMagnitude>r*r)Hide(j);
+            refresh=true;
+        }else if(index<0)return;
+
+        if(refresh || (p-last).sqrMagnitude>1 || (eye-lastLens).sqrMagnitude>1){
+            refresh=false;last=p;lastLens=eye;
+            foreach(var prop in groups[index]){
+                if(prop.view!=null)continue;
+                float r=prop.range+1.1f;
+                if(Nearer(prop,p,eye)<r*r)Show(prop);
+            }
         }
-        foreach(var prop in groups[Active])
-            if(prop.view is null && (prop.place.P-p).sqrMagnitude<prop.range*prop.range)Show(prop);
+        // Soften the last few metres around *both* the player and the eye.
+        // The mesh keeps its contact point. A cut to a dialogue camera can
+        // reveal a patch of foreground before the traveller reaches it.
+        for(int j=visible.Count-1;j>=0;j--){
+            var prop=visible[j];
+            float r=prop.range;
+            float d=Nearer(prop,p,eye);
+            if(d>(r+3)*(r+3)){Hide(j);continue;}
+            if(r>100)continue;
+            float size=Mathf.SmoothStep(.018f,1,Mathf.InverseLerp(r,r*.66f,Mathf.Sqrt(d)));
+            if(Mathf.Abs(size-prop.growth)<.002f)continue;
+            prop.growth=size;
+            var scale=prop.full;
+            // Preserve some width as the herb disappears below its neighbours.
+            float width=Mathf.Sqrt(size);
+            prop.view.localScale=new Vector3(scale.x*width,scale.y*size,scale.z*width);
+        }
+    }
+
+    bool refresh;
+    Vector3 lastLens;
+    static float Nearer(Prop prop,Vector3 feet,Vector3 eye){
+        var at=prop.place.P;
+        return Mathf.Min((at-feet).sqrMagnitude,(at-eye).sqrMagnitude);
     }
 }

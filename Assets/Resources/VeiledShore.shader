@@ -6,6 +6,12 @@ Shader "Kongling/VeiledShore" {
     #include "BranchWake.cginc"
     #include "SilkPaint.cginc"
     float _T;
+    sampler2D _WillowSprigs;
+    float2 WillowLeaf(float2 uv){
+        float3 s=tex2D(_WillowSprigs,uv).rgb;
+        clip(s.b-.336);
+        return s.rg/max(.336,s.b);
+    }
     // The cove has its original light and ship-free lagoon. Other materials
     // carry a fixed island identity even when viewed from a different shore.
     float4 _ShoreOrigin;
@@ -14,6 +20,7 @@ Shader "Kongling/VeiledShore" {
         float kind=info.x;
         bool stem=abs(info.y)>.5 && kind<8.5;
         float flex=stem?saturate(abs(info.y)-1):1;
+        if(abs(kind-3)<.15 && info.y>3.5)flex=saturate(info.y-4);
         float a=p.x*.37+p.z*.243+_T*1.13;
         if(stem || abs(kind-3)<.15)p.xz+=flex*float2(.092,.038)*(sin(a)+.44*sin(p.y*.81+a*1.79));
         else if(abs(kind-8)<.2)p.z+=.063*sin(a+p.y*1.6);
@@ -112,6 +119,9 @@ Shader "Kongling/VeiledShore" {
             float3 n=normalize(i.n+.0001);
             if(dot(v,n)<0)n=-n;
             float k=i.kind;
+            float2 sprig=0;
+            bool willow=abs(k-3)<.15 && i.leaf>3.5;
+            UNITY_BRANCH if(willow)sprig=WillowLeaf(i.bed);
             if(abs(k-3)<.15 || (abs(i.leaf)>.5 && k<8.5))ClearCanopy(i.p,i.pos.xy);
             float3 sun=garden?_ShoreSun:normalize(float3(.61,1,-.44));
             float2 q=p.xz+float2(.43,.82)*p.y;
@@ -149,6 +159,10 @@ Shader "Kongling/VeiledShore" {
                 c*=.51+.42*mottled+.51*split;
             }
             if(abs(k-3)<.2)c=SilkLeaf(c)*(.638+.632*mottled);
+            if(willow){
+                c*=.559+.841*sprig.r+.22*(sprig.g-.44);
+                c=lerp(c,c*float3(1.29,1.079,.84),smoothstep(.57,.91,sprig.g));
+            }
             float2 s=p.xz-p.y*sun.xz/sun.y;
             float canopy=brush(s*.138+float2(.034*_T,0))*.72+brush(s*.56)*.28;
             float shaft=smoothstep(.34,.73,canopy);
@@ -165,6 +179,7 @@ Shader "Kongling/VeiledShore" {
             if(abs(k-8)<.2)c+=_ShoreHue*(.11+.24*rim+.084*grain);
             if(garden && abs(k-3)<.2)c+=i.c.rgb*(.12+.24*saturate(dot(-v,sun)))*shadow;
             if(abs(k-3)<.2)c+=i.c.rgb*.176*shaft;
+            if(willow)c+=i.c.rgb*(.105+.24*sprig.r)*saturate(-dot(n,sun))*shadow;
             if(abs(k-9)<.2 && i.leaf>=0)c=LilyDetail(c,i.bed,n,v,sun,shadow);
             if(i.leaf<-.5){
                 float u=abs(i.bed.x-.5);
@@ -228,14 +243,18 @@ Shader "Kongling/VeiledShore" {
         #pragma multi_compile_shadowcaster
         #pragma vertex vert
         #pragma fragment frag
-        struct io{V2F_SHADOW_CASTER;};
+        struct io{V2F_SHADOW_CASTER;float3 chart:TEXCOORD2;};
         io vert(appdata_full v){
             io o;
             v.vertex.xyz=drift(v.vertex.xyz,v.texcoord.xy,v.texcoord2.xyz);
+            o.chart=float3(v.texcoord1.xy,abs(v.texcoord.x-3)<.15?v.texcoord.y:0);
             TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
             return o;
         }
-        float4 frag(io i):SV_Target{SHADOW_CASTER_FRAGMENT(i)}
+        float4 frag(io i):SV_Target{
+            UNITY_BRANCH if(i.chart.z>3.5)WillowLeaf(i.chart.xy);
+            SHADOW_CASTER_FRAGMENT(i)
+        }
         ENDCG
     }
  }
