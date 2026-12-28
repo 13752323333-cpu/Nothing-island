@@ -1,7 +1,7 @@
 // First-island materials share the same moss and leaf-light scale as the bark.
 // The root atlas covers the whole island, so the floor needs one texture lookup.
 sampler2D _RootContact,_BarkMask,_BarkColor,_Litter;
-float3 GroveFloor(float3 p,float3 tint,float d,float shadow,float3 smoothNormal,float2 bed){
+float3 GroveFloor(float3 p,float3 tint,float d,float shadow,float3 smoothNormal,float2 bed,float meadow){
     float3 n=cross(ddy(p),ddx(p));
     n*=rsqrt(max(1.e-16,dot(n,n)));
     if(dot(n,_WorldSpaceCameraPos-p)<0)n=-n;
@@ -32,6 +32,7 @@ float3 GroveFloor(float3 p,float3 tint,float d,float shadow,float3 smoothNormal,
         c*=1-.74*ao;
         c+=float3(.009,.011,.014);
         c=GroundLight(c,p,d,shadow,ao);
+        c=Grassland(c,p,n,meadow,shadow,ao,d);
         c=SoilFinish(c,p,n,L,shadow,bed,d,float3(.32,.221,.14));
     }else if(_Kind==15){
         float2 uv=(p.xz+float2(.37,.58)*p.y)*.37;

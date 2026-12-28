@@ -22,7 +22,31 @@ internal static class FarTrailChecks {
         home.y=(cove?HiddenCove.Floor(home):land.Floor(home))+1;
         visit(home,"outer circuit home");
     }
+    // Sample in metres, not mesh indices. A visual change to the grass
+    // cannot compensate for an impassable slope or a new wall of trees.
+    static void CheckDowns(Meadow world,int id){
+        var land=world.chart.islands[id];
+        int dry=0,field=0,gentle=0,stems=0;
+        int span=CeilToInt(land.s*1.24f/4);
+        for(int j=-span;j<=span;j++)for(int k=-span;k<=span;k++){
+            var q=land.P+new Vector3(k*4,0,j*4);
+            if(land.relief.Coast(k,j)-4<4*Sqrt(k*k+j*j) || world.pools.At(q)!=null)continue;
+            dry++;
+            if(OpenCountry.Glade(land,q)<.5f)continue;
+            field++;
+            float dx=land.Floor(q+Vector3.right)-land.Floor(q-Vector3.right);
+            float dz=land.Floor(q+Vector3.forward)-land.Floor(q-Vector3.forward);
+            if(dx*dx+dz*dz<.536f*.536f)gentle++; // 15 degrees over a two metre span
+        }
+        foreach(var a in world.chart.props)
+            if(a.isle==id && (world.trees.Owns(a) || a.n=="Elder") && OpenCountry.Glade(land,a.P)>.8f)stems++;
+        Debug.Log($"Grassland {id}: {field}/{dry} dry samples, {gentle} below 15 degrees, {stems} interior trees");
+        if(dry==0 || field<dry*.45f || gentle<field*.68f || stems*80>field)
+            throw new System.InvalidOperationException("Lost open grassland on island "+id);
+    }
     internal static void Check(Meadow world,SpiritMotor motor){
+        for(int i=0;i<world.chart.islands.Length;i++)
+            if(OpenCountry.HasDowns(i))CheckDowns(world,i);
         var chart=world.chart;
         double area=0;
         for(int i=0;i<=HiddenCove.Index;i++)for(int j=0;j<4096;j++){

@@ -27,10 +27,14 @@ internal static class ForestFloor {
             return q;
         }
         Grid(rim,extent,.68f,Ground,out points,out faces);
-        // Terrain colour is sampled in world space. Vertex tint is reserved
-        // for the waterline, which IslandPools also uses to build its surface.
+        // Alpha carries woodland cover. Pool shaping restores full cover
+        // on the banks, leaving sand, depth and trail wear independent.
         colors=new Color32[points.Length];
-        for(int k=0;k<colors.Length;k++)colors[k]=new Color32(87,128,75,255);
+        for(int k=0;k<colors.Length;k++){
+            var q=points[k];
+            float cover=1-OpenCountry.Glade(land.relief.Index,extent,q.x,q.z);
+            colors[k]=new Color32(87,128,75,(byte)RoundToInt(255*cover));
+        }
     }
 
     // Advance the side with the next half-angle. This stitches unequal

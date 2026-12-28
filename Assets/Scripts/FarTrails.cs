@@ -62,7 +62,9 @@ internal static class FarTrails {
                 h=2+6.3f*Knoll((v+.59f+.12f*Sin(6*u))*6)+2.1f*Sin(a*5+.34f);
                 break;
         }
-        float trail=Fade(2,15,Distance(id,radius,x,z));
+        float glade=OpenCountry.Glade(id,radius,x,z);
+        if(glade>0)h=Lerp(h,OpenCountry.Downs(id,u,v),glade);
+        float trail=Fade(2,15,Distance(id,radius,x,z))*(1-.83f*glade);
         float folds=(PerlinNoise(31+x*.053f,73+z*.053f)-.5f)*4.7f
                   +(PerlinNoise(43+x*.16f,32+z*.16f)-.5f)*1.04f;
         return Fade(start,start+Min(37,radius*.225f),r)*

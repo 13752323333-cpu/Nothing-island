@@ -18,7 +18,8 @@ internal static class DayPlan {
     internal static readonly Shift[] Jobs={
         //    rise  out  walk  lunch  out home   bed
         new Shift(348, 392, 27, 709, 836,1028,1294,"提灯照料新苔"),
-        new Shift(422, 482, 10, 718, 852,1056,1360,"理纸装订旧信"),
+        // Allow for the 21 m walk across the birch meadow at the same gait.
+        new Shift(422, 482, 24, 718, 852,1056,1360,"理纸装订旧信"),
         new Shift(315, 355, 32, 695, 830,1013,1258,"撑桨照看渡口"),
         new Shift(365, 418, 23, 712, 842,1040,1307,"分拣花枝"),
         new Shift(384, 437, 25, 700, 835,1035,1320,"开炉调铃"),

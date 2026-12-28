@@ -33,7 +33,7 @@
  }
  // A broad bank at the base of the high deck. Only sky pixels pay for
  // this projection. Its fixed height gives parallax between the islands.
- float _SkyClock;
+ float _SkyClock,_OpenSky;
  float3 Overhead(float3 sky,float3 n,float weight){
     float2 wind=float2(1.32,.39)*_SkyClock;
     float2 hit=_WorldSpaceCameraPos.xz+n.xz*((109-_WorldSpaceCameraPos.y)/max(.054,n.y));
@@ -85,11 +85,46 @@
    }else if(_IslandNumber==1||_IslandNumber==4){
        ceiling+=_IslandLight*(.61*(1-smoothstep(.044,.047,disk))+.24*exp(-disk*4.5));
    }
+   // Fade to a luminous, cooler horizon above the downs. The sun,
+   // cloud relief and shadow bands share the island's key direction.
+   float daylightField=_OpenSky*(1-step(4.5,_IslandNumber));
+   float corona=pow(sunlight,10);
+   float3 pearl=lerp(_IslandMist,float3(1.04,1.06,.95),.67*(1-_Dusk)*(1-step(4.5,_IslandNumber)));
+   float3 clear=lerp(pearl,_IslandSky,pow(saturate(n.y*1.83),.52));
+   clear+=float3(1,.79,.43)*(.31*corona+.4*pow(sunlight,78)
+        +.76*(1-smoothstep(.036,.043,disk)));
+   ceiling=lerp(ceiling,clear,daylightField);
    sky=lerp(sky,ceiling,_IslandPresence);
    sky=lerp(sky,ClearAir(n),smoothstep(50,111,_WorldSpaceCameraPos.y)*(1-_IslandPresence));
    float above=smoothstep(.036,.17,n.y)*(1-smoothstep(25,76,_WorldSpaceCameraPos.y));
-   above*=(1-.87*_IslandPresence)*(1-_WaterView);
+   above*=(1-.87*_IslandPresence+.82*daylightField)*(1-_WaterView);
    UNITY_BRANCH if(above>.001)sky=Overhead(sky,n,above);
+   // Honey-coloured edges on the high clouds, stronger while facing the sun.
+   float warm=daylightField*(.67+.6*_Dusk);
+   sky+=warm*float3(1.,.67,.27)*(.28*pow(sunlight,18)+.45*pow(sunlight,135));
+   sky+=daylightField*float3(.112,.105,.088)*smoothstep(.64,.95,sky.r);
+   // Two atmospheric ridgelines beyond the playable archipelago. Sample
+   // the view circle directly so the panorama has no longitudinal seam.
+   UNITY_BRANCH if(_OpenSky>.001 && n.y<.26){
+       float2 arc=n.xz*3.6+_WorldSpaceCameraPos.xz*.00045;
+       float2 r=arc+float2(1.83,7.39);
+       float crag=.51*CloudLayer(arc)+.25*CloudLayer(arc*2.21)+.14*CloudLayer(arc*6.4)+.1*CloudLayer(arc*18.1);
+       float ridge=.57*CloudLayer(r*1.31)+.31*CloudLayer(r*4.3)+.12*CloudLayer(r*12.1);
+       // Break up the skyline with dry-brush edges. Reduce contrast
+       // down the slope where successive valleys fill with haze.
+       float stroke=CloudLayer(arc*51.6+n.y*27.);
+       float y=n.y+.0006*_WorldSpaceCameraPos.y+(stroke-.5)*.009;
+       float farBand=smoothstep(-.003,.003,.257*crag-.049-y);
+       float nearBand=smoothstep(-.002,.002,.167*ridge-.052-y);
+       float amount=_OpenSky*smoothstep(-.12,.04,y)*(1-.54*corona);
+       float3 ink=lerp(_IslandMist*float3(.61,.76,.89),_IslandSky,.31);
+       float slope=CloudLayer(arc*9.+n.y*26.*float2(.93,-.66));
+       float wash=saturate(.67+.17*slope+.13*stroke-.68*smoothstep(-.04,.097,y));
+       float3 distant=lerp(ink,pearl,.39+.44*wash);
+       float3 close=lerp(ink,pearl,.08+.47*wash);
+       sky=lerp(sky,distant,amount*farBand);
+       sky=lerp(sky,close,amount*nearBand);
+   }
    UNITY_BRANCH if(_VillageLight.x>.001){
        float2 uv=n.xz/(1.08+max(0.,n.y))*122.;
        float star=SkyHash(floor(uv));

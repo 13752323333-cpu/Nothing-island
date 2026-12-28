@@ -14,6 +14,12 @@ internal sealed partial class HearthMap {
     };
     internal static readonly string[] Cottages={"苔灯小院","白页书舍","听潮船屋","海棠花舍","炉边铃院","望星小楼","榫木小筑"};
     static readonly int[] colours={0x397969,0x627c99,0x316074,0xa35456,0x804632,0x565489,0x986834};
+    // Terrain and undergrowth are baked before the houses are instantiated.
+    internal static float LotDistance(int id,float x,float z){
+        var centre=lots[id];
+        float dx=x-centre.x,dz=z-centre.z;
+        return Sqrt(dx*dx+dz*dz);
+    }
     internal bool InYard(Bounds b){
         foreach(var home in addresses){
             if(home==null || (b.center-home.center).sqrMagnitude>15*15)continue;

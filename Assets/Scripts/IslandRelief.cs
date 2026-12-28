@@ -50,6 +50,7 @@ internal sealed class IslandRelief {
     readonly float[] lift=new float[Pitch*Pitch],rim=new float[Sectors+1];
     readonly float radius,start,maxRim;
     readonly int id;
+    internal int Index=>id;
     static float Ramp(float lo,float hi,float x)=>SmoothStep(0,1,InverseLerp(lo,hi,x));
     static float Hill(float x,float z)=>Exp(-x*x-z*z);
 
@@ -100,6 +101,17 @@ internal sealed class IslandRelief {
                 mask=Min(mask,Ramp(1.22f,1.22f+11/Min(lake.rx,lake.rz),edge));
             }
             float h=Height(x/radius,z/radius,d/radius);
+            // Sample the same glade as the final field after coast expansion.
+            if(mask>0 && OpenCountry.HasDowns(id)){
+                var point=Stretch(new Vector3(x,0,z));
+                float scale=radius*Scale;
+                float clearing=OpenCountry.Glade(id,scale,point.x,point.z);
+                float low=1.3f+.94f*Sin(.048f*x+.037f*z)+.88f*Cos(.072f*z-.034f*x);
+                low-=.61f*land.Terrain(x,z,d);
+                // The plinth and entrance stairs have fixed world elevations.
+                float yard=HearthMap.LotDistance(id,land.x+point.x,land.z+point.z);
+                h=Lerp(h,low,clearing*.94f*Ramp(7,14,yard));
+            }
             // Low hummocks run through the clearings too. Keep ledges, the
             // spring crossing and the exported seam at their exact elevations.
             float verge=Ramp(.73f,2.1f,Abs(x-1.47f*Sin(.32f*z)));
@@ -180,6 +192,11 @@ internal sealed class IslandRelief {
     }
     public Vector3 Warp(Vector3 p){
         p.y+=Rise(p.x,p.z);
+        p=Stretch(p);
+        if(p.x*p.x+p.z*p.z>Shoulder*Shoulder)p.y+=Foothills(p.x,p.z);
+        return p;
+    }
+    Vector3 Stretch(Vector3 p){
         float d2=p.x*p.x+p.z*p.z;
         if(d2>start*start){
             float d=Sqrt(d2);
@@ -197,7 +214,6 @@ internal sealed class IslandRelief {
             float edge=CoreCoast(p.x,p.z);
             float d=Shoulder+(inner-Shoulder)*((edge*Reach-Shoulder)/(edge-Shoulder));
             p.x*=d/inner;p.z*=d/inner;
-            p.y+=Foothills(p.x,p.z);
         }
         return p;
     }

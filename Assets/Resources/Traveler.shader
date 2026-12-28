@@ -26,6 +26,7 @@ Shader "Kongling/Traveler" {
         sampler2D _MainTex;
         float _Surface;
         float4 _WingDye;
+        float _OpenSky;
         float _Rose;
         struct io {
             float4 pos:SV_POSITION;
@@ -220,6 +221,18 @@ Shader "Kongling/Traveler" {
             if(_SwimCell.w>0 && _WaterView>0 && unity_OrthoParams.w<.5 &&
                all(abs(i.world-_SwimCell.xyz)<float3(132,112,132)))
                 paint=lerp(paint,DiveLight(paint,i.world,n,edge),saturate(_WaterView));
+            // On an exposed slope the key light separates pale cloth and
+            // the wing tips from the horizon. Keep the studio and eyes neutral.
+            if(_OpenSky>.001 && unity_OrthoParams.w<.5 && _Surface>1.5){
+                float day=_OpenSky*(1.-saturate(_WaterView))*(1.-smoothstep(24.,43.,i.world.y));
+                float facing=dot(n,_IslandSun);
+                float band=smoothstep(.045,.15,facing);
+                float halo=smoothstep(.51,.93,1.-saturate(dot(n,view)));
+                float back=saturate(.34-dot(view,_IslandSun));
+                float3 tint=lerp(float3(.847,.896,.963),float3(1.046,1.015,.966),band);
+                float3 sunlit=paint*tint+_IslandLight*halo*back*saturate(facing+.49)*.48;
+                paint=lerp(paint,sunlit,day);
+            }
             // The wings are almost the same value as the bank behind
             // them. Use amber veins and a cooler occluded fold in high
             // air. Keep portraits, the eyes and underwater light intact.

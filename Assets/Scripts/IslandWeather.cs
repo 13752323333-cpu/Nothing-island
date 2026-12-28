@@ -8,7 +8,7 @@ internal static class IslandWeather {
     static readonly int[] Light={0xf5daae,0xf2c47a,0xf6d7a6,0xf6c9bb,0xf9b774,0xbed6f3};
     static readonly float[] Distance={37,55,36,47,48,53};
     static readonly Vector3[] Sun={
-        new Vector3(1.23f,1,.52f),new Vector3(-.88f,.31f,.34f),new Vector3(.41f,.66f,-.58f),
+        new Vector3(1.23f,.54f,.52f),new Vector3(-.88f,.31f,.34f),new Vector3(.41f,.66f,-.58f),
         new Vector3(.27f,.86f,.32f),new Vector3(.76f,.57f,.33f),new Vector3(.27f,.39f,.87f)};
     public static Vector3 SunDirection(int island)=>island<Sun.Length?Sun[island].normalized:new Vector3(.57f,.79f,-.34f).normalized;
     public static Color Tint(int i)=>C(Haze[i]);
@@ -27,6 +27,7 @@ internal static class IslandWeather {
     }
     public static float Set(Chart map,Vector3 p,int index){
         Shader.SetGlobalVector("_Traveller",p);
+        Shader.SetGlobalFloat("_OpenSky",0);
         // Reset every sky uniform on a cold start or after leaving a biome.
         // The high sky follows the sun used by the upper cloud deck.
         float dusk=Shader.GetGlobalFloat("_Dusk");
@@ -63,11 +64,18 @@ internal static class IslandWeather {
         Shader.SetGlobalFloat("_IslandPresence",strength);
         Shader.SetGlobalFloat("_IslandNumber",index);
         int palette=Mathf.Max(0,index);
-        Shader.SetGlobalColor("_IslandMist",index<0?C(0x8ea8a3):C(Haze[palette]));
-        Shader.SetGlobalColor("_IslandSky",index<0?C(0x395566):C(Sky[palette]));
+        // Blend across a broad approach rather than switching skies under
+        // individual trees. The leeward island keeps its moonlit palette.
+        float open=OpenCountry.HasDowns(index)?.53f+.47f*OpenCountry.Glade(a,p):0;
+        Shader.SetGlobalFloat("_OpenSky",open*strength);
+        float sunlit=index==5?0:open;
+        var mist=Color.Lerp(C(0xabc7cc),C(0xe7bd92),dusk);
+        var sky=Color.Lerp(C(0x2b7bbd),C(0x576696),dusk);
+        Shader.SetGlobalColor("_IslandMist",index<0?C(0x8ea8a3):Color.Lerp(C(Haze[palette]),mist,sunlit));
+        Shader.SetGlobalColor("_IslandSky",index<0?C(0x395566):Color.Lerp(C(Sky[palette]),sky,sunlit));
         Shader.SetGlobalColor("_IslandLight",Color.Lerp(daylight,C(Light[palette]),strength));
         Shader.SetGlobalVector("_IslandSun",Vector3.Slerp(horizon,Sun[palette].normalized,strength));
-        Shader.SetGlobalFloat("_MistDistance",Mathf.Lerp(235,Distance[palette],strength));
+        Shader.SetGlobalFloat("_MistDistance",Mathf.Lerp(235,Mathf.Lerp(Distance[palette],index==5?115:168,open),strength));
         return strength;
     }
 }

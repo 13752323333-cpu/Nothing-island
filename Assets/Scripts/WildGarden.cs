@@ -299,6 +299,10 @@ internal sealed partial class ForestMesh {
             float size=Mathf.Lerp(.22f,1.26f,Mathf.Clamp01((drift-.23f)*1.87f))*(.59f+.58f*Rand());
             if(path)size*=.57f;
             q.y-=.027f;
+            if(!cove && OpenCountry.Glade(land,q)>.45f){
+                if(!path && cluster>.56f && Rand()<.49f)Rosette(q,id,.96f+Rand()*.72f,color,false);
+                continue;
+            }
             bool fern=(id==2||id==4||id==0)&&Rand()<(id==4?.18f:.085f);
             if(fern){
                 for(int j=0;j<4;j++)Frond(q,size*(.71f+Rand()*.52f),a+j*1.571f,color);
@@ -324,7 +328,7 @@ internal sealed partial class ForestMesh {
         // rosette so a tile never cuts the last one in half.
         if(sites!=null){
             for(int i=row;i<sites.Count && ids.Count<46600;i+=rows)
-                if(Trace(sites[i],out var hit))Understory(hit,id,trail.Wear(hit.point));
+                if(OpenCountry.Glade(land,sites[i])<.47f && Trace(sites[i],out var hit))Understory(hit,id,trail.Wear(hit.point));
         }
         for(int k=row*rows;k<(row+1)*rows && ids.Count<49950;k++){
             // A modular permutation distributes a full tile's budget evenly.
@@ -335,6 +339,14 @@ internal sealed partial class ForestMesh {
             float tuft=Mathf.PerlinNoise(28+q.x*.94f,17+q.z*.94f);
             float wear=trail.Wear(q);
             float roll=Rand();
+            float field=cove?0:OpenCountry.Glade(land,q);
+            if(field>.42f && wear<.65f){
+                if(!Trace(q,out var turf))continue;
+                var water=world.pools.At(q);
+                if(water!=null && turf.point.y<water.level+.04f)continue;
+                Sward(turf.point,turf.normal,id,tuft,wear,field);
+                continue;
+            }
             bool loose=roll<.13f+.26f*wear;
             if(!loose && tuft+.26f*Rand()<.43f+.41f*wear)continue;
             if(!Trace(q,out var hit))continue;
@@ -373,6 +385,40 @@ internal sealed partial class ForestMesh {
             LeafPoint(q+radius*(v*(.81f+.33f*Rand())-n*.055f),
                 (v+n*.66f).normalized,stone*.51f,0,.2f,0,-2);
             Face(first,first+j+1,first+(j+1)%6+1,false);
+        }
+    }
+    // Five vertices per blade leave room for a whole sward in a 16-bit tile.
+    // All heights are measured from the tangent plane of the cooked soil.
+    void Sward(Vector3 q,Vector3 normal,int id,float patch,float wear,float field){
+        var up=Vector3.up;
+        float turn=Rand()*6.283f;
+        float dry=Mathf.Clamp01(.41f+.38f*Mathf.Sin(q.x*.103f+Mathf.Sin(q.z*.079f)*1.37f)+.24f*patch);
+        Color color=Color.Lerp(C(0x568c44),C(0xa1bc4f),dry);
+        if(id==1)color=Color.Lerp(color,C(0xd7b451),.47f);
+        if(id==3)color=Color.Lerp(color,C(0xb7c982),.29f);
+        if(id==5)color=Color.Lerp(C(0x497d81),C(0x84b197),dry);
+        float height=(.24f+.26f*patch)*(.58f+.5f*field)*(.79f+.47f*Rand())*(1-.82f*wear);
+        for(int j=0;j<11;j++){
+            var d=Rad(turn+j*2.4f);
+            var side=Vector3.Cross(up,d);
+            var foot=q+d*(.26f*Rand());
+            foot.y-=Vector3.Dot(foot-q,normal)/normal.y+.019f;
+            float h=height*(.58f+.65f*Rand());
+            var broad=side*(.015f+.026f*Rand());
+            var reach=(d*(.23f+.45f*Rand())+new Vector3(.19f,0,.08f))*h;
+            var bend=foot+up*(h*.61f)+reach*.31f;
+            var tip=foot+up*h+reach;
+            var n=(up+d*.67f).normalized;
+            Color c=color*(.81f+.26f*Rand());
+            Color top=Color.Lerp(c,C(id==5?0xc1eeed:0xfaf1a0),.27f+Rand()*.31f);
+            int i=p.Count;
+            const float flex=1.27f;
+            LeafPoint(foot-broad,n,c*.54f,0,0,0,flex);
+            LeafPoint(foot+broad,n,c*.61f,1,0,0,flex);
+            LeafPoint(bend-broad*.65f,n,c,0,.61f,h*.61f,flex);
+            LeafPoint(bend+broad*.65f,n,c*1.06f,1,.61f,h*.61f,flex);
+            LeafPoint(tip,n,top,.5f,1,h,flex);
+            Face(i,i+1,i+2,false);Face(i+2,i+1,i+3,false);Face(i+2,i+3,i+4,false);
         }
     }
     void Tuft(Vector3 q,Vector3 normal,int id,float patch,float wear){

@@ -45,6 +45,7 @@ Shader "Kongling/Painted" {
  #include "IslandAir.cginc"
  #include "WindTrack.cginc"
  #include "Loam.cginc"
+ #include "SunGrass.cginc"
  float _Dusk, _Woods, _HasPaint, _WaterView, _HighView;
  sampler2D _TrunkColor, _TrunkNormal, _TrunkMask;
  sampler2D _BarkPaint,_ForestLitter,_ForestOcclusion;
@@ -86,15 +87,39 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
     float4 h=frac(sin(dot(a,float2(51.741,19.07))+float4(0,51.741,19.07,70.811))*18527.57);
     return lerp(lerp(h.x,h.y,b.x),lerp(h.z,h.w,b.x),b.y);
  }
- struct v2f { float4 pos:SV_POSITION; float3 col:TEXCOORD0; float3 world:TEXCOORD1; SHADOW_COORDS(2) float2 bed:TEXCOORD3; float4 branch:TEXCOORD4; float3 normal:TEXCOORD5; };
+ struct v2f { float4 pos:SV_POSITION; float3 col:TEXCOORD0; float3 world:TEXCOORD1; SHADOW_COORDS(2) float2 bed:TEXCOORD3; float4 branch:TEXCOORD4; float3 normal:TEXCOORD5; float meadow:TEXCOORD6; };
  v2f vert(appdata_full v) {
     UNITY_SETUP_INSTANCE_ID(v);
     v2f o;
     o.branch=OrchardCoord(v.vertex.xyz,v.color.rgb);
     float3 p=AnimatedPosition(v.vertex.xyz,v.texcoord.xy,o.branch.w);
     o.pos=mul(UNITY_MATRIX_VP,float4(p,1));o.world=p;o.bed=v.texcoord1.xy;
-    o.normal=UnityObjectToWorldNormal(v.normal);
+    o.normal=UnityObjectToWorldNormal(v.normal);o.meadow=1-v.color.a;
     o.col=SilkLeaf(v.color.rgb);TRANSFER_SHADOW(o);return o;
+ }
+ // Paint the large shapes before close soil detail. The same blend
+ // survives at ground level, across the valley and during a glide.
+ float3 Grassland(float3 soil,float3 p,float3 n,float field,float shadow,float ao,float d){
+    UNITY_BRANCH if(field<.002)return soil;
+    float2 q=p.xz;
+    float mottled=tex2D(_Loam,q*.023).b;
+    float mottledFine=tex2D(_Loam,float2(q.x*.086,q.y*.193+q.x*.046)).b;
+    float wave=GrassWave(q,_Breeze);
+    float patch=.57+.28*sin(q.x*.103+sin(q.y*.079)*1.37)+.17*sin(q.y*.27-q.x*.117);
+    float dry=smoothstep(.47,.66,patch+.68*(mottled-.5)+.48*(mottledFine-.5));
+    float3 green=lerp(float3(.295,.56,.29),float3(.63,.742,.323),dry);
+    if(_LandOrigin.w==1)green=lerp(green,float3(.864,.695,.308),.38+.32*dry);
+    if(_LandOrigin.w==3)green=lerp(green,float3(.733,.802,.489),.19);
+    if(_LandOrigin.w==5)green=lerp(float3(.23,.415,.452),float3(.53,.68,.614),dry);
+    float ndl=saturate(dot(n,_IslandSun));
+    float plane=smoothstep(.47,.56,ndl+.14*(mottled-.5));
+    float3 key=lerp(float3(.57,.72,.82),float3(.96,.98,.89),plane)*(.81+.22*ndl);
+    float3 light=lerp(float3(.55,.69,.79),key,shadow);
+    green*=light*(.94+.29*(mottledFine-.43))*(1-.6*ao);
+    float glint=smoothstep(.56,.95,wave+(mottled-.5)*1.27);
+    green+=float3(.119,.103,.04)*glint*shadow*(1-smoothstep(80,155,d));
+    float3 sunward=green*float3(1.12,1.18,1.085)+float3(.019,.036,.024);
+    return lerp(soil,sunward,field*smoothstep(.55,.89,n.y));
  }
  #ifdef GROVE_STUDY
  #include "GroveSpace.cginc"
@@ -119,7 +144,7 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
     UNITY_BRANCH if(_AnimalPortrait.w>0 && (_Kind==1 || _Kind==14 || _Kind==19))
         ClearPortrait(i.world-_WorldSpaceCameraPos,i.pos.xy);
     #ifdef GROVE_STUDY
-    float3 islandColor=GroveFloor(i.world,i.col,d,SHADOW_ATTENUATION(i),i.normal,i.bed);
+    float3 islandColor=GroveFloor(i.world,i.col,d,SHADOW_ATTENUATION(i),i.normal,i.bed,i.meadow);
     // Reserve the riverbed caustics and extra grit for the shaped terrain.
     if(_Kind>=14){
         if(_Kind==14 || _Kind==19)islandColor=LeafDetail(islandColor,i.bed,i.world,d);
@@ -235,8 +260,12 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
         c=lerp(c,c*lerp(float3(.47,1.15,1.23),float3(.5,.86,.89),_GroveMix)+lerp(float3(.035,.124,.141),float3(.018,.05,.054),_GroveMix),damp);
         c+=float3(.26,.45,.33)*rays*damp*detail*(1-.57*_GroveMix);
     }
-    if(_Kind!=4 && _Kind!=5 && _Kind!=6 && _Kind!=8)
+    // GroveFloor already applied the current island's extinction. Do not
+    // overwrite the entire far hillside with the old 102 m canopy fog.
+    #ifndef GROVE_STUDY
+    if(_Finish!=1 && _Kind!=4 && _Kind!=5 && _Kind!=6 && _Kind!=8)
         c=lerp(c,_GroveFog*float3(.94,1.02,1.04),_GroveMix*smoothstep(62,102,d));
+    #endif
     // A shared litter relief, tinted by the local biome. Root occlusion is
     // evaluated in a per-island atlas, including the trees by the story sites.
     UNITY_BRANCH if(_Finish==1 && _LandOrigin.w>0){
@@ -261,6 +290,7 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
         float3 light=float3(.63,.72,.82)+_IslandLight*nl*SHADOW_ATTENUATION(i)*.59;
         float3 soil=pigment*light*(1-.72*ao);
         if(_IslandNumber==_LandOrigin.w)soil=GroundLight(soil,i.world,d,SHADOW_ATTENUATION(i),ao);
+        soil=Grassland(soil,i.world,turf,i.meadow,SHADOW_ATTENUATION(i),ao,d);
         soil=SoilFinish(soil,i.world,turf,_IslandSun,SHADOW_ATTENUATION(i),i.bed,d,
             lerp(float3(.33,.196,.101),float3(.18,.21,.24),step(4.5,_LandOrigin.w)));
         float wet=smoothstep(.001,.18,wetDepth);

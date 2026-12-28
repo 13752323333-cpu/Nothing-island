@@ -24,7 +24,9 @@ internal sealed class WildAtlas {
                 if(patch<3)what=id==0 || id==2 || id==3?Feature.MoonBloom:Feature.Geode;
                 else if(patch<5)what=id==5 || id==6?Feature.Conch:Feature.Pipes;
                 else if(patch<7)what=Feature.Dial;
-            }else if(what==Feature.Tidal){
+            // Keep the strand's boats on the three new sunny plains. The
+            // moonlit shore already has two dedicated tidal habitat slots.
+            }else if(what==Feature.Tidal && (id==5 || !OpenCountry.HasDowns(id))){
                 if(patch<3)what=Feature.Conch;
                 else if(patch<5)what=id==5?Feature.Geode:Feature.Pipes;
             }else if(what==Feature.Kites && patch<3)what=Feature.Pipes;
@@ -283,6 +285,11 @@ internal sealed class WildAtlas {
         };
         void PlantAt(Vector3 q,Cover kind,float size){
             if(Edge(q)<1.24f || Wet(q))return;
+            if((kind==Cover.Sapling || kind==Cover.Hazel || kind==Cover.Fern || kind==Cover.Deadwood) &&
+               OpenCountry.Glade(id,radius,q.x-origin.x,q.z-origin.z)>.42f){
+                kind=kind==Cover.Hazel?Cover.Blossom:Cover.Grass;
+                size=Min(1.15f,size);
+            }
             bool tall=kind==Cover.Sapling || kind==Cover.Hazel || kind==Cover.Deadwood || kind==Cover.Reeds;
             if(Blocked(q,tall?-.83f:-2.18f))return;
             if(tall && Tree(q,.36f))return;
@@ -309,12 +316,16 @@ internal sealed class WildAtlas {
             if(n.y<.41f)return;
             var tilt=Quaternion.FromToRotation(Vector3.up,Vector3.Lerp(n,Vector3.up,kind==Cover.Sapling?.85f:.17f).normalized);
             float h=size*(.8f+.42f*Roll());
+            // Consume the same seed even if a cottage replaces this plant,
+            // so the next patch and its collision shells stay in place.
+            var scale=new Vector3(size,h,size*(.71f+.52f*Roll()));
+            var rotation=tilt*Quaternion.Euler(0,360*Roll(),0);
+            if(OpenCountry.HasDowns(id) && HearthMap.LotDistance(id,q.x,q.z)<6.7f)return;
             var key=Cell(q,27);
             if(!patches.TryGetValue(key,out var cell)){
                 patches.Add(key,cell=new Patch());cells.Add(cell);
             }
-            var scale=new Vector3(size,h,size*(.71f+.52f*Roll()));
-            cell.Add(new Plant(q,tilt*Quaternion.Euler(0,360*Roll(),0),scale,kind));
+            cell.Add(new Plant(q,rotation,scale,kind));
             count++;
         }
         void Understory(){

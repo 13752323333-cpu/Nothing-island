@@ -71,10 +71,16 @@ internal sealed partial class IslandWoods {
     public void OpenPaths(Chart chart,OldElder grove){
         chart.props=System.Array.FindAll(chart.props,a=>{
             if(a.isle<0)return true;
-            if(a.n=="Stone")return !paths.Blocked(a.isle,a.P,1.36f*a.s);
+            float meadow=OpenCountry.Glade(chart.islands[a.isle],a.P);
+            // Keep clustered groves and a few isolated, full-sized trees.
+            // Retire the matching collision and root stamps in the same pass.
+            float seed=Mathf.Repeat(a.r*.618034f+a.x*.431f+a.z*.371f,1);
+            bool clear=meadow>.19f+.68f*seed && seed>.015f;
+            if(a.n=="Stone")return !paths.Blocked(a.isle,a.P,1.36f*a.s) && (!clear || seed<.17f);
+            if(clear && (a.n=="Sedge" || a.n=="Fern"))return false;
             if(a.n=="Sedge" || a.n=="Fern" || a.n=="Mistcap" || a.n=="Honeycap")return paths.KeepPlant(a);
             if(Owns(a)){
-                if(!paths.BlocksTree(a))return true;
+                if(!clear && !paths.BlocksTree(a))return true;
                 variants.Remove(a);
                 return false;
             }
@@ -83,7 +89,7 @@ internal sealed partial class IslandWoods {
             // open for the landing and the following camera.
             bool abutment=Mathf.Abs(a.x)<10.6f && Mathf.Abs(a.z+13)<3.6f;
             bool doorway=a.x*a.x+(a.z+6)*(a.z+6)<144;
-            if(!abutment && !paths.Route(0).Contains(a.P,1.9f*a.s) &&
+            if(!clear && !abutment && !paths.Route(0).Contains(a.P,1.9f*a.s) &&
                 (doorway || !paths.Contains(0,a.P,1.9f*a.s)))return true;
             grove.ClearRoots(a);
             return false;

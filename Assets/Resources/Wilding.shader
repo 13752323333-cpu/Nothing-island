@@ -12,6 +12,7 @@ Shader "Kongling/Wilding" {
  float _Breeze,_GroveCalm;
  #include "BranchWake.cginc"
  #include "LeafPaint.cginc"
+ #include "SunGrass.cginc"
  struct io {
     float4 pos:SV_POSITION;
     float3 world:TEXCOORD0;
@@ -27,6 +28,10 @@ Shader "Kongling/Wilding" {
     float d=distance(p,_Traveller);
     float fade=smoothstep(13,19,d);
     float wave=sin(dot(p.xz,float2(.75,.36))-_Breeze*1.46+.82*sin(.63*_Breeze+p.z*.84));
+    if(flex>1.2){
+        float sweep=GrassWave(p.xz,_Breeze);
+        wave=.37*wave+(.55+1.28*sweep)*v.texcoord.y;
+    }
     float3 touch=PlantContact(p);
     if(flex<-.5){
         // Loose leaves lift in the bow wave, pads drift, gravel stays put.
@@ -56,6 +61,14 @@ Shader "Kongling/Wilding" {
     float3 n=normalize(i.n);
     float3 L=normalize(_IslandSun);
     float shadow=SHADOW_ATTENUATION(i);
+    if(i.blade.w>1.2){
+        float blade=smoothstep(.35,.94,i.blade.y);
+        float back=pow(saturate(dot(-eye,L)),4);
+        float lit=smoothstep(.32,.49,dot(n,L));
+        float3 c=i.tint*(float3(.68,.79,.87)+_IslandLight*(.19+.19*lit)*shadow);
+        c+=_IslandLight*blade*shadow*(.066+.27*back);
+        return float4(IslandAir(c*ShadeAtFeet(i.world),i.world,d),1);
+    }
     if(i.blade.w<-3.5){
         float3 pad=i.tint*(float3(.46,.64,.72)+_IslandLight*.57*saturate(dot(n,L))*shadow);
         pad=LilyDetail(pad,i.blade.xy,n,eye,L,shadow);
