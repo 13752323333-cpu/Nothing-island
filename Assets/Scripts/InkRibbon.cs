@@ -5,7 +5,7 @@ public sealed partial class IslandGame {
     static readonly string[] SecondMarks={"","1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16"};
     void HandBar(float w,float h,bool fighting){
         if(!HandsFree || Event.current.type!=EventType.Repaint)return;
-        float a=fighting || wash.Revealed || clock<16?1:Clamp01(signs.Show*3);
+        float a=fighting || signs.hold.Held || wash.Revealed || clock<16?1:Clamp01(signs.Show*3);
         for(int i=0;i<4;i++)a=Max(a,Clamp01(signs.Remaining(signs[i])*3));
         if(a<=0)return;
         if(fighting){
@@ -25,8 +25,12 @@ public sealed partial class IslandGame {
         float l=w-width-25,top=h-301;
         var r=new Rect(l,top,width,208);
         Card(r,.83f*a,12,UiBorderSoft,UiMistDeep);
-        DrawStyledText(new Rect(l+8,top+6,width-16,24),"左键    普攻连发",text,14,UiIvory,a);
-        Hairline(l+13,top+33,width-26);
+        bool counter=fighting && duel.Counter>0;
+        string title=counter?"右键   反击":signs.hold.Held?(signs.hold.Fill>=1?"松开右键   破势":"蓄力中"):
+            signs.Pulse>0 && signs.Last==0?signs.Beat switch{1=>"一式   起涟",2=>"二式   回澜",3=>"三式   合流",_=>"重击   破势"}:"左轻击   右蓄力";
+        DrawStyledText(new Rect(l+8,top+6,width-16,24),title,text,14,counter || signs.hold.Held?UiGold:UiIvory,a);
+        if(counter || signs.hold.Held)ProgressBar(new Rect(l+13,top+30,width-26,4),counter?duel.Counter/1.1f:signs.hold.Fill,UiGold,a);
+        else Hairline(l+13,top+33,width-26);
         for(int i=0;i<4;i++){
             int id=signs[i];
             float y=top+37+i*34;
@@ -47,8 +51,8 @@ public sealed partial class IslandGame {
             }
         }
         Hairline(l+13,top+174,width-26);
-        string hint=signs.Note>0 && signs[signs.Miss]==0?"未佩戴 · Tab 再按 Q":
-            signs.Note>0?"技能冷却中":"Tab   Q    佩戴首饰";
+        string hint=signs.Note>0 && signs[signs.Miss]==0?"空位 · 找村民按 K":
+            signs.Note>0?"技能冷却中":"手记    Q   配置卷轴";
         DrawStyledText(new Rect(l+4,top+179,width-8,22),hint,text,13,signs.Note>0?UiCoral:UiCeladon,a);
     }
 }

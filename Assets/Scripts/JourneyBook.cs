@@ -24,17 +24,14 @@ public sealed partial class IslandGame {
             OpenDew(page==BookPage.Herbs?HerbTab:RainStart);
             return;
         }
-        bool fromWorkshop=dewOpen && dewTab==WorkshopTab;
+
         if(dewOpen){
             LeaveDew();
             journalAnim=page==BookPage.Closed?0:1;
         }
         bookPage=page;
         if(page==BookPage.Days)dayFocus=current>=0 && current<7?current:0;
-        if(page==BookPage.Signs){
-            if(fromWorkshop){signSlot=styleChoice/3;signChoice=styleChoice%3;}
-            else FocusSign(signSlot);
-        }
+        if(page==BookPage.Signs)FocusSign(signSlot);
         if(page!=BookPage.Closed)uiClickE=uiClickF=uiWantReturn=uiWantCross=false;
     }
 
@@ -92,7 +89,7 @@ public sealed partial class IslandGame {
         bool rainReady=CanReadRain;
         if(Tab(184,146,rainReady?"Tab   岛屿地图":"Tab / M   地图",BookPage.Map) ||
            Tab(330,126,"V   村民作息",BookPage.Days) ||
-           Tab(456,126,"Q   首饰技能",BookPage.Signs,dew!=null) ||
+           Tab(456,126,"Q   武学卷册",BookPage.Signs,dew!=null) ||
            Tab(582,114,dewOpen && rainReady?"U / 6   花草":"U   花草笺",BookPage.Herbs,CanReadHerbs) ||
            Tab(696,143,rainReady?(bookPage==BookPage.Signs?"M   工坊试穿":"M   雨后篇"):
                FlightRules.Free(rain)?"雨后篇 · 暂停":"雨后篇 · 通关后",BookPage.Rain,rainReady))return true;

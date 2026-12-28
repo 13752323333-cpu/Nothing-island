@@ -14,6 +14,7 @@ internal sealed partial class InkDuel {
         Grace=Max(Grace,hands.Protection);
         if(hands.Seed>0)Gather(hands.SeedPetals);
         Fired=Max(Fired,hands.Interval);
+        rhythm=hands.rhythm;
         hands.Warding=hands.Cold=hands.Protection=hands.Seed=0;
     }
     // A shorter guard or mist screen must never trim a pre-cast ward.
@@ -22,10 +23,10 @@ internal sealed partial class InkDuel {
         Rest=Max(Rest,GuardDelay);
     }
     void HandSign(int id,Vector3 hand,Vector3 aim){
-        var jewel=Arts.Equipped(id);
-        if(jewel==null)return;
+        var technique=Arts.Equipped(id);
+        if(technique==null)return;
         if(InkSigns.Offensive(id)){
-            int count=(int)jewel.Power;
+            int count=(int)technique.Power;
             int free=0;
             foreach(var bolt in Sparks)if(bolt.Life<=0)free++;
             if(free<count)return;
@@ -45,14 +46,14 @@ internal sealed partial class InkDuel {
                 bolt.Friendly=bolt.Returned=true;bolt.Owner=to;bolt.Power=2;
                 bolt.Life=3;bolt.Sign=id;
             }
-            RaiseGuard(jewel.Power);
+            RaiseGuard(technique.Power);
             if(FrostReady)React(Combo.Gale,Target);
         }else if(id==InkSigns.Frost){
-            spentFrost=false;Frost=jewel.Power;Lull=Max(Lull,Frost);
+            spentFrost=false;Frost=technique.Power;Lull=Max(Lull,Frost);
         }else if(id==InkSigns.Dew){
             Hearts=Min(Arts.Hearts,Hearts+1);
-            Grace=Max(Grace,jewel.Power);
-        }else if(id==InkSigns.Lotus)Gather((int)jewel.Power);
+            Grace=Max(Grace,technique.Power);
+        }else if(id==InkSigns.Lotus)Gather((int)technique.Power);
         UsedSign=id;Fired=Max(Fired,.24f);
     }
 }

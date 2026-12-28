@@ -108,37 +108,35 @@ public sealed partial class IslandGame {
     void ChargeRow(Rect area){
         var arts=duel.Arts;
         float x=area.x+174,y=area.y+25;
-        if(!arts.Active){
-            DrawStyledText(new Rect(x,y-15,192,30),"佩戴首饰解锁 F / G",textLeft,15,UiMuted,1);
-            return;
-        }
+
         Color color=duel.Ready?UiGold:UiCeladon;
-        DrawStyledText(new Rect(x,y-15,88,30),"G   "+arts.Spell,textLeft,16,color,1);
+        DrawStyledText(new Rect(x,y-15,88,30),arts.CanBloom?"G   "+arts.Spell:"蓄力借光",textLeft,16,color,1);
         for(int i=0;i<arts.Petals;i++)
             InkDrop(x+97+19*i,y,duel.Ready?10+.65f*Sin(clock*5):9,color,i<duel.Petals);
     }
     string InkHelp(bool danger){
         if(duel.Retry>0)return "风在护着你，片刻后心光就会恢复";
         if(duel.Peace>0)return "静听墨里的心声    "+RoundToInt(100*duel.Peace)+"%";
+        if(duel.Counter>0)return "精准格挡    ·    立刻点右键反击，无需蓄力";
+        if(signs.hold.Held && !danger)return signs.hold.Fill>=1?"松开右键打断墨刺蓄势":"右键蓄力中    ·    按 F 可中断并格挡";
         if(duel.ReactionTime>0 && !danger)return duel.Reaction switch{
             InkDuel.Combo.Gale=>"霜风    ·    所有露出的墨影各散去两层",
             InkDuel.Combo.Shatter=>"碎霜    ·    额外散去两层墨，凝出一瓣莲光",
             _=>"三响    ·    连续命中，额外散去一层墨"
         };
         if(duel.FrostReady)return duel.Arts.Grants(InkSigns.Return)?
-            "凝霜    ·    左键碎霜，或按 2 回风净化多团墨":"凝霜    ·    左键命中触发碎霜";
+            "凝霜    ·    左键碎霜，或按 "+duel.Arts.Key(InkSigns.Return)+" 回风净化多团墨":"凝霜    ·    左键命中触发碎霜";
         if(duel.Frost>0)return "凝霜已定住墨影和墨刺    ·    按住左键连发";
         if(duel.Lull>0)return "月海潮已定住墨影    ·    按住左键继续施法";
         if(duel.Guard>0)return "护翼正将墨刺化作铃光";
-        if(danger && !duel.Arts.Active)return "墨刺将至    ·    侧身避开攻击";
+
         if(danger)return duel.Rest>0?"墨刺将至    ·    侧身避开，等待护翼恢复":"墨刺将至    ·    侧身避开，或在近身时按 F";
         if(duel.Ready)return "莲光已满    ·    按 G 施放"+duel.Arts.Spell;
         if(duel.Protected)return duel.Wild?"先解开两侧的墨团    ·    按住左键追踪施法":"先净化两侧的墨翼    ·    按住左键追踪施法";
         if(duel.Chapter==0)return "按住左键    ·    铃光只会追着墨走，小兔是安全的";
-        if(duel.Wild && !duel.Arts.Active)return "左键连中同一团墨三次，额外净化一层    ·    长按 B 静听";
-        if(!duel.Arts.Active)return "按住左键普攻    ·    侧身闪避    ·    长按 B 静听";
+
         if(duel.Wild && duel.Age<4)return InkMood.Tell[duel.Mood];
-        return "左键净墨    ·    1–4 首饰技能    ·    X 转向墨影";
+        return "左键三连    ·    右键蓄力    ·    1–4 卷轴    ·    X 转向墨影";
     }
     string InkCountdown(){
         long left=dew.nextInkUtc-DewLedger.InkNow;
@@ -224,9 +222,9 @@ public sealed partial class IslandGame {
         }else DewText(x+23,y+351,421,"去散散步吧，岛上已经安静下来了。",16,UiIvory);
         x+=496;
         DewText(x,y,500,"精灵的铃光",21,UiGold);
-        DewCopy(x,y+42,491,57,"沾墨动物靠近会攻击。X 循墨，按住左键连续普攻。\n向村民兑换首饰。Tab 再按 Q 佩戴，数字 1–4 释放。",16);
-        DewText(x,y+105,495,"普攻三连加净一层   ·   凝霜后点左键碎霜，或按 2 扩散",16);
-        DewText(x,y+142,495,!arts.Active?"未佩戴首饰    ·    左键普攻，长按 B 静听":"心光 "+arts.Hearts+" 点     ·     命中积攒 "+arts.Petals+" 瓣莲光后按 G",16,UiGold);
+        DewCopy(x,y+42,491,57,"左键三连，按住右键蓄力，松开重击。F 格挡。\n向村民按 K 学招，手记内按 Q 配置四个招式栏。",16);
+        DewText(x,y+105,495,"三连命中额外净墨   ·   凝霜后用普攻碎霜，或接回风",16);
+        DewText(x,y+142,495,"心光 "+arts.Hearts+" 点     ·     "+(arts.CanBloom?"命中积攒 "+arts.Petals+" 瓣莲光后按 G":"满蓄重击借用一瓣莲光"),16,UiGold);
         DewCopy(x,y+179,493,48,arts.Gift,16);
         Hairline(x,y+235,494);
         DewText(x,y+250,320,"穿戴中的增益",19);
@@ -234,8 +232,8 @@ public sealed partial class IslandGame {
         for(int i=0;i<4;i++){
             int id=dew.worn[i];
             string line=id<0?DewLedger.Slots[i]+"    /    未穿戴":DewLedger.Clothes[id]+"    /    "+
-                (i+1)+" 键  "+InkSigns.Names[InkArts.Sign(id)];
-            DewText(x,y+291+31*i,492,line,15,id>=0?UiCeladon:UiMuted);
+                InkArts.Bonus(id);
+            DewText(x,y+291+31*i,492,line,14,id>=0?UiCeladon:UiMuted);
         }
     }
 }

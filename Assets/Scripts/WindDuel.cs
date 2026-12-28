@@ -54,11 +54,11 @@ internal sealed partial class WindMotes {
         if(side.sqrMagnitude<.1f)side=lens.right;
         var rise=Vector3.Cross(dir,side);
         bool reflected=bolt.Power>1 || bolt.Lotus;
-        var tint=bolt.Sign>0?C(InkSigns.Tints[bolt.Sign]):bolt.Lotus?C(fight.Arts.Skill switch{1=>0x72ffdd,2=>0xff93bf,3=>0x93b0ff,_=>0xffdd74}):
+        var tint=bolt.Heavy?C(0xffbf67):bolt.Sign>0?C(InkSigns.Tints[bolt.Sign]):bolt.Lotus?C(fight.Arts.Skill switch{1=>0x72ffdd,2=>0xff93bf,3=>0x93b0ff,_=>0xffdd74}):
             friendly?(reflected?light:C(0x48fafa)):warning;
-        var edge=friendly?C(0x527bff):C(0x790b52);
+        var edge=bolt.Heavy?C(0xff6a34):friendly?C(0x527bff):C(0x790b52);
         float life=SmoothStep(0,1,bolt.Life*3);
-        float size=reflected?1.29f:!friendly && fight.Mood==InkMood.Grief?1.42f:1;
+        float size=bolt.Heavy?1.72f:reflected?1.29f:!friendly && fight.Mood==InkMood.Grief?1.42f:1;
         float len=Min(friendly?2.126f:1.713f,((bolt.Returned?3:4.5f)-bolt.Life+.013f)*(friendly?29:6)+.28f);
         var tail=p-dir*len;
         Ray(tail,p,Vector3.zero,.197f*size,edge,tint,.922f*life,0,9);

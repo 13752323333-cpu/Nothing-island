@@ -28,7 +28,7 @@ public sealed partial class IslandGame {
     void OpenDew(int tab=-1){
         if(!CanReadHerbs || tab!=HerbTab && !CanReadRain)return;
         if(tab<0)tab=RainStart;
-        if(bookPage==BookPage.Signs && tab==WorkshopTab)SelectStyle(signSlot*3+signChoice);
+
         velocity=Vector3.zero;travelSpeed=up=0;holdDew=0;
         uiClickE=uiClickF=uiWantReturn=uiWantCross=false;
         SwitchDew(tab);

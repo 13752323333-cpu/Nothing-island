@@ -66,10 +66,10 @@ public sealed partial class IslandGame {
         SwitchDew(WorkshopTab);
         SelectStyle(8);
         Key(KeyCode.Q,BookPage.Signs);
-        Check(signSlot==2 && signChoice==2,"preview to skill");
-        signSlot=1;signChoice=0;
+        Check(styleChoice==8 && signSlot>=0 && signSlot<4,"workshop leaves bindings alone");
+        FocusSign(1);
         Key(KeyCode.M,BookPage.Rain);
-        Check(dewTab==WorkshopTab && styleChoice==3,"skill to preview");
+        Check(dewTab==WorkshopTab && styleChoice==8,"scrolls leave preview alone");
         Key(KeyCode.U,BookPage.Herbs);
         Key(KeyCode.V,BookPage.Days);
         Key(KeyCode.Q,BookPage.Signs);

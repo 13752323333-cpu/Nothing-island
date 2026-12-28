@@ -452,7 +452,7 @@ public sealed partial class IslandGame {
         HeightKeys={("松开 Ctrl","悬停"),("Shift","下降")},
         FreeKeys={("WASD","移动"),("Ctrl/Shift","起落"),("E","回应"),("Tab","地图")},
         GlideKeys={("WASD","移动"),("空格/Shift","升降"),("E","互动"),("J","光路")},
-        CombatKeys={("左键","普攻"),("1–4","首饰技能"),("G","莲光法术"),("F","护翼反击"),("WASD","闪避"),("X","转向"),("长按 B","静听"),("R","离开")};
+        CombatKeys={("左键","轻击"),("右键","重击"),("1–4","卷轴"),("G","莲光法术"),("F","护翼反击"),("WASD","闪避"),("X","转向"),("长按 B","静听"),("R","离开")};
     (string key,string label)[] SwimKeys(){
         var pool=meadow.pools.At(p);
         if(pool!=null && !pool.shallow)return rain.CanDive(pool.isle)?SpringKeys:SealedKeys;
@@ -625,8 +625,8 @@ public sealed partial class IslandGame {
         float ky=y+142;
         DrawStyledText(new Rect(x,ky,w,22),"操作速查",textLeft,14,UiGold,a);
         var leftKeys=duel.Active?new[]{
-            ("左键 / E","普攻 · 按住连发"),("1–4","首饰技能 · Tab 后按 Q 佩戴"),
-            ("F",duel.Arts.Active?"护翼反击":"需首饰"),("G",!duel.Arts.Active?"需首饰":duel.Arts.Spell+"   "+duel.Petals+" / "+duel.Arts.Petals)
+            ("左键 / 右键","三连轻击 · 蓄力重击"),("1–4","卷轴 · 手记内按 Q 配招"),
+            ("F","护翼反击"),("G",!duel.Arts.CanBloom?"向洪九请教":duel.Arts.Spell+"   "+duel.Petals+" / "+duel.Arts.Petals)
         }:new[]{
             ("WASD",FlightRules.Free(rain)?"漂浮 / 自由飞行":"低空飞行 / 游泳"),
             ("空格 / Shift",AtBellStage?"升台 / 降台":FlightRules.Free(rain)?"上升 / 下降与下潜":"升降，松开悬停"),

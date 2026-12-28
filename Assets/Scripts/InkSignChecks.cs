@@ -5,6 +5,12 @@ using static InkDuel;
 public sealed partial class IslandGame {
     // Run in isolation. No PlayerPrefs, save files, camera or live animals
     // are read or changed by this fixture.
+    public static void CheckScrollCombat(){
+        CheckHands();
+        CheckJournal();
+        InkChecks.Run();
+        Debug.Log("Scroll combat passed: study, binding, gear, journal, charge, counter and encounters.");
+    }
     public static void CheckHands(){
         if(!Application.isBatchMode)throw new System.InvalidOperationException("Use batch mode.");
         int checks=0,fights=0;
@@ -17,8 +23,13 @@ public sealed partial class IslandGame {
         var chest=p+Vector3.up;
         var s=new InkSigns();
         var input=new InkTrigger();
-        InkArts Wear(params int[] styles){
+        InkArts Loadout(int first,params int[] styles){
             var d=new DewLedger{dew=999};
+            foreach(int id in new[]{first,InkSigns.Return,InkSigns.Frost,InkSigns.Lotus}){
+                if(id==0)break;
+                int tutor=0;while(tutor<7 && !InkManual.Teaches(tutor,id))tutor++;
+                Expect(d.Study(tutor,id),"teacher");
+            }
             foreach(int style in styles){
                 int id=IslandItems.Wear+style;
                 Expect(d.Exchange(VillageMarket.Seller(id),id,false)==null && d.Wear(style),"trade and wear");
@@ -27,51 +38,58 @@ public sealed partial class IslandGame {
         }
         for(int slot=0;slot<4;slot++)Expect(s.Request(slot)==0 && s.Miss==slot,"no starter skills");
         var prices=new System.Collections.Generic.HashSet<int>();
-        var cooldowns=new System.Collections.Generic.HashSet<int>();
-        var costs=new System.Collections.Generic.HashSet<int>();
         int total=0;
         for(int style=0;style<12;style++){
-            var single=Wear(style);
-            s.Sync(single);
-            int sign=s[style/3],price=VillageMarket.Price(IslandItems.Wear+style);
-            var jewel=single.Equipped(sign);
-            Expect(price>0 && price==jewel.Price && prices.Add(price),"unique price");
-            Expect(jewel.Seconds>0 && cooldowns.Add(jewel.Seconds),"unique cooldown");
-            var meter=new TravelerVitals{mana=jewel.Mana-1};
-            Expect(jewel.Mana>0 && costs.Add(jewel.Mana) && !meter.Pay(s.ManaCost(sign)),"unique mana and no overdraft");
-            meter.mana++;
-            Expect(meter.Pay(single.ManaCost(sign)) && meter.mana==0,"exact payment");
+            var single=Loadout(0,style);
+            int price=VillageMarket.Price(IslandItems.Wear+style);
+            Expect(price>0 && price==InkArts.Jewels[style].Price && prices.Add(price),"unique price");
             total+=price;
-            var cast=new InkSigns();
-            cast.FreeCast(sign,chest,gaze,single);
-            Expect(cast.Remaining(sign)==jewel.Seconds && cast.CooldownLength(sign)==jewel.Seconds,"cast timer");
-            var encounter=new InkDuel();
-            encounter.Begin(Roaming,p+gaze*6,p,gaze,single);
-            encounter.Step(.02f,p,gaze,false,false,false,false,chest,sign,false);
-            Expect(encounter.UsedSign==sign,"equipped gesture");
-            if(sign==InkSigns.Return)Expect(cast.Warding==jewel.Power && encounter.Guard==jewel.Power,"ward power");
-            if(sign==InkSigns.Frost)Expect(cast.Cold==jewel.Power && encounter.Frost==jewel.Power,"freeze power");
-            if(sign==InkSigns.Lotus)Expect(cast.SeedPetals==jewel.Power && encounter.Petals==jewel.Power,"petal power");
-            if(style>=3){
-                int slot=style/3;
-                var other=Wear(slot*3+(style+1)%3);
-                cast.Sync(other);cast.Tick(.5f);
-                Expect(cast.Request(slot)==0 && cast.CooldownLength(sign)==jewel.Seconds &&
-                    cast.Remaining(sign)==jewel.Seconds-.5f,"swap preserves cast timer");
-                encounter.Begin(Roaming,p+gaze*6,p,gaze,other);
-                encounter.Carry(cast);
-                if(sign==InkSigns.Lotus)Expect(encounter.Petals==jewel.Power,"precast uses original petals");
-                cast.Tick(jewel.Seconds-.5f);
-                Expect(cast.Request(slot)==sign && cast.ManaCost(sign)==other.ManaCost(sign),"swap after timer");
+            s.Sync(single);
+            for(int j=0;j<4;j++)Expect(s[j]==0 && !single.CanBloom,"no casting from gear alone");
+            for(int k=1;k<=InkSigns.Count;k++){
+                var info=single.Stats(k);var plain=InkTechnique.Base[k];
+                Expect(info.Power>=plain.Power && info.Seconds<=plain.Seconds && info.Mana<=plain.Mana,"only bonuses");
             }
-            for(int j=0;j<4;j++)Expect(s[j]==(style/3==j?InkArts.Sign(style):0),"one jewel per key");
-            s.Sync(default);
-            Expect(s.Request(style/3)==0,"removed on unequip");
         }
         Expect(total==396,"complete set price");
-        var stars=Wear(0,5,8,9);
-        var rainGear=Wear(1,5,8,9);
-        var support=Wear(2,5,8,9);
+        var book=new DewLedger();
+        Expect(!book.BindScroll(0,1) && !book.Study(-1,0) && !book.Study(7,8),"invalid lesson");
+        for(int teacher=0;teacher<7;teacher++){
+            int id=InkManual.Lesson(teacher);
+            Expect(!book.Study((teacher+1)%7,id) && book.Study(teacher,id) && !book.Study(teacher,id),"one lesson per NPC");
+        }
+        Expect(book.Bound(3)==InkSigns.Rain && !book.BindScroll(1,InkManual.Bloom),"full book and dedicated G");
+        Expect(book.BindScroll(0,2) && book.Bound(1)==1 && book.BindScroll(2,0),"swap and clear");
+        book=DewLedger.Decode(JsonUtility.ToJson(book));
+        Expect(book.Bound(0)==2 && book.Bound(1)==1 && book.Bound(2)==0 && new InkArts(book).CanBloom,"reload bindings");
+        var damaged=DewLedger.Decode("{\"learnedScrolls\":2,\"scrollSlots\":61969}");
+        Expect(damaged.scrollSlots==1,"reject duplicates, unknown and unlearned");
+        for(int id=1;id<=InkSigns.Count;id++){
+            book.BindScroll(0,id);
+            var single=new InkArts(book);
+            var move=single.Equipped(id);
+            var cast=new InkSigns();cast.Sync(single);
+            var meter=new TravelerVitals{mana=move.Mana-1};
+            Expect(move.Mana>0 && !meter.Pay(cast.ManaCost(id)),"no overdraft");
+            meter.mana++;
+            Expect(meter.Pay(single.ManaCost(id)) && meter.mana==0,"exact payment");
+            cast.FreeCast(id,chest,gaze,single);
+            var encounter=new InkDuel();
+            encounter.Begin(Roaming,p+gaze*6,p,gaze,single);
+            encounter.Step(.02f,p,gaze,false,false,false,false,chest,id,false);
+            Expect(encounter.UsedSign==id && cast.Remaining(id)==move.Seconds,"cast without jewelry");
+            if(id==InkSigns.Return)Expect(cast.Warding==move.Power && encounter.Guard==move.Power,"ward");
+            if(id==InkSigns.Frost)Expect(cast.Cold==move.Power && encounter.Frost==move.Power,"frost");
+            if(id==InkSigns.Lotus)Expect(cast.SeedPetals==move.Power && encounter.Petals==move.Power,"petals");
+            book.BindScroll(3,id);
+            cast.Sync(new InkArts(book));cast.Tick(.5f);
+            Expect(cast.Request(3)==0 && cast.Remaining(id)==move.Seconds-.5f,"rebinding keeps cooldown");
+            cast.Tick(move.Seconds-.5f);
+            Expect(cast.Request(3)==id,"cooldown finishes");
+        }
+        var stars=Loadout(InkSigns.Stars,0,5,8,9);
+        var rainGear=Loadout(InkSigns.Rain,1,5,8,9);
+        var support=Loadout(InkSigns.Dew,2,5,8,9);
         s.Sync(stars);
         Expect(s.Request(0)==InkSigns.Stars,"stars ready");
         s.Performed(InkSigns.Stars,.24f);
@@ -166,7 +184,32 @@ public sealed partial class IslandGame {
             End Tick(int skill=0,bool fire=false)=>d.Step(dt,p,gaze,false,false,false,false,chest,skill,fire);
             d.Begin(Roaming,p+gaze*6,p,gaze,default,InkMood.Fear);
             d.Step(dt,p,gaze,false,true,false,true,chest,InkSigns.Rain,false);
-            Expect(!d.Ready && d.Guard==0 && d.UsedSign==0 && !d.Blossomed,"no jewelry, no casts");
+            Expect(!d.Ready && d.Guard>0 && d.UsedSign==0 && !d.Blossomed,"basic guard without training");
+            var hold=new InkHold();
+            hold.Read(true,true,true,dt);hold.Read(false,true,false,dt);hold.Read(false,false,true,dt);
+            Expect(!hold.Ready && !hold.Held,"overlay cancels charge");
+            hold.Read(true,true,true,dt);
+            for(int i=0;i<1.1f/dt;i++)hold.Read(false,true,true,dt);
+            hold.Read(false,false,true,dt);
+            Expect(hold.Ready && hold.Fill==1,"release heavy");
+            d.Sparks[0]=new Spark{At=chest+gaze*.91f,Velocity=-gaze*10,Life=2,Owner=0};
+            Tick();
+            Expect(d.Parried && d.Counter>0,"precise guard");
+            d.Step(dt,p,gaze,false,false,false,heavy:0);
+            Expect(d.Shot && d.Countered && d.Counter==0 && d.Beat==4,"instant counter");
+            Begin();
+            d.Step(dt,p,gaze,false,false,false,heavy:1);
+            Expect(d.Shot && d.Sparks[0].Power==4 && d.Petals==0,"full charge");
+            Begin();Tick(InkSigns.Lotus);
+            for(int i=0;i<.3f/dt;i++)Tick();
+            d.Step(dt,p,gaze,false,false,false,heavy:1);
+            Expect(d.Shot && d.Sparks[0].Power==5 && d.Petals==0,"one petal amplifies heavy");
+            Begin();int beats=0;
+            for(int i=0;i<2/dt && beats<3;i++){
+                Tick(0,true);
+                if(d.Shot){beats++;Expect(d.Beat==beats,"light rhythm");}
+            }
+            Expect(beats==3,"complete light sequence");
             Begin();Tick(0,true);
             Expect(d.Shot && CountBolts(true)==1,"first press during emergence");
             for(int i=0;i<1.33f/dt;i++)Tick();
@@ -174,9 +217,9 @@ public sealed partial class IslandGame {
             d.Begin(Roaming,p+gaze*6,p,gaze,stars,InkMood.Fear);Tick(InkSigns.Stars);
             Expect(CountBolts(true)==2 && d.UsedSign==1,"stars");
             d.Begin(Roaming,p+gaze*6,p,gaze,rainGear,InkMood.Fear);Tick(InkSigns.Rain);
-            Expect(CountBolts(true)==5 && d.UsedSign==4,"rain");
+            Expect(CountBolts(true)==6 && d.UsedSign==4,"rain");
             for(int i=0;i<1.5f/dt;i++)Tick();
-            Expect(d.Foes[0].Hearts==d.Foes[0].MaxHearts-5,"rain damage");
+            Expect(d.Foes[0].Hearts==d.Foes[0].MaxHearts-6,"rain damage");
             d.Begin(Roaming,p+gaze*6,p,gaze,rainGear,InkMood.Fear);
             for(int i=0;i<d.Sparks.Length-2;i++)d.Sparks[i]=new Spark{Life=2,At=chest+gaze*19};
             Tick(InkSigns.Rain);Expect(d.UsedSign==0 && CountBolts(true)==0,"atomic volley");

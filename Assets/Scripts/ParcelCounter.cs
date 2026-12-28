@@ -24,7 +24,7 @@ public sealed partial class IslandGame {
         }
         dew.Save();
         shopNote="已换得「"+I.Name(id)+"」    ·    "+(I.Page(id)==I.OutfitPage?
-            "Tab 后按 Q 佩戴首饰，激活技能":"按 B 查看「"+I.Categories[I.Page(id)]+"」");
+            "按 B 佩戴，获得被动增益。与村民交谈按 K 学招":"按 B 查看「"+I.Categories[I.Page(id)]+"」");
         CloseSound(IslandSound.Fx.Paper,.22f);
     }
     int MarketPages=>(goods.Length+MarketRows-1)/MarketRows;

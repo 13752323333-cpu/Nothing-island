@@ -31,10 +31,10 @@ internal sealed partial class InkSigns {
     internal void Sync(InkArts arts){
         equipped=arts;
         for(int i=0;i<4;i++)slots[i]=arts.At(i);
-        if(slots[1]!=Return)Warding=0;
-        if(slots[2]!=Frost)Cold=0;
-        if(slots[0]!=Dew)Protection=0;
-        if(slots[3]!=Lotus)Seed=0;
+        if(!arts.Grants(Return))Warding=0;
+        if(!arts.Grants(Frost))Cold=0;
+        if(!arts.Grants(Dew))Protection=0;
+        if(!arts.Grants(Lotus))Seed=0;
     }
     internal int Request(int index){
         if(index<0 || index>=4)return 0;
@@ -48,18 +48,22 @@ internal sealed partial class InkSigns {
         Last=id;Pulse=PulseLength(id);
     }
     internal void Performed(int id,float delay){
+        var action=equipped.Equipped(id);
+        if(id>0 && action==null)return;
         BeginMotion(id);
         Interval=Max(Interval,delay);
-        if(id>0)left[id]=duration[id]=equipped.Equipped(id).Seconds;
+        if(id>0)left[id]=duration[id]=action.Seconds;
         Note=0;Miss=-1;
         Show=3.1f;
     }
     internal void ClearField(){
         System.Array.Clear(shots,0,shots.Length);
+        hold.Cancel();rhythm=default;
         Warding=Cold=Protection=Seed=Pulse=Note=Show=0;
     }
     internal void Tick(float dt){
         if(dt<=0)return;
+        rhythm.Tick(dt);
         for(int i=1;i<=Count;i++)left[i]=Max(0,left[i]-dt);
         Interval=Max(0,Interval-dt);Show=Max(0,Show-dt);Note=Max(0,Note-dt);
         Pulse=Max(0,Pulse-dt);
@@ -79,19 +83,20 @@ internal sealed partial class InkSigns {
     internal struct Light {
         internal Vector3 at,aim,end;
         internal float time;
-        internal int sign;
+        internal int sign,beat;
     }
     internal readonly Light[] shots=new Light[14];
-    internal void FreeCast(int id,Vector3 hand,Vector3 aim,InkArts arts){
-        var jewel=arts.Equipped(id);
-        if(id!=0 && jewel==null)return;
+    internal void FreeCast(int id,Vector3 hand,Vector3 aim,InkArts arts,float heavy=-1){
+        var technique=arts.Equipped(id);
+        if(id!=0 && technique==null)return;
         Sync(arts);
-        Performed(id,id==0?arts.Delay:.24f);
-        if(id==Return){Warding=WardLength=jewel.Power;return;}
-        if(id==Frost){Cold=jewel.Power;return;}
-        if(id==Dew){Protection=jewel.Power;return;}
-        if(id==Lotus){Seed=8;SeedPetals=(int)jewel.Power;return;}
-        int n=id==0?1:(int)jewel.Power;
+        if(id==0)rhythm.Land(heavy>=0?4:rhythm.Next);
+        Performed(id,id==0?InkRhythm.Delay(arts,Beat):.24f);
+        if(id==Return){Warding=WardLength=technique.Power;return;}
+        if(id==Frost){Cold=technique.Power;return;}
+        if(id==Dew){Protection=technique.Power;return;}
+        if(id==Lotus){Seed=8;SeedPetals=(int)technique.Power;return;}
+        int n=id==0?1:(int)technique.Power;
         var right=Vector3.Cross(Vector3.up,aim);
         if(right.sqrMagnitude<.01f)right=Vector3.right;
         right.Normalize();
@@ -103,7 +108,7 @@ internal sealed partial class InkSigns {
             float reach=InkSearch.Reach;
             if(Physics.SphereCast(hand,.064f,dir,out var hit,reach,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))
                 reach=Max(0,hit.distance-.025f);
-            shots[i]=new Light{at=hand,aim=dir,end=hand+dir*reach,time=1.22f,sign=id};
+            shots[i]=new Light{at=hand,aim=dir,end=hand+dir*reach,time=1.22f,sign=id,beat=id==0?Beat:0};
             j++;
         }
     }

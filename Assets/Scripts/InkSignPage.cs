@@ -2,29 +2,7 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 
 public sealed partial class IslandGame {
-    int signSlot,signChoice;
-    void FocusSign(int index){
-        signSlot=index;
-        signChoice=dew!=null && dew.worn[index]>=0?dew.worn[index]%3:0;
-    }
-    void ToggleJewel(int style){
-        if(dew==null || duel.Active || !dew.Wear(style))return;
-        signChoice=style%3;
-        signs.Sync(new InkArts(dew));
-        dew.Save();
-        PlayUiTone(.14f,1.24f);
-    }
-    bool SignKeys(){
-        if(bookPage!=BookPage.Signs)return false;
-        int slot=NumberKey();
-        if(slot>=0)FocusSign(slot);
-        if(Input.GetKeyDown(KeyCode.UpArrow))signChoice=(signChoice+2)%3;
-        if(Input.GetKeyDown(KeyCode.DownArrow))signChoice=(signChoice+1)%3;
-        if(Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))ToggleJewel(signSlot*3+signChoice);
-        if((Input.GetKeyDown(KeyCode.Backspace) || Input.GetKeyDown(KeyCode.Delete)) && dew!=null)
-            ToggleJewel(dew.worn[signSlot]);
-        return true;
-    }
+    int signSlot;
     static Color SignColor(int id)=>id==0?UiMuted:Color.Lerp(ForestMesh.C(InkSigns.Tints[id]),UiIvory,.21f);
     static readonly string[] SignNumbers={"1","2","3","4"};
     void SignSeal(float x,float y,int id,float a,float size){
@@ -49,55 +27,48 @@ public sealed partial class IslandGame {
             DrawStyledText(new Rect(x+l,y+top,w,28),s,textLeft,size,c,a);
         Card(new Rect(x,y,428,464),.97f*a,15,UiBorderGold,UiMistDeep);
         Card(new Rect(x+442,y,778,464),.97f*a,15,UiBorderSoft,UiMistDeep);
-        Line(26,18,177,"首饰与技能",23,UiGold);
-        Line(214,20,193,"数字 1–4 选择位置",16,UiCeladon);
-        Hairline(x+23,y+61,382);
-        Line(27,74,383,"左键普攻。戴上首饰后可用 F 护翼、G 施法。",16,UiIvory);
+        var arts=new InkArts(dew);
+        Line(26,17,195,"掌中四式",23,UiGold);
+        Line(213,19,187,"数字 1–4 选招式栏",16,UiCeladon);
+        Hairline(x+23,y+60,382);
         for(int i=0;i<4;i++){
-            float top=117+62*i;
-            var r=new Rect(x+20,y+top,388,53);
-            bool current=i==signSlot;
-            int id=signs[i];
-            Color tint=SignColor(id);
-            bool hot=r.Contains(Event.current.mousePosition);
-            Card(r,(current?.98f:.67f)*a,9,current || hot?UiBorderGold:UiBorderSoft,UiMistCard);
-            var square=new Rect(r.x+12,r.y+11,32,31);
-            Card(square,.95f*a,6,current?UiBorderGold:UiBorderSoft,UiMistDeep);
-            DrawStyledText(square,SignNumbers[i],text,17,current?UiGold:UiIvory,a);
-            SignSeal(r.x+76,r.y+26,id,a,16);
-            Line(122,top+12,126,InkSigns.Names[id],20,tint);
-            Line(252,top+13,143,id==0?DewLedger.Slots[i]+" · 未佩戴":DewLedger.Clothes[dew.worn[i]],15,current?UiGold:UiMuted);
-            if(GUI.Button(r,GUIContent.none,GUIStyle.none)){
-                FocusSign(i);PlayUiTone(.083f,1.1f);
+            float top=75+i*62;
+            int id=arts.At(i);
+            bool chosen=i==signSlot;
+            var r=new Rect(x+20,y+top,388,54);
+            Card(r,.9f*a,8,chosen?UiBorderGold:UiBorderSoft,UiMistCard);
+            Line(38,top+12,27,SignNumbers[i],18,chosen?UiGold:UiMuted);
+            SignSeal(x+96,y+top+27,id,a,17);
+            Line(137,top+12,98,InkSigns.Names[id],19,id>0?SignColor(id):UiMuted);
+            Line(252,top+12,138,chosen?"选中":id==0?"待装入":InkSigns.Motions[id],15,chosen?UiGold:UiCeladon);
+            if(GUI.Button(r,GUIContent.none,GUIStyle.none))FocusSign(i);
+        }
+        Line(28,326,370,"左键三连   ·   右键蓄力   ·   F 格挡反击",16,UiIvory);
+        Line(28,359,373,"B 背包换首饰。换装不改变已学招式。",15,UiCeladon);
+        if(ActionButton(new Rect(x+23,y+400,382,41),"退格    卸下第 "+(signSlot+1)+" 式",false,false,a,16,arts.At(signSlot)>0))SetScroll(0);
+        Line(469,16,249,"七岛武学卷册",22,UiGold);
+        Line(733,18,470,"与村民交谈按 K 学招    ·    已习得 "+DewLedger.Count(dew.learnedScrolls)+" / 7",16,UiCeladon);
+        Hairline(x+466,y+57,730);
+        for(int id=1;id<=InkManual.Bloom;id++){
+            float top=66+(id-1)*43;
+            var row=new Rect(x+459,y+top,744,40);
+            bool own=dew.Studied(id),chosen=id==scrollChoice;
+            if(chosen || row.Contains(Event.current.mousePosition))
+                Card(row,.92f*a,7,chosen?UiBorderGold:UiBorderSoft,UiMistCard);
+            ScrollSeal(new Rect(row.x+7,row.y+3,34,34),id,a);
+            Line(512,top+6,96,InkManual.Name(id)+"卷",17,own?UiGold:UiIvory);
+            Line(612,top+6,222,InkManual.Teacher(id),15,UiCeladon);
+            Line(844,top+6,225,TechniqueInfo(id,arts),15,UiIvory);
+            int key=arts.Key(id);
+            Line(1081,top+6,110,!own?"未请教":id==InkManual.Bloom?"G 终式":key==0?"可装入":key+" 号位",15,own?UiGold:UiMuted);
+            if(GUI.Button(row,GUIContent.none,GUIStyle.none)){
+                scrollChoice=id;
+                if(own && id!=InkManual.Bloom)SetScroll(id);
             }
         }
-        Hairline(x+23,y+377,382);
-        if(ActionButton(new Rect(x+22,y+396,387,44),"退格    取下"+DewLedger.Slots[signSlot],false,false,a,16,dew.worn[signSlot]>=0))
-            ToggleJewel(dew.worn[signSlot]);
-        Line(469,18,235,SignNumbers[signSlot]+"   "+DewLedger.Slots[signSlot],23,UiGold);
-        Line(752,20,449,"与村民对话按 J 兑换   ·   同一部位同时佩戴一件",16,UiCeladon);
-        Hairline(x+467,y+61,726);
-        for(int j=0;j<3;j++){
-            int style=signSlot*3+j,item=IslandItems.Wear+style,id=InkArts.Sign(style);
-            bool own=dew.Has(style),worn=dew.worn[signSlot]==style;
-            float top=74+j*108;
-            var r=new Rect(x+459,y+top,744,99);
-            bool hot=r.Contains(Event.current.mousePosition);
-            Card(r,.90f*a,9,hot || j==signChoice?UiBorderGold:UiBorderSoft,UiMistCard);
-            PackIcon(item,new Rect(r.x+10,r.y+15,67,67));
-            Line(547,top+4,154,DewLedger.Clothes[style],19,UiIvory);
-            Line(707,top+4,338,InkSigns.Names[id]+"    ·    "+InkArts.Jewels[style].Timing,16,SignColor(id));
-            Line(1081,top+4,109,worn?"取下":own?"佩戴":"未兑换",16,own?UiGold:UiMuted);
-            Line(547,top+32,649,InkArts.Jewels[style].Action+"   ·   "+InkArts.Jewels[style].Passive,13,UiCeladon);
-            Line(547,top+61,640,own?worn?"佩戴中    ·    取下后技能消失":"已拥有    ·    点此佩戴":
-                Vendor(item)+"    ·    "+VillageMarket.Cost(item),15,worn?UiGold:UiIvory);
-            if(GUI.Button(r,GUIContent.none,GUIStyle.none)){
-                signChoice=j;
-                if(own)ToggleJewel(style);
-            }
-        }
-        Hairline(x+467,y+405,726);
-        Line(470,416,715,"↑ ↓  选首饰      回车  佩戴或取下      Tab  地图      Esc  收起     ·     换装保留冷却",15,UiMuted);
+        Hairline(x+467,y+374,726);
+        Line(470,383,716,InkManual.Detail[scrollChoice],16,UiIvory);
+        Line(470,420,718,"↑ ↓  选卷    回车  装入或交换    ·    换位保留冷却    ·    净莲单独使用 G 键",15,UiMuted);
         return true;
     }
 }

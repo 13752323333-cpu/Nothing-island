@@ -18,7 +18,7 @@ internal sealed partial class InkDuel {
         public float Life;
         public int Owner;
         public bool Friendly,Lotus,Returned;
-        public bool Swing;
+        public bool Swing,Heavy;
         public int Power,Sign;
     }
     public readonly Shade[] Foes={new Shade(),new Shade(),new Shade()};
@@ -50,7 +50,7 @@ internal sealed partial class InkDuel {
     Vector3 right,forward,previous;
     internal const float GuardTime=.68f,StrongGuard=.33f,HitRadius=.89f,FanAngle=22;
     public void Stop(){
-        Chapter=-1;Target=-1;Mood=-1;
+        Chapter=-1;Target=-1;Mood=-1;ResetRhythm();
         Reaction=Combo.None;ReactionTime=0;Reacted=consecutive=0;spentFrost=false;
         System.Array.Clear(Sparks,0,Sparks.Length);
     }
@@ -102,10 +102,10 @@ internal sealed partial class InkDuel {
         }
         return result;
     }
-    bool Emit(Vector3 start,Vector3 v,int owner,bool friendly,int power=1,bool lotus=false,bool swing=false,int sign=0){
+    bool Emit(Vector3 start,Vector3 v,int owner,bool friendly,int power=1,bool lotus=false,bool swing=false,int sign=0,bool heavy=false){
         for(int k=0;k<Sparks.Length;k++){
             if(Sparks[k].Life>0)continue;
-            Sparks[k]=new Spark{At=start,Velocity=v,Owner=owner,Friendly=friendly,Power=power,Life=4.5f,Lotus=lotus,Swing=swing,Sign=sign};
+            Sparks[k]=new Spark{At=start,Velocity=v,Owner=owner,Friendly=friendly,Power=power,Life=4.5f,Lotus=lotus,Swing=swing,Sign=sign,Heavy=heavy};
             return true;
         }
         return false;
@@ -154,10 +154,11 @@ internal sealed partial class InkDuel {
         if(kind!=Combo.Chime)Gather(1);
     }
     void LinkLight(Spark shot){
-        if(!Wild || shot.Lotus || shot.Returned)return;
+        if(shot.Lotus || shot.Returned)return;
         if(FrostReady){
             React(Combo.Shatter,shot.Owner);consecutive=0;
-        }else if(!shot.Swing && shot.Sign==0){
+        }else if(shot.Heavy){consecutive=0;}
+        else if(!shot.Swing && shot.Sign==0){
             if(lastShade!=shot.Owner || Age-lastStrike>1.65f)consecutive=0;
             lastStrike=Age;lastShade=shot.Owner;
             if(++consecutive==3){
@@ -176,14 +177,19 @@ internal sealed partial class InkDuel {
             if(shot.Swing && shot.Life>4.30f){
                 shot.At+=shot.Velocity*dt;return;
             }
-            shot.Velocity=(foe.Position-shot.At).normalized*29;
-            shot.At=Vector3.MoveTowards(shot.At,foe.Position,dt*29);
+            float speed=shot.Heavy?35:29;
+            shot.Velocity=(foe.Position-shot.At).normalized*speed;
+            shot.At=Vector3.MoveTowards(shot.At,foe.Position,dt*speed);
             if((shot.At-foe.Position).sqrMagnitude>.6f)return;
+            if(shot.Heavy){
+                Crushed=true;
+                if(shot.Power>=4){foe.Charging=false;foe.Next=Max(foe.Next,1.45f);}
+            }
             LinkLight(shot);
             shot.Life=0;foe.Hearts=Max(0,foe.Hearts-shot.Power);
             foe.Flash=.28f;Hit=true;
-            if(!shot.Lotus)Gather(1);
-            else if(Arts.Skill==0){
+            if(!shot.Lotus){if(!shot.Heavy)Gather(1);}
+            else if(shot.Power>=3){
                 for(int j=0;j<Count;j++){
                     if(j==shot.Owner || j==0 && Protected || Foes[j].Hearts<=0)continue;
                     Foes[j].Hearts--;Foes[j].Flash=.28f;
@@ -200,14 +206,16 @@ internal sealed partial class InkDuel {
             if(sender>=0){
                 Parried=true;shot.Friendly=shot.Returned=true;shot.Owner=sender;shot.Life=3;
                 shot.Power=PreciseGuard?3:2;
+                if(PreciseGuard)Counter=1.1f;
                 Gather(1);
             }
         }else if(Grace<=0 && Hearts>0){
             Hearts--;Grace=Arts.Safety;Hurt=.4f;
         }
     }
-    public End Step(float dt,Vector3 p,Vector3 aim,bool ring,bool guard,bool soothe,bool blossom=false,Vector3? palm=null,int sign=0,bool primary=false){
-        Shot=Parried=Hit=Blossomed=false;UsedSign=0;
+    public End Step(float dt,Vector3 p,Vector3 aim,bool ring,bool guard,bool soothe,bool blossom=false,Vector3? palm=null,int sign=0,bool primary=false,float heavy=-1){
+        Shot=Parried=Hit=Blossomed=Countered=Crushed=false;UsedSign=0;
+        rhythm.Tick(dt);Counter=Max(0,Counter-dt);
         if(!Active || (p-Origin).sqrMagnitude>32*32)return End.Retreat;
         var chest=p+Vector3.up;
         // Let a player keep choosing non-violence through a hit or recovery.
@@ -222,7 +230,7 @@ internal sealed partial class InkDuel {
         }
         Age+=dt;Guard=Max(0,Guard-dt);Rest=Max(0,Rest-dt);Fired=Max(0,Fired-dt);
         Bloom=Max(0,Bloom-dt);Lull=Max(0,Lull-dt);Frost=Max(0,Frost-dt);
-        if(guard && Arts.Active && Rest<=0)RaiseGuard(Arts.Guard);
+        if(guard && Rest<=0 && !soothe)RaiseGuard(Arts.Guard);
         for(int i=0;i<Count;i++){
             var foe=Foes[i];
             if(foe.Hearts<=0)continue;
@@ -238,18 +246,21 @@ internal sealed partial class InkDuel {
             if(foe.Next<=0)Cast(i);
         }
         Target=Pick(chest,aim);
-        if(Target>=0 && !soothe && (primary || sign>0 || !(Wild || Chapter==0) || Age>=.44f)){
+        if(Target>=0 && !soothe && (primary || heavy>=0 || sign>0 || !(Wild || Chapter==0) || Age>=.44f)){
             var hand=palm.HasValue && (palm.Value-chest).sqrMagnitude<4?palm.Value:chest;
             if(sign>0)HandSign(sign,hand,aim);
             else if(blossom && Ready)Release(hand,aim);
-            if((ring || primary) && UsedSign==0 && !Blossomed && Fired<=0)Sing(hand,aim);
+            if(UsedSign==0 && !Blossomed){
+                if(heavy>=0 && (Fired<=0 || Counter>0))Heavy(hand,aim,heavy);
+                else if(heavy<0 && (ring || primary) && Fired<=0)Sing(hand,aim);
+            }
         }
         for(int k=0;k<Sparks.Length;k++)Advance(ref Sparks[k],dt,chest,aim);
         previous=chest;
         if(Pick(chest,aim)<0)return End.Cleared;
         if(Hearts==0){
             Retry=1.6f;Guard=Rest=Fired=Frost=Lull=Bloom=0;
-            consecutive=0;ReactionTime=0;
+            consecutive=0;ReactionTime=0;ResetRhythm();
             System.Array.Clear(Sparks,0,Sparks.Length);
         }
         return End.Playing;

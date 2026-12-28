@@ -9,7 +9,7 @@ internal sealed partial class InkDuel {
     internal int Mood {get;private set;}=-1;
     internal bool Wild=>Chapter==Roaming;
     internal bool Fan=>Sky || Wild && Mood==InkMood.Anger;
-    internal bool Ready=>Arts.Active && Petals>=Arts.Petals;
+    internal bool Ready=>Arts.CanBloom && Petals>=Arts.Petals;
     internal bool Blossomed {get;private set;}
     internal float Lull {get;private set;}
     internal float Bloom {get;private set;}
@@ -76,12 +76,13 @@ internal sealed partial class InkDuel {
     }
     void Sing(Vector3 chest,Vector3 aim){
         int next=strokes+1;
-        int power=Arts.Has(2) && next%4==0?5:1;
+        int beat=rhythm.Next;
+        int power=Arts.Has(2) && next%4==0?5:beat==3?2:1;
         if(!Emit(chest,aim*29,Target,true,power))return;
         strokes=next;
         if(Arts.Has(1) && strokes%2==0)
             Emit(chest,right*8+Vector3.up*4,NextOpen(Target),true,1,false,true);
-        Shot=true;Fired=Arts.Delay;
+        rhythm.Land(beat);Shot=true;Fired=InkRhythm.Delay(Arts,beat);
     }
     void Release(Vector3 chest,Vector3 aim){
         int skill=Arts.Skill;
@@ -100,7 +101,7 @@ internal sealed partial class InkDuel {
         for(int i=0;i<count;i++){
             float angle=i*PI*2/count;
             var drift=aim*4+right*(Cos(angle)*8)+Vector3.up*(5+Sin(angle)*7);
-            Emit(chest,drift,at,true,skill==0?3:1,true,skill!=0);
+            Emit(chest,drift,at,true,i==0?3:1,true,skill!=0);
             at=NextOpen(at);
         }
     }

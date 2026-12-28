@@ -11,6 +11,7 @@ internal static class InkChecks {
     static InkArts Equip(params int[] styles){
         var book=new DewLedger{dew=999};
         foreach(int id in styles)Assert(book.Exchange(VillageMarket.Seller(IslandItems.Wear+id),IslandItems.Wear+id,false)==null && book.Wear(id),"unlock "+id);
+        foreach(int teacher in new[]{0,1,2,3,4})Assert(book.Study(teacher,InkManual.Lesson(teacher)),"study");
         return new InkArts(book);
     }
     static void Ledgers(){

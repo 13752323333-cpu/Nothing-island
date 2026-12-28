@@ -1,68 +1,63 @@
 using UnityEngine;
 using static UnityEngine.Mathf;
 
-// Style indices are shared with DewLedger and existing saves. Power is the
-// bolt count, protection/freeze time in seconds, or number of lotus petals.
+// Stable wardrobe order. No jewelry can teach, bind or replace a technique.
 internal sealed class InkJewel {
-    internal readonly int Sign,Price,Seconds,Mana;
-    internal readonly float Power;
-    internal readonly string Timing,Action,Passive;
-    internal InkJewel(int sign,int price,int seconds,int mana,float power,string passive){
-        Sign=sign;Price=price;Seconds=seconds;Mana=mana;Power=power;Passive=passive;
-        Timing=$"{seconds} 秒冷却 · {mana} 法力";
-        switch(sign){
-            case InkSigns.Stars:case InkSigns.Rain:Action=$"追踪 {power} 束";break;
-            case InkSigns.Return:Action=$"反弹并护身 {power} 秒";break;
-            case InkSigns.Frost:Action=$"冰封墨影与飞刺 {power} 秒";break;
-            case InkSigns.Dew:Action=$"回复 1 点心光，护身 {power} 秒";break;
-            case InkSigns.Lotus:Action=$"积攒 {power} 瓣莲光";break;
-        }
-    }
+    internal readonly int Price;
+    internal readonly string Passive;
+    internal InkJewel(int price,string passive){Price=price;Passive=passive;}
 }
-
-// Only the four pieces actually worn at the start of a clash can change its rules.
 internal readonly struct InkArts {
-    // Gesture, price, cooldown, mana, power, passive or G effect.
     internal static readonly InkJewel[] Jewels={
-        new InkJewel(InkSigns.Stars, 12, 3, 8,2,   "普攻间隔 0.48 秒"),
-        new InkJewel(InkSigns.Rain,  24,10,26,5,   "每 2 次普攻追加 1 束"),
-        new InkJewel(InkSigns.Dew,   40,14,30,2,   "每 4 次普攻触发 5 倍威力"),
-        new InkJewel(InkSigns.Return,15, 5,12,1,   "开场带 3 瓣莲光"),
-        new InkJewel(InkSigns.Return,28, 9,20,1.9f,"G 只需 2 瓣莲光"),
-        new InkJewel(InkSigns.Return,48,13,32,3,   "G 回复 2 点心光"),
-        new InkJewel(InkSigns.Frost, 18, 6,14,1.5f,"心光上限增至 5 点"),
-        new InkJewel(InkSigns.Frost, 32,11,24,2.8f,"F 护翼延长至 1.1 秒"),
-        new InkJewel(InkSigns.Frost, 56,16,38,4.2f,"受击保护 2.8 秒"),
-        new InkJewel(InkSigns.Lotus, 21, 4,10,1,   "G 晨雾屏 · 2 束，清刺护身 2.4 秒"),
-        new InkJewel(InkSigns.Lotus, 38, 8,18,2,   "G 落英雨 · 7 束追踪"),
-        new InkJewel(InkSigns.Lotus, 64,12,28,3,   "G 月海潮 · 4 束，定身 3.5 秒")
+        new InkJewel(12,"普攻加速 · 双星少耗 2 法力"),
+        new InkJewel(24,"每两击追加一束 · 花雨多一瓣"),
+        new InkJewel(40,"每四击触发五倍威力 · 凝露冷却减 3 秒"),
+        new InkJewel(15,"开场三瓣莲光 · 回风冷却减 2 秒"),
+        new InkJewel(28,"净莲只需两瓣 · 回风延至 1.9 秒"),
+        new InkJewel(48,"净莲回复两点心光 · 回风延至 3 秒"),
+        new InkJewel(18,"心光上限五点 · 凝霜少耗 8 法力"),
+        new InkJewel(32,"护翼延至 1.1 秒 · 凝霜延至 2.8 秒"),
+        new InkJewel(56,"受击保护 2.8 秒 · 凝霜延至 4.2 秒"),
+        new InkJewel(21,"净莲清刺并护身 · 点莲冷却减 2 秒"),
+        new InkJewel(38,"净莲追加六束 · 点莲凝聚两瓣"),
+        new InkJewel(64,"净莲追加三束并定身 · 点莲凝聚三瓣")
     };
-    static readonly string[] Spells={"净莲","晨雾屏","落英雨","月海潮"};
-    internal static int Sign(int id)=>id>=0 && id<Jewels.Length?Jewels[id].Sign:0;
-    internal static string Bonus(int id){
-        var jewel=Jewels[id];
-        return $"{id/3+1} 键 {InkSigns.Names[jewel.Sign]} · {jewel.Timing} · {jewel.Passive}";
-    }
-    internal bool Active=>worn!=0;
-    internal int At(int slot){
-        if(slot<0 || slot>=4)return 0;
-        for(int i=slot*3;i<slot*3+3;i++)if(Has(i))return Sign(i);
+    static readonly InkTechnique[] Boosts={
+        new InkTechnique(3,6,2),new InkTechnique(10,26,6),new InkTechnique(11,30,2),
+        new InkTechnique(6,18,1.5f),new InkTechnique(8,18,1.9f),new InkTechnique(8,18,3),
+        new InkTechnique(10,14,2.4f),new InkTechnique(10,22,2.8f),new InkTechnique(10,22,4.2f),
+        new InkTechnique(4,14,1),new InkTechnique(6,14,2),new InkTechnique(6,14,3)
+    };
+    internal static string Bonus(int id)=>Jewels[id].Passive;
+    readonly int worn,bindings;
+    internal readonly bool CanBloom;
+    internal int At(int slot)=>slot>=0 && slot<4?(bindings>>(slot*4))&15:0;
+    internal int Key(int sign){
+        if(sign>0)for(int i=0;i<4;i++)if(At(i)==sign)return i+1;
         return 0;
     }
-    internal InkJewel Equipped(int sign){
-        if(sign>0)for(int i=0;i<Jewels.Length;i++)
-            if(Has(i) && Jewels[i].Sign==sign)return Jewels[i];
-        return null;
+    internal bool Grants(int sign)=>Key(sign)!=0;
+    internal InkTechnique Stats(int id){
+        int first=id switch{
+            InkSigns.Stars=>0,InkSigns.Rain=>1,InkSigns.Dew=>2,InkSigns.Return=>3,
+            InkSigns.Frost=>6,InkSigns.Lotus=>9,_=>-1
+        };
+        if(first<0)return null;
+        for(int i=first;i<(first<3?first+1:first+3);i++)if(Has(i))return Boosts[i];
+        return InkTechnique.Base[id];
     }
-    internal bool Grants(int sign)=>Equipped(sign)!=null;
+    internal InkTechnique Equipped(int sign)=>Grants(sign)?Stats(sign):null;
     internal int ManaCost(int sign)=>Equipped(sign)?.Mana??0;
-    readonly int worn;
     internal InkArts(DewLedger data){
-        worn=0;
-        if(data?.worn==null)return;
-        for(int i=0;i<Min(4,data.worn.Length);i++){
-            int id=data.worn[i];
-            if(id>=0 && id/3==i && data.Has(id))worn|=1<<id;
+        worn=bindings=0;
+        CanBloom=data!=null && data.Studied(InkManual.Bloom);
+        if(data==null)return;
+        for(int i=0;i<4;i++){
+            int id=data.Bound(i);
+            if(id<=InkSigns.Count && data.Studied(id))bindings|=id<<(4*i);
+            if(data.worn==null || i>=data.worn.Length)continue;
+            int style=data.worn[i];
+            if(style>=0 && style/3==i && data.Has(style))worn|=1<<style;
         }
     }
     internal bool Has(int id)=>id>=0 && id<Jewels.Length && (worn&(1<<id))!=0;
@@ -74,8 +69,9 @@ internal readonly struct InkArts {
     internal float Delay=>Has(0)?.48f:.77f;
     internal int Skill=>Has(9)?1:Has(10)?2:Has(11)?3:0;
     internal int Volley=>Has(9)?2:Has(10)?7:Has(11)?4:1;
-    internal string Spell=>Active?Spells[Skill]:"未佩戴";
-    internal string Gift=>!Active?"佩戴任意首饰后获得护翼反击和净莲。翼饰会改变莲光法术。":Skill==0?"G   净莲    一束强光追向目标，也为其余墨影洗去一层墨":Jewels[Skill+8].Passive;
+    internal string Spell=>CanBloom?"净莲":"未习得";
+    internal string Gift=>!CanBloom?"向"+InkManual.Teacher(InkManual.Bloom)+" 请教净莲。":
+        Skill==0?"G   净莲    主目标散去三层墨，也波及其余墨影。":Jewels[Skill+8].Passive;
 }
 
 internal static class InkMood {
