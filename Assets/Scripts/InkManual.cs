@@ -43,7 +43,8 @@ internal static class InkManual {
     internal static string Name(int id)=>id==Bloom?"净莲":InkSigns.Names[id];
     internal static string Teacher(int id){
         int who=Teachers[id];
-        return IslandWoods.Names[who]+" · "+IslandFolk.Names[who];
+        string island=who==HiddenCove.Index?HiddenCove.Name:IslandWoods.Names[who];
+        return island+" · "+IslandFolk.Names[who];
     }
     internal static readonly string[] Detail={
         "","双束铃光交错飞出，追击露出破绽的墨影。",

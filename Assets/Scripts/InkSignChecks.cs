@@ -56,6 +56,7 @@ public sealed partial class IslandGame {
         Expect(!book.BindScroll(0,1) && !book.Study(-1,0) && !book.Study(7,8),"invalid lesson");
         for(int teacher=0;teacher<7;teacher++){
             int id=InkManual.Lesson(teacher);
+            Expect(InkManual.Teacher(id)==NameOf(teacher)+" · "+IslandFolk.Names[teacher],"teacher label on every shore");
             Expect(!book.Study((teacher+1)%7,id) && book.Study(teacher,id) && !book.Study(teacher,id),"one lesson per NPC");
         }
         Expect(book.Bound(3)==InkSigns.Rain && !book.BindScroll(1,InkManual.Bloom),"full book and dedicated G");
