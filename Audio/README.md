@@ -12,7 +12,7 @@
 [[0, 6.28, "喂……听得见吗？我叫风，住在那扇旧门的门缝里。你呢？"]]
 ```
 
-在工程根目录运行 `python Audio/feng.py <录音目录>`，使用与 `Audio/prepare.py` 相同的依赖。脚本对齐片头字幕、平衡音量并加入短混响，输出在 `Assets/Resources/FengVoice`。原始录音、切点、生成的语音和索引均留在本地。用 Unity 的 **Kongling → Check Narration** 检查语音索引和旁白流程。
+在工程根目录运行 `python Audio/feng.py <录音目录>`，使用与 `Audio/prepare.py` 相同的依赖。脚本按元音、气口和标点调整节奏，保留辅音起音，轻收句尾并减弱齿音。`HOLDS` 中的数值表示在指定台词的各个气口多留几秒。片头独立限制每句时长，余响在下一句出声前淡出。输出在 `Assets/Resources/FengVoice`。原始录音、切点、生成的语音和索引均留在本地。用 Unity 的 **Kongling → Check Narration** 检查语音索引和旁白流程。
 
 ## 配乐
 

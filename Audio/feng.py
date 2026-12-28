@@ -28,22 +28,151 @@ def opening():
     # The film has burned-in subtitles. Leave breathing room at both edges.
     script = Path('Cinema/RainPrologue.js').read_text(encoding='utf8')
     rows = re.findall(r'\[([\d.]+),([\d.]+),"([^"]+)"\]', script)
-    return {text: float(b) - float(a) for a, b, text in rows}
+    limits = {}
+    for i, (a, b, text) in enumerate(rows):
+        duration = float(b) - float(a)
+        slot = float(rows[i+1][0]) - float(a) if i+1 < len(rows) else duration + .8
+        limits[text] = duration, slot
+    return limits
+
+
+# Extra time in seconds for specific breaths, after a spoken fragment.
+# Locate pauses from the audio rather than assuming a fixed word clock.
+HOLDS = {
+    '喂……听得见吗？': (.06, .10, .20, .12),
+    '到了枯海岛': (.14, .09, .16),
+    '搬家前那晚': (.09, .08, .07, .11, .31),
+    '铃兰。好，': (.24, .08, .16, .24),
+    '轻些。候潮海': (.22, .10),
+    '门边开了一枝小白花': (.15, .07, .18),
+    '那扇门还在。': (.19, .11),
+    '我叫风。你听见了吗？': (.17, .11, .06, .18),
+    '在空灵岛，': (.08, .18),
+}
+
+
+def retime(dry, clock, gain):
+    """Time-domain overlap-add. Match waveform cycles at each splice."""
+    step, search = 384, 224  # 12 ms stride, up to 7 ms either side
+    length = round(clock[-1])
+    dry = dry * np.interp(np.arange(len(dry)), np.linspace(0, len(dry), len(gain)), gain)
+    if length == len(dry):
+        return dry
+    frames = np.arange(0, length, step)
+    targets = np.interp(frames, clock, np.linspace(0, len(dry), len(clock))).round().astype(int)
+    src = np.pad(dry, (search, 2 * step + search))
+    energy = np.r_[0., np.cumsum(src * src)]
+    out = np.zeros(length + 2 * step)
+    out[:step * 2] = src[search:search + 2 * step]
+    blend = .5 - .5 * np.cos(np.linspace(0, np.pi, step))
+    penalty = .12 * np.linspace(-1, 1, 2 * search + 1) ** 2
+    for start, pos in zip(frames[1:], targets[1:]):
+        prev = out[start:start + step]
+        region = src[pos:pos + 2 * search + step]
+        # Prefer a similar level as well as phase. On silence the penalty
+        # alone selects the intended time, avoiding cumulative drift.
+        norm = energy[pos+step:pos+step+2*search+1] - energy[pos:pos+2*search+1]
+        score = 2 * np.correlate(region, prev) / (norm + prev @ prev + 1e-8)
+        best = pos + np.argmax(score - penalty)
+        prev += (src[best:best + step] - prev) * blend
+        out[start+step:start+2*step] = src[best+step:best+2*step]
+    return out[:length]
+
+
+def breaths(line, ranges, count):
+    # Short closures inside a word can look like pauses. Match punctuation
+    # to existing gaps using speech time, excluding the rests themselves.
+    anchors = []
+    available = 0
+    for char in line.replace('……', '…'):
+        if char in '，。？！、；…':
+            anchors.append(available)
+        elif char.isalnum():
+            available += 1
+    if anchors and anchors[-1] == available:
+        anchors.pop()
+    gaps = [(a, b) for a, b in ranges if b-a >= 9 and a > 0 and b < count]
+    spoken = np.ones(count)
+    for a, b in ranges:
+        if b-a >= 9:
+            spoken[a:b] = 0
+    pos = np.cumsum(spoken) * available / max(1, spoken.sum())
+    pauses = []
+    for a, b in sorted(gaps, key=lambda pair: pair[0]-pair[1]):
+        if not anchors:
+            break
+        nearest = min(anchors, key=lambda p: abs(p - pos[a]))
+        if abs(nearest - pos[a]) < 1.6 or b-a >= 24:
+            anchors.remove(nearest)
+            pauses.append((a, b))
+    return sorted(pauses), spoken.sum() * .01
+
+
+def phrasing(dry, line, window):
+    # Measure how periodic each 10 ms slice is. Extend sustained vowels and
+    # phrase endings, leaving breath noise, sibilants and stops close to 1:1.
+    hop = RATE // 100
+    size = len(dry)
+    blocks = np.lib.stride_tricks.sliding_window_view(
+        np.pad(dry, (hop, 2 * hop - 1)), 3 * hop)[::hop]
+    count = len(blocks)
+    rms = np.sqrt(np.mean(blocks[:, hop:2*hop] ** 2, axis=1))
+    power = np.abs(np.fft.rfft(blocks * np.hanning(3 * hop), 2048)) ** 2
+    ac = np.fft.irfft(power, 2048)
+    periodic = ac[:, RATE//380:RATE//118].max(axis=1) / (ac[:, 0] + 1e-10)
+    voice = np.clip((periodic - .24) / .49, 0, 1) * np.clip(rms / .018, 0, 1)
+    # De-emphasise bright fricatives without suppressing the quiet intake of air.
+    hiss = power[:, round(4800 * 2048 / RATE):].sum(axis=1) / (power.sum(axis=1) + 1e-10)
+    gain = 1 - .19 * np.clip((hiss - .23) * 2, 0, 1) * np.clip(rms / .055, 0, 1)
+
+    quiet = rms < np.clip(np.percentile(rms, 80) * .058, .002, .006)
+    transitions = np.diff(np.r_[0, quiet.astype(int), 0])
+    ranges = list(zip(np.flatnonzero(transitions == 1), np.flatnonzero(transitions == -1)))
+    gaps, voiced_time = breaths(line, ranges, count)
+    breaks = next((v for key, v in HOLDS.items() if line.startswith(key)), ())
+    rate = sum(c.isalnum() for c in line) / max(.2, voiced_time)
+    depth = np.clip(.135 + .068 * (rate - 4.6), .115, .285)
+    extra = depth * voice
+    frames = np.arange(count)
+    # Allow the listener to hear the last vowel release before the silence.
+    end = np.flatnonzero(~quiet)[-1] + 1 if not quiet.all() else count
+    for n, (a, b) in enumerate(gaps + [(end, end)]):
+        final = a == b
+        release = np.exp(-.5 * ((frames - a + 12) / (14 if final else 10))**2)
+        extra += voice * release * (.205 if final else .106)
+        gain *= 1 - release * (.18 if final else .085)
+        if not final:
+            hold = np.clip(.155 - .0024*(b-a), .037, .126)
+            if len(breaks) == len(gaps):
+                hold = breaks[n]
+            # Concentrate silence in the quietest part of this gap.
+            weights = np.hanning(b-a) / (rms[a:b]**2 + 1e-7)
+            extra[a:b] += hold * 100 * weights / weights.sum()
+
+    # Limit the added time to the remaining subtitle interval.
+    scale = 1.
+    if window:
+        budget = (window - .06) * RATE - size
+        scale = np.clip(budget / max(1, extra.sum()*hop), 0, 1)
+    clock = np.linspace(0, size, count+1) + np.r_[0., np.cumsum(extra * scale * hop)]
+    gain = np.convolve(np.pad(gain, 3, mode='edge'), np.hanning(7)/3, mode='valid')
+    return retime(dry, clock, gain)
 
 
 def space():
-    # Short, diffuse reflection. Leave the consonants dry for the first 40 ms.
+    # Diffuse, low-level reflection behind the dry voice.
     rng = np.random.default_rng(203)
-    t = np.arange(round(.93 * RATE)) / RATE
+    t = np.arange(round(1.44 * RATE)) / RATE
     noise = rng.normal(size=t.size)
-    early = np.maximum(0, np.minimum(1, (t - .04) * 45))
-    room = noise * early * np.exp(-t * 7.9)
-    room = np.convolve(room, np.hanning(8), mode='same')
+    early = np.maximum(0, np.minimum(1, (t - .055) * 24))
+    room = noise * early * np.exp(-t * 5.05)
+    room = np.convolve(room, np.hanning(11), mode='same')
     room -= np.convolve(room, np.hanning(73) / 36, mode='same')
     return room / np.linalg.norm(room)
 
 
-def mix(samples, room, window):
+def mix(samples, room, timing, line):
+    window, slot = timing or (None, None)
     active = np.flatnonzero(np.abs(samples) > .004)
     if not active.size:
         raise ValueError('Empty recording')
@@ -56,17 +185,24 @@ def mix(samples, room, window):
             [FF, '-v', 'error', '-f', 'f32le', '-ar', str(RATE), '-ac', '1',
              '-i', '-', '-af', f'atempo={speed}', '-f', 'f32le', '-'],
             input=samples.astype('<f4').tobytes()), dtype='<f4')
-    dry = samples.copy()
+    dry = phrasing(samples, line, window)
     ramp = np.linspace(0, 1, round(.01 * RATE))
     dry[:len(ramp)] *= ramp
     dry[-len(ramp):] *= ramp[::-1]
     size = 1 << (len(dry) + len(room) - 1).bit_length()
     echo = np.fft.irfft(np.fft.rfft(dry, size) * np.fft.rfft(room, size), size)
-    wet = echo[:len(dry) + round(.54 * RATE)]
-    wet *= .14 * np.linalg.norm(dry) / max(1e-8, np.linalg.norm(wet))
+    stop = len(dry) + round(.76 * RATE)
+    if slot:
+        if len(dry) > round(window * RATE):
+            raise ValueError(f'Review the film cue for {line}')
+        stop = min(stop, round((slot - .02) * RATE))
+    wet = echo[:stop]
+    wet *= .113 * np.linalg.norm(dry) / max(1e-8, np.linalg.norm(wet))
     wet[:len(dry)] += dry
-    wet[-len(ramp):] *= ramp[::-1]
-    gain = min(.86 / np.max(abs(wet)), .084 * math.sqrt(len(dry)) / np.linalg.norm(wet))
+    fade = min(round(.11 * RATE), len(wet) - len(dry))
+    if fade > 0:
+        wet[-fade:] *= np.linspace(1, 0, fade)
+    gain = min(.86 / np.max(abs(wet)), .079 * math.sqrt(len(dry)) / np.linalg.norm(wet))
     return np.rint(wet * gain * 32767).astype('<i2')
 
 
@@ -80,9 +216,9 @@ def render(folder, dest):
     for path in sorted(folder.glob('[0-9][0-9].json')):
         cuts = json.loads(path.read_text(encoding='utf8'))
         source = decode('-i', str(path.with_suffix('.mp3')), '-af',
-                        'highpass=f=86,equalizer=f=9600:t=q:w=0.9:g=1.4')
+                        'highpass=f=76,equalizer=f=330:t=q:w=0.81:g=1.25,equalizer=f=3700:t=q:w=1.05:g=-1.4')
         end = 0
-        for i, (a, b, text) in enumerate(cuts):
+        for a, b, text in cuts:
             line = text.replace('\n', ' ')
             if not (end <= a < b <= len(source) / RATE + .02 and b - a > .24):
                 raise ValueError((path, a, b))
@@ -90,7 +226,7 @@ def render(folder, dest):
             if not line or '\t' in line or '\r' in line or line in cues:
                 raise ValueError(line)
             cues.append(line)
-            data = mix(source[round(a*RATE):round(b*RATE)], room, limits.get(line))
+            data = mix(source[round(a*RATE):round(b*RATE)], room, limits.get(line), line)
             file = dest / f'{len(cues):04d}.wav'
             with wave.open(str(file), 'wb') as output:
                 output.setparams((1, 2, RATE, 0, 'NONE', 'NONE'))
