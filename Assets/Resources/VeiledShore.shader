@@ -218,18 +218,23 @@ Shader "Kongling/VeiledShore" {
             if(!garden && k<.5){
                 float3 litter=tex2D(_ForestLitter,i.p.xz*.224).rgb;
                 float meadow=smoothstep(.39,.65,mottled+(.5-litter.r)*.34);
-                float3 turf=lerp(float3(.30,.244,.148),float3(.29,.49,.23),meadow);
-                turf=lerp(turf,float3(.66,.57,.25),litter.g*.66);
+                // Shell sand gathers along the basin. A scalloped line
+                // of sea purslane follows it up the chalk slopes.
+                float rimDistance=length(p.xz);
+                float sand=1-smoothstep(11.7,19.,rimDistance+2.6*(broad-.5)+2.*p.y);
+                float3 turf=lerp(float3(.13,.437,.369),float3(.429,.739,.433),meadow);
+                turf=lerp(turf,float3(.94,.849,.59),max(sand,.28*litter.g));
                 turf*=fill+key*light*(.27+.63*shaft)*(.36+.64*shadow);
-                c=lerp(c,turf,smoothstep(.46,.87,n.y)*.77);
+                c=lerp(c,turf,smoothstep(.46,.87,n.y)*.94);
                 c*=.47+.99*litter.r;
                 c=SoilFinish(c,i.p,n,sun,shadow,i.bed,d,float3(.39,.285,.17));
                 c=lerp(c,c*float3(.54,.95,1.13),1-smoothstep(-.3,.16,p.y));
                 if(n.y>.52)c=WindTrackLight(c,i.p,mottled);
             }else if(k<2.5 || abs(k-5)<.2)c*=ShadeAtFeet(i.p);
             float mist=1-exp(-max(0,d-12)*.0064);
-            float3 air=lerp(float3(.25,.362,.318),float3(.48,.602,.604),smoothstep(55,235,d));
-            if(garden)air=lerp(_ShoreMist,float3(.48,.602,.604),smoothstep(43,200,d));
+            float3 air;
+            if(!garden)air=lerp(float3(.44,.842,.797),float3(.627,.815,.887),smoothstep(47,193,d));
+            else air=lerp(_ShoreMist,float3(.48,.602,.604),smoothstep(43,200,d));
             c=lerp(c,air,mist);
             c+=float3(.156,.131,.071)*shaft*smoothstep(5,48,d)*(1-mist);
             return float4(c,1);

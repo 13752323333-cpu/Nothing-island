@@ -6,7 +6,7 @@ internal sealed partial class IslandWoods {
     public static readonly string[] Names={"雾杉岛","白桦岛","榕树岛","樱雨岛","红杉岛","枯海岛"};
     public static string[] Themes=>DeepSea.Themes;
     static readonly int[] Bark={0x584f40,0xe4ddd0,0x625640,0x554346,0x87462d,0x586270};
-    static readonly int[] Leaf={0x315c4b,0xe3b454,0x416b38,0xc69193,0x396048,0x46434b};
+    static readonly int[] Leaf={0x235e57,0xf0a12d,0x1a7255,0xc69193,0x924628,0x46434b};
     readonly Dictionary<Place,int> variants=new Dictionary<Place,int>();
     const int Forms=6,Models=3+5*Forms;
     readonly Mesh[] close=new Mesh[Models],middle=new Mesh[Models],far=new Mesh[Models],solid=new Mesh[Models];
@@ -145,22 +145,22 @@ internal sealed partial class IslandWoods {
         for(int j=0;j<Models;j++){
             int i=j<3?0:1+(j-3)/Forms;
             int shape=j<3?j:(j-3)%Forms;
-            var high=Tree(i,shape,false);
+            var high=Tree(i,shape,false,orchard:i==3);
             close[j]=high.Bake(Names[i]+" "+j);
             limbs[j]=high.limbs;
             solid[j]=high.Bake(Names[i]+" trunk",true);
-            middle[j]=Tree(i,shape,true,false,true).Bake(Names[i]+" approach");
-            far[j]=Tree(i,shape,true).Bake(Names[i]+" silhouette");
+            middle[j]=Tree(i,shape,true,false,true,orchard:i==3).Bake(Names[i]+" approach");
+            far[j]=Tree(i,shape,true,orchard:i==3).Bake(Names[i]+" silhouette");
 #if UNITY_EDITOR
             if(close[j].GetIndexCount(0)>45000 || far[j].GetIndexCount(0)>1500 ||
                middle[j].GetIndexCount(0)>7500 || middle[j].GetIndexCount(0)<=far[j].GetIndexCount(0) ||
                !close[j].HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord1))
-                throw new System.Exception("Invalid tree detail on "+Names[i]+" variant "+shape);
+                throw new System.Exception($"Invalid tree detail on {Names[i]} variant {shape}: {close[j].GetIndexCount(0)}, {middle[j].GetIndexCount(0)}, {far[j].GetIndexCount(0)}");
 #endif
         }
     }
 
-    public static ForestMesh Tree(int isle,int variant,bool distant,bool flowering=false,bool approach=false){
+    public static ForestMesh Tree(int isle,int variant,bool distant,bool flowering=false,bool approach=false,bool orchard=false){
         var m=new ForestMesh(1331+variant*81+isle,distant||approach?Detail.Distant:Detail.World);
         int form=variant%3;
         var y=Vector3.up;
@@ -260,6 +260,9 @@ internal sealed partial class IslandWoods {
         // A separate random stream keeps the reflected petals on the exact
         // same twigs and avoids drawing a second trunk at the same depth.
         var buds=flowering?new ForestMesh(883+variant):m;
+        // Append the orchard only after the branch RNG has finished. The
+        // winter cherry and its reflected blossom use the original two passes.
+        var tips=orchard?new Vector3[distant&&!approach?6:11]:null;
         for(int j=0;j<(distant&&!approach?6:11);j++){
             float f=.37f+j/(distant&&!approach?11f:20f);
             var a=Stem(f);var d=Rad(j*2.399f+variant);
@@ -269,6 +272,7 @@ internal sealed partial class IslandWoods {
             Vector3 c=b+d*reach*.54f+y*m.Range(.1f,1.62f);
             if(dead){b+=d*.63f-y*(.81f+.36f*form);c+=d*.93f-y*.26f;}
             if(oldCherry){b+=d*.48f-y*.52f;c+=d*.88f-y*.76f;}
+            if(orchard)tips[j]=c;
             if(distant){
                 m.Tube(a,b,r*.38f,r*.189f,bark,6,kind);
                 m.Tube(b,c,r*.193f,r*.055f,bark,5,kind,false);
@@ -278,11 +282,11 @@ internal sealed partial class IslandWoods {
                         var joint=Vector3.Lerp(b,c,sign<0?.42f:.83f);
                         var tip=joint+side*sign*.73f+d*.45f+y*(.52f+.37f*Mathf.Sin(j+sign));
                         m.Tube(joint,tip,.083f,.029f,bark,4,kind,false);
-                        if(dead||oldCherry)m.Tube(tip,tip+d*.42f+y*.61f,.036f,.008f,bark,3,kind,false);
-                        else buds.Crown(tip,new Vector3(.92f,.66f,.86f)*(isle==2?1.38f:1),leaves*(sign<0?.85f:1.17f),5);
+                        if(!dead&&!oldCherry)buds.Crown(tip,new Vector3(.92f,.66f,.86f)*(isle==2?1.38f:1),leaves*(sign<0?.85f:1.17f),5);
+                        else if(!orchard)m.Tube(tip,tip+d*.42f+y*.61f,.036f,.008f,bark,3,kind,false);
                     }
                 }
-                if(dead||oldCherry)m.Tube(b,b+Rad(j+.83f)*.74f+y*1.16f,.087f,.012f,bark,4,kind,false);
+                if(!orchard && (dead||oldCherry))m.Tube(b,b+Rad(j+.83f)*.74f+y*1.16f,.087f,.012f,bark,4,kind,false);
             }else{
                 var elbow=Vector3.Lerp(a,b,.49f)+Rad(j+1.3f)*.17f+y*(dead?-.26f:.09f);
                 m.Bough(new[]{a,elbow,b,Vector3.Lerp(b,c,.46f)-y*.12f,c},
@@ -346,6 +350,29 @@ internal sealed partial class IslandWoods {
                     var off=Rad(j+2.4f*k)*w*.82f;
                     buds.Crown(c+off+y*(k*.16f-.27f),new Vector3(.62f,.46f,.68f)*w*.85f,
                         flowering?Color.Lerp(C(0xd48196),C(0xffede4),k*.23f):leaves*m.Range(.73f,1.16f),6);
+                }
+            }
+        }
+        if(orchard){
+            // Thin blossom shelves are soft foliage, never solid branch cores.
+            var rose=C(variant%3==1?0xe07d9c:0xec87ad);
+            var cream=C(variant%3==2?0xffcfdf:0xffe6dc);
+            for(int j=0;j<tips.Length;j++){
+                var at=tips[j]+y*.24f;
+                float span=1.39f+.31f*Mathf.Sin(j*4.35f+variant);
+                m.Crown(at,new Vector3(span,.36f,span*.88f),Color.Lerp(rose,cream,.31f),distant?(approach?5:4):8);
+                int count=!distant?5:approach?1:0;
+                for(int k=0;k<count;k++){
+                    var lobe=at+Rad(j+k*2.4f)*(.63f*span)+y*(k*.19f-.32f);
+                    m.Crown(lobe,new Vector3(.85f,.35f,.78f),Color.Lerp(rose,cream,(k+.5f)/count),distant?5:7);
+                }
+                int fans=distant?(approach?5:1):12;
+                for(int k=0;k<fans;k++){
+                    var d=Rad(j+variant+2.399f*k);
+                    float lift=.36f+.63f*Mathf.Sin(k*4.6f+j);
+                    var tip=(d*1.15f+y*(lift-.64f))*span;
+                    var tint=Color.Lerp(rose,cream,Mathf.Clamp01(lift+.17f));
+                    m.Spray(at+d*.22f+y*lift*.47f,tip,Vector3.Cross(y,d)*span*.51f,tint,(k+j)%4);
                 }
             }
         }

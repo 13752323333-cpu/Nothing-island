@@ -124,8 +124,8 @@ internal sealed class WildGarden {
 }
 
 internal sealed partial class ForestMesh {
-    static readonly int[] Green={0x7da840,0xdbac49,0x5aaa51,0xa29a77,0x94b949,0x7396a4,0x75ac54};
-    static readonly int[] Bloom={0xfff5d2,0xffed9c,0xffbd6f,0xffc8db,0xffac6a,0xc0edff,0xffe699};
+    static readonly int[] Green={0x65b978,0xe8aa36,0x39a86f,0xb29da8,0xd28130,0x679ac5,0x49b4a0};
+    static readonly int[] Bloom={0xcceaff,0xffe597,0xff6945,0xff94c6,0xffab4d,0xa8fffe,0xff8747};
     public void ReserveVerge(){
         // Only the shared builder needs scratch space, not all 25 tiles.
         p.Capacity=normals.Capacity=colors.Capacity=grain.Capacity=uv.Capacity=24576;
@@ -195,6 +195,69 @@ internal sealed partial class ForestMesh {
             Lance(b,len,Vector3.Cross(up,d)*size*(water?.051f:.036f),Color.Lerp(flower,C(0xfffbde),t),-.011f,stem,water?-3:1);
         }
         Lance(q+stem*up,up*(.04f*size),Rad(a)*.029f*size,C(0xffb546),0,stem,water?-3:1);
+    }
+    // Ground accents share the existing streamed mesh, wind and foot contact.
+    // Each plant stays rooted at the same terrain hit as the surrounding turf.
+    void IslandSprig(Vector3 q,int id,float size,float angle,Color leaf){
+        var up=Vector3.up;
+        var d=Rad(angle);
+        var side=Vector3.Cross(up,d);
+        if(id==1){
+            // A pair of awned heads bending downwind on slender straw.
+            for(int j=0;j<2;j++){
+                float h=size*(j==0?.56f:.415f);
+                var stem=(up+new Vector3(.22f,0,.13f)+d*(j==0?.13f:-.26f))*h;
+                Lance(q,stem,side*.009f,C(0xd69935),0);
+                var ear=(up+stem.normalized+Vector3.right*.61f).normalized;
+                for(int k=0;k<7;k++){
+                    float t=k*.025f*size;
+                    var spike=ear*(.097f-k*.006f)+side*(k%2==0?.036f:-.036f);
+                    Lance(q+stem+ear*t,spike*size,Vector3.Cross(up,side)*.021f*size,
+                        Color.Lerp(C(0xe59428),C(0xffed96),k/6f),.007f,h+ear.y*t);
+                }
+            }
+            return;
+        }
+        if(id==2 || id==4){
+            // Wide waxy leaves below red heliconia, narrow fans on the
+            // dry forest floor. The small comb of bracts catches the sun.
+            for(int k=0;k<6;k++){
+                var ray=Rad(angle+k*2.4f);
+                float width=id==2?.127f:.038f;
+                Lance(q,(ray*.39f+up*(.21f+.045f*k))*size,Vector3.Cross(up,ray)*width*size,
+                    Color.Lerp(leaf,C(id==2?0x26af8e:0xee6821),.67f),.14f*size);
+            }
+            var stem=up*size*(id==2?.63f:.36f);
+            Lance(q,stem,side*.012f,leaf,0);
+            for(int k=0;k<5;k++){
+                var ray=Rad(angle+3.05f*k);
+                Lance(q+stem+up*(k*.048f*size),(ray*(.167f-.02f*k)+up*.128f)*size,
+                    Vector3.Cross(up,ray)*.055f*size,Color.Lerp(C(id==2?0xfa272d:0xe86119),C(0xffcb44),k*.2f),
+                    -.02f,stem.y+k*.048f*size);
+            }
+            return;
+        }
+        if(id==5){
+            float h=size*.52f;
+            var stem=(up+d*.23f)*h;
+            Lance(q,stem,side*.012f,leaf,0);
+            // A drooping, six-pointed lantern with a cold luminous centre.
+            for(int k=0;k<6;k++){
+                var ray=Rad(angle+k*1.0472f);
+                Lance(q+stem,(ray*.11f+up*.101f)*size,Vector3.Cross(up,ray)*size*.037f,
+                    C(k%2==0?0x5ff7ff:0xc6a7ff),-.024f,h,1.13f);
+            }
+            Lance(q+stem,up*.153f*size,side*.04f,C(0xc0fffa),0,h,1.13f);
+            return;
+        }
+        if(id==6){
+            for(int k=0;k<8;k++){
+                var ray=Rad(angle+k*2.4f);
+                Lance(q,(ray*.41f+up*(.11f+.035f*k))*size,Vector3.Cross(up,ray)*.087f*size,
+                    Color.Lerp(C(0x127278),C(0x7be1a1),k*.115f),.09f*size);
+            }
+        }
+        Rosette(q,id,size,leaf,false);
     }
     void Frond(Vector3 q,float size,float angle,Color c){
         var d=Rad(angle);var side=Vector3.Cross(Vector3.up,d);
@@ -300,7 +363,13 @@ internal sealed partial class ForestMesh {
             if(path)size*=.57f;
             q.y-=.027f;
             if(!cove && OpenCountry.Glade(land,q)>.45f){
-                if(!path && cluster>.56f && Rand()<.49f)Rosette(q,id,.96f+Rand()*.72f,color,false);
+                float density=id==1?.37f:id==3?.394f:id==5?.48f:.54f;
+                if(!path && cluster>density && Rand()<(id==0?.55f:.82f))
+                    IslandSprig(q,id,.84f+Rand()*.69f,a,color);
+                continue;
+            }
+            if(!path && (id==2 || id==4 || cove) && cluster>.52f && drift>.47f){
+                IslandSprig(q,id,.7f+size*.53f,a,color);
                 continue;
             }
             bool fern=(id==2||id==4||id==0)&&Rand()<(id==4?.18f:.085f);
@@ -393,10 +462,13 @@ internal sealed partial class ForestMesh {
         var up=Vector3.up;
         float turn=Rand()*6.283f;
         float dry=Mathf.Clamp01(.41f+.38f*Mathf.Sin(q.x*.103f+Mathf.Sin(q.z*.079f)*1.37f)+.24f*patch);
-        Color color=Color.Lerp(C(0x568c44),C(0xa1bc4f),dry);
-        if(id==1)color=Color.Lerp(color,C(0xd7b451),.47f);
-        if(id==3)color=Color.Lerp(color,C(0xb7c982),.29f);
-        if(id==5)color=Color.Lerp(C(0x497d81),C(0x84b197),dry);
+        Color color=Color.Lerp(C(0x258858),C(0x93cc55),dry);
+        if(id==1)color=Color.Lerp(C(0xc26c1a),C(0xf2ce53),dry);
+        if(id==3){
+            float row=Mathf.Sin(q.z*.24f+q.x*.11f+1.39f*Mathf.Sin(q.x*.13f));
+            color=Color.Lerp(C(0x83b791),C(0xf09ab4),Mathf.SmoothStep(0,1,(dry+.27f*row-.58f)*3.6f));
+        }
+        if(id==5)color=Color.Lerp(C(0x38498c),C(0x46bebd),dry);
         float height=(.24f+.26f*patch)*(.58f+.5f*field)*(.79f+.47f*Rand())*(1-.82f*wear);
         for(int j=0;j<11;j++){
             var d=Rad(turn+j*2.4f);
@@ -410,7 +482,7 @@ internal sealed partial class ForestMesh {
             var tip=foot+up*h+reach;
             var n=(up+d*.67f).normalized;
             Color c=color*(.81f+.26f*Rand());
-            Color top=Color.Lerp(c,C(id==5?0xc1eeed:0xfaf1a0),.27f+Rand()*.31f);
+            Color top=Color.Lerp(c,C(id==5?0x92edff:id==3?0xffdee5:id==1?0xffe68e:0xddf8ae),.27f+Rand()*.31f);
             int i=p.Count;
             const float flex=1.27f;
             LeafPoint(foot-broad,n,c*.54f,0,0,0,flex);

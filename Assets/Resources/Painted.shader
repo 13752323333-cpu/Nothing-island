@@ -107,10 +107,23 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
     float wave=GrassWave(q,_Breeze);
     float patch=.57+.28*sin(q.x*.103+sin(q.y*.079)*1.37)+.17*sin(q.y*.27-q.x*.117);
     float dry=smoothstep(.47,.66,patch+.68*(mottled-.5)+.48*(mottledFine-.5));
-    float3 green=lerp(float3(.295,.56,.29),float3(.63,.742,.323),dry);
-    if(_LandOrigin.w==1)green=lerp(green,float3(.864,.695,.308),.38+.32*dry);
-    if(_LandOrigin.w==3)green=lerp(green,float3(.733,.802,.489),.19);
-    if(_LandOrigin.w==5)green=lerp(float3(.23,.415,.452),float3(.53,.68,.614),dry);
+    float3 green=lerp(float3(.154,.506,.321),float3(.52,.76,.315),dry);
+    // Keep these regions anchored to world coordinates so a gliding
+    // camera can still read the seed heads, flower drifts and salt flats.
+    if(_LandOrigin.w==1){
+        float sweep=sin(q.x*.17+2.1*sin(q.y*.082)+q.y*.061);
+        float oats=smoothstep(.23,.76,patch+.22*sweep+.42*(mottled-.5));
+        green=lerp(float3(.66,.412,.132),float3(1.02,.801,.319),oats);
+    }else if(_LandOrigin.w==3){
+        float windrow=sin(q.y*.24+q.x*.11+1.39*sin(q.x*.13));
+        float petals=smoothstep(.57,.85,patch+.27*windrow+.73*(mottledFine-.5));
+        green=lerp(float3(.32,.455,.387),float3(.69,.767,.494),dry);
+        green=lerp(green,float3(.94,.55,.711),petals*.87);
+    }else if(_LandOrigin.w==5){
+        float salt=abs(sin(q.y*.22+1.38*sin(q.x*.09)+1.16*mottled));
+        green=lerp(float3(.139,.22,.41),float3(.33,.63,.67),dry);
+        green+=float3(.102,.22,.226)*(1-smoothstep(.048,.27,salt));
+    }
     float ndl=saturate(dot(n,_IslandSun));
     float plane=smoothstep(.47,.56,ndl+.14*(mottled-.5));
     float3 key=lerp(float3(.57,.72,.82),float3(.96,.98,.89),plane)*(.81+.22*ndl);
@@ -278,9 +291,9 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
         float dampness=tex2D(_TrunkMask,i.world.xz*.061).b;
         float tone=saturate(.48+1.4*(dampness-.5)+.62*(grit-.5));
         float3 mud=float3(.26,.19,.135),cover=float3(.59,.44,.205),fleck=float3(.89,.60,.22);
-        if(_LandOrigin.w==2){mud=float3(.21,.164,.135);cover=float3(.18,.35,.16);fleck=float3(.59,.48,.21);}
+        if(_LandOrigin.w==2){mud=float3(.116,.14,.135);cover=float3(.107,.42,.257);fleck=float3(.55,.71,.177);}
         if(_LandOrigin.w==3){mud=float3(.245,.198,.22);cover=float3(.43,.366,.337);fleck=float3(.88,.62,.64);}
-        if(_LandOrigin.w==4){mud=float3(.237,.143,.103);cover=float3(.45,.28,.155);fleck=float3(.66,.34,.155);}
+        if(_LandOrigin.w==4){mud=float3(.26,.10,.08);cover=float3(.55,.224,.117);fleck=float3(.86,.39,.109);}
         if(_LandOrigin.w==5){mud=float3(.098,.128,.18);cover=float3(.29,.31,.35);fleck=float3(.47,.55,.58);}
         float3 pigment=lerp(mud,cover,tone);
         pigment=lerp(pigment,fleck,litter.g*(.29+.62*litter.b));

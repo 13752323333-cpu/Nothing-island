@@ -40,7 +40,7 @@ float3 IslandAir(float3 c,float3 p,float d){
     float3 local=p-_IslandOrigin;
     float gap=IslandShadow(p);
     float fire=step(3.5,_IslandNumber)*(1-step(4.5,_IslandNumber));
-    float night=step(4.5,_IslandNumber);
+    float night=step(4.5,_IslandNumber)*(1-step(5.5,_IslandNumber));
     float grove=1-step(.5,_IslandNumber);
     float cloud=1-smoothstep(4,18,local.y);
     float noon=lerp(.30,1,smoothstep(.18,.94,gap));
@@ -58,9 +58,9 @@ float3 IslandAir(float3 c,float3 p,float d){
     float3 result=c*filtered;
     result+=float3(.015,.022,.029)*saturate(1-c.g*1.3);
     result=lerp(result,c*.93,highlight*.68);
-    if(_IslandNumber==2)result*=float3(.989,1.014,.948);
-    if(_IslandNumber==3)result=lerp(result,dot(result,float3(.29,.55,.16))*float3(1.117,.951,.984),.24);
-    if(_IslandNumber==1)result*=float3(1.105,1.035,.936);
+    if(_IslandNumber==2)result*=float3(.86,1.09,1.058);
+    if(_IslandNumber==3)result=result*float3(1.08,.978,1.063)+float3(.048,.009,.05)*(1-noon);
+    if(_IslandNumber==1)result*=float3(1.145,1.018,.852);
     if(fire>.5){
         float3 delta=p-_TeaLamp;
         result+=float3(1,.55,.22)*(.17+result)*2.34/(.81+dot(delta,delta));

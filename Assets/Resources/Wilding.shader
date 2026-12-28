@@ -90,7 +90,11 @@ Shader "Kongling/Wilding" {
     c+=i.tint*(.14*vein+.12*edge)*base;
     c+=_IslandLight*pow(saturate(dot(n,normalize(L+eye))),24)*shadow*.054;
     c=lerp(c,c*float3(1.13,.98,.82)*(.88+shadow*.18),green);
-    return float4(IslandAir(c*ShadeAtFeet(i.world),i.world,d),1);
+    float3 painted=IslandAir(c*ShadeAtFeet(i.world),i.world,d);
+    // Only the folded tips of the night flowers carry light.
+    if(i.blade.w>1.09 && i.blade.w<1.17)
+        painted+=i.tint*(.48+.14*sin(_Breeze*1.47+i.world.x*.61+i.world.z*.24))*(1-i.blade.z);
+    return float4(painted,1);
  }
  ENDCG
  }

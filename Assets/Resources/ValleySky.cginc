@@ -38,6 +38,10 @@
     float2 wind=float2(1.32,.39)*_SkyClock;
     float2 hit=_WorldSpaceCameraPos.xz+n.xz*((109-_WorldSpaceCameraPos.y)/max(.054,n.y));
     float2 p=(hit+wind)/108;
+    // Birch valley carries long ribbons of cloud. Rounded banks build
+    // above the orchard, much lower and closer together than on the coast.
+    if(_IslandNumber==1)p=lerp(p,float2(.45*p.x,1.87*p.y+.37*p.x),_IslandPresence);
+    if(_IslandNumber==3)p*=1+.44*_IslandPresence;
     float2 bend=float2(CloudLayer(p*1.76),CloudLayer(p*1.76+21.31))-.5;
     p+=.44*bend;
     float2 axis=normalize(_IslandSun.xz+float2(.001,0));
@@ -53,6 +57,12 @@
     float cover=smoothstep(.426,.566,f);
     float3 shade=lerp(float3(.583,.659,.705),float3(.653,.534,.596),_Dusk);
     float3 light=lerp(float3(.962,.911,.811),float3(.983,.756,.631),_Dusk);
+    float3 ambientShade=shade,ambientLight=light;
+    if(_IslandNumber==1){shade=float3(.81,.48,.36);light=float3(1.12,.87,.52);}
+    if(_IslandNumber==3){shade=float3(.64,.47,.77);light=float3(1.11,.84,.91);}
+    if(_IslandNumber==6){shade=float3(.39,.79,.86);light=float3(1.05,1.1,1.04);}
+    shade=lerp(ambientShade,shade,_IslandPresence);
+    light=lerp(ambientLight,light,_IslandPresence);
     float3 cloud=lerp(shade,light,saturate(.35+rim*.61+.56*(billows-.5)+.33*(small-.5)-1.3*(f-.52)));
     cloud+=light*(.18+.71*pow(sun,12))*(1-cover)*(.46+rim);
     return lerp(sky,cloud,weight*cover*(.94-.42*pow(sun,160)));
@@ -89,15 +99,20 @@
    // cloud relief and shadow bands share the island's key direction.
    float daylightField=_OpenSky*(1-step(4.5,_IslandNumber));
    float corona=pow(sunlight,10);
-   float3 pearl=lerp(_IslandMist,float3(1.04,1.06,.95),.67*(1-_Dusk)*(1-step(4.5,_IslandNumber)));
+   float3 pearl=lerp(_IslandMist,float3(1.04,1.06,.95),.55*(1-_Dusk)*(1-step(4.5,_IslandNumber)));
+   if(_IslandNumber==1)pearl=float3(1.08,.806,.48)-_Dusk*float3(0,.21,.07);
+   if(_IslandNumber==3)pearl=float3(1.04,.76,.87)-_Dusk*float3(.06,.17,.1);
    float3 clear=lerp(pearl,_IslandSky,pow(saturate(n.y*1.83),.52));
    clear+=float3(1,.79,.43)*(.31*corona+.4*pow(sunlight,78)
         +.76*(1-smoothstep(.036,.043,disk)));
    ceiling=lerp(ceiling,clear,daylightField);
+   if(_IslandNumber==6)
+       ceiling=lerp(float3(.79,1.04,.97),_IslandSky,pow(saturate(n.y*1.63),.61))
+           +float3(.96,.97,.73)*(.7*(1-smoothstep(.05,.054,disk))+.38*corona);
    sky=lerp(sky,ceiling,_IslandPresence);
    sky=lerp(sky,ClearAir(n),smoothstep(50,111,_WorldSpaceCameraPos.y)*(1-_IslandPresence));
    float above=smoothstep(.036,.17,n.y)*(1-smoothstep(25,76,_WorldSpaceCameraPos.y));
-   above*=(1-.87*_IslandPresence+.82*daylightField)*(1-_WaterView);
+   above*=(1-.87*_IslandPresence+.82*daylightField+.78*(_IslandNumber==6?_IslandPresence:0))*(1-_WaterView);
    UNITY_BRANCH if(above>.001)sky=Overhead(sky,n,above);
    // Honey-coloured edges on the high clouds, stronger while facing the sun.
    float warm=daylightField*(.67+.6*_Dusk);
@@ -105,7 +120,7 @@
    sky+=daylightField*float3(.112,.105,.088)*smoothstep(.64,.95,sky.r);
    // Two atmospheric ridgelines beyond the playable archipelago. Sample
    // the view circle directly so the panorama has no longitudinal seam.
-   UNITY_BRANCH if(_OpenSky>.001 && n.y<.26){
+   UNITY_BRANCH if(_OpenSky>.001 && n.y<.35){
        float2 arc=n.xz*3.6+_WorldSpaceCameraPos.xz*.00045;
        float2 r=arc+float2(1.83,7.39);
        float crag=.51*CloudLayer(arc)+.25*CloudLayer(arc*2.21)+.14*CloudLayer(arc*6.4)+.1*CloudLayer(arc*18.1);
@@ -114,14 +129,40 @@
        // down the slope where successive valleys fill with haze.
        float stroke=CloudLayer(arc*51.6+n.y*27.);
        float y=n.y+.0006*_WorldSpaceCameraPos.y+(stroke-.5)*.009;
-       float farBand=smoothstep(-.003,.003,.257*crag-.049-y);
-       float nearBand=smoothstep(-.002,.002,.167*ridge-.052-y);
+       float farTop=.257*crag-.049;
+       float nearTop=.167*ridge-.052;
+       // The same view circle takes on a different cross section at
+       // each coast. These ridges never replace navigable terrain.
+       if(_IslandNumber==0){
+           farTop=.386*crag-.05;
+           nearTop=.19*ridge-.03;
+       }else if(_IslandNumber==1){
+           farTop=.028+.058*smoothstep(.22,.41,crag)+.081*smoothstep(.5,.61,crag);
+           nearTop=.097*ridge-.016;
+       }else if(_IslandNumber==3){
+           farTop=.017+.186*smoothstep(.18,.8,CloudLayer(arc*.82))+.017*ridge;
+           nearTop=.108*smoothstep(.19,.81,CloudLayer(r))+.019*crag-.01;
+       }else if(_IslandNumber==5){
+           farTop=.011+.231*pow(crag,2.6);
+           nearTop=.088*ridge-.024;
+       }
+       float farBand=smoothstep(-.003,.003,farTop-y);
+       float nearBand=smoothstep(-.002,.002,nearTop-y);
        float amount=_OpenSky*smoothstep(-.12,.04,y)*(1-.54*corona);
        float3 ink=lerp(_IslandMist*float3(.61,.76,.89),_IslandSky,.31);
        float slope=CloudLayer(arc*9.+n.y*26.*float2(.93,-.66));
        float wash=saturate(.67+.17*slope+.13*stroke-.68*smoothstep(-.04,.097,y));
        float3 distant=lerp(ink,pearl,.39+.44*wash);
        float3 close=lerp(ink,pearl,.08+.47*wash);
+       if(_IslandNumber==0){
+           float rock=CloudLayer(arc*4.+y*float2(15.,-6.));
+           float ledge=.51*rock+.31*slope+.18*stroke;
+           float snow=smoothstep(.171,.191,y+.112*(ledge-.39)+.008*stroke);
+           float3 cap=lerp(float3(.54,.713,.82),float3(.925,.979,1.),smoothstep(.43,.57,ledge));
+           distant=lerp(distant,cap,snow*.92);
+       }
+       if(_IslandNumber==1)close=lerp(close,float3(.59,.327,.211),.47);
+       if(_IslandNumber==3)close=lerp(close,float3(.421,.29,.617),.52);
        sky=lerp(sky,distant,amount*farBand);
        sky=lerp(sky,close,amount*nearBand);
    }
@@ -137,6 +178,19 @@
        blue+=float3(.72,.87,1.)*(.68*spark+.32*exp(-9.*r));
        blue+=float3(1.,.92,.74)*(1.-smoothstep(.041,.044,r));
        sky=lerp(sky,blue,_VillageLight.x*smoothstep(-.21,.038,n.y));
+   }
+   // Two soft curtains ripple across the sky of the moonlit island.
+   // This pass samples only the visible sky above the horizon.
+   UNITY_BRANCH if(_IslandNumber==5 && n.y>.03 && _WaterView<.99){
+       float2 q=n.xz/max(.1,length(n.xz));
+       float sweep=CloudLayer(q*2.2+_SkyClock*.009);
+       float fold=CloudLayer(q*7.6-_SkyClock*.018);
+       float ribbon=n.y-.093-.206*sweep-.082*fold;
+       float stripe=CloudLayer(q*68.+_SkyClock*.029);
+       float lower=smoothstep(-.02,.012,ribbon)*exp(-max(0.,ribbon)*13.);
+       float upper=smoothstep(.08,.14,ribbon)*exp(-max(0.,ribbon-.12)*8.);
+       float3 veil=lower*float3(.025,.56,.57)+upper*float3(.275,.146,.49);
+       sky+=veil*(.38+.45*fold+.39*stripe)*_IslandPresence*(1-_WaterView)*smoothstep(.03,.11,n.y);
    }
    return sky;
  }
