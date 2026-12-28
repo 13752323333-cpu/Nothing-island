@@ -14,6 +14,14 @@
 
 在工程根目录运行 `python Audio/feng_lines.py --missing <本地缺录清单.json>`，可以按当前剧情脚本列出缺录项。清单包含不同选择、地标、相遇以及纪念物的描述和引语。清单只放在本地录音目录。新增旁白分支时同步更新 `catalogue`，并用 `python Audio/feng_lines.py` 核对完整性。
 
+长录音可以先在本机按读音和停顿估算切点。另装 `sherpa-onnx`、`pypinyin`，准备 SenseVoice 2024-07-17 的 `model.int8.onnx` 和 `tokens.txt`。将一批字幕按朗读顺序写成 JSON 字符串数组，每项保留完整的游戏原文。以下示例中的文件都放在私有录音目录。
+
+```powershell
+python Audio/feng_align.py D:/Takes/13.mp3 D:/Takes/lines13.json D:/Takes/SenseVoice
+```
+
+脚本生成 `13.draft.json`，并从 1 开始列出读音差异和需要复听的切点。多音字、儿化和同音字要结合原文复核。对比备选录音后，把选中的音频和校对过的切点分别命名为 `13.mp3` 和 `13.json`。混音时只读取两位数字命名的清单。新增批次按编号追加，以免改变已有片段的编号。
+
 用 `python Audio/feng.py <录音目录>` 制作音频，使用与 `Audio/prepare.py` 相同的依赖。脚本先把音色略微调低，再按元音、气口和标点调整节奏，保留辅音起音，轻收句尾并减弱齿音。切点仍以原始录音时间为准。`HOLDS` 中的数值表示在指定台词的各个气口多留几秒。静坐时的「我也把声音放轻些」从句间换气处开始降低音量，三句静坐对白的整体音量也略低。片头独立限制每句时长，余响在下一句出声前淡出。输出在 `Assets/Resources/FengVoice`。原始录音、切点、生成的语音和索引均留在本地。用 Unity 的 **Kongling → Check Narration** 检查语音索引和旁白流程。
 
 ## 配乐
