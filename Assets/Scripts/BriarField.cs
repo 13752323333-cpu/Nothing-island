@@ -52,7 +52,10 @@ internal sealed class BriarField : System.IDisposable {
     readonly int[] used=new int[Types*3];
     // Cache only placements. Materials, wind, lighting, shadows and camera
     // submission stay live on every render, including photos and reflections.
-    readonly List<(int group,Material paint,Matrix4x4[] poses,int count)> draws=new();
+    readonly List<(int group,Material paint,Matrix4x4[] poses,int count,Vector4 band)> draws=new();
+    readonly Vector4[] bands=new Vector4[Types*3];
+    readonly MaterialPropertyBlock fades=new MaterialPropertyBlock();
+    static readonly int Band=Shader.PropertyToID("_StandRange");
     readonly Stack<Matrix4x4[]> spare=new();
     Matrix4x4 lastProjection,lastView;
     Vector3 lastPoint;
@@ -99,27 +102,20 @@ internal sealed class BriarField : System.IDisposable {
     void Seal(int group,Material material){
         int count=used[group];
         if(count==0)return;
-        draws.Add((group,material,batches[group],count));
+        draws.Add((group,material,batches[group],count,bands[group]));
         batches[group]=null;
         used[group]=0;
     }
-    void Submit(int group,Material material,Matrix4x4[] poses,int count,Camera eye){
+    void Submit(int group,Material material,Matrix4x4[] poses,int count,Vector4 band,Camera eye){
+        fades.SetVector(Band,band);
         var options=new RenderParams(material){
             shadowCastingMode=group<Types?ShadowCastingMode.TwoSided:ShadowCastingMode.Off,
-            camera=eye,receiveShadows=true,lightProbeUsage=LightProbeUsage.Off,
+            camera=eye,matProps=fades,receiveShadows=true,lightProbeUsage=LightProbeUsage.Off,
             motionVectorMode=MotionVectorGenerationMode.Camera
         };
         rendered+=count;faces+=triangles[group]*count;calls++;
         if(instancing)Graphics.RenderMeshInstanced(options,shapes[group],0,poses,count);
         else for(int i=0;i<count;i++)Graphics.RenderMesh(options,shapes[group],0,poses[i]);
-    }
-    static int Tier(Kind k,float d2,bool flying){
-        bool big=k==Kind.Sapling || k==Kind.Hazel || k==Kind.Stones || k==Kind.Deadwood;
-        if(flying && k==Kind.Sapling && d2>310*310 && d2<548*548)return 2;
-        if(d2<(big?22*22:13*13))return 0;
-        if(d2<(big?54*54:31*31))return 1;
-        if(d2<(big?(flying?310*310:132*132):k==Kind.Blossom || k==Kind.Reeds?92*92:68*68))return 2;
-        return -1;
     }
     internal void Render(Camera eye){
         rendered=faces=calls=0;
@@ -135,12 +131,12 @@ internal sealed class BriarField : System.IDisposable {
             Collect(p);
             cached=true;lastPoint=p;lastProjection=projection;lastView=view;
         }
-        foreach(var draw in draws)Submit(draw.group,draw.paint,draw.poses,draw.count,eye);
+        foreach(var draw in draws)Submit(draw.group,draw.paint,draw.poses,draw.count,draw.band,eye);
     }
     void Collect(Vector3 p){
         foreach(var region in atlas.regions){
-            bool high=p.y>region.origin.y+45;
-            float far=high?548:132;
+            float high=VistaFade.Rise(24,74,p.y-region.origin.y);
+            float far=Lerp(132,548,high);
             float limit=region.radius*1.38f+far;
             if((p-region.origin).sqrMagnitude>limit*limit)continue;
             DrawPatches(p,high,far,pigments[region.id],region.cells);
@@ -148,21 +144,29 @@ internal sealed class BriarField : System.IDisposable {
         foreach(var rim in atlas.rims){
             float limit=rim.radius*1.22f+134;
             if((p-rim.Center).sqrMagnitude>limit*limit)continue;
-            DrawPatches(p,false,132,pigments[rim.season],rim.cells);
+            DrawPatches(p,0,132,pigments[rim.season],rim.cells);
         }
     }
-    void DrawPatches(Vector3 p,bool high,float far,Material pigment,System.Collections.Generic.List<WildAtlas.Patch> cells){
+    void DrawPatches(Vector3 p,float high,float far,Material pigment,System.Collections.Generic.List<WildAtlas.Patch> cells){
+        float far2=far*far;
+        for(int i=0;i<bands.Length;i++)
+            bands[i]=VistaFade.Stand((Kind)(i%Types),i/Types,high,instancing);
         foreach(var cell in cells){
-            if(cell.bounds.SqrDistance(p)>far*far || !GeometryUtility.TestPlanesAABB(planes,cell.bounds))continue;
+            if(cell.bounds.SqrDistance(p)>far2 || !GeometryUtility.TestPlanesAABB(planes,cell.bounds))continue;
             foreach(var plant in trimmed.TryGetValue(cell,out var subset)?subset:cell.plants){
                 float dist=(plant.foot-p).sqrMagnitude;
-                int tier=Tier(plant.kind,dist,high);
-                if(tier<0)continue;
-                if(!instancing && dist>26*26 && plant.kind!=Kind.Sapling)continue;
-                int k=tier*Types+(int)plant.kind;
-                batches[k]??=spare.Count>0?spare.Pop():new Matrix4x4[Limit];
-                batches[k][used[k]++]=plant.pose;
-                if(used[k]>=Limit)Seal(k,pigment);
+                // Submit both only in a handoff band. Preserve the plant's
+                // world pose and leave all colliders out of the render pool.
+                for(int k=(int)plant.kind;k<bands.Length;k+=Types){
+                    var band=bands[k];
+                    if(!instancing && k>=2*Types && plant.kind!=Kind.Sapling)break;
+                    if(dist>=band.w*band.w)continue;
+                    if(band.x>=0 && dist<=band.x*band.x)break;
+                    batches[k]??=spare.Count>0?spare.Pop():new Matrix4x4[Limit];
+                    batches[k][used[k]++]=plant.pose;
+                    if(used[k]>=Limit)Seal(k,pigment);
+                    if(dist<=band.z*band.z)break;
+                }
             }
         }
         for(int i=0;i<used.Length;i++)Seal(i,pigment);

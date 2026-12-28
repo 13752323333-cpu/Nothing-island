@@ -43,6 +43,14 @@ Shader "Kongling/RainKeeper" {
                                     .23*cos(_RainTime+lane+center.x));
                 center.xz+=drift;
                 p.xz+=drift;
+                if(k>11.5){
+                    // These drops share one mesh and one wrapped lane. Taper at
+                    // both ends, and clear the lens before the near depth cut.
+                    float3 drop=mul(unity_ObjectToWorld,float4(center,1)).xyz;
+                    float lip=smoothstep(.03,.82,min(center.y,7.-center.y));
+                    float soften=smoothstep(1.84,5.4,distance(drop,_WorldSpaceCameraPos))*lip;
+                    p=center+(p-center)*float3(.49,.65,.49)*soften;
+                }
 
             }else if(k>12.5){
                 float u=_RainTime*.48;

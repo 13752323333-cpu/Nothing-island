@@ -217,6 +217,8 @@ public sealed partial class WindGarden : IDisposable {
     Mesh gate,frame,animal,farAnimal;
     readonly MeshFilter[] rayMeshes=new MeshFilter[RayVoyage.Count];
     Material silk,trace;
+    MaterialPropertyBlock rayMask;
+    readonly MeshRenderer[] rays=new MeshRenderer[RayVoyage.Count];
     Transform Show(Mesh m,Transform parent,Mesh hull=null){
         var go=new GameObject(m.name);
         go.transform.SetParent(parent,false);
@@ -250,6 +252,7 @@ public sealed partial class WindGarden : IDisposable {
         root=new GameObject("风眠云海");
         silk=new Material(Resources.Load<Shader>("WindSilk"));
         trace=new Material(Resources.Load<Shader>("WindTrail"));
+        rayMask=new MaterialPropertyBlock();
         gate=Harp(out frame);animal=Manta(true);farAnimal=Manta(false);
         for(int i=0;i<gates.Length;i++){
             gates[i]=Show(gate,root.transform,frame);
@@ -257,6 +260,7 @@ public sealed partial class WindGarden : IDisposable {
         for(int i=0;i<school.Length;i++){
             school[i]=Show(farAnimal,root.transform);
             rayMeshes[i]=school[i].GetComponent<MeshFilter>();
+            rays[i]=school[i].GetComponent<MeshRenderer>();
         }
         for(int i=0;i<trails.Length;i++)trails[i]=new Ribbon(root.transform,trace,i<2);
     }
@@ -286,11 +290,18 @@ public sealed partial class WindGarden : IDisposable {
             if(Habits!=null)Glide(i,p,paired,other,ref pose);
             school[i].SetPositionAndRotation(pose.center,pose.rotation);
             school[i].localScale=Vector3.one*pose.scale;
-            // Hysteresis prevents switching every frame during a slow turn.
-            var current=rayMeshes[i].sharedMesh;
-            float threshold=(current==animal?112:94)*pose.scale;
-            var target=(pose.center-p).sqrMagnitude<threshold*threshold?animal:farAnimal;
-            if(current!=target)rayMeshes[i].sharedMesh=target;
+            // Both silhouettes use the same deformation and complementary
+            // pixels. Keep the rideable ray and its interaction pose intact.
+            float d=(pose.center-p).magnitude/Mathf.Max(.01f,pose.scale);
+            float fine=1-VistaFade.Rise(86,122,d);
+            var target=fine>0?animal:farAnimal;
+            if(rayMeshes[i].sharedMesh!=target)rayMeshes[i].sharedMesh=target;
+            bool blend=fine>0 && fine<1;
+            if(blend){
+                VistaFade.Set(rayMask,0,fine);
+                rays[i].SetPropertyBlock(rayMask);
+                VistaFade.DrawRidge(silk,farAnimal,school[i],rayMask,fine);
+            }else if(rays[i].HasPropertyBlock())rays[i].SetPropertyBlock(null);
         }
         if(sync)Physics.SyncTransforms();
         for(int i=0;i<trails.Length;i++){

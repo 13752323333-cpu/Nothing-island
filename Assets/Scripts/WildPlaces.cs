@@ -22,7 +22,7 @@ internal sealed partial class WildPlaces : System.IDisposable {
     };
     static readonly string[] Names={
         "行舍","盛雨石","菌灯倒木","风巢","垂花门","煎茶篷","游云纸鸢","潮石塔","野蜜房","搁浅木舟",
-        "日影盘","抱露花","竹风琴","萤石簇","潮音螺","榕荫编钟"
+        "日影盘","抱露花","竹风琴","萤石簇","潮音螺","榕荫编钟","枕风石","碎岩坡","蕨叶丛","野花甸","风蚀石拱"
     };
     static readonly string[] Greetings={
         "风在翻那本摊开的书。它会记得我们来过吗？",
@@ -48,7 +48,9 @@ internal sealed partial class WildPlaces : System.IDisposable {
         "竹筒有高有矮。风从中间穿过去，像在走楼梯。",
         "石头裂开了一道缝，里面还留着一整夜的星光。",
         "把耳朵贴近一点。听得见浪花落下的声音吗？",
-        "沿着编钟慢慢走，让旅伴从另一头过来，听两串钟声在树下相遇。"
+        "沿着编钟慢慢走，让旅伴从另一头过来，听两串钟声在树下相遇。",
+        "石面晒暖了。坐一会儿吧。","风把石缝里的种子吹到了坡下。",
+        "蕨叶背面还挂着雨珠。","草尖的花一齐倒向了背风坡。","石头给风留了一扇门。"
     };
     internal sealed class Scene {
         internal WildAtlas.Stop stop;
@@ -59,7 +61,7 @@ internal sealed partial class WildPlaces : System.IDisposable {
         internal int model,post=-1;
         internal bool close,seen,inside,showing,crowned;
         internal float blessed=-100;
-        internal float response,turn,since=-100,voiceAt=-100;
+        internal float response,turn,since=-100,voiceAt=-100,coverage=1;
         internal bool Large=>stop.feature==Feature.Refuge;
         internal string Name=>post>=0?RimSurface.Names[post]:Large?Refuges[stop.island]:Names[(int)stop.feature];
     }
@@ -142,6 +144,7 @@ internal sealed partial class WildPlaces : System.IDisposable {
     }
     void Pose(Scene s){
         response.SetVector(Answer,new Vector4(s.response,s.turn,.001f*(s.stop.seed%16181),s.seen?1:0));
+        VistaFade.Set(response,0,s.coverage);
         s.view.SetPropertyBlock(response);
     }
     internal string Nearby(int id,Vector3 p){
@@ -165,17 +168,25 @@ internal sealed partial class WildPlaces : System.IDisposable {
         foreach(var sites in all)foreach(var s in sites){
             var where=s.where;
             float d=(eye-where).sqrMagnitude;
-            float range=s.Large?625:eye.y-where.y>61?241:129;
+            float range=VistaFade.Range(eye.y-where.y,s.Large);
             bool visible=d<range*range && eye.y>-81;
             if(visible!=s.showing)s.view.enabled=s.showing=visible;
             if(visible){
-                float radius=(s.Large?65:32)+(s.close?5:0);
-                bool near=d<radius*radius;
+                float distance=Sqrt(d);
+                float fine=VistaFade.Fine(distance,s.Large);
+                bool near=fine>0;
                 if(near!=s.close){
                     var form=models[s.model];
                     s.filter.sharedMesh=near?form.art:form.far;
                     s.view.shadowCastingMode=near?ShadowCastingMode.TwoSided:ShadowCastingMode.Off;
                     s.close=near;
+                }
+                float veil=VistaFade.Cover(distance,eye.y,range);
+                float coverage=near?Min(fine,veil):veil;
+                if(coverage!=s.coverage){s.coverage=coverage;Pose(s);}
+                if(near && fine<veil){
+                    s.view.GetPropertyBlock(response);
+                    VistaFade.DrawRidge(paint,models[s.model].far,s.filter.transform,response,fine,veil);
                 }
             }
             float reach=s.Large?10:5.93f;

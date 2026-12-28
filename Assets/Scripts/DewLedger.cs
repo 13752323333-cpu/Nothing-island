@@ -82,6 +82,7 @@ internal sealed partial class DewLedger {
         ValidateInk();
         ValidateScrolls();
         ValidateDays();
+        ValidateVaults();
         ValidateCaches();
         if(follow<0 || follow>EndTrail || follow>0 && follow<=7 && Finished(follow-1) ||
            follow==8 && gathered>=3)follow=0;

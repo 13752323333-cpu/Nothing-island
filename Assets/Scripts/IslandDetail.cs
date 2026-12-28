@@ -170,13 +170,14 @@ public sealed class IslandDetail {
         // Soften the last few metres around *both* the player and the eye.
         // The mesh keeps its contact point. A cut to a dialogue camera can
         // reveal a patch of foreground before the traveller reaches it.
+        float bank=VistaFade.Coast(world,index,p);
         for(int j=visible.Count-1;j>=0;j--){
             var prop=visible[j];
             float r=prop.range;
             float d=Nearer(prop,p,eye);
             if(d>(r+3)*(r+3)){Hide(j);continue;}
-            if(r>100 || prop.growth==1 && d<r*r*(.66f*.66f))continue;
-            float size=Mathf.SmoothStep(.018f,1,Mathf.InverseLerp(r,r*.66f,Mathf.Sqrt(d)));
+            if(bank==1 && prop.growth==1 && d<r*r*(.66f*.66f))continue;
+            float size=Mathf.Max(.0002f,bank*Mathf.SmoothStep(0,1,Mathf.InverseLerp(r,r*.66f,Mathf.Sqrt(d))));
             if(Mathf.Abs(size-prop.growth)<.002f)continue;
             prop.growth=size;
             var scale=prop.full;

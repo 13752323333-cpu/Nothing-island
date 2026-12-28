@@ -52,7 +52,9 @@ Shader "Kongling/TrailSetting" {
     o.tint=v.color.rgb;
     TRANSFER_SHADOW(o);return o;
  }
- float4 frag(io i):SV_Target{
+ #include "VistaFade.cginc"
+        float4 frag(io i):SV_Target{
+            VistaClip(i.pos.xy);
     float3 eye=_WorldSpaceCameraPos-i.p;
     float d=length(eye);eye/=max(d,.001);
     float3 n=normalize(i.n);

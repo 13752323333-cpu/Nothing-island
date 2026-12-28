@@ -477,6 +477,7 @@ public sealed partial class IslandGame : MonoBehaviour {
 #endif
         float dt=Mathf.Min(Time.deltaTime,.06f);
         clock+=dt;
+        if(StepEcho(dt))return;
         StepVillageTime(dt);
         HandClock(dt);
         if(HandsFree)vitals.Tick(dt,duel.Active,rest);
@@ -822,6 +823,10 @@ public sealed partial class IslandGame : MonoBehaviour {
         float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
         GUI.matrix=Matrix4x4.Scale(Vector3.one*scale);
         float w=Screen.width/scale,h=Screen.height/scale;
+        if(echoVisit==null || echoVisit.cave==null)DrawShoreUI(w,h,scale);
+        EchoUI(w,h);
+    }
+    void DrawShoreUI(float w,float h,float scale){
         if(PackShowing){DrawSatchel(w,h);return;}
         if(PackBlocking && Event.current.isMouse){Event.current.Use();return;}
         if(landscaping){DrawParcels(w,h);return;}
@@ -960,6 +965,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
 #endif
     void OnDestroy(){
+        echoVisit?.cave?.Dispose();echoVisit=null;
         ReleaseSatchelArt();
         UnlockMouseLook();
         DisposePlots();

@@ -517,7 +517,8 @@ public sealed partial class Meadow {
                 if((q-p).sqrMagnitude<56)Sound?.Play(IslandSound.Fx.Flap,q,.18f,13,1.42f);
             }
         }
-        bool falling=onIsland==1||onIsland==3;
+        float shower=visible==1 || visible==3?VistaFade.Coast(this,visible,p):0;
+        bool falling=shower>0;
         if(falling!=petalsVisible){
             foreach(var petal in petals)petal.gameObject.SetActive(falling);
             petalsVisible=falling;
@@ -537,7 +538,12 @@ public sealed partial class Meadow {
             float along=Mathf.Max(0,Vector3.Dot(delta,axis));
             float gap=(delta-axis*along).sqrMagnitude;
             float open=Mathf.Max(Mathf.InverseLerp(.16f,.57f,gap),Mathf.InverseLerp(2.41f,3.39f,along));
-            float size=Mathf.SmoothStep(.001f,1,open);
+            // Retire a petal before its periodic coordinate wraps. A
+            // circling player sees a continuous shower, even from above.
+            var q=point-p;
+            float fringe=Mathf.Max(Mathf.Abs(q.x),Mathf.Abs(q.z));
+            float wrap=(1-VistaFade.Rise(10,13,fringe))*(1-VistaFade.Rise(4.75f,6,Mathf.Abs(q.y-3)));
+            float size=Mathf.Max(.001f,shower*wrap*Mathf.SmoothStep(0,1,open));
             if(size<1 || petals[i].localScale.x<1)petals[i].localScale=Vector3.one*size;
         }
     }

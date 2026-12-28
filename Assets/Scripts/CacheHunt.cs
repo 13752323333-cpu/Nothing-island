@@ -91,7 +91,7 @@ public sealed partial class IslandGame {
         }
     }
     void CacheTick(float dt,bool loose){
-        int region=FlightRules.Free(rain) && !deep.Active && !aloft?current:-1;
+        int region=FlightRules.Free(rain) && !deep.Active && !aloft?grove.Island:-1;
         if(caches.Island!=region)footpath.Invalidate();
         caches.Bind(meadow,craft,dew,region);
         if(caches.Island>=0)caches.Tick(dew,clock,loose?dt:0,p,view.transform.position,OtherScout);

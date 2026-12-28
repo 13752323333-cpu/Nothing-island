@@ -239,6 +239,12 @@ public sealed partial class IslandGame {
         kin.Animate(windClock,dt,rain,visitShore,p,self,
             room.Paired && friend.root.gameObject.activeInHierarchy?(Vector3?)other:null);
         if(ritual.Visiting)kin.PoseFamily();
+        if(island>=0){
+            var apron=meadow.wild.atlas.regions[island];
+            float cover=VistaFade.Station(apron.Edge(p),p.y);
+            kin.CoastLight(cover);
+            villagers?.CoastLight(cover);
+        }
         float fog=0;
         if(island>=0){
             if(!rain.Free(island))fog=1-.235f*rain.MainSteps(island)-.012f*(rain.Helped(island)-rain.MainSteps(island));

@@ -152,6 +152,9 @@ internal sealed class HerbGarden {
         Shader.SetGlobalVector(SprigA,a);
         Shader.SetGlobalVector(SprigB,b);
     }
+    MaterialPropertyBlock beacon;
+    readonly float[] shine=new float[DewLedger.FieldSlots];
+    readonly MeshRenderer[] views=new MeshRenderer[DewLedger.FieldSlots];
     readonly Transform[] sprigs=new Transform[DewLedger.FieldSlots];
     readonly bool[] visible=new bool[DewLedger.FieldSlots];
     readonly Vector3[][] plots=new Vector3[7][];
@@ -162,6 +165,12 @@ internal sealed class HerbGarden {
     public int Patch(int j)=>DewLedger.PatchIndex(Island,j);
     // These are fixed in island space so a player can return to a shoot
     // after a flight or a reload. Re-survey via CacheSurvey.Herbs.
+    internal static bool OnTrail(int island,Vector3 relative){
+        var here=new Vector2(relative.x,relative.z);
+        for(int i=0;i<DewLedger.Varieties;i++)
+            if((here-Trail[island*DewLedger.Varieties+i]).sqrMagnitude<2.35f*2.35f)return true;
+        return false;
+    }
     static readonly Vector2[] Trail={
         new Vector2(-37.321f,128.417f),
         new Vector2(146.642f,14.040f),
@@ -270,7 +279,8 @@ internal sealed class HerbGarden {
             for(int k=0;k<boxes.Length;k++)
                 if(WildAtlas.Region.Distance2(q,boxes[k])<(k>=3?121:49))return false;
             foreach(var site in sites)if(WildAtlas.Region.Distance2(q,site)<16)return false;
-            if(area.Nearest(q)<4.1f)return false;
+            if(area.Nearest(q)<4.1f || HearthMap.LotDistance(Island,q.x,q.z)<8.5f ||
+               area.AlongPath(q,-1.65f))return false;
             foreach(var place in area.sites)
                 if(WildAtlas.Region.Distance2(q,place.Door)<9)return false;
             return true;
@@ -307,6 +317,7 @@ internal sealed class HerbGarden {
                 break;
             }
         }
+        ShoreGrowth.Arrange(area,points,count);
         return count;
     }
     void Bind(Meadow world,ShoreKin company,int shore){
@@ -317,10 +328,15 @@ internal sealed class HerbGarden {
         Island=shore;
         if(shore<0){Count=0;return;}
         if(plots[shore]==null){
+            var stops=company.Sites;
+            if(shore!=company.Island){
+                stops=new Vector3[9];
+                for(int i=0;i<stops.Length;i++)stops[i]=world.wild.ShoreSite(shore,i);
+            }
             points=new Vector3[DewLedger.FieldSlots];
             for(int j=0;j<DewLedger.TrailSlots;j++)
-                points[j]=j<DewLedger.Patches?Find(world,company.Sites,j):TrailPlant(world,DewLedger.Species(j));
-            int used=Scatter(world,company.Sites);
+                points[j]=j<DewLedger.Patches?Find(world,stops,j):TrailPlant(world,DewLedger.Species(j));
+            int used=Scatter(world,stops);
             if(used<points.Length)System.Array.Resize(ref points,used);
             plots[shore]=points;
         }
@@ -337,6 +353,7 @@ internal sealed class HerbGarden {
                 if(visible[j]){sprigs[j].gameObject.SetActive(false);visible[j]=false;}
                 continue;
             }
+            bool arrived=!visible[j];
             var sprig=sprigs[j];
             if(!visible[j]){
                 if(!sprig)sprig=sprigs[j]=art.GrowSprig(DewLedger.Species(j));
@@ -344,7 +361,17 @@ internal sealed class HerbGarden {
                 sprig.gameObject.SetActive(true);visible[j]=true;
             }
             float left=book.shoots[Patch(j)];
-            float size=left<=0?1:.17f+.47f*SmoothStep(0,1,1-left/DewLedger.Regrow);
+            // A mature marker is never tied to a mesh scale threshold.
+            // Reveal it after the timer, then fade before pooling the plant.
+            float target=left>0?0:ShoreGrowth.Gleam(range);
+            if(arrived || shine[j]!=target){
+                shine[j]=arrived?target:MoveTowards(shine[j],target,Time.deltaTime*4);
+                beacon??=new MaterialPropertyBlock();
+                VistaFade.Set(beacon,0,shine[j]);
+                if(!views[j])views[j]=sprig.GetComponent<MeshRenderer>();
+                views[j].SetPropertyBlock(beacon);
+            }
+            float size=ShoreGrowth.Size(left);
             if(range>44*44)size*=1-SmoothStep(0,1,InverseLerp(44*44,60*60,range));
             if(Abs(sprig.localScale.x-size)>.0001f)sprig.localScale=Vector3.one*size;
         }

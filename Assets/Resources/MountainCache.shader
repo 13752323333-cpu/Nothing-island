@@ -13,6 +13,8 @@ Shader "Kongling/MountainCache" {
    #include "AutoLight.cginc"
    #include "Contact.cginc"
    #include "IslandAir.cginc"
+   #include "VistaFade.cginc"
+   float _Cliff;
    sampler2D _Loam;
     float4 _GateA,_GateB,_HeartA,_HeartB,_CaveLight;
     // Local light from the crystals and caps. Evaluate it on the rock
@@ -51,6 +53,11 @@ Shader "Kongling/MountainCache" {
        float3 n=normalize(i.n+.00001);
        float3 ray=_WorldSpaceCameraPos-i.p;
        float d=length(ray);
+       // Static cave silhouettes last well beyond interactive objects.
+       // The existing depth-tested cloud pass supplies the foreground mist.
+       float2 band=lerp(float2(42.,67.),float2(194.,307.),_Cliff);
+       float veil=smoothstep(band.x,band.y,d);
+       if(veil>0 && VistaNoise(i.pos.xy)<veil)discard;
        float3 eye=ray/max(.001,d);
        n=dot(n,eye)<0?-n:n;
        float3 L=_IslandSun;

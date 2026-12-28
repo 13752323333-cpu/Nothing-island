@@ -77,7 +77,9 @@ Shader "Kongling/SkyPort" {
             float weave=sin(uv.y*923.)*sin(uv.x*2301.);
             return cloth*(1.-.062*cos(a*12.)+.022*detail*weave);
         }
+        #include "VistaFade.cginc"
         float4 frag(io i):SV_Target{
+            VistaClip(i.pos.xy);
             float3 view=_WorldSpaceCameraPos-i.p;
             float d=length(view);clip(d-.16);
             view/=max(.001,d);

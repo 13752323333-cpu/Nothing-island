@@ -9,6 +9,8 @@ Shader "Kongling/Briar" {
         #include "UnityCG.cginc"
         #include "BranchWake.cginc"
         sampler2D _Sprigs,_Bark;
+        #include "VistaFade.cginc"
+        float4 _StandRange;
         float _Breeze;
         float3 PlantVertex(appdata_full v){
             float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
@@ -49,6 +51,7 @@ Shader "Kongling/Briar" {
                 float4 uv:TEXCOORD2;
                 float3 tint:COLOR;
                 float3 local:TEXCOORD3;
+                float2 band:TEXCOORD5;
                 SHADOW_COORDS(4)
             };
             io vert(appdata_full v){
@@ -56,6 +59,10 @@ Shader "Kongling/Briar" {
                 io o;
                 o.local=v.vertex.xyz;
                 o.p=PlantVertex(v);
+                float3 anchor=float3(unity_ObjectToWorld._m03,unity_ObjectToWorld._m13,unity_ObjectToWorld._m23);
+                float radius=distance(anchor,_WorldSpaceCameraPos);
+                o.band=float2(1.-smoothstep(_StandRange.x,_StandRange.y,radius),
+                              1.-smoothstep(_StandRange.z,_StandRange.w,radius));
                 o.pos=mul(UNITY_MATRIX_VP,float4(o.p,1));
                 o.n=UnityObjectToWorldNormal(v.normal);
                 float2 foot=float2(unity_ObjectToWorld._m03,unity_ObjectToWorld._m23);
@@ -81,6 +88,8 @@ Shader "Kongling/Briar" {
                 float3 axis=_WorldSpaceCameraPos-i.p;
                 float d=length(axis);
                 clip(d-.284);
+                float threshold=VistaNoise(i.pos.xy);
+                if(threshold<i.band.x || threshold>=i.band.y)discard;
                 if(abs(i.uv.z-4.)>.3 && abs(i.uv.z-7.)>.3)ClearCanopy(i.p,i.pos.xy);
                 float3 view=axis/max(.01,d);
                 float3 n=normalize(i.n+float3(0,.0001,0));

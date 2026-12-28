@@ -105,6 +105,7 @@ public sealed partial class IslandGame {
         }
         DewText(frame.x+18,y+10,323,NameOf(bookIsland),17,UiGold);
         LabelColored(new Rect(frame.xMax-54,y+10,46,29),"北",16,UiCeladon);
+        if(EchoWeek(frame))return;
         bool present=ByCaches && current==bookIsland;
         var you=page+huntMap.Project(p);
         for(int j=0;j<cacheMarks.Length;j++){
@@ -112,6 +113,7 @@ public sealed partial class IslandGame {
             var pin=page+huntMap.Project(CacheField.Site(meadow,bookIsland,j));
             if(!seen)pin+=new Vector2(Sin(j*5+bookIsland),Cos(j*5+bookIsland))*7;
             var actual=pin;
+            pin.y=Clamp(pin.y,frame.y+64,frame.yMax-52);
             // Spread close pins just enough to preserve individual hit targets.
             for(int loop=0;loop<12;loop++){
                 bool free=!present || (pin-you).sqrMagnitude>30*30;
@@ -119,7 +121,7 @@ public sealed partial class IslandGame {
                 if(free)break;
                 float angle=loop*2.4f;
                 pin=actual+new Vector2(Cos(angle),Sin(angle))*(26+loop*2);
-                pin.x=Clamp(pin.x,frame.x+20,frame.xMax-20);pin.y=Clamp(pin.y,frame.y+54,frame.yMax-52);
+                pin.x=Clamp(pin.x,frame.x+20,frame.xMax-20);pin.y=Clamp(pin.y,frame.y+64,frame.yMax-52);
             }
             cacheMarks[j]=pin;
             if((pin-actual).sqrMagnitude>21*21){
@@ -155,11 +157,14 @@ public sealed partial class IslandGame {
         Hairline(a,y+96,307);
         string price=live?"雨露 +"+dew.CacheValue(bookIsland,bookBox):"已开启";
         DewText(a+4,y+115,298,price,19,live?UiGold:UiMuted);
-        string progress=again?"回春匣 · "+DewLedger.CacheTitles[dew.springBoxes[bookIsland]]:
-            "还剩 "+(5-dew.Finds(bookIsland))+" 只";
-        DewText(a+4,y+174,299,progress,17,UiCeladon);
-        DewText(a+4,y+214,299,again?"回春 "+dew.springHarvest+" 次":
-            live && dew.Finds(bookIsland)==4?"已含集齐奖励 +8":"集齐 +8 雨露",15,UiMuted);
+        if(bookBox>=3)EchoGuide(a,y);
+        else{
+            string progress=again?"回春匣 · "+DewLedger.CacheTitles[dew.springBoxes[bookIsland]]:
+                "还剩 "+(5-dew.Finds(bookIsland))+" 只";
+            DewText(a+4,y+174,299,progress,17,UiCeladon);
+            DewText(a+4,y+214,299,again?"回春 "+dew.springHarvest+" 次":
+                live && dew.Finds(bookIsland)==4?"已含集齐奖励 +8":"集齐 +8 雨露",15,UiMuted);
+        }
         for(int i=0;i<cacheMarks.Length;i++){
             var at=new Vector2(a+31+i*61,y+297);
             bool selected=i==bookBox;

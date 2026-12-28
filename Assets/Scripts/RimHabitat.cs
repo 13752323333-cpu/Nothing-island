@@ -50,6 +50,7 @@ internal sealed partial class RimSurface {
         }
 
         Copse();
+        DressPost();
         var patches=new Dictionary<Vector2Int,WildAtlas.Patch>();
         void Clump(Vector3 d,Cover kind,float size){
             float length=d.magnitude;

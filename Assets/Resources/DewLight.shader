@@ -11,6 +11,7 @@ Shader "Kongling/DewLight" {
             #pragma target 3.0
             #include "UnityCG.cginc"
             float _WeatherTime;
+            float4 _VistaCut;
             struct Vary {
                 float4 pos:SV_POSITION;
                 float4 p:TEXCOORD0;
@@ -50,6 +51,7 @@ Shader "Kongling/DewLight" {
                 #ifndef UNITY_COLORSPACE_GAMMA
                     result.rgb=GammaToLinearSpace(result.rgb);
                 #endif
+                result.a*=1.-_VistaCut.y;
                 return result;
             }
             ENDCG

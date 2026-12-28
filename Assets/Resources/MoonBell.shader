@@ -40,6 +40,7 @@ Shader "Kongling/MoonBell" {
                 o.c=v.color.rgb;
                 return o;
             }
+            float4 _VistaCut;
             float4 frag(v2f i):SV_Target {
                 float3 eye=_WorldSpaceCameraPos-i.p;
                 float3 n=normalize(i.n);
@@ -65,7 +66,7 @@ Shader "Kongling/MoonBell" {
                 }
                 rgb*=.954+.058*sin(2.76*_WindTime+i.rest.y*7.);
                 rgb=IslandAir(rgb,i.p,length(eye));
-                return float4(rgb,saturate(opacity));
+                return float4(rgb,saturate(opacity)*(1.-_VistaCut.y));
             }
             ENDCG
         }

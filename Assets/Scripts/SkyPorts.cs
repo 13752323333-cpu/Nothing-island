@@ -99,10 +99,15 @@ internal sealed class SkyPorts : System.IDisposable {
                 sound?.Play(IslandSound.Fx.Chimes,dock.landing,.316f,34,.46f,.917f+.057f*(i%6));
             }
             float sq=(dock.origin-eye).sqrMagnitude;
-            bool visible=sq<585*585 && eye.y>-24;
+            // Even the silhouettes of travelling vessels are drawn through
+            // the sky mist. The CPU retires them only beyond the last pixel.
+            float d=Sqrt(sq);
+            float cover=VistaFade.Vessel(d,eye.y);
+            bool visible=cover>0;
             if(visible!=dock.view.enabled)dock.view.enabled=visible;
             if(!visible)continue;
-            bool close=sq<(dock.close?116*116:103*103);
+            float fine=1-VistaFade.Rise(86,125,d);
+            bool close=fine>0;
             if(dock.close!=close){
                 int k=i%SailBarge.Styles;
                 dock.filter.sharedMesh=close?near[k]:distant[k];
@@ -120,7 +125,11 @@ internal sealed class SkyPorts : System.IDisposable {
             dock.attention=MoveTowards(dock.attention,target,dt*1.96f);
             dock.fire=MoveTowards(dock.fire,dock.lit?1:.364f*dock.attention,dt*1.473f);
             block.SetVector(State,new Vector4(dock.attention,t,dock.fire,i*2.316f));
-            block.SetColor(Tint,Spool(i));dock.view.SetPropertyBlock(block);
+            block.SetColor(Tint,Spool(i));
+            VistaFade.Set(block,0,close?Min(fine,cover):cover);
+            dock.view.SetPropertyBlock(block);
+            if(close && fine<1 && cover>fine)
+                VistaFade.DrawRidge(textile,distant[i%SailBarge.Styles],dock.view.transform,block,fine,cover);
             if(sq>176*176)continue;
             Beacons(dock,t,i);
             if(aboard)Steps(p,dock,t,0);

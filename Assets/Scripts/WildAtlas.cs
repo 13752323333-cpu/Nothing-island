@@ -5,9 +5,9 @@ using static UnityEngine.Mathf;
 
 // A deterministic field survey. Scenery, wildlife, local stories, the map
 // and the camera all use these same coordinates. All distances are metres.
-internal sealed class WildAtlas {
+internal sealed partial class WildAtlas {
     internal enum Feature { Refuge, Nursery, MossLog, Birdhouse, StoneGate, Tea, Kites, Cairn, Apiary, Tidal,
-        Dial, MoonBloom, Pipes, Geode, Conch, Chimes, Count }
+        Dial, MoonBloom, Pipes, Geode, Conch, Chimes, Ledge, Scree, FernBed, Meadow, Arch, Count }
     internal enum Cover { Hazel, Fern, Grass, Blossom, Sapling, Reeds, Berries, Stones, Mushroom, Deadwood, Count }
     internal readonly struct Stop {
         internal readonly Vector3 point;
@@ -15,10 +15,11 @@ internal sealed class WildAtlas {
         internal readonly Feature feature;
         internal readonly int island,seed;
         internal readonly float size;
-        internal Stop(Vector3 p,Quaternion q,Feature what,int id,int roll,float scale){
+        internal Stop(Vector3 p,Quaternion q,Feature what,int id,int roll,float scale,bool surveyed=false){
             point=p;rotation=q;island=id;seed=roll;size=scale;
             // Exposed ridges and capes favour lower, wind-tolerant habitats.
             // Use separate seed bits for the family and the local variations.
+            if(surveyed){feature=what;return;}
             int patch=(roll>>5)%10;
             if(what==Feature.Cairn){
                 if(patch<3)what=id==0 || id==2 || id==3?Feature.MoonBloom:Feature.Geode;
@@ -52,7 +53,7 @@ internal sealed class WildAtlas {
             plants.Add(plant);
         }
     }
-    internal sealed class Region {
+    internal sealed partial class Region {
         internal readonly List<Stop> sites=new List<Stop>();
         internal readonly List<Patch> cells=new List<Patch>();
         internal readonly List<Vector3> existing=new List<Vector3>();
@@ -126,9 +127,10 @@ internal sealed class WildAtlas {
                 var facing=Quaternion.LookRotation(new Vector3(1,0,.38f));
                 sites.Add(new Stop(bank,facing,Feature.Chimes,id,5337,1));
             }
+            DressClearings();
             Understory();
             foreach(var cell in cells)cell.bounds.Expand(new Vector3(12,19,12));
-            patches.Clear();trunks.Clear();
+            patches.Clear(); // Keep the trunk index for herb habitat and clearance checks.
         }
         internal static float Distance2(Vector3 a,Vector3 b){
             float x=a.x-b.x,z=a.z-b.z;
@@ -302,6 +304,7 @@ internal sealed class WildAtlas {
                 if(d2>(large?17*17:9*9))continue;
                 float clear=large?5.37f:site.size*(site.feature switch{
                     Feature.Chimes=>3.12f,
+                    Feature.Arch or Feature.Ledge=>2.09f,
                     Feature.Tea or Feature.Tidal or Feature.StoneGate=>2.09f,
                     Feature.Birdhouse or Feature.Cairn or Feature.Kites=>.762f,
                     _=>1.36f
@@ -321,6 +324,9 @@ internal sealed class WildAtlas {
             var scale=new Vector3(size,h,size*(.71f+.52f*Roll()));
             var rotation=tilt*Quaternion.Euler(0,360*Roll(),0);
             if(OpenCountry.HasDowns(id) && HearthMap.LotDistance(id,q.x,q.z)<6.7f)return;
+            // Reserve the four surveyed herb stops even if a neighbouring
+            // clearing changes the forest. Do this after consuming the rolls.
+            if((tall || kind==Cover.Stones) && HerbGarden.OnTrail(id,q-origin))return;
             var key=Cell(q,27);
             if(!patches.TryGetValue(key,out var cell)){
                 patches.Add(key,cell=new Patch());cells.Add(cell);
@@ -375,6 +381,10 @@ internal sealed class WildAtlas {
                     if(Sin(a)>.814f)continue;
                     var p=q+look*Rad(a)*((major?5.6f:2.38f)+Roll()*(major?3.5f:2.58f));
                     var kind=site.feature switch{
+                        Feature.Scree or Feature.Arch=>j%3==0?Cover.Stones:Cover.Grass,
+                        Feature.FernBed=>j%3==0?Cover.Mushroom:Cover.Fern,
+                        Feature.Meadow=>j%3==0?Cover.Blossom:Cover.Grass,
+                        Feature.Ledge=>j%4==0?Cover.Fern:Cover.Grass,
                         Feature.Nursery=>j%2==0?Cover.Reeds:Cover.Fern,
                         Feature.MossLog=>j%2==0?Cover.Mushroom:id==5?Cover.Reeds:Cover.Fern,
                         Feature.Chimes=>j%3==0?Cover.Fern:Cover.Blossom,

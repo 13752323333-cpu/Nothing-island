@@ -3,6 +3,7 @@ Shader "Kongling/WindSilk" {
  CGINCLUDE
  #include "UnityCG.cginc"
  float _WindClock,_Reveal;
+ #include "VistaFade.cginc"
  float3 glide(appdata_full v){
     float3 p=v.vertex.xyz;
     if(v.texcoord.x>1.5){
@@ -16,7 +17,8 @@ Shader "Kongling/WindSilk" {
  }
  void visible(float3 p,float4 screen){
     float fade=(1-smoothstep(235,361,distance(p,_WorldSpaceCameraPos)))*_Reveal;
-    clip(fade-.0001-frac(52.982*frac(dot(floor(screen.xy),float2(.06711,.00584)))));
+    float v=VistaNoise(screen.xy);
+    if(v<_VistaCut.x || v>=1.-_VistaCut.y || v>=fade)discard;
  }
  ENDCG
  Pass {Cull Off

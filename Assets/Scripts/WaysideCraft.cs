@@ -44,6 +44,9 @@ internal sealed partial class WaysideCraft {
             case Feature.Geode:Vein();break;
             case Feature.Conch:Conch();break;
             case Feature.Chimes:ChimeStand();break;
+            case Feature.Ledge:RockSeat();break;
+            case Feature.Arch:Arch();break;
+            case Feature.Scree:case Feature.FernBed:case Feature.Meadow:Outlying(feature);break;
         }
     }
     internal Mesh Bake(string label,bool solid){

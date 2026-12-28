@@ -82,7 +82,9 @@ public static class CacheChecks {
                     delta=Vector3.ProjectOnPlane(route.Aim-pos,y);
                 }
                 float speed=lit && fast?TravelPace.Quick:TravelPace.Walk;
-                var p=motor.Glide(delta.normalized*speed,dt,false,false,ref landed,ref lift);
+                // A fixed-step test pilot should brake at a waypoint instead of
+                // alternating either side of a tight corner at sprint speed.
+                var p=motor.Glide(Vector3.ClampMagnitude(delta/dt,speed),dt,false,false,ref landed,ref lift);
                 length+=Vector3.Distance(pos,p);
                 pos=p;
             }
@@ -113,6 +115,7 @@ public static class CacheChecks {
         using var shore=new ShoreKin();
         using var craft=new DewCraft();
         using var field=new CacheField();
+        field.Survey(world,craft);
         var lens=new GameObject("Hollow visibility").AddComponent<Camera>();
         lens.enabled=false;
         lens.aspect=16f/9f;
@@ -259,14 +262,16 @@ public static class CacheChecks {
                     "lid or double trigger "+key);
             }
             d=DewLedger.Decode(JsonUtility.ToJson(d));
-            var rock=field.boxes[4].solid;
+            var rock=field.Cliff(i,4).solid;
             field.Bind(world,craft,d,-1);
             Need(Shader.GetGlobalVector("_CacheFoot").w==0,"grass after leaving "+i);
             Need(!field.boxes[4].root.gameObject.activeInHierarchy && field.Island<0,"parked collision "+i);
+            Need(field.Cliff(i,4).root.gameObject.activeInHierarchy &&
+                field.Cliff(i,4).root.GetComponent<MeshCollider>().sharedMesh==rock,"persistent vault "+i);
             var timer=System.Diagnostics.Stopwatch.StartNew();
             field.Bind(world,craft,d,i);
             timer.Stop();
-            Need(field.boxes[4].solid==rock && field.boxes[4].root.gameObject.activeInHierarchy,"return to hollow "+i);
+            Need(rock && field.Cliff(i,4).solid==rock && field.boxes[4].root.gameObject.activeInHierarchy,"return to hollow "+i);
             Debug.Log($"Cache return {i}: {timer.Elapsed.TotalMilliseconds:F2}ms");
             Need(d.Spring(i) && d.dew==(i+1)*54,"save after shore "+i);
             for(int j=0;j<field.boxes.Length;j++)

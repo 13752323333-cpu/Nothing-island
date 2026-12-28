@@ -455,7 +455,7 @@ public sealed class CloudHavens : IDisposable {
         bool sync=false;
         for(int i=0;i<Places.Length;i++){
             var center=Center(i,p);
-            bool visible=p.y>86 && (p-center).sqrMagnitude<425*425;
+            bool visible=p.y>48 && (p-center).sqrMagnitude<425*425;
             if(visible && !land[i]){
                 if(!paint)paint=new Material(Resources.Load<Shader>("Haven"));
                 Build(i);sync=true;

@@ -149,6 +149,10 @@ internal sealed partial class HearthMap : System.IDisposable {
         var t=scene.filter.transform;
         if(scene.Large){Refuge(Add(scene.Name,t,13,scene),scene.stop.island);return;}
         var kind=scene.stop.feature;
+        if(kind==Feature.Ledge){
+            Add(scene.Name,t,5,scene).Bench(V(-.12f,.389f,.207f),Z,0,-1,"坐上苔石");
+            return;
+        }
         if(kind==Feature.Tea){
             var h=Add(scene.Name,t,6,scene);
             h.Place(Use.Tea,"煮茶歇脚",V(.38f,0,1.97f),V(.53f,.55f,.66f),1.87f);
@@ -165,11 +169,12 @@ internal sealed partial class HearthMap : System.IDisposable {
             case Feature.Kites:use=Use.Kite;name="轻拽风筝线";break;
             case Feature.Tidal:use=Use.Row;name="坐进木舟";break;
             case Feature.Dial:use=Use.Chart;name="读日影";break;
+            case Feature.Arch:use=Use.Enter;name="穿过石拱";break;
             case Feature.StoneGate:use=Use.Enter;name="穿过花门";break;
             default:return;
         }
         var site=Add(scene.Name,t,6,scene);
-        if(kind==Feature.StoneGate)site.Door(Z*1.58f,-Z*1.58f,name);
+        if(kind==Feature.StoneGate || kind==Feature.Arch)site.Door(Z*1.58f,-Z*1.58f,name);
         else if(kind==Feature.Tidal){
             // Leave the coil on the other thwart free. Step over the
             // gunwale from the shore and sit facing the open bow.
@@ -266,7 +271,7 @@ internal sealed partial class WildPlaces {
             var region=atlas.regions[id];
             for(int j=0;j<areas[id].Length;j++){
                 var scene=areas[id][j];var stop=scene.stop;
-                bool gate=stop.feature==Feature.StoneGate;
+                bool gate=stop.feature==Feature.StoneGate || stop.feature==Feature.Arch;
                 if(!gate && stop.feature!=Feature.Tea)continue;
                 bool Clear(Vector3 at,Quaternion turn){
                     for(int k=gate?-4:1;k<=4;k++){

@@ -9,7 +9,21 @@ public sealed class CloudSea : MonoBehaviour {
     Texture3D noise;
     bool requestedDepth;
     float strength;
+    RenderTexture waterMask;
+    static readonly int WaterMask=Shader.PropertyToID("_CloudWaterMask");
+    static readonly int WaterEye=Shader.PropertyToID("_CloudWaterEye");
+
+    // Opaque image effects run before transparent rivers. Keep just the same
+    // half-size target until the last draw of this camera, including in photos.
+    void ReleaseMask(){
+        if(!waterMask)return;
+        Shader.SetGlobalVector(WaterEye,Vector4.zero);
+        Shader.SetGlobalTexture(WaterMask,Texture2D.blackTexture);
+        RenderTexture.ReleaseTemporary(waterMask);waterMask=null;
+    }
+    void OnPostRender()=>ReleaseMask();
     void OnDisable(){
+        ReleaseMask();
         if(eye && requestedDepth)eye.depthTextureMode&=~DepthTextureMode.Depth;
         requestedDepth=false;
     }
@@ -78,6 +92,7 @@ public sealed class CloudSea : MonoBehaviour {
     }
     [ImageEffectOpaque]
     void OnRenderImage(RenderTexture src,RenderTexture dst){
+        ReleaseMask();
         if(!air || !eye){Graphics.Blit(src,dst);return;}
         float tangent=Mathf.Tan(eye.fieldOfView*Mathf.Deg2Rad*.5f);
         air.SetVector("_East",transform.right*(tangent*eye.aspect));
@@ -92,6 +107,10 @@ public sealed class CloudSea : MonoBehaviour {
             Graphics.Blit(src,rt,air,0);
             air.SetTexture("_Mist",rt);
             Graphics.Blit(src,dst,air,1);
-        }finally{RenderTexture.ReleaseTemporary(rt);}
+            var p=transform.position;
+            Shader.SetGlobalTexture(WaterMask,rt);
+            Shader.SetGlobalVector(WaterEye,new Vector4(p.x,p.y,p.z,strength));
+            waterMask=rt;
+        }finally{if(!waterMask)RenderTexture.ReleaseTemporary(rt);}
     }
 }

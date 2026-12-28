@@ -46,18 +46,23 @@ public sealed partial class IslandGame {
         var ladders=new HashSet<HearthMap.Ladder>();
         var exhibits=new HashSet<string>();
         var houses=g.hearths.houses.ToArray();
-        int seats=0,doors=0,spots=0,boats=0;
+        int seats=0,doors=0,spots=0,boats=0,ledges=0;
         foreach(var h in houses)foreach(var s in h.items){
             if(s.volume>=0)books.Add(s.volume);
             if(s.Stairs)ladders.Add(s.ladder);
             if(s.Sitting)seats++;
-            if(s.use==Use.Row && s.Sitting)boats++;
+            if(s.use==Use.Row && s.Sitting){
+                boats++;
+                if(h.wild==null || !g.meadow.wild.atlas.regions[h.wild.stop.island].Waterline(h.origin.position))
+                    issues.Add("Dry mooring at "+h.origin.position);
+            }
+            if(s.Sitting && h.wild?.stop.feature==WildAtlas.Feature.Ledge)ledges++;
             var key=HearthMap.Workshop(s);
             if(key!=null && !exhibits.Add(key))issues.Add("Shared workshop save at "+h.name);
             if(s.use==Use.Enter)doors++;
             spots++;
         }
-        if(books.Count!=HearthBooks.Shelf.Length || seats<170 || boats<41 || ladders.Count<14 || doors<66 || exhibits.Count<8)
+        if(books.Count!=HearthBooks.Shelf.Length || seats<170 || boats<1 || boats+ledges<41 || ladders.Count<14 || doors<66 || exhibits.Count<8)
             issues.Add("Visit coverage fell below the furnished map.");
         foreach(var book in HearthBooks.Shelf)for(int i=0;i<3;i++)
             if(string.IsNullOrWhiteSpace(book.pages[i]) || string.IsNullOrWhiteSpace(book.headings[i]))issues.Add(book.title+" has an empty leaf");

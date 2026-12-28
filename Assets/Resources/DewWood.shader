@@ -43,7 +43,9 @@ Shader "Kongling/DewWood" {
                 return lerp(lerp(hash(k),hash(k+float2(1,0)),f.x),
                     lerp(hash(k+float2(0,1)),hash(k+1.),f.x),f.y);
             }
+            #include "VistaFade.cginc"
             float4 frag(Vary i):SV_Target{
+                VistaClip(i.pos.xy);
                 float3 n=normalize(i.n+.00001);
                 float3 v=normalize(_WorldSpaceCameraPos-i.at);
                 float3 p=i.p;

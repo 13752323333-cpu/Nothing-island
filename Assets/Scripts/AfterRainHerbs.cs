@@ -58,7 +58,7 @@ public sealed partial class IslandGame {
         string label=left>0?DewLedger.Herbs[type]+" · "+CeilToInt(left)+" 秒后长好":PickNames[type]+(j>=0 && dew.FirstSprig(grove.Patch(j))?" +3":"");
         return new DewGoal(i,j<0?p:grove.At(j),label,DewAct.Pick,2.68f);
     }
-    int LocalSprig()=>grove.Nearest(dew,p);
+    int LocalSprig()=>grove.Island==current?grove.Nearest(dew,p):-1;
     void GatherHerbs(){
         if(grove.Island<0)return;
         bool order=tracking>=DewLedger.HerbTrail && tracking<DewLedger.PickTrail;

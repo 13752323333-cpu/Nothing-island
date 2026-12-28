@@ -13,7 +13,7 @@ public sealed partial class DeepSea {
     };
     sealed class Harvest {
         internal Transform body,lid,light;
-        internal float opening;
+        internal float opening,shine;
         internal Vector3 Reach=>body.position+Vector3.up*1.27f;
     }
     readonly Harvest[] harvest=new Harvest[HarvestCount];
@@ -117,9 +117,15 @@ public sealed partial class DeepSea {
             if(site.lid){
                 site.opening=MoveTowards(site.opening,available?0:1,dt*1.96f);
                 site.lid.localRotation=Quaternion.Euler(-103*SmoothStep(0,1,site.opening),0,0);
-                if(site.light.gameObject.activeSelf!=available)site.light.gameObject.SetActive(available);
-            }else if(site.body.gameObject.activeSelf!=available)site.body.gameObject.SetActive(available);
-            if(available){
+            }else{
+                float left=book.seaRegrow[isle*DewLedger.SeaKinds+i];
+                float size=ShoreGrowth.Size(left);
+                if(Abs(site.body.localScale.x-size)>.0001f)site.body.localScale=Vector3.one*size;
+            }
+            site.shine=MoveTowards(site.shine,available?1:0,dt*3.8f);
+            if(site.light.gameObject.activeSelf!=(site.shine>0))site.light.gameObject.SetActive(site.shine>0);
+            site.light.localScale=Vector3.one*SmoothStep(0,1,site.shine);
+            if(site.light.gameObject.activeSelf){
                 site.light.localPosition=Y*(1.68f+.19f*Sin(t*1.73f+i));
                 site.light.localRotation=Quaternion.Euler(0,t*44+i*51,0);
             }

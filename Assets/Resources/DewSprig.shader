@@ -14,6 +14,7 @@ Shader "Kongling/DewSprig" {
    #include "AutoLight.cginc"
    #include "IslandAir.cginc"
    float _WindTime;
+   #include "VistaFade.cginc"
    struct IO {
        float4 pos:SV_POSITION;
        float3 p:TEXCOORD0;
@@ -26,7 +27,6 @@ Shader "Kongling/DewSprig" {
        IO o;
        float3 q=v.vertex.xyz;
        float kind=v.texcoord.x;
-       float scale=length(unity_ObjectToWorld._m01_m11_m21);
        float phase=_WindTime*1.83+dot(unity_ObjectToWorld._m03_m23,float2(.86,.41));
        // Equal displacements at equal heights keep every stem attached
        // to its flower. The root does not move, even on a steep bank.
@@ -36,7 +36,6 @@ Shader "Kongling/DewSprig" {
        v.normal.y-=2.*h*dot(v.normal.xz,breeze);
        if(kind>5.5){
            q.y+=.036*sin(phase*1.56);
-           if(scale<.94)q=0;
        }
        v.vertex.xyz=q;
        o.pos=UnityObjectToClipPos(v.vertex);
@@ -56,6 +55,7 @@ Shader "Kongling/DewSprig" {
        float nl=dot(n,_IslandSun);
        float sun=SHADOW_ATTENUATION(i);
        float k=i.leaf.z;
+       if(k>5.5)VistaClip(i.pos.xy);
        float3 c=i.tint*(float3(.44,.53,.57)+sun*_IslandLight*(.27+.68*saturate(nl)));
        float rim=pow(1.-saturate(dot(n,v)),3.);
        if(k<1.5 || abs(k-4.)<.5){

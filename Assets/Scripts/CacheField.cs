@@ -115,7 +115,52 @@ internal sealed class CacheField : IDisposable {
     // The largest payout is the 16-coin cave plus the final 8-coin bonus.
     readonly Transform[] drops=new Transform[24];
     int coins;
-    Material finish;
+    Material finish,rock;
+    readonly Box[] cliffs=new Box[14];
+    internal Box Cliff(int island,int slot)=>cliffs[island*2+slot-3];
+    // Permanent geography. Bake at loading time, before any shot of land.
+    // Only a small set of lids, coins and pickups is pooled by shore.
+    internal void Survey(Meadow world,DewCraft art){
+        if(rock)return;
+        rock=new Material(Resources.Load<Shader>("MountainCache"));
+        rock.SetFloat("_Cliff",1);
+        for(int island=0;island<world.wild.atlas.regions.Length;island++)
+        for(int slot=3;slot<=4;slot++){
+            var site=Site(world,island,slot);
+            float floor=IslandContact.Surface(site,1.34f);
+            if(Abs(site.y-floor)<.84f)site.y=floor;
+            var root=new GameObject((slot==3?"菌岩洞":"晶岩洞")+" · "+island).transform;
+            root.SetParent(art.root,false);
+            root.SetPositionAndRotation(site,Facing(island,slot));
+            var cave=cliffs[island*2+slot-3]=new Box{root=root,Cave=true};
+            BuildBed(cave,world.wild.atlas.regions[island],island,slot);
+        }
+        Physics.SyncTransforms();
+    }
+    void BuildBed(Box item,WildAtlas.Region region,int island,int slot){
+        var root=item.root;
+        var site=item.Foot;
+        var spin=root.rotation;
+        Vector3 Above(float x,float z){
+            var p=site+spin*new Vector3(x,0,z);
+            p.y=region.Surface(p);
+            return p;
+        }
+        item.Mouth=item.Cave?Above(0,slot==3?6.65f:7.75f):site;
+        var ground=new ForestMesh(2059+131*island+slot);
+        var lamps=item.Cave?new MaterialPropertyBlock():null;
+        if(item.Cave)MountainHollow.Shape(ground,island,slot,(x,z)=>Above(x,z).y-site.y,lamps);
+        MountainHollow.Bed(ground,island,slot);
+        var go=root.gameObject;
+        go.layer=IslandContact.Layer;
+        item.solid=ground.Bake("山岩与托座",true);
+        item.display=ground.Bake("岩龛与草木");
+        go.AddComponent<MeshCollider>().sharedMesh=item.solid;
+        go.AddComponent<MeshFilter>().sharedMesh=item.display;
+        var stone=go.AddComponent<MeshRenderer>();
+        stone.sharedMaterial=item.Cave?rock:finish;
+        if(lamps!=null)stone.SetPropertyBlock(lamps);
+    }
     BriarField cover;
     Transform group;
     WildAtlas.Region built;
@@ -174,6 +219,7 @@ internal sealed class CacheField : IDisposable {
             return;
         }
         Clear();
+        Survey(world,art);
         Island=island;
         built=region;
         if(!finish)finish=new Material(Resources.Load<Shader>("MountainCache"));
@@ -188,25 +234,12 @@ internal sealed class CacheField : IDisposable {
             root.SetParent(group,false);
             root.SetPositionAndRotation(site,spin);
             var item=boxes[slot]=new Box{root=root,Cave=slot>=3};
-            Vector3 Above(float x,float z){
-                var p=site+spin*new Vector3(x,0,z);
-                p.y=region.Surface(p);
-                return p;
-            }
-            item.Mouth=item.Cave?Above(0,slot==3?6.65f:7.75f):site;
-            var ground=new ForestMesh(2059+131*island+slot);
-            var lamps=item.Cave?new MaterialPropertyBlock():null;
-            if(item.Cave)MountainHollow.Shape(ground,island,slot,(x,z)=>Above(x,z).y-site.y,lamps);
-            MountainHollow.Bed(ground,island,slot);
-            var go=root.gameObject;
-            go.layer=IslandContact.Layer;
-            item.solid=ground.Bake("山岩与托座",true);
-            item.display=ground.Bake("岩龛与草木");
-            go.AddComponent<MeshCollider>().sharedMesh=item.solid;
-            go.AddComponent<MeshFilter>().sharedMesh=item.display;
-            var stone=go.AddComponent<MeshRenderer>();
-            stone.sharedMaterial=finish;
-            if(lamps!=null)stone.SetPropertyBlock(lamps);
+            if(item.Cave){
+                // The treasure may sleep, but it cannot take the mountainside with it.
+                var door=Cliff(island,slot);
+                root.SetPositionAndRotation(door.Foot,door.root.rotation);
+                item.Mouth=door.Mouth;
+            }else BuildBed(item,region,island,slot);
             bool fine=slot==2 || slot==4;
             string key="匣 "+island+(fine?" 锦":" 松");
             Transform Piece(string name,Action<ForestMesh> build,Vector3 at,bool solid){
@@ -324,7 +357,8 @@ internal sealed class CacheField : IDisposable {
             live&=box.angle==0;
             if(live!=box.seal.gameObject.activeSelf)box.seal.gameObject.SetActive(live);
             float distance=(box.Foot-feet).sqrMagnitude;
-            bool shine=live && distance<42*42;
+            float gleam=live?ShoreGrowth.Gleam(distance):0;
+            bool shine=gleam>0;
             if(shine!=box.glint.gameObject.activeSelf)box.glint.gameObject.SetActive(shine);
             if(!shine)continue;
             float pulse=.5f+.5f*Cos(3.1f*t+3.33f*i);
@@ -332,7 +366,7 @@ internal sealed class CacheField : IDisposable {
             star.localPosition=Y*(1.47f+.124f*pulse);
             var axis=eye-star.position;
             if(axis.sqrMagnitude>.0001f)star.rotation=Quaternion.LookRotation(axis)*Quaternion.Euler(0,0,t*48);
-            star.localScale=Vector3.one*((.079f+.117f*pulse*pulse)*Clamp(Sqrt(distance)*.129f,1,2.46f));
+            star.localScale=Vector3.one*(gleam*(.079f+.117f*pulse*pulse)*Clamp(Sqrt(distance)*.129f,1,2.46f));
         }
         if(opening>=0){
             var box=boxes[opening];
@@ -365,5 +399,10 @@ internal sealed class CacheField : IDisposable {
         Array.Clear(boxes,0,boxes.Length);
         Array.Clear(drops,0,drops.Length);
     }
-    public void Dispose(){Clear();IslandResources.Free(finish);finish=null;}
+    public void Dispose(){
+        Clear();
+        for(int j=0;j<cliffs.Length;j++){cliffs[j]?.Release();cliffs[j]=null;}
+        IslandResources.Free(rock);rock=null;
+        IslandResources.Free(finish);finish=null;
+    }
 }

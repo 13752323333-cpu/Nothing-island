@@ -8,6 +8,7 @@ Shader "Kongling/Wayside" {
         CGINCLUDE
         #include "UnityCG.cginc"
         #include "BranchWake.cginc"
+        #include "VistaFade.cginc"
         float _Breeze;
         float4 _Answer;
         float4 _BellLeft,_BellRight;
@@ -105,6 +106,7 @@ Shader "Kongling/Wayside" {
             float4 frag(io i):SV_Target{
                 float3 cam=_WorldSpaceCameraPos-i.p;
                 float d=length(cam);
+                VistaClip(i.pos.xy);
                 clip(d-.179);
                 float3 view=cam/max(.01,d);
                 float3 n=normalize(i.n+float3(.00001,0.,0.));

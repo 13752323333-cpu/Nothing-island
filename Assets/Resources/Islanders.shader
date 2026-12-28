@@ -35,7 +35,9 @@ Shader "Kongling/Islanders" {
             TRANSFER_SHADOW(o);
             return o;
         }
+        #include "VistaFade.cginc"
         float4 frag(io i):SV_Target{
+            VistaClip(i.pos.xy);
             float3 v=_WorldSpaceCameraPos-i.world;
             float d=max(.001,length(v));v/=d;
             float3 n=normalize(i.n+.00001);

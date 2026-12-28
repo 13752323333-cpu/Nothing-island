@@ -9,7 +9,7 @@ Shader "Kongling/Wilding" {
  #include "UnityCG.cginc"
  #include "AutoLight.cginc"
  #include "IslandAir.cginc"
- float _Breeze,_GroveCalm;
+ float _Breeze,_GroveCalm,_VergeLoss;
  #include "BranchWake.cginc"
  #include "LeafPaint.cginc"
  #include "SunGrass.cginc"
@@ -26,7 +26,7 @@ Shader "Kongling/Wilding" {
     float3 p=v.vertex.xyz;
     float h=max(0,v.texcoord1.x),flex=v.texcoord1.y;
     float d=distance(p,_Traveller);
-    float fade=smoothstep(13,19,d);
+    float fade=max(smoothstep(13,19,d),_VergeLoss);
     float wave=sin(dot(p.xz,float2(.75,.36))-_Breeze*1.46+.82*sin(.63*_Breeze+p.z*.84));
     if(flex>1.2){
         float sweep=GrassWave(p.xz,_Breeze);

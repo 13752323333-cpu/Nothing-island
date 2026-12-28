@@ -6,6 +6,7 @@ Shader "Kongling/SkyRivers" {
  #pragma vertex vert
  #pragma fragment frag
  #include "UnityCG.cginc"
+ #include "CloudWater.cginc"
  #include "IslandAir.cginc"
  float _Breeze,_WaterView;
  struct io { float4 pos:SV_POSITION;float2 uv:TEXCOORD0;float3 p:TEXCOORD1;float3 n:TEXCOORD2; };
@@ -58,11 +59,7 @@ Shader "Kongling/SkyRivers" {
     float opacity=smoothstep(.095,.57,current-.24*disperse);
     float gaps=smoothstep(.045,.16,abs(x-.32+.04*rolls))*smoothstep(.01,.1,abs(x-.76-.052*rolls));
     float alpha=edge*smoothstep(0,.061,y)*mist*lerp(.86,(.11+.67*opacity)*(.49+.51*gaps),fall);
-    // The cloud pass runs before transparent water. Retire distant
-    // curtains and the valley falls hidden below the cloud deck.
-    float high=smoothstep(76,139,_WorldSpaceCameraPos.y);
-    float clear=1-high*(1-smoothstep(65,154,i.p.y));
-    alpha*=clear*(1-smoothstep(166,329,d));
+    alpha*=WaterThroughCloud(i.pos.xy,i.p)*(1-smoothstep(166,329,d));
     return float4(c,alpha*(1-_WaterView));
  }
  ENDCG

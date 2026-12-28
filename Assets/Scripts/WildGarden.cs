@@ -73,9 +73,13 @@ internal sealed class WildGarden {
 #endif
     static int Wrap(int i)=>(i%Span+Span)%Span;
     public void Tick(Vector3 p,int id){
-        if(id<0 && p.y> -10 && p.y<48 && HiddenCove.Above(p))id=HiddenCove.Index;
+        if(id<0 && p.y> -10 && p.y<48 && world.wild.atlas.regions[HiddenCove.Index].Edge(p)>-11)id=HiddenCove.Index;
         float baseY=id<0?0:id==HiddenCove.Index?HiddenCove.Floor(p):world.chart.islands[id].Floor(p);
-        if(id<0 || Mathf.Abs(p.y-baseY)>15){
+        // Camera altitude must not retire the entire 5 x 5 ring in one frame.
+        float cover=VistaFade.Coast(world,id,p)*(1-VistaFade.Rise(10,20,Mathf.Abs(p.y-baseY)));
+        if(id==HiddenCove.Index && p.y<0)cover*=VistaFade.Rise(-10,-3,p.y);
+        material.SetFloat("_VergeLoss",1-cover);
+        if(cover<=0){
             if(island!=-1)foreach(var t in tiles)t.view.enabled=false;
             island=-1;
             return;

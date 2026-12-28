@@ -13,6 +13,7 @@ public sealed partial class IslandGame {
     bool sailing,leftSkiff;
     int tracking {get=>dew==null?-1:dew.follow-1;set=>dew.follow=value+1;}
     int petId=-1,vistaId=-1,returnedTo=-1;
+    readonly VistaGroup homeView=new VistaGroup(),weatherView=new VistaGroup();
     float holdDew,patAge,petHeight,skiffAngle;
     Transform buddy,friendStar,vista,droplet,beacon,keepsake,lamp,visitor,nest;
     bool FreeToVisit=>CanForage && craft.terrace && FlightRules.Free(rain);
@@ -27,6 +28,7 @@ public sealed partial class IslandGame {
         var saved=DewLedger.Load();
         craft=new DewCraft();dress=new DewDress();
         dew=saved;
+        caches.Survey(meadow,craft);
         var echoOutfit=new DewDress();
         mirrors.DressEcho=body=>echoOutfit.Pose(body,craft,dew);
         beacon=craft.Spark(null);
@@ -102,7 +104,8 @@ public sealed partial class IslandGame {
         if(!DewReady)return;
         bool loose=!PackBlocking && CanForage && !dewOpen && !sailing;
         bool play=!PackBlocking && DewPlaying;
-        grove.Step(craft,dew,meadow,kin,kin.Island==current && !deep.Active && !aloft?kin.Island:-1,p);
+        int bank=deep.Active || aloft?-1:ShoreGrowth.Neighbour(meadow,current,p,view.transform.position,grove.Island);
+        grove.Step(craft,dew,meadow,kin,bank,p);
         grove.Shade(p);
         if(loose)dew.Grow(dt);
         CacheTick(dt,loose);
@@ -138,11 +141,12 @@ public sealed partial class IslandGame {
         bool scene=!ritual.Talking && !study.Showing && !duel.Active && trial==null && transfer<0;
         StepSkiffs(scene,dt);
         if(!craft.terrace)return;
-        bool show=p.y>craft.Home.y-38 && (p-craft.Home).sqrMagnitude<125*125;
-        if(craft.terrace.gameObject.activeSelf!=show)craft.terrace.gameObject.SetActive(show);
+        float terraceLight=VistaFade.Terrace(p-craft.Home);
+        bool show=terraceLight>0;
+        homeView.Show(craft.terrace,terraceLight);
         if(show && (p-craft.Home).sqrMagnitude<30*30)craft.HomeFriends(dew,clock);
         StepPet(dt,scene || duel.Wild);
-        StepWeather(play,scene || duel.Wild);
+        StepWeather(play,scene || duel.Wild,dt);
         StepReturns(scene || duel.Wild);
     }
     void DewGuide(bool play){
@@ -324,14 +328,25 @@ public sealed partial class IslandGame {
             friendStar.SetPositionAndRotation(basePoint+Vector3.up*(petHeight+.19f+.034f*Sin(clock*3.5f)),Quaternion.Euler(0,clock*68,0));
         }
     }
-    void StepWeather(bool play,bool scene){
+    void StepWeather(bool play,bool scene,float dt){
         var g=WeatherGoal();
         bool here=scene && InDewRegion(g);
+        // Fade the old weather at its own anchor before switching shore
+        // or species. Never move a visible flock across the island.
+        if(vistaId!=dew.weather && vista && weatherView.Visibility>0){
+            weatherView.Show(vista,MoveTowards(weatherView.Visibility,0,dt*2.8f));
+            droplet.gameObject.SetActive(false);
+            return;
+        }
         if(vistaId!=dew.weather){
             DewCraft.Release(vista);vista=null;vistaId=dew.weather;
         }
         if(here && !vista)vista=vistaId==2?winds.PassingRays(craft.root):craft.Vista(vistaId);
-        if(vista)vista.gameObject.SetActive(here);
+        if(vista){
+            float target=here?1:0;
+            if(here && !g.Sky && !g.Below)target*=VistaFade.Coast(meadow,g.shore,p);
+            weatherView.Show(vista,MoveTowards(weatherView.Visibility,target,dt*1.65f));
+        }
         if(here){
             var at=WeatherCentre();
             float speed=vistaId==3?21:vistaId==1?1.1f:vistaId==2?12:7;
@@ -343,7 +358,7 @@ public sealed partial class IslandGame {
         droplet.gameObject.SetActive(here && dew.gathered<3);
         if(!here || dew.gathered>=3)return;
         droplet.SetPositionAndRotation(g.at,Quaternion.Euler(0,clock*110,0));
-        droplet.localScale=Vector3.one*(1.41f+.22f*Sin(clock*4));
+        droplet.localScale=Vector3.one*((1.41f+.22f*Sin(clock*4))*weatherView.Visibility);
         if(play && Within(g)){
             int gift=dew.Gather();Ring();CloseSound(IslandSound.Fx.Drops,.25f);
             Say(DewLedger.Events[vistaId]+(gift>0?"    ·    雨露 +"+gift:"    ·    光滴 "+dew.gathered+" / 3"));

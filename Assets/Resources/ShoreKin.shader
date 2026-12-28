@@ -247,7 +247,9 @@ Shader "Kongling/ShoreKin" {
                 TRANSFER_SHADOW(o);
                 return o;
             }
-            float4 frag(v2f i):SV_Target{
+            #include "VistaFade.cginc"
+        float4 frag(v2f i):SV_Target{
+            VistaClip(i.pos.xy);
                 float3 eye=_WorldSpaceCameraPos-i.p;
                 float3 n=normalize(i.n+.00001);
                 float rim=pow(1-saturate(abs(dot(normalize(eye),n))),3);

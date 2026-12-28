@@ -17,9 +17,13 @@ Shader "Kongling/Haven" {
     }
     return p;
  }
+ #include "VistaFade.cginc"
  void visible(float3 p,float4 screen){
     float d=distance(p,_WorldSpaceCameraPos);
-    clip(1-smoothstep(250,354,d)-.0001-frac(52.982*frac(dot(floor(screen.xy),float2(.06711,.00584)))));
+    // Reveal the upper gardens gradually as the camera climbs through
+    // the cloud deck. The later depth pass still integrates the real cloud.
+    float cover=smoothstep(63,108,_WorldSpaceCameraPos.y)*(1-smoothstep(250,354,d));
+    if(VistaNoise(screen.xy)>=cover)discard;
  }
  ENDCG
  Pass {Cull Off
