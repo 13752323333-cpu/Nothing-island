@@ -18,7 +18,7 @@ public sealed class Spirit {
     internal float WingPhase=>wingPhase;
     const float DefaultSmile=.94f;
     public const float FlightSwingPeriod=3.12f;
-    float smile,curiosity,focus;
+    float smile,lipMotion,curiosity,focus;
     bool airborne;
     internal float leafBrush;
     internal InkDuel Casting;
@@ -41,7 +41,7 @@ public sealed class Spirit {
         rig=next;
         Male=male;
         gestures=new SpiritGestures(male);
-        focus=curiosity=0;
+        focus=curiosity=lipMotion=0;
         smile=DefaultSmile;
         rig.Expression(0,smile,0,0);
         rig.model.gameObject.SetActive(true);
@@ -75,8 +75,18 @@ public sealed class Spirit {
         return point.y-baseline-(Mathf.Abs(slope)<.22f?slope:0);
     }
 
+    // The zero end of Open smile is the authored lip-contact pose. Hold
+    // that exact shape briefly, then part the lips more slowly. Drive the
+    // pauses from pose time so turns, speed changes and stops don't restart them.
+    float LipContact(float t){
+        float phase=Mathf.Repeat(t-(Male?.87f:0),14.6f);
+        float shortRest=Ease(1.66f,2.35f,phase)-Ease(2.91f,3.86f,phase);
+        float longRest=Ease(8.12f,9.04f,phase)-Ease(10.27f,11.35f,phase);
+        return shortRest+longRest;
+    }
+
     void Expression(float t,float dt,bool cut,float drift,float rush,float sit,float reach,float breath,
-                    float listen,float spin,SpiritGestures.Pose acting){
+                    float listen,float spin,SpiritGestures.Pose acting,bool scripted){
         // Stagger the two travelers' blinks. Close quickly and reopen more
         // gradually, with an occasional small second blink after a glance.
         float cycle=Mathf.Repeat(t+(Male?1.73f:0),10.14f);
@@ -95,9 +105,13 @@ public sealed class Spirit {
         float EaseTo(float a,float b,float speed)=>cut?b:Mathf.Lerp(a,b,1-Mathf.Exp(-dt*speed));
         // The pupils find the new direction just before the chin catches up.
         focus=EaseTo(focus,Mathf.Clamp(look,-1,1),21);
-        smile=EaseTo(smile,Mathf.Clamp01(joy),joy>smile?7.2f:4.6f);
+        // Smooth the expression independently of lip contact. Smoothing
+        // the product would leave a slit even at the closed end of the curve.
+        smile=cut?DefaultSmile:EaseTo(smile,Mathf.Clamp01(joy),joy>smile?7.2f:4.6f);
+        lipMotion=cut?0:Mathf.MoveTowards(lipMotion,scripted?0:1,dt/.85f);
+        float contact=LipContact(t)*Mathf.SmoothStep(0,1,lipMotion)*(1-reach);
         curiosity=EaseTo(curiosity,Mathf.Clamp01(brow),12);
-        rig.Expression(close,smile,curiosity*(1-.57f*close),focus);
+        rig.Expression(close,smile*(1-contact),curiosity*(1-.57f*close),focus);
     }
 
     public void Put(Vector3 p,float heading,float speed,int mode,float t,float floor,float rainShot=-1,bool joined=false,bool hopping=false){
@@ -193,7 +207,7 @@ public sealed class Spirit {
         var aim=Flex(look)*Quaternion.Euler(0,turn,lean);
         rig.neck.Follow(Quaternion.Slerp(Quaternion.identity,aim,.29f),elapsed,19,104);
         rig.head.Follow(Quaternion.Slerp(Quaternion.identity,aim,.71f),elapsed,22,202);
-        Expression(t,dt,cut,drift,rush,sit,reach,breath,listen,spin,acting);
+        Expression(t,dt,cut,drift,rush,sit,reach,breath,listen,spin,acting,rainShot>=0);
 
         float locks=Mathf.Max(swim,Mathf.Max(sit,Mathf.Max(reach,lift)));
         // Time drives the swing even when the character hovers in place.

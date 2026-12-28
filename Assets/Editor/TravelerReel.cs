@@ -35,14 +35,17 @@ public static class TravelerReel {
     [MenuItem("Kongling/Player/Render reference angles")]
     public static void Profiles()=>Record(true,profiles:true);
 
+    [MenuItem("Kongling/Player/Render smile and lip contact")]
+    public static void Smiles()=>Record(false,smiles:true);
+
     static float Ease(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
-    static void Record(bool stills,bool gestures=false,bool details=false,bool orbits=false,bool profiles=false,bool motion=false){
+    static void Record(bool stills,bool gestures=false,bool details=false,bool orbits=false,bool profiles=false,bool motion=false,bool smiles=false){
         if(EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)
             throw new InvalidOperationException("Stop Play before rendering the travelers.");
         var oldTarget=RenderTexture.active;
         bool async=ShaderUtil.allowAsyncCompilation;
         var scene=EditorSceneManager.NewPreviewScene();
-        var prefix=motion?"Motion-":profiles?"Profiles-":orbits?"Orbit-":details?"Details-":gestures?"Gestures-":"Hover-";
+        var prefix=smiles?"Smiles-":motion?"Motion-":profiles?"Profiles-":orbits?"Orbit-":details?"Details-":gestures?"Gestures-":"Hover-";
         var folder=Path.GetFullPath("Build/Photos/"+prefix+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
         int width=profiles?1792:details?832:gestures?Width*2:Width;
         int height=profiles?2016:Height;
@@ -68,6 +71,10 @@ public static class TravelerReel {
             backdrop.transform.SetParent(cam.transform,false);
             backdrop.transform.localPosition=Vector3.forward*10;
             backdrop.GetComponent<MeshRenderer>().sharedMaterial=pool;
+            if(smiles){
+                RecordSmiles(scene,cam,pool,backdrop.transform,image,folder);
+                return;
+            }
             if(orbits){
                 RecordOrbits(scene,cam,pool,backdrop.transform,image,folder,stills);
                 return;
@@ -120,6 +127,43 @@ public static class TravelerReel {
             RenderTexture.ReleaseTemporary(target);
             Object.DestroyImmediate(image);Object.DestroyImmediate(pool);
         }
+    }
+
+    // Follow the head without setting any blend shape in the preview.
+    // The first pause is seen head-on, the second in flight from the side.
+    static void RecordSmiles(Scene scene,Camera cam,Material pool,Transform background,Texture2D frame,string folder){
+        const int fps=30,count=14*fps;
+        var actors=new[]{new Spirit(false),new Spirit(true)};
+        foreach(var actor in actors)SceneManager.MoveGameObjectToScene(actor.root.gameObject,scene);
+        var heads=actors.Select(a=>a.root.GetComponentsInChildren<Transform>().Single(b=>b.name=="Head")).ToArray();
+        using var girl=new LumenShots.PosePreview(actors[0].root);
+        using var boy=new LumenShots.PosePreview(actors[1].root);
+        pool.SetFloat("_Study",2);
+        pool.SetVector("_Layout",new Vector4(720*cam.aspect,720,0,570));
+        for(int i=0;i<count;i++){
+            if(!Application.isBatchMode && i%6==0 && EditorUtility.DisplayCancelableProgressBar(
+                "空灵岛","渲染微笑与合唇",i/(float)count))return;
+            float t=i/(float)fps;
+            float turn=Ease(4.8f,7.8f,t)-Ease(12.1f,14,t);
+            for(int j=0;j<2;j++){
+                var hero=actors[j];
+                actors[1-j].root.gameObject.SetActive(false);
+                hero.root.gameObject.SetActive(true);
+                hero.Put(Vector3.up*(2*Ease(6,7,t)),0,5*Ease(6,8,t),t>=6?1:0,t,0);
+                (j==0?girl:boy).Sample();
+                float side=j==0?1:-1;
+                var dir=Quaternion.Euler(0,side*turn*42,0)*Vector3.forward;
+                var pivot=heads[j].position+Vector3.up*.10f+Vector3.forward*.072f;
+                cam.transform.SetPositionAndRotation(pivot+dir*4,Quaternion.LookRotation(-dir));
+                cam.orthographicSize=.279f-.036f*turn;
+                background.localScale=new Vector3(cam.aspect,1,1)*(2*cam.orthographicSize);
+                pool.SetVector("_Flow",new Vector4(t,side*.5f,0,0));
+                cam.Render();RenderTexture.active=cam.targetTexture;
+                frame.ReadPixels(new Rect(0,0,Width,Height),j*Width,0,false);
+            }
+            File.WriteAllBytes(Path.Combine(folder,$"Smile{i+1:D4}.jpg"),frame.EncodeToJPG(97));
+        }
+        Debug.Log("Completed smiles "+folder);
     }
 
     // Watch both performances in a shared shot, driven by the very same

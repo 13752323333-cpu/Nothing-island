@@ -385,6 +385,39 @@ public static class TravelerChecks {
         }
     }
 
+    static void TestMouth(Spirit actor,SkinnedMeshRenderer face,Mesh mesh,int hz){
+        int key=face.sharedMesh.GetBlendShapeIndex("Open smile");
+        float Opening()=>face.GetBlendShapeWeight(key);
+        float last=94,peakRate=0;
+        int contacts=0,held=0;
+        bool sealedLips=false;
+        for(int i=0;i<=14*hz;i++){
+            float t=i/(float)hz;
+            bool flying=t>=6;
+            var p=Vector3.up*(2*Mathf.SmoothStep(0,1,t-6));
+            actor.Put(p,23*Mathf.Sin(t*.6f),flying?6:0,flying?1:0,t,0);
+            float opening=Opening();
+            if(!(opening>=0 && opening<=100) || (i==0 && Mathf.Abs(opening-94)>.01f))
+                throw new InvalidDataException($"Mouth at {t:F3}: {opening}");
+            peakRate=Mathf.Max(peakRate,Mathf.Abs(opening-last)*hz);
+            bool contact=opening<.01f;
+            if(contact && !sealedLips){
+                if(flying!=(contacts==1))throw new InvalidDataException("Unexpected lip contact at "+t);
+                contacts++;
+            }
+            if(contact)held++;
+            if(contact!=sealedLips || (last>=50)!=(opening>=50)){
+                face.BakeMesh(mesh,true);
+                VerifyPortrait(face,mesh);
+            }
+            sealedLips=contact;
+            last=opening;
+        }
+        string result=$"Lip motion {hz} Hz, contacts {contacts}, held {held/(float)hz:F2}s, peak {peakRate:F1} %/s";
+        if(contacts!=2 || held<1.6f*hz || last<75 || peakRate>245)throw new InvalidDataException(result);
+        Debug.Log(result);
+    }
+
     // Look along the hand itself so the check survives turns and arm roll.
     // A relaxed hand curls towards its thumb pad, little finger closing last.
     static void VerifyFingers(Transform[] joints){
@@ -422,6 +455,7 @@ public static class TravelerChecks {
         int frames=0;
         var mesh=new Mesh();
         try{
+            foreach(int hz in new[]{30,60,120})TestMouth(actor,face,mesh,hz);
             for(int k=0;k<=660;k++){
                 float t=k/60f;
                 float speed=k<60||k>=420?0:6;
