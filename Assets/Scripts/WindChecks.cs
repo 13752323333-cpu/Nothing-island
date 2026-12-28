@@ -17,7 +17,20 @@ internal static class WindChecks {
             count++;
         }
         Require(!takes.Find(WindLines.FirstCall) && !takes.Find(WindLines.MyName),"voiced thought");
-        if(count>0)Debug.Log("Feng voice bank passed: "+count+" recordings.");
+        if(count>0){
+            foreach(string line in new[]{WindLines.Rest,WindLines.AskToSit,WindLines.SitTogether})
+                Require(takes.Find(line),"missing seated recording "+line);
+            Debug.Log("Feng voice bank passed: "+count+" recordings.");
+        }
+        var seat=new WindStory();
+        var seated=new WindStory.Visit{place=1,rest=true};
+        var greeting=seat.Step(seated,1.5f,false);
+        Require(greeting==WindLines.Arrival[1],"arrival before rest");
+        seat.Started(greeting);seat.Finished(greeting);
+        Require(seat.Step(seated,2.4f,false)==null,"rest interrupts greeting");
+        Require(seat.Step(seated,.3f,false)==WindLines.Rest,"rest cue");
+        seat.Started(WindLines.Rest);seat.Finished(WindLines.Rest);
+        Require(seat.Step(seated,6,false)==null,"repeated rest");
         for(int i=0;i<WindLines.Arrival.Length;i++){
             int id=WindStory.Place(i<7?i:-1,i>=7 && i<14?i-7:-1,i>=14 && i<=18,i>=14 && i<18?i-14:-1);
             Require(id==i && WindLines.Wander[i].Length>0,"region "+i);

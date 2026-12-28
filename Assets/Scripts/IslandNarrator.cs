@@ -131,7 +131,8 @@ internal sealed class IslandNarrator : IDisposable {
         // A missing Windows voice must never suppress a recorded line.
         if(first){
             var take=Recording(waiting);
-            if(take){StartLine(null,take);return;}
+            // A missing quiet take should stay captioned, without switching speakers.
+            if(take || WindLines.IsSeatedLine(waiting)){StartLine(null,take);return;}
         }
         if(unavailable || wait>3){StartLine(null);return;}
         if(synthesis!=null)return;

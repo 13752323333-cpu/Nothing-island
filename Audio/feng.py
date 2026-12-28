@@ -36,9 +36,15 @@ def opening():
     return limits
 
 
+REST = '嗯，就坐在这儿吧。我也把声音放轻些。'
+ASK = '我能在你旁边坐一会儿吗？'
+COMPANY = '这次换我陪你。什么时候想走了，碰一下铃就好。'
+
 # Extra time in seconds for specific breaths, after a spoken fragment.
 # Locate pauses from the audio rather than assuming a fixed word clock.
 HOLDS = {
+    REST: (.04, .17),
+    COMPANY: (.19, .13),
     '喂……听得见吗？': (.06, .10, .20, .12),
     '到了枯海岛': (.14, .09, .16),
     '搬家前那晚': (.09, .08, .07, .11, .31),
@@ -134,6 +140,11 @@ def phrasing(dry, line, window):
     depth = np.clip(.135 + .068 * (rate - 4.6), .115, .285)
     extra = depth * voice
     frames = np.arange(count)
+    # The second sentence of the seated take came in 6 dB louder than
+    # the whispered opening. Ride the level down during the breath.
+    if line == REST and gaps:
+        a, b = gaps[-1]
+        gain *= np.interp(frames, [a, b, count], [1., .46, .36])
     # Allow the listener to hear the last vowel release before the silence.
     end = np.flatnonzero(~quiet)[-1] + 1 if not quiet.all() else count
     for n, (a, b) in enumerate(gaps + [(end, end)]):
@@ -203,6 +214,8 @@ def mix(samples, room, timing, line):
     if fade > 0:
         wet[-fade:] *= np.linspace(1, 0, fade)
     gain = min(.86 / np.max(abs(wet)), .079 * math.sqrt(len(dry)) / np.linalg.norm(wet))
+    if line in (REST, ASK, COMPANY):
+        gain *= .78
     return np.rint(wet * gain * 32767).astype('<i2')
 
 

@@ -16,6 +16,10 @@ internal static class WindLines {
     internal const string Realization="原来，我就是她等了那么久的那声回答。";
     internal const string MyName="铃兰。\n嗯，我叫铃兰。";
     internal const string Named="铃兰。好，这次我记住了。接下来想去哪儿？我跟着你。";
+    internal const string Rest="嗯，就坐在这儿吧。我也把声音放轻些。";
+    internal const string AskToSit="我能在你旁边坐一会儿吗？";
+    internal const string SitTogether="这次换我陪你。什么时候想走了，碰一下铃就好。";
+    internal static bool IsSeatedLine(string line)=>line==Rest || line==AskToSit || line==SitTogether;
     internal static bool IsThought(string line)=>line==Waking || line==FirstCall || line==Memory ||
         line==Reflection || line==GoBack || line==Reply || line==Realization || line==MyName;
 

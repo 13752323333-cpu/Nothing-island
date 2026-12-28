@@ -40,7 +40,7 @@ public sealed partial class IslandGame {
         if(rest){
             self.Cue(SpiritGestures.Gesture.Listen);
             narrator.Listen(rain.KeyReply==RainStory.Manner.Unknown?
-                "我能在你旁边坐一会儿吗？":"这次换我陪你。什么时候想走了，碰一下铃就好。");
+                WindLines.AskToSit:WindLines.SitTogether);
         }else{
             narrator.Listen(RainLines.Invite[current]);
             Say("按 Tab 打开手记   ·   K 开启"+RainLines.ReturnTitles[current]);

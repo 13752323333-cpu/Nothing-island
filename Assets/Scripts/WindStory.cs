@@ -161,10 +161,7 @@ internal sealed class WindStory {
         if(CanCall)return null;
         if(silence<2.6f)return null;
         if(near>1.1f && New(detail))return detail;
-        if(v.rest){
-            const string rest="嗯，就坐在这儿吧。我也把声音放轻些。";
-            return sitting>2.5f && New(rest)?rest:null;
-        }
+        if(v.rest)return sitting>2.5f && New(WindLines.Rest)?WindLines.Rest:null;
         if(pickupLife>0 && New(pickup))return pickup;
         if(v.swimming && place<Sea){
             const string water="把耳朵贴近水面。你听见了吗？岛的下面，也有风。";
