@@ -124,6 +124,48 @@ Shader "Kongling/IslandWood" {
         pigment=lerp(pigment,float3(.117,.45,.352),verde*.63);
         rough=.22+.31*verde;
     }
+    // Building materials share the island maps, but boards follow the saw
+    // direction instead of the vertical bark projection used on living trees.
+    UNITY_BRANCH if(i.type>11.5 && i.type<19.5){
+        float3 an=abs(n);
+        float2 plane=an.y>.65?i.p.xz:(an.x>an.z?i.p.zy:i.p.xy);
+        float2 st=plane*.72;
+        float endcut=0;
+        if(i.type<14.5){
+            float3 axis=i.type<12.5?float3(1,0,0):(i.type<13.5?float3(0,1,0):float3(0,0,1));
+            float3 across=cross(n,axis);
+            endcut=smoothstep(.85,.98,abs(dot(n,axis)));
+            float transverse=dot(i.p,round(across));
+            st=lerp(float2(transverse*.86,dot(axis,i.p)*.29),plane,endcut);
+        }
+        float2 cutUV=st+.021*float2(sin(st.y*6.1),cos(st.x*4.1));
+        float3 pores=tex2D(_Rough,cutUV*1.43).rgb;
+        float3 chips=tex2D(_Grain,cutUV*2.56).xyz*2-1;
+        float grit=dot(pores,float3(.39,.32,.29))-.5;
+        float bump=.16;
+        if(i.type<14.5){
+            float radial=length(frac(plane*float2(3,4))-.5);
+            float rings=lerp(st.x*91+2.3*sin(st.y*5.4+st.x*9),radial*29,endcut);
+            float streak=sin(rings+5*grit+.47*sin(2.73*rings));
+            pigment*=.97+.39*grit+.11*streak*relief;
+            rough=.67+.22*grit;
+            bump=.075;
+        }else if(i.type<15.5){
+            pigment*=.92+.63*grit+.14*(pore-.32);
+            pigment=lerp(pigment,pigment*float3(.66,.79,.38),.38*smoothstep(.46,.81,mossNoise));
+            bump=.27;rough=.73;
+        }else if(i.type<16.5){
+            pigment*=.97+.21*grit+.064*(pore-.34);
+            bump=.057;rough=.95;
+        }else if(i.type<17.5){
+            pigment*=.97+.29*grit;
+            rough=.28+.16*grit;bump=.045;
+        }else{
+            pigment*=.97+.45*grit+.22*(pore-.32);
+            rough=.91;bump=i.type<18.5?.14:.085;
+        }
+        n=normalize(n+bump*relief*chips.xzy);
+    }
     float diffuse=saturate(dot(n,sun));
     float shadow=SHADOW_ATTENUATION(i);
     float room=0;
@@ -173,6 +215,10 @@ Shader "Kongling/IslandWood" {
     }
     if(abs(i.type-9)<.1)c+=pigment*.47;
     if(abs(i.type-10)<.1)c=pigment*(1.46+.11*sin(_Breeze*1.52));
+    if(abs(i.type-20)<.1){
+        float rim=pow(1-saturate(dot(v,n)),3);
+        c=pigment*(.53+.38*diffuse+.21*rim)+float3(.18,.091,.013)+.32*pow(saturate(dot(n,H)),12);
+    }
     if(abs(i.type-3)<.1)c=pigment*(1.8+.068*sin(_Breeze*5.24));
     float aerial=(1-_IslandPresence)*smoothstep(9,29,_WorldSpaceCameraPos.y);
     if(abs(i.type-1)<.1){

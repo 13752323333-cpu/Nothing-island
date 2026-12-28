@@ -17,7 +17,7 @@ internal sealed partial class ForestMesh {
 }
 
 // Geometry uses the same pigments, mist and sun as the island timber.
-internal static class ParcelArt {
+internal static partial class ParcelArt {
     static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
     static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
     static readonly Color Oak=C(0x9c5937),Dark=C(0x603934),Gold=C(0xf4b840),Leaf=C(0x568d41),
@@ -27,43 +27,12 @@ internal static class ParcelArt {
         var point=v.Foot(q)-origin;
         var k=v.kind;
         var tint=Tint(k);
-        if(v.Block){
-            var middle=point+Y*.5f;
-            float value=.942f+.008f*((q.x*73^q.y*23^q.z*31)&15);
-            foreach(var side in ParcelLand.Sides){
-                if(land.Get(q+side).Block)continue;
-                Vector3 n=side;
-                var a=side.y==0?Vector3.Cross(Y,n):X;
-                var b=Vector3.Cross(n,a);
-                var mid=middle+n*.5f;
-                var color=tint*value;
-                if(k==K.Grass && side.y<1)color=Tint(K.Earth)*value;
-                if(k==K.Hedge)color=Color.Lerp(color,Lime,.12f);
-                int type=k==K.Glow?3:k==K.Cedar || k==K.Birch || k==K.Walnut?0:8;
-                void Panel(float u,float w,float low,float top,Color col,bool solid){
-                    var h=mid+(solid?0:.003f)*n;
-                    m.Quad(h+a*u+b*low,h+a*w+b*low,h+a*w+b*top,h+a*u+b*top,col,type,solid);
-                }
-                Panel(-.5f,.5f,-.5f,.5f,color,true);
-                if(k==K.Grass && side.y==0)Panel(-.5f,.5f,.32f,.499f,tint,false);
-                else if(k==K.RedBrick || k==K.BlueBrick || k==K.Paving){
-                    var joint=Color.Lerp(color,White,.39f);
-                    Panel(-.5f,.5f,-.499f,-.47f,joint,false);Panel(-.5f,.5f,-.013f,.013f,joint,false);
-                    Panel(-.492f,-.467f,-.469f,0,joint,false);Panel(-.013f,.013f,0,.5f,joint,false);
-                }else if(type==0 || k==K.GreenTile || k==K.RoseTile){
-                    for(int i=0;i<3;i++){
-                        float x=-.5f+i/3f;
-                        if((v.turn&1)==1)Panel(x,x+.017f,-.5f,.5f,color*.62f,false);
-                        else Panel(-.5f,.5f,x,x+.017f,color*.62f,false);
-                    }
-                }else if(k==K.Glow)Panel(-.31f,.31f,-.31f,.31f,White,false);
-            }
-            return;
-        }
+        if(v.Block){MaterialCell(m,land,q,v,point);return;}
         var rot=Quaternion.Euler(0,90*v.turn,0);
         Vector3 At(float x,float y,float z)=>point+rot*V(x,y,z);
-        void Box(float x,float y,float z,float w,float h,float d,Color color,bool hit=true,int type=8){
-            m.Box(At(x,y,z),(v.turn&1)==0?V(w,h,d):V(d,h,w),color,type,hit);
+        void Beam(float x,float y,float z,float w,float h,float d,Color color,bool hit=true,int type=-1){
+            var size=(v.turn&1)==0?V(w,h,d):V(d,h,w);
+            m.Joinery(At(x,y,z),size,color,type<0?Sawn(size):type,hit);
         }
         if(v.Animal){
             for(int i=0;i<11;i++){
@@ -76,72 +45,112 @@ internal static class ParcelArt {
         if(v.Tree){Tree(m,point,v,land.time);return;}
         if(v.Crop || k==K.Bed){Bed(m,point,v,land.time);return;}
         switch(k){
-            case K.Stairs:case K.Roof:
-                bool roof=k==K.Roof;
-                if(!roof)m.StairContact(point,rot);
+            case K.Roof:
                 var below=land.Get(q+Cell.down);
-                bool gable=roof && (below.Block || below.kind==K.Window);
+                bool gable=below.Block || below.kind==K.Window;
+                var slope=rot*(Y+Z);
+                var normal=rot*(Y-Z).normalized;
+                new Surface(m,At(0,.52f,0),rot*Vector3.left,slope,normal,q.x*13+q.z*71).Pantiles(Tile);
+                var l=At(-.5f,.02f,-.5f);var r=At(.5f,.02f,-.5f);
+                var low=l-Y*(gable?.02f:.112f);var high=gable?low+rot*Z:low+slope;
+                m.Bearing(l,l+slope,r+slope,r);
+                m.Quad(low,low+rot*X,high+rot*X,high,Oak,Sawn(rot*X),true);
+                m.Quad(low,l,r,low+rot*X,Dark,Sawn(rot*X),true);
+                m.Quad(high,high+rot*X,r+slope,l+slope,Oak,Sawn(rot*X),true);
+                m.Quad(low,high,l+slope,l,Oak,Sawn(rot*Z),true);
+                m.Quad(low+rot*X,r,r+slope,high+rot*X,Oak,Sawn(rot*Z),true);
+                for(int edge=-1;edge<=1;edge+=2)
+                    m.Tube(At(edge*.479f,.004f,-.5f),At(edge*.479f,1.004f,.5f),.051f,.051f,Dark,7,Sawn(rot*Z),false);
+                if(gable)for(int j=0;j<4;j++)Beam(0,.11f+j*.211f,.483f,1,.036f,.06f,Dark,false);
+                break;
+            case K.Stairs:
+                m.StairContact(point,rot);
                 for(int i=0;i<5;i++){
                     float h=(i+1)*.2f,z=-.4f+i*.2f;
-                    if(gable && i>0)Box(0,(h-.2f)*.5f,z,.99f,h-.2f,.2f,Oak);
-                    Box(0,roof?h-.112f:h*.5f,z,1,roof?.224f:h,roof?.21f:.2f,roof?Tile:Oak,roof,roof?8:0);
-                    Box(0,h-.015f,z-.084f,1,.041f,.052f,roof?C(0x60a99c):C(0xe1ac67),false);
+                    Beam(0,h-.041f,z,1,.082f,.208f,Oak,false);
+                    Beam(0,h-.13f,z-.048f,.965f,.14f,.041f,Dark,false);
+                    Beam(0,h-.023f,z-.099f,1,.038f,.024f,C(0xe1ac67),false);
                 }
+                for(int s=-1;s<=1;s+=2)
+                    m.Tube(At(.39f*s,.023f,-.39f),At(.39f*s,.87f,.46f),.067f,.067f,Dark,8,Sawn(rot*Z),false);
                 break;
             case K.Window:
                 for(int i=-1;i<=1;i++){
-                    Box(.461f*i,.5f,0,i==0?.033f:.078f,1,.13f,Dark);
-                    Box(0,.5f+.46f*i,0,1,i==0?.035f:.08f,.142f,Oak);
+                    Beam(.461f*i,.5f,0,i==0?.033f:.078f,1,.13f,Dark);
+                    Beam(0,.5f+.46f*i,0,1,i==0?.035f:.08f,.142f,Oak);
                 }
-                for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)
-                    Box(.231f*i,.5f+.23f*j,0,.048f,.415f,.062f,Tile,false);
+                for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
+                    var center=At(i*.235f,.5f+j*.235f,0);
+                    for(int a=-1;a<=1;a+=2)for(int b=-1;b<=1;b+=2)
+                        m.Tube(center+rot*X*(.217f*a),center+Y*(.217f*b),.016f,.016f,Tile,6,Glaze,false);
+                }
+                Beam(0,.036f,0,1,.072f,.217f,Dark,false);
                 break;
             case K.Fence:
-                Box(0,.53f,0,.141f,1.06f,.141f,Oak);
-                Box(0,1.05f,0,.177f,.066f,.177f,Gold,false);
-                for(int i=0;i<2;i++)Box(0,.32f+i*.47f,0,1,.117f,.098f,tint,true,0);
+                m.Tube(point,At(0,1.052f,0),.093f,.077f,Oak,9,GrainY,true);
+                m.Tube(At(0,1.046f,0),At(0,1.132f,0),.089f,.013f,Gold,9,7,false);
+                for(int i=0;i<2;i++){
+                    float y=.32f+i*.47f;
+                    m.Tube(At(-.5f,y,0),At(.5f,y,0),.059f,.059f,tint,8,Sawn(rot*X),true);
+                    for(int j=-1;j<=1;j+=2)
+                        m.Hoop(At(0,y+j*.067f,0),X,Z,.086f,.012f,Gold,8,10);
+                }
                 break;
             case K.Gate:
                 for(int side=-1;side<=1;side+=2){
                     var hinge=At(.5f+.91f*side,0,0);
-                    Box(.5f+.92f*side,1.41f,0,.157f,2.82f,.217f,Dark);
+                    Beam(.5f+.92f*side,1.41f,0,.157f,2.82f,.217f,Dark);
                     Vector3 u=rot*(v.level==0?-X*side:Z);
                     Vector3 n=rot*(v.level==0?Z:X*side);
                     void Plank(float x,float y,float w,float h,Color col,bool solid){
                         var size=(v.level==0)==((v.turn&1)==0)?V(w,h,.11f):V(.11f,h,w);
-                        m.Box(hinge+u*x+Y*y,size,col,0,solid);
+                        m.Joinery(hinge+u*x+Y*y,size,col,GrainY,solid);
                     }
                     for(int j=0;j<5;j++)Plank(.091f+j*.178f,1.295f,.17f,2.57f,j%2==0?Oak:tint,true);
                     for(int j=0;j<3;j++){
                         float y=.2f+j*1.05f;
                         m.Tube(hinge+Y*y,hinge+u*.9f+Y*y,.077f,.077f,Dark,6,8,false);
                     }
-                    m.Oval(hinge+u*.745f+Y*1.22f+n*.091f,Vector3.one*.076f,Gold,7,8,5);
+                    for(int face=-1;face<=1;face+=2){
+                        var knob=hinge+u*.745f+Y*1.22f+n*(face*.091f);
+                        m.Oval(knob,Vector3.one*.058f,Gold,7,8,5);
+                        m.Hoop(knob-Y*.057f+n*(face*.044f),u,Y,.067f,.014f,Gold,7,12);
+                    }
                 }
-                Box(.5f,2.71f,0,2.01f,.22f,.262f,Tile);
-                Box(.5f,2.65f,0,2,.037f,.286f,Gold,false);
+                Beam(.5f,2.71f,0,2.01f,.22f,.262f,Tile,true,Glaze);
+                Beam(.5f,2.65f,0,2,.037f,.286f,Gold,false,7);
                 break;
             case K.Lantern:
-                Box(0,.069f,0,.365f,.138f,.365f,Dark,false);
-                Box(0,.578f,0,.12f,1.15f,.12f,Oak,false);
-                m.Oval(point+Y*1.253f,V(.226f,.294f,.226f),v.level==0?Gold:C(0xc68b55),v.level==0?3:8,10,6);
-                Box(0,1.522f,0,.51f,.073f,.51f,Tile,false);Box(0,1.58f,0,.28f,.074f,.28f,Tile,false);
+                Beam(0,.069f,0,.365f,.138f,.365f,Dark,false,Stone);
+                m.Tube(point,At(0,1.14f,0),.082f,.051f,Oak,9,GrainY,false);
+                m.Oval(point+Y*1.253f,V(.226f,.294f,.226f),v.level==0?Gold:C(0xc68b55),v.level==0?20:8,10,6);
+                m.Tube(At(0,1.504f,0),At(0,1.635f,0),.315f,.081f,Tile,8,Glaze,false);
+                m.Oval(At(0,1.653f,0),Vector3.one*.059f,Gold,7,8,4);
                 for(int j=0;j<4;j++)m.Hoop(point+Y*(1.06f+.122f*j),X,Z,.182f+(j==0 || j==3?0:.046f),.011f,Dark,8,12);
                 break;
             case K.Bench:case K.Desk:
                 bool desk=k==K.Desk;
                 float top=desk?.868f:.54f;
-                Box(0,top-.06f,0,1,.12f,desk?.73f:.561f,Oak);
-                for(int s=-1;s<=1;s+=2)Box(.387f*s,top*.48f,0,.123f,top*.96f,desk?.6f:.43f,Dark);
+                float depth=desk?.73f:.561f;
+                for(int j=-1;j<=1;j++)Beam(0,top-.057f,j*depth/3,1,.114f,depth/3-.003f,j==0?tint:Oak);
+                for(int s=-1;s<=1;s+=2){
+                    for(int z=-1;z<=1;z+=2)
+                        m.Tube(At(.408f*s,0,z*depth*.372f),At(.367f*s,top-.09f,z*depth*.32f),.047f,.062f,Dark,8,GrainY,true);
+                    Beam(.37f*s,top-.153f,0,.106f,.093f,depth*.91f,Dark);
+                }
+                Beam(0,top-.161f,0,.784f,.076f,.084f,Oak);
                 if(desk){
-                    Box(0,top+.023f,0,.62f,.046f,.402f,Tile,false);
-                    for(int s=-1;s<=1;s+=2)Box(s*.143f,top+.062f,0,.272f,.059f,.373f,White,false);
-                }else Box(0,top+.157f,.232f,1,.314f,.08f,Tile);
+                    Beam(0,top+.023f,0,.62f,.046f,.402f,Tile,false,8);
+                    for(int s=-1;s<=1;s+=2)Beam(s*.143f,top+.062f,0,.272f,.059f,.373f,White,false,8);
+                }else{
+                    for(int s=-1;s<=1;s+=2)Beam(s*.408f,top+.15f,.232f,.072f,.317f,.08f,Dark);
+                    Beam(0,top+.24f,.232f,1,.151f,.072f,Tile);
+                }
                 break;
             case K.Water:
-                Box(0,.06f,0,1,.12f,1,C(0x25768b),false);
-                Box(0,.126f,0,1,.026f,1,tint,false,7);
-                for(int i=0;i<4;i++)Box(m.Range(-.3f,.3f),.142f,m.Range(-.39f,.39f),.223f,.009f,.022f,White,false);
+                Beam(0,.06f,0,1,.12f,1,C(0x25768b),false,8);
+                Beam(0,.126f,0,1,.026f,1,tint,false,7);
+                for(int i=0;i<4;i++)Beam(m.Range(-.3f,.3f),.142f,m.Range(-.39f,.39f),.223f,.009f,.022f,White,false,8);
                 break;
             case K.Daisy:case K.Tulip:
                 for(int j=0;j<6;j++){

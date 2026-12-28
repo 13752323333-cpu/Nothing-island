@@ -64,7 +64,13 @@ internal sealed partial class ParcelView : IDisposable {
     internal void Hide()=>marker.gameObject.SetActive(false);
     void Changed(Cell q,TileData old,TileData v){
         rebuild.Add(Chunk(q));
-        if(old.Block!=v.Block)foreach(var d in ParcelLand.Sides)rebuild.Add(Chunk(q+d));
+        // Joining a ridge or a gable can change the next chunk even when
+        // neither the old nor the new piece fills a complete grid cell.
+        if(old.Block!=v.Block || old.kind==Piece.Roof || v.kind==Piece.Roof ||
+            old.kind==Piece.Window || v.kind==Piece.Window)
+            foreach(var d in ParcelLand.Sides)rebuild.Add(Chunk(q+d));
+        if(old.kind==Piece.Roof || v.kind==Piece.Roof)
+            foreach(var d in ParcelLand.Sides)if(d.y==0)rebuild.Add(Chunk(q+Cell.up+d));
         if(old.Block && v.Block)return;
         if(v.Crop || v.Tree)growth[q]=v.Stage(land.time);else growth.Remove(q);
         if(!v.Block && v.kind!=0)soft[q]=ParcelLand.Shape(q,v);else soft.Remove(q);

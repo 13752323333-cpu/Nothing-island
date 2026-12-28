@@ -4,52 +4,84 @@ using static UnityEngine.Mathf;
 internal sealed partial class SatchelArt {
     void Block(int id){
         int c=ParcelLand.Colors[id];
-        bool grass=id==1,stone=id==3 || id==5,wood=id>=9 && id<=11;
-        bool brick=id>=6 && id<=8 || id==13 || id==14;
-        int side=grass?0xb17745:c;
-        Shape(Shade(side),7,20,32,8,57,20,57,45,32,57,7,45);
-        Shape(side,7,20,32,32,32,57,7,45);
-        Shape(Light(c),7,20,32,8,57,20,32,32);
-        if(brick){
-            for(int i=0;i<3;i++){
-                int y=20+8*i;
-                Trail(Shade(c),1.6f,7,y,32,y+12,57,y);
-                Trail(Light(c),.9f,7,y+1,32,y+13,57,y+1);
-                int u=i%2==0?8:17;
-                for(int s=-1;s<=1;s+=2)Line(Mix(c,Ink,2,3),1.45f,32+u*s,y+12-u*.48f,32+u*s,y+20-u*.48f);
-            }
-            Line(c,1.5f,19,14,44,26);Line(c,1.5f,19,26,44,14);
-            Line(White,.8f,12,19,32,10);
-        }else if(wood){
-            Shape(c,15,20,32,12,49,20,32,28);
-            Shape(Gold,21,20,32,15,43,20,32,25);
-            Shape(Oak,26,20,32,17,38,20,32,23);
-            for(int i=0;i<6;i++){
-                int x=i*8+11;
-                float y=32-Abs(x-32)*.48f;
-                Line(i<3?Light(c):c,1.6f,x,y+3,x,y+13+i%3*3);
-                Line(i<3?Shade(c):Mix(c,Ink,3,5),1.8f,x+2,y+15,x+2,y+23);
-            }
-            Oval(Shade(c),21,39,3,5,-13);Oval(c,21,39,1,2);
-        }else if(grass || id==15){
-            Shape(c,7,20,32,32,57,20,57,28,51,32,47,31,44,37,36,39,32,44,28,36,23,38,18,31,13,33,7,28);
-            for(int j=0;j<4;j++)Leaf(15+j*10,j%2*8+17,20+j*10,j%2*7+11,3,c);
-            if(grass){Leaf(26,19,18,8,5,Pine);Leaf(26,19,30,5,5,c);Blossom(34,15,5,White);}
-            else {Blossom(19,31,6,Pink);Blossom(43,41,5,White);Leaf(36,49,43,33,6);}
-        }else if(id==16){
-            Gem(White,20,38,8,11);Gem(Sun,44,40,6,9);Gleam(34,17,10);Gleam(54,12,5);
-        }else{
-            Trail(Shade(c),1.4f,7,20,32,32,57,20);
-            for(int i=0;i<6;i++){
-                int x=11+i*7,y=32+(i*11)%15;
-                if(stone)Shape(i%2==1?Shade(c):Light(c),x,y,x+6,y-4,x+4,y+2,x+1,y+4);
-                else Dot(i%2==1?Shade(c):Light(c),x,y,i%3==1?2:1.2f);
-            }
-            if(stone)Trail(c,1.8f,18,15,27,20,31,18,43,24);
-            else if(id==12){Box(Umber,9,22,4,25);Line(Oak,3,10,39,30,49);}
-            else for(int i=0;i<4;i++)Oval(c,17+i*8,18+i%2*4,3,1.7f);
+        var kind=(Piece)id;
+        // Loose building supplies, matching the colours of the installed work.
+        void Brick(float x,float y,float width,float depth,float height,int tone){
+            Shape(Shade(tone),x,y,x+depth,y-depth*.5f,x+width+depth,y-depth*.5f+width*.36f,
+                x+width+depth,y-depth*.5f+width*.36f+height,x+width,y+width*.36f+height,x,y+height);
+            Shape(tone,x,y,x+width,y+width*.36f,x+width,y+width*.36f+height,x,y+height);
+            Shape(Light(tone),x,y,x+depth,y-depth*.5f,x+width+depth,y-depth*.5f+width*.36f,x+width,y+width*.36f);
+            Line(White,.95f,x+1,y,x+width,y+width*.36f);
         }
-        Line(Light(c),1.2f,7,20,32,8);
+        switch(kind){
+            case Piece.Cedar:case Piece.Birch:case Piece.Walnut:
+                for(int j=0;j<3;j++){
+                    float x=j==1?5:9,y=39-j*11;
+                    Brick(x,y,14,36,8,c);
+                    for(int s=0;s<3;s++)Line(Shade(c),.95f,x+3+s*3,y+s,x+34+s*3,y-15+s);
+                    Oval(Shade(c),x+7,y+6,4,2.5f,16);
+                    Oval(Light(c),x+7,y+6,2.6f,1.4f,16);
+                }
+                break;
+            case Piece.GreenTile:case Piece.RoseTile:
+                for(int j=0;j<3;j++){
+                    int x=6+j*13,y=33+j*5;
+                    Shape(Shade(c),x,y,x+14,y-23,x+21,y-26,x+26,y-21,x+13,y+4,x,y+4);
+                    for(int s=0;s<4;s++)Line(s<2?Light(c):c,3.7f,x+2+3*s,y-4+Abs(s-1)*2,x+15+3*s,y-25+Abs(s-1)*2);
+                    Trail(Shade(c),4,x,y+2,x+3,y-2,x+7,y-3,x+11,y-1,x+13,y+3);
+                    Trail(Light(c),1.4f,x,y,x+3,y-4,x+7,y-5,x+11,y-3,x+13,y+1);
+                }
+                break;
+            case Piece.RedBrick:case Piece.BlueBrick:case Piece.Paving:
+                Brick(8,35,29,19,9,c);
+                Brick(10,24,29,19,9,Mix(c,White,1,8));
+                if(kind==Piece.Paving)Trail(Shade(c),1,18,22,27,23,29,27,41,28);
+                else{
+                    Brick(6,15,29,19,9,c);
+                    for(int j=0;j<3;j++)Oval(Shade(c),22+j*7,14+j*2.6f,3.7f,1.8f,-20);
+                }
+                break;
+            case Piece.Whitewash:
+                Oval(Shade(c),29,45,16,7);
+                Shape(c,10,22,48,22,44,46,14,46);
+                Oval(Oak,29,23,19,8);Oval(White,29,22,17,6);
+                Line(Umber,5,32,34,51,10);Line(Gold,2,31,32,49,10);
+                Shape(Light(c),17,42,32,25,42,36);Line(Shade(c),1.5f,17,42,41,36);
+                Dot(White,21,28,3);Line(White,3,21,28,21,36);
+                break;
+            case Piece.Hedge:
+                for(int j=0;j<5;j++){
+                    int x=14+j*9,y=15+Abs(j-2)*6;
+                    Line(Umber,3,32,55,x,y);
+                    for(int i=2;i>=0;i--){
+                        Leaf(x,y+i*9,x-9,y+i*9-9,5,Shade(c));
+                        Leaf(x,y+i*9,x+8,y+i*9-11,6,i==0?Light(c):c);
+                    }
+                }
+                Blossom(38,29,5,White);break;
+            case Piece.Glow:
+                Gem(Oak,19,38,10,16);Gem(Gold,33,30,13,25);
+                Gem(Sun,46,39,11,15);Gleam(29,19,7);Gleam(51,13,5);break;
+            case Piece.Rock:case Piece.Chalk:
+                Shape(Shade(c),5,41,14,23,34,10,50,19,57,39,40,52,18,51);
+                Shape(c,5,41,14,23,32,29,40,52,18,51);
+                Shape(Light(c),14,23,34,10,50,19,32,29);
+                Trail(c,1.6f,43,23,40,31,47,34,45,43);
+                Shape(Light(c),36,48,44,38,55,39,60,47,51,52,40,52);
+                Shape(c,36,48,50,44,55,39,60,47,51,52,40,52);break;
+            default:
+                int earth=kind==Piece.Grass?Umber:c;
+                Oval(Shade(earth),32,43,26,10);
+                Shape(earth,6,42,18,30,30,18,42,26,57,42,36,48,19,47);
+                Shape(Light(earth),6,42,18,30,30,18,42,26,30,28,25,37);
+                for(int j=0;j<10;j++)Dot(j%2==0?Shade(earth):Light(earth),15+j*4,36+j*7%11,1+j%3*.45f);
+                if(kind==Piece.Grass){
+                    Oval(c,30,29,20,8);
+                    for(int j=0;j<5;j++)Leaf(16+j*7,31,12+j*9,12+Abs(j-2)*4,4,j%2==0?c:Light(c));
+                    Blossom(40,18,5,White);
+                }
+                break;
+        }
     }
     void Roof(int c,float x,float y,float w){
         Shape(Umber,x-w,y-3,x-w+2,y+3,x,y+7,x+w-2,y+3,x+w,y-3);

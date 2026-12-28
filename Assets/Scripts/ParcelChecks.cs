@@ -19,6 +19,38 @@ public sealed partial class IslandGame {
         Require(!FlightRules.Free(new RainStory(false,255)),"answer still pending");
         foreach(int snapshot in new[]{255,383})Require(FlightRules.Free(new RainStory(false,snapshot,0,4)),"old epilogue");
         var world=new ParcelLand{time=111};
+        // Check the same drawing path used by the inventory and placed pieces.
+        // A boundary has two triangles, independent of the decorative geometry.
+        for(int id=1;id<=(int)K.Desk;id++){
+            var v=new TileData((K)id);
+            var model=new ForestMesh(17,ForestMesh.Detail.Distant);
+            ParcelArt.Draw(model,world,Cell.zero,v,Vector3.zero);
+            Require(model.VertexCount>24,"missing shaped material "+v.kind);
+            if(!v.Block)continue;
+            Require(model.CollisionFaces==12,"single contact "+v.kind);
+            var edge=new Cell(7,10,0);
+            world.all.Add(edge+Cell.right,new TileData(K.Rock));
+            var joined=new ForestMesh(17,ForestMesh.Detail.Distant);
+            ParcelArt.Draw(joined,world,edge,v,Vector3.zero);
+            Require(joined.CollisionFaces==10,"hidden seam "+v.kind);
+            world.all.Remove(edge+Cell.right);
+        }
+        for(int turn=0;turn<2;turn++){
+            var q=new Cell(8,16,8);
+            var d=turn==0?Cell.forward:Cell.right;
+            var cap=new TileData(K.GreenTile);
+            var left=q+Cell.down-d;var right=q+Cell.down+d;
+            world.all.Add(left,new TileData(K.Roof,turn));
+            world.all.Add(right,new TileData(K.Roof,turn+2));
+            var ridge=new ForestMesh(1,ForestMesh.Detail.Distant);
+            ParcelArt.Draw(ridge,world,q,cap,q);
+            Require(ridge.CollisionFaces>12,"pitched ridge "+turn);
+            world.all.Remove(right);
+            var loose=new ForestMesh(1,ForestMesh.Detail.Distant);
+            ParcelArt.Draw(loose,world,q,cap,q);
+            Require(loose.CollisionFaces==12,"detached ridge "+turn);
+            world.all.Remove(left);
+        }
         var ledger=new DewLedger();
         var denied=world.Plan(new Order(ParcelLand.Centre,K.Cottage),out _);
         Require(denied!=null,"free blueprint");
