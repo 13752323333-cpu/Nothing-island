@@ -51,6 +51,7 @@ internal sealed partial class InkDuel {
     internal const float GuardTime=.68f,StrongGuard=.33f,HitRadius=.89f,FanAngle=22;
     public void Stop(){
         Chapter=-1;Target=-1;Mood=-1;
+        Reaction=Combo.None;ReactionTime=0;Reacted=consecutive=0;spentFrost=false;
         System.Array.Clear(Sparks,0,Sparks.Length);
     }
     public void Begin(int chapter,Vector3 origin,Vector3 player,Vector3 look,InkArts arts=default,int mood=0,int rounds=0){
@@ -126,6 +127,44 @@ internal sealed partial class InkDuel {
         float u=Clamp01(-Vector3.Dot(a,d)/Max(.00001f,d.sqrMagnitude));
         return (a+u*d).sqrMagnitude<HitRadius*HitRadius;
     }
+    // These reactions live on detached ink only. Each frost cast has
+    // one charge, including a cast carried in from the field.
+    internal enum Combo { None,Chime,Shatter,Gale }
+    internal Combo Reaction {get;private set;}
+    internal float ReactionTime {get;private set;}
+    internal int Reacted {get;private set;}
+    internal bool FrostReady=>Wild && Frost>0 && !spentFrost;
+    bool spentFrost;
+    int consecutive,lastShade;
+    float lastStrike;
+
+    void React(Combo kind,int target){
+        Reaction=kind;ReactionTime=1.05f;Reacted=0;
+        if(kind!=Combo.Chime)spentFrost=true;
+        // Read protection before touching either wing of the sealed core.
+        bool sealedCore=Protected;
+        for(int i=0;i<Count;i++){
+            if(i==0 && sealedCore || i!=target && kind!=Combo.Gale)continue;
+            var shade=Foes[i];
+            if(shade.Hearts<=0)continue;
+            shade.Hearts=Max(0,shade.Hearts-(kind==Combo.Chime?1:2));
+            shade.Flash=.28f;Reacted|=1<<i;
+        }
+        Hit=true;
+        if(kind!=Combo.Chime)Gather(1);
+    }
+    void LinkLight(Spark shot){
+        if(!Wild || shot.Lotus || shot.Returned)return;
+        if(FrostReady){
+            React(Combo.Shatter,shot.Owner);consecutive=0;
+        }else if(!shot.Swing && shot.Sign==0){
+            if(lastShade!=shot.Owner || Age-lastStrike>1.65f)consecutive=0;
+            lastStrike=Age;lastShade=shot.Owner;
+            if(++consecutive==3){
+                React(Combo.Chime,shot.Owner);consecutive=0;
+            }
+        }
+    }
     void Advance(ref Spark shot,float dt,Vector3 chest,Vector3 aim){
         if(shot.Life<=0 || Frost>0 && !shot.Friendly)return;
         shot.Life-=dt;
@@ -140,6 +179,7 @@ internal sealed partial class InkDuel {
             shot.Velocity=(foe.Position-shot.At).normalized*29;
             shot.At=Vector3.MoveTowards(shot.At,foe.Position,dt*29);
             if((shot.At-foe.Position).sqrMagnitude>.6f)return;
+            LinkLight(shot);
             shot.Life=0;foe.Hearts=Max(0,foe.Hearts-shot.Power);
             foe.Flash=.28f;Hit=true;
             if(!shot.Lotus)Gather(1);
@@ -174,6 +214,7 @@ internal sealed partial class InkDuel {
         Peace=MoveTowards(Peace,soothe?1:0,dt*(soothe?(Wild?.125f:.25f):.8f));
         if(Peace>=1)return End.Soothed;
         Grace=Max(0,Grace-dt);Hurt=Max(0,Hurt-dt);
+        ReactionTime=Max(0,ReactionTime-dt);
         if(Retry>0){
             Retry=Max(0,Retry-dt);previous=chest;
             if(Retry==0){Hearts=Arts.Hearts;Grace=2.2f;}
@@ -208,6 +249,7 @@ internal sealed partial class InkDuel {
         if(Pick(chest,aim)<0)return End.Cleared;
         if(Hearts==0){
             Retry=1.6f;Guard=Rest=Fired=Frost=Lull=Bloom=0;
+            consecutive=0;ReactionTime=0;
             System.Array.Clear(Sparks,0,Sparks.Length);
         }
         return End.Playing;

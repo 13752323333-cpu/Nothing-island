@@ -46,8 +46,9 @@ internal sealed partial class InkDuel {
                 bolt.Life=3;bolt.Sign=id;
             }
             RaiseGuard(jewel.Power);
+            if(FrostReady)React(Combo.Gale,Target);
         }else if(id==InkSigns.Frost){
-            Frost=jewel.Power;Lull=Max(Lull,Frost);
+            spentFrost=false;Frost=jewel.Power;Lull=Max(Lull,Frost);
         }else if(id==InkSigns.Dew){
             Hearts=Min(Arts.Hearts,Hearts+1);
             Grace=Max(Grace,jewel.Power);

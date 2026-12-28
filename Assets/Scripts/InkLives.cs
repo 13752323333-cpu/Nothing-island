@@ -81,10 +81,11 @@ internal sealed partial class DewLedger {
                 byAnimal.Remove(old.key);inkLives.RemoveAt(i);
             }
             nextInkUtc=now+InkPeriod;
+            pastureSurveyed=true;
             return true;
         }
         nextInkUtc=nextInkUtc==0?now+InkPeriod:now+InkPeriod-(now-nextInkUtc)%InkPeriod;
-        inkLives.Clear();byAnimal.Clear();
+        inkLives.Clear();byAnimal.Clear();pastureSurveyed=false;
         int turn=unchecked((int)(nextInkUtc/InkPeriod));
         int offset=(int)(Roll(21,turn)%7),stride=1+(int)(Roll(22,turn)%6);
         for(int isle=0;isle<7;isle++){
@@ -92,7 +93,7 @@ internal sealed partial class DewLedger {
             for(int j=0;j<3;j++)if(ShoreKin.LivingAt(isle,j*3))mask|=1<<j;
             int pick=(int)(Roll(isle+1,turn)%Count(mask));
             for(int j=0;j<3;j++)if((mask&(1<<j))!=0 && pick--==0){
-                int key=PersistentHost(localKey) && ((localKey>>20)&15)==isle?
+                int key=PersistentHost(localKey) && localKey!=lured && !Housed(localKey) && ((localKey>>20)&15)==isle?
                     localKey:InkId.Of(InkId.Shore,isle,j);
                 Stain(key,(offset+isle*stride)%7);
                 break;

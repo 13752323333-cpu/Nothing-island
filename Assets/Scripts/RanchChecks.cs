@@ -138,6 +138,7 @@ public sealed partial class IslandGame {
             turn.Set(gate+ParcelLand.Turn(Cell.left*3,r),default);
             Need(turn.Stall(front,id,null,out _)!=null,"gap in fence");
         }
+        InkChecks.Clearings(world,art);
         Debug.Log("RANCH passed "+checks+" checks");
     }
 }

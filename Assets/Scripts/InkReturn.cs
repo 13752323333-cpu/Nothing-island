@@ -41,16 +41,18 @@ public sealed partial class IslandGame {
         (!deep.Active || !deep.Story.Reading) && transfer<0 && trial==null;
     void CheckInkWave(){
         long now=DewLedger.InkNow;
-        if(!dew.InkDue(now))return;
+        bool due=dew.InkDue(now);
+        if(!due && !dew.NeedsPasture)return;
         int candidate=0;
-        if(!dew.LegacyInk){
+        if(due && !dew.LegacyInk){
             var survey=new InkSearch();
             survey.Begin(dew,p,view.transform.forward,false,default);
             survey.BeginSurvey();
             SurveyInk(survey);
             candidate=survey.Candidate;
         }
-        if(!dew.RefreshInk(now,candidate))return;
+        bool changed=dew.RefreshInk(now,candidate);
+        if(!dew.SpreadInk(meadow) && !changed)return;
         wash.Leave(Max(1.2f,wash.Delay));
         dew.Save();
     }
@@ -168,12 +170,14 @@ public sealed partial class IslandGame {
         if(!wash.Revealed || !inkSearch.Present){
             if(!inkSearch.Pick.Live){
                 var trail=inkSearch.Trail;
-                if(trail.Live){
+                var clearing=NearestClearing(trail.Live?(trail.Point-p).sqrMagnitude:float.MaxValue);
+                if(clearing!=null && clearing.key!=trail.Key)Say(InkDestination(true,clearing));
+                else if(trail.Live){
                     LookAtInk(trail.Point);
                     float gap=Vector3.Distance(trail.Point,p+Vector3.up);
                     string hint=gap<=InkSearch.Reach?"绕开遮挡后按 X":"靠近按 X";
                     Say("循墨    ·    "+trail.Name+"沾上了"+InkMood.Names[trail.Mood]+"之墨    ·    "+RoundToInt(gap)+" m    ·    "+hint);
-                }else Say(InkDestination());
+                }else Say(InkDestination(true));
                 return true;
             }
             wash.Invite(inkSearch.Pick,dew.purifications);

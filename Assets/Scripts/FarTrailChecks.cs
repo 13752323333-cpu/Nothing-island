@@ -38,10 +38,16 @@ internal static class FarTrailChecks {
             float dz=land.Floor(q+Vector3.forward)-land.Floor(q-Vector3.forward);
             if(dx*dx+dz*dz<.536f*.536f)gentle++; // 15 degrees over a two metre span
         }
-        foreach(var a in world.chart.props)
-            if(a.isle==id && (world.trees.Owns(a) || a.n=="Elder") && OpenCountry.Glade(land,a.P)>.8f)stems++;
+        var roots=new System.Collections.Generic.List<Vector2>();
+        foreach(var a in world.chart.props){
+            if(a.isle!=id || !(world.trees.Owns(a) || a.n=="Elder") || OpenCountry.Glade(land,a.P)<=.8f)continue;
+            var root=new Vector2(a.x,a.z);
+            foreach(var other in roots)if((root-other).sqrMagnitude<26*26)
+                throw new System.InvalidOperationException("Crowded meadow trees on island "+id);
+            roots.Add(root);stems++;
+        }
         Debug.Log($"Grassland {id}: {field}/{dry} dry samples, {gentle} below 15 degrees, {stems} interior trees");
-        if(dry==0 || field<dry*.45f || gentle<field*.68f || stems*80>field)
+        if(dry==0 || field<dry*.45f || gentle<field*.68f || stems*200<field || stems*80>field)
             throw new System.InvalidOperationException("Lost open grassland on island "+id);
     }
     internal static void Check(Meadow world,SpiritMotor motor){

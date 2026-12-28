@@ -103,6 +103,52 @@ internal static class InkChecks {
             Assert(!book.RefreshInk(start+t,y) && book.inkLives.Count==6 && book.StainOf(x)<0 && book.StainOf(y)<0,"no replacement");
         Debug.Log("Ink population passed: 80 seeds, 3-hour waves, empty saves, migration, exact boundary and offline catch-up.");
     }
+    internal static void Clearings(Meadow world,DewCraft art){
+        const long now=1900000000;
+        int min=int.MaxValue,max=0,bodies=0;
+        for(int seed=1;seed<=24;seed++){
+            var book=new DewLedger{inkSeed=seed};
+            Assert(book.RefreshInk(now) && book.SpreadInk(world),"first survey");
+            int total=book.inkLives.Count;
+            min=Mathf.Min(min,total);max=Mathf.Max(max,total);
+            var seen=new System.Collections.Generic.HashSet<int>();
+            int[] moods=new int[7];
+            foreach(var host in book.inkLives){
+                int island=host.Island;
+                Assert(seen.Add(host.key) && book.StainOf(host.key)==host.mood,"duplicate host");
+                Assert((moods[island]&(1<<host.mood))==0,"duplicate local mood");
+                moods[island]|=1<<host.mood;
+                if(!WildPasture.Resident(host.key))continue;
+                Assert(WildPasture.Locate(world,host.key,out var at),"unreachable clearing");
+                Assert((at-WildPasture.Origin(world,island)).sqrMagnitude>=144,"spawn occupied");
+            }
+            for(int i=0;i<7;i++)Assert(DewLedger.Count(moods[i])>=5,"sparse island "+i+" seed "+seed+" mask "+moods[i]);
+            var last=book.inkLives[total-1];
+            if(seed==1){
+                var life=new AnimalDays(book);
+                foreach(var mark in book.inkLives){
+                    if(!WildPasture.Resident(mark.key))continue;
+                    WildPasture.Locate(world,mark.key,out var at);
+                    life.Begin(.05f,at);
+                    life.pasture.Step(world,art,book,life,mark.Island,true);
+                    Assert(life.nearby.Exists(a=>a.key==mark.key),"missing resident "+mark.key);
+                    bodies++;
+                }
+            }
+            Assert(book.ClearInk(0,last.key,last.mood)==6 && book.ClearInk(0,last.key,last.mood)==0,"one reward");
+            book=DewLedger.Decode(JsonUtility.ToJson(book));
+            Assert(!book.SpreadInk(world) && book.inkLives.Count==total-1 && book.StainOf(last.key)<0,"no top up");
+            Assert(book.RefreshInk(now+DewLedger.InkPeriod) && book.SpreadInk(world),"next wave");
+            var old=new DewLedger{inkSeed=seed};
+            old.RefreshInk(now);
+            var a=old.inkLives[0];
+            old.ClearInk(0,a.key,a.mood);
+            old.lured=last.key;
+            old.SpreadInk(world);
+            Assert(!old.inkLives.Exists(m=>m.Island==0 || m.key==last.key),"cleared island or tamed animal");
+        }
+        Debug.Log($"Ink clearings: 24 seeds, {min}–{max} hosts per wave, {bodies} verified bodies.");
+    }
     static void Wardrobe(){
         var empty=new InkArts(new DewLedger{worn=new[]{0,3,6,9}});
         Assert(empty.Hearts==3 && empty.Skill==0 && !empty.Has(0),"unowned / preview");
@@ -208,6 +254,36 @@ internal static class InkChecks {
             Assert(!deer.Live && wash.BloomAt==at && wash.Ticket<0,"pooled out of sight");
         }finally{Object.DestroyImmediate(go);}
     }
+    static void Reactions(){
+        var d=new InkDuel();
+        var gear=Equip(0,3,6);
+        foreach(float dt in new[]{1f/24,1f/60,1f/120,.06f}){
+            void Begin(int mood=InkMood.Fear)=>d.Begin(Roaming,Start+Look*6,Start,Look,gear,mood);
+            void Tick(int sign=0)=>d.Step(dt,Start,Look,false,false,false,sign:sign);
+            void Bolt(int i=0){
+                d.Sparks[0]=new Spark{At=d.Foes[i].Position,Life=1,Owner=i,Friendly=true,Power=1};
+                Tick();
+            }
+            d.Begin(Roaming,Start+Look*6,Start,Look,default,InkMood.Fear);
+            Bolt();Bolt();Bolt();
+            Assert(d.Foes[0].Hearts==3 && d.Reaction==Combo.Chime,"unarmed triple");
+            Begin(InkMood.Envy);
+            Bolt();Bolt();Bolt(1);
+            Assert(d.Reaction==Combo.None,"target change resets chain");
+            for(int i=0;i*dt<1.8f;i++)Tick();
+            Bolt(1);Bolt(1);
+            Assert(d.Reaction==Combo.None,"chain expires");
+            Begin();Tick(InkSigns.Frost);Bolt();Bolt();
+            Assert(d.Foes[0].Hearts==3 && d.Reaction==Combo.Shatter && !d.FrostReady && d.Frost>0,"one shatter per cast");
+            Begin(InkMood.Blame);
+            int hp=d.Foes[0].Hearts;
+            Tick(InkSigns.Frost);Tick(InkSigns.Return);
+            Assert(d.Reaction==Combo.Gale && d.Reacted==6 && d.Foes[0].Hearts==hp &&
+                d.Foes[1].Hearts==1 && d.Foes[2].Hearts==1 && d.Guard>0,"gale respects shield");
+            Begin();Tick(InkSigns.Return);
+            Assert(d.ReactionTime==0 && d.Foes[0].Hearts==7,"no carry to next clash");
+        }
+    }
     static void Defense(){
         var duel=new InkDuel();
         duel.Begin(Roaming,Start+Look*6,Start,Look,Equip(0),InkMood.Envy);
@@ -261,6 +337,6 @@ internal static class InkChecks {
         Debug.Log($"Ink trials passed: {trials} fights at four frame steps, clear, listen, retreat, 12 looks and 9 saved circles.");
     }
     [MenuItem("Kongling/Check Ink Purification")]
-    internal static void Run(){Ledgers();Population();Marks();Wardrobe();Defense();Wild();}
+    internal static void Run(){Ledgers();Population();Marks();Wardrobe();Defense();Reactions();Wild();}
 }
 #endif

@@ -37,6 +37,22 @@ internal sealed partial class WindMotes {
                 brush.Arc(hand,lens.right,lens.up,.17f+.08f*shine,t*6,5.69f,.034f,gleam,.82f*shine,t,22);
             }
         }
+        if(active && fight.ReactionTime>.5f){
+            float u=Clamp01((1.05f-fight.ReactionTime)/.55f);
+            var tint=C(fight.Reaction==InkDuel.Combo.Gale?0x69ffd9:
+                fight.Reaction==InkDuel.Combo.Shatter?0x9adfff:0xffd37a);
+            for(int i=0;i<fight.Count;i++){
+                if((fight.Reacted&(1<<i))==0)continue;
+                var core=fight.Foes[i].Position;
+                float radius=.42f+1.38f*u;
+                brush.Arc(core,lens.right,lens.up,radius,t*3,5.9f,.08f,tint,1-u,t,24);
+                for(int k=0;k<7;k++){
+                    float a=k*.8976f+u*(fight.Reaction==InkDuel.Combo.Gale?2.5f:.43f);
+                    var ray=lens.right*Cos(a)+lens.up*Sin(a);
+                    Dot(core+ray*radius,.24f,tint,1-u,Ink.Star,a);
+                }
+            }
+        }
         if(active && fight.Bloom>0){
             var center=fight.Foes[Max(0,fight.Target)].Position;
             OpenLotus(center,t,1-fight.Bloom/.84f,.88f,fight.Arts.Skill==2?C(0xff9dbf):pale);

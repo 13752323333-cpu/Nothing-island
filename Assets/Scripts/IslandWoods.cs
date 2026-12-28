@@ -69,18 +69,33 @@ internal sealed partial class IslandWoods {
     // Thin after drawing all variants so trees outside the paths keep
     // their original forms. No removed prop reaches rendering or physics.
     public void OpenPaths(Chart chart,OldElder grove){
+        // Thin the original candidate sites in world metres. Trails, old
+        // door trees and the spacing test all precede renderer and hull creation.
+        var kept=new List<Place>[chart.islands.Length];
+        for(int i=0;i<kept.Length;i++)kept[i]=new List<Place>();
+        if(grove.reference!=null)kept[0].Add(grove.reference);
+        bool Spaced(Place a,float meadow){
+            float wood=a.isle==2?7.5f:a.isle==4?9:10.5f;
+            float gap=Mathf.Lerp(wood,32,meadow);
+            if(HearthMap.LotDistance(a.isle,a.x,a.z)<8.5f)return false;
+            foreach(var other in kept[a.isle]){
+                float dx=other.x-a.x,dz=other.z-a.z;
+                if(dx*dx+dz*dz<gap*gap)return false;
+            }
+            kept[a.isle].Add(a);
+            return true;
+        }
         chart.props=System.Array.FindAll(chart.props,a=>{
             if(a.isle<0)return true;
             float meadow=OpenCountry.Glade(chart.islands[a.isle],a.P);
-            // Keep clustered groves and a few isolated, full-sized trees.
-            // Retire the matching collision and root stamps in the same pass.
+            // The smaller stones and ferns keep their independent patch pattern.
             float seed=Mathf.Repeat(a.r*.618034f+a.x*.431f+a.z*.371f,1);
             bool clear=meadow>.19f+.68f*seed && seed>.015f;
             if(a.n=="Stone")return !paths.Blocked(a.isle,a.P,1.36f*a.s) && (!clear || seed<.17f);
             if(clear && (a.n=="Sedge" || a.n=="Fern"))return false;
             if(a.n=="Sedge" || a.n=="Fern" || a.n=="Mistcap" || a.n=="Honeycap")return paths.KeepPlant(a);
             if(Owns(a)){
-                if(!clear && !paths.BlocksTree(a))return true;
+                if(!paths.BlocksTree(a) && Spaced(a,meadow))return true;
                 variants.Remove(a);
                 return false;
             }
@@ -89,8 +104,8 @@ internal sealed partial class IslandWoods {
             // open for the landing and the following camera.
             bool abutment=Mathf.Abs(a.x)<10.6f && Mathf.Abs(a.z+13)<3.6f;
             bool doorway=a.x*a.x+(a.z+6)*(a.z+6)<144;
-            if(!clear && !abutment && !paths.Route(0).Contains(a.P,1.9f*a.s) &&
-                (doorway || !paths.Contains(0,a.P,1.9f*a.s)))return true;
+            if(!abutment && !paths.Route(0).Contains(a.P,1.9f*a.s) &&
+                (doorway || !paths.Contains(0,a.P,1.9f*a.s)) && Spaced(a,meadow))return true;
             grove.ClearRoots(a);
             return false;
         });

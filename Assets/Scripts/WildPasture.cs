@@ -40,6 +40,16 @@ internal sealed class WildPasture {
         idle.key=id;idle.home=point;idle.body.gameObject.SetActive(true);
         return idle;
     }
+    internal static Vector3 Origin(Meadow world,int isle)=>
+        isle==HiddenCove.Index?HiddenCove.Spawn:world.chart.Home(isle);
+    internal static Vector3 Center(Meadow world,int key){
+        int isle=(key>>20)&15,x=((key>>11)&255)-128,z=((key>>3)&255)-128;
+        return Origin(world,isle)+new Vector3(x*Pitch,0,z*Pitch);
+    }
+    internal static bool Locate(Meadow world,int key,out Vector3 point){
+        point=default;
+        return Resident(key) && Clearing(world,(key>>20)&15,key,Center(world,key),out point);
+    }
     static bool Clearing(Meadow world,int isle,int id,Vector3 center,out Vector3 at){
         bool cove=isle==HiddenCove.Index;
         for(int n=0;n<5;n++){
@@ -65,7 +75,7 @@ internal sealed class WildPasture {
             }
         }
         if(isle<0)return;
-        var origin=isle==HiddenCove.Index?HiddenCove.Spawn:world.chart.Home(isle);
+        var origin=Origin(world,isle);
         int cx=RoundToInt((p.x-origin.x)/Pitch),cz=RoundToInt((p.z-origin.z)/Pitch);
         for(int x=cx-2;x<=cx+2;x++)for(int z=cz-2;z<=cz+2;z++){
             if(x< -128 || x>127 || z< -128 || z>127)continue;
