@@ -90,7 +90,8 @@ public sealed partial class IslandGame {
         pitch=Clamp(pitch+Axis(KeyCode.DownArrow,KeyCode.UpArrow)*dt*60,-72,85);
         float rise=(RiseKey?1:0)-(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift)?1:0);
         var move=Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(new Vector3(Axis(KeyCode.D,KeyCode.A),rise,Axis(KeyCode.W,KeyCode.S)),1);
-        var delta=move*(dt*(Input.GetKey(KeyCode.Q)?15:5.5f));
+        bool run=Input.GetKey(KeyCode.Q);
+        var delta=move*(dt*(grounded && rise==0?FootTravel.Speed(run):run?15:5.5f));
         delta.y=Clamp(p.y+delta.y,-11,CloudFlight.Ceiling)-p.y;
         var prior=p;
         p=motor.Displace(delta);

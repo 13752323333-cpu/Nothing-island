@@ -73,7 +73,7 @@ public sealed partial class IslandGame {
         view.transform.SetPositionAndRotation(v.position,v.rotation);
         if(sea)sea.enabled=v.clouds;
         Shader.SetGlobalVector("_Traveller",p);
-        self.Put(p,face,0,grounded?0:1,clock,IslandContact.Surface(p));
+        self.Put(p,face,0,grounded?0:1,clock,IslandContact.Surface(p),onFoot:grounded);
         dress.Pose(self,craft,dew);
         boom=0;lowView=default;
         trigger.Cancel();
@@ -113,7 +113,7 @@ public sealed partial class IslandGame {
             pilot.yaw=(pilot.yaw+Axis(KeyCode.RightArrow,KeyCode.LeftArrow)*dt*91)%360;
             pilot.pitch=Clamp(pilot.pitch+Axis(KeyCode.DownArrow,KeyCode.UpArrow)*dt*60,-46,61);
             var local=new Vector3(Axis(KeyCode.D,KeyCode.A),0,Axis(KeyCode.W,KeyCode.S));
-            float pace=Input.GetKey(KeyCode.Q)?9.5f:5.35f;
+            float pace=pilot.Pace(Input.GetKey(KeyCode.Q));
             move=Quaternion.Euler(0,pilot.yaw,0)*Vector3.ClampMagnitude(local,1)*pace;
             vertical=Axis(KeyCode.Space,KeyCode.LeftShift);
             if(!v.plan.Done && (v.press || Input.GetKeyDown(KeyCode.E)))EchoUse(v);

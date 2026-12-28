@@ -63,7 +63,9 @@ public sealed class IslandMirror : IDisposable {
             echo.SetAppearance(player.Male);
             DisableEchoShadows();
         }
-        echo.Put(q,Mathf.LerpAngle(a.heading,b.heading,u),motion,a.mode,clock-.52f,IslandContact.Surface(q),hopping:a.hopping);
+        float support=IslandContact.Surface(q);
+        echo.Put(q,Mathf.LerpAngle(a.heading,b.heading,u),motion,a.mode,clock-.52f,support,
+            hopping:a.hopping,onFoot:Mathf.Abs(q.y-support)<.20f);
         DressEcho?.Invoke(echo);
     }
     void DisableEchoShadows(){

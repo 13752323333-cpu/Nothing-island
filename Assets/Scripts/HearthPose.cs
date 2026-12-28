@@ -6,6 +6,9 @@ using Use=HearthMap.Use;
 // p stays with the collision capsule in the aisle. The seated visual root
 // rests on the cushion, so getting up always leaves a clear exit.
 public sealed partial class IslandGame {
+    // Walking across a threshold and standing at a book, stove or
+    // telescope still require contact. Ladders and seats have their own IK.
+    static bool FeetOnFloor(int style)=>style==0 || style==3 || style>=5 && style<=7;
     void VisitPose(ref BreezeRoom.Pose pose){
         var s=houseSpot;
         pose.mode=0;
@@ -124,13 +127,14 @@ internal sealed partial class HearthMap {
         float pull=oar?Sin(f*2*PI):0;
         float sway=swing?Lerp(-.432f,.432f,f):0;
         var tilt=Quaternion.Euler((seat?4:ladder?8:5)+1.31f*breath+pull*7-38*sway,pull*-9,ladder?Sin(f*2*PI)*2:0);
-        body.localRotation=Quaternion.Slerp(body.localRotation,tilt,b);
+        if(seat || ladder || !spirit.Walking)body.localRotation=Quaternion.Slerp(body.localRotation,tilt,b);
         if(seat || ladder){
             Vector3 hip=seat?Y*(.15f+.004f*breath):Y*(r.hip.y-.07f+.024f*Cos(4*PI*f))+Z*.082f;
             body.localPosition=Vector3.Lerp(body.localPosition,hip-body.localRotation*r.hip,b);
         }
         Rotate(r.head,Quaternion.Euler(book?24:ladder?-17:tea?-7*f:style==6?14:0,0,breath*1.8f),b);
-        Rotate(r.chest,Quaternion.Euler(book?5:ladder?1:3*f,ladder?5*Sin(f*2*PI):0,0),b);
+        float stoop=spirit.Walking && !seat && !ladder?5+1.31f*breath:0;
+        Rotate(r.chest,Quaternion.Euler(stoop+(book?5:ladder?1:3*f),ladder?5*Sin(f*2*PI):0,0),b);
         float lift=tea?SmoothStep(0,1,Clamp01(f)):0;
         var page=V(0,seat?.395f:1.27f,.457f);
         var cup=V(.034f,Lerp(1.21f,1.53f,lift),Lerp(.44f,.264f,lift));

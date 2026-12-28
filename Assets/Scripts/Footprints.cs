@@ -19,6 +19,7 @@ public sealed class Footprints {
         public Vector3 last,centre;
         public bool touching,valid;
         public float wet;
+        public readonly int[] contacts=new int[2];
     }
     readonly Track local=new Track(),remote=new Track();
     int cursor;
@@ -43,8 +44,9 @@ public sealed class Footprints {
         var r=obj.AddComponent<MeshRenderer>();r.shadowCastingMode=ShadowCastingMode.Off;
         r.sharedMaterial=material=new Material(Resources.Load<Shader>("Footprint"));
     }
-    void Sweep(Track trail,Spirit who){
-        var centre=who.root.position;
+    void Sweep(Track trail,Spirit who,FootTravel.Leg foot=null){
+        bool stamp=foot!=null;
+        var centre=stamp?foot.sole+foot.soleTurn*Vector3.forward*.048f:who.root.position;
         if(!Physics.Raycast(centre+Vector3.up*.18f,Vector3.down,out var h,.32f,
             1<<IslandContact.Layer,QueryTriggerInteraction.Ignore)||h.normal.y<.59f)return;
         var lake=lakes.At(h.point);
@@ -76,13 +78,19 @@ public sealed class Footprints {
         float wet=Mathf.Max(trail.wet,shore);
         float duration=soft?Mathf.Lerp(.67f+wear*.23f,1.14f,wet):wood?.62f:.48f;
         float depth=soft?.18f+.056f*wear+.13f*wet:wood?.13f+.16f*wet:.18f*wet;
-        var forward=Vector3.ProjectOnPlane(who.root.forward,h.normal).normalized;
+        if(stamp)duration*=2.05f;
+        var forward=Vector3.ProjectOnPlane(stamp?foot.soleTurn*Vector3.forward:who.root.forward,h.normal).normalized;
         var right=Vector3.Cross(h.normal,forward);
+        float width=stamp?.075f*foot.side:.26f;
+        float length=stamp?.136f:.38f;
+        // Two non-overlapping ranges in the existing wetness channel
+        // distinguish individual footprints from the broad flight wake.
+        float surfaceMark=wet*.46f+(stamp?.54f:0);
         int start=cursor*PatchPoints;
         var surface=h.collider;
         for(int j=0;j<PatchPoints;j++){
             float x=(j%Columns)*(2f/(Columns-1))-1,z=(j/Columns)*(2f/(Rows-1))-1;
-            var point=h.point+right*(x*.26f)+forward*(z*.38f);
+            var point=h.point+right*(x*width)+forward*(z*length);
             float opacity=depth;
             if(j!=PatchPoints/2){
                 var ray=new Ray(point+h.normal*.062f,-h.normal);
@@ -92,7 +100,7 @@ public sealed class Footprints {
             }
             points[start+j]=point+h.normal*.0028f;
             uv[start+j]=new Vector2(clock,duration);
-            colors[start+j]=new Color(x*.5f+.5f,z*.5f+.5f,wet,opacity);
+            colors[start+j]=new Color(x*.5f+.5f,z*.5f+.5f,surfaceMark,opacity);
         }
         cursor=(cursor+1)%Capacity;dirty=true;
     }
@@ -103,17 +111,24 @@ public sealed class Footprints {
         trail.valid=true;trail.last=p;
         var l=lakes.At(p);
         if(l!=null&&p.y<l.level+.12f&&p.y>l.level-2){trail.wet=1;ground=false;}
-        var ahead=who.root.forward;
         bool self=trail==local;
         for(int i=0;i<2;i++){
-            var q=who.Sole(i);
+            var foot=who.stride.feet[i];
+            if(ground && !cut && who.Walking && foot.planted && trail.contacts[i]!=foot.serial)
+                Sweep(trail,who,foot);
+            trail.contacts[i]=foot.serial;
+            var side=who.CostumeRig.sides[i];
+            var q=side.Heel;
+            var segment=side.Tip-q;
+            var ends=self?(i==0?"_ToesL":"_ToesR"):(i==0?"_OtherToesL":"_OtherToesR");
             var key=self?(i==0?"_SoleL":"_SoleR"):(i==0?"_GuestL":"_GuestR");
-            Shader.SetGlobalVector(key,new Vector4(q.x,q.y,q.z,i==0?ahead.x:ahead.z));
+            Shader.SetGlobalVector(key,new Vector4(q.x,q.y,q.z,1f/Mathf.Max(.001f,segment.sqrMagnitude)));
+            Shader.SetGlobalVector(ends,new Vector4(segment.x,segment.y,segment.z,1));
         }
         if(!ground || !trail.touching)trail.centre=p;
         var delta=p-trail.centre;
         delta.y=0;
-        if(ground && delta.sqrMagnitude>.26f*.26f){
+        if(ground && !who.Walking && delta.sqrMagnitude>.26f*.26f){
             Sweep(trail,who);
             trail.centre=p;
         }

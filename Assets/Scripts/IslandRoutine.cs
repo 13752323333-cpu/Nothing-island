@@ -110,6 +110,6 @@ internal sealed partial class Islander {
             if(Abs(at.y-basePoint.y)<.215f)basePoint=at;
         }
         if(pace>0 || Vector3.Dot(Forward,aim)<.9997f)FaceTo(aim,dt);
-        Gait(dt,goal,aim,pace);
+        Gait(dt);
     }
 }

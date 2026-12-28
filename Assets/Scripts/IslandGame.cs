@@ -203,6 +203,9 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
     void MoveAtBell(Vector3 move,float dt,bool rise,bool sink){
         if(HomePending){travelSpeed=0;return;}
+        // Keep the bell's combat dodge and moving platform. On the quiet deck
+        // use the same pace as ashore, without changing the pulley speed.
+        if(!duel.Active)move*=FootTravel.Speed(Input.GetKey(KeyCode.Q))/TravelPace.Walk;
         var target=FlightRules.BellStep(p,move,dt,duel.Active,ritual.Holding,rise,sink);
         var before=p;
         p=motor.Displace(target-p);
@@ -382,7 +385,8 @@ public sealed partial class IslandGame : MonoBehaviour {
         bool glide=!fly || !rise && !aloft && !swimming && current>=0 &&
             (motor.Gliding || grounded && Mathf.Abs(p.y-GroundForFlight(p))<1.7f);
         float height=glide?0:motor.AirHeight(p);
-        float speed=TravelPace.Ground(swimming,glide,fast);
+        bool onFoot=grounded && !rise && !swimming && trial==null;
+        float speed=onFoot?FootTravel.Speed(fast):TravelPace.Ground(swimming,glide,fast);
         if(!glide && !grounded && !swimming){
             speed=TravelPace.Air(height,fast,flight.boost);
         }
@@ -398,12 +402,13 @@ public sealed partial class IslandGame : MonoBehaviour {
                 RimLetters.Range(meadow.chart.rim[rimMail.Target],p);
             speed=TravelPace.Approach(speed,d);
         }
-        if(!glide)flight.Steer(ref velocity,move,speed,height,swimming?34:grounded?29:17,dt);
+        if(onFoot)velocity=FootTravel.Accelerate(velocity,move,speed,dt);
+        else if(!glide)flight.Steer(ref velocity,move,speed,height,swimming?34:grounded?29:17,dt);
         else velocity=Vector3.MoveTowards(velocity,move*speed,dt*(swimming?34:41));
         if(move.sqrMagnitude>.01f)face=Mathf.LerpAngle(face,Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*12))%360;
         var prior=p;
         motor.pilot=move;
-        if(!glide)p=motor.Move(velocity,dt,rise,sink,ref grounded,ref up,
+        if(onFoot || !glide)p=motor.Move(velocity,dt,rise,sink,ref grounded,ref up,
             trial!=null?GroundForFlight(p)+9:CloudFlight.Ceiling);
         else p=motor.Glide(velocity,dt,rise,sink,ref grounded,ref up,rest);
         RespectCoast(prior);
@@ -520,7 +525,11 @@ public sealed partial class IslandGame : MonoBehaviour {
             other=Vector3.Lerp(other,next,blend);
             otherFace=Mathf.LerpAngle(otherFace,v.yaw,blend);
             if(together && v.mode>=RayVoyage.FirstMode)RayVoyage.Sit(friend,v.mode-RayVoyage.FirstMode,room.Host,clock,other);
-            else if(together)friend.Put(other,otherFace,v.speed,v.mode,clock,IslandContact.Surface(other),hopping:v.hopping);
+            else if(together){
+                float support=IslandContact.Surface(other);
+                friend.Put(other,otherFace,v.speed,v.mode,clock,support,hopping:v.hopping,
+                    onFoot:FeetOnFloor(v.pastime) && Mathf.Abs(other.y-support)<.20f);
+            }
             Save(mask|v.seeds);
             if(paired&&heard!=v.call){Ring();FriendPost();}
             if(!paired)Say("有一位旅伴来到了岛上");
@@ -538,8 +547,9 @@ public sealed partial class IslandGame : MonoBehaviour {
         else if(ritual.Performing){
             float shot=ritual.PageAge;
             self.Put(p,face+RainFinale.Turn(shot),0,AtBellStage?0:1,clock,AtBellStage?p.y:IslandContact.Surface(p),shot,rain.Ending==2);
-        }else self.Put(p,face,travelSpeed,mode,clock,AtBellStage?p.y:IslandContact.Surface(p));
-        self.root.localRotation*=Quaternion.Euler(0,0,flight.bank);
+        }else self.Put(p,face,travelSpeed,mode,clock,AtBellStage?p.y:IslandContact.Surface(p),
+            onFoot:grounded && !swimming && !deep.Active && !sailing && FeetOnFloor(pose.pastime) && trial==null);
+        if(!grounded)self.root.localRotation*=Quaternion.Euler(0,0,flight.bank);
         if(sailing){
             self.root.position+=Vector3.up*DewSkiff.Bob(clock);
             self.root.localRotation*=Quaternion.Euler(0,0,DewSkiff.Roll(clock));

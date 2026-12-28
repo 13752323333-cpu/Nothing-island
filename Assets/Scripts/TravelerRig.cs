@@ -31,6 +31,7 @@ internal sealed class TravelerRig {
             basis=Quaternion.Inverse(root.rotation)*t.parent.rotation;
             inverse=Quaternion.Inverse(basis);
         }
+        internal void SetFrame(Quaternion q)=>bone.rotation=q*basis*rest;
         public void Rotate(Quaternion q)=>bone.localRotation=inverse*q*basis*rest;
         public void Follow(Quaternion q,float dt,float rate,float speed){
             var target=inverse*q*basis*rest;
@@ -41,6 +42,7 @@ internal sealed class TravelerRig {
         }
     }
     internal sealed class Side {
+        internal readonly FootTravel.Leg leg;
         public readonly Joint thigh,calf,foot,toes,clavicle,arm,forearm,palm,forewing,hindwing,petal;
         public readonly Vector3 forearmAxis,handAxis,knuckleAxis,fanAxis;
         public readonly Joint[] fingers,knuckles,tips,digits;
@@ -74,6 +76,9 @@ internal sealed class TravelerRig {
             toePad=digits[0].bone.InverseTransformPoint(model.TransformPoint(new Vector3(toe.x,0,toe.z+.024f)));
             heelPad=foot.bone.InverseTransformPoint(model.TransformPoint(new Vector3(heel.x,0,heel.z-.031f)));
             handCentre=palm.bone.InverseTransformPoint(Vector3.Lerp(palm.bone.position,fingers[1].bone.position,.83f));
+            Vector3 Local(Transform bone)=>model.parent.InverseTransformPoint(bone.position);
+            leg=new FootTravel.Leg((int)side,Local(thigh.bone),Local(calf.bone),Local(foot.bone),
+                model.parent.InverseTransformPoint(Heel),Local(toes.bone),model.parent.InverseTransformPoint(Tip));
         }
     }
 

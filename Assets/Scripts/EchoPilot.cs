@@ -1,8 +1,8 @@
 using UnityEngine;
 using static UnityEngine.Mathf;
 
-// Low flight follows the bed, with enough lift to skim the side pools and
-// read a lamp from above. Collision and camera clearance use the island capsule.
+// The island capsule follows the bed on foot. Space lifts the traveller
+// over the pools, Shift lowers them back onto the path.
 internal sealed class EchoPilot {
     readonly EchoGrotto room;
     internal readonly EchoPassage plan;
@@ -13,6 +13,8 @@ internal sealed class EchoPilot {
     internal float Floor {get;private set;}
     Vector3 velocity,arm,last;
     float boom,lift;
+    internal bool OnFoot=>lift<=.001f && Abs(Local.y-Floor)<.27f;
+    internal float Pace(bool quick)=>OnFoot?FootTravel.Speed(quick):quick?9.5f:5.35f;
     internal EchoPilot(EchoGrotto cave,IslandPools pools){
         room=cave;
         plan=cave.plan;
@@ -23,7 +25,7 @@ internal sealed class EchoPilot {
         float z=Max(0,EchoPassage.Depth(plan.Stage)-28);
         var start=plan.Ground(0,z);
         Floor=start.y;
-        motor.Reset(EchoGrotto.Origin+start+Vector3.up*.52f,false);
+        motor.Reset(EchoGrotto.Origin+start);
         var dir=plan.Ground(0,z+11)-start;
         yaw=face=Atan2(dir.x,dir.z)*Rad2Deg;pitch=7.5f;
         velocity=arm=Vector3.zero;Speed=lift=boom=0;
@@ -36,7 +38,8 @@ internal sealed class EchoPilot {
             Reset();return;
         }
         lift=Clamp(lift+vertical*dt*3.1f,0,3.55f);
-        velocity=Vector3.Lerp(velocity,wish,1-Exp(-dt*10.8f));
+        velocity=lift>0?Vector3.Lerp(velocity,wish,1-Exp(-dt*10.8f)):
+            FootTravel.Accelerate(velocity,wish.normalized,wish.magnitude,dt);
         var goal=p+velocity*dt;
         goal.z=Clamp(goal.z,EchoPassage.Start+2,EchoPassage.End-2);
         float shore=plan.Radius(goal.z)-1;
@@ -44,7 +47,7 @@ internal sealed class EchoPilot {
         var bed=plan.Ground(offset,goal.z);
         Floor=Max(bed.y,plan.Rise(goal.z)-.3f);
         goal.x=bed.x;
-        goal.y=MoveTowards(p.y,Floor+.52f+lift,dt*4.6f);
+        goal.y=MoveTowards(p.y,Floor+(lift>0?lift:-.065f),dt*4.6f);
         var moved=motor.Displace(goal-p)-EchoGrotto.Origin-p;
         moved.y=0;
         Speed=Lerp(Speed,Min(10,moved.magnitude/Max(dt,.001f)),1-Exp(-dt*9));
@@ -53,7 +56,9 @@ internal sealed class EchoPilot {
     }
     internal void Compose(Camera camera,Spirit hero,float time,float dt){
         var point=motor.Feet;
-        hero.Put(point,face,Speed,1,time,Floor);
+        bool grounded=OnFoot;
+        float surface=grounded?IslandContact.Surface(point,.54f):Floor;
+        hero.Put(point,face,Speed,grounded?0:1,time,surface,onFoot:grounded);
         camera.fieldOfView=63;
         var focus=point+Vector3.up*1.51f;
         var back=Quaternion.Euler(pitch,yaw,0)*Vector3.back;

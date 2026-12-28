@@ -450,8 +450,8 @@ public sealed partial class IslandGame {
         RiseKeys={("空格","上浮"),("E","摇铃")},
         LiftKeys={("空格","飞起"),("E","摇铃")},
         HeightKeys={("松开 Ctrl","悬停"),("Shift","下降")},
-        FreeKeys={("WASD","移动"),("Ctrl/Shift","起落"),("E","回应"),("Tab","地图")},
-        GlideKeys={("WASD","移动"),("空格/Shift","升降"),("E","互动"),("J","光路")},
+        FreeKeys={("WASD/Q","走/跑"),("空格/Shift","起落"),("E","回应"),("Tab","地图")},
+        GlideKeys={("WASD/Q","走/跑"),("空格/Shift","升降"),("E","互动"),("J","光路")},
         CombatKeys={("左键","轻击"),("右键","重击"),("1–4","卷轴"),("G","莲光法术"),("F","护翼反击"),("WASD","闪避"),("X","转向"),("长按 B","静听"),("R","离开")};
     (string key,string label)[] SwimKeys(){
         var pool=meadow.pools.At(p);
@@ -628,7 +628,7 @@ public sealed partial class IslandGame {
             ("左键 / 右键","三连轻击 · 蓄力重击"),("1–4","卷轴 · 手记内按 Q 配招"),
             ("F","护翼反击"),("G",!duel.Arts.CanBloom?"向洪九请教":duel.Arts.Spell+"   "+duel.Petals+" / "+duel.Arts.Petals)
         }:new[]{
-            ("WASD",FlightRules.Free(rain)?"漂浮 / 自由飞行":"低空飞行 / 游泳"),
+            ("WASD / Q","步行 / 按住跑步"),
             ("空格 / Shift",AtBellStage?"升台 / 降台":FlightRules.Free(rain)?"上升 / 下降与下潜":"升降，松开悬停"),
             ("E / F","互动摇铃 / 坐下护翼"),
             ("B","轻按背包 / 长按轮盘")

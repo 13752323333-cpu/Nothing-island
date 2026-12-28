@@ -7,6 +7,7 @@ float _WakeActors;
 float4 _BrushNow,_BrushNear,_BrushFar,_BrushEnd;
 float4 _BrushGuest,_BrushTail,_GuestFar,_GuestEnd;
 float4 _SoleL,_SoleR,_GuestL,_GuestR;
+float4 _ToesL,_ToesR,_OtherToesL,_OtherToesR;
 
 float3 SweepPlant(float3 p,float4 head,float4 tail,float2 decay){
     float3 path=tail.xyz-head.xyz;
@@ -56,19 +57,24 @@ float LeafGust(float3 p){
     if(_WakeActors>1.5)gust=max(gust,max(GustFrom(p,_BrushGuest),GustFrom(p,_BrushTail)));
     return gust;
 }
-float BootAO(float3 p,float4 boot,float2 direction){
-    float3 d=p-boot.xyz;
-    float2 u=float2(dot(d.xz,direction),dot(d.xz,float2(direction.y,-direction.x)));
-    float2 v=float2(max(0,abs(u.x)-.064),u.y);
-    return exp2(-116*dot(v,v)-59*d.y*d.y);
+// Track the real heel-to-toe segment. Both ends contribute during
+// loading, only the toe during push-off. The high part casts a soft penumbra.
+float BootAO(float3 p,float4 heel,float4 span){
+    float3 q=p-heel.xyz;
+    float t=saturate(dot(q,span.xyz)*heel.w);
+    float3 d=q-t*span.xyz;
+    float lateral=dot(d.xz,d.xz);
+    float height=d.y*d.y;
+    float tight=exp2(-326*lateral-484*height);
+    float soft=exp2(-50*lateral-39*height);
+    return (.42*tight+.25*soft)*span.w;
 }
-float ContactAO(float3 p,float4 base,float4 left,float4 right){
+float ContactAO(float3 p,float4 base,float4 left,float4 right,float4 endsL,float4 endsR){
     float3 q=p-base.xyz;
     float occlusion=0;
     UNITY_BRANCH if(dot(q,q)<1.6){
-        float2 forward=float2(left.w,right.w);
-        float foot=max(BootAO(p,left,forward),BootAO(p,right,forward));
-        occlusion=.42*foot+.21*exp2(-4*dot(q.xz,q.xz)-6*q.y*q.y);
+        float foot=max(BootAO(p,left,endsL),BootAO(p,right,endsR));
+        occlusion=foot+.23*exp2(-4*dot(q.xz,q.xz)-6*q.y*q.y);
     }
     return occlusion;
 }
@@ -194,8 +200,8 @@ float VillageShade(float3 p){
 float ShadeAtFeet(float3 p){
     float root=max(SprigContact(p,_SprigA),SprigContact(p,_SprigB));
     float a=max(CacheShadow(p),.42*root*root);
-    if(_WakeActors>.5)a=max(a,ContactAO(p,_BrushNow,_SoleL,_SoleR));
-    if(_WakeActors>1.5)a=max(a,ContactAO(p,_BrushGuest,_GuestL,_GuestR));
+    if(_WakeActors>.5)a=max(a,ContactAO(p,_BrushNow,_SoleL,_SoleR,_ToesL,_ToesR));
+    if(_WakeActors>1.5)a=max(a,ContactAO(p,_BrushGuest,_GuestL,_GuestR,_OtherToesL,_OtherToesR));
     return 1-max(max(max(a,VillageShade(p)),HomeContact(p).y),max(WitnessShade(p),FriendShade(p)));
 }
 #endif

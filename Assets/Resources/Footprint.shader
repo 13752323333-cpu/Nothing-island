@@ -21,8 +21,18 @@ Shader "Kongling/Footprint" {
     float centre=1-smoothstep(.0,1.,dot(p,p));
     float halo=1-smoothstep(.0,.31,abs(abs(p.x)-.44+.22*p.y));
     float contact=centre*(.22-.61*halo);
-    float3 tint=lerp(float3(.68,.81,.92),float3(.94,.82,.71),i.data.z);
-    float deposit=saturate(.68+.33*soil.b-.54*soil.a+.13*i.data.z);
+    float stamp=step(.5,i.data.z);
+    float wet=saturate((i.data.z-stamp*.54)/.46);
+    if(stamp>.5){
+        float2 heel=(p-float2(.04,-.52))*float2(2.31,2.68);
+        float2 pad=(p-float2(0,.30))*float2(1.57,2.58);
+        float2 edge=(p-float2(.288,-.14))*float2(3.65,1.96);
+        float2 toes=(p-float2(-.34,.77))*float2(4.53,6.25);
+        float bed=min(dot(heel,heel),min(dot(pad,pad),dot(edge,edge)));
+        contact=.79*(1-smoothstep(.41,1.16,min(bed,dot(toes,toes))));
+    }
+    float3 tint=lerp(float3(.68,.81,.92),float3(.94,.82,.71),wet);
+    float deposit=saturate(.68+.33*soil.b-.54*soil.a+.13*wet);
     return float4(1-deposit*i.data.w*contact*tint,1);
  }
  ENDCG

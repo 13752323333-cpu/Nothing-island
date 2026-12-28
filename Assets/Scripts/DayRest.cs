@@ -30,7 +30,7 @@ internal sealed partial class Islander {
         if(dt<=0)return;
         basePoint=at;
         FaceTo(aim,dt);
-        Gait(dt,ahead,aim,pace);
+        Gait(dt);
     }
     // Each quilt is cut for its owner's stature and embroidered with their
     // coat colours. A curved top and hanging sides leave the pillow free.
@@ -72,6 +72,7 @@ internal sealed partial class Islander {
             tucked=true;
             Equip(false);
             if(hat)hat.gameObject.SetActive(false);
+            ResetStance();
             if(!cover)Stitch(fabric);
             Speak(null,0,false,1);
             drape.localScale=Vector3.one;

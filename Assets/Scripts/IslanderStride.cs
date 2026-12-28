@@ -11,74 +11,42 @@ internal sealed partial class Islander {
     static readonly int LeftSole=Shader.PropertyToID("_VillageLeft");
     static readonly int RightSole=Shader.PropertyToID("_VillageRight");
     float walk,lean,roll,stepRise,turnLead;
-    Vector3 lastStep,lastForward;
-    Feet raised;
+    Vector3 lastForward;
+    FootTravel gait;
+    Transform pelvis;
+    float hipsHeight;
+    static readonly Vector3 HipCentre=new Vector3(0,1.098f,0);
 
     sealed class Feet {
         internal readonly int sign;
         internal readonly Vector3 hip,knee,ankle;
         internal Transform thigh,shin,shoe;
-        internal Vector3 point;
-        Quaternion turn;
-        Vector3 start,target;
-        Quaternion from,to;
-        float phase;
+        internal FootTravel.Leg leg;
         internal float Lift{get;private set;}
+        internal Vector3 point=>leg.planted?leg.support:leg.point+leg.turn*leg.heel;
+
         internal Feet(int side,float stance){
             sign=side;
             hip=V(side*stance*.83f,1.098f,0);
             knee=V(side*stance*.97f,.571f,.083f+side*.019f);
             ankle=V(side*stance,.126f,side*.038f);
         }
-        static Vector3 Land(Vector3 q,out Vector3 up){
-            up=Y;
-            if(Physics.Raycast(q+Y*.59f,-Y,out var hit,1.18f,1<<IslandContact.Layer,
-                    QueryTriggerInteraction.Ignore) && hit.normal.y>.823f){
-                q.y=hit.point.y;
-                up=hit.normal;
-            }
-            return q+Y*.0085f;
+        internal FootTravel.Leg Fit(int id,float scale,float length){
+            var shoeTurn=Quaternion.Euler(0,sign*(id==4?13:8),0);
+            var heel=V(ankle.x,0,ankle.z)+shoeTurn*Z*(.059f-length);
+            var ball=V(ankle.x,0,ankle.z)+shoeTurn*Z*(.059f+length);
+            return leg=new FootTravel.Leg(sign,hip*scale,knee*scale,ankle*scale,heel*scale,ball*scale,ball*scale);
         }
-        Vector3 Offset=>new Vector3(ankle.x,0,ankle.z);
-        internal void Place(Transform actor){
-            point=Land(actor.TransformPoint(Offset),out var up);
-            turn=Quaternion.FromToRotation(Y,up)*actor.rotation;
-            Lift=0;
-        }
-        internal float Error(Transform actor){
-            var diff=actor.TransformPoint(Offset)-point;
-            float yaw=Abs(DeltaAngle(turn.eulerAngles.y,actor.eulerAngles.y));
-            return Sqrt(diff.x*diff.x+diff.z*diff.z)+Min(yaw,100)*.0026f;
-        }
-        internal void LiftTo(Vector3 at,Quaternion aim,float scale){
-            start=point;
-            from=turn;
-            target=Land(at+aim*(Offset*scale),out var up);
-            to=Quaternion.FromToRotation(Y,up)*aim;
-            phase=0;
-        }
-        internal bool Step(float dt,float seconds,float scale){
-            phase=Min(1,phase+dt/seconds);
-            float t=SmoothStep(0,1,phase);
-            float reach=(target-start).magnitude;
-            float arc=Sin(PI*phase);
-            Lift=arc*arc*Min(.109f*scale,.037f+reach*.13f);
-            point=Vector3.Lerp(start,target,t)+Y*Lift;
-            turn=Quaternion.Slerp(from,to,t)*Quaternion.Euler(11*arc*Sin(Tau*phase),0,0);
-            return phase<1;
-        }
-        internal void Solve(Transform actor){
-            var p=actor.InverseTransformPoint(point+turn*Y*(ankle.y*actor.lossyScale.y));
-            var axis=p-hip;
-            // Bend the knee in the plane of the thigh. A nearly straight
-            // leg still has a small forward bend to avoid an IK flip.
-            float d=axis.magnitude;
-            var bend=Vector3.ProjectOnPlane(Z,axis).normalized;
-            float height=Min(.188f,Sqrt(Max(.0018f,.2474f-.25f*d*d)));
-            var mid=hip+axis*.541f+bend*height;
-            thigh.localRotation=Quaternion.FromToRotation(knee-hip,mid-hip);
-            shin.SetLocalPositionAndRotation(mid,Quaternion.FromToRotation(ankle-knee,p-mid));
-            shoe.SetLocalPositionAndRotation(p,Quaternion.Inverse(actor.rotation)*turn);
+        internal Vector3 Hip(Transform actor,Vector3 seat,Quaternion turn)=>
+            actor.TransformPoint(seat+turn*(hip-HipCentre));
+        internal void Solve(Transform actor,Vector3 seat,Quaternion turn){
+            var origin=Hip(actor,seat,turn);
+            leg.Solve(origin,actor.rotation,out var femur,out var calf);
+            thigh.SetPositionAndRotation(origin,femur);
+            shin.SetPositionAndRotation(leg.Knee,calf);
+            shoe.SetPositionAndRotation(leg.point,leg.turn);
+            Lift=leg.planted?0:Max(.001f,
+                leg.point.y+Min((leg.turn*leg.heel).y,(leg.turn*leg.tip).y)-actor.position.y);
         }
     }
 
@@ -96,7 +64,8 @@ internal sealed partial class Islander {
         }
         Leg(leftFoot,"左");Leg(rightFoot,"右");
         drape=Bone("衣摆",V(0,1.152f,0));
-        var bones=new[]{actor,leftFoot.thigh,leftFoot.shin,leftFoot.shoe,
+        pelvis=Bone("骨盆",HipCentre);
+        var bones=new[]{pelvis,leftFoot.thigh,leftFoot.shin,leftFoot.shoe,
             rightFoot.thigh,rightFoot.shin,rightFoot.shoe,drape};
         var bind=new Matrix4x4[bones.Length];
         for(int i=0;i<bind.Length;i++)bind[i]=bones[i].worldToLocalMatrix*actor.localToWorldMatrix;
@@ -106,7 +75,7 @@ internal sealed partial class Islander {
             var q=vertices[i];
             if(i>=hemStart){
                 // Keep embroidery and pocket contents sewn to the same
-                // panel. The waist is anchored to the stationary pelvis.
+                // panel. The waist is anchored to the pelvis.
                 float skirt=SmoothStep(0,1,InverseLerp(1.119f,.53f,q.y));
                 weights[i]=Between(0,7,skirt);
                 continue;
@@ -134,67 +103,64 @@ internal sealed partial class Islander {
 
     internal void SoleShadows(){
         Vector4 Contact(Feet leg){
-            var p=leg.point+leg.shoe.forward*(.055f*scale);
+            var p=leg.point;
             return new Vector4(p.x,p.y,p.z,1-.86f*SmoothStep(0,1,leg.Lift/.092f));
         }
         Shader.SetGlobalVector(LeftSole,Contact(leftFoot));
         Shader.SetGlobalVector(RightSole,Contact(rightFoot));
     }
 
-    void Arrive(){
-        leftFoot.Place(root);
-        rightFoot.Place(root);
-        leftFoot.Solve(root);
-        rightFoot.Solve(root);
-        lastStep=Foot;
-        raised=null;
-        walk=0;
-        roll=0;
-        lean=stepRise=turnLead=0;
-        lastForward=Forward;
-        drape.localScale=Vector3.one;
-        drape.localRotation=Quaternion.identity;
-        ResetMotion();
+    void ResetStance(){
+        pelvis.SetLocalPositionAndRotation(HipCentre,Quaternion.identity);
+        spine.localPosition=Y*1.19f;
+        drape.SetLocalPositionAndRotation(Y*1.152f,Quaternion.identity);
+        leftFoot.thigh.localPosition=leftFoot.hip;
+        rightFoot.thigh.localPosition=rightFoot.hip;
     }
 
-    void Gait(float dt,Vector3 destination,Vector3 heading,float pace){
-        const float still=.031f;
-        // Shorter strides for the florist. At a brisk pace plant the next
-        // foot sooner instead of stretching the supporting knee.
-        float normal=elder?.348f:id==3?.257f:female?.325f:.304f;
-        float seconds=Clamp(.424f*scale/Max(.1f,pace),.182f,normal);
-        if(raised==null){
-            float l=leftFoot.Error(root),r=rightFoot.Error(root);
-            if(Max(l,r)>still){
-                raised=l>r?leftFoot:rightFoot;
-                var aim=Quaternion.RotateTowards(root.rotation,Quaternion.LookRotation(heading),
-                    seconds*103);
-                var lead=Vector3.MoveTowards(basePoint,destination,pace*seconds*1.34f);
-                raised.LiftTo(lead,aim,scale);
-            }
+    void Arrive(){
+        ResetStance();
+        if(gait==null){
+            float tempo=id switch{0=>1.03f,1=>.97f,2=>1.06f,3=>1.13f,4=>.91f,5=>1.04f,_=>1f};
+            gait=new FootTravel(leftFoot.Fit(id,scale,ShoeLength),rightFoot.Fit(id,scale,ShoeLength),tempo,true);
         }
-        if(raised!=null && !raised.Step(dt,seconds,scale))raised=null;
-        leftFoot.Solve(root);
-        rightFoot.Solve(root);
-        float blend=1-Exp(-dt*13);
-        var offset=Foot-lastStep;
-        float motion=Clamp01(new Vector2(offset.x,offset.z).magnitude/Max(.0001f,.677f*dt));
-        float turning=Vector3.SignedAngle(lastForward,Forward,Y)/Max(.0001f,dt*120);
-        turnLead=Lerp(turnLead,Clamp(turning,-1,1),blend);
+        hipsHeight=walk=roll=lean=stepRise=turnLead=0;
         lastForward=Forward;
-        lastStep=Foot;
-        walk=Lerp(walk,motion,blend);
-        float step=(leftFoot.Lift-rightFoot.Lift)/scale;
-        lean=Lerp(lean,step*31,blend);
-        // Use actual fore/aft separation, excluding the bind stance. A
-        // planted right foot brings the left arm forward, including on turns.
-        float leadFoot=Vector3.Dot(rightFoot.point-leftFoot.point,Forward)-.076f*scale;
-        float span=Max(.13f*scale,seconds*pace);
-        roll=Lerp(roll,walk*Clamp(leadFoot/span,-1,1),1-Exp(-dt*19));
-        stepRise=Lerp(stepRise,Abs(step)*(elder?.134f:id==3?.28f:.193f),blend);
-        float gait=Abs(step)+.23f*walk;
-        float length=1+gait*(female?1.61f:1.43f);
-        drape.localScale=V(1+.22f*gait,1,length);
+        drape.localScale=Vector3.one;
+        ResetMotion();
+        Gait(0);
+    }
+
+    void Gait(float dt){
+        if(gait==null){Arrive();return;}
+        gait.Advance(Foot,root.rotation,Foot.y,true,dt,dt<=0,true);
+        float turning=Vector3.SignedAngle(lastForward,Forward,Y)/Max(.0001f,dt*120);
+        turnLead=Lerp(turnLead,Clamp(turning,-1,1),1-Exp(-dt*13));
+        lastForward=Forward;
+        walk=gait.Move;
+        roll=-gait.Front;
+        lean=gait.Bank*.68f;
+        // Keep the walking capsule vertical. The new pelvis carries the
+        // belt and shifts weight under the torso. The two hips share the
+        // reach correction so the drape and coat cannot separate.
+        float side=gait.Sway*.78f/scale;
+        var turn=Quaternion.Euler(0,gait.Pelvis*.79f,lean);
+        var seat=HipCentre+X*side;
+        float rise=gait.Drop*.53f;
+        foreach(var f in gait.feet){
+            var boot=f.side<0?leftFoot:rightFoot;
+            rise+=f.Ceiling(boot.Hip(root,seat,turn)+rise*Y);
+        }
+        hipsHeight=dt<=0?rise:Min(hipsHeight+dt*.67f,Max(-.21f*scale,rise));
+        seat.y+=hipsHeight/scale;
+        pelvis.SetLocalPositionAndRotation(seat,turn);
+        spine.localPosition=seat+turn*Y*.092f;
+        leftFoot.Solve(root,seat,turn);
+        rightFoot.Solve(root,seat,turn);
+        stepRise=-.23f*hipsHeight/scale;
+        float sway=Min(.31f,Max(leftFoot.Lift,rightFoot.Lift)/scale+.15f*walk);
+        drape.localPosition=seat+turn*Y*.054f;
+        drape.localScale=V(1+.22f*sway,1,1+sway*(female?1.61f:1.43f));
         var hem=Quaternion.Euler(-2.6f*roll,lean*2.35f-7*turnLead,-lean*.72f);
         drape.localRotation=Quaternion.Slerp(drape.localRotation,hem,1-Exp(-dt*9));
     }

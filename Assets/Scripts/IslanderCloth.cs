@@ -19,6 +19,7 @@ internal sealed partial class Islander {
         Belt(m);
     }
 
+    float ShoeLength=>id==3?.15f:female?.161f:id==4?.211f:.185f;
     void Footwear(VillageMesh m,int s){
         var foot=V(s*Stance,0,s*.038f);
         var turn=Quaternion.Euler(0,s*(id==4?13:8),0);
@@ -27,7 +28,7 @@ internal sealed partial class Islander {
         var low=foot+toe*.059f;
         bool boat=id==2,child=id==3,smith=id==4;
         float breadth=smith?.108f:child?.078f:female?.084f:.09f;
-        float length=child?.15f:female?.161f:smith?.211f:.185f;
+        float length=ShoeLength;
         var leather=child?Dye(0xe48982):id==1?Dye(0x302829):smith?Dye(0x583c2e):id==0?Dye(0x343429):id==5?Dye(0x253050):Dye(0x5d4132);
         var trim=boat?straw:child?Dye(0xffcdb5):smith?ochre:leather*1.39f;
         Block(m,low+Y*.026f,V(breadth,.027f,length),turn,boat?ochre:child?trim:dark,boat?Wood:Felt,.53f);

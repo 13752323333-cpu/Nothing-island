@@ -88,7 +88,7 @@ public sealed partial class IslandGame {
             }
             var keys=new Rect(w*.5f-283,h-61,566,36);
             Card(keys,.67f,18,UiBorderSoft);
-            LabelColored(keys,"WASD  漂浮     Q  加速     空格 / Shift  升降     E  共鸣     F8  拍照",15,UiIvory);
+            LabelColored(keys,"WASD  步行     Q  跑步 / 加速     空格 / Shift  起落     E  共鸣     F8  拍照",15,UiIvory);
         }
         if(v.veil>0)GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,
             ScaleMode.StretchToFill,true,0,new Color(.031f,.089f,.122f,SmoothStep(0,1,v.veil)),0,0);
