@@ -33,3 +33,5 @@ Thumbs.db
 !/Assets/Resources/Grove/Far.png
 !/Assets/Resources/Grove/Far.png.meta
 /Blender/*.blend
+/Assets/Resources/FengVoice/
+/Assets/Resources/FengVoice.meta

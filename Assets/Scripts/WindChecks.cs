@@ -9,6 +9,15 @@ internal static class WindChecks {
         void Require(bool ok,string note){
             if(!ok)throw new InvalidOperationException("Narration: "+note);
         }
+        var takes=new FengRecordings();
+        int count=0;
+        foreach(var line in takes.Lines){
+            var clip=takes.Find(line);
+            Require(clip && clip.channels==1 && clip.length>.25f && clip.frequency>=22050,"invalid line "+line);
+            count++;
+        }
+        Require(!takes.Find(WindLines.FirstCall) && !takes.Find(WindLines.MyName),"voiced thought");
+        if(count>0)Debug.Log("Feng voice bank passed: "+count+" recordings.");
         for(int i=0;i<WindLines.Arrival.Length;i++){
             int id=WindStory.Place(i<7?i:-1,i>=7 && i<14?i-7:-1,i>=14 && i<=18,i>=14 && i<18?i-14:-1);
             Require(id==i && WindLines.Wander[i].Length>0,"region "+i);

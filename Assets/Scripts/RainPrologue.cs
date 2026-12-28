@@ -6,6 +6,7 @@ using UnityEngine.Video;
 // during the opening. Replays begin and end in the offline pause menu.
 public sealed partial class IslandGame {
     RainPrologue cinema;
+    internal AudioClip OpeningVoice(string line)=>quiet?null:narrator?.Recording(line);
     internal bool CanWatchOpening=>enabled && menu && !room.Online && !takingPhoto && !ritual.Performing;
     void Start(){
         if(!Application.isPlaying || !view || !enabled || Application.isBatchMode)return;
@@ -21,7 +22,11 @@ public sealed class RainPrologue : MonoBehaviour {
     IslandGame game;
     Camera eye;
     VideoPlayer film;
-    AudioSource rain;
+    AudioSource rain,wind;
+    int spoken;
+    // Match the burned-in captions in Cinema/RainPrologue.js. The first
+    // question comes from behind the door, not from Feng.
+    static readonly float[] VoiceAt={0,5,11,16.32f,20.35f,23.42f,27,33.12f};
     Font letters;
     GUIStyle words;
     Vector3 pointer;
@@ -52,6 +57,7 @@ public sealed class RainPrologue : MonoBehaviour {
     internal void Begin(){
         if(active || !game || !eye)return;
         active=true;
+        spoken=0;
         finishing=ended=failed=paused=false;
         idle=elapsed=hold=fade=0;card=-1;lastFrame=-1;
         pointer=Input.mousePosition;showControls=4;
@@ -96,6 +102,22 @@ public sealed class RainPrologue : MonoBehaviour {
         }
         if(rain){rain.Stop();Destroy(rain);rain=null;}
     }
+    void Narrate(float seconds){
+        int line=spoken;
+        while(line+1<VoiceAt.Length && seconds>=VoiceAt[line+1])line++;
+        if(line==spoken)return;
+        spoken=line;
+        var take=game.OpeningVoice(Story[line]);
+        if(!take)return;
+        float offset=seconds-VoiceAt[line];
+        if(offset>=take.length)return;
+        if(!wind){
+            wind=gameObject.AddComponent<AudioSource>();
+            wind.playOnAwake=false;wind.ignoreListenerPause=true;
+            wind.spatialBlend=0;wind.priority=32;wind.volume=.84f;
+        }
+        wind.Stop();wind.clip=take;wind.time=offset;wind.Play();
+    }
     void Finish(){
         if(finishing)return;
         finishing=true;paused=false;
@@ -117,10 +139,14 @@ public sealed class RainPrologue : MonoBehaviour {
         if(finishing){
             fade=Mathf.MoveTowards(fade,1,dt*3.4f);
             if(rain)rain.volume=1-fade;
+            if(wind)wind.volume=.84f*(1-fade);
             return;
         }
         if(Input.GetKeyDown(KeyCode.P)){
             paused=!paused;
+            if(wind){
+                if(paused)wind.Pause();else wind.UnPause();
+            }
             if(film && film.isPrepared){
                 if(paused)film.Pause();else film.Play();
             }
@@ -129,11 +155,13 @@ public sealed class RainPrologue : MonoBehaviour {
         elapsed+=dt;
         if(card>=0){
             card+=dt;
+            Narrate(card);
             if(card>=At[At.Length-1])Finish();
             return;
         }
         if(!failed && film && film.texture && film.frame>=0 && film.frame!=lastFrame){
             lastFrame=film.frame;idle=0;
+            Narrate(lastFrame/24f);
         }else idle+=dt;
         if(!failed && idle<StallLimit && elapsed<50)return;
         // On a missing file, failed decoder or lost end callback the player
@@ -144,6 +172,7 @@ public sealed class RainPrologue : MonoBehaviour {
     void Restore(){
         if(!active)return;
         active=false;
+        if(wind){wind.Stop();Destroy(wind);wind=null;}
         AudioListener.pause=oldPause;
         if(eye){eye.cullingMask=oldMask;eye.clearFlags=oldClear;eye.backgroundColor=oldColor;}
         if(game)game.enabled=wasEnabled;

@@ -1,9 +1,35 @@
 using System;
 using System.Threading.Tasks;
+using System.Collections.Generic;
 using UnityEngine;
 using Object=UnityEngine.Object;
 
+// Private, pre-rendered lines. Text is the key so a script edit cannot play
+// a take belonging to a different branch. The public build can omit this bank.
+internal sealed class FengRecordings {
+    const string Folder="FengVoice/";
+    readonly Dictionary<string,string> cues=new Dictionary<string,string>(StringComparer.Ordinal);
+    internal FengRecordings(){
+        var index=Resources.Load<TextAsset>(Folder+"Cues");
+        if(!index)return;
+        using var reader=new System.IO.StringReader(index.text);
+        int number=0;
+        for(string line=reader.ReadLine();line!=null;line=reader.ReadLine()){
+            number++;
+            if(line.Length>0)cues.Add(line,Folder+number.ToString("D4"));
+        }
+    }
+    internal AudioClip Find(string text){
+        if(text==null || WindLines.IsThought(text))return null;
+        return cues.TryGetValue(text.Replace('\n',' '),out var path)?Resources.Load<AudioClip>(path):null;
+    }
+    internal IEnumerable<string> Lines=>cues.Keys;
+}
+
 internal sealed class IslandNarrator : IDisposable {
+    readonly FengRecordings takes=new FengRecordings();
+    internal AudioClip Recording(string text)=>mode==Mode.Speech?takes.Find(text):null;
+    AudioClip generated;
     const string Preference="isle.narration";
     enum Mode { Speech, Captions, Off }
     enum Cue { Travel, Sight, Listen }
@@ -66,21 +92,23 @@ internal sealed class IslandNarrator : IDisposable {
     void Stop(){
         if(voice){
             voice.Stop();
-            var clip=voice.clip;
             voice.clip=null;
-            if(clip)Object.Destroy(clip);
         }
+        // Only procedural PCM belongs to this source. Imported clips are shared.
+        if(generated)Object.Destroy(generated);
+        generated=null;
         Caption=null;age=length=fade=away=0;fading=false;
     }
-    void StartLine(float[] samples){
+    void StartLine(float[] samples,AudioClip recording=null){
         Caption=waiting;waiting=null;age=0;fade=1;
         length=Mathf.Clamp(Caption.Length*.26f+1.2f,3.8f,11);
         if(samples!=null){
-            var clip=AudioClip.Create("Wind",samples.Length,1,IslandVoice.Rate,false);
-            if(clip.SetData(samples,0)){
-                voice.clip=clip;length=clip.length+.38f;
-                voice.volume=.84f;voice.Play();
-            }else Object.Destroy(clip);
+            generated=AudioClip.Create("Wind",samples.Length,1,IslandVoice.Rate,false);
+            if(generated.SetData(samples,0))recording=generated;
+        }
+        if(recording){
+            voice.clip=recording;length=recording.length+.38f;
+            voice.volume=.84f;voice.Play();
         }
         story.Started(Caption);
     }
@@ -91,14 +119,21 @@ internal sealed class IslandNarrator : IDisposable {
             var task=synthesis;synthesis=null;
             if(task.IsFaulted || task.IsCanceled || task.Result==null){
                 unavailable=true;
-                Debug.LogWarning("离线中文旁白不可用，已切换到字幕。"+task.Exception?.GetBaseException().Message);
+                Debug.LogWarning("系统语音不可用，未录制的旁白将只显示字幕。"+task.Exception?.GetBaseException().Message);
             }else if(waiting==rendering && !muted && mode==Mode.Speech)StartLine(task.Result);
         }
         if(waiting==null || Caption!=null)return;
+        bool first=wait==0;
         wait+=dt;
-        if(WindLines.IsThought(waiting) || mode!=Mode.Speech || muted || unavailable || wait>3){
+        if(WindLines.IsThought(waiting) || mode!=Mode.Speech || muted){
             StartLine(null);return;
         }
+        // A missing Windows voice must never suppress a recorded line.
+        if(first){
+            var take=Recording(waiting);
+            if(take){StartLine(null,take);return;}
+        }
+        if(unavailable || wait>3){StartLine(null);return;}
         if(synthesis!=null)return;
         string line=rendering=waiting;
         synthesis=Task.Run(()=>IslandVoice.Render(line.Replace('\n',' ')));
