@@ -1,5 +1,4 @@
 using System;
-using System.Threading.Tasks;
 using System.Collections.Generic;
 using UnityEngine;
 using Object=UnityEngine.Object;
@@ -29,7 +28,6 @@ internal sealed class FengRecordings {
 internal sealed class IslandNarrator : IDisposable {
     readonly FengRecordings takes=new FengRecordings();
     internal AudioClip Recording(string text)=>mode==Mode.Speech?takes.Find(text):null;
-    AudioClip generated;
     const string Preference="isle.narration";
     enum Mode { Speech, Captions, Off }
     enum Cue { Travel, Sight, Listen }
@@ -58,16 +56,15 @@ internal sealed class IslandNarrator : IDisposable {
         return true;
     }
     readonly AudioSource voice;
-    Task<float[]> synthesis;
-    string rendering,requested,waiting;
-    float wait,age,length,fade,away,duck;
+    string requested,waiting;
+    float age,length,fade,away,duck;
     int origin;
-    bool paused,fading,unavailable;
+    bool paused,fading;
     public string Caption {get;private set;}
-    internal bool RoomForSpeech=>mode==Mode.Speech && !unavailable && !paused && Caption==null && waiting==null && requested==null;
+    internal bool RoomForSpeech=>mode==Mode.Speech && !paused && Caption==null && waiting==null && requested==null;
     public float Opacity=>Mathf.Min(fade,Mathf.Clamp01(Mathf.Min(age*5,(length-age)*2.5f)));
     public float Mix=>1-.48f*duck;
-    public string Setting=>mode==Mode.Off?"旁白已关":mode==Mode.Captions?"仅字幕":unavailable?"旁白缺少语音":"旁白和字幕";
+    public string Setting=>mode==Mode.Off?"旁白已关":mode==Mode.Captions?"仅字幕":"旁白和字幕";
 
     public IslandNarrator(GameObject host,bool remember=false){
         story=new WindStory(remember);
@@ -94,50 +91,20 @@ internal sealed class IslandNarrator : IDisposable {
             voice.Stop();
             voice.clip=null;
         }
-        // Only procedural PCM belongs to this source. Imported clips are shared.
-        if(generated)Object.Destroy(generated);
-        generated=null;
         Caption=null;age=length=fade=away=0;fading=false;
     }
-    void StartLine(float[] samples,AudioClip recording=null){
+    // Feng only uses her recorded performance. A missing clip still advances
+    // the story with its original caption, even on machines with system TTS.
+    void PlayWaiting(bool muted){
+        if(waiting==null || Caption!=null)return;
         Caption=waiting;waiting=null;age=0;fade=1;
         length=Mathf.Clamp(Caption.Length*.26f+1.2f,3.8f,11);
-        if(samples!=null){
-            generated=AudioClip.Create("Wind",samples.Length,1,IslandVoice.Rate,false);
-            if(generated.SetData(samples,0))recording=generated;
-        }
+        var recording=muted?null:Recording(Caption);
         if(recording){
             voice.clip=recording;length=recording.length+.38f;
             voice.volume=.84f;voice.Play();
         }
         story.Started(Caption);
-    }
-    void Prepare(float dt,bool muted){
-        // Keep a single job in flight. Only the latest request may use its
-        // result. No Unity API access or audio device access on the worker.
-        if(synthesis!=null && synthesis.IsCompleted){
-            var task=synthesis;synthesis=null;
-            if(task.IsFaulted || task.IsCanceled || task.Result==null){
-                unavailable=true;
-                Debug.LogWarning("系统语音不可用，未录制的旁白将只显示字幕。"+task.Exception?.GetBaseException().Message);
-            }else if(waiting==rendering && !muted && mode==Mode.Speech)StartLine(task.Result);
-        }
-        if(waiting==null || Caption!=null)return;
-        bool first=wait==0;
-        wait+=dt;
-        if(WindLines.IsThought(waiting) || mode!=Mode.Speech || muted){
-            StartLine(null);return;
-        }
-        // A missing Windows voice must never suppress a recorded line.
-        if(first){
-            var take=Recording(waiting);
-            // A missing quiet take should stay captioned, without switching speakers.
-            if(take || WindLines.IsSeatedLine(waiting)){StartLine(null,take);return;}
-        }
-        if(unavailable || wait>3){StartLine(null);return;}
-        if(synthesis!=null)return;
-        string line=rendering=waiting;
-        synthesis=Task.Run(()=>IslandVoice.Render(line.Replace('\n',' ')));
     }
     string sceneVoice;
     // Scripted dialogue stays on screen until acknowledged. Only Feng is
@@ -155,7 +122,7 @@ internal sealed class IslandNarrator : IDisposable {
         if(sceneVoice!=scene){
             Stop();waiting=null;sceneVoice=scene;
             if(!string.IsNullOrEmpty(scene)){
-                waiting=scene;cue=Cue.Listen;wait=0;origin=visit.place;
+                waiting=scene;cue=Cue.Listen;origin=visit.place;
             }
         }
         if(scene!=null){
@@ -166,7 +133,7 @@ internal sealed class IslandNarrator : IDisposable {
                 age+=dt;
                 if(age>=length && (!voice.clip || !voice.isPlaying))Stop();
             }
-            Prepare(dt,muted);
+            PlayWaiting(muted);
             return;
         }
         if(crossing)requested=null;
@@ -194,9 +161,9 @@ internal sealed class IslandNarrator : IDisposable {
         if(requested!=null || next!=null){
             cue=automatic?Cue.Sight:requested!=null?Cue.Listen:Cue.Travel;
             waiting=requested??next;requested=null;
-            origin=visit.place;wait=0;
+            origin=visit.place;
         }
-        Prepare(dt,muted);
+        PlayWaiting(muted);
     }
     public void Dispose(){
         Stop();

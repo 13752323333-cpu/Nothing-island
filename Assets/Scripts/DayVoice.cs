@@ -5,7 +5,7 @@ public sealed partial class IslandGame {
     readonly DayVoice neighbours=new DayVoice();
 }
 
-// Use the same offline Mandarin voice and subtitle preference as Feng.
+// Villagers use offline Mandarin synthesis and share the narration setting.
 // Only an audible, current phrase can start. No recordings or background
 // work accumulate when the listener leaves the room or skips ahead.
 internal sealed class DayVoice : System.IDisposable {

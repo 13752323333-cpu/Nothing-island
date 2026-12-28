@@ -15,6 +15,9 @@ import numpy as np
 from imageio_ffmpeg import get_ffmpeg_exe
 
 RATE = 32000
+# Lower both pitch and vocal resonances by a little over one semitone.
+# Keep the opening on its fixed clock; timing is adjusted per cut below.
+VOICE_RATE = 29440
 FF = get_ffmpeg_exe()
 
 
@@ -137,7 +140,7 @@ def phrasing(dry, line, window):
     gaps, voiced_time = breaths(line, ranges, count)
     breaks = next((v for key, v in HOLDS.items() if line.startswith(key)), ())
     rate = sum(c.isalnum() for c in line) / max(.2, voiced_time)
-    depth = np.clip(.135 + .068 * (rate - 4.6), .115, .285)
+    depth = np.clip(.205 + .081 * (rate - 4.25), .15, .39)
     extra = depth * voice
     frames = np.arange(count)
     # The second sentence of the seated take came in 6 dB louder than
@@ -150,10 +153,10 @@ def phrasing(dry, line, window):
     for n, (a, b) in enumerate(gaps + [(end, end)]):
         final = a == b
         release = np.exp(-.5 * ((frames - a + 12) / (14 if final else 10))**2)
-        extra += voice * release * (.205 if final else .106)
+        extra += voice * release * (.29 if final else .135)
         gain *= 1 - release * (.18 if final else .085)
         if not final:
-            hold = np.clip(.155 - .0024*(b-a), .037, .126)
+            hold = np.clip(.218 - .0025*(b-a), .06, .19)
             if len(breaks) == len(gaps):
                 hold = breaks[n]
             # Concentrate silence in the quietest part of this gap.
@@ -176,7 +179,7 @@ def space():
     t = np.arange(round(1.44 * RATE)) / RATE
     noise = rng.normal(size=t.size)
     early = np.maximum(0, np.minimum(1, (t - .055) * 24))
-    room = noise * early * np.exp(-t * 5.05)
+    room = noise * early * np.exp(-t * 4.12)
     room = np.convolve(room, np.hanning(11), mode='same')
     room -= np.convolve(room, np.hanning(73) / 36, mode='same')
     return room / np.linalg.norm(room)
@@ -188,6 +191,7 @@ def mix(samples, room, timing, line):
     if not active.size:
         raise ValueError('Empty recording')
     samples = samples[max(0, active[0] - int(.095 * RATE)):active[-1] + int(.13 * RATE)]
+    # Short film slots cannot absorb much more duration.
     if window and len(samples) > (window - .1) * RATE:
         speed = len(samples) / ((window - .1) * RATE)
         if speed > 1.15:
@@ -202,15 +206,15 @@ def mix(samples, room, timing, line):
     dry[-len(ramp):] *= ramp[::-1]
     size = 1 << (len(dry) + len(room) - 1).bit_length()
     echo = np.fft.irfft(np.fft.rfft(dry, size) * np.fft.rfft(room, size), size)
-    stop = len(dry) + round(.76 * RATE)
+    stop = len(dry) + round(1.07 * RATE)
     if slot:
         if len(dry) > round(window * RATE):
             raise ValueError(f'Review the film cue for {line}')
         stop = min(stop, round((slot - .02) * RATE))
     wet = echo[:stop]
-    wet *= .113 * np.linalg.norm(dry) / max(1e-8, np.linalg.norm(wet))
+    wet *= .149 * np.linalg.norm(dry) / max(1e-8, np.linalg.norm(wet))
     wet[:len(dry)] += dry
-    fade = min(round(.11 * RATE), len(wet) - len(dry))
+    fade = min(round(.19 * RATE), len(wet) - len(dry))
     if fade > 0:
         wet[-fade:] *= np.linspace(1, 0, fade)
     gain = min(.86 / np.max(abs(wet)), .079 * math.sqrt(len(dry)) / np.linalg.norm(wet))
@@ -229,17 +233,21 @@ def render(folder, dest):
     for path in sorted(folder.glob('[0-9][0-9].json')):
         cuts = json.loads(path.read_text(encoding='utf8'))
         source = decode('-i', str(path.with_suffix('.mp3')), '-af',
-                        'highpass=f=76,equalizer=f=330:t=q:w=0.81:g=1.25,equalizer=f=3700:t=q:w=1.05:g=-1.4')
+                        'highpass=f=76,equalizer=f=310:t=q:w=0.81:g=1.8,'
+                        'equalizer=f=3500:t=q:w=1.05:g=-1.8,'
+                        f'aresample={RATE},asetrate={VOICE_RATE},aresample={RATE}')
+        # The reviewed times are in the original file, before the pitch shift.
+        clock = RATE * RATE / VOICE_RATE
         end = 0
         for a, b, text in cuts:
             line = text.replace('\n', ' ')
-            if not (end <= a < b <= len(source) / RATE + .02 and b - a > .24):
+            if not (end <= a < b <= len(source) / clock + .02 and b - a > .24):
                 raise ValueError((path, a, b))
             end = b
             if not line or '\t' in line or '\r' in line or line in cues:
                 raise ValueError(line)
             cues.append(line)
-            data = mix(source[round(a*RATE):round(b*RATE)], room, limits.get(line), line)
+            data = mix(source[round(a*clock):round(b*clock)], room, limits.get(line), line)
             file = dest / f'{len(cues):04d}.wav'
             with wave.open(str(file), 'wb') as output:
                 output.setparams((1, 2, RATE, 0, 'NONE', 'NONE'))
