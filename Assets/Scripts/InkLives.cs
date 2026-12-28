@@ -107,9 +107,27 @@ internal sealed partial class DewLedger {
         if(family==InkId.Shore)return slot<3 && ShoreKin.LivingAt(isle,slot*3);
         return family==InkId.Forest || family==InkId.Ocean && slot<512 || family==InkId.Pool;
     }
-    internal int ClearInk(int ticket,int key,int mood){
+    // Count across islands and refreshes, using the existing saved total.
+    internal int UntilDoubleHerb=>3-purifications%3;
+    internal (int kind,int count) InkRemedy(int mood){
+        int wanted=UntilDoubleHerb==1?2:1;
+        int kind=mood switch{
+            InkMood.Fear or InkMood.Grief=>0,  // 绯露花
+            InkMood.Haste=>1,                 // 月白草
+            InkMood.Anger or InkMood.Envy=>2, // 星灯穗
+            _=>3                              // 碧波叶
+        };
+        // Keep the bundle together. When it won't fit, favour the lowest stock.
+        if(herbs[kind]+wanted>99)
+            for(int i=0;i<Varieties;i++)if(herbs[i]<herbs[kind])kind=i;
+        return (kind,Mathf.Min(wanted,99-herbs[kind]));
+    }
+    internal int ClearInk(int ticket,int key,int mood)=>ClearInk(ticket,key,mood,out _);
+    internal int ClearInk(int ticket,int key,int mood,out (int kind,int count) remedy){
+        remedy=default;
         if(ticket!=purifications || ticket<0 || ticket>=int.MaxValue || mood<0 || mood>=7 ||
             StainOf(key)!=mood)return 0;
+        remedy=InkRemedy(mood);
         var animal=byAnimal[key];
         byAnimal.Remove(key);
         inkLives.Remove(animal);
@@ -120,6 +138,10 @@ internal sealed partial class DewLedger {
             inkSet=0;inkRounds++;reward+=CircleGift;
         }
         Grant(reward);
+        if(remedy.count>0){
+            herbs[remedy.kind]+=remedy.count;
+            bag?.Sync(this,false);
+        }
         return dew-before;
     }
 }

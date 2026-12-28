@@ -46,6 +46,46 @@ internal static class InkChecks {
             Assert(rain.Help(0,0,light) && rain.FirstLight==light && !rain.Help(0,0,3-light),"rabbit choice");
         }
     }
+    internal static void RemedyGifts(){
+        var data=new DewLedger{inkSeed=97};
+        int[] kinds={0,2,3,1,2,3,0};
+        for(int i=0;i<7;i++){
+            int key=InkId.Of(InkId.Forest,i,5),kind=kinds[i],count=i%3==2?2:1;
+            data.inkLives.Add(new DewLedger.InkFate{key=key,mood=i});
+            data=DewLedger.Decode(JsonUtility.ToJson(data));
+            var bag=data.OpenBag(false);
+            int before=data.herbs[kind];
+            Assert(data.InkRemedy(i)==(kind,count) && data.herbs[kind]==before,"preview "+i);
+            Assert(data.ClearInk(i,key,(i+1)%7,out var wrong)==0 && wrong.count==0,"wrong target");
+            Assert(data.ClearInk(i,key,i,out var drop)==(i==6?24:6) && drop==(kind,count),"bundle "+i);
+            Assert(data.ClearInk(i,key,i,out var repeat)==0 && repeat.count==0,"claimed once");
+            int slot=bag.Find(IslandItems.Herb+kind);
+            Assert(slot>=0 && bag.At(slot).count==before+count && data.herbs[kind]==before+count,"live bag "+i);
+        }
+        Assert(data.dew==60 && data.herbs[0]==2 && data.herbs[1]==1 && data.herbs[2]==2 &&
+            data.herbs[3]==4 && data.UntilDoubleHerb==2,"first seven");
+        data=new DewLedger{inkSeed=81,dew=999999,herbs=new[]{98,99,20,99}};
+        int a=InkId.Of(InkId.Forest,2,1),b=InkId.Of(InkId.Forest,3,2),c=InkId.Of(InkId.Forest,5,3);
+        data.inkLives.Add(new DewLedger.InkFate{key=a,mood=0});
+        data.inkLives.Add(new DewLedger.InkFate{key=b,mood=0});
+        data.inkLives.Add(new DewLedger.InkFate{key=c,mood=0});
+        data.StartInk();
+        Assert(data.ClearInk(0,a,0)==0 && data.herbs[0]==99,"full wallet");
+        Assert(data.ClearInk(1,b,0)==0 && data.herbs[2]==21,"overflow to lowest stock");
+        data=DewLedger.Decode(JsonUtility.ToJson(data));
+        Assert(data.ClearInk(2,c,0,out var pair)==0 && pair==(2,2) && data.herbs[2]==23,"same mood double");
+        data.herbs[2]=99;data.dew=0;
+        data.RefreshInk(1900000000);
+        data.RefreshInk(data.nextInkUtc);
+        var host=data.inkLives[0];
+        Assert(data.ClearInk(3,host.key,host.mood,out var full)==6 && full.count==0 &&
+            data.herbs[2]==99 && data.dew==6,"full herbs still grant dew");
+        data.purifications=5;
+        data.herbs[1]=98;
+        host=data.inkLives[0];
+        Assert(data.ClearInk(5,host.key,host.mood,out var last)==6 && last==(1,1) && data.herbs[1]==99,
+            "last remaining space");
+    }
     static void Population(){
         const long start=1900000000,period=10800;
         int first=0;
@@ -337,6 +377,6 @@ internal static class InkChecks {
         Debug.Log($"Ink trials passed: {trials} fights at four frame steps, clear, listen, retreat, 12 looks and 9 saved circles.");
     }
     [MenuItem("Kongling/Check Ink Purification")]
-    internal static void Run(){Ledgers();Population();Marks();Wardrobe();Defense();Reactions();Wild();}
+    internal static void Run(){Ledgers();RemedyGifts();Population();Marks();Wardrobe();Defense();Reactions();Wild();}
 }
 #endif

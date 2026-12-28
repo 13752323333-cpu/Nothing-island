@@ -209,8 +209,15 @@ public sealed partial class IslandGame {
             DewText(x+23,y+231,422,"每 3 小时刷新一次，离线也计时。",15,UiCeladon);
         }
         Hairline(x+23,y+274,421);
-        DewText(x+23,y+286,421,"每只  +6 雨露     ·     集齐七种情绪，再得 18 雨露",16,UiGold);
-        DewText(x+23,y+311,421,InkCountdown(),15,UiCeladon);
+        string reward=$"每只 {DewLedger.ClearGift} 雨露和药草";
+        if(mood>=0){
+            var remedy=dew.InkRemedy(mood);
+            string plant=remedy.count>0?DewLedger.Herbs[remedy.kind]+" ×"+remedy.count:"药草已满";
+            reward=$"本只 {DewLedger.ClearGift} 雨露 · {plant}";
+        }
+        DewText(x+23,y+286,421,$"{reward}    ·    集齐七绪再得 {DewLedger.CircleGift} 雨露",15,UiGold);
+        string next=dew.UntilDoubleHerb==1?"下一只药草双份":$"再净化 {dew.UntilDoubleHerb} 只得双份药草";
+        DewText(x+23,y+311,421,next+"    ·    "+InkCountdown(),15,UiCeladon);
         string action=wash.Revealed?"去帮"+wash.Host.Name+"净墨":mood>=0?"循墨    ·    寻找"+resident.Name:"循墨    ·    寻找沾墨的动物";
         if(dew.inkLives.Count>0){
             if(ActionButton(new Rect(x+24,y+340,419,47),action,true))DewAction();

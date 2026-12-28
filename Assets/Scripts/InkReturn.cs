@@ -235,11 +235,13 @@ public sealed partial class IslandGame {
         Ring();self.Cue(SpiritGestures.Gesture.Wonder);
         if(ticket<0 || ticket!=dew.purifications || !FlightRules.Free(rain) || dew.StainOf(key)!=duel.Mood)return;
         int rounds=dew.inkRounds;
-        int gift=dew.ClearInk(ticket,key,duel.Mood);
+        int gift=dew.ClearInk(ticket,key,duel.Mood,out var remedy);
+        if(dew.purifications==ticket)return;
         dew.Save();
         string reward=gift>0?"雨露 +"+gift:"雨露已满";
-        Say(name+"    ·    "+InkMood.Names[duel.Mood]+"已净化    ·    "+(dew.inkRounds>rounds?"七绪圆满    ·    ":"")+reward+
-            (dew.inkLives.Count==0?"    ·    本轮已清净":"    ·    剩余 "+dew.inkLives.Count+" 只"));
+        string plant=remedy.count>0?DewLedger.Herbs[remedy.kind]+" ×"+remedy.count:"药草已满";
+        Say(name+" · "+InkMood.Names[duel.Mood]+"已净化  "+(dew.inkRounds>rounds?"七绪圆满  ":"")+reward+"  "+plant+
+            (dew.inkLives.Count==0?"  本轮已清净":"  剩余 "+dew.inkLives.Count+" 只"));
         narrator.Listen(InkMood.After[duel.Mood]);
     }
 }
