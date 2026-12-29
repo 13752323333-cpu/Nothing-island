@@ -11,6 +11,47 @@ from traveler_body import design
 from traveler_curves import refine_skin
 
 
+def ear_fold(part):
+    """Subdivide the inside of the cup, retaining the silhouette and helix."""
+    assert len(part.v)==11*40 and not part.keys
+    def support(data):
+        out=[]
+        for row in range(11):
+            out.extend(data[40*row:40*(row+1)])
+            if 5<=row<10:
+                # Midpoint of the radial arc. At the centre use a straight
+                # last segment so the two sides of the cup never cross.
+                for i in range(row*40,row*40+40):
+                    u,v=data[i],data[i+40]
+                    q=(u+v)*.5
+                    if row<9:
+                        q+=(u+v-data[i-40]-data[i+80])*.05
+                    out.append(q)
+        return out
+    part.v=support(part.v)
+    part.col=support(part.col)
+    part.prop=[tuple(a) for a in support([V(a) for a in part.prop])]
+    part.fs.clear()
+    part.seams.clear()
+    rows=[list(range(i,i+40)) for i in range(0,len(part.v),40)]
+    part.strip(rows,rev=part.v[0].x>0)
+    for j,k in enumerate(rows[3]):
+        part.seams.append((k,rows[3][j-1]))
+    # The Y-shaped inner fold rises from the concha. Both arms soften
+    # before reaching the rolled rim or the point of the ear.
+    for i in range(6*40,len(part.v)):
+        x,y,z=design(part.v[i])
+        a=abs(x)
+        weight=smooth((i//40-5)/3)
+        branch=G(z-282+.34*(a-86),2.35)*G(a-92,11.9)
+        root=G(z-282-.37*(a-86),2.63)*G(a-82,10.6)
+        hollow=G(z-290,7.9)*G(a-74,8.4)
+        ridge=weight*max(branch,root)
+        part.v[i]=vec((x,y-1.68*ridge+.41*hollow*weight,z))
+        c=mix(part.col[i],lin('d88770'),weight*(.21+.12*hollow))
+        part.col[i]=mix(c,lin('ffb89b'),.42*ridge)
+
+
 def cut(male):
     """Fit the jawlines and the complete orbit in each facial expression."""
     eye = 273.4 if male else 275.3
@@ -98,11 +139,27 @@ def cut(male):
             for i,p in enumerate(part.v):
                 x,y,z = design(p)
                 t = smooth((abs(x)-59)/72)
-                part.v[i] = vec((x*(1-.067*t), y+6.4*t, z+(.27 if male else 2.31)*t+(1.66 if male else 2.36)*sin(pi*t)-(2.87 if male else .42)*G(z-299,17)))
                 rim = G(z-275,4.6)
                 shade = G(abs(x)-79,27)*G(z-288,13.7)
                 tone = mix(part.col[i],lin('f5aa88'),.19*t)
-                part.col[i] = tone*(.82-.537*shade+.09*rim)
+                part.col[i] = tone*(.855-.416*shade+.085*rim)
+                if part.name=='Bell ear':
+                    z += (.27 if male else 2.31)*t+(1.66 if male else 2.36)*sin(pi*t)-(2.87 if male else .42)*G(z-299,17)
+                    part.v[i] = vec((x*(1-.067*t),y+6.4*t,z))
+                else:
+                    # A bent tube pinches on the inner turn. Sweep horizontal
+                    # sections instead, with both ends inside the cheek.
+                    t = (i//8)/10
+                    angle = (i%8)*tau/8+pi/2
+                    arc = sin(pi*t)
+                    r = .095+1.94*arc**1.16*(1.1-.25*t)
+                    u = (56.1+2.1*t+6.36*arc)*(1 if x>0 else -1)
+                    depth = 640.6+1.4*t+2.82*arc
+                    z = 276.+13.42*t-(2.87 if male else .42)*G(t-1.73,1.26)
+                    part.v[i] = vec((u+r*cos(angle),depth+1.2*r*sin(angle),z))
+                    part.col[i] = mix(part.col[i],lin('e39b80'),.36)
+            if part.name=='Bell ear':
+                ear_fold(part)
             continue
         if part.name=='Neck':
             continue
@@ -151,7 +208,7 @@ def gaze(male):
             for i,p in enumerate(part.v):
                 v = (design(p).z-m.iris_z)/m.iris_rz
                 u = (abs(design(p).x)-m.iris_x)/17.49
-                shade = .207*smooth((.17-v)/.88)+.095*smooth((u-.43)/.54)
+                shade = .238*smooth((.17-v)/.88)+.123*smooth((u-.43)/.54)
                 c = mix(mix(part.col[i],lin('fff8ed'),.32),lin('a06652'),shade)
                 # Pearly transition from the inner white to the skin.
                 part.col[i] = mix(c,lin('fff3dc'),.54*smooth((-u-.36)/.43)*smooth((v+.84)/.77))
@@ -167,7 +224,12 @@ def gaze(male):
                 else:
                     c = mix(still,green,smooth((v+.36)/.86))
                     c = mix(c,honey,.95*smooth((v-.24)/.52))
-                    c *= 1+.078*sin(11*angle+.12*ring)+.058*sin(19*angle+.26*ring)
+                    # Vary the length of the fine fibres. Keep the dark
+                    # pupil and outer ring continuous on the moving cap.
+                    streak = sin(11*angle+.13*ring+.6*sin(3*angle))
+                    grain = sin(19*angle+.17*ring+.72*sin(7*angle))
+                    c *= 1+(.069*streak+.049*grain)*G(ring-7.4,3.2)
+                    c += lin('ffeab2')*.095*G(v-.72,.22)*G(ring-8.,1.35)
                     # A narrow amber collar and outer olive ring frame the
                     # fibres. The upper arc reflects the cool sky under the lid.
                     c += lin('ecb95e')*.19*G(ring-5.5,1.13)*G(v-.42,.29)

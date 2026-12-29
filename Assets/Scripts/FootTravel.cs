@@ -306,19 +306,59 @@ internal sealed class FootTravel {
     }
     bool sample;
 
-    float Surface(Vector3 at,out Vector3 normal){
+    bool TrySurface(Vector3 at,out float height,out Vector3 normal){
         at.y=ground;
         if(sample && Physics.Raycast(at+Y*.42f,-Y,out var hit,.87f,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore)
             && hit.normal.y>.66f && Abs(hit.point.y-ground)<.355f){
             normal=hit.normal;
-            return hit.point.y;
+            height=hit.point.y;
+            return true;
         }
         normal=Y;
-        return ground;
+        height=ground;
+        return false;
+    }
+    float Surface(Vector3 at,out Vector3 normal){
+        TrySurface(at,out var height,out normal);
+        return height;
+    }
+    // On the root bridge one triangle can slope away from the next below
+    // an otherwise flat foot. Fit the heel and both sides of the toe pads
+    // once when placing a resting foot, never while the foot is locked.
+    void RestingSole(Leg f,Quaternion face,ref Vector3 at,ref Vector3 normal){
+        // Mirror the big toe about the ball of the foot. The outer toes
+        // end slightly earlier. Both lengths come from the fitted bones.
+        var rim=new Vector3(2*f.pad.x-f.tip.x,f.tip.y,Lerp(f.tip.z,f.pad.z,.30f));
+        var heel=face*Flat(f.heel);
+        var toe=face*Flat(f.tip);
+        var outer=face*Flat(rim);
+        if(!TrySurface(at+heel,out heel.y,out _) || !TrySurface(at+toe,out toe.y,out _) ||
+            !TrySurface(at+outer,out outer.y,out _))return;
+        var plane=Vector3.Cross(toe-heel,outer-heel).normalized*f.side;
+        // Ignore a drop or a step too large to be a continuous surface.
+        if(plane.y<=.66f || Vector3.Dot(plane,normal)<.85f)return;
+        normal=plane;
+        at.y=Max(at.y,Vector3.Dot(heel,plane)/plane.y);
+        // A crest can sit between those three samples. Check the actual
+        // angled sole before solving the knee. Level ground needs no lift.
+        var frame=Quaternion.FromToRotation(Y,normal)*face;
+        var pivot=at+normal*(.003f-f.heel.y);
+        float Raised(Vector3 offset){
+            var q=pivot+frame*offset;
+            return TrySurface(q,out var floor,out _)?floor+.002f-q.y:0;
+        }
+        var ball=new Vector3(f.pad.x,f.heel.y,f.pad.z);
+        var middle=new Vector3(f.pad.x,f.tip.y,f.tip.z);
+        // The fifth toe is shorter than its neighbour. Its outer pad
+        // can lie on the next plank even with the fourth toe supported.
+        var fifth=new Vector3(rim.x+.44f*(f.pad.x-f.tip.x),f.tip.y,Lerp(f.tip.z,f.pad.z,.44f));
+        float lift=Max(Max(Raised(ball),Raised(middle)),Max(Raised((ball+middle)*.5f),Raised(fifth)));
+        at.y+=Clamp(lift,0,.018f);
     }
     void Ground(Leg f,Vector3 at,Quaternion face,out Vector3 ankle,out Quaternion angle){
-        at.y=Surface(at,out var normal);
-        if(sample && walk>0){
+        bool hit=TrySurface(at,out at.y,out var normal);
+        if(hit && !resident && !moving)RestingSole(f,face,ref at,ref normal);
+        else if(sample && walk>0){
             // Fit the plane along the sole. On a plank seam the normal
             // of a single triangle can point away from the whole step.
             var heel=face*f.heel;

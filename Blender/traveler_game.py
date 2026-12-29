@@ -343,9 +343,45 @@ def shade_smile(face,ground,male):
     print('Oral lighting',len(levels),flush=True)
 
 
+def shade_extremities(body):
+    """UV2 carries the hand/foot falloff and a separate nail highlight."""
+    mesh=body.data
+    bones=body.find_armature().data.bones
+    ends=set()
+    blend={}
+    for name in ('Hand.L','Hand.R','Foot.L','Foot.R'):
+        root=bones[name]
+        ends.update([name]+[b.name for b in root.children_recursive])
+        blend[root.parent.name]=root.head_local
+    # Every plate has an outer and an inner 9x9 patch. Keep the nail
+    # varnish off the fingertip, even where their colour maps look alike.
+    nails={i for plate in components(body) if len(plate)==2*9*9 for i in plate}
+    assert len(nails)==20*2*9*9
+    names=[g.name for g in body.vertex_groups]
+    levels=[]
+    for v in mesh.vertices:
+        weight=0.
+        for g in v.groups:
+            name=names[g.group]
+            if name in ends:
+                weight+=g.weight
+            elif name in blend:
+                # Continue across the wrist/ankle before fading along the
+                # forearm or shin. All distances are taken in the rest pose.
+                weight+=g.weight*smooth((.173-(v.co-blend[name]).length)/.122)
+        # Offset Y by two so a replacement garment's ordinary UVs never
+        # activate the additional skin lighting on this shared material.
+        levels.append((min(1.,weight),3. if v.index in nails else 2.))
+    layer=mesh.uv_layers.new(name='Extremities',do_init=False)
+    for loop in mesh.loops:
+        layer.data[loop.index].uv=levels[loop.vertex_index]
+    mesh.uv_layers.active_index=0
+
+
 def preview_light(face,body,ground,male):
     """Pack the same bind-space light fields into glTF UV sets for Orbit."""
     shade_smile(face,ground,male)
+    shade_extremities(body)
     for obj in (face,body):
         attrs=obj.data.color_attributes
         if 'Throat' in attrs:
@@ -424,6 +460,7 @@ def export(name,root,dest):
             obj.data.attributes.remove(fill)
     shade_throat(meshes[0],meshes[3],ground)
     shade_smile(meshes[0],ground,name=='Rowan')
+    shade_extremities(meshes[3])
     soften_lip_normals(meshes[0],ground,name=='Rowan')
     expressions(meshes[0],meshes[1],ground)
     meshes[0].data.shape_keys.key_blocks['Open smile'].value = default_smile

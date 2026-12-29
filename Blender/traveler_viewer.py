@@ -167,9 +167,12 @@ def encode(path,pose=None):
                 for target in p.get('targets',[]):
                     fields.extend(attribute(target[s]) for s in ('POSITION','NORMAL'))
             part = dict(kind=index,slot=slots[mesh_id],attrs=fields,indices=attribute(p['indices']))
-            if index==0 and 'TEXCOORD_1' in p['attributes']:
-                part['smile']=attribute(p['attributes']['TEXCOORD_1'])
-            start=2 if index==0 else 1
+            # The second UV pair is oral light on the face, or a wrist
+            # and ankle falloff on new bodies. Older bodies start at UV2.
+            extra = (slots[mesh_id]=='04' and 'TEXCOORD_3' in p['attributes'])
+            if (index==0 or extra) and 'TEXCOORD_1' in p['attributes']:
+                part['detail']=attribute(p['attributes']['TEXCOORD_1'])
+            start=2 if index==0 or extra else 1
             if slots[mesh_id] in ('01','04') and f'TEXCOORD_{start+1}' in p['attributes']:
                 part['light']=[attribute(p['attributes'][f'TEXCOORD_{j}']) for j in (start,start+1)]
             if slots[mesh_id]=='04':

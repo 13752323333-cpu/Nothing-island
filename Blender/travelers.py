@@ -55,6 +55,7 @@ def sculpt():
     m.game.name = '01 | '+name+' • Character'
     m.studio.name = '02 | Studio'
     m.build()
+    body.seat_nails()
     body.detail_guides()
     wardrobe.fit(body)
     assign(body)

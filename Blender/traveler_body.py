@@ -463,8 +463,9 @@ class Body:
                 (142,627,578,18.7,18.6,4)]
         rows += [(147,625,587,19,19,4), (152,622,601,18.6,18.7,4),
                  (157,619,617,16.3,16,4), (163,616,636,14.5,14,4),
-                 (167.9,613,650,13,12.3,3), (171.1,611,661,12.22,12.07,2.4),
-                 (174,610,668,12.26,12.63,1.7)]
+                 (165.7,614.3,644,13.65,13.02,3.5),(167.9,613,650,13.13,12.48,3),
+                 (169.55,611.9,656,12.73,12.12,2.7),(171.1,611,661,12.59,12.13,2.4),
+                 (172.55,610.5,664.5,12.67,12.31,2.),(174,610,668,12.92,12.57,1.7)]
         for i,(cx,cy,z,w,d,tilt) in enumerate(rows):
             ring = []
             # Keep softness through the elbow and taper only into the wrist.
@@ -477,7 +478,9 @@ class Body:
                 inner = max(0.,-cos(a))**2
                 armpit = (12.4,11.9,5.3,1.77)[i]*inner if i<4 else 0.
                 under = (3.2,3.5,.2,0.)[i]*inner if i<4 else 0.
-                p = (s*(px + w*cos(a)+armpit), cy+d*sin(a),
+                # Offset the two wrist bones slightly along the forearm.
+                styloid = .75*G(z-659+2*cos(a),5.4)*abs(cos(a))**5
+                p = (s*(px + (w+styloid)*cos(a)+armpit), cy+d*sin(a),
                      z-tilt*cos(a)-under + sin(a)*G(z-555,19)*1.9)
                 weights = arm_weights(p[2],s)
                 ring.append(self.flesh(p,weights,.18*G(z-556,18)+.13*G(z-662,14),1.-.09*G(i,2)))
@@ -586,36 +589,81 @@ class Body:
         mesh.update()
 
     def nail(self, name, surface, follow, toe=False):
-        # A rounded rectangular bed rides the actual last phalanx. The rim
-        # sinks back into the skin, leaving no floating bead at the tip.
+        # The cuticle has a fuller arc than the free edge. Keep the corners
+        # out of the sidewalls even on the smallest toes.
         part = m.Part(3,name)
         part.follows = {follow:1.}
-        part.shell = .21
+        part.shell = .255
+        part.crown = []
         grid = []
-        for t in (0.,.064,.16,.32,.55,.74,.85,.92,1.):
+        for t in (0.,.059,.163,.339,.529,.701,.842,.939,1.):
             row = []
             for j in range(9):
                 s = (j-4)/4
-                u = s*(.96+.04*sin(pi*t))
-                q = t+(.11-.19*t)*s*s
-                edge = ease_span((abs(s)-.69)/.31)+ease_span((.13-t)/.13)+ease_span((t-.87)/.13)
-                rise = .205+.134*(1-s*s)-.337*min(1.,edge)
-                if toe:
-                    rise = .96*rise-.074*min(1.,edge)
-                tint = mix(lin('e69b8b' if self.male else 'f0ab9f'),lin('ffdfd4'),.24+.485*t)
-                tint = mix(tint,lin('fff3df'),.68*ease_span((q-.827)/.123))
-                tint = mix(tint,lin('ffead8'),.44*G(q-.151,.12)*G(s,.62))
-                tint *= 1.-.155*edge
-                row.append(part.pt(surface(u,q,rise),tint,(.368,.012,.062)))
+                u = s*(.81+.19*sin(pi*t)**.62)*(.97+.055*t)
+                q = t+(.155-.255*t)*s*s
+                # In mm, relative to the actual low-poly surface. The
+                # entire edge disappears under the skin on both hands.
+                span = (1-s**4)*(1-(2*t-1)**6)
+                lift = .38 if toe else .35
+                part.crown.append(-.115+span*(lift+.115-.095*s*s))
+                tint = mix(lin('ecaa97' if self.male else 'f0afa1'),lin('ffdfd4'),.24+.39*t)
+                tint = mix(tint,lin('fff1de'),.55*ease_span((q-.791)/.14))
+                tint = mix(tint,lin('ffe8d7'),.47*G(q-.149,.092)*G(s,.64))
+                tint = mix(tint,lin('e5a189'),.47*(1-span))
+                row.append(part.pt(surface(u,q,.09),tint,(.34,.009,.076)))
             grid.append(row)
         part.strip(grid,False)
+
+    def seat_nails(self):
+        """Fit each plate after the skin, knuckles and foot have been shaped."""
+        from mathutils.bvhtree import BVHTree
+        from mathutils.geometry import barycentric_transform
+        skin = self.base.o.data
+        skin.calc_loop_triangles()
+        coords = [v.co*1000 for v in skin.vertices]
+        normals = [v.normal.copy() for v in skin.vertices]
+        triangles = [tuple(tri.vertices) for tri in skin.loop_triangles]
+        tree = BVHTree.FromPolygons(coords,triangles,all_triangles=True)
+        for part in m.B[3]:
+            if not hasattr(part,'crown'):
+                continue
+            mesh = part.o.data
+            assert len(mesh.vertices)==len(part.crown)==81
+            front = V()
+            part.influences = []
+            for v,h in zip(mesh.vertices,part.crown):
+                point,normal,index,gap = tree.find_nearest(v.co*1000)
+                assert gap<1.25,(part.follows,v.index,gap)
+                a,b,c = triangles[index]
+                up = barycentric_transform(point,coords[a],coords[b],coords[c],
+                                             normals[a],normals[b],normals[c]).normalized()
+                assert up.dot(normal)>.76
+                v.co = (point+up*h)*.001
+                front += up
+                # The proximal end can cross the last joint's weight ramp.
+                # Take the weights at the contact on this exact triangle.
+                factors = barycentric_transform(point,coords[a],coords[b],coords[c],
+                                                V((1,0,0)),V((0,1,0)),V((0,0,1)))
+                weights = Counter()
+                for j,t in zip((a,b,c),factors):
+                    for bone,value in self.base.influences[j].items():
+                        weights[bone] += max(0.,t)*value
+                assert weights[next(iter(part.follows))]>.43,(part.follows,weights)
+                part.influences.append({b:t for b,t in weights.items() if t>1.e-6})
+            mesh.update()
+            # The strip is mirrored. A normal recalculation on an open
+            # surface can put the solidify shell above the visible nail.
+            if mesh.polygons[27].normal.dot(front)<0:
+                mesh.flip_normals()
+                mesh.update()
 
     def hand(self, s, rim, cuff):
         label = 'Hand'+side(s)
         w = {label:1.}
         # Knuckle and pad rows above and below the thumb socket remain a
         # single continuous quad patch. The two hands mirror in design space.
-        rows = [(674,13.86,11.57,-.47), (679.5,15.07,11.13,-.39),(685,16.1,10.24,-.26),
+        rows = [(674,14.19,11.72,-.56), (679.5,15.63,11.06,-.62),(685,16.39,10.36,-.48),
                 (690,16.86,9.62,-.36),(695,17.6,8.56,.24),
                 (698.7,17.92,7.81,.53),(700.2,18.04,7.74,.81),
                 (701.75,18.2,7.67,1.07),(703.3,18.46,7.44,1.34),
@@ -637,7 +685,9 @@ class Body:
                     u = h*(rx+sin(a)*rx*(.14-.126*ease_span((z-696)/15)))
                     v = h*ry*cos(a)*.634
                 u += cx
-                ridge = max(G(u-q,3.35) for q in (-12.1,-2.35,7.22,16.58))
+                # The four metacarpals converge gently towards the wrist.
+                fan = .57+.43*ease_span((z-674)/32)
+                ridge = max(G(u-q*fan,2.69) for q in (-12.1,-2.35,7.22,16.58))
                 zz = z - 1.55 + (1.22*G(u+13,6)-3.02*G(u-16,7))*ease_span((z-688)/23)
                 crease = 0.
                 if v<0:
@@ -649,12 +699,12 @@ class Body:
                     crease = arc*ease_span((abs(v)-3)/3.)
                     v += hollow-pad+.48*crease-.75*ridge*G(z-707.5,3.5)
                 else:
-                    v += (.48+.61*G(z-706.5,4.3))*ridge*ease_span((z-681)/20)
-                    v -= .34*G(z-677,2.4)
+                    v += (.57+.88*G(z-706.5,4.1))*ridge*ease_span((z-678)/20)
+                    v -= .24*G(z-677,2.85)
                 pos = hand_point(s,u,v,zz)
                 if n == 0:
                     pos = self.point(rim[j]).lerp(pos,.79)
-                flush = .084+.255*ridge*G(z-708,5)+.094*G(z-684,6)
+                flush = .084+.344*ridge*G(z-707,5.15)+.111*G(z-684,6)
                 ring.append(self.flesh(pos,arm_weights(z,s),flush+.38*crease,1.-.31*crease))
             for j in range(24):
                 if 1<=n<=4 and j>=20:
@@ -673,7 +723,8 @@ class Body:
         self.seam(thumb)
         # The thumb sweeps out of the palm and turns towards the index.
         def thumb_point(t):
-            return V((-26.03-7.76*t+8.14*t*t,-5.03-23.21*t+3.77*t*t,688.72+30.27*t-.52*sin(pi*t)))
+            return V((-24.86-19.67*t+10.47*t*t,-4.76-15.59*t-4.95*t*t,
+                      688.34+28.34*t-.47*sin(pi*t)))
         def thumb_surface(t,a,extra=0.):
             tangent = (thumb_point(t+.01)-thumb_point(t-.01)).normalized()
             radial = tangent.cross(V((0,1,0))).normalized()
@@ -704,7 +755,7 @@ class Body:
             thumb = ring
         self.soften(socket,.59,5)
         self.cap(thumb,hand_point(s,*thumb_point(1.)),lin('ffbcae'),{tip:1})
-        self.nail('Pearl nail',lambda u,t,r:thumb_surface(.628+.32*t,.617+.65*u,r),tip)
+        self.nail('Pearl nail',lambda u,t,r:thumb_surface(.625+.318*t,.775+.69*u,r),tip)
         top = rim[:9]
         bottom = rim[20:11:-1]
         ends = {0:[rim[0]]+rim[23:19:-1], 4:rim[8:13]}
@@ -744,8 +795,8 @@ class Body:
                 cc = cos(a)
                 r = rad*radius_at(t,section)
                 crease = (G(t-.456,.023)+.82*G(t-.735,.021))*max(0.,-cc)**2
-                pad = .49*G(t-.879,.092)*max(0.,-cc)
-                knuckle = .31*G(t-.45,.07)+.17*G(t-.723,.043)
+                pad = .55*G(t-.876,.098)*max(0.,-cc)
+                knuckle = .36*G(t-.45,.068)+.19*G(t-.723,.047)
                 dep = .954*r+pad-.39*crease+knuckle*max(0.,cc)
                 # Turn the pads and their nail beds with the local tangent.
                 angle = radians(angles[0]+(angles[1]-angles[0])*ease_span((t-.37)/.186)
@@ -763,7 +814,8 @@ class Body:
                     weights = blend(middle,tip,(t-.644)/.177)
                 for j in range(12):
                     a = tau*(j-1)/12
-                    line = (G(t-.456,.021)+.77*G(t-.735,.018))*(.58-.42*cos(a))
+                    line = (G(t-.455+.019*sin(a)**2,.019)
+                            +.78*G(t-.735+.014*sin(a)**2,.017))*(.6-.4*cos(a))
                     pink = .126+.44*t**3+.22*G(t-.46,.09)+.36*line
                     ring.append(self.flesh(finger(t,a),weights,pink,1.-.17*line))
                 self.bridge(root,ring)
@@ -775,9 +827,9 @@ class Body:
         self.soften(webs,.356,3)
         # Distribute the turn out of the thenar pad through the wrist. Keep
         # the distal finger joints and every nail outside the relaxed area.
-        self.soften(web_support,.57,4)
+        self.soften(web_support,.54,4)
         self.soften(knuckles,.481,3)
-        self.soften(cuff,.54,4)
+        self.soften(cuff,.52,4)
 
     def leg(self, s, rim):
         start = len(self.base.v)
@@ -792,8 +844,9 @@ class Body:
                  (53.5,630,870,25.5,26), (55.5,635,891,27.4,28.7),
                  (57.3,639,916,28.3,30.6), (59.2,641,938,26.4,28.8),
                  (60.4,641,963,22.8,24.5), (61,639,988,18.3,20),
-                 (61.6,637,1010,15.4,17), (62,636,1025,15,16.4),
-                 (62,636,1037,15.84,17.92), (62,637,1045,17.13,19.52),
+                 (61.6,637,1010,15.4,17), (62,636,1025,14.92,16.24),
+                 (62,635.86,1031,15.17,16.76),(62,636,1037,15.74,17.64),
+                 (62,636.4,1041,16.36,18.42),(62,637,1045,16.91,19.62),
                  (62,637,1052,17.86,21.74)]
         for i,(cx,cy,z,w,d) in enumerate(rows):
             ring = []
@@ -805,13 +858,13 @@ class Body:
             for j in range(32):
                 a = tau*(j-4)/32
                 f = cos(a)
-                ankle = G(z-1040-4*sin(a),6.3)*sin(a)**6
+                ankle = G(z-1039-4.15*sin(a),6.28)*sin(a)**6
                 tibia = G(z-914,76)*G(sin(a)-.1,.33)*max(0.,f)
                 patella = G(z-828,15)*max(0.,f)**6
                 muscle = 1.37*sin(a)*G(z-906+21*sin(a),35)
-                x = cx+(w+2.55*ankle+muscle)*sin(a)
+                x = cx+(w+3.18*ankle+muscle)*sin(a)
                 x += 1.14*G(z-665,23)*max(0.,-sin(a))**3
-                achilles = 1.83*G(z-1025,26)*G(sin(a),.31)*max(0.,-f)
+                achilles = 2.2*G(z-1026,26)*G(sin(a),.34)*max(0.,-f)
                 y = cy-(d+tibia+1.85*patella)*f+achilles
                 zz = z - 4*sin(a)*G(z-674,44)
                 weights = leg_weights(z,s)
@@ -865,8 +918,17 @@ class Body:
                 (-1,584,1077.7,1104.74,26.4,27.34), (-1,575,1081.86,1105,28.45,29.11),
                 (-.7,569,1084.56,1104.5,29.25,29.12), (0,564,1087.17,1104.2,28.68,28.34),
                 (0,559,1089.58,1103.75,27.78,27.85)]
+        # Extra stations along the rounded heel and the medial arch. Keep
+        # the original indices on the ankle opening and metatarsal spread.
+        heel = [rows[0],(1,666.89,1076.34,1091.65,8.18,8.71),
+                rows[1],(1,663.85,1069.92,1097.98,12.94,13.65),
+                rows[2],(1,660.16,1063.94,1102.3,16.04,16.6)]
+        instep = [(9.5,(0,605.5,1063.6,1100.47,20.11,23.56)),
+                  (10.5,(-.24,597.5,1069.46,1101.73,22.52,24.72)),
+                  (11.5,(-.75,588.5,1074.9,1103.8,25.19,26.34))]
+        stations = sorted([*enumerate(heel,-3), *enumerate(rows[3:],3), *instep])
         grid = []
-        for i,(cx,y,top,bottom,inside,outside) in enumerate(rows):
+        for i,(cx,y,top,bottom,inside,outside) in stations:
             r = []
             for j in range(28):
                 if 3 < i < 9 and min(j,28-j) < 5:
@@ -888,10 +950,14 @@ class Body:
                     u = mix(u,(.932+.09*sin(edge))*(1 if u>0 else -1),q)
                 x = cx + u*(outside if u>0 else inside)
                 yy = y+q*(2.24*u+3.58*u*u)+3.08*ease_span((y-647)/19)
-                arch = 5.63*G(y-605,24.2)*max(0.,-u)**.84*(1-v)
-                arch -= 1.72*G(y-610,22)*max(0.,u)*(1-v)
+                # Lift only the medial border. Keep both contact pads
+                # and the outer edge weight-bearing in the neutral pose.
+                arch = 6.67*G(y-605,23.9)*max(0.,-u)**.84*(1-v)
+                arch -= 1.57*G(y-610,22)*max(0.,u)*(1-v)
+                arch += 1.55*G(y-606,18)*max(0.,-v)**2
+                x += 1.33*G(y-609,19)*max(0.,-u)**2
                 tendon = max(G(x-q,2.61) for q in (-14,-5,3,11,18))
-                arch += 1.12*G(y-586,22)*tendon*max(0.,v)
+                arch += 1.23*G(y-586,22)*tendon*max(0.,v)
                 if v<0:
                     v = -(1-(1-abs(v))**1.56)
                 z = (bottom+top)/2 - (bottom-top)*v/2-arch
@@ -913,6 +979,8 @@ class Body:
                     self.base.seams.append((last[j],r[j]))
             grid.append(r)
         self.cap(grid[0],foot_point(s,1,671.58,1083.9),lin('fdb7a4'),w)
+        heel_cap = grid[:3]
+        grid = grid[3:]
         hole = ([grid[9][j] for j in range(5)] + [grid[i][5] for i in range(9,3,-1)]
                 +[grid[3][j] for j in range(5,-5,-1)] + [grid[i][-5] for i in range(3,9)]
                 + [grid[9][j] for j in range(-5,0)])
@@ -933,9 +1001,9 @@ class Body:
         ankle_band.update(intermediate)
         ankle_band.update(hole)
         self.soften(ankle_band,.39,4)
-        arc = {i for row in grid[1:-1] for i in row
+        arc = {i for row in heel_cap[1:]+grid[:-1] for i in row
                if i is not None and self.point(i).z<GROUND-.7}
-        self.soften(arc,.358,3)
+        self.soften(arc,.332,3)
         rim = grid[-1]
         top = rim[-5:] + rim[:6]
         bottom = rim[19:8:-1]
@@ -954,8 +1022,8 @@ class Body:
             spread = (-.24,-.08,.025,.18,.26)[k]
             rx = (7.0,5.25,4.95,4.48,3.98)[k]
             rz = (5.96,5.05,4.74,4.27,3.83)[k]
-            section = ((0.,1.02),(.14,.998),(.26,.978),(.38,.958),(.54,.936),(.68,.951),
-                       (.79,.922),(.88,.807),(.94,.652),(.975,.434),(.992,.251),(1.,0.))
+            section = ((0.,1.02),(.14,.991),(.26,.969),(.38,.95),(.54,.907),(.68,.939),
+                       (.79,.912),(.88,.823),(.94,.676),(.975,.45),(.992,.257),(1.,0.))
             def centre(t):
                 return (x0+spread*t,y0-length*t,
                         z0+.68*t+.31*sin(pi*t)-.48*G(t-.97,.13))
@@ -964,8 +1032,8 @@ class Body:
                 scale = radius_at(t,section)
                 r = rx*scale*(1.-.022*G(t-.115,.145))+extra
                 curve = cos(a)
-                pulp = .59*G(t-.735,.23)*max(0.,-curve)
-                crease = .287*G(t-.445,.056)*abs(curve)
+                pulp = .69*G(t-.735,.21)*max(0.,-curve)
+                crease = .275*G(t-.445,.059)*abs(curve)
                 height = rz*scale+extra+pulp-crease+2.22*G(t,.39)*max(0.,curve)
                 return foot_point(s,x+r*sin(a),y,min(GROUND,z-height*curve))
             bone = TOES[k]+side(s)
@@ -983,5 +1051,5 @@ class Body:
                     webs.update(ring)
                 root = ring
             self.cap(root,foot_point(s,*centre(1.)),lin('ffbeaa'),{bone:1})
-            self.nail('Petal nail',lambda u,t,r:digit(.583+.322*t,.573*u,r),bone,True)
+            self.nail('Petal nail',lambda u,t,r:digit(.558+.338*t,(.673 if k==0 else .619)*u,r),bone,True)
         self.soften(webs,.448,3)

@@ -258,6 +258,50 @@ public static class StrideChecks {
         return stats;
     }
 
+    // A foot spans the flat part of the root bridge and its rising lip.
+    // Sampling just the ankle here makes all the toes disappear into it.
+    static void RestingFeet(IslandPools pools){
+        var origin=new Vector3(36,86,14);
+        var deck=new GameObject("Sole across a seam"){layer=IslandContact.Layer};
+        var mesh=new Mesh();
+        var pose=new Mesh();
+        Spirit who=null;
+        try{
+            deck.transform.position=origin;
+            mesh.vertices=new[]{new Vector3(-1,0,-1),new Vector3(1,0,-1),
+                new Vector3(-1,0,.04f),new Vector3(1,0,.04f),
+                new Vector3(-1,.08f,.54f),new Vector3(1,.08f,.54f)};
+            mesh.triangles=new[]{0,2,1,1,2,3,2,4,3,3,4,5};
+            deck.AddComponent<MeshCollider>().sharedMesh=mesh;
+            Physics.SyncTransforms();
+            who=new Spirit(false,pools,true);
+            foreach(bool male in new[]{false,true}){
+                who.SetAppearance(male);
+                var rig=who.CostumeRig;
+                var skin=rig.model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r=>r.name=="Body");
+                for(int k=0;k<=60;k++)who.Put(origin,0,0,0,k/60f,origin.y,onFoot:true);
+                skin.BakeMesh(pose,true);
+                var left=float.PositiveInfinity;
+                var right=float.PositiveInfinity;
+                foreach(var v in pose.vertices){
+                    var p=skin.transform.TransformPoint(v);
+                    if(p.y>origin.y+.075f || p.z<origin.z+.09f)continue;
+                    float gap=p.y-IslandContact.Surface(p,.3f);
+                    if(p.x<origin.x)left=Min(left,gap);
+                    else right=Min(right,gap);
+                }
+                string result=$"Resting toes {rig.model.name} L {1000*left:F2} mm R {1000*right:F2} mm";
+                Check(Min(left,right)>=-.0005f && Max(left,right)<.006f,result);
+                Debug.Log(result);
+            }
+        }finally{
+            if(who!=null)UnityEngine.Object.DestroyImmediate(who.root.gameObject);
+            UnityEngine.Object.DestroyImmediate(deck);
+            UnityEngine.Object.DestroyImmediate(mesh);
+            UnityEngine.Object.DestroyImmediate(pose);
+        }
+    }
+
     // Use the game capsule against real physics geometry, away from saves,
     // actually walk up/down, collide with a wall and launch from standing.
     static void Slope(IslandPools pools,int degrees,bool male,bool run,int hz){
@@ -353,6 +397,7 @@ public static class StrideChecks {
             }
             var map=JsonUtility.FromJson<Chart>(Resources.Load<TextAsset>("Isles").text);
             var pools=new IslandPools(map);
+            RestingFeet(pools);
             var grades=all?new[]{-16,-12,-6,0,6,12,16}:new[]{-12,0,12};
             var rates=all?new[]{24,60,120}:new[]{60};
             foreach(int degrees in grades){

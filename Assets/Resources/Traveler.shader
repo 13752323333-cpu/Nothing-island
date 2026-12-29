@@ -34,13 +34,13 @@ Shader "Kongling/Traveler" {
             float3 normal:TEXCOORD1;
             float3 world:TEXCOORD2;
             half4 throat:TEXCOORD3;
-            half2 smile:TEXCOORD4;
+            half2 detail:TEXCOORD4;
         };
         io vert(appdata_full v){
             io o;
             o.pos=UnityObjectToClipPos(v.vertex);
             o.uv=v.texcoord.xy;
-            o.smile=v.texcoord1.xy;
+            o.detail=v.texcoord1.xy;
             // Only the jaw and neck carry this colour set. An absent
             // attribute reads back as white on some platforms.
             o.throat=v.color*step(v.color.g,.96);
@@ -164,7 +164,14 @@ Shader "Kongling/Traveler" {
                     float red=max(base.r,.001);
                     float warm=smoothstep(.19,.32,1.-base.g/red)*smoothstep(.25,.41,base.b/red);
                     float occlusion=(1.-smoothstep(.403,.72,luma))*smoothstep(.057,.157,red);
-                    paint+=warm*occlusion*float3(.206,.109,.067);
+                    // UV2.x rolls off across the wrist and ankle. UV2.y
+                    // distinguishes the nail plate from the surrounding skin.
+                    float distal=step(1.5,i.detail.y)*saturate(i.detail.x);
+                    float nail=saturate(i.detail.y-2.);
+                    paint+=warm*occlusion*float3(.206,.109,.067)*(1.-.32*distal);
+                    float form=.129*(key-.664)+.048*(bounce-.65)-.063*edge;
+                    float glint=(.019+.054*nail)*pow(gloss,32.);
+                    paint+=distal*(form*float3(.865,.958,1.)+glint);
                 }
                 // A common band of reflected light rounds the join below
                 // the ear. Its mask follows the skinned mouth and neck.
@@ -181,15 +188,15 @@ Shader "Kongling/Traveler" {
                 paint*=1.-float3(.312,.293,.306)*i.throat.g;
                 // Continuous bounce light across the lip seam, tongue and
                 // inner cheek. UV2 follows the moving surfaces through a smile.
-                if(_Surface==0. && i.smile.x>0.){
-                    float t=i.smile.y;
+                if(_Surface==0. && i.detail.x>0.){
+                    float t=i.detail.y;
                     float3 inside=lerp(float3(.399,.138,.135),float3(.875,.51,.49),
                                        smoothstep(.035,.98,t));
                     float3 enamel=lerp(float3(.416,.155,.137),float3(.838,.612,.562),saturate(t-1.));
                     // Leave room for half-precision interpolation near the
                     // lightest part of the tongue. Enamel starts above 1.05.
                     float3 oral=lerp(inside,enamel,smoothstep(1.012,1.05,t));
-                    paint=lerp(paint,oral,i.smile.x);
+                    paint=lerp(paint,oral,i.detail.x);
                 }
             }
             if(_Surface==1.){

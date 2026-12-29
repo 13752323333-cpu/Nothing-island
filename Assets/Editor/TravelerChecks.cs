@@ -38,9 +38,12 @@ public static class TravelerChecks {
                 if((r.name=="Face" || r.name=="Body") &&
                     !mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color))
                     throw new InvalidDataException("Missing jaw shading "+name+"/"+r.name);
+                if((r.name=="Face" || r.name=="Body") &&
+                    !mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord1))
+                    throw new InvalidDataException("Missing detail UVs "+name+"/"+r.name);
                 for(int i=0;i<mesh.subMeshCount;i++)count+=(int)mesh.GetIndexCount(i)/3;
             }
-            if(count!=(name=="Muguet"?249506:203488))throw new InvalidDataException("Geometry "+name+" "+count);
+            if(count!=(name=="Muguet"?251522:205504))throw new InvalidDataException("Geometry "+name+" "+count);
             if(name=="Muguet")
                 foreach(string part in new[]{"Body","Hair"})
                     if(skins.Single(s=>s.name==part).sharedMesh.GetBlendShapeIndex("Gather locks")<0)

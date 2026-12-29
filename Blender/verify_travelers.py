@@ -17,6 +17,10 @@ sys.dont_write_bytecode = True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from verify_muguet import coordinates, check_face, face_surface
 from traveler_studio import palm_axes
+from traveler_game import components
+
+BODY_QUADS = 9928
+NAIL_VERTICES = 2*9*9
 
 
 def turn(rig,label,axis,degrees):
@@ -69,6 +73,37 @@ def assert_no_hits(xyz,triangles,welded,pose):
     i,j = pairs[pairs[:,0]<pairs[:,1]].T
     share = np.any(welded[i,:,None]==welded[j,None,:],axis=(1,2))
     assert share.all(), ('Intersecting triangles',pose,i[~share][:3],j[~share][:3])
+    return tree
+
+
+def verify_nails(body,ids):
+    """Measure both sides of each nail against the actual triangulated skin in mm."""
+    mesh = body.data
+    mesh.calc_loop_triangles()
+    skin = set(ids)
+    points = [v.co*1000 for v in mesh.vertices]
+    triangles = [tuple(t.vertices) for t in mesh.loop_triangles if t.vertices[0] in skin]
+    tree = BVHTree.FromPolygons(points,triangles,all_triangles=True)
+    def height(i):
+        hit,normal,_,_ = tree.find_nearest(points[i])
+        return (points[i]-hit).dot(normal)
+    expected = {d+s for s in ('.L','.R') for d in ('ThumbTip','IndexTip','MiddleTip',
+                'RingTip','LittleTip','Hallux','Second','Third','Fourth','Fifth')}
+    for part in components(body):
+        if len(part)!=NAIL_VERTICES:
+            continue
+        indices = sorted(part)
+        centre = mesh.vertices[indices[40]]
+        bone = body.vertex_groups[max(centre.groups,key=lambda g:g.weight).group].name
+        assert bone in expected, ('Unexpected nail',bone)
+        expected.remove(bone)
+        top,back = np.array([height(i) for i in indices]).reshape(2,9,9)
+        rim = np.r_[top[0],top[-1],top[1:-1,0],top[1:-1,-1]]
+        assert -.27<rim.min() and rim.max()<-.02, ('Exposed nail edge',bone,rim.max())
+        assert .24<top[4,4]<=top.max()<.49, ('Nail height',bone,top.max())
+        assert (top-back).min()>.08 and back.max()<.07, ('Reversed nail',bone)
+    assert not expected, ('Missing nails',expected)
+    print('All 20 nail rims, crowns and inner shells verified',flush=True)
 
 
 def verify_limbs(path):
@@ -108,19 +143,29 @@ def verify_limbs(path):
                     first = root(a)
                     parent[root(b)] = parent[root(c)] = first
                 sets = np.array([root(i) for i in range(len(parent))])
-                body = np.bincount(sets).argmax()
-                assert (sets==body).sum()==9322, 'Lost body seam'
+                sizes = np.bincount(sets)
+                body = sizes.argmax()
+                assert sizes[body]==BODY_QUADS+2, 'Lost body seam'
                 # Keep the digit coverage check. Test the entire connected
                 # surface as well, including the wider shoulders, elbows and
                 # knees, against the same animation samples.
-                use = sets[surface[:,0]]==body
+                labels = sets[surface[:,0]]
+                use = labels==body
                 triangles,welded = faces[use],surface[use]
                 digits = np.any(limb[triangles],axis=1).sum()
-                assert len(triangles)==2*9320 and digits>11000
-            assert_no_hits(xyz,triangles,welded,(path.stem,tag))
+                assert len(triangles)==2*BODY_QUADS and digits>11000
+                # Use the welded component IDs only for grouping. Measure
+                # contact on the same skinned triangles that Unity renders.
+                plates = sizes[labels]==NAIL_VERTICES
+                nails,owners = faces[plates].tolist(),labels[plates]
+                assert len(set(owners))==20, ('Imported nail count',len(set(owners)))
+            skin = assert_no_hits(xyz,triangles,welded,(path.stem,tag))
+            nail_tree = BVHTree.FromPolygons(xyz.tolist(),nails,all_triangles=True)
+            contact = {owners[j] for i,j in skin.overlap(nail_tree)}
+            assert len(contact)==20, ('Lost nail contact',path.stem,tag,set(owners)-contact)
         assert not stream.read(1)
         print(path.stem,len(triangles),'body triangles including',digits,
-              'on hands and feet,',len(tags),'Unity poses verified',flush=True)
+              'on hands and feet, all 20 nails seated in',len(tags),'Unity poses',flush=True)
 
 
 def verify_pointed_feet(rig,body,faces):
@@ -173,7 +218,7 @@ def test_deformation(meshes,rig):
     faces = [tuple(p.vertices) for p in body.data.polygons if core[p.vertices[0]].value>.5]
     edges = Counter(tuple(sorted((u,v))) for f in faces for u,v in zip(f,f[1:]+f[:1]))
     ids = sorted({x for f in faces for x in f})
-    assert len(ids)>6000 and len(ids)-len(edges)+len(faces)==2
+    assert len(faces)==BODY_QUADS and len(ids)-len(edges)+len(faces)==2
     assert set(edges.values())=={2}, 'Open or non-manifold body seam'
     # Exhaustively walk the designated core, not just the joined object.
     connected = {ids[0]}
@@ -187,6 +232,7 @@ def test_deformation(meshes,rig):
         queue.extend(neighbors)
         connected.update(neighbors)
     assert len(ids)==len(connected), 'Disconnected body parts'
+    verify_nails(body,ids)
     coords = coordinates(body.data.vertices)
     check_triangulation(coords*1000,faces)
     assert abs(coords[ids,2].min())<1e-5
@@ -470,6 +516,7 @@ def check_lid_rims(mesh):
         neighbors[b].add(a)
     pending = set(range(len(neighbors)))
     sides = set()
+    margins,tufts,ears = [],[],[]
     while pending:
         seed = pending.pop()
         found,todo = {seed},[seed]
@@ -478,6 +525,12 @@ def check_lid_rims(mesh):
             found.update(more)
             todo.extend(more)
         pending.difference_update(found)
+        if len(found) in (40*16,8*11):
+            ears.append(found)
+        if len(found)==6*8:
+            strand = sorted(found)
+            if np.linalg.norm((closed-rest)[strand],axis=1).max()>.001:
+                tufts.append(strand)
         # Each margin has 32 spans with eight vertices per ring. The
         # upper and lower arcs now share both end loops.
         if len(found)!=2*32*8:
@@ -489,6 +542,7 @@ def check_lid_rims(mesh):
         faces = [tuple(index[v] for v in f.vertices) for f in mesh.polygons if f.vertices[0] in found]
         assert len(faces)==len(ids) and all(len(neighbors[v])==4 for v in ids)
         sides.add(np.sign(rest[ids,0].mean()))
+        margins.extend(ids)
         # A game exporter can choose either diagonal of each control quad.
         for split in (((0,1,2),(0,2,3)),((0,1,3),(1,2,3))):
             triangles = [tuple(f[i] for i in tri) for f in faces for tri in split]
@@ -500,6 +554,36 @@ def check_lid_rims(mesh):
                         raise ValueError(f'Lid folds at blink={t:.2f}, triangles {i}/{j}')
     assert sides=={-1,1}, 'Missing a continuous eyelid rim'
     print('Both eyelids, 101 blink samples, both triangulations verified',flush=True)
+
+    # Check each individual ear shell and tragus. Their roots intentionally
+    # go through the surface of the head, so keep the islands separate.
+    assert sorted(map(len,ears))==[88,88,640,640]
+    for ear in ears:
+        ids = sorted(ear)
+        index = {v:i for i,v in enumerate(ids)}
+        faces = [tuple(index[v] for v in f.vertices) for f in mesh.polygons if f.vertices[0] in ear]
+        check_triangulation(rest[ids]*1000,faces)
+
+    # Check the actual tapered lashes as well as the two rims. Even a small
+    # overlap of the last pair can turn into a wedge partway through a blink.
+    assert len(tufts) in (6,18)
+    mesh.calc_loop_triangles()
+    def triangles(ids):
+        index = {v:i for i,v in enumerate(ids)}
+        return [tuple(index[v] for v in f.vertices) for f in mesh.loop_triangles if f.vertices[0] in index]
+    hairs = [v for strand in tufts for v in strand]
+    strip = triangles(margins)
+    strands = triangles(hairs)
+    for t in np.linspace(0.,1.,101):
+        def surface(ids,faces):
+            xyz = (rest[ids]*(1.-t)+closed[ids]*t)*1000
+            return BVHTree.FromPolygons(xyz.tolist(),faces,all_triangles=True)
+        lashes = surface(hairs,strands)
+        lid = surface(margins,strip)
+        assert len({strands[i][0]//48 for i,j in lashes.overlap(lid)})==len(tufts), ('Loose lash',t)
+        for i,j in lashes.overlap(lashes):
+            assert strands[i][0]//48==strands[j][0]//48, ('Crossed lashes',t,i,j)
+    print('Both ears and',len(tufts),'lashes checked through the blink',flush=True)
 
 
 def inventory(objects,gltf=False):
@@ -522,7 +606,7 @@ def inventory(objects,gltf=False):
         if '--draft' not in sys.argv:
             expected_uvs=1
             if gltf and obj in (meshes[0],meshes[3]):
-                expected_uvs=4 if obj==meshes[0] else 3
+                expected_uvs=4
             assert len(mesh.uv_layers)==expected_uvs, (obj.name,len(mesh.uv_layers))
         assert all(len(p.vertices)==(3 if gltf else 4) for p in mesh.polygons)
         assert any(mod.type=='ARMATURE' and mod.object==rig for mod in obj.modifiers)
@@ -613,6 +697,17 @@ def controls(meshes,rig):
     assert np.allclose(position(body),start,atol=2.e-6)
 
 
+def check_extremities(mesh):
+    weight,kind=coordinates(mesh.uv_layers[1].data,'uv',2).T
+    assert weight.min()>=0. and weight.max()<=1.
+    assert ((weight>.05)&(weight<.95)).sum()>100, 'Missing wrist or ankle falloff'
+    assert np.all(np.isin(kind,[2.,3.])), 'Incorrect skin lighting flags'
+    nails=kind==3.
+    corners=6 if len(mesh.polygons[0].vertices)==3 else 4
+    assert nails.sum()==20*(NAIL_VERTICES-2)*corners, ('Nail UVs',nails.sum())
+    assert np.all(weight[nails]>.999), 'Nail on wrong joint'
+
+
 def read_glb(path,summary):
     data = path.read_bytes()
     assert data[:4]==b'glTF' and int.from_bytes(data[8:12],'little')==len(data)
@@ -626,9 +721,7 @@ def read_glb(path,summary):
         for p in mesh['primitives']:
             expected={'POSITION','NORMAL','TEXCOORD_0','JOINTS_0','WEIGHTS_0'}
             if slots[index] in ('01','04'):
-                expected.update(('TEXCOORD_1','TEXCOORD_2'))
-            if slots[index]=='01':
-                expected.add('TEXCOORD_3')
+                expected.update(('TEXCOORD_1','TEXCOORD_2','TEXCOORD_3'))
             assert set(p['attributes'])==expected
     assert all(i.get('alphaMode')=='BLEND' for i in info['materials'] if 'hair' in i['name'] or 'membrane' in i['name'])
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -643,6 +736,7 @@ def read_glb(path,summary):
         light=np.hstack([coordinates(uv.data,'uv',2) for uv in list(layers)[-2:]])
         assert light.min()>=0. and light.max()<=1. and light[:,1].max()<.96
         assert np.count_nonzero(light[:,3]>.9)>60 and (light[:,3]==0).mean()>.8
+    check_extremities(meshes[3].data)
     weight,tone=coordinates(meshes[0].data.uv_layers[1].data,'uv',2).T
     assert np.count_nonzero((weight>.9)&(tone>1.))>300 and (weight==0).mean()>.85
     for name,record in restored.items():
@@ -794,6 +888,8 @@ def verify_game(asset,folder):
                 check_lid_rims(o.data)
                 check_gaze(o.data,next(p for p in parts if p.name=='Iris').data)
             if o.name=='Body':
+                assert len(o.data.uv_layers)==2,(name,'missing hand and foot UVs')
+                check_extremities(o.data)
                 live = digits(o)
                 assert weights.keys()==live.keys()
                 assert max(abs(w-live[k]) for k,w in weights.items())<.00001

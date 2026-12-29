@@ -144,10 +144,10 @@ function prepareShaders(){
     'layout(location=6) in vec3 dn1;',
     'layout(location=7) in vec4 joint;',
     'layout(location=8) in vec4 weight;',
-    'layout(location=9) in vec2 smile;',
+    'layout(location=9) in vec2 detail;',
     'layout(location=10) in vec2 fillEar;',
     'layout(location=11) in vec2 neckJoin;',
-    'out vec2 mouth; out vec4 throat;',
+    'out vec2 detailUV; out vec4 throat;',
     'uniform vec4 bones[132];',
     'uniform bool hovering;',
     'uniform vec2 blend, magnify, rotation, pan;',
@@ -186,7 +186,7 @@ function prepareShaders(){
     '  N=orbit(turn(n,unpose));',
     '  if(handView){p.xy=-p.xy;N.xy=-N.xy;}',
     '  st=uv;',
-    '  mouth=vec2(smile.x,1.-smile.y);',
+    '  detailUV=vec2(detail.x,1.-detail.y);',
     '  throat=vec4(fillEar.x,1.-fillEar.y,neckJoin.x,1.-neckJoin.y);',
     '  if(throat.g>.96)throat=vec4(0.);',
     '  gl_Position=vec4((p.xy+pan)*magnify,soleClip-p.z,1.0);',
@@ -195,7 +195,7 @@ function prepareShaders(){
   const fs=shader(gl.FRAGMENT_SHADER,'#version 300 es\n'+[
     'precision highp float;',
     'in vec3 N; in vec2 st; out vec4 pixel;',
-    'in vec2 mouth; in vec4 throat;',
+    'in vec2 detailUV; in vec4 throat;',
     'uniform sampler2D pigment;',
     'uniform int surface, pass;',
     'void main(){',
@@ -253,7 +253,11 @@ function prepareShaders(){
     '      float red=max(base.r,.001);',
     '      float warm=smoothstep(.19,.32,1.-base.g/red)*smoothstep(.25,.41,base.b/red);',
     '      float occlusion=(1.-smoothstep(.403,.72,luma))*smoothstep(.057,.157,red);',
-    '      display+=warm*occlusion*vec3(.206,.109,.067);',
+    '      float distal=step(1.5,detailUV.y)*clamp(detailUV.x,0.,1.);',
+    '      float nail=clamp(detailUV.y-2.,0.,1.);',
+    '      display+=warm*occlusion*vec3(.206,.109,.067)*(1.-.32*distal);',
+    '      float form=.129*(k-.664)+.048*(b-.65)-.063*edge;',
+    '      display+=distal*(form*vec3(.865,.958,1.)+(.019+.054*nail)*spec);',
     '    }',
     '    // A common band of reflected light rounds the join below',
     '    // the ear. Its mask follows the skinned mouth and neck.',
@@ -270,15 +274,15 @@ function prepareShaders(){
     '    display*=1.-vec3(.312,.293,.306)*throat.g;',
     '    // Continuous bounce light across the lip seam, tongue and',
     '    // inner cheek. UV2 follows the moving surfaces through a smile.',
-    '    if(surface==0 && mouth.x>0.){',
-    '        float t=mouth.y;',
+    '    if(surface==0 && detailUV.x>0.){',
+    '        float t=detailUV.y;',
     '        vec3 inside=mix(vec3(.399,.138,.135),vec3(.875,.51,.49),',
     '                           smoothstep(.035,.98,t));',
     '        vec3 enamel=mix(vec3(.416,.155,.137),vec3(.838,.612,.562),clamp(t-1.,0.,1.));',
     '        // Leave room for half-precision interpolation near the',
     '        // lightest part of the tongue. Enamel starts above 1.05.',
     '        vec3 oral=mix(inside,enamel,smoothstep(1.012,1.05,t));',
-    '        display=mix(display,oral,mouth.x);',
+    '        display=mix(display,oral,detailUV.x);',
     '    }',
     '  }',
     '  if(surface==1){',
@@ -336,7 +340,7 @@ async function unpack(model,id){
       gl.enableVertexAttribArray(7+j);
       gl.vertexAttribPointer(7+j,4,type,false,0,0);
     });
-    [p.smile,...(p.light||[])].forEach((a,j)=>{
+    [p.detail,...(p.light||[])].forEach((a,j)=>{
       if(!a)return;
       const [offset,size,type]=a;
       sendBuffer(gl.ARRAY_BUFFER,new Uint8Array(buffer,offset,size));

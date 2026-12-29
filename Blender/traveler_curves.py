@@ -329,14 +329,14 @@ def accents(male):
                     part.col[i]=mix(lin('e89a84'),lin('ad6354'),.33*G(abs(x)-3.15,1.16))
         if part.name!='Chestnut lashes':
             continue
-        # From the same loop on the lid for both poses, trace a small,
-        # tapered fan. The longer strokes stay on the outer third.
-        # Fit overlapping roots into a few soft tufts, each following
-        # the lid outwards. The last one finishes the outer canthus.
-        tufts=((26,3.03,-.9,.93),(29,3.16,-1.67,1.24),(31,3.96,-.65,1.51)) if male else (
-            (21,4.56,-1.36,.91),(22,6.41,-.26,1.32),(23,4.17,.60,1.06),
-            (25,3.44,-1.13,1.15),(26,4.22,.12,1.47),(27,2.83,.61,1.18),
-            (29,3.26,-1.74,1.53),(31,4.04,-.46,1.53),(32,3.77,.57,1.39))
+        # Each tapered strand follows its own station on the eyelid.
+        # Preserve the order of the tips in front view and during a blink.
+        tufts=((23,3.93,1.04,.67),(27,3.62,.71,.75),(30,3.54,.2,.64)) if male else (
+            (17,2.52,2.11,.46),(19,3.24,1.93,.57),(21,4.1,1.87,.65),
+            (22,5.28,1.51,.79),(24,3.58,1.16,.57),(25,4.56,1.03,.69),
+            (27,3.23,.83,.57),(29,4.04,.49,.76),(31,3.67,.17,.57))
+        def chestnut(t,angle,p):
+            return mix(lin('170d0c'),lin('4c2620'),.51*smooth((t-.48)/.52))
         for j,reach,rise,radius in tufts:
             def section(data):
                 return design(sum((data[j*8+i] for i in range(8)),V())/8)
@@ -344,18 +344,25 @@ def accents(male):
             b=section(part.keys['Blink'])
             sign=1 if a.x>0 else -1
             f=(j-16)/16.
+            # Start just inside the outer half of the rim. Use its own
+            # radial direction, including the roll out of the corner.
+            offset=V((sign*f,0.,f-1.)).normalized()
+            ring=[design(part.v[j*8+k]) for k in range(8)]
+            outside=max(ring,key=lambda p:(p-a).dot(offset))
+            shoulder=outside-a
             controls=[]
-            for t,r in ((0,.34),(.33,.91),(.66,.43),(1,.036)):
-                x=a.x+sign*reach*t
-                y=a.y+.26-(1.61+.91*f)*t-1.79*sin(t*tau*.5)+2.18*t*f
-                z=a.z-.29*(1-t)-rise*t+.29*sin(t*tau*.5)
-                controls.append((x,y,z,r*radius*.88,r*radius*.573))
-            lash=m.stroke(0,'Silk lash',controls,'331812',6,7,(.65,0,.03))
+            for t,r in ((0,.84),(.33,.78),(.66,.39),(1,.036)):
+                x=a.x+.63*shoulder.x+sign*reach*t
+                y=a.y+.63*shoulder.y+.11-(1.69+.54*f)*t-.17*sin(t*tau*.5)+.48*t*t
+                z=a.z+.63*shoulder.z-rise*t+.37*sin(t*tau*.5)
+                controls.append((x,y,z,r*radius*.76,r*radius*.31))
+            lash=m.stroke(0,'Silk lash',controls,chestnut,6,7,(.81,0,.01))
             key=lash.keys['Blink']={}
             for i,p in enumerate(lash.v):
                 x,y,z=design(p)
                 t=(i//6)/7.
-                key[i]=vec((b.x+(x-a.x)*.89,b.y+(y-a.y)*.75,b.z+(z-a.z)*.49+2.21*t))
+                delta=V((x,y,z))-a-shoulder*.63
+                key[i]=vec((b.x+delta.x*.89,b.y+delta.y*.84,b.z+delta.z*.52+(2.62-1.1*f)*t))
 
 
 def silhouette(male):
