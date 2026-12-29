@@ -196,6 +196,7 @@ internal static class InkHuntChecks {
         d.Begin(InkDuel.Roaming,p+forward*6,p,forward,gear,InkMood.Blame);
         Check(d.Protected && d.Count==3,"normal core shield");
         Start();
+        var visitor=new InkSigns();visitor.Sync(gear);d.Carry(visitor);
         void Frame(bool guard=false,bool dodge=false,int id=0,bool press=false){
             d.Step(dt,p,forward,press,guard,false,press,sign:id,evading:dodge);
         }
@@ -212,6 +213,14 @@ internal static class InkHuntChecks {
         Check(d.Foes[0].Next==left && d.Forecast.To==site,"freeze holds warning");
         while(!d.Struck && d.Age<10)Frame(true);
         Check(d.Struck && d.Hearts==gear.Hearts && !d.Perfect,"sustained block is safe");
+        int impacts=0;
+        for(int k=0;k<visitor.echoes.Count;k++){
+            var echo=visitor.echoes.items[k];
+            if(echo.kind!=InkEchoes.Kind.Quake)continue;
+            Check(echo.form==form && echo.power==(int)move,"landing keeps beast and move");
+            impacts++;
+        }
+        Check(impacts==(move==InkBlow.Spines?0:1),"one physical landing only");
         for(int j=0;j<1/dt;j++)Frame(true);
         Check(d.Hearts==gear.Hearts,"stopped volley");
         Start();

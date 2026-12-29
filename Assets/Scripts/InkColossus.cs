@@ -203,7 +203,7 @@ internal sealed partial class InkDuel {
             if((destination-Origin).sqrMagnitude<16*16)Lair=destination;
         }
         var center=b.Move==InkBlow.Sweep?b.To+b.Direction*2.9f:b.To;
-        echoes?.Start(InkEchoes.Kind.Quake,center-Vector3.up,b.Direction,0,(int)b.Move,.92f);
+        echoes?.Start(InkEchoes.Kind.Quake,center-Vector3.up,b.Direction,0,(int)b.Move,.92f,Threat.Form);
         if(!b.Covers(chest))return;
         var impulse=new Spark{At=chest,Velocity=b.Direction*11,Owner=0,Power=1};
         Resist(ref impulse,chest,aim,evading);

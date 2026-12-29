@@ -7,6 +7,7 @@ internal sealed partial class InkEchoes {
     internal enum Kind : byte { Cast, Strike, Return, Leaf, Chime, Shatter, Gale, Hurt, Clear, Lesson, Guard, Pair, Fork, Splash, Surface, Quake, Crack, Reply }
     internal struct Echo {
         internal Kind kind;
+        internal InkForm form;
         internal Vector3 at,axis;
         internal float age,life,span;
         internal int sign,power,serial;
@@ -24,7 +25,7 @@ internal sealed partial class InkEchoes {
         }
         Count=saved;
     }
-    internal void Start(Kind kind,Vector3 point,Vector3 direction,int sign=0,int power=1,float life=.64f){
+    internal void Start(Kind kind,Vector3 point,Vector3 direction,int sign=0,int power=1,float life=.64f,InkForm form=InkForm.None){
         if(kind==Kind.Strike){
             // Petals that land on the same mask on the same frame share a burst.
             for(int i=Count-1;i>=0 && items[i].age<.035f;i--){
@@ -38,7 +39,7 @@ internal sealed partial class InkEchoes {
             System.Array.Copy(items,1,items,0,--Count);
         }
         if(kind==Kind.Guard || kind==Kind.Cast)serial=(serial+1)&63;
-        items[Count++]=new Echo{kind=kind,serial=serial,at=point,axis=direction.sqrMagnitude>.0001f?direction.normalized:Vector3.forward,
+        items[Count++]=new Echo{kind=kind,form=form,serial=serial,at=point,axis=direction.sqrMagnitude>.0001f?direction.normalized:Vector3.forward,
             sign=sign,power=power,life=life,span=kind==Kind.Fork?direction.magnitude:0};
     }
     // Normal casts use the scroll ID. Power on a primary is the light beat,

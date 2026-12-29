@@ -61,7 +61,10 @@ internal sealed partial class InkPainter {
                 Scatter(e.at,C(InkWeapon.Rack[e.power].Hue),4.21f,1.19f*Fade(u,.13f));
                 break;
             case Kind.Quake:case Kind.Crack:
-                Scatter(e.at+Up*.64f,e.kind==Kind.Crack?C(0xffb037):C(0xff451d),4.31f,(e.kind==Kind.Crack?.83f:1.03f)*Fade(u,.06f));
+                var glow=e.kind==Kind.Crack?C(0xffb037):e.form switch{
+                    InkForm.Gale=>C(0x9061f6),InkForm.Reef=>C(0x0ecbff),_=>C(0xff451d)
+                };
+                Scatter(e.at+Up*.64f,glow,4.31f,(e.kind==Kind.Crack?.83f:1.03f)*Fade(u,.06f));
                 break;
             case Kind.Strike:case Kind.Return:case Kind.Shatter:case Kind.Clear:
                 int sign=Clamp(e.sign,0,InkSigns.Count);

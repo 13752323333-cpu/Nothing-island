@@ -148,6 +148,31 @@ public static class InkEffectChecks {
                     Require(brush.Faces==0 && brush.Count==0,"return lifetime");
                 }
             }
+            int landings=0;
+            foreach(var face in new[]{forward,up,down}){
+                lens.position=center-face*6;lens.forward=face;
+                foreach(var move in new[]{InkBlow.Sweep,InkBlow.Crush,InkBlow.Rush,InkBlow.Undertow}){
+                    int rock=0,wind=0;
+                    foreach(var form in new[]{InkForm.Crag,InkForm.Gale,InkForm.Reef}){
+                        if(move==InkBlow.Undertow && form==InkForm.Gale)continue;
+                        host.echoes.Start(InkEchoes.Kind.Quake,center,forward,0,(int)move,.92f,form);
+                        for(int k=0;k<30;k++){
+                            host.Tick(1/30f);Draw(k/30f);brush.Validate();
+                            if(k==4){
+                                Require(brush.Faces>240,"sculpted landing "+form);
+                                if(form==InkForm.Crag)rock=brush.Faces;
+                                else if(form==InkForm.Gale)wind=brush.Faces;
+                                else Require(brush.Faces!=rock && brush.Faces!=wind,"distinct water crown");
+                            }
+                            landings++;
+                        }
+                        Require(brush.Faces==0 && brush.Count==0,"landing lifetime "+form);
+                    }
+                    if(move!=InkBlow.Undertow)Require(wind!=rock,"distinct wing wake");
+                }
+            }
+            lens.position=center-forward*6;lens.forward=forward;
+            Debug.Log($"Giant landings passed: {landings} samples including expiry.");
             Debug.Log($"Impact models passed: {hitChecks} samples at three camera angles.");
             foreach(var fx in new[]{IslandSound.Fx.Bark,IslandSound.Fx.Grass,IslandSound.Fx.Soil,
                 IslandSound.Fx.Litter,IslandSound.Fx.Rock}){
