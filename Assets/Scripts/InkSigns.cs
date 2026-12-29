@@ -4,12 +4,18 @@ using static UnityEngine.Mathf;
 // Keys are positions in a loadout. Timers belong to their respective
 // gestures so moving a sign or reopening the journal cannot reset it.
 internal sealed partial class InkSigns {
-    internal const int Stars=1,Return=2,Frost=3,Rain=4,Dew=5,Lotus=6,Count=6;
+    internal const int Stars=1,Return=2,Frost=3,Rain=4,Dew=5,Lotus=6;
+    // ID 7 is the original G finisher in existing saves. Each hotbar cell has four bits.
+    internal const int Thunder=8,Crane=9,Tide=10,Dream=11,Ember=12,Comet=13,Bamboo=14,Count=Bamboo;
+    internal static bool Slottable(int id)=>id>=1 && id<=Count && id!=InkManual.Bloom;
 
-    internal static readonly string[] Names={"空位","双星","回风","凝霜","花雨","凝露","点莲"};
-    internal static readonly string[] Motions={"","并指","拂掌","展指","结印","掬水","捻花"};
-    internal static readonly int[] Tints={0xbbc9c1,0xffd891,0x81f7d4,0x92cdff,0xffadbc,0xa3edb0,0xe0b1ff};
-    internal static bool Offensive(int id)=>id==Stars || id==Rain;
+    internal static readonly string[] Names={"空位","双星","回风","凝霜","花雨","凝露","点莲","净莲",
+        "引雷","纸鹤","鲸潮","蝶眠","烛羽","星瀑","竹屏"};
+    internal static readonly string[] Motions={"","并指","拂掌","展指","结印","掬水","捻花","合莲",
+        "指天","舒翼","推浪","引蝶","托焰","揽星","立屏"};
+    internal static readonly int[] Tints={0xbbc9c1,0xffd891,0x81f7d4,0x92cdff,0xffadbc,0xa3edb0,0xe0b1ff,0xffdd74,
+        0xb9a6ff,0xffeacb,0x4be5ff,0xfe99e1,0xff9956,0x8db0ff,0x92ed79};
+    internal static bool Offensive(int id)=>id is Stars or Rain or Thunder or Crane or Tide or Comet;
     readonly int[] slots=new int[4];
     InkArts equipped;
     // Keep the original duration for the HUD, even after changing jewelry.
@@ -29,7 +35,7 @@ internal sealed partial class InkSigns {
     internal int this[int index]=>index>=0 && index<4?slots[index]:0;
     internal float Remaining(int id)=>id>0 && id<=Count?left[id]:0;
     internal void Sync(InkArts arts){
-        equipped=arts;
+        equipped=arts;blessings.Sync(arts);
         for(int i=0;i<4;i++)slots[i]=arts.At(i);
         if(!arts.Grants(Return))Warding=0;
         if(!arts.Grants(Frost))Cold=0;
@@ -58,12 +64,12 @@ internal sealed partial class InkSigns {
     }
     internal void ClearField(){
         System.Array.Clear(shots,0,shots.Length);
-        hold.Cancel();rhythm=default;
+        hold.Cancel();rhythm=default;blessings=default;echoes.Clear();
         Warding=Cold=Protection=Seed=Pulse=Note=Show=0;
     }
     internal void Tick(float dt){
         if(dt<=0)return;
-        rhythm.Tick(dt);
+        rhythm.Tick(dt);blessings.Tick(dt);echoes.Tick(dt);
         for(int i=1;i<=Count;i++)left[i]=Max(0,left[i]-dt);
         Interval=Max(0,Interval-dt);Show=Max(0,Show-dt);Note=Max(0,Note-dt);
         Pulse=Max(0,Pulse-dt);
@@ -74,24 +80,45 @@ internal sealed partial class InkSigns {
             if(shot.time<=0)continue;
             shot.time=Max(0,shot.time-dt);
             if(shot.time<.17f)continue;
+            var before=shot.at;
             shot.at=Vector3.MoveTowards(shot.at,shot.end,dt*29);
-            if((shot.end-shot.at).sqrMagnitude<.001f)shot.time=.169f;
+            if(!shot.wet)shot.wet=echoes.Skim(before,shot.at,shot.force>=4 || shot.sign==Thunder);
+            if((shot.end-shot.at).sqrMagnitude<.001f){
+                shot.time=.169f;
+                echoes.Surface(shot);
+                echoes.Start(InkEchoes.Kind.Strike,shot.end,shot.aim,shot.sign,shot.force,.56f);
+            }
         }
     }
     // Free flight uses the same palm speed and attack beat as an encounter.
     // No health, animal, seed or story state is touched by a missed shot.
     internal struct Light {
-        internal Vector3 at,aim,end;
+        internal Vector3 at,aim,end,normal;
+        internal IslandSound.Fx material;
+        internal bool wet;
         internal float time;
-        internal int sign,beat;
+        internal int sign,beat,force;
     }
-    internal readonly Light[] shots=new Light[14];
+    internal readonly Light[] shots=new Light[28];
     internal void FreeCast(int id,Vector3 hand,Vector3 aim,InkArts arts,float heavy=-1){
         var technique=arts.Equipped(id);
         if(id!=0 && technique==null)return;
         Sync(arts);
         if(id==0)rhythm.Land(heavy>=0?4:rhythm.Next);
         Performed(id,id==0?InkRhythm.Delay(arts,Beat):.24f);
+        bool fire=id==0 && heavy>=0 && blessings.fire>0;
+        int power=id>0?1:heavy<0?Beat:fire?6:InkRhythm.HeavyPower(heavy)+2;
+        echoes.Cast(hand,aim,id,power);
+        bool joined=blessings.pair.Record(id,arts,echoes,hand,aim);
+        if(joined && id==Comet)blessings.starlight=8;
+        if(fire)blessings.fire=0;
+        if(id==Thunder){SkyStrike(hand,aim);return;}
+        if(id==Tide)return;
+        if(id is Dream or Ember or Bamboo){
+            blessings.Apply(id,technique.Power);
+            if(joined && id==Bamboo)blessings.leaves=3;
+            return;
+        }
         if(id==Return){Warding=WardLength=technique.Power;return;}
         if(id==Frost){Cold=technique.Power;return;}
         if(id==Dew){Protection=technique.Power;return;}
@@ -108,7 +135,11 @@ internal sealed partial class InkSigns {
             float reach=InkSearch.Reach;
             if(Physics.SphereCast(hand,.064f,dir,out var hit,reach,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))
                 reach=Max(0,hit.distance-.025f);
-            shots[i]=new Light{at=hand,aim=dir,end=hand+dir*reach,time=1.22f,sign=id,beat=id==0?Beat:0};
+            shots[i]=new Light{at=hand,aim=dir,end=hand+dir*reach,time=1.22f,sign=fire?Ember:id,beat=id==0?Beat:0,force=power};
+            if(hit.collider){
+                shots[i].normal=hit.normal;
+                shots[i].material=echoes.Material(hit);
+            }
             j++;
         }
     }

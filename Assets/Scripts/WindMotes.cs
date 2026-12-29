@@ -251,16 +251,21 @@ internal sealed partial class WindMotes : System.IDisposable {
         brush.Begin(camera.position,t);
         bool submerged=water!=null && water.Active;
         bool reading=submerged && water.ReadingPage;
-        figures.Show(!reading && (world.Habits?.portrait==null || fight?.Active==true));
         if(submerged)Currents(water,t);
         if(fight==null || !fight.Active)lastDuel=null;
-        if(world.Habits?.portrait!=null && fight?.Active!=true){
+        bool portrait=world.Habits?.portrait!=null && fight?.Active!=true;
+        figures.Show(!portrait && !reading);
+        combatInk.Show(!portrait && !reading);
+        if(portrait){
             traceTime=-1;
             DrawDays(world.Habits,p);
             brush.Flush();
             return;
         }
-        if(!reading)figures.Draw(player,fight,t,guest,Wash);
+        if(!reading){
+            combatInk.Draw(camera,t,p,player,fight,guest);
+            figures.Draw(player,fight,t,guest,Wash);
+        }
         DrawWash(fight,t,player);
         if(fight!=null && fight.Active)Clash(fight,p+Y);
         else if(scene!=null && scene.Active && scene.Site>=0 && kin.Island>=0)TraceScene(world,kin,scene,p,t,player);
@@ -328,11 +333,11 @@ internal sealed partial class WindMotes : System.IDisposable {
     internal void Show(bool value){
         if(!value){traceTime=-1;Shader.SetGlobalVector(Track,Vector4.zero);}
         figures.Show(value);
-        brush.Show(value);
+        brush.Show(value);combatInk.Show(value);
     }
     public void Dispose(){
         Shader.SetGlobalVector(Track,Vector4.zero);
         figures.Dispose();
-        brush.Dispose();
+        brush.Dispose();combatInk.Dispose();
     }
 }

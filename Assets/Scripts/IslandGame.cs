@@ -507,6 +507,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         var guest=room.Friend;
         bool together=room.Paired && DeepSea.Region(new Vector3(guest.x,guest.y,guest.z))==deep.Isle;
         friend.root.gameObject.SetActive(together);
+        ReadPartnerCast(together,guest,dt);
         if(room.Paired){
             var v=room.Friend;
             friend.SetAppearance(v.male);

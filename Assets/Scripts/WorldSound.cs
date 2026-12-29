@@ -265,7 +265,7 @@ public sealed partial class IslandGame {
             if(island.Wear(point)>.56f)return Fx.Soil;
             return island.season==1 || island.season==3?Fx.Litter:Fx.Grass;
         }
-        static Fx Footing(IslandGame game,RaycastHit hit){
+        internal static Fx Footing(IslandGame game,RaycastHit hit){
             string name=hit.collider.name;
             if(name.StartsWith("FieldFar",System.StringComparison.Ordinal))return OuterGround(game.meadow.chart,hit.point);
             int i=name==HiddenCove.Name?HiddenCove.Index:

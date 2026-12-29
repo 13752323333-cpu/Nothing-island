@@ -63,11 +63,12 @@ internal sealed partial class WindMotes {
             Dot(palm,.16f,light,a0,Ink.Star,t);
             brush.Arc(palm,lens.right,lens.up,.119f+.19f*f,(i*2-1)*7*f,5.38f,.038f,hue,.95f*a0,t,18);
         }
-        if(id==0 || id==InkSigns.Stars)return;
-        if(id==InkSigns.Dew || id==InkSigns.Lotus || id==InkSigns.Rain){
+        if(id==0 || id==InkSigns.Stars || id>InkManual.Bloom)return;
+        if(id==InkSigns.Dew){
             var center=(player.Palm(0)+player.Palm(1))*.5f+Y*(.24f+.6f*f);
-            OpenLotus(center,t,f,id==InkSigns.Rain?.84f:.48f,hue);
+            OpenLotus(center,t,f,.41f,hue);
         }
+        if(id!=InkSigns.Frost && id!=InkSigns.Return)return;
         float radius=id==InkSigns.Frost?.29f+3.55f*(1-Pow(1-f,3)):.56f+.91f*f;
         var origin=chest+Y*(f*.65f-.42f);
         for(int s=-1;s<=1;s+=2){

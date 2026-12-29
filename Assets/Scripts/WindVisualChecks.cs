@@ -136,6 +136,6 @@ public static class WindVisualChecks {
 }
 
 internal sealed partial class WindMotes {
-    internal void Validate()=>brush.Check();
+    internal void Validate(){brush.Check();combatInk.Validate();figures.Verify();}
 }
 #endif

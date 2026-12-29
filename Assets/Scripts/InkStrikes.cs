@@ -1,0 +1,215 @@
+using UnityEngine;
+using static UnityEngine.Mathf;
+using static ForestMesh;
+using static InkSigns;
+using Mark=WispCanvas.Ink;
+using Kind=InkEchoes.Kind;
+using Echo=InkEchoes.Echo;
+
+internal sealed partial class InkPainter {
+    void Charge(Spirit actor,float fill){
+        var face=actor.root.forward;
+        var side=actor.root.right;
+        var grip=(actor.Palm(0)+actor.Palm(1))*.5f+face*.13f;
+        float alpha=SmoothStep(0,1,fill*5);
+        for(int i=0;i<3;i++){
+            float start=Circle*i/3+time*3;
+            var y=(Up+face*(.51f*Sin(start))).normalized;
+            Sweep(grip,side,y,1.14f-.32f*fill,start,3.84f,.038f+.051f*fill,sun,honey,.85f*alpha,-.62f,.09f);
+        }
+        for(int k=0;k<32;k++){
+            float u=Repeat(k*.613f+time*(.92f+.53f*fill),1);
+            var dir=Polar(side,Up,k*2.4f+u*1.3f)+face*(.74f*Sin(k*2.44f));
+            var point=grip+dir*(1-u*u)*(1.45f+.71f*Noise(k));
+            Stamp(point,.044f+.073f*u,honey,alpha*Sin(PI*u),Mark.Spark,time*3+k);
+        }
+        if(fill<.48f)return;
+        float ready=SmoothStep(0,1,(fill-.48f)*2);
+        var disc=grip+face*.54f;
+        Ring(disc,side,Up,.52f+.23f*fill,.035f,honey,ready);
+        for(int j=0;j<6;j++){
+            float t=j*PI/3+time*1.8f;
+            var radial=Polar(side,Up,t);
+            var vein=Polar(side,Up,t+PI*.5f);
+            var root=disc+radial*.71f;
+            bool full=fill>=1;
+            Petal(root,radial*(full?.56f:.23f)-face*.28f,vein*.137f,vein*.097f,
+                sun,full?white:honey,.82f*ready,t,5);
+            if(full)Flash(root,.19f,honey,.94f,t);
+        }
+        if(fill>=1)Stamp(disc,.87f,honey,.78f,Mark.Scroll,time*1.8f);
+    }
+
+    void Cut(Echo e){
+        float u=e.Phase,alpha=Envelope(u,.072f,.35f),r=Rise(u);
+        bool heavy=e.power>=4,finish=e.power==3,counter=e.power==7;
+        int sign=e.power==2?-1:1;
+        var forward=e.axis;
+        var side=Across(forward);
+        var above=Vector3.Cross(forward,side);
+        var at=e.at+forward*(.36f+r*(heavy?1.51f:.84f));
+        var color=counter?mint:heavy?sun:finish?honey:sea;
+        var rim=heavy?honey:finish?white:mint;
+        int n=heavy || finish?2:1;
+        for(int j=0;j<n;j++){
+            int dir=j==0?sign:-sign;
+            var across=(side*dir+above*(heavy?.52f:.26f)).normalized;
+            var normal=(forward+above*(finish?.52f:heavy?.72f:.13f)).normalized;
+            float radius=(heavy?1.72f+(e.power-4)*.22f:finish?1.69f:1.27f)*(.63f+.48f*r);
+            float start=-1.53f+u*1.83f;
+            float angle=(heavy?3.73f:3.08f)*SmoothStep(0,1,u*3.17f);
+            var center=at-forward*.87f+above*(j==0?-.24f:.25f);
+            Sweep(center,across,normal,radius,start,angle,heavy?.26f:finish?.18f:.123f,
+                color,rim,alpha,.25f,heavy?.54f:.17f,29);
+            Sweep(center,across,normal,radius+.14f,start+.11f,angle*.96f,.039f,
+                rim,white,alpha,.37f,heavy?.61f:.24f,24);
+            var tip=center+Polar(across,normal,start+angle*.88f)*(radius+.29f)+above*.24f;
+            Flash(tip,heavy?.46f:.23f,rim,alpha,-.35f*dir);
+            for(int k=0;k<14;k++){
+                float v=k/13f,rand=Noise(k);
+                var pt=center+Polar(across,normal,start+angle*v)*(radius+.25f*v+r*.48f*rand);
+                pt+=above*(v*.24f+u*(rand-.37f));
+                Stamp(pt,.069f,rim,alpha,Mark.Spark,k+u*4);
+            }
+        }
+        if(!heavy)return;
+        var core=at+forward*.44f;
+        if(counter || e.power>=6)Wings(core,side,above,forward,u,counter?sea:sun,counter?mint:honey);
+        for(int j=0;j<3;j++){
+            var root=core+forward*(r*(2.71f+j*.71f));
+            Ring(root,side,above,(.68f+1.31f*r)*(1-.13f*j),.077f,rim,alpha*(.67f-.11f*j),31);
+        }
+    }
+    // Shoulder fans open first. Each tapered primary then folds in behind it.
+    void Wings(Vector3 center,Vector3 side,Vector3 vertical,Vector3 forward,float u,Color root,Color tip){
+        float fan=Rise(Clamp01(u*1.97f)),a=Envelope(u,.13f,.42f);
+        for(int j=-1;j<=1;j+=2){
+            var span=side*j;
+            var shoulder=center+span*.3f;
+            var elbow=shoulder+span*(.53f+fan*.62f)+vertical*(.47f+.36f*fan);
+            Beam(shoulder,elbow,vertical*.18f,.12f,root,white,a);
+            for(int k=0;k<10;k++){
+                float v=k/9f,unfurl=fan*(1-.55f*u*u);
+                var from=Vector3.Lerp(shoulder,elbow,1-v*.84f);
+                var end=span*Lerp(1.99f,.51f,v)*unfurl+vertical*(1.51f-2.36f*v-.7f*u)
+                    -forward*(.19f+.95f*(1-fan));
+                var bend=span*.18f-vertical*.31f+forward*.12f;
+                var half=(span*(.9f-v)-vertical*.86f).normalized;
+                Petal(from,end,bend,half*.135f,root,v<.51f?tip:white,a*(1-.38f*v),v*5);
+                if(k%2==0)Beam(from,from+end,bend,.041f,tip,white,.8f*a);
+                Stamp(from+end,.12f,tip,a,Mark.Star,1.14f*j);
+            }
+        }
+    }
+
+    void Bolt(Vector3 p,Vector3 dir,int sign,int power,float age){
+        bool heavy=power>=4 && (sign==0 || sign==InkSigns.Ember);
+        if(!heavy && sign==0 && power<3)return;
+        if(dir.sqrMagnitude<.2f)return;
+        var axis=dir.normalized;
+        var side=Across(axis);var rise=Vector3.Cross(axis,side);
+        var tint=sign>0?Pigment(sign):power==7?mint:honey;
+        float trail=Min(1,age*8);
+        if(sign==Crane){
+            // SpellFigures draws the folded paper at the physical bolt.
+            for(int j=-1;j<=1;j+=2){
+                var offset=side*(j*.17f);
+                Beam(p-axis*(2.31f*trail)+offset,p+offset,rise*.27f,.053f,honey,white,trail,11);
+            }
+            return;
+        }
+        if(sign==Thunder){Lightning(p-axis*Min(5,age*29),p,age,1);return;}
+        if(sign==Comet){
+            Beam(p-axis*trail*3,p,rise*.22f,.22f,violet,ice,trail,14);
+            Flash(p,.59f,white,trail);
+        }
+        if(sign==Rain || sign==InkManual.Bloom)
+            Stamp(p,.29f,tint,.96f,Mark.Petal,time*6);
+        float width=heavy?.102f:.043f;
+        int count=heavy?3:2;
+        float len=trail*(heavy?3.34f:2.12f);
+        for(int k=0;k<count;k++){
+            float a=Circle*k/count+time*8;
+            for(int i=0;i<=15;i++){
+                float v=i/15f;
+                nodes[i]=p-axis*len*v+Polar(side,rise,a+v*5.35f)*(Sin(v*PI)*(heavy?.38f:.18f));
+            }
+            pen.Stroke(nodes,16,width,white,k==0?tint:heavy?sun:sea,trail*.92f,a);
+        }
+        if(heavy)Stamp(p,.84f,tint,.7f,Mark.Star,time*4);
+    }
+
+    void Contact(Echo e){
+        float u=e.Phase,v=Rise(u),a=Fade(u,.15f);
+        bool high=e.power>=4 && (e.sign==0 || e.sign==InkSigns.Ember);
+        bool surge=e.sign==InkManual.Bloom;
+        float size=high?1.23f:surge?1.05f:e.sign!=0?.74f:.58f;
+        Color tint=e.sign!=0?Pigment(e.sign):e.power==7?mint:high?sun:e.power>=3?honey:sea;
+        var at=e.at;
+        var side=Across(e.axis);
+        var rise=Vector3.Cross(e.axis,side);
+        Flash(at,size*Lerp(1.54f,.43f,v),tint,a,.41f+u*.67f);
+        int n=high || surge?17:9;
+        for(int j=0;j<n;j++){
+            float b=Circle*j/n+.21f;
+            float dist=size*(.59f+Noise(j)*1.31f);
+            var dir=Polar(side,rise,b)+e.axis*(.95f*Sin(j*3.78f));
+            var head=at+dir*dist*v-Up*.68f*u*u;
+            var tail=at+dir*dist*(v-.52f*(1-u));
+            Beam(tail,head,Up*(.16f*v),.037f+size*.028f,tint,j%2==0?white:tint,a,5);
+            Stamp(head,.084f*size,tint,a,Mark.Spark,b);
+        }
+        if(e.sign==Thunder)Lightning(at+Up*(5.74f-u*2),at,u,Fade(u,.24f));
+        if(e.sign==Rain || e.sign==Crane || e.sign==InkManual.Bloom)
+            Rainfall(at,u,tint,Mark.Petal,13,.117f,1.41f,.96f,1.35f);
+        if(e.sign==Tide)Rainfall(at,u,sea,Mark.Drop,18,.135f,1.41f,2.82f);
+        if(e.sign==InkSigns.Ember)Rainfall(at,u,sun,Mark.Petal,18,.15f,1.46f,2.46f,1.84f);
+        if(surge && e.power>=3)LotusFlower(at,u,1.86f,honey,white);
+        if(!high)return;
+        Ring(at,side,rise,.32f+v*2.34f,.112f,honey,a,34);
+        for(int s=-1;s<=1;s+=2){
+            var dir=(side*s+rise*.69f).normalized;
+            var across=dir*size*(1.36f+v*1.2f);
+            Beam(at-across,at+across,Up*.12f,.19f,tint,white,a,21);
+        }
+    }
+    void Deflect(Echo e){
+        float u=e.Phase,v=Rise(u),a=Fade(u,.23f);
+        var n=e.axis;var x=Across(n);var y=Vector3.Cross(n,x);
+        if(e.kind==Kind.Hurt){
+            Rainfall(e.at,u,C(0x9f467f),Mark.Feather,14,.25f,1.45f,1.68f,-1.64f);return;
+        }
+        if(e.kind==Kind.Leaf){
+            Rainfall(e.at,u,jade,Mark.Leaf,17,.154f,1.58f,2.03f,2.05f);
+            Flash(e.at,.74f,jade,a);return;
+        }
+        bool precise=e.power==3;
+        var p=e.kind==Kind.Guard?e.at+n*.94f:e.at;
+        var tint=precise?honey:mint;
+        if(precise)Wings(p,x,y,n,u,sea,white);
+        Ring(p,x,y,.29f+v*(precise?1.85f:1.13f),.061f,tint,a);
+        Stamp(p,1.08f+v*.49f,tint,a*.81f,Mark.Scroll,.31f+v*.72f);
+        if(e.kind==Kind.Guard)return;
+        Flash(p,.82f,tint,a);
+        for(int i=0;i<10;i++){
+            var d=Polar(x,y,Circle*i/10+.15f);
+            Beam(p+d*.56f,p+d*(.78f+1.37f*v)+n*v,d*.17f,.066f,tint,white,a,6);
+        }
+    }
+    void Resonate(Echo e){
+        float u=e.Phase,v=Rise(u),a=Fade(u,.24f);
+        bool gale=e.kind==Kind.Gale,chime=e.kind==Kind.Chime;
+        var tint=chime?honey:gale?mint:ice;
+        int n=chime?3:6;
+        for(int i=0;i<n;i++){
+            float b=Circle*i/n+v*(gale?3:.7f);
+            var dir=Polar(right,up,b);
+            var side=Polar(right,up,b+PI*.5f);
+            var center=e.at+dir*(.31f+1.84f*v);
+            if(chime)Ring(e.at+e.axis*(i*.39f),right,up,v*(1.52f+.36f*i),.081f,tint,a,31);
+            else Petal(center-dir,dir*1.34f,side*(gale?.59f:.04f),side*.23f,blue,tint,a,b);
+            Flash(center,.34f,tint,a,b);
+        }
+        Rainfall(e.at,u,tint,Mark.Spark,29,.19f,2.24f,2.9f,gale?3:.23f);
+    }
+}

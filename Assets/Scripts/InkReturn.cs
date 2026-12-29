@@ -230,6 +230,7 @@ public sealed partial class IslandGame {
         for(int i=0;i<duel.Count;i++)if(duel.Foes[i].Flash>0){at=duel.Foes[i].Position;break;}
         string name=wash.Host.Name;
         wash.Release(at);
+        signs.echoes.Start(InkEchoes.Kind.Clear,at,at-p,duel.Mood+1,result==InkDuel.End.Soothed?2:1,2.16f);
         CloseSound(IslandSound.Fx.Drops,.33f,1.22f);
         if(!duel.Wild)return;
         Ring();self.Cue(SpiritGestures.Gesture.Wonder);

@@ -4,7 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 
 // Two peers, one guest. All messages are bounded snapshots. No listener while solo.
-public sealed class BreezeRoom : IDisposable
+public sealed partial class BreezeRoom : IDisposable
 {
     public struct Pose {
         public float x,y,z,yaw,speed,time;
@@ -67,6 +67,7 @@ public sealed class BreezeRoom : IDisposable
             for(int n=0;n<24 && socket.Available>0;n++) {
                 IPEndPoint sender=null; byte[] data=socket.Receive(ref sender);
                 if(!Lan(sender.Address) || partner!=null && !partner.Equals(sender))continue;
+                if(Paired && data.Length==20 && BitConverter.ToInt32(data,0)==BrushTag){ReadCast(data);continue;}
                 if(Paired && data.Length>=13 && data.Length<=1100 && BitConverter.ToInt32(data,0)==ParcelTag){
                     if(BitConverter.ToInt32(data,4)==other && BitConverter.ToInt32(data,8)==own)ParcelIn?.Invoke(data);
                     continue;

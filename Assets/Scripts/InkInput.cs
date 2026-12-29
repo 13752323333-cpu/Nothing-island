@@ -73,7 +73,10 @@ public sealed partial class IslandGame {
         signs.Sync(duel.Active?duel.Arts:new InkArts(dew));
         primaryFire=false;heavyFire=-1;pressedSign=0;
         if(!CanFaceInk || !Application.isFocused){trigger.Cancel();signs.hold.Cancel();}
-        if(HandsFree)signs.Tick(dt);
+        if(HandsFree){
+            signs.echoes.Bind(meadow,clock,this);
+            signs.Tick(dt);
+        }
     }
     void CheckHudClick(){
         var ev=Event.current;
@@ -124,7 +127,8 @@ public sealed partial class IslandGame {
         if(!sailing && !ride.Active){rest=false;opening=0;}
         if(pressedSign>0 && (!arts.Grants(pressedSign) || !vitals.Pay(arts.ManaCost(pressedSign))))return;
         signs.FreeCast(pressedSign,hand,aim,arts,heavyFire);
-        if(pressedSign==InkSigns.Dew)vitals.Mend();
+        if(pressedSign==InkSigns.Dew || pressedSign==InkSigns.Crane &&
+            signs.blessings.pair.Joined==InkSigns.Crane)vitals.Mend();
         if(primaryFire){
             trigger.Fired();signs.hold.Cancel();
             StrikeSound(signs.Beat);
@@ -146,6 +150,17 @@ public sealed partial class IslandGame {
         SignSound(id);
     }
     void SignSound(int id){
+        if((duel.Active?duel.blessings:signs.blessings).pair.Joined==id)
+            CloseSound(IslandSound.Fx.Chimes,.26f,1.39f);
+        if(id>InkManual.Bloom){
+            var effect=id switch{
+                InkSigns.Thunder=>IslandSound.Fx.Thunder,InkSigns.Crane=>IslandSound.Fx.Paper,
+                InkSigns.Tide=>IslandSound.Fx.Whales,InkSigns.Dream=>IslandSound.Fx.Wings,
+                InkSigns.Ember=>IslandSound.Fx.Fire,InkSigns.Comet=>IslandSound.Fx.Chimes,_=>IslandSound.Fx.Bamboo};
+            CloseSound(effect,id==InkSigns.Thunder?.25f:.36f,id==InkSigns.Ember?1.28f:1);
+            CloseSound(id==InkSigns.Tide?IslandSound.Fx.Splash:IslandSound.Fx.Swoop,.16f,id==InkSigns.Crane?1.46f:.82f);
+            return;
+        }
         CloseSound(id==InkSigns.Dew?IslandSound.Fx.Drops:IslandSound.Fx.String,
             .25f,id switch{InkSigns.Stars=>1.37f,InkSigns.Frost=>.78f,InkSigns.Rain=>1.53f,
                 InkSigns.Return=>.94f,InkSigns.Dew=>1.14f,_=>1.22f});

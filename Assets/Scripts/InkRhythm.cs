@@ -45,9 +45,11 @@ internal sealed partial class InkDuel {
     void ResetRhythm(){rhythm=default;Counter=0;Crushed=Countered=false;}
     void Heavy(Vector3 palm,Vector3 aim,float charge){
         bool counter=Counter>0;
-        bool draw=!counter && charge>=1 && Petals>0;
-        int power=counter?6:InkRhythm.HeavyPower(charge)+(draw?1:0);
-        if(!Emit(palm,aim*35,Target,true,power,heavy:true))return;
+        bool lit=blessings.fire>0 && !counter;
+        bool draw=!counter && !lit && charge>=1 && Petals>0;
+        int power=counter?6:lit?4:InkRhythm.HeavyPower(charge)+(draw?1:0);
+        if(!Emit(palm,aim*35,Target,true,power,sign:lit?InkSigns.Ember:0,heavy:true))return;
+        if(lit){LitStrike=true;blessings.fire=0;}
         if(draw)Petals--;
         Countered=counter;Counter=0;Shot=true;
         rhythm.Land(4);

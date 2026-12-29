@@ -7,6 +7,7 @@ public sealed partial class IslandGame {
     // are read or changed by this fixture.
     public static void CheckScrollCombat(){
         CheckHands();
+        InkSequelChecks.Run();
         CheckJournal();
         InkChecks.Run();
         Debug.Log("Scroll combat passed: study, binding, gear, journal, charge, counter and encounters.");
@@ -47,6 +48,7 @@ public sealed partial class IslandGame {
             s.Sync(single);
             for(int j=0;j<4;j++)Expect(s[j]==0 && !single.CanBloom,"no casting from gear alone");
             for(int k=1;k<=InkSigns.Count;k++){
+                if(!InkSigns.Slottable(k))continue;
                 var info=single.Stats(k);var plain=InkTechnique.Base[k];
                 Expect(info.Power>=plain.Power && info.Seconds<=plain.Seconds && info.Mana<=plain.Mana,"only bonuses");
             }
@@ -57,7 +59,13 @@ public sealed partial class IslandGame {
         for(int teacher=0;teacher<7;teacher++){
             int id=InkManual.Lesson(teacher);
             Expect(InkManual.Teacher(id)==NameOf(teacher)+" · "+IslandFolk.Names[teacher],"teacher label on every shore");
-            Expect(!book.Study((teacher+1)%7,id) && book.Study(teacher,id) && !book.Study(teacher,id),"one lesson per NPC");
+            Expect(!book.Study((teacher+1)%7,id) && book.Study(teacher,id) && !book.Study(teacher,id),"one first volume per NPC");
+        }
+        for(int teacher=0;teacher<7;teacher++){
+            int id=InkManual.Lesson(teacher);
+            int next=InkManual.Sequel(teacher);
+            Expect(!new DewLedger().Study(teacher,next) && !book.Study((teacher+1)%7,next),"sequel requires correct first lesson");
+            Expect(InkManual.Teacher(next)==InkManual.Teacher(id) && book.Study(teacher,next) && !book.Study(teacher,next),"second volume");
         }
         Expect(book.Bound(3)==InkSigns.Rain && !book.BindScroll(1,InkManual.Bloom),"full book and dedicated G");
         Expect(book.BindScroll(0,2) && book.Bound(1)==1 && book.BindScroll(2,0),"swap and clear");
@@ -66,6 +74,7 @@ public sealed partial class IslandGame {
         var damaged=DewLedger.Decode("{\"learnedScrolls\":2,\"scrollSlots\":61969}");
         Expect(damaged.scrollSlots==1,"reject duplicates, unknown and unlearned");
         for(int id=1;id<=InkSigns.Count;id++){
+            if(!InkSigns.Slottable(id))continue;
             book.BindScroll(0,id);
             var single=new InkArts(book);
             var move=single.Equipped(id);
@@ -276,7 +285,7 @@ public sealed partial class IslandGame {
                     d.UsedSign==0 && !d.Shot,"out of range");
             }
         }
-        Debug.Log("Hands passed: "+checks+" checks, "+fights+" clears, 7 moods, 4 time steps, 6 signs.");
+        Debug.Log("Hands passed: "+checks+" checks, "+fights+" clears, 7 moods, 4 time steps, 13 signs.");
     }
 }
 #endif

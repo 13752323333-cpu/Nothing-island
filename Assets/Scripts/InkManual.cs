@@ -4,30 +4,33 @@ using System;
 // are independent of both the learned pages and the active bindings.
 internal sealed partial class DewLedger {
     public int learnedScrolls,scrollSlots;
-    internal bool Studied(int id)=>id>0 && id<=InkManual.Bloom && (learnedScrolls&(1<<id))!=0;
+    internal bool Studied(int id)=>id>0 && id<=InkSigns.Count && (learnedScrolls&(1<<id))!=0;
     internal int Bound(int slot)=>slot<0 || slot>=4?0:(scrollSlots>>(slot*4))&15;
     void SetPage(int slot,int id){
         int shift=slot*4;
         scrollSlots=(scrollSlots&~(15<<shift))|(id<<shift);
     }
     internal void ValidateScrolls(){
-        learnedScrolls&=(1<<(InkManual.Bloom+1))-2;
+        learnedScrolls&=(1<<(InkSigns.Count+1))-2;
+        for(int who=0;who<7;who++)
+            if(!Studied(InkManual.Lesson(who)))learnedScrolls&=~(1<<InkManual.Sequel(who));
         scrollSlots&=0xffff;
         int used=0;
         for(int i=0;i<4;i++){
             int id=Bound(i);
-            if(id>InkSigns.Count || !Studied(id) || (used&(1<<id))!=0)SetPage(i,0);
+            if(!InkSigns.Slottable(id) || !Studied(id) || (used&(1<<id))!=0)SetPage(i,0);
             else used|=1<<id;
         }
     }
     internal bool Study(int teacher,int id){
         if(!InkManual.Teaches(teacher,id) || Studied(id))return false;
+        if(id>InkManual.Bloom && !Studied(InkManual.Lesson(teacher)))return false;
         learnedScrolls|=1<<id;
         if(id!=InkManual.Bloom)for(int i=0;i<4;i++)if(Bound(i)==0){SetPage(i,id);break;}
         return true;
     }
     internal bool BindScroll(int slot,int id){
-        if(slot<0 || slot>=4 || id<0 || id>InkSigns.Count || id>0 && !Studied(id))return false;
+        if(slot<0 || slot>=4 || id!=0 && (!InkSigns.Slottable(id) || !Studied(id)))return false;
         int before=Bound(slot);
         if(before==id)return false;
         if(id>0)for(int i=0;i<4;i++)if(Bound(i)==id)SetPage(i,before);
@@ -37,10 +40,12 @@ internal sealed partial class DewLedger {
 
 internal static class InkManual {
     internal const int Bloom=7;
-    static readonly int[] Teachers={-1,0,1,2,3,5,6,4};
-    internal static bool Teaches(int who,int id)=>id>0 && id<=Bloom && Teachers[id]==who;
+    static readonly int[] Teachers={-1,0,1,2,3,5,6,4,0,1,2,3,4,5,6};
+    internal static int Sequel(int who)=>who>=0 && who<7?Bloom+1+who:0;
+    internal static bool Teaches(int who,int id)=>id>0 && id<=InkSigns.Count && Teachers[id]==who;
     internal static int Lesson(int who)=>who<0?0:Math.Max(0,Array.IndexOf(Teachers,who));
-    internal static string Name(int id)=>id==Bloom?"净莲":InkSigns.Names[id];
+    internal static string Name(int id)=>InkSigns.Names[id];
+    internal static int Instructor(int id)=>Teachers[id];
     internal static string Teacher(int id){
         int who=Teachers[id];
         string island=who==HiddenCove.Index?HiddenCove.Name:IslandWoods.Names[who];
@@ -52,7 +57,14 @@ internal static class InkManual {
         "冻住墨影和飞刺。接普攻碎霜，接回风震开霜雾。",
         "五瓣花光依次分向露出的墨影，适合对付成群的敌人。",
         "回复一点心光，短暂获得保护。","凝聚莲光。满蓄重击可借力，学会净莲后也可按 G 释放。",
-        "命中积攒莲光。蓄满后按 G 释放强光，并波及其他墨影。"
+        "命中积攒莲光。蓄满后按 G 释放强光，并波及其他墨影。",
+        "落雷击散三层墨，打断目标的蓄势。",
+        "放出三只纸鹤，从两侧包抄，分头追击墨影。",
+        "唤鲸掀浪，冲散场上所有敌方飞刺，洗去每个暴露目标一层墨。",
+        "引蝶入梦，让墨影安睡 3 秒。已经飞出的墨刺仍要躲开。",
+        "借火 6 秒。下一次右键轻点也能打出满蓄重击，不消耗莲光。",
+        "五颗流星从高处追落，目标消散后，余星会转向其他墨影。",
+        "立起竹屏，8 秒内拦截两支飞刺。主动格挡时不消耗竹叶。"
     };
     internal static readonly string[] Verse={
         "","看这两颗露珠，分开时各有方向，落下时却在同一片叶上。",
@@ -61,7 +73,14 @@ internal static class InkManual {
         "一朵花不必独自接住整场雨。把手松开，让花瓣各自去吧。",
         "星星在水里碎了，也还能聚拢。试着把散开的光捧回来。",
         "榫头要留一线余地，光也一样。给下一次出手留一瓣。",
-        "铜铃里有一圈又一圈的回声。等最后一圈合拢，再敲响它。"
+        "铜铃里有一圈又一圈的回声。等最后一圈合拢，再敲响它。",
+        "雷落之前，青苔上的水珠会齐齐站起来。就趁那一下。",
+        "把旧信的角折成翅膀。它要去的地方，风还记得。",
+        "浪头下面藏着一整座山。听见鲸唱，就把桨收起来。",
+        "小声些。蝶翅一合拢，整座花园都会跟它一起睡。",
+        "别急着把火吹旺。掌心留一粒，出手时它自己会飞。",
+        "星子落到海里以前，还能听你许最后一个愿。",
+        "竹有空节，才经得起风。留两片叶子替你接住它。"
     };
 }
 
@@ -76,6 +95,9 @@ internal sealed class InkTechnique {
     internal static readonly InkTechnique[] Base={
         null,new InkTechnique(3,8,2),new InkTechnique(8,18,1.5f),
         new InkTechnique(10,22,2.4f),new InkTechnique(10,26,5),
-        new InkTechnique(14,30,2),new InkTechnique(6,14,1)
+        new InkTechnique(14,30,2),new InkTechnique(6,14,1),null, // G uses lotus petals
+        new InkTechnique(8,20,3),new InkTechnique(7,18,3),new InkTechnique(12,24,1),
+        new InkTechnique(13,22,3),new InkTechnique(12,22,6),new InkTechnique(14,32,5),
+        new InkTechnique(15,26,8)
     };
 }

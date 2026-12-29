@@ -42,7 +42,7 @@ internal readonly struct InkArts {
             InkSigns.Stars=>0,InkSigns.Rain=>1,InkSigns.Dew=>2,InkSigns.Return=>3,
             InkSigns.Frost=>6,InkSigns.Lotus=>9,_=>-1
         };
-        if(first<0)return null;
+        if(first<0)return InkSigns.Slottable(id)?InkTechnique.Base[id]:null;
         for(int i=first;i<(first<3?first+1:first+3);i++)if(Has(i))return Boosts[i];
         return InkTechnique.Base[id];
     }
@@ -54,7 +54,7 @@ internal readonly struct InkArts {
         if(data==null)return;
         for(int i=0;i<4;i++){
             int id=data.Bound(i);
-            if(id<=InkSigns.Count && data.Studied(id))bindings|=id<<(4*i);
+            if(InkSigns.Slottable(id) && data.Studied(id))bindings|=id<<(4*i);
             if(data.worn==null || i>=data.worn.Length)continue;
             int style=data.worn[i];
             if(style>=0 && style/3==i && data.Has(style))worn|=1<<style;
