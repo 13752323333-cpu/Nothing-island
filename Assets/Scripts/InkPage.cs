@@ -133,7 +133,7 @@ public sealed partial class IslandGame {
         if(danger)return duel.Rest>0?"墨刺将至    ·    侧身避开，等待护翼恢复":"墨刺将至    ·    侧身避开，或在近身时按 F";
         if(duel.Ready)return "莲光已满    ·    按 G 施放"+duel.Arts.Spell;
         if(duel.Protected)return duel.Wild?"先解开两侧的墨团    ·    按住左键追踪施法":"先净化两侧的墨翼    ·    按住左键追踪施法";
-        if(duel.Chapter==0)return "按住左键    ·    铃光只会追着墨走，小兔是安全的";
+        if(duel.Chapter==0)return "按住左键或 E    ·    铃光只追着墨走，小兔是安全的";
 
         if(duel.Wild && duel.Age<4)return InkMood.Tell[duel.Mood];
         return "左键三连    ·    右键蓄力    ·    1–4 卷轴    ·    X 转向墨影";

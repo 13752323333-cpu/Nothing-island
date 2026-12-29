@@ -332,7 +332,7 @@ public sealed partial class IslandGame {
             FaceBell();velocity=Vector3.zero;travelSpeed=up=0;
             return true;
         }
-        if(ShoreInput(dt,e))return true;
+        if(ShoreInput(dt,e,f))return true;
         if(!e || ride.Active || passage.Cover>.01f)return false;
         if(OpenPost())return true;
         if(ritual.Enter(narrator.LetterComplete,AtOldDoor,ByRainBell)){

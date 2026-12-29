@@ -21,6 +21,47 @@ public static class WalkChecks {
         }
     }
 
+    static void CheckBridge(Meadow world){
+        var spring=world.pools.all.Find(l=>l.spring);
+        var pool=spring.At(0,0);
+        var near=world.chart.Home(0);
+        var far=near+Vector3.up*21;
+        var low=RainBell.VeilScale(false,0,pool,near,null);
+        var high=RainBell.VeilScale(false,0,pool,far,null);
+        Assert(low.y>0 && low.y<high.y && low.z*3.62f>1.29f*IslandPaths.SpanScale(0),"water curls beside bridge");
+        Assert(RainBell.VeilScale(false,0,pool,far,near)==low,"guest on bridge");
+        // Bound the entire seven-metre wrapped lane, including the tail.
+        float top=spring.level+7.4f*high.y;
+        for(int i=-67;i<=67;i++)
+            Assert(top+.09f<Place.Deck(i*.1f,pool.z),"ink above bridge "+i);
+        foreach(var lake in world.pools.all){
+            var center=lake.At(0,0);
+            if(lake.shallow)continue;
+            if(!lake.spring)Assert(RainBell.VeilScale(false,lake.isle,center,near,null)==Vector3.one*.67f,"open spring");
+            Assert(RainBell.VeilScale(true,lake.isle,center,near,null)==Vector3.one,"deep spring");
+        }
+    }
+
+    static void CheckHareView(Vector3 feet,Vector3 hare){
+        var pivot=feet+Vector3.up*1.54f;
+        var delta=hare-pivot;
+        float yaw=Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg;
+        // Settle at the same spot from either shoulder and three pitches.
+        for(int side=-24;side<=24;side+=12)for(int pitch=0;pitch<=20;pitch+=10){
+            var lens=new WitnessLens();
+            var back=Quaternion.Euler(pitch,yaw+side,0)*Vector3.back;
+            Vector3 arm=back,offset=default;
+            float field=0;
+            for(int f=0;f<60;f++)offset=lens.Sample(pivot,back,hare,FlightRules.Close,
+                1f/60,0,0,false,out arm,out field);
+            var eye=pivot+arm*IslandContact.CameraReach(pivot,arm,FlightRules.Close);
+            var ray=Quaternion.Inverse(Quaternion.LookRotation(pivot+offset-eye))*(hare-eye);
+            float half=ray.z*Mathf.Tan(field*Mathf.Deg2Rad*.5f);
+            Assert(!Physics.Linecast(eye,hare,IslandContact.Obstacles,QueryTriggerInteraction.Ignore) &&
+                Mathf.Abs(ray.y)<half*.66f && Mathf.Abs(ray.x)<half,"hare behind bridge or out of frame");
+        }
+    }
+
     // Use the actual on-foot acceleration and stopping distance, with the
     // same two targets as Destination. Switching from a witness to a spring
     // must also release the dry-ground restriction on the same route object.
@@ -32,9 +73,10 @@ public static class WalkChecks {
         _=new HearthMap(world);
         Physics.SyncTransforms();
         CheckDrop(motor,world.chart.Home(0));
+        CheckBridge(world);
         using var shore=new ShoreKin();
         var route=new WalkRoute();
-        int legs=0,steps=0;
+        int legs=0,steps=0,views=0;
         float distance=0;
         for(int i=0;i<=HiddenCove.Index;i++){
             var home=i==HiddenCove.Index?HiddenCove.Spawn:world.chart.Home(i);
@@ -55,6 +97,10 @@ public static class WalkChecks {
                     float nearest=float.MaxValue;
                     route.Hide();
                     for(int frame=0;frame<hz*170;frame++){
+                        if(i==0 && id==heart && hz==60 && !run && views<7 && Vector3.Distance(p,goal)<4.21f-.28f*views){
+                            CheckHareView(p,shore.Witness(id).Point);
+                            views++;
+                        }
                         braking|=(p-goal).sqrMagnitude<2.45f*2.45f;
                         if(braking){
                             if(velocity.sqrMagnitude<1e-6f){
@@ -98,6 +144,8 @@ public static class WalkChecks {
                 Assert(route.Ready && route.For(water),"spring after walk "+i);
             }
         }
+        Assert(views==7,"seven distances on the bridge");
+        Debug.Log($"WALK hare {views*15} clear views from the bridge.");
         Debug.Log($"WALK shore {legs} visits, {steps} steps, {distance:F1} m. All dry, grounded and within reach.");
     }
 

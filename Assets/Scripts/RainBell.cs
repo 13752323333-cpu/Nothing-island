@@ -79,6 +79,17 @@ internal sealed partial class RainBell : System.IDisposable {
     }
     internal static int Pigment(int i)=>IslandPigments.Blossom(i);
     static void Show(Transform t,bool value){if(t.gameObject.activeSelf!=value)t.gameObject.SetActive(value);}
+    // The first spring is crossed by the living root. Keep the seven curls
+    // on the water on both sides of it, below even the low end of the deck.
+    // The two visitors see the same surface even if only one is on the bridge.
+    internal static Vector3 VeilScale(bool dive,int island,Vector3 center,Vector3 p,Vector3? partner){
+        if(dive)return Vector3.one;
+        if(island!=0 || Place.Deck(center.x,center.z)<=center.y)return Vector3.one*.67f;
+        float distance=(p-center).sqrMagnitude;
+        if(partner.HasValue)distance=Min(distance,(partner.Value-center).sqrMagnitude);
+        float height=SmoothStep(.073f,.117f,InverseLerp(4,12,Sqrt(distance)));
+        return new Vector3(.67f,height,1.38f);
+    }
     public void Pulse()=>throb=1;
     public void Release()=>glow=1;
     public void Step(Vector3 p,DeepSea sea,int island,Vector3 pool,RainStory story,RainRitual act,float dt,Vector3 door=default,bool study=false,Vector3? partner=null){
@@ -130,7 +141,7 @@ internal sealed partial class RainBell : System.IDisposable {
         bool clear=story.Free(id);
         var center=dive?sea.Encounter:pool;
         veil.position=center;
-        veil.localScale=Vector3.one*(dive?1:.67f);
+        veil.localScale=VeilScale(dive,island,center,p,partner);
         water.SetVector("_Visitor",new Vector4(p.x,p.y+1.24f,p.z,1));
         water.SetVector("_VisitorB",partner.HasValue?(Vector4)(partner.Value+Y*1.24f):Vector4.zero);
         water.SetFloat("_Paired",partner.HasValue?1:0);

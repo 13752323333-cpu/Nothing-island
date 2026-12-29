@@ -29,7 +29,7 @@ public sealed partial class IslandGame {
         if(bloom && charged && vitals.mana<TravelerVitals.BloomCost){
             bloom=false;Say("释放花术需要 30 法力    ·    F3 服药");
         }
-        var state=duel.Step(dt,p,view.transform.forward,Input.GetKey(KeyCode.E) && !signs.hold.Held && !signs.hold.Ready,
+        var state=duel.Step(dt,p,view.transform.forward,TravelKey(KeyCode.E) && !signs.hold.Held && !signs.hold.Ready,
             Input.GetKeyDown(KeyCode.F),Input.GetKey(KeyCode.B),bloom,self.Palm(heavyFire<0 && pressedSign==0?signs.Palm:0),pressedSign,primaryFire,heavyFire);
         vitals.Record(duel);
         if(duel.UsedSign>0){vitals.Pay(duel.Arts.ManaCost(duel.UsedSign));GestureBeat(duel.UsedSign);}

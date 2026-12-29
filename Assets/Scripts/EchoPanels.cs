@@ -18,6 +18,12 @@ internal sealed class EchoPanels : EditorWindow {
     public static void Sky()=>Review("Build/CloudPreview",IslandGame.CheckSkyPanels);
     static void Review(string directory,Action<EchoPanels> review){
         EchoReview.Setup();
+        var panel=Open(directory);
+        try{review(panel);}
+        finally{panel.Finish();}
+    }
+    internal static EchoPanels Open(string directory){
+        Directory.CreateDirectory(directory);
         var panel=CreateInstance<EchoPanels>();
         panel.position=new Rect(0,0,1280,720);
         float dpi=EditorGUIUtility.pixelsPerPoint;
@@ -28,16 +34,16 @@ internal sealed class EchoPanels : EditorWindow {
             panel.canvas.Create();
             panel.ShowUtility();
             panel.directory=directory;
-            Directory.CreateDirectory(directory);
-            review(panel);
-        }finally{
-            panel.draw=null;
-            var rt=panel.canvas;var pixels=panel.shot;
-            panel.Close();rt.Release();DestroyImmediate(rt);DestroyImmediate(pixels);
-        }
+            return panel;
+        }catch{panel.Finish();throw;}
     }
-    internal void Capture(string label,Camera scene,Action frame){
-        path=Path.Combine(directory,label+".png");
+    internal void Finish(){
+        draw=null;
+        var rt=canvas;var pixels=shot;
+        Close();rt.Release();DestroyImmediate(rt);DestroyImmediate(pixels);
+    }
+    internal void Capture(string label,Camera scene,Action frame,bool jpeg=false){
+        path=Path.Combine(directory,label+(jpeg?".jpg":".png"));
         var prev=RenderTexture.active;
         try{
             if(scene){
@@ -66,7 +72,10 @@ internal sealed class EchoPanels : EditorWindow {
             action();
             RenderTexture.active=canvas;
             shot.ReadPixels(new Rect(0,0,canvas.width,canvas.height),0,0);shot.Apply();
-            File.WriteAllBytes(path,shot.EncodeToPNG());
+            var bytes=path.EndsWith(".jpg",StringComparison.Ordinal)?shot.EncodeToJPG(94):shot.EncodeToPNG();
+            if(bytes.Length<shot.width*shot.height/38 && path.EndsWith(".jpg",StringComparison.Ordinal))
+                throw new InvalidOperationException("Empty arrival frame "+path);
+            File.WriteAllBytes(path,bytes);
         }catch(Exception ex){exception=ex;}
         finally{GL.PopMatrix();GUI.matrix=baseMatrix;RenderTexture.active=prev;}
     }

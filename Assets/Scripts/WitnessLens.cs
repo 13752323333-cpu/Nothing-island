@@ -23,7 +23,8 @@ public sealed partial class IslandGame {
             }else if(current>=0 && kin.Island==current && visitShore.Site>=0 && !visitShore.SteppingOut){
                 int site=visitShore.Site;
                 id=current*9+site;
-                subject=kin.Sites[site]+Vector3.up*(site==3?1.35f:site==6?1.26f:site==8?.81f:1.06f);
+                subject=id==0?kin.Witness(site).Point:
+                    kin.Sites[site]+Vector3.up*(site==3?1.35f:site==6?1.26f:site==8?.81f:1.06f);
             }else if(ByCaches && !takingPhoto && !dewOpen && !study.Showing){
                 int slot=caches.InFrame(dew,p);
                 if(slot>=0){
@@ -143,7 +144,10 @@ internal sealed class WitnessLens {
                         SmoothStep(0,1,InverseLerp(.47f,1.18f,d));
                     if(resident)bend=residentBend;
                     turn=Clamp(delta-side*bend,-66,66)*amount;
-                    tilt=Clamp((chest?.39f:.16f)-back.y,-.17f,.23f)*amount;
+                    // The first hare sits below the lip of the bridge. Rise
+                    // over it as we stop, keeping the player in the frame.
+                    float height=id==0?Clamp(.19f-.18f*gap.y,.24f,.64f):chest?.39f:.16f;
+                    tilt=Clamp(height-back.y,-.17f,id==0?.56f:.23f)*amount;
                     sight=Vector3.ClampMagnitude(gap*.49f,1.84f)*amount;
                     sight.y-=.135f*amount;
                 }

@@ -1,6 +1,6 @@
 // An opt-in Windows integration test. The fixture only exists in a special
 // build with isolated PlayerPrefs. Production players get no test entry point.
-#if UNITY_EDITOR
+#if UNITY_EDITOR && !VALE_REVIEW
 using System;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
@@ -44,16 +44,47 @@ public sealed partial class IslandGame {
 #else
     const string InspectionName="FieldInspection";
 #endif
+#if UNITY_EDITOR
+    // Only an opt-in, separately named batch project can touch review saves.
+    static bool PreviewEnabled=>Application.isBatchMode && Application.companyName=="KonglingReview" &&
+        Application.productName==InspectionName && Array.IndexOf(Environment.GetCommandLineArgs(),"-arrival")>=0;
+    public static void ArrivalPreview(){
+        if(!PreviewEnabled)throw new InvalidOperationException("Use the isolated FieldInspection project in batch mode");
+        UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/Meadow.unity");
+        UnityEditor.EditorApplication.EnterPlaymode();
+    }
+    void DrawGameUIForFilm()=>DrawViewport(1280,720);
+#endif
+    static void FinishReview(int result){
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.delayCall+=()=>UnityEditor.EditorApplication.Exit(result);
+#else
+        Application.Quit(result);
+#endif
+    }
     static void FieldNeed(bool pass,string note){
-        if(!pass){Debug.LogError("VALE FAIL "+note);Application.Quit(42);throw new InvalidOperationException(note);}
+        if(!pass){Debug.LogError("VALE FAIL "+note);FinishReview(42);throw new InvalidOperationException(note);}
         Debug.Log("VALE "+note);
     }
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void FieldSetup(){
+#if UNITY_EDITOR
+        if(!PreviewEnabled)return;
+#endif
         FieldNeed(Application.companyName=="KonglingReview" && Application.productName==InspectionName,"isolated review player");
         Application.runInBackground=true;
-        PlayerPrefs.SetInt("isle.rain.1",255);
-        PlayerPrefs.SetInt("isle.first-light.1",4);
+        bool first=false;
+#if VALE_REVIEW
+        first=Array.IndexOf(Environment.GetCommandLineArgs(),"-arrival")>=0;
+        if(first){
+            PlayerPrefs.SetInt("isle.embers.1.0",0);
+            PlayerPrefs.SetInt("isle.rain.last",-1);
+            PlayerPrefs.SetString("isle.feng.letter.1","");
+            FieldNeed(new FengLetter(true).Fresh,"first morning");
+        }
+#endif
+        PlayerPrefs.SetInt("isle.rain.1",first?0:255);
+        PlayerPrefs.SetInt("isle.first-light.1",first?0:4);
         PlayerPrefs.SetInt("isle.prologue.third-knock.1",1);
         new DewLedger().Save();
         AudioListener.pause=true;
@@ -61,6 +92,9 @@ public sealed partial class IslandGame {
     }
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void FieldBoot(){
+#if UNITY_EDITOR
+        if(!PreviewEnabled)return;
+#endif
         var g=FindAnyObjectByType<IslandGame>();
         g.StartCoroutine(g.FieldTest());
     }
@@ -87,15 +121,69 @@ public sealed partial class IslandGame {
     static bool checkingSteps;
     static KeyCode stepKey,stepModifier;
 
-    // Only the held keys are synthetic. Sample the normal Update, capsule,
-    // terrain and rendered joints in the standalone player after each step.
-    IEnumerator FootInspection(string root){
+    // A headless player has no screen backbuffer. Render the actual camera.
+    // In batch Play Mode, EchoPanels can also repaint IMGUI onto that image.
+    bool wrapReel;
+    int reelFrames;
+    IEnumerator ArrivalFilm(string root){
+        var dir=Path.Combine(root,"Arrival-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss"));
+        Directory.CreateDirectory(dir);
+        int first=Time.frameCount;
+        reelFrames=0;wrapReel=false;
+#if UNITY_EDITOR
+        var panel=EchoPanels.Open(dir);
+        var display=RenderTexture.GetTemporary(1280,720,24);
+        var old=view.targetTexture;
+        try{
+            // Match world-space prompt coordinates to the logical HUD size,
+            // independent of editor DPI and the hidden Game view's size.
+            view.targetTexture=display;
+            while(!wrapReel){
+                yield return null;
+                if(Time.frameCount-first!=reelFrames+1)FieldNeed(false,"missing HUD frame "+reelFrames);
+                panel.Capture($"{reelFrames:D5}",view,DrawGameUIForFilm,true);
+                reelFrames++;
+            }
+        }finally{
+            view.targetTexture=old;
+            RenderTexture.ReleaseTemporary(display);
+            panel.Finish();
+        }
+#else
+        var screen=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
+        var end=new WaitForEndOfFrame();
+        var reel=RenderTexture.GetTemporary(screen.width,screen.height,24,RenderTextureFormat.ARGB32);
+        try{
+            while(!wrapReel){
+                yield return end;
+                if(Time.frameCount-first!=reelFrames)FieldNeed(false,"missing recorded frame "+reelFrames);
+                var prev=RenderTexture.active;
+                var original=view.targetTexture;
+                try{
+                    view.targetTexture=reel;
+                    view.Render();
+                    RenderTexture.active=reel;
+                    screen.ReadPixels(new Rect(0,0,screen.width,screen.height),0,0,false);
+                }finally{view.targetTexture=original;RenderTexture.active=prev;}
+                var bytes=screen.EncodeToJPG(94);
+                if(bytes.Length<screen.width*screen.height/38)FieldNeed(false,"empty recorded frame "+reelFrames);
+                File.WriteAllBytes(Path.Combine(dir,$"{reelFrames:D5}.jpg"),bytes);
+                reelFrames++;
+            }
+        }finally{RenderTexture.ReleaseTemporary(reel);Destroy(screen);}
+#endif
+    }
+
+    // Simulate held keys, one-shot choices and camera yaw. Sample the normal
+    // Update, capsule, terrain and rendered joints in the standalone player.
+    IEnumerator FootInspection(string root,bool first=false){
         IEnumerator Hold(int frames,KeyCode key=KeyCode.None,KeyCode modifier=KeyCode.None){
             stepKey=key;stepModifier=modifier;
             for(int i=0;i<frames;i++)yield return null;
         }
         var r=meadow.chart.rim[5];
-        var forward=-r.facing;
+        var forward=first?Quaternion.Euler(0,yaw,0)*Vector3.forward:-r.facing;
+        var left=Vector3.Cross(forward,Vector3.up);
         var gait=self.stride;
         IEnumerator Track(bool run){
             var speed=run?FootTravel.RunSpeed:FootTravel.WalkSpeed;
@@ -131,11 +219,13 @@ public sealed partial class IslandGame {
         }
         try{
             checkingSteps=true;
-            p=motor.Reset(r.OnGround(r.lodge+r.facing*10));
-            face=yaw=Quaternion.LookRotation(forward).eulerAngles.y;pitch=11;
-            opening=travelSpeed=boom=up=0;velocity=Vector3.zero;
-            rest=swimming=aloft=false;grounded=true;current=-1;
-            meadow.wake.Clear();
+            if(!first){
+                p=motor.Reset(r.OnGround(r.lodge+r.facing*10));
+                face=yaw=Quaternion.LookRotation(forward).eulerAngles.y;pitch=11;
+                opening=travelSpeed=boom=up=0;velocity=Vector3.zero;
+                rest=swimming=aloft=false;grounded=true;current=-1;
+                meadow.wake.Clear();
+            }
             yield return Hold(18);
             FieldNeed(grounded && self.Walking && gait.Move<.01f,"waiting on the landing");
             yield return Track(false);
@@ -146,12 +236,12 @@ public sealed partial class IslandGame {
             foreach(var key in new[]{KeyCode.S,KeyCode.A,KeyCode.D}){
                 var before=p;
                 yield return Hold(18,key);
-                var axis=key==KeyCode.S?-forward:key==KeyCode.A?r.east:-r.east;
+                var axis=key==KeyCode.S?-forward:key==KeyCode.A?left:-left;
                 FieldNeed(grounded && Vector3.Dot(p-before,axis)>.6f,"direction "+key);
                 yield return Hold(14);
             }
             var floor=p;
-            yield return Hold(17,KeyCode.Space);
+            yield return Hold(first?26:17,KeyCode.Space);
             yield return Hold(12);
             FieldNeed(!grounded && gait.Mix<.01f && p.y>floor.y+2,"Space takes off");
             RenderProof(Path.Combine(root,"Rise.png"));
@@ -159,9 +249,53 @@ public sealed partial class IslandGame {
             yield return Hold(15);
             FieldNeed(grounded && self.Walking && Mathf.Abs(p.y-floor.y)<.08f,"Shift lands and recovers both feet");
             RenderProof(Path.Combine(root,"Touchdown.png"));
+            if(first){
+                int site=rain.NextMain(0);
+                FieldNeed(site==landTarget && site>=0 && footpath.Ready,"first gold trail after landing");
+                for(int i=0;i<360 && visitShore.Site!=site;i++){
+                    if(!footpath.Ready){yield return Hold(1);continue;}
+                    var delta=footpath.Aim-p;
+                    yaw=Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg;
+                    yield return Hold(1,KeyCode.W);
+                    if(!grounded || swimming)break;
+                }
+                yield return Hold(20);
+                FieldNeed(grounded && self.Walking && kin.Nearest(rain,p,4.25f)==site,"first witness in reach");
+                RenderProof(Path.Combine(root,"Witness.png"));
+                uiClickE=true;
+                yield return Hold(72);
+                FieldNeed(visitShore.Site==site && visitShore.Choosing && grounded,"quiet beside the hare");
+                var hare=kin.Witness(site).Point;
+                var frame=view.WorldToViewportPoint(hare);
+                var eye=view.transform.position;
+                bool hidden=Physics.Linecast(eye,hare,out var obstruction,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore);
+                Debug.Log($"VALE stopped {p:F3} eye {eye:F3} hare {hare:F3} screen {frame:F3} obstacle {obstruction.collider?.name}");
+                RenderProof(Path.Combine(root,"Wait.png"));
+                FieldNeed(!hidden && frame.z>0 && frame.x>.1f && frame.x<.9f && frame.y>.18f && frame.y<.88f,
+                    "hare visible over the bridge");
+                if(Array.IndexOf(Environment.GetCommandLineArgs(),"-film")>=0)yield return Hold(39);
+                bool homeLight=Array.IndexOf(Environment.GetCommandLineArgs(),"-homeLight")>=0;
+                uiClickE=!homeLight;uiClickF=homeLight;
+                yield return Hold(13);
+                FieldNeed(duel.Active && duel.Chapter==0 && !rain.Restored(0,site),"ink separated, reward pending");
+                RenderProof(Path.Combine(root,"Ink.png"));
+                int casts=0;
+                for(int i=0;i<360 && duel.Active;i++){
+                    yield return Hold(1,KeyCode.E);
+                    if(duel.Shot && ++casts==1)RenderProof(Path.Combine(root,"Cast.png"));
+                }
+                yield return Hold(26);
+                FieldNeed(casts>0 && !duel.Active && grounded && rain.Restored(0,site) && rain.MainSteps(0)==1,
+                    $"first purification in {casts} casts");
+                var saved=new RainStory(true);
+                FieldNeed(saved.Shore(0)==rain.Shore(0) && saved.FirstLight==(homeLight?2:1)
+                    && saved.NextMain(0)==BreezeTrial.Site(0),"first choice saved and second objective available");
+                RenderProof(Path.Combine(root,"Clear.png"));
+            }
         }finally{
             stepKey=stepModifier=KeyCode.None;checkingSteps=false;
         }
+        if(first)yield break;
         Return(0);
         for(int i=0;i<240 && (i<45 || !CanDescend);i++)yield return null;
         FieldNeed(CanDescend,"back from the outer landing");
@@ -176,6 +310,25 @@ public sealed partial class IslandGame {
         FieldNeed(entrance && !enabled,"single entrance");
         entrance.Select(Array.IndexOf(Environment.GetCommandLineArgs(),"-male")>=0);
         entrance.Confirm();
+#if VALE_REVIEW
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"-arrival")>=0){
+            for(int i=0;i<720 && !enabled;i++)yield return null;
+            yield return Frames(42);
+            FieldNeed(enabled && current==0 && rain.Count==0 && !rain.Healed,"fresh start on the first island");
+            RenderProof(Path.Combine(root,"Arrival.png"));
+            var film=Array.IndexOf(Environment.GetCommandLineArgs(),"-film")>=0?StartCoroutine(ArrivalFilm(root)):null;
+            yield return FootInspection(root,true);
+            if(film!=null){
+                yield return Frames(32);
+                wrapReel=true;
+                yield return film;
+                FieldNeed(reelFrames>300,$"continuous recording {reelFrames} frames");
+            }
+            Debug.Log("VALE ARRIVAL PASS");
+            FinishReview(0);
+            yield break;
+        }
+#endif
         for(int i=0;i<720 && (!enabled || !CanDescend);i++)yield return null;
         FieldNeed(enabled && DewReady && CanDescend,"arrived on a healed shore");
         yield return Frames(42);
@@ -270,7 +423,7 @@ public sealed partial class IslandGame {
             FieldNeed(dew.dew==before && echoVisit==null && !view.orthographic,"no reward on abandonment");
         }
         Debug.Log("VALE PLAYER PASS "+Screen.width+"x"+Screen.height);
-        Application.Quit();
+        FinishReview(0);
 #endif
     }
 }

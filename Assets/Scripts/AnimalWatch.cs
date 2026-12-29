@@ -295,7 +295,8 @@ public sealed partial class IslandGame {
             }
         }
         if(watchHint<=Time.unscaledTime){watchHint=0;return;}
-        var hint=new Rect(w-216,h-139,190,36);
+        // The right-hand spell list starts 301 units above the bottom.
+        var hint=new Rect(w-216,h-349,190,36);
         Pill(hint,.87f);
         Label(hint,"按住 O  观察小动物",15);
     }

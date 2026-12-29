@@ -425,7 +425,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         }
     }
     static bool TravelKey(KeyCode key){
-#if VALE_REVIEW && !UNITY_EDITOR
+#if VALE_REVIEW
         if(checkingSteps)return key==stepKey || key==stepModifier;
 #endif
         return Input.GetKey(key);
@@ -907,7 +907,17 @@ public sealed partial class IslandGame : MonoBehaviour {
                 bool inward=WindLines.IsThought(spoken);
                 float width=Mathf.Clamp(MeasureWidth(spoken,text,inward?20:18)+58,260,Mathf.Min(920,w-60));
                 float height=spoken.Contains("\n")?74:46;
-                var r=new Rect((w-width)*.5f,subTop-height,width,height);
+                // Leave the feet, gold trail and the interaction timer in
+                // view. On open ground the area below the journal is free.
+                bool shoreCaption=!deep.Active && !aloft && !ride.Active && !swimming && !duel.Active && !showMemory;
+                if(shoreCaption){
+                    width=Mathf.Min(width,Mathf.Min(w*.35f,470));
+                    measureContent.text=spoken;
+                    proseCenter.fontSize=inward?20:18;
+                    height=Mathf.Max(height,Mathf.Ceil(proseCenter.CalcHeight(measureContent,width-54))+20);
+                    subTop=h-94;
+                }
+                var r=new Rect(shoreCaption?32:(w-width)*.5f,subTop-height,width,height);
                 Card(r,.76f*narrator.Opacity,14,inward?new Color(.64f,.95f,.93f,.42f):UiBorderSoft,UiMistDeep);
                 DrawStyledText(r,spoken,proseCenter,inward?20:18,inward?UiCeladon:UiIvory,narrator.Opacity);
             }

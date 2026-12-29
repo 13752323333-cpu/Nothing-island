@@ -84,7 +84,7 @@ public sealed partial class IslandGame {
         }
         Label(new Rect(w*.5f-284,h*.5f-132,568,49),NameOf(transfer)+"    ·    "+DeepSea.Themes[transfer],24,a);
     }
-    bool ShoreInput(float dt,bool pressed){
+    bool ShoreInput(float dt,bool pressed,bool alternate){
         if(kin.Island<0 || kin.Island!=current || deep.Active || aloft || ride.Active ||
             passage.Cover>.01f || ritual.Talking){visitShore.Reset();return false;}
         var v=visitShore;
@@ -110,7 +110,7 @@ public sealed partial class IslandGame {
         bool still=travelSpeed<.51f && Abs(up)<2;
         var look=Quaternion.Euler(0,yaw,0)*Vector3.forward;
         bool turned=Vector3.Dot(look,offset)>.02f;
-        bool other=choosing?Input.GetKeyDown(KeyCode.F):Input.GetKey(KeyCode.F);
+        bool other=choosing?alternate:Input.GetKey(KeyCode.F);
         bool done=v.Step(id,pressed,Input.GetKey(KeyCode.E),still,dt,current,other,offset,turned);
         if(v.Active && v.Chapter>=0)landTarget=id;
         if(v.Pulse || (!wasReply && v.Reply && v.Chapter<0)){
@@ -129,7 +129,7 @@ public sealed partial class IslandGame {
             GrantShore(current,id,v.Light,false);
             return true;
         }
-        return pressed || (v.Active && v.Chapter==6 && Input.GetKeyDown(KeyCode.F));
+        return pressed || (v.Active && v.Chapter==6 && alternate);
     }
     void GrantShore(int island,int id,int light,bool quietVictory){
         var manner=quietVictory?RainStory.Manner.Listen:RainStory.Manner.Bell;

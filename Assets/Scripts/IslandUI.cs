@@ -432,14 +432,14 @@ public sealed partial class IslandGame {
             haven>=0 || aloft && grounded && SkyIslands.Nearby(p)>=0?HavenKeys:
             AtBellStage?(HomePending?HomeKeys:BellKeys):aloft?FlightKeys:
             deep.Active?(deep.Story.InReach?ReturnKeys:DiveKeys):swimming?SwimKeys():
-            FlightRules.Free(rain)?FreeKeys:GlideKeys;
+            !grounded?LowAirKeys:FlightRules.Free(rain)?FreeKeys:GlideKeys;
         DrawKeyStrip(w,h,keys);
     }
     static readonly (string key,string label)[]
         RestKeys={("F","起身"),("E","摇铃")},
         RideKeys={("WASD","驾驭"),("空格/Shift","升降"),("Q","加速"),("E","回应"),("K","行记"),("G","离鞍")},
         MountKeys={("G","取消"),("R","回岛")},
-        HavenKeys={("WASD/Q","走/跑"),("E","共鸣"),("F","坐下"),("空格","起飞"),("G","骑乘"),("K","行记")},
+        HavenKeys={("WASD","步行"),("按住 Q","跑步"),("E","共鸣"),("F","坐下"),("空格","起飞"),("G","骑乘"),("K","行记")},
         HomeKeys={("R","回雾杉岛寻旧门"),("Tab","地图")},
         BellKeys={("WASD","移动"),("E","靠近红绳"),("空格","提绳"),("R","回岛")},
         FlightKeys={("Q","乘风"),("空格/Shift","升降"),("G","骑乘"),("K","行记"),("R","回岛")},
@@ -450,8 +450,9 @@ public sealed partial class IslandGame {
         RiseKeys={("空格","上浮"),("E","摇铃")},
         LiftKeys={("空格","飞起"),("E","摇铃")},
         HeightKeys={("松开升空键","悬停"),("Shift","下降")},
-        FreeKeys={("WASD/Q","走/跑"),("空格/Shift","起落"),("E","回应"),("Tab","地图")},
-        GlideKeys={("WASD/Q","走/跑"),("空格/Shift","升降"),("E","互动"),("J","光路")},
+        LowAirKeys={("WASD","飞行"),("按住 Q","加速"),("空格","上升"),("Shift","下降"),("E","互动")},
+        FreeKeys={("WASD","步行"),("按住 Q","跑步"),("空格","起飞"),("Shift","下降"),("E","回应"),("Tab","地图")},
+        GlideKeys={("WASD","步行"),("按住 Q","跑步"),("空格","起飞"),("Shift","下降"),("E","互动"),("J","光路")},
         CombatKeys={("左键","轻击"),("右键","重击"),("1–4","卷轴"),("G","莲光法术"),("F","护翼反击"),("WASD","闪避"),("X","转向"),("长按 B","静听"),("R","离开")};
     (string key,string label)[] SwimKeys(){
         var pool=meadow.pools.At(p);
