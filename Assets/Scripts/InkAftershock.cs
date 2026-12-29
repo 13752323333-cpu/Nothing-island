@@ -185,15 +185,20 @@ internal sealed partial class InkPainter {
 
 public sealed partial class IslandGame {
     void BeastSounds(){
-        if(duel.Connected)CloseSound(duel.Arts.Weapon==InkWeapon.Hammer?Fx.Rock:Fx.Chop,
-            duel.Beat==3?.23f:.135f,duel.Arts.Weapon==InkWeapon.Twins?1.43f:.92f);
+        if(duel.ArmContact is Vector3 point && !duel.Shattered){
+            bool hammer=duel.Arts.Weapon==InkWeapon.Hammer;
+            float pitch=duel.Arts.Weapon switch{
+                InkWeapon.Twins=>1.29f,InkWeapon.Spear=>.88f,InkWeapon.Fan or InkWeapon.Staff=>1.16f,_=>1
+            };
+            sound.Reply(hammer?Fx.MaulHit:Fx.SharpHit,point,duel.Crushed?.35f:hammer?.31f:.195f,35,.085f,pitch);
+        }
         if(!duel.Giant)return;
         var form=duel.Threat.Form;
         var head=duel.Foes[0].Position;
         if(duel.Roared){
-            var voice=form==InkForm.Gale?Fx.Owl:form==InkForm.Crag?Fx.Fox:Fx.Whales;
-            sound.Play(voice,head,.32f,37,.23f,form==InkForm.Crag?.49f:.66f);
-            sound.Play(Fx.Drum,head,.23f,35,.21f,.69f);
+            var voice=form==InkForm.Gale?Fx.InkGale:form==InkForm.Crag?Fx.InkCrag:Fx.InkReef;
+            sound.Reply(voice,head,form==InkForm.Gale?.31f:.41f,44,.23f,duel.Raging?1.11f:1);
+            sound.Play(Fx.Drum,head,.17f,35,.21f,.69f);
         }
         if(duel.Struck){
             var b=duel.Forecast;
@@ -204,8 +209,8 @@ public sealed partial class IslandGame {
             if(b.Move!=InkBlow.Spines)sound.Play(Fx.Thunder,b.To,.21f,37,.27f,.81f);
         }
         if(duel.Shattered){
-            sound.Play(Fx.Ceramic,head,.39f,39,.21f,.83f);
-            sound.Play(Fx.Chimes,head,.27f,37,.23f,1.39f);
+            sound.Reply(Fx.ShellRupture,head,.45f,42,.21f,1);
+            sound.Play(Fx.Chimes,head,.19f,37,.23f,1.39f);
         }
     }
 }

@@ -25,12 +25,17 @@ effects.update(Stroke='水下划动',Oar='船桨',Shutter='相机快门',Drum='�
                Soil='泥土小径',Rigging='帆索',Bamboo='竹风铃',Chimes='铜风铃',Hoof='鹿蹄')
 effects.update(Mantle='月冠水母收伞',Dart='琥珀蝶鱼转向',Dorsal='双尾海马振鳍',Ray='飞花鳐展翼',
                Turtle='灯背海龟划水',Fluke='星纹鲸摆尾',Reed='苇叶鱼甩尾')
+effects.update(InkCrag='裂岳狻猊',InkGale='逐岚鸮',InkReef='沉潮鲛',
+               BladeCast='听松出剑',LanceCast='分潮突刺',TwinCast='归燕合斩',MaulCast='暮钟挥锤',
+               ArrowCast='月弦离弦',FanCast='寄风展扇',CaneCast='照竹鸣杖',
+               ShieldClasp='格挡',TrueClasp='精准格挡',ShellRupture='墨甲碎裂',SharpHit='击中墨影',MaulHit='重锤命中')
 near=[
 ('林间生灵','Finch Swift Flap Owl Frog Bee Hare Nose Fox Fawn Hoof'),
 ('海洋生灵','Mantle Dart Dorsal Ray Turtle Fluke Reed Shoal Whales'),
 ('脚步与草木','Grass Leaves Litter Twig Bark Rock Soil Chop'),
 ('风雨与行舟','Wings Swoop Thunder Drops Splash Bubbles Stroke Ripple Oar Rigging'),
-('手边的物件','Cloth Paper Quill Keys Shutter Ceramic Clock Axle Fire String Drum Bamboo Chimes')]
+('手边的物件','Cloth Paper Quill Keys Shutter Ceramic Clock Axle Fire String Drum Bamboo Chimes'),
+('巨墨与交锋','InkCrag InkGale InkReef BladeCast LanceCast TwinCast MaulCast ArrowCast FanCast CaneCast SharpHit MaulHit ShieldClasp TrueClasp ShellRupture')]
 order=[key for _,ids in near for key in ids.split()]
 assert len(order)==len(set(order)) and set(order)==set(effects)
 def render(source):

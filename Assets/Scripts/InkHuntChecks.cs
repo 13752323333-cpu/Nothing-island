@@ -334,12 +334,15 @@ internal static class InkHuntChecks {
             d.Step(dt,p,aim,true,false,false,true);
             Check(d.Shot && (d.FollowStep.sqrMagnitude==0 || InkReach.Close(weapon)),"commit");
             if(InkReach.Close(weapon))Check(foe.Hearts==hp,"no contact before animation");
+            int contacts=d.ArmContact.HasValue?1:0;
             float travelled=d.FollowStep.magnitude;
             while(d.Age<1.2f){
                 d.Step(dt,p,aim,false,guard,false);
+                if(d.ArmContact.HasValue)contacts++;
                 travelled+=d.FollowStep.magnitude;
             }
             Check(travelled<1.6f,"bounded step");
+            Check(contacts==(weapon>0 && foe.Hearts<hp?1:0) && !d.ArmContact.HasValue,"one weapon contact per hit");
             return hp-foe.Hearts;
         }
         int near=Strike(2.13f,forward);

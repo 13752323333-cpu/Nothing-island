@@ -159,15 +159,18 @@ public sealed partial class IslandGame {
     }
     void StrikeSound(int beat){
         var gear=duel.Active?duel.Arts:signs.Gear;
-        bell.PlayOneShot(chime,beat==4?.32f:gear.Weapon==0?.205f:.13f);
-        if(gear.Weapon>0){
-            var tone=gear.Weapon switch{
-                InkWeapon.Sword=>IslandSound.Fx.String,InkWeapon.Fan=>IslandSound.Fx.Paper,
-                InkWeapon.Spear=>IslandSound.Fx.Bamboo,InkWeapon.Twins=>IslandSound.Fx.Chimes,
-                InkWeapon.Hammer=>IslandSound.Fx.Drum,InkWeapon.Bow=>IslandSound.Fx.Dart,_=>IslandSound.Fx.Leaves};
-            CloseSound(tone,beat>=3?.29f:.18f,Clamp((1.14f-.07f*beat)/gear.Arm.Tempo,.72f,1.49f));
+        bell.PlayOneShot(chime,beat==4?.24f:gear.Weapon==0?.205f:.076f);
+        if(gear.Weapon==0){
+            CloseSound(IslandSound.Fx.Swoop,beat>=3?.24f:.13f,beat switch{1=>1.37f,2=>1.18f,3=>.98f,_=>.71f});
+            return;
         }
-        CloseSound(IslandSound.Fx.Swoop,beat>=3?.24f:.13f,beat switch{1=>1.37f,2=>1.18f,3=>.98f,_=>.71f});
+        var tone=gear.Weapon switch{
+            InkWeapon.Sword=>IslandSound.Fx.BladeCast,InkWeapon.Fan=>IslandSound.Fx.FanCast,
+            InkWeapon.Spear=>IslandSound.Fx.LanceCast,InkWeapon.Twins=>IslandSound.Fx.TwinCast,
+            InkWeapon.Hammer=>IslandSound.Fx.MaulCast,InkWeapon.Bow=>IslandSound.Fx.ArrowCast,
+            _=>IslandSound.Fx.CaneCast
+        };
+        CloseSound(tone,beat>=3?.335f:.255f,beat switch{1=>1.06f,2=>1.09f,3=>.96f,_=>.83f});
     }
     void PrimaryBeat(){
         trigger.Fired();signs.hold.Cancel();

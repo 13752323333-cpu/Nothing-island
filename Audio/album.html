@@ -85,7 +85,7 @@ input{accent-color:#ecce95;cursor:pointer;min-width:40px;flex:1}
 const {names,tracks}=/*DATA*/null;
 const find=s=>document.querySelector(s),player=find('audio'),list=find('#list'),nav=find('nav'),seek=find('#seek');
 const format=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
-const notes=['从第一阵松风，到芦苇后的归途','潜入水下，听一封未寄出的信','风绳松开，云就托住了你','泉水从庭边落进雾里','绕行一周，星光还在这里','从正东向北，沿着岛链绕行一周','风、水、林梢和虫鸣','枝头的雀鸣和草丛里的脚步','从水母收伞，到鲸尾划过镜渊','踩过枯枝、石头和湿润的泥土','穿过雨幕，听桨尖划开湖水','一页纸、一串钥匙和檐下的铃'];
+const notes=['从第一阵松风，到芦苇后的归途','潜入水下，听一封未寄出的信','风绳松开，云就托住了你','泉水从庭边落进雾里','绕行一周，星光还在这里','从正东向北，沿着岛链绕行一周','风、水、林梢和虫鸣','枝头的雀鸣和草丛里的脚步','从水母收伞，到鲸尾划过镜渊','踩过枯枝、石头和湿润的泥土','穿过雨幕，听桨尖划开湖水','一页纸、一串钥匙和檐下的铃','听巨兽蓄力、刀锋掠过和墨甲碎裂'];
 let active=0,group=-1;
 const music=tracks.filter(t=>t[0]<names.indexOf('环境声'));
 find('#count').textContent=music.length+' 首配乐 · '+format(Math.round(music.reduce((s,t)=>s+t[4],0)))+'　'+(tracks.length-music.length)+' 段音效';

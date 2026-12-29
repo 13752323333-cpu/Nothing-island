@@ -78,10 +78,83 @@ def loop(name,music):
         input=x.astype('<f4').tobytes(),check=True)
     print(name, 'seconds %.2f LUFS %.1f peak %.1f'%(len(x)/rate,loudness(x),db(abs(x).max())),flush=True)
 
+# Pairs of close-miked takes. Each layer has two source intervals (seconds),
+# playback speed, relative weight and onset delay (seconds). Trim the quiet
+# gaps before aligning transients. Never use cast sounds as contact receipts.
+combat={
+    'InkCrag': [('Crag',(0,1.32),(1.82,3.49),.86,1,0)],
+    'InkGale': [('Gale',(0,1.25),(1.81,3.25),.78,1,0)],
+    'InkReef': [('Reef',(0,1.32),(1.83,3.57),.94,1,0)],
+    'BladeCast': [('Edge',(.08,.68),(1.26,1.93),.71,1,0),
+                  ('Weight',(2.47,3.39),(3.72,4.71),1,.32,0)],
+    'LanceCast': [('Edge',(2.49,3.25),(3.73,4.65),.98,.88,.036),
+                  ('Willow',(.12,.94),(2.01,2.85),.68,.53,0)],
+    'TwinCast': [('Weight',(0,.69),(1.21,1.89),1,1,0)],
+    'MaulCast': [('Weight',(2.43,3.45),(3.66,4.76),.81,1,0)],
+    'ArrowCast': [('Yew',(0,1.14),(1.59,2.95),.92,1,0),
+                  ('Edge',(.08,.68),(1.26,1.93),.95,.31,.044)],
+    'FanCast': [('Ranged',(.10,.72),(3.64,4.4),.71,.75,.02),
+                ('Weight',(0,.69),(1.22,1.8),.71,.75,0)],
+    'CaneCast': [('Willow',(.1,.95),(2,2.86),.78,.79,0),
+                 ('Willow',(.1,.95),(.1,.95),.61,.42,.047)],
+    'ShieldClasp': [('Guard',(0,1.02),(1.57,2.92),.72,1,0),
+                    ('Contact',(2.43,3.52),(3.69,4.74),1,.65,0)],
+    'TrueClasp': [('Impact',(0,.85),(0,.9),1,1,0),
+                  ('Guard',(0,1.02),(1.57,2.92),.97,.58,.027)],
+    'ShellRupture': [('Impact',(1.22,2.12),(2.42,3.36),.66,1,0),
+                     ('Contact',(2.45,3.45),(3.68,4.65),.87,.62,0),
+                     ('Impact',(2.47,3.4),(3.73,4.73),.9,.47,.121)],
+    'SharpHit': [('Contact',(0,.78),(1.18,2),.78,1,0),
+                 ('Guard',(1.62,2.83),(0,.96),.93,.29,.012)],
+    'MaulHit': [('Contact',(2.46,3.51),(3.73,4.68),.71,1,0),
+                ('Contact',(1.17,2),(.03,.8),.58,.41,.02)]
+}
+
+def combat_take(name,index):
+    layers=[]
+    for master,left,right,speed,gain,delay in combat[name]:
+        a,b=(left,right)[index]
+        x=pcm(master,1)[round(a*rate):round(b*rate),0]
+        peak=np.max(abs(x))
+        assert peak>.001, (name,master,index)
+        active=np.flatnonzero(abs(x)>.018*peak)
+        x=x[max(0,active[0]-480):active[-1]+3840]
+        x=np.interp(np.arange(0,len(x),speed),np.arange(len(x)),x)
+        x[:120]*=np.linspace(0,1,120)
+        x[-1440:]*=np.linspace(1,0,1440)
+        layer=level(x[:,None],-14,True)[:,0]
+        layers.append(np.pad(layer*gain,(round(delay*rate),0)))
+    y=np.zeros(max(map(len,layers)))
+    for layer in layers:y[:len(layer)]+=layer
+    # Give the hollow bamboo a short resonant tail excited by the strike.
+    # The staff never uses a monster call, even in the distance.
+    if name=='CaneCast':
+        t=np.arange(round(rate*.34))/rate
+        impulse=sum(np.sin(2*np.pi*f*t) for f in (681,1267,2164))*np.exp(-t*17)
+        n=len(y)+len(t)-1
+        tail=np.fft.irfft(np.fft.rfft(y,n)*np.fft.rfft(impulse,n),n)
+        y=np.pad(y,(0,len(t)-1))+.38*level(tail[:,None],-14,True)[:,0]
+    if name=='ShieldClasp':
+        # Leave the high metallic ring to the perfect block.
+        y=np.convolve(y,np.hanning(19)/9,mode='same')
+    # Align the moving edge with the anticipation, before collision. The
+    # hammer has a deliberately later swing than the two short blades.
+    limits={'BladeCast':.104,'LanceCast':.091,'TwinCast':.068,'MaulCast':.15,
+            'FanCast':.1,'CaneCast':.1,'TrueClasp':.05,'ShieldClasp':.06,
+            'SharpHit':.04,'MaulHit':.052,'ShellRupture':.058}
+    if name in limits:
+        amplitude=np.abs(y)
+        first=np.argmax(amplitude>=.15*max(amplitude))
+        peak=np.argmax(np.convolve(y*y,np.ones(384),mode='same'))
+        skip=max(0,min(first-240,peak-round(rate*limits[name])))
+        y=y[skip:]
+        y[:288]*=np.linspace(0,1,288)
+    return np.tanh(1.6*y[:,None])
+
 def shots(name,windows):
-    x=pcm(name,1)
+    x=None if name in combat else pcm(name,1)
     for i,(start,end) in enumerate(windows):
-        s=x[round(start*rate):round(end*rate)].copy()
+        s=combat_take(name,i) if name in combat else x[round(start*rate):round(end*rate)].copy()
         assert len(s)>rate*.04 and np.max(abs(s))>1e-5, name
         # Keep the attack responsive and preserve the tail after the last audible sample.
         nz=np.flatnonzero(abs(s[:,0])>np.max(abs(s))*.027)
@@ -142,6 +215,10 @@ cuts = {
     'Keys':[(.18,.76),(1.64,2.43),(3.79,4.37),(6.05,6.74)],
     'Drops':[(.91,1.52),(2.91,3.52),(4.91,5.52),(6.92,7.61),(7.92,8.62)],
 }
+# The two named takes appear in the bank and the listening room just like
+# the single-source cuts. Their first layer supplies the reference ranges.
+cuts.update({name:layers[0][1:3] for name,layers in combat.items()})
+
 if __name__=='__main__':
     if len(sys.argv)<2:
         raise SystemExit('Usage: python Audio/prepare.py MASTERS [OUTPUT [NAME ...]]')

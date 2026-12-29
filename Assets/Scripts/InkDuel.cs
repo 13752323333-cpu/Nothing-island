@@ -54,7 +54,7 @@ internal sealed partial class InkDuel {
     Vector3 right,forward,previous;
     internal const float HitRadius=.89f,FanAngle=22;
     public void Stop(){
-        FollowStep=default;Snared=Miss=stepLeft=0;Connected=Wounded=false;
+        FollowStep=default;Snared=Miss=stepLeft=0;Connected=Wounded=false;ArmContact=null;
         Chapter=-1;Target=-1;Mood=-1;Threat=default;Broken=Exhaust=0;Forecast=default;defense=default;Perfect=Evaded=false;ResetRhythm();echoes=null;blessings=default;LitStrike=false;
         Reaction=Combo.None;ReactionTime=0;Reacted=consecutive=0;spentFrost=false;
         System.Array.Clear(Sparks,0,Sparks.Length);
@@ -227,7 +227,7 @@ internal sealed partial class InkDuel {
         bool pressed=false,Vector3? palm=null,int sign=0,bool evading=false,bool guardPress=true){
         Shot=Parried=Perfect=Evaded=Hit=Blossomed=Countered=Crushed=LitStrike=RiposteHit=Wounded=false;UsedSign=0;
         Roared=Struck=Shattered=false;
-        FollowStep=default;Connected=false;
+        FollowStep=default;Connected=false;ArmContact=null;
         Miss=Max(0,Miss-dt);Snared=Max(0,Snared-dt);
         rhythm.Tick(dt);Counter=Max(0,Counter-dt);
         if(!Active || (p-Origin).sqrMagnitude>32*32)return End.Retreat;

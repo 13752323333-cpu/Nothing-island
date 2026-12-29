@@ -52,6 +52,9 @@ internal sealed partial class InkDuel {
     internal Vector3 FollowStep {get;private set;}
     internal float Miss {get;private set;}
     internal bool Connected {get;private set;}
+    // Resolve only the leading weapon contact. A fan crossing several
+    // targets in one frame must not multiply the volume of its attack.
+    internal Vector3? ArmContact {get;private set;}
     internal float Snared {get;private set;}
     float EnemyRate=>Snared>0?.72f:1;
     internal bool CloseArm=>InkReach.Close(Arts.Weapon);
@@ -161,6 +164,7 @@ internal sealed partial class InkDuel {
         if(shot.Finish)FinishStrike(shot.Owner);
         var contact=foe.Position;
         if(Giant)contact+=BeastAxis*1.04f;
+        if(primary && Arts.Weapon!=0 && (basic || shot.Heavy))ArmContact=contact;
         if(shot.Heavy && shot.Sign==0)ReplyHit(ref shot,contact);
         Impact(shot,contact);
         if(shot.Relay)Relay(shot.Owner);

@@ -37,7 +37,8 @@ public sealed partial class IslandGame {
             CloseSound(IslandSound.Fx.String,.41f,1.14f);Ring();
         }
         if(duel.Crushed)CloseSound(IslandSound.Fx.Chimes,.31f,duel.RiposteHit?1.18f:.76f);
-        if(duel.Perfect)CloseSound(IslandSound.Fx.Chimes,.35f,1.5f);
+        if(duel.Perfect)CloseSound(IslandSound.Fx.TrueClasp,.44f,1.09f);
+        else if(duel.Parried && duel.Blocking)CloseSound(IslandSound.Fx.ShieldClasp,.32f);
         else if(duel.Parried)CloseSound(IslandSound.Fx.String,.23f,1.31f);
         if(duel.Evaded)CloseSound(IslandSound.Fx.Swoop,.15f,1.72f);
         if(duel.Wounded)sound.Play(IslandSound.Fx.Bark,p,.19f,14,.94f,.67f);

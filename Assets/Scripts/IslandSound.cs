@@ -12,7 +12,9 @@ internal sealed class IslandSound : System.IDisposable {
         Ripple,Splash,Bubbles,Leaves,Grass,Bark,Rock,Litter,Paper,Axle,Cloth,Keys,Drops,
         Clock,Ceramic,Fire,String,Quill,Swoop,Chop,
         Stroke,Oar,Shutter,Drum,Twig,Soil,Rigging,Bamboo,Chimes,Hoof,Thunder,
-        Mantle,Dart,Dorsal,Ray,Turtle,Fluke,Reed
+        Mantle,Dart,Dorsal,Ray,Turtle,Fluke,Reed,
+        InkCrag,InkGale,InkReef,BladeCast,LanceCast,TwinCast,MaulCast,ArrowCast,FanCast,CaneCast,
+        ShieldClasp,TrueClasp,ShellRupture,SharpHit,MaulHit
     }
     internal const int RimStart=33;
     internal static readonly string[] Titles={
