@@ -66,11 +66,54 @@ public static class KoiChecks {
             }
             visits++;
         }
+        school.CheckLedges(world,t);
         Need(collected>=visits*5,"companions did not catch up "+collected);
         Debug.Log($"KOI {visits} routes shared by two visitors, {collected} companions, {frames} frames, peak {peak}");
     }
 }
 internal sealed partial class SkyShoal {
+    internal void CheckLedges(Meadow world,float t){
+        const int ledges=SkyIslands.HighGardens;
+        const int mask=(1<<IslandContact.Layer)|(1<<IslandContact.MovingLayer);
+        bool Touch(Vector3 p,float r)=>Physics.CheckSphere(p,r,mask,QueryTriggerInteraction.Ignore);
+        int approaches=0,visits=0;
+        Physics.SyncTransforms();
+        for(int k=0;k<ledges;k++){
+            var center=SkyIslands.Ledges[k];
+            float r=SkyIslands.Radii[k];
+            // Include islands that no school currently orbits.
+            for(int h=-1;h<=8;h++)for(int i=0;i<30;i++)for(int j=1;j<=7;j++){
+                float a=2*PI*i/30;
+                var p=center+new Vector3(Cos(a)*j*.18f,h*.184f,Sin(a)*j*.18f)*r;
+                if(Touch(AroundTerraces(p,2.96f),2.57f))
+                    throw new InvalidOperationException($"Koi clearance at ledge {k}, {p}");
+                approaches++;
+            }
+        }
+        const float dt=1/30f;
+        for(int k=0;k<ledges;k++){
+            var p=SkyIslands.Ledges[k];
+            for(int j=0;j<720;j++){
+                t+=dt;
+                var q=j<242?p+back*4:j<369?p-right*7:j<462?p+up*13:j<610?p+forward*7:p+right*7+up*5;
+                world.wake.Tick(t,dt,q,false,default);
+                world.sky.TurnMill(q,t,null);
+                ports.Step(p+back*6,q,world.wake,t,null);
+                foreach(var family in active){
+                    if(family.route<0)continue;
+                    foreach(var f in family.fish){
+                        if(!f.view.enabled || (f.position-p).sqrMagnitude>37*37)continue;
+                        if(Physics.CheckCapsule(f.position,f.position-f.body.forward*(2.2f*f.scale),.74f*f.scale,
+                            mask,QueryTriggerInteraction.Ignore))
+                            throw new InvalidOperationException($"Koi crossed ledge {k}, frame {j}, {f.position}");
+                        visits++;
+                    }
+                }
+            }
+        }
+        if(visits<1000)throw new InvalidOperationException("No close flight past terraces");
+        Debug.Log($"KOI terraces {approaches} paths, {visits} close passes");
+    }
     internal int Flock(int id,out int local,out int guest,out int following){
         local=guest=following=0;
         foreach(var family in active){

@@ -78,7 +78,7 @@ public sealed partial class SkyIslands {
             Tri(f,p+Up*upper,g,tint,Crystal);
         }
     }
-    static readonly Vector3 Axis=new Vector3(3,57,112);
+    internal static readonly Vector3 Axis=new Vector3(3,57,112);
     static bool Broken(int i)=>i==5||i==18||i==19||i==30;
     void Gate(bool trim){
         var center=Axis;

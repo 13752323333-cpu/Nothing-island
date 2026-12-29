@@ -190,6 +190,59 @@ internal sealed partial class SkyShoal:IDisposable {
         float d=away.sqrMagnitude;
         if(d<radius*radius)pos=obstacle+(d<1e-7f?up:away/Sqrt(d))*radius;
     }
+    // A school can leave its normal orbit to follow either visitor. Bias
+    // the destination away from a structure first, and only trim a corner
+    // if inertia would carry a swimmer through it. No per-fish physics query.
+    static Vector3 AroundTerraces(Vector3 q,float reach){
+        // Ledge tops range from y=62 to 79. Higher fish are already clear
+        // of the spires, even including the longest tail.
+        if(q.y>127 || q.y<30)return q;
+        // The first two islands straddle the broken sky gate. Keep the
+        // annulus open between the small orrery and the outer sun rays.
+        var gate=q-SkyIslands.Axis;
+        if(Abs(gate.z)<reach+10 && Abs(gate.x)<68){
+            float r=Sqrt(gate.x*gate.x+gate.y*gate.y);
+            float rim=reach+4.22f-Max(0,Max(37-r,r-58));
+            float core=reach+8.91f-Max(0,r-15.52f);
+            float gap=Max(rim,core);
+            if(Abs(gate.z)<gap)q.z=SkyIslands.Axis.z+Sign(gate.z)*gap;
+        }
+        for(int k=0;k<SkyIslands.HighGardens;k++){
+            var center=SkyIslands.Ledges[k];
+            float r=SkyIslands.Radii[k];
+            var d=q-center;
+            float far=r*1.22f+reach+18;
+            if(Abs(d.x)>far || Abs(d.z)>far)continue;
+            float radius=Sqrt(d.x*d.x+d.z*d.z);
+            if(radius>far)continue;
+            // Climb gradually over the meadow edge and the ankle-high rim.
+            d.y=Max(d.y,reach+r*.084f-Max(0,radius-1.11f*r-reach)*.87f);
+            // A rounded wall, in island radii. The mill includes the full
+            // disc swept by its vanes; the other landmarks are static.
+            var profile=k switch{
+                0=>new Vector4(.41f,.306f,.238f,1.21f),
+                1=>new Vector4(.43f,.512f,.248f,1.26f),
+                2=>new Vector4(.534f,.439f,.19f,1.02f),
+                3=>new Vector4(.72f,.439f,.164f,.91f),
+                4=>new Vector4(.421f,.439f,.237f,1.41f),
+                5=>new Vector4(.571f,.376f,.31f,1.22f),
+                _=>new Vector4(.137f,.439f,.339f,1.09f)
+            };
+            profile*=r;
+            var wall=new Vector3(Clamp(d.x,-profile.x,profile.x),Clamp(d.y,0,profile.w),profile.y);
+            var delta=d-wall;
+            float safe=profile.z+reach;
+            // The west pier almost touches the outer ring. At that pinch
+            // point a fish on the near side must leave round the pier.
+            if(k==0 && gate.z<0 && delta.z>0 && delta.sqrMagnitude<safe*safe)delta.z=0;
+            if(delta.sqrMagnitude<safe*safe){
+                if(delta.sqrMagnitude<1e-6f)delta=back;
+                d=wall+delta.normalized*safe;
+            }
+            q=center+d;
+        }
+        return q;
+    }
     void Move(Family family,int j,Pass route,Vector3 eye,Vector3 p,Vector3 guest,bool pair,float dt,float t){
         var f=family.fish[j];
         var day=Habits?.Get(InkId.Of(InkId.Koi,0,family.route*128+j),AnimalKind.Koi);
@@ -198,6 +251,8 @@ internal sealed partial class SkyShoal:IDisposable {
         float w=SmoothStep(0,1,f.response);
         Vector3 goal=w==0?start:Lerp(start,Companion(f,j,t),w);
         if(day!=null)goal=day.Drift(goal,p,Mathf.Lerp(1.26f,.42f,w));
+        float clearance=Max(2.96f,3.03f*f.scale);
+        goal=AroundTerraces(goal,clearance+1.55f);
         var old=f.position;
         if(family.newPass){
             f.position=start;f.velocity=(Orbit(route,j,flight+.02f)-start)*(50*(day?.Tempo??1));
@@ -218,6 +273,13 @@ internal sealed partial class SkyShoal:IDisposable {
         }
         Avoid(ref f.position,p+up*1.12f,2.841f);
         if(pair)Avoid(ref f.position,guest+up*1.12f,2.841f);
+        var free=AroundTerraces(f.position,clearance);
+        var deflection=free-f.position;
+        if(deflection.sqrMagnitude>.000001f){
+            var normal=deflection.normalized;
+            f.velocity-=normal*Min(0,Dot(normal,f.velocity));
+            f.position=free;
+        }
         float dist=Distance(f.position,eye);
         bool front=dist<(f.view.shadowCastingMode==ShadowCastingMode.Off?31:36);
         var mesh=shapes[(f.livery%2)*2+(front?1:0)];

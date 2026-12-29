@@ -17,9 +17,12 @@ internal sealed partial class SailBarge {
     readonly ForestMesh m;
     internal SailBarge(int style,bool close){
         kind=style;rich=close;
+        (deep,bright,linen)=Colours(style);
         m=new ForestMesh(style+519,Detail.Distant);
         Keel();
         Cabin();
+        Threshold();
+        Prow();
         Rig();
     }
     internal Mesh Bake(bool solid=false){
@@ -59,7 +62,7 @@ internal sealed partial class SailBarge {
             for(int s=-1;s<=1;s+=2){
                 for(int k=0;k<layers;k++){
                     float a=k/(float)layers,b=(k+1)/(float)layers;
-                    Color paint=k==0?Braid:k==1?Pine:k%2==0?Heartwood:C(0x673526);
+                    Color paint=k==0?bright:k==1?deep:k%2==0?Heartwood:C(0x673526);
                     var v=Side(s,z,a);var w=Side(s,next,a);
                     if(s==1)m.Quad(v,w,Side(s,next,b),Side(s,z,b),paint,Hull,true);
                     else m.Quad(w,v,Side(s,z,b),Side(s,next,b),paint,Hull,true);
@@ -76,11 +79,28 @@ internal sealed partial class SailBarge {
             if(rich){
                 Chain(t=>Side(s,Lerp(-end,end,t),1),n,.116f,Bark,Hull);
                 Chain(t=>Side(s,Lerp(-end,end,t),.163f),n,.026f,Gilt,Metal);
+                for(int j=-3;j<=3;j++){
+                    float z0=j*2.371f;
+                    var edge=Side(s,z0,1);
+                    var spine=V(0,edge.y-.041f,z0);
+                    var bud=Vector3.Lerp(spine,edge,.706f)-Y*.087f;
+                    m.Quill(spine,edge+Z*.364f-Y*.074f,Z*.514f,-Y*.158f,bright,Lacquer);
+                    m.Quill(spine-Y*.049f,bud+Y*.044f,Z*.146f,-Y*.149f,Gilt,Metal);
+                    m.Oval(bud,V(.106f,.104f,.134f),linen,Filament,6,4);
+                }
                 for(int j=-2;j<=2;j++){
-                    var q=Side(s,j*3.27f,.518f);
-                    m.Hoop(q,Y,Z,.263f,.045f,Brass,Metal,22);
-                    Rod(q-X*s*.075f,q+X*s*.012f,.244f,Sea,Metal);
-                    Rod(q+X*s*.021f-Y*.239f,q+X*s*.021f+Y*.239f,.028f,Gilt);
+                    // Sit flush against both the taper and the cant of the hull.
+                    float z0=j*3.27f;
+                    var along=(Side(s,z0+.13f,.557f)-Side(s,z0-.13f,.557f)).normalized;
+                    var down=Side(s,z0,.59f)-Side(s,z0,.52f);
+                    var face=Vector3.Cross(along,down).normalized*s;
+                    var across=Vector3.Cross(along,face).normalized*s;
+                    var q=Side(s,z0,.557f)+face*.046f;
+                    m.Hoop(q,across,along,.263f,.046f,Gilt,Metal,18);
+                    Rod(q-face*.083f,q+face*.013f,.269f,deep,Lacquer);
+                    Rod(q+face*.011f,q+face*.026f,.209f,Color.Lerp(linen,bright,.371f),Filament);
+                    Rod(q+face*.036f-across*.248f,q+face*.036f+across*.248f,.022f,Brass);
+                    Rod(q+face*.036f-along*.241f,q+face*.036f+along*.241f,.022f,Brass);
                 }
             }
             // Lower rail aft. The gap either side of the painted roundel
@@ -105,17 +125,16 @@ internal sealed partial class SailBarge {
             }
         }
         var center=Z*Mooring;
-        m.Tube(center-Y*.083f,center+Y*.009f,1.74f,1.74f,Pine,rich?64:20,Seal,false);
+        m.Tube(center-Y*.083f,center+Y*.009f,1.74f,1.74f,deep,rich?64:20,Seal,false);
         if(!rich)return;
-        foreach(float r in new[]{.451f,1.534f,1.709f})
+        foreach(float r in new[]{1.534f,1.709f})
             m.Hoop(center+Y*.013f,X,Z,r,.026f,Gilt,Metal,48);
-        for(int k=0;k<8;k++){
-            var dir=Rad(Tau*k/8);
-            var right=Vector3.Cross(dir,Y);
-            var p=center+Y*.017f;
-            var q=p+dir*.917f;
-            m.Quad(p+dir*.481f,q+right*.264f,p+dir*1.474f,q-right*.264f,Gilt,Print);
-            m.Quad(p+Y*.003f+dir*.625f,q+Y*.003f+right*.158f,p+Y*.003f+dir*1.301f,q+Y*.003f-right*.158f,Enamel,Print);
+        Glyph(center+Y*.022f,X,-Z,1.48f);
+        for(int k=0;k<12;k++){
+            var dir=Rad(Tau*k/12);
+            var p=center+Y*.019f+dir*1.618f;
+            m.Quill(p-dir*.073f,p+dir*.073f,Vector3.Cross(dir,Y)*.103f,Y*.023f,
+                k%3==0?linen:bright,k%3==0?Filament:Lacquer);
         }
     }
 }

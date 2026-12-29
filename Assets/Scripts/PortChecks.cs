@@ -18,7 +18,9 @@ public static class PortChecks {
         var ports=world.wild.ports;
         var motor=new SpiritMotor(new GameObject("Landing").transform,world.pools){branches=world.canopy};
         Physics.SyncTransforms();
-        int samples=0;
+        int samples=0,gates=0;
+        var wide=new Mesh[SailBarge.Styles];var fine=new Mesh[SailBarge.Styles];
+        var shine=new MaterialPropertyBlock();
         var banks=RimSurface.Banks(world.chart,512);
         float closest=float.PositiveInfinity,farthest=0;
         float clearance=10000;
@@ -33,7 +35,12 @@ public static class PortChecks {
             var front=ProjectOnPlane(next-r,up).normalized;
             var col=m.view.GetComponent<MeshCollider>();
             Need(col && col.sharedMesh,"no hull");
-            foreach(var v in col.sharedMesh.vertices){
+            int key=i%SailBarge.Styles;
+            if(i==key)wide[key]=m.filter.sharedMesh;
+            Need(m.filter.sharedMesh==wide[key],"no shared silhouette "+i);
+            Need(m.view.sharedMaterial.shader.isSupported,"light shader "+i);
+            var shell=col.sharedMesh;
+            foreach(var v in shell.vertices){
                 var away=ProjectOnPlane(m.origin+m.yaw*v-r,up);
                 clearance=Min(clearance,(away-Dot(away,front)*front).magnitude);
             }
@@ -45,11 +52,25 @@ public static class PortChecks {
                     "obstructed approach "+i+" "+q);
                 samples++;
             }
+            // Fly in through both rail gaps. The doorway must remain
+            // clear at both walking and low hover heights.
+            for(int s=-1;s<=1;s+=2)for(int j=-2;j<=2;j++){
+                float z=SailBarge.Mooring+j*.47f;
+                foreach(float y in new[]{.649f,1.567f,2.12f}){
+                    Need(!Physics.CheckCapsule(m.At(6*s,y,z),m.At(0,y,z),.544f,IslandContact.Obstacles),
+                        $"blocked rail {i} at {s} {y} {z}");
+                    gates++;
+                }
+            }
+            foreach(float u in new[]{-.6f,0,.6f}){
+                Need(!Physics.CheckCapsule(m.At(u,1.732f,3),m.At(u,1.732f,-6.72f),.503f,
+                    IslandContact.Obstacles),"lintel on approach "+i);
+            }
             Need(!world.chart.NeedsRescue(end) && !m.OnDeck(end+up*4),"false alarm "+i);
         }
         Need(clearance>12f,"direct crossing "+clearance);
         Debug.Log($"PORT shore distances {closest:F1} to {farthest:F1} m");
-        Debug.Log($"PORT {samples} open approaches; narrowest clear margin {clearance:F2} m");
+        Debug.Log($"PORT {samples} open approaches, {gates} side entries; narrowest clear margin {clearance:F2} m");
         foreach(int hz in new[]{30,60,120})Trip(world,motor,hz);
         float t=0;int peak=0;
         for(int i=0;i<SkyPorts.Count;i++){
@@ -60,6 +81,18 @@ public static class PortChecks {
                 t+=.05f;
                 world.wake.Tick(t,.05f,local,true,guest);
                 ports.Step(m.origin+up*3,local,world.wake,t,null);
+                if(j==43){
+                    int key=i%SailBarge.Styles;
+                    if(i==key){
+                        fine[key]=m.filter.sharedMesh;
+                        Debug.Log($"PORT mesh {key} near {fine[key].GetIndexCount(0)/3}, distant {wide[key].GetIndexCount(0)/3}");
+                    }
+                    Need(m.filter.sharedMesh==fine[key] && fine[key]!=wide[key] &&
+                        wide[key].vertexCount<fine[key].vertexCount,"near detail "+i);
+                    m.view.GetPropertyBlock(shine);
+                    Need(shine.GetVector("_Glaze")==SailBarge.LampColour(i) &&
+                        shine.GetVector("_Voyage").z>.95f,"lamp colour "+i);
+                }
                 if(j==43)Need(ports.Total==i+1 && m.lit && ports.Deck==-1 && m.fire>.95f,"guest "+i);
                 if(j==92)Need(ports.Total==i+1 && ports.Deck==i,"shared light "+i);
                 ports.wakeArt.Check();

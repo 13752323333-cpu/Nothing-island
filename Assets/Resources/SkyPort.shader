@@ -4,7 +4,7 @@ Shader "Kongling/SkyPort" {
     CGINCLUDE
     #include "UnityCG.cginc"
     float4 _Voyage; // proximity, local time, light, phase
-    float4 _Spool;
+    float4 _Spool,_Glaze; // enamel light, crossing number within a family
     void Billow(inout appdata_full v){
         float t=_Voyage.y+_Voyage.w;
         float2 uv=v.texcoord1.xy;
@@ -15,6 +15,12 @@ Shader "Kongling/SkyPort" {
             p.z-=(.38+wind)*uv.y;
             p.x+=wind*uv.y;
             p.y+=.18*abs(wind)*uv.y;
+        }else if(v.texcoord.x>14.5){
+            // The cords are taut at the lintel. Shadow and colour passes
+            // use the same breeze, including the still top stitch.
+            float tilt=sin(t*2.17+p.x*1.84-uv.y*1.49);
+            p.z+=(.109+.081*_Voyage.x)*uv.y*tilt;
+            p.y+=.051*uv.y*tilt*tilt;
         }
         v.vertex.xyz=p;
     }
@@ -120,6 +126,20 @@ Shader "Kongling/SkyPort" {
                 c*=.88+.112*sin(uv.x*24.);glow=.17;
             }else if(k<8.5){
                 c*=.89+.075*cos(length(q.xz-float2(0.,5.72))*22.);glow=.36*lift;
+            }else if(k>14.5){
+                float thread=cos(uv.x*12.566+uv.y*2.9);
+                c*=.904+.091*thread;
+                float border=Line(uv.y-.858+.045*thread,.016);
+                c=lerp(c,_Glaze.rgb,border*.75);
+                glow=.035+.151*lift;
+            }else if(k>13.5){
+                glow=.178+.32*lift;
+                gloss=.236;
+            }else if(k>12.5){
+                float edge=1.-saturate(dot(n,view));
+                c=lerp(c,c*_Spool.rgb,.255);
+                c+=_Glaze.rgb*edge*edge*.099;
+                gloss=.255;
             }else if(k>11.5){
                 float f=abs(uv.x-.5);
                 float curl=.5+.5*uv.y;
@@ -149,7 +169,28 @@ Shader "Kongling/SkyPort" {
             float3 ink=SilkCoat(c)*(fill*(.737+.263*shade)*shelter+_IslandLight*light*.23);
             ink+=c*glow+gloss*glossLight*shade*_IslandLight;
             float2 pool=q.xz-float2(0,5.72);
-            ink+=c*float3(.288,.176,.075)*nearDeck*lift*exp2(-.254*dot(pool,pool));
+            if(q.y<5.86 && detail>.001){
+                // Light settles on the boards and the underside of the eaves.
+                float2 port=abs(q.xz-float2(0.,-3.96));
+                float2 window=port-float2(2.52,1.713);
+                float2 rail=float2(port.x-4.008,q.z-2.75);
+                float hearth=exp2(-.58*dot(window,window));
+                float lamps=exp2(-.603*dot(rail,rail));
+                float table=abs(port.x-1.97);
+                float pot=exp2(-11.*table*table-8.*port.y*port.y);
+                float deck=exp2(-.254*dot(pool,pool));
+                float arc=length(pool);
+                float glint=Line(arc-1.6,.026);
+                float band=Line(arc-1.9-.163*_Glaze.w,.018);
+                float2 vase=port-float2(1.81,2.29);
+                ink*=1.-nearDeck*.384*exp2(-6.281*dot(vase,vase));
+                ink*=1.-.22*pot*(1.-smoothstep(.771,.857,q.y));
+                ink*=lerp(.727,1.,smoothstep(-2.4,.09,q.y));
+                float spill=(hearth*.214+lamps*.392+deck*.34)*(.211+.789*nearDeck);
+                float under=exp2(-1.636*port.x*port.x-.896*q.z*q.z-1.78*(q.y-3.84)*(q.y-3.84));
+                ink+=_Glaze.rgb*(.143+.857*lift)*detail*(
+                    c*spill+under*.136+nearDeck*(glint*.34+band*.238));
+            }
             return float4(IslandAir(FlightAir(ink,i.p,d),i.p,d),1);
         }
         ENDCG

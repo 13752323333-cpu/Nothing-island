@@ -12,8 +12,9 @@ internal sealed class SkyPorts : System.IDisposable {
     internal static readonly string[] Names={"葫芦引","双灯照","折扇渡","锦鳞游","莲花盏","纸鸢行"};
     internal static string Name(int i)=>Names[i%Names.Length]+" · "+(i/Names.Length+1);
     internal sealed class Mooring {
-        internal Vector3 origin,landing;
+        internal Vector3 origin,landing,eave;
         internal Quaternion yaw;
+        internal Vector4 glaze;
         internal MeshRenderer view;
         internal MeshFilter filter;
         internal bool close,lit;
@@ -41,7 +42,8 @@ internal sealed class SkyPorts : System.IDisposable {
     readonly Mesh[] near=new Mesh[SailBarge.Styles],distant=new Mesh[SailBarge.Styles],shell=new Mesh[SailBarge.Styles];
     readonly Material textile=new Material(Resources.Load<Shader>("SkyPort"));
     readonly MaterialPropertyBlock block=new MaterialPropertyBlock();
-    static readonly int State=Shader.PropertyToID("_Voyage"),Tint=Shader.PropertyToID("_Spool");
+    static readonly int State=Shader.PropertyToID("_Voyage"),Tint=Shader.PropertyToID("_Spool"),
+        Glaze=Shader.PropertyToID("_Glaze");
     internal readonly WispCanvas wakeArt=new WispCanvas("候风舟 · 灯信",1152);
     static Color Spool(int i){
         return i/6==0?ForestMesh.C(0xf1bd8b):i/6==1?ForestMesh.C(0x93c3b7):ForestMesh.C(0xef9a81);
@@ -69,6 +71,8 @@ internal sealed class SkyPorts : System.IDisposable {
             mid.y=51+4.7f*Sin(2.153f*i);
             float swing=.245f*Sin(1.919f*i+.28f);
             var dock=docks[i]=new Mooring{origin=mid,yaw=Quaternion.LookRotation(heading+off*swing)};
+            dock.glaze=SailBarge.LampColour(i);
+            dock.eave=SailBarge.FrontLight(i%SailBarge.Styles);
             dock.landing=dock.At(0,0,SailBarge.Mooring);
             int k=i%SailBarge.Styles;
             var ship=new GameObject("候风舟 · "+Name(i)){layer=IslandContact.Layer};
@@ -126,6 +130,7 @@ internal sealed class SkyPorts : System.IDisposable {
             dock.fire=MoveTowards(dock.fire,dock.lit?1:.364f*dock.attention,dt*1.473f);
             block.SetVector(State,new Vector4(dock.attention,t,dock.fire,i*2.316f));
             block.SetColor(Tint,Spool(i));
+            block.SetVector(Glaze,dock.glaze);
             VistaFade.Set(block,0,close?Min(fine,cover):cover);
             dock.view.SetPropertyBlock(block);
             if(close && fine<1 && cover>fine)
@@ -140,11 +145,22 @@ internal sealed class SkyPorts : System.IDisposable {
     }
     void Beacons(Mooring d,float t,int i){
         float warm=.187f+.64f*d.fire;
+        var tint=new Color(d.glaze.x,d.glaze.y,d.glaze.z,1);
         for(int s=-1;s<=1;s+=2){
             var light=d.At(s*SailBarge.Beam(2.75f),1.66f,2.75f);
-            wakeArt.Mark(light,.713f+.274f*d.fire,Wick,warm*.58f);
-            wakeArt.Mark(d.At(s*3.938f,2.896f,-.784f),1.395f,Wick,warm*.35f);
+            wakeArt.Mark(light,.713f+.274f*d.fire,tint,warm*.58f);
+            var e=d.eave;
+            wakeArt.Mark(d.At(s*e.x,e.y,e.z),1.395f,tint,warm*.354f);
+            if(!d.close || d.attention<.01f)continue;
+            // Tea comes to a simmer as either guest approaches the cabin.
+            for(int j=0;j<6;j++){
+                float u=Repeat(t*.596f+j/6f+.23f*s,1);
+                float bend=6.71f*u+s+t*.91f;
+                var q0=d.At(s*(1.973f+.117f*u*Sin(bend)),1.16f+u*.72f,-3.96f-.193f*u*u);
+                wakeArt.Mark(q0,.05f+.166f*u,Paper,.151f*d.attention*Sin(u*PI),Stamp.Fog,bend,.681f);
+            }
         }
+        wakeArt.Mark(d.At(0,4.14f,-.449f),1.51f,tint,warm*.293f);
         var q=d.landing+up*.086f;
         float age=t-d.since;
         if(age>0 && age<3){
