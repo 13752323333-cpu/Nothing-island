@@ -38,6 +38,23 @@ Unity 编辑器中选择 **Kongling → Player → Check grounded motion**，或
 - `SpellFigures` 把掌边模型、远程弹体、净化金种和同伴招式写入同一个复用网格。法术的飞行位置取自对应弹体。掌边光迹最多保留 0.142 秒，传送、切换角色或更换招式时截断。墨核与墨影的形变只用于显示。
 - Unity 编辑器中选择 **Kongling → Player → Check spell motion** 或在隔离副本执行 `CastingChecks.Run`。分别以 24、60、120 Hz 驱动地面、空中和移动连招，检查肘部弯曲、掌腕夹角、手和头部距离、转速及落脚偏差。再同时填满野外与战斗弹体槽，验证网格容量、有限坐标、包围盒与收招清空。用 `IslandGame.CheckScrollCombat` 复查学习、装备、冷却、反击和净化判定。
 
+## 日常动作和承重位置
+
+- 两位主角坐在地上时，臀部先向后找支撑，左右脚分次挪动，手掌最后落向膝盖。起身时肩部先向前移。姿态顺序参考[坐站转换分析](https://pubmed.ncbi.nlm.nih.gov/2217543/)。起飞前收腿、落地时屈髋，参考[起跳前的反向动作](https://pubmed.ncbi.nlm.nih.gov/2287261/)和[落地时躯干与下肢的配合](https://pubmed.ncbi.nlm.nih.gov/18037546/)。
+- 深潜时左右手交替入水、抱水、推水和回收，踢腿动作从髋部传到踝部。动作时序参考[游泳划频与双臂配合](https://pubmed.ncbi.nlm.nih.gov/16541374/)及[水下波浪踢腿](https://pubmed.ncbi.nlm.nih.gov/33593229/)，幅度按精灵的翅膀和服饰调整。骑乘时以风叶鞍作为骨盆支撑，转弯和加速时调整腿与手臂的张开角度。
+- 爬梯时按每架梯子的横档高度计算。通常每秒约 2.32 档，手掌比同侧脚尖提前四分之一周期，靠近楼面时转扶立柱。木舟的一桨持续 1.15 秒，桨柄贯穿两手之间，脚跟抵住船舱。动作参考[梯上肢体运动顺序](https://pmc.ncbi.nlm.nih.gov/articles/PMC7215462/)和[美国赛艇协会的划桨分期](https://usrowing.org/learn-about-rowing/overview/the-stroke)。
+- 书页、茶盏和短桨均由双掌带动。两套模型分别测量闭唇时的嘴部位置，向后仰头时杯沿跟随。终章的接雨动作按第一滴与第二滴相差的 0.38 秒错开。七位岛民各有手腕骨骼，入睡从当时的面向和持物姿势过渡到床边，再侧转躺下。
+
+在隔离的 Unity 批处理场景中运行下列检查。骨骼测试以 24、60、120 Hz 采样。场景测试还会核对实际的交互点和航线。
+
+| Unity 入口 | 复查重点 |
+| --- | --- |
+| `ActivityChecks.Run` | 六种待机、招手、坐下及中途打断、起降、深潜循环、两种接雨和带倾角的上鞍离鞍 |
+| `HearthPoseChecks.Run` | 22 类姿态的关节转速、脚尖和手掌贴梯、握书与短桨、杯沿、秋千绳及 14 类手作 |
+| `IslandGame.CheckBuildingVisits` | 实际房屋的可达性、互动和退出，包含木梯、长凳、木舟和书桌 |
+| `Islander.CheckMovement` | 岛民取放物件、手势、行走和上床起身，记录手腕、肘、膝与鞋底偏移 |
+| `SkyRideChecks.Run` | 云鳐、云锦鲤、驾驶、乘客同步及航线 |
+
 ## 运动依据
 
 步行阶段划分参考 [AAPM&R 的正常步态分析](https://now.aapmr.org/biomechanics-normal-gait/)。脚跟和脚尖支点、共享骨盆高度参考 [Kovar、Schreiner 和 Gleicher 的脚滑修正研究](https://research.cs.wisc.edu/graphics/Papers/Gleicher/Mocap/cleanup.pdf)。上身调校参考[步幅与躯干协调](https://pubmed.ncbi.nlm.nih.gov/20171890/)和[颈部与头部稳定](https://pubmed.ncbi.nlm.nih.gov/16489437/)。具体速度、动作角度与检查阈值均为本游戏的参数。

@@ -38,71 +38,107 @@ public sealed class SpiritGestures {
         Mathf.Lerp(target,value,Mathf.Exp(-dt*rate));
 
     void Act(ref Pose pose,Gesture gesture,float t,float strength){
-        // Eyes, rib cage, elbow and wrist arrive on successive beats.
-        // The first hand has already begun to settle when the second opens.
-        float see=strength*Hold(t,.08f,.72f,2.4f,3.28f);
-        float body=strength*Hold(t,.18f,1.22f,2.21f,3.48f);
-        float hand=strength*Hold(t,.36f,1.39f,2.39f,3.63f);
-        float trail=strength*Hold(t,.58f,1.65f,2.54f,3.81f);
-        float lift=strength*Hold(t,.31f,.89f,1.02f,1.72f);
-        float fall=strength*Hold(t,2.25f,2.91f,3.02f,3.83f);
-        float ripple=Mathf.Sin((t-1.34f)*3.45f);
-        float turn=alternate?.75f:.87f;
+        // Separate the initial look, the weight transfer, reach and
+        // contact. The hand can pause on the object while the supporting
+        // shoulder is already beginning to lower.
+        float Beat(float a,float b,float c,float d)=>strength*Hold(t,a,b,c,d);
+        float see=Beat(.034f,.612f,2.53f,3.31f);
+        float body=Beat(.176f,1.184f,2.113f,3.46f);
+        float hand=Beat(.268f,1.452f,2.319f,3.66f);
+        float trail=Beat(.52f,1.675f,2.56f,3.827f);
+        float lift=Beat(.24f,.81f,1.023f,1.754f);
+        float fall=Beat(2.15f,2.876f,3.067f,3.767f);
+        float motion=Mathf.Sin((t-1.34f)*3.45f);
+        float turn=alternate?.76f:.9f;
+        float prepare=Beat(.038f,.316f,.35f,.877f);
         pose.attention=see;
         switch(gesture){
-        case Gesture.Listen:
-            pose.focus=-.87f*see;pose.yaw=-13*see;pose.lean=7.5f*body;pose.pitch=3*body;
-            pose.twist=-6*body;pose.bend=3*body;pose.sway=body;
-            pose.left.Add(hand,49,95,7,-5,4,24,.82f);
-            pose.left.Add(lift,0,-11,5,-5,0);
-            pose.left.Add(trail,3,3,-2,4,3,5,0,13);
-            pose.right.Add(body,-9,7,5,4,-3);
-            pose.wing=-6*body;
-            break;
-        case Gesture.CatchLight:
-            pose.focus=.81f*see;pose.yaw=9*see;pose.pitch=6*see-14*trail;
-            pose.lean=-4*body;pose.smile=trail;
-            pose.twist=6*body;pose.bend=3*trail;pose.sway=-body;
-            pose.right.Add(hand,49,44,4,-8,4,58,.68f);
-            pose.right.Add(trail,0,-5,-3,3+2*ripple,3,18,.2f,34);
-            pose.left.Add(trail,33,46,1,-8,0,58,.53f,35);
-            pose.right.Add(lift,-5,11,5,-5,0);
-            break;
-        case Gesture.Stretch:
-            pose.pitch=9*body;pose.lean=6*hand;pose.wing=8*body;
-            pose.bend=-5*body;pose.sway=.82f*body;pose.twist=4*trail;
-            pose.close=strength*Hold(t,.76f,1.12f,1.99f,2.43f);
-            pose.left.Add(body,16,10,29,-2,4,16,.68f);
-            pose.right.Add(hand,21,9,alternate?37:43,-3,6,21,.82f);
-            pose.right.Add(trail,-3,3,2,2,-4,9);
-            pose.left.Add(lift,6,4,0,-5,-6);
-            pose.right.Add(fall,4,5,0,-4,4);
-            break;
-        case Gesture.DriftLeaf:
-            pose.focus=-see+1.61f*trail;pose.yaw=-15*see+24*trail;
-            pose.lean=5*body-10*trail;pose.pitch=7*body-10*trail;
-            pose.twist=-7*body+12*trail;pose.sway=body-1.66f*trail;
-            pose.left.Add(body,31,24,27,-4,5,26,.72f);
-            pose.left.Add(trail,11,3,-16,-5,5*ripple,13,.18f,17);
-            pose.right.Add(hand,-9,4,10,5,4);
-            break;
-        case Gesture.Wonder:
-            pose.pitch=11*body;pose.smile=hand;pose.lean=-4*trail;
-            pose.bend=-3*body;pose.twist=-3*body;pose.sway=-.45f*hand;
-            pose.left.Add(hand,35,70,4,-5,-4,32,.48f,44);
-            pose.right.Add(trail,30,68,2,-6,2,35,.62f,43);
-            pose.left.Add(lift,4,-9,5,-5,0);
-            pose.wing=6*hand;
-            break;
-        case Gesture.Bow:
-            pose.pitch=-11*body+4*trail;pose.lean=-3*body;pose.smile=trail;
-            pose.bend=11*body;pose.twist=-4*body;pose.sway=-.52f*body;
-            pose.close=strength*Hold(t,.64f,.97f,2.03f,2.44f);
-            pose.right.Add(hand,37,75,3,-6,1,-11,.52f,52);
-            pose.left.Add(body,-8,4,10,3,3,9,.43f);
-            pose.wing=-8*body;
-            break;
+            case Gesture.Listen:{
+                // The near ear tips toward the palm. The opposite arm
+                // travels a little behind the hip to balance the lean.
+                float near=Beat(.36f,1.508f,2.387f,3.684f);
+                float listen=Beat(1.41f,1.89f,2.33f,2.79f);
+                pose.focus=-.91f*see+.42f*listen;pose.yaw=-17*see+5*listen;
+                pose.lean=9.2f*body;pose.pitch=3*body+2.4f*listen;
+                pose.twist=-8*body;pose.bend=4.5f*body;pose.sway=1.36f*body;
+                pose.left.Add(near,88,79,8,-6,7,32,.71f);
+                pose.left.Add(lift,-7,-12,9,-6,0);
+                pose.left.Add(trail,2,4,-3,1,2,4,.17f,7);
+                pose.left.Add(listen,2,-3,-1,1,1);
+                pose.right.Add(body,-16,12,8,4,-3);
+                pose.wing=-8*body;
+                break;
+            }
+            case Gesture.CatchLight:{
+                float collect=Beat(.54f,1.21f,1.51f,2.072f);
+                float open=Beat(1.402f,2.202f,2.461f,3.22f);
+                pose.focus=.86f*see-.73f*collect;pose.yaw=11*see-10*collect;
+                pose.pitch=5*see-16*trail+14*open;pose.lean=-5*body;
+                pose.smile=trail;pose.twist=8*body-6*collect;
+                pose.bend=6*trail-4*open;pose.sway=-body;
+                pose.right.Add(hand,57,41,6,-7,2,59,.36f,16);
+                pose.left.Add(trail,47,52,-3,-5,0,53,.41f,27);
+                pose.right.Add(collect,-13,13,-7,3,3,11,-.16f,14);
+                pose.left.Add(collect,-9,8,-5,2,-3,8,-.14f,8);
+                pose.right.Add(open,15,-19,8,4+2*motion,3,13,.57f,-9);
+                pose.left.Add(open,3,-13,4,-5,-3,10,.37f,-7);
+                break;
+            }
+            case Gesture.Stretch:{
+                float yawn=Beat(.113f,1.666f,2.05f,3.72f);
+                float reach=Beat(.271f,1.733f,2.16f,3.79f);
+                float spread=Beat(.42f,1.1f,1.13f,1.81f)+.96f*fall;
+                pose.pitch=13*body;pose.lean=7*hand-3*fall;
+                pose.wing=12*body-5*prepare;pose.bend=-6*body;
+                pose.sway=1.15f*body;pose.twist=6*trail;
+                pose.close=Beat(.67f,1.12f,1.99f,2.46f);
+                pose.left.Add(yawn,126,4,9,-3,3,31,.86f);
+                pose.right.Add(reach,alternate?119:137,-1,12,-4,6,28,.97f);
+                pose.left.Add(spread,-5,16,24,-2,-2);
+                pose.right.Add(spread,-5,18,22,-1,-4);
+                break;
+            }
+            case Gesture.DriftLeaf:{
+                // The gaze crosses first, the elbow extends, then the
+                // palm rotates inward to track the passing leaf.
+                float chase=Beat(.91f,2.243f,2.45f,3.43f);
+                float letGo=Beat(1.83f,2.57f,2.831f,3.55f);
+                pose.focus=-see+1.81f*chase;pose.yaw=-18*see+31*chase;
+                pose.lean=7*body-12*chase;pose.pitch=9*body-13*trail+5*letGo;
+                pose.twist=-12*body+23*chase;pose.sway=body-2*chase;
+                pose.left.Add(body,55,24,23,-4,5,26,.61f);
+                pose.left.Add(chase,28,-14,-28,-3,5*motion,22,.28f,26);
+                pose.left.Add(letGo,-7,3,3,7,3);
+                pose.right.Add(hand,-17,9,14,5,4);
+                pose.right.Add(chase,19,5,-2,1,2);
+                break;
+            }
+            case Gesture.Wonder:{
+                float blink=Beat(.275f,.491f,.51f,.746f);
+                float peek=Beat(1.694f,1.96f,2.155f,2.72f);
+                pose.pitch=14*body-7*peek;pose.smile=hand;pose.lean=-6*trail;
+                pose.close=.68f*blink;pose.bend=-4*body+4*peek;
+                pose.twist=-5*body;pose.sway=-.56f*hand;
+                pose.left.Add(hand,63,74,4,-6,-3,25,.43f,31);
+                pose.right.Add(trail,58,69,5,-7,1,29,.62f,31);
+                pose.left.Add(lift,4,-9,6,-6,0);
+                pose.right.Add(peek,4,1,3,0,3,6,.25f);
+                pose.wing=9*hand;
+                break;
+            }
+            case Gesture.Bow:{
+                float bend=Beat(.419f,1.49f,1.975f,3.162f);
+                pose.pitch=-17*bend+4*trail;pose.lean=-3*body;pose.smile=trail;
+                pose.bend=22*bend;pose.twist=-4*body;pose.sway=-.56f*body;
+                pose.close=Beat(.727f,1.105f,1.924f,2.488f);
+                pose.right.Add(hand,32,78,3,-5,1,-14,.65f,51);
+                pose.right.Add(bend,7,-6,-4,1,-2);
+                pose.left.Add(body,-12,7,10,3,3,9,.43f);
+                pose.wing=-12*body;
+                break;
+            }
         }
+        pose.bend+=1.54f*prepare;
         pose.left.Add(fall,0,4,4,-4,-4);
         pose.right.Add(fall,0,3,3,-3,-2);
         pose.sway*=turn;

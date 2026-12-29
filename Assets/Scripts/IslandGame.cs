@@ -532,7 +532,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             self.root.position+=Vector3.up*DewSkiff.Bob(clock);
             self.root.localRotation*=Quaternion.Euler(0,0,DewSkiff.Roll(clock));
         }
-        hearths.Pose(self,pose,0,clock);
+        hearths.Pose(self,pose,0,clock,houseSpot,houseBeat);
         hearths.Pose(friend,together?guest:default,1,clock);
         if(dew!=null)dress.Pose(self,craft,dew);
         bool guestLow=together && !guest.hopping && (guest.mode==0 || guest.mode==3) &&

@@ -4,6 +4,7 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 using static EchoPassage;
 
+[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 public static class EchoChecks {
     static void Need(bool ok,string message){
         if(!ok)throw new InvalidOperationException("Echo: "+message);

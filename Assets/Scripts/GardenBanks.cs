@@ -2,7 +2,35 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 using static ForestMesh;
 
+// Each shoreline tuft has its own vertices. Keep its random draws even
+// when it would fill a boat, so no other patch or flower moves.
+internal sealed partial class ForestMesh {
+    internal void OmitTuft(int start){
+        int count=p.Count-start;
+        if(count<=0)return;
+        p.RemoveRange(start,count);normals.RemoveRange(start,count);
+        colors.RemoveRange(start,count);grain.RemoveRange(start,count);uv.RemoveRange(start,count);
+        if(leafBases!=null && leafBases.Count>start)leafBases.RemoveRange(start,leafBases.Count-start);
+        void Trim(System.Collections.Generic.List<int> faces){
+            int n=faces.Count;
+            while(n>=3 && faces[n-1]>=start)n-=3;
+            faces.RemoveRange(n,faces.Count-n);
+        }
+        Trim(ids);Trim(hard);
+    }
+}
+
 internal sealed partial class WaterGarden {
+    // The islands and their pools are built before the two boats are
+    // spawned. Reserve a strip along each keel, including oar clearance.
+    bool InsideHull(Vector3 point,float radius){
+        if(id>1)return false;
+        var q=point+origin-WildAtlas.Region.Berth(id);
+        q.y=0;
+        var x=Vector3.Cross(Y,WildAtlas.Region.Shoreward(id));
+        q-=x*Clamp(Vector3.Dot(x,q),-1.41f,1.41f);
+        return q.sqrMagnitude<radius*radius;
+    }
     // Plant on the actual shoreline, not on a perfect ellipse. Several small
     // patches with clear gaps frame the view from both sides of the lagoon.
     void ShoreThickets(MeshCollider field,IslandPools.Pool lake,ForestMesh m,ForestMesh fine){
@@ -22,6 +50,7 @@ internal sealed partial class WaterGarden {
             var green=id==5?C(0x4990a1):id==3?C(0x64856d):id==1?C(0x9b973f):leaf;
             for(int k=0;k<n;k++){
                 var at=p+along*fine.Range(-.81f,.81f)+outwards*fine.Range(-.17f,.73f);
+                int first=m.VertexCount,leaves=fine.VertexCount;
                 float h=fine.Range(.38f,.87f)*(1.14f+.43f*Cos(j*1.71f));
                 // Offsetting the bank sample can move a clump onto a steep
                 // shelf. Find the bed under this root, even below the water.
@@ -73,6 +102,7 @@ internal sealed partial class WaterGarden {
                     }
                     fine.RootFrom(start,a,spike.y-a.y);
                 }
+                if(InsideHull(at,2.29f)){m.OmitTuft(first);fine.OmitTuft(leaves);}
             }
         }
     }
@@ -92,6 +122,7 @@ internal sealed partial class WaterGarden {
                 if(world.pools.At(p)!=null||!field.Raycast(new Ray(p+Y*34,-Y),out var hit,72))continue;
                 if(hit.normal.y<.58f || (hit.point-world.chart.Home(id)).sqrMagnitude<7)continue;
                 var q=hit.point-origin-Y*.052f;
+                int first=m.VertexCount,leaves=fine.VertexCount;
                 float h=fine.Range(.36f,.97f);
                 if(j%4==0 && primary){
                     var d=Rad(angle);
@@ -115,7 +146,10 @@ internal sealed partial class WaterGarden {
                             grass*fine.Range(.59f,1.09f),3,true);
                     }
                 }
-                if(j%3!=1)continue;
+                if(j%3!=1){
+                    if(InsideHull(q,1.38f)){m.OmitTuft(first);fine.OmitTuft(leaves);}
+                    continue;
+                }
                 var tip=q+Y*h;
                 int start=fine.VertexCount;
                 fine.Tube(q,tip,.016f,.009f,grass,4,3,false);
@@ -131,6 +165,7 @@ internal sealed partial class WaterGarden {
                     }
                 }
                 fine.RootFrom(start,q,h);
+                if(InsideHull(q,1.38f)){m.OmitTuft(first);fine.OmitTuft(leaves);}
             }
         }
         // Clear the centre of each dive route, with floating leaves along the rim.

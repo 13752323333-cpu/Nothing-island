@@ -85,6 +85,7 @@ internal static class InkManual {
 }
 
 // A scroll has a complete base effect without any gear.
+[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 internal sealed class InkTechnique {
     internal readonly int Seconds,Mana;
     internal readonly float Power;

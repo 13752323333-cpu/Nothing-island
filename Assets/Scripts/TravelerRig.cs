@@ -22,6 +22,53 @@ internal sealed class TravelerRig {
     readonly int eyelid,cornea,smile,brow,right,left;
     static readonly Material[][] paints=new Material[2][];
 
+    // Treat the forearm and cupped palm as a single lever. Aiming the
+    // wrist at a point, then rotating it back, can fold the hand through
+    // the held object. Here the actual pad is the end effector.
+    internal static void Hold(Side arm,Vector3 goal,Vector3 pole,float weight,float dt){
+        if(weight<=.0001f)return;
+        var shoulder=arm.arm.bone;
+        var elbow=arm.forearm.bone;
+        var upper=elbow.position-shoulder.position;
+        var lower=arm.Hand-elbow.position;
+        float a=upper.magnitude,b=lower.magnitude;
+        var reach=goal-shoulder.position;
+        if(reach.sqrMagnitude<.0001f)return;
+        float distance=Mathf.Clamp(reach.magnitude,
+            Mathf.Sqrt(a*a+b*b+2*a*b*Mathf.Cos(119*Mathf.Deg2Rad)),
+            Mathf.Sqrt(a*a+b*b+2*a*b*Mathf.Cos(17*Mathf.Deg2Rad)));
+        var axis=reach.normalized;
+        var outward=Vector3.ProjectOnPlane(pole,axis);
+        if(outward.sqrMagnitude<.0001f)outward=Vector3.ProjectOnPlane(upper,axis);
+        float along=(a*a-b*b+distance*distance)/(2*distance);
+        var target=axis*along+outward.normalized*Mathf.Sqrt(Mathf.Max(0,a*a-along*along));
+        var armGoal=Quaternion.FromToRotation(upper,target)*shoulder.rotation;
+        var forearmGoal=Quaternion.FromToRotation(lower,axis*distance-target)*elbow.rotation;
+        // Limit the complete pose from the previous frame, before the
+        // normal FK pass. Two competing local speed limits could leave
+        // the hands suspended above a prop even at full weight.
+        var from=shoulder.localRotation;
+        var lowerFrom=elbow.localRotation;
+        shoulder.rotation=armGoal;
+        var lowerTo=Quaternion.Inverse(elbow.parent.rotation)*forearmGoal;
+        float w=1-Mathf.Pow(1-Mathf.Clamp01(weight),60*dt);
+        float limit=dt>=1?180:dt*342;
+        var upperTo=Quaternion.Slerp(from,shoulder.localRotation,w);
+        shoulder.localRotation=Quaternion.RotateTowards(arm.upperStart,upperTo,limit);
+        elbow.localRotation=Quaternion.RotateTowards(arm.lowerStart,Quaternion.Slerp(lowerFrom,lowerTo,w),limit);
+        // The wrist contributes to the pad length. Interpolation at a
+        // change of task can still straighten the actual elbow even when
+        // the target lies on the allowed arc. Keep a little flexion.
+        var humerus=elbow.position-shoulder.position;
+        var radius=arm.palm.bone.position-elbow.position;
+        float bend=Vector3.Angle(humerus,radius);
+        if(bend<7 || bend>127){
+            var normal=Vector3.Cross(humerus,radius);
+            if(normal.sqrMagnitude<1e-9f)normal=Vector3.Cross(humerus,-pole);
+            elbow.rotation=Quaternion.AngleAxis(Mathf.Clamp(bend,7,127)-bend,normal)*elbow.rotation;
+        }
+    }
+
     internal sealed class Joint {
         public readonly Transform bone;
         readonly Quaternion basis,inverse,rest;
@@ -49,6 +96,7 @@ internal sealed class TravelerRig {
         public readonly Joint[] fingers,knuckles,tips,digits;
         readonly Vector3 toePad,heelPad,handCentre;
         public float extension=1;
+        internal Quaternion upperStart,lowerStart;
         public Vector3 Tip=>digits[0].bone.TransformPoint(toePad);
         public Vector3 Heel=>foot.bone.TransformPoint(heelPad);
         public Vector3 Hand=>palm.bone.TransformPoint(handCentre);

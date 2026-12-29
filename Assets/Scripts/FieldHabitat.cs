@@ -19,13 +19,16 @@ internal sealed partial class WildAtlas {
         }
         // Moor only at a low, dry lip of a substantial pool. Face the aisle
         // towards dry land. Reserve the story ferry and the starting bridge.
+        internal static Vector3 Berth(int island)=>island==0?new Vector3(24.39f,-1.05f,-17.02f):
+            new Vector3(-398.52f,4.59f,313.04f);
+        internal static Vector3 Shoreward(int island)=>Rad((island==0?4:44)*PI/48);
         void FindBerth(){
             // Surveyed boat ramps. The rest of the small pools are occupied
             // by a quest, a landing, or the working ferry. Use the cooked bed,
             // not the original slope under the water.
             if(id!=0 && id!=1)return;
-            var point=id==0?new Vector3(24.39f,-1.05f,-17.02f):new Vector3(-398.52f,4.59f,313.04f);
-            var front=Rad((id==0?4:44)*PI/48);
+            var point=Berth(id);
+            var front=Shoreward(id);
             float bed=IslandContact.Surface(point,1.24f);
             if(Abs(point.y-bed)>.41f)return;
             point.y=bed;

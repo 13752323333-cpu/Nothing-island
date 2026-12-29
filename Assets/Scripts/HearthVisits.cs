@@ -296,16 +296,18 @@ public sealed partial class IslandGame {
                 if(VisitMove(dt,3.48f))EndVisit();
                 return;
             case VisitStep.Cross:
-                visitBlend=MoveTowards(visitBlend,0,dt*5);
+                visitBlend=MoveTowards(visitBlend,0,dt*3.11f);
                 if(!VisitMove(dt,2.83f))return;
                 if(visitGoal==l.lip+Vector3.up*.06f){
                     houseStep=VisitStep.Climb;visitAge=0;
                 }else EndVisit();
                 return;
             case VisitStep.Climb:
-                visitBlend=MoveTowards(visitBlend,1,dt*5);
+                visitBlend=MoveTowards(visitBlend,1,dt*2.68f);
                 if(Abs(climb)<.01f)return;
-                float y=Clamp(p.y+climb*dt*1.67f,l.foot.y+.035f,l.lip.y+.06f);
+                // Scale the cadence to the real spacing of the rungs.
+                float pace=Max(l.Height/6.1f,Clamp(l.Rise*2.32f,.68f,.897f));
+                float y=Clamp(p.y+climb*dt*pace,l.foot.y+.035f,l.lip.y+.06f);
                 visitGoal=new Vector3(l.foot.x,y,l.foot.z);
                 float old=p.y;
                 p=motor.Displace(visitGoal-p);
@@ -324,12 +326,12 @@ public sealed partial class IslandGame {
                 }else if(climb<0 && p.y<=l.foot.y+.165f)EndVisit();
                 return;
             case VisitStep.Busy:
-            visitBlend=MoveTowards(visitBlend,1,dt*(s.use==Use.Row?2.08f:3.1f));
+                visitBlend=MoveTowards(visitBlend,1,dt*(s.Sitting?1.89f:2.25f));
                 if(s.use==Use.Row)visitPhase=Clamp01((visitAge-actionTime)/1.15f);
                 if(!s.Sitting && !s.Reading && !s.Lens)WorkStep(dt);
                 return;
             case VisitStep.Stand:
-                visitBlend=MoveTowards(visitBlend,0,dt*4.1f);
+                visitBlend=MoveTowards(visitBlend,0,dt*2.48f);
                 if(visitBlend==0)EndVisit();
                 break;
         }

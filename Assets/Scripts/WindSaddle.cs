@@ -52,6 +52,27 @@ internal sealed partial class SkyCaravan {
                 float start=.22f+j*.19f;
                 Braid(t=>Drape(.5f+.33f*t,start+.15f*t)+up*.007f,seam,.013f,7);
             }
+            // Side leaves curl around the heels and lead to the two
+            // handles. All sizes stay in the rider's local coordinates.
+            var heel=Spirit.Stirrup(s);
+            var grip=Spirit.Rein(s);
+            var face=Spirit.StirrupAngle(s);
+            Vector3 Rest(float t,float a){
+                float r=Pow(Max(0,Sin(PI*t)),.66f);
+                return heel+face*new Vector3(.079f*r*Cos(a),-.022f+.018f*r*Sin(a),.275f*t-.064f);
+            }
+            m.Coat(0,10,11,Rest,(u,v)=>Color.Lerp(deep,seam,.39f+.33f*Sin(v)));
+            Braid(t=>Rest(t,PI),gold,.011f,9);Braid(t=>Rest(t,0),gold,.011f,9);
+            Braid(t=>Vector3.Lerp(Pad(.73f,s==1?.516f:PI-.516f),heel+forward*.089f,t)+
+                up*(.019f*Sin(PI*t)),deep,.045f,11);
+            Braid(t=>Vector3.Lerp(Drape(.91f,.422f),heel-forward*.036f,t)+
+                right*(s*.052f*Sin(PI*t)),gold,.013f,9);
+            var baseGrip=new Vector3(s*.163f,.106f,.324f);
+            Braid(t=>Vector3.Lerp(baseGrip,grip,t)+new Vector3(-s*.035f*Sin(t*PI),0,.047f*Sin(t*PI)),leaf,.029f,13);
+            Braid(t=>grip+right*(.204f*t-.102f),gold,.021f,10);
+            for(int j=-1;j<=1;j+=2)
+                Braid(t=>Vector3.Lerp(baseGrip+right*(j*.035f),grip+right*(j*.096f),t)+
+                    new Vector3(j*.043f*Sin(PI*t),0,.071f*Sin(PI*t)),gold,.009f,11);
             var tip=Drape(.5f,.97f);
             m.Coat(1,6,9,(t,a)=>tip+new Vector3(.025f*Cos(a)*Sin(t*PI),.055f-.118f*t,.037f*Sin(a)*Sin(t*PI)),(t,a)=>gold);
         }

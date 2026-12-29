@@ -2,6 +2,7 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 
 // Stable wardrobe order. No jewelry can teach, bind or replace a technique.
+[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 internal sealed class InkJewel {
     internal readonly int Price;
     internal readonly string Passive;

@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using UnityEngine;
 using static VillageMesh;
+using static UnityEngine.Mathf;
 
 internal sealed partial class IslandFolk {
     // Walk from the same arrival point as a new visitor. A conversation
@@ -226,11 +227,74 @@ internal sealed partial class Islander {
         try{
             for(int i=0;i<7;i++){
                 using var a=new Islander(i,mat);
-                foreach(int hz in new[]{24,60,120})frames+=a.SampleMovement(hz);
+                foreach(int hz in new[]{24,60,120}){
+                    frames+=a.SampleMovement(hz);
+                    frames+=a.CheckRest(hz,mat);
+                }
             }
         }finally{Object.DestroyImmediate(mat);}
         Debug.Log("Villager motion passed: "+frames+" poses, seven rigs, 24/60/120 Hz.");
     }
+
+    int CheckRest(int hz,Material fabric){
+        var house=new HearthMap.House("sleep",new GameObject().transform,4,null);
+        var joints=new[]{upper,other,elbow,palm,Wrist(-1),Wrist(1),leftFoot.thigh,leftFoot.shin,
+            rightFoot.thigh,rightFoot.shin,head,spine};
+        var previous=new Quaternion[joints.Length];
+        float speed=0,peakWrist=0,elbowMin=180,elbowMax=0,knee=0,slip=0;
+        var origin=Y*12;
+        house.origin.position=origin;
+        var at=origin+V(-1.02f,0,.44f);
+        house.center=origin;
+        Equip(false);
+        MoveHome(at,X);
+        int frames=8*hz;
+        string point=null;
+        var anchors=new Vector3[2];
+        try{
+            for(int i=0;i<frames;i++){
+                float t=(float)i/hz;
+                float u=Clamp01(Min(t-1,6-t)/1.57f);
+                if(u>0){
+                    Sleep(house,u,t,fabric);
+                }else{
+                    if(tucked){Wake();MoveHome(at,X);}
+                    Pose(t,1f/hz,at+X*4,false,0,false);
+                }
+                for(int j=0;j<joints.Length;j++){
+                    var q=joints[j].localRotation;
+                    float rate=Quaternion.Angle(q,previous[j])*hz;
+                    if(!float.IsFinite(q.w))throw new System.InvalidOperationException(joints[j].name);
+                    if(i>0 && rate>speed){speed=rate;point=joints[j].name+"@"+t.ToString("F3");}
+                    previous[j]=q;
+                }
+                for(int s=-1;s<2;s+=2){
+                    var leg=s==1?rightFoot:leftFoot;
+                    var arm=s==1?upper:other;
+                    var sleeve=s==1?elbow:palm;
+                    var wrist=Wrist(s);
+                    var angle=Vector3.Angle(sleeve.position-arm.position,wrist.position-sleeve.position);
+                    elbowMin=Min(elbowMin,angle);elbowMax=Max(elbowMax,angle);
+                    peakWrist=Max(peakWrist,Quaternion.Angle(Quaternion.identity,wrist.localRotation));
+                    knee=Max(knee,Vector3.Angle(leg.shin.position-leg.thigh.position,leg.shoe.position-leg.shin.position));
+                    int k=s<0?0:1;
+                    if(t<=1 || u<=0 || u>.28f)continue;
+                    if(anchors[k]==Vector3.zero)anchors[k]=at+Quaternion.LookRotation(X)*leg.ankle*scale;
+                    var planted=leg.shoe.position;
+                    float dangle=Max(0,.76f-.902f*scale)*SmoothStep(0,1,InverseLerp(.012f,.407f,u));
+                    // The flower keeper's shoes lift straight up when the
+                    // mattress rises above the reach of the shorter legs.
+                    slip=Max(slip,Vector3.Distance(anchors[k]+Y*dangle,planted));
+                }
+            }
+            string m=$"SLEEP {id} {hz} Hz {speed:F0} {point} wrist {peakWrist:F1} elbows {elbowMin:F1}..{elbowMax:F1} knees {knee:F1} shoe {slip:F3}";
+            if(speed>=635 || peakWrist>=32 || elbowMax>138 || elbowMin<2 || knee>134 || slip>.009f)
+                throw new System.InvalidOperationException(m);
+            Debug.Log(m);
+            return frames;
+        }finally{UnityEngine.Object.DestroyImmediate(house.origin.gameObject);}
+    }
+
 
     int SampleMovement(int hz){
         void Check(bool valid,string task){

@@ -2,6 +2,7 @@ using System;
 
 // The catalogue and its page order may change. Saved IDs never depend on
 // page order. The first 48 match Piece, including the eight learned plans.
+[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 internal static class IslandItems {
     internal const int Home=49, Clear=60, Wear=61, Herb=73, Flower=77, Pet=81;
     internal const int Bell=88, Compass=89, Chart=90, Camera=91, Florist=92,

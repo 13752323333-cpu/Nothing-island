@@ -6,6 +6,7 @@ using static UnityEngine.Mathf;
 
 // All parts are cut in the same upright pose (+Z is forward). A pivot can
 // therefore carry the cloth, hand and its tool without a skinning seam.
+[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 internal sealed class VillageMesh {
     internal const int Linen=0,Hair=1,Skin=2,Gold=3,Glaze=4,Wick=5,Eye=6,Wood=7,Silk=8,Felt=9,Complexion=10;
     internal const float Tau=2*PI;

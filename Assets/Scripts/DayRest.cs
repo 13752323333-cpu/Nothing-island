@@ -6,6 +6,7 @@ internal sealed partial class Islander {
     Transform cover;
     SkinnedMeshRenderer skirt;
     bool tucked;
+    readonly Quaternion[] atBed=new Quaternion[8];
     internal bool Equipped {get;private set;}=true;
     internal void Equip(bool useTool){
         if(Equipped==useTool)return;
@@ -22,7 +23,7 @@ internal sealed partial class Islander {
         if(cover)cover.gameObject.SetActive(false);
         if(skirt)skirt.enabled=true;
         drape.localScale=eyes.localScale=Vector3.one;
-        drape.localRotation=spine.localRotation=head.localRotation=Quaternion.identity;
+        drape.localRotation=Quaternion.identity;
         head.localPosition=neck;
         ResetMotion();
     }
@@ -69,7 +70,12 @@ internal sealed partial class Islander {
     // All the existing skinned leg bones stay in the same skeleton.
     internal void Sleep(HearthMap.House room,float amount,float t,Material fabric){
         if(!tucked){
+            if(gait==null)Arrive();
             tucked=true;
+            atBed[6]=spine.localRotation;atBed[7]=head.localRotation;
+            atBed[0]=upper.localRotation;atBed[1]=other.localRotation;
+            atBed[2]=elbow.localRotation;atBed[3]=palm.localRotation;
+            atBed[4]=Wrist(1).localRotation;atBed[5]=Wrist(-1).localRotation;
             Equip(false);
             if(hat)hat.gameObject.SetActive(false);
             ResetStance();
@@ -78,32 +84,55 @@ internal sealed partial class Islander {
             drape.localScale=Vector3.one;
             drape.localRotation=Quaternion.identity;
         }
-        float sit=SmoothStep(0,1,InverseLerp(0,.44f,amount));
-        float lie=SmoothStep(0,1,InverseLerp(.32f,.96f,amount));
+        float sit=SmoothStep(0,1,InverseLerp(.012f,.407f,amount));
+        float lie=SmoothStep(0,1,InverseLerp(.36f,.96f,amount));
         float breath=Sin(t*(elder?1.14f:1.43f)+id*1.7f);
+        float shift=Sin(t*.356f+id*.937f);
         var flat=Quaternion.LookRotation(Y,Z);
         var turn=Quaternion.Slerp(Quaternion.LookRotation(X),flat,lie);
-        var hip=Vector3.Lerp(V(-1.02f,1.098f*scale,.44f),V(-1.72f,.76f,.48f),sit);
+        // Settle on the near edge before turning onto the bed. Turn
+        // around the pelvis, not the shoes, so the back clears the edge.
+        var hip=V(-1.02f-.51f*scale*sit,Lerp(HipCentre.y*scale,.76f,sit),.44f);
         var pillow=V(-2.263f,.875f,1.554f);
-        var feet=Vector3.Lerp(hip-turn*Y*(1.098f*scale),pillow-Z*(2.028f*scale),lie);
+        var rest=pillow-Z*((2.028f-HipCentre.y)*scale);
+        var feet=Vector3.Lerp(hip,rest,lie)-turn*HipCentre*scale;
         root.SetPositionAndRotation(room.At(feet),room.heading*turn);
-        float bend=82*sit*(1-lie);
         void RestLeg(Feet leg){
-            var thigh=Quaternion.Euler(-bend,leg.sign*lie*3,0);
+            // Hold the shoe at its starting point until the near leg
+            // comes up. A shorter resident's feet can leave the floor.
+            float u=SmoothStep(0,1,InverseLerp(.357f+leg.sign*.035f,.905f+leg.sign*.039f,amount));
+            float up=Max(0,.76f-.902f*scale)*sit;
+            var axis=(leg.ankle-leg.hip)*scale+Y*(HipCentre.y*scale-hip.y+up)+Z*(.51f*scale*sit);
+            var data=leg.leg;
+            data.Fit(axis,axis.magnitude,Quaternion.identity,Z+X*(leg.sign*.19f),
+                out var thigh,out var shin,out _,out _);
+            float arc=4*u*(1-u);
+            thigh=Quaternion.Slerp(thigh,Quaternion.Euler(-4,leg.sign*3,0),u)*Quaternion.Euler(-20*arc,0,0);
+            shin=Quaternion.Slerp(shin,Quaternion.Euler(3,0,0),u)*Quaternion.Euler(-11*arc,0,0);
             leg.thigh.localRotation=thigh;
-            leg.shin.SetLocalPositionAndRotation(leg.hip+thigh*(leg.knee-leg.hip),Quaternion.identity);
-            leg.shoe.SetLocalPositionAndRotation(leg.shin.localPosition+leg.ankle-leg.knee,
-                Quaternion.Euler(lie*16,leg.sign*lie*13,0));
+            leg.shin.SetLocalPositionAndRotation(leg.hip+thigh*(leg.knee-leg.hip),shin);
+            leg.shoe.SetLocalPositionAndRotation(leg.shin.localPosition+shin*(leg.ankle-leg.knee),
+                Quaternion.Euler(17*u-6*arc,leg.sign*(7+6*u),0));
         }
         RestLeg(leftFoot);RestLeg(rightFoot);
-        spine.localRotation=Quaternion.Euler(6*(1-lie)+(3.93f+.64f*breath)*lie,0,0);
+        float support=Phrase(amount,0,.21f,.354f,.62f);
+        float ease=SmoothStep(0,1,InverseLerp(.13f,.85f,amount));
+        float bend=SmoothStep(0,1,InverseLerp(0,.19f,amount));
+        spine.localRotation=Quaternion.Slerp(atBed[6],
+            Quaternion.Euler(3.4f+14*support+.64f*breath,4*support,lie*1.24f*shift),bend);
         head.localPosition=neck;
-        head.localRotation=Quaternion.Euler(6+3*lie,-lie*(25+2*breath),-4*lie);
-        eyes.localScale=V(1,Lerp(1,.062f,SmoothStep(0,1,InverseLerp(.43f,.86f,amount))),1);
-        upper.localRotation=Quaternion.Euler(-3,0,-8);
-        other.localRotation=Quaternion.Euler(0,0,7);
-        elbow.localRotation=Quaternion.Euler(34,-65,9);
-        palm.localRotation=Quaternion.Euler(22,49,0);
+        float side=id%2==0?-1:1;
+        head.localRotation=Quaternion.Slerp(atBed[7],
+            Quaternion.Euler(6+3*lie-7*support,side*lie*(21+4*shift+breath),side*4*lie),bend);
+        float shut=SmoothStep(0,1,InverseLerp(.48f,.87f,amount));
+        eyes.localScale=V(1,Lerp(1,.062f,shut),1);
+        lids.SetBlendShapeWeight(0,100*shut);
+        upper.localRotation=Quaternion.Slerp(atBed[0],Quaternion.Euler(-3-17*support,0,-8-1.1f*breath),sit);
+        other.localRotation=Quaternion.Slerp(atBed[1],Quaternion.Euler(-4+19*support,0,7+1.3f*breath),sit);
+        elbow.localRotation=Quaternion.Slerp(atBed[2],Quaternion.Euler(32,-62,8+shift),ease);
+        palm.localRotation=Quaternion.Slerp(atBed[3],Quaternion.Euler(22,49,2),ease);
+        Wrist(1).localRotation=Quaternion.Slerp(atBed[4],Quaternion.Euler(7,2,-5),ease);
+        Wrist(-1).localRotation=Quaternion.Slerp(atBed[5],Quaternion.Euler(-5,3,7),ease);
         bool spread=amount>.65f;
         if(skirt.enabled!=(amount<.94f))skirt.enabled=amount<.94f;
         if(cover.gameObject.activeSelf!=spread)cover.gameObject.SetActive(spread);

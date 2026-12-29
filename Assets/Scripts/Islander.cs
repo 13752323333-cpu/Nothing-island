@@ -55,16 +55,16 @@ internal sealed partial class Islander : System.IDisposable {
         eyes=Piece(head,H,"眼睑",m=>Gaze(m,false),BindBlink);
         BindSmile(mat);
         upper=Piece(spine,Arm(1),"右袖",m=>Sleeve(m,1));
-        elbow=Piece(upper,Bend(1),"腕与指节",m=>Cuff(m,1),id==4?BindElbow:null);
+        elbow=Piece(upper,Bend(1),"腕与指节",m=>Cuff(m,1),(t,m,p)=>BindHand(1,t,m,p));
         other=Piece(spine,Arm(-1),"左袖",m=>Sleeve(m,-1));
-        palm=Piece(other,Bend(-1),"招手",m=>Cuff(m,-1),id==4?BindElbow:null);
-        tool=Piece(ToolSide==1?elbow:palm,ToolOrigin,"手艺 · "+IslandFolk.Roles[id],Craft);
+        palm=Piece(other,Bend(-1),"招手",m=>Cuff(m,-1),(t,m,p)=>BindHand(-1,t,m,p));
+        tool=Piece(Wrist(ToolSide),ToolOrigin,"手艺 · "+IslandFolk.Roles[id],Craft);
         head.localScale=Vector3.one*HeadSize;
         neck=head.localPosition;
         root.localScale=Vector3.one*scale;
     }
 
-    float attention,gesture,talk,salute;
+    float attention,gesture,talk,salute,offer,unfold;
     Vector3 lastGrip,gripSpeed,sway,swaySpeed;
     bool trackingGrip;
 
@@ -74,7 +74,7 @@ internal sealed partial class Islander : System.IDisposable {
         SmoothStep(0,1,InverseLerp(start,high,t))*(1-SmoothStep(0,1,InverseLerp(release,end,t)));
 
     void ResetMotion(){
-        attention=gesture=talk=salute=0;
+        attention=gesture=talk=salute=offer=unfold=0;
         trackingGrip=false;
     }
 
@@ -97,6 +97,21 @@ internal sealed partial class Islander : System.IDisposable {
         float glance=Phrase(phase,.02f,.93f,2.48f,3.82f);
         float strike=id==4?work*(Phrase(phase,.32f,.93f,1.06f,1.31f)+
             .82f*Phrase(phase,1.39f,1.87f,1.93f,2.17f)):0;
+        // A slow look precedes the lift. The hand presents the work
+        // before the elbow relaxes. Each job has its own up-beat.
+        float prepare=work*Phrase(phase,.03f,.38f,.47f,1.08f);
+        float settle=work*Phrase(phase,2.23f,3.21f,3.45f,4.41f);
+        float cue=id switch{
+            0=>inspect-.21f*prepare+.24f*settle,     // trim the wick
+            1=>inspect+.19f*settle,                  // ease the scroll open
+            2=>.6f*inspect+.33f*settle,             // plant the oar
+            3=>inspect+.3f*prepare-.17f*settle,     // bring the bloom close
+            4=>strike,                               // two hammer blows
+            5=>inspect-.16f*prepare,                 // turn towards the stars
+            _=>inspect+.35f*settle                   // let the key settle
+        };
+        offer=Lerp(offer,cue,1-Exp(-dt*(id==4?21:10)));
+        unfold=Lerp(unfold,offer,1-Exp(-dt*(id==4?19:8)));
         float answer=Repeat(clock,2.73f);
         float accent=talk*(Phrase(answer,.06f,.32f,.39f,.84f)+
             .58f*Phrase(answer,1.1f,1.38f,1.55f,2.03f));
@@ -112,39 +127,40 @@ internal sealed partial class Islander : System.IDisposable {
             4=>11+4*glance,5=>7-24*glance,_=>19+6*glance
         };
         float stoop=(elder?5.2f:1.1f)+.81f*breath+3.1f*walk;
-        float nod=salute*(Paired?7:3)*Sin(callAge*4.2f)+accent*(elder?3.8f:5.4f);
+        float nod=salute*(Paired?8:4)*Sin(callAge*4.2f)+accent*(elder?3.8f:5.4f);
+        float bow=salute*Phrase(callAge,.08f,.43f,.51f,1.04f)*(elder?8:Paired?6:3);
         float shift=Sin(clock*1.13f)*(1-walk);
         // Let the head find a visitor first. Shoulders follow more slowly
         // and rotate against the leading leg while walking.
         float chestYaw=attention*yaw*.26f+work*aside*.36f+5.4f*roll+turnLead*5;
-        float bend=stoop+work*(down-8)*.18f+.53f*nod+gesture*(id==3?5:2)-strike*4;
+        float bend=stoop+work*(down-8)*.18f+.53f*nod+gesture*(id==3?5:2)-strike*5+bow+prepare*2.27f;
         float tilt=shift*1.97f-lean*.92f-turnLead*2.4f+(id==3?-3.1f:0)*gesture;
         spine.localRotation=Quaternion.Slerp(spine.localRotation,Quaternion.Euler(bend,chestYaw,tilt),1-Exp(-dt*8));
         head.localPosition=neck+Y*(.007f*breath+stepRise);
         float gaze=Lerp(Equipped?aside:shift*7,yaw*.74f,attention);
         float chin=Lerp(Equipped?down:4,pitch,attention);
         float cant=(id==3?4.6f:2.4f)*Sin(clock*1.37f)-gesture*3.4f-tilt*.48f;
-        var focus=Quaternion.Euler(chin-stoop+nod+11*near,
+        var focus=Quaternion.Euler(chin-stoop+nod+11*near-.54f*bow,
             gaze+(Paired?0:ToolSide*17)*near+turnLead*10-3*roll,cant);
-        head.localRotation=Quaternion.Slerp(head.localRotation,focus,1-Exp(-dt*14));
+        head.localRotation=EaseJoint(head.localRotation,focus,dt,14,312);
         float blink=Repeat(t+id*.7f,3.19f+id*.179f);
         float close=100*Max(Phrase(blink,.01f,.087f,.132f,.245f),Phrase(callAge,.25f,.327f,.363f,.48f));
         if(Abs(lids.GetBlendShapeWeight(0)-close)>.01f)lids.SetBlendShapeWeight(0,close);
 
         float wave=salute*(elder?.82f:1);
         float flick=wave*(Sin((callAge-.27f)*12.3f)+.24f*Sin(callAge*19));
-        float follow=1-Exp(-dt*14);
         if(!Equipped){
             trackingGrip=false;
-            LooseArm(1,upper,elbow,breath,0,0,accent,follow);
-            LooseArm(-1,other,palm,breath,wave,flick,.35f*accent,follow);
+            LooseArm(1,upper,elbow,breath,0,0,accent,dt);
+            LooseArm(-1,other,palm,breath,wave,flick,.35f*accent,dt);
             return;
         }
         if(Paired){
             // Both pivots share Y and Z. Rotating only around their common
             // X axes keeps both grip points exact even when the torso turns.
-            float reach=gesture*(id==3?17:11)+2.6f*breath+salute*5+accent*4;
-            float raise=inspect*(id==1?17:id==5?13:7)+gesture*(id==1?11:7)+salute*8+accent*3;
+            float reach=gesture*(id==3?17:11)+2.6f*breath+salute*5+accent*4+offer*(id==5?6:4);
+            foreach(var w in handBones)w.localRotation=Quaternion.RotateTowards(w.localRotation,Quaternion.identity,dt*218);
+            float raise=unfold*(id==1?16:id==5?13:9)+gesture*(id==1?11:7)+salute*8+accent*3;
             TakeInBothHands(Quaternion.Euler(-reach,0,0),Quaternion.Euler(reach-raise,0,0),dt);
             tool.localRotation=Quaternion.identity;
             return;
@@ -152,22 +168,26 @@ internal sealed partial class Islander : System.IDisposable {
         var sleeve=ToolSide>0?upper:other;
         var wrist=ToolSide>0?elbow:palm;
         float amplitude=id switch{0=>23,2=>6,4=>27,_=>31};
-        float lift=amplitude*gesture+inspect*(id==0?16:id==6?26:3)+strike*33+accent*(id==2?1:4);
+        float lift=amplitude*gesture+offer*(id==0?16:id==6?26:id==4?35:4)+accent*(id==2?1:4);
         float swing=ToolSide*roll*(id==2?2:8);
         var shoulder=Quaternion.Euler(swing-1.8f*breath-lift*.54f,0,ToolSide*(lift*.14f+2*salute));
         var forearm=Quaternion.Euler(-lift-1.8f*Sin(clock*1.49f),
             ToolSide*(1.5f*breath-lift*.37f),id==6?inspect*8:0);
-        sleeve.localRotation=Quaternion.Slerp(sleeve.localRotation,shoulder,follow);
-        wrist.localRotation=Quaternion.Slerp(wrist.localRotation,forearm,1-Exp(-dt*(id==4?22:12)));
+        sleeve.localRotation=EaseJoint(sleeve.localRotation,shoulder,dt,17,242);
+        wrist.localRotation=EaseJoint(wrist.localRotation,forearm,dt,id==4?23:12,264);
+        var tip=Wrist(ToolSide);
+        var aim=Quaternion.Euler((id==4?-12:id==6?-6:4)*unfold+1.14f*breath,ToolSide*3*accent,
+            id==0?5*unfold:id==6?-7*unfold:2*gesture);
+        tip.localRotation=EaseJoint(tip.localRotation,aim,dt,id==4?18:10,138);
         LooseArm(-ToolSide,ToolSide>0?other:upper,ToolSide>0?palm:elbow,
-            breath,wave,flick,accent+.38f*gesture,follow);
+            breath,wave,flick,accent+.38f*gesture,dt);
 
-        if(id==0 || id==6)Suspend(wrist,dt,breath,inspect);
+        if(id==0 || id==6)Suspend(tip,dt,breath,unfold);
         else if(id==2){
             // A long oar should stay nearly vertical as the boatman turns.
-            tool.localRotation=Quaternion.Inverse(wrist.rotation)*root.rotation*
+            tool.localRotation=Quaternion.Inverse(tip.rotation)*root.rotation*
                 Quaternion.Euler(1.8f*roll+2.2f*inspect,3*breath,-1.4f);
-        }else tool.localRotation=Quaternion.Euler(-strike*10,3*breath,0);
+        }else tool.localRotation=Quaternion.identity;
     }
 
     void TakeInBothHands(Quaternion arms,Quaternion wrists,float dt){
@@ -185,23 +205,35 @@ internal sealed partial class Islander : System.IDisposable {
                 palm.localRotation=Quaternion.Slerp(palm.localRotation,wrists,k);
                 return;
             }
+            foreach(var w in handBones)if(Quaternion.Angle(w.localRotation,Quaternion.identity)>.01f)return;
             tool.gameObject.SetActive(true);
         }
         upper.localRotation=other.localRotation=arms;
         elbow.localRotation=palm.localRotation=wrists;
     }
 
+    static Quaternion EaseJoint(Quaternion from,Quaternion target,float dt,float rate,float limit){
+        return Quaternion.RotateTowards(from,Quaternion.Slerp(from,target,1-Exp(-rate*dt)),dt*limit);
+    }
     void LooseArm(int side,Transform shoulder,Transform forearm,float breath,float wave,
-                  float flick,float accent,float blend){
+                  float flick,float accent,float dt){
         var rest=Equipped?Quaternion.identity:Quaternion.FromToRotation(Grip(side)-Bend(side),
-            V(.154f*side,-1,.252f));
+            V(.154f*side,-1,Paired?.465f:.328f));
         float swing=side*roll*(elder?13:id==3?23:19)*(1-wave);
-        var arm=Quaternion.Euler(swing-1.9f*breath-26*wave-9*accent,0,
-            side*(3+14*wave+6*accent+1.4f*breath));
-        var hand=Quaternion.Euler(-100*wave-26*accent-3*breath-6*walk,
-            -side*(wave*9+accent*13),side*(wave*6-flick*23-accent*6))*rest;
-        shoulder.localRotation=Quaternion.Slerp(shoulder.localRotation,arm,blend);
-        forearm.localRotation=Quaternion.Slerp(forearm.localRotation,hand,blend);
+        float lead=side>0?.73f:1;
+        float curl=salute*(elder?.91f:1);
+        var arm=Quaternion.Euler(swing-1.9f*breath-33*wave-11*accent,0,
+            side*(3+17*wave+6*accent+1.4f*breath));
+        var hand=Quaternion.Euler(-92*wave-26*accent-3*breath-6*walk,
+            -side*(wave*9+accent*13),side*(wave*6-flick*12-accent*6))*rest;
+        // Let the wave travel through the sleeve, elbow and wrist. The
+        // upper arm is quiet during the return flick at the fingertips.
+        shoulder.localRotation=EaseJoint(shoulder.localRotation,arm,dt,18,248);
+        forearm.localRotation=EaseJoint(forearm.localRotation,hand,dt,12.8f,349);
+        var tip=Wrist(side);
+        var finish=Quaternion.Euler(-8*wave+6*accent+3*breath*lead+3*side*roll,
+            side*6*accent,-side*(15*flick+4*curl));
+        tip.localRotation=EaseJoint(tip.localRotation,finish,dt,10,177);
     }
 
     // Integrate the hanging lamp and key in world space. A change in grip

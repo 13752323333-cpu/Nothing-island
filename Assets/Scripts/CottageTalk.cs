@@ -1,5 +1,6 @@
 // The questions come from what can be seen on the shelf in each home.
 // Directions still use the live map and quest state from the outdoor visit.
+[Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 internal sealed partial class IslandFolk {
     readonly struct Visit {
         internal readonly string hello,again,ask,reply,last;

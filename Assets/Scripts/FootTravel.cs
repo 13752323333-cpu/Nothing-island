@@ -118,16 +118,24 @@ internal sealed class FootTravel {
                 distance-=pull;
                 point=origin+axis;
             }
-            axis/=distance;
+            Fit(axis,distance,facing,facing*Z,out thigh,out shin,out var knee,out var bend);
+            Knee=origin+knee;Flexion=bend;
+        }
+
+        // When sitting down the shin can be almost horizontal. Use an
+        // upward pole there so a flat seat can't flip the knee backwards.
+        internal void Fit(Vector3 axis,float distance,Quaternion facing,Vector3 guide,
+                          out Quaternion thigh,out Quaternion shin,out Vector3 knee,out float bend){
+            axis/=Max(.0001f,distance);
             // Restrict the hinge by its chord length. The positive root
             // always places the patella in front of the leg, even at rest.
             float d=Clamp(distance,Sqrt(a*a+b*b+2*a*b*Cos(132*Deg2Rad)),span*.9993f);
-            Vector3 pole=Vector3.ProjectOnPlane(facing*Z,axis);
+            Vector3 pole=Vector3.ProjectOnPlane(guide,axis);
             if(pole.sqrMagnitude<.0001f)pole=Vector3.ProjectOnPlane(Y,axis);
             float along=(a*a-b*b+d*d)/(2*d);
             Vector3 f=axis*along+pole.normalized*Sqrt(Max(0,a*a-along*along));
             Vector3 g=axis*d-f;
-            Knee=origin+f;Flexion=Vector3.Angle(f,g);
+            knee=f;bend=Vector3.Angle(f,g);
             thigh=Quaternion.FromToRotation(facing*upper,f)*facing;
             shin=Quaternion.FromToRotation(facing*lower,g)*facing;
         }

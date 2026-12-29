@@ -69,21 +69,35 @@ internal sealed partial class Islander {
         }
     }
 
-    // The smith's sleeves end above the elbow. Skin the entire exposed arm
-    // across that hinge so that a raised hammer never opens a seam.
-    static void BindElbow(Transform wrist,Mesh mesh,Material material){
-        var sleeve=wrist.parent;
+    // The free hands have a short wrist lever in addition to the elbow.
+    // Keep the smith's uncovered sleeve seam on the upper arm. Split the
+    // wrist along the forearm axis, also for the raised ferryman's grip.
+    readonly Transform[] handBones=new Transform[2];
+    float HandScale=>id==4?1.21f:id==3?.946f:id==0?.876f:1;
+    Transform Wrist(int s)=>handBones[s>0?1:0];
+    void BindHand(int s,Transform forearm,Mesh mesh,Material material){
+        var sleeve=forearm.parent;
+        var finger=Grip(s)-Bend(s);
+        var along=finger.normalized;
+        var wrist=handBones[s>0?1:0]=new GameObject(s==1?"右手腕":"左手腕").transform;
+        wrist.SetParent(forearm,false);
+        wrist.localPosition=finger-along*(.086f*HandScale);
         var points=mesh.vertices;
         var weights=new BoneWeight[points.Length];
-        for(int i=0;i<points.Length;i++)
-            weights[i]=Between(0,1,SmoothStep(0,1,InverseLerp(.088f,-.078f,points[i].y)));
-        mesh.bindposes=new[]{sleeve.worldToLocalMatrix*wrist.localToWorldMatrix,Matrix4x4.identity};
+        for(int i=0;i<points.Length;i++){
+            float depth=Vector3.Dot(along,points[i]-wrist.localPosition);
+            float hand=SmoothStep(0,1,InverseLerp(-.042f,.038f,depth));
+            weights[i]=id==4 && points[i].y>-.078f?
+                Between(0,1,SmoothStep(0,1,InverseLerp(.088f,-.078f,points[i].y))):Between(1,2,hand);
+        }
+        mesh.bindposes=new[]{sleeve.worldToLocalMatrix*forearm.localToWorldMatrix,Matrix4x4.identity,
+            wrist.worldToLocalMatrix*forearm.localToWorldMatrix};
         mesh.boneWeights=weights;
-        var part=wrist.gameObject.AddComponent<SkinnedMeshRenderer>();
-        part.rootBone=wrist;
-        part.bones=new[]{sleeve,wrist};
+        var part=forearm.gameObject.AddComponent<SkinnedMeshRenderer>();
+        part.rootBone=forearm;
+        part.bones=new[]{sleeve,forearm,wrist};
         part.sharedMesh=mesh;
-        part.localBounds=new Bounds(-Y*.091f,Vector3.one*1.027f);
+        part.localBounds=new Bounds(-Y*.061f,Vector3.one*1.268f);
         part.sharedMaterial=material;
         part.quality=SkinQuality.Bone2;
         part.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.TwoSided;
@@ -118,7 +132,7 @@ internal sealed partial class Islander {
         var side=Vector3.ProjectOnPlane(X,dir).normalized;
         var up=Vector3.Cross(dir,side);
         bool smith=id==4,rolled=smith || id==2 || id==6;
-        float scale=smith?1.21f:id==3?.946f:id==0?.876f:1;
+        float scale=HandScale;
         float length=(b-a).magnitude;
         var wrist=b-dir*(.086f*scale);
         float elbowSize=rolled?(smith?.086f:.065f):id==3?.114f:id==0?.087f:.098f;

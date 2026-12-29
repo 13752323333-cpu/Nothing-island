@@ -44,24 +44,43 @@ internal static class RainFinale {
     // gaze directly, leaving the flight motor, foot contacts and partner alone.
     public static SpiritGestures.Pose Acting(float t,bool together){
         var pose=new SpiritGestures.Pose();
-        float reach=Ease(t,14.6f,16.09f)-Ease(t,18.08f,20.13f);
-        float other=together?Ease(t,14.98f,16.5f)-Ease(t,18.36f,20.29f):reach*.31f;
-        float open=Ease(t,17.4f,19.62f)-Ease(t,20.27f,22.34f);
-        float bow=Ease(t,0,.69f)-Ease(t,1.18f,2.79f);
-        float catchDrop=Ease(t,15.45f,16.83f)-Ease(t,18.04f,19.56f);
-        pose.right.Add(reach,74,39,-4,-10,6,48,.65f,16);
-        pose.left.Add(other,68,42,-2,-11,4,50,.69f,18);
-        pose.right.Add(catchDrop,0,0,0,5,0,22,.34f);
-        pose.left.Add(catchDrop*other,0,0,0,6,0,17,.28f);
-        pose.left.Add(open,35,7,42,-6,5,11,.77f);
-        pose.right.Add(open,42,11,48,-5,-7,16,.87f);
-        pose.bend=6*bow+4*reach-4*open;
-        pose.twist=4*reach-3*open;pose.sway=-.45f*reach;
-        pose.attention=Max(reach,Max(bow,open));
-        pose.pitch=-12*bow-17*reach+8*open;
-        pose.yaw=13*reach;
-        pose.close=bow+.77f*(Ease(t,17.76f,18.33f)-Ease(t,18.62f,19.33f));
-        pose.smile=Ease(t,16.27f,17.68f)-Ease(t,20.47f,22.36f);
+        float Arc(float a,float b,float c,float d)=>Ease(t,a,b)-Ease(t,c,d);
+        float listen=Arc(0,.76f,1.17f,2.52f);
+        float ring=Arc(.63f,1.36f,1.53f,2.77f);
+        float release=Arc(Bronze,1.78f,2.41f,3.91f);
+        float turn=Arc(Return-.32f,14.87f,15.12f,16.33f);
+        float open=Arc(Shower,19.64f,20.08f,22.21f);
+        float first=Arc(14.55f,16,17.74f,19.51f);
+        void Catch(ref SpiritGestures.Arm arm,float hit,float strength){
+            // The gaze leads the shoulder. Turn the palm up just before
+            // the drop, yield to contact, then unfold the fingers.
+            float dt=hit-Drop;
+            float raise=Arc(hit-1.66f,hit-.19f,hit+1.58f,hit+3.28f)*strength;
+            float fold=Arc(hit-1.46f,hit-.43f,hit+1.31f,hit+3.12f)*strength;
+            float cup=Arc(hit-1.08f,hit-.07f,hit+1.48f,hit+2.89f)*strength;
+            float touch=Arc(hit,hit+.19f,hit+.26f,hit+.79f)*strength;
+            float give=Arc(Shower+dt,19.29f+dt,20.17f+dt,Duration-.63f+dt);
+            arm.Add(raise,74,0,-5,0,0,0,.13f,14);
+            arm.Add(fold,0,39,0,0,0,36,.24f,4);
+            arm.Add(cup,0,0,0,-9,5,29,.58f);
+            arm.Add(touch,-5,-3,1,7,-3,-3,-.26f);
+            arm.Add(give,39,9,47,-6,5,14,.78f);
+        }
+        pose.right.Add(ring,47,29,5,-5,3,16,.4f,9);
+        pose.right.Add(release,16,7,26,8,5,14,.56f);
+        pose.left.Add(listen,13,31,9,-8,-4,17,.32f);
+        pose.left.Add(turn,12,27,5,-3,2,11,.21f,10);
+        Catch(ref pose.right,Drop,1);
+        Catch(ref pose.left,Drop+.38f,together?.95f:.29f);
+        pose.bend=7*listen-4*release+4*first-5*open;
+        pose.twist=-6*ring+6*release-7*turn+5*first-3*open;
+        pose.sway=-.48f*first+.45f*turn+.38f*ring;
+        pose.attention=Max(first,Max(listen,Max(turn,open)));
+        pose.pitch=-10*listen-14*release-16*first+8*open;
+        pose.yaw=7*ring-12*turn+14*first-(together?19:0)*Arc(16.19f,16.69f,17.2f,18.11f);
+        pose.close=listen+.77f*Arc(17.76f,18.33f,18.62f,19.33f);
+        pose.smile=Arc(16.28f,17.68f,20.43f,22.36f);
+        pose.wing=.34f*release+.47f*open;
         return pose;
     }
     public static float Turn(float t)=>115*(Ease(t,12.27f,14.94f)-Ease(t,19.03f,22.42f));
