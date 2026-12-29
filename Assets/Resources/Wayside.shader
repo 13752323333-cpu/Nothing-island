@@ -12,6 +12,7 @@ Shader "Kongling/Wayside" {
         float _Breeze;
         float4 _Answer;
         float4 _MailLight,_MailDye;
+        float _LetterLit;
         float4 _BellLeft,_BellRight;
         float2x2 Rotary(float angle){
             float c=cos(angle),s=sin(angle);
@@ -26,7 +27,16 @@ Shader "Kongling/Wayside" {
             float3 q=v.vertex.xyz;
             float time=_Breeze+_Answer.z;
             float wake=_Answer.x;
-            if(k>=23.5 && k<30.5){
+            if(abs(k-34.)<.25){
+                float2x2 twist=Rotary(.27*_Breeze+_Answer.y*1.49);
+                q.xy=mul(twist,q.xy-float2(0.,4.623))+float2(0.,4.623);
+                normal.xy=mul(twist,normal.xy);
+            }else if(abs(k-31.)<.25){
+                float u=v.texcoord1.x;
+                float breeze=sin(u*5.561-time*4.16);
+                q.z+=u*.102*breeze;
+                q.y+=u*(.036*cos(u*4.-time*2.61)-.081*_LetterLit);
+            }else if(k>=23.5 && k<30.5){
                 float2x2 swing=Rotary(.215*BellSwing(k));
                 q.yz=mul(swing,q.yz-float2(2.84,0))+float2(2.84,0);
                 normal.yz=mul(swing,normal.yz);
@@ -65,6 +75,8 @@ Shader "Kongling/Wayside" {
                 p.y-=.197*f*push.z;
             }else if(abs(k-4.)<.2){
                 float wind=.073*sway+.027*sin(p.z*4.+q.y*7.4+time*4.2);
+                if(_MailLight.w>.5 && abs(fmod(_MailLight.w-1.,6.)-2.)<.1)
+                    wind*=smoothstep(.01,1.316,3.01-q.y);
                 p.z+=wind*(.632+wake)*smoothstep(0.,1.16,q.y);
                 p.x+=wind*.31;
             }else if(abs(k-10.)<.2){
@@ -127,7 +139,17 @@ Shader "Kongling/Wayside" {
                 float3 q=i.local;
                 float2 grain=float2(q.x*.47+q.z*.86,q.y+.12*q.x);
                 float3 patina=tex2D(_Bark,grain*.721).rgb;
-                if(k>=23.5 && k<30.5){
+                if(k>33.5){
+                    strength=.467;
+                    color+=fresnel*float3(.196,.122,.076);
+                }else if(k>32.5){
+                    float halo=.5+.5*sin(3.194*_Breeze+q.x*2.37+q.z*5.73);
+                    strength=.162;glow=.17+.591*halo+wake*.19;
+                }else if(k>30.5){
+                    color=lerp(color,float3(.217,.791,.694),_LetterLit*.82);
+                    glow=.191+.164*wake+.091*_LetterLit;
+                    strength=k>31.5?.381:.083;
+                }else if(k>=23.5 && k<30.5){
                     float age=abs(BellSwing(k));
                     color*=.82+.43*patina;
                     color+=fresnel*float3(.212,.146,.074);

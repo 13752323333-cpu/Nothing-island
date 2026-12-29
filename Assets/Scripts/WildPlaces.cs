@@ -88,7 +88,7 @@ internal sealed partial class WildPlaces : System.IDisposable {
     readonly Transform root=new GameObject("七岛 · 林野拾遗").transform;
     readonly Material paint=new Material(Resources.Load<Shader>("Wayside"));
     readonly MaterialPropertyBlock response=new MaterialPropertyBlock();
-    static readonly int Answer=Shader.PropertyToID("_Answer");
+    static readonly int Answer=Shader.PropertyToID("_Answer"),LetterLit=Shader.PropertyToID("_LetterLit");
     internal WildPlaces(Meadow world){
         meadow=world;
         atlas=new WildAtlas(world);
@@ -146,7 +146,10 @@ internal sealed partial class WildPlaces : System.IDisposable {
     }
     void Pose(Scene s){
         response.SetVector(Answer,new Vector4(s.response,s.turn,.001f*(s.stop.seed%16181),s.seen?1:0));
-        if(s.post>=0)atlas.rims[s.post].Light(response,false);
+        if(s.post>=0){
+            atlas.rims[s.post].Light(response,false);
+            response.SetFloat(LetterLit,s.crowned?1:0);
+        }
         else RimSurface.Unlit(response);
         VistaFade.Set(response,0,s.coverage);
         s.view.SetPropertyBlock(response);

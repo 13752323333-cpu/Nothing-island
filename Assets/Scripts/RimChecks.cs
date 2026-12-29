@@ -195,17 +195,33 @@ public static class RimChecks {
         float t=0;
         int peak=0;
         var signal=new MaterialPropertyBlock();
+        var letters=new RimLetters();
+        var roofs=new HashSet<Mesh>();
+        long peakTris=0;
         foreach(var r in world.chart.rim){
             var site=world.wild.posts[r.index];
             var at=r.Box+r.facing*1.3f-up;
             camera.transform.SetPositionAndRotation(r.landing+up*3,Quaternion.LookRotation(-r.facing));
-            site.blessed=t;
+            site.crowned=false;
             for(int j=0;j<106;j++){
+                if(j==4){
+                    Need(letters.Open(r.index),"already open "+r.index);
+                    site.blessed=t;site.crowned=letters.Read(r.index);
+                }
                 var q=at+up*21;
                 t+=.05f;
                 world.wake.Tick(t,.05f,q,j<44,at);
                 world.wild.Step(camera.transform,q,world.wake,t);
+                if(j==3 || j==4 || j==105){
+                    site.view.GetPropertyBlock(signal);
+                    Need(signal.GetFloat("_LetterLit")== (j<4?0f:1f),"letter wax "+r.index+" frame "+j);
+                }
                 if(j==38){
+                    var roof=site.filter.sharedMesh;
+                    Need(roofs.Add(roof),"shared workshop "+r.index);
+                    long tris=roof.GetIndexCount(0)/3;
+                    Need(tris>0 && tris<=42000,"workshop budget "+r.index);
+                    peakTris=System.Math.Max(peakTris,tris);
                     Need(site.response>.693f && site.inside && site.seen,"guest "+r.index);
                     site.view.GetPropertyBlock(signal);
                     var source=signal.GetVector("_MailLight");
@@ -217,6 +233,20 @@ public static class RimChecks {
             }
             Need(!site.inside && site.response<.001f,"failed to settle "+r.index);
         }
+        var restored=new RimLetters(letters.Mask);
+        foreach(var r in world.chart.rim){
+            var site=world.wild.posts[r.index];
+            site.crowned=restored.Read(r.index);
+            camera.transform.SetPositionAndRotation(r.landing+up*2,Quaternion.LookRotation(-r.facing));
+            t+=.05f;
+            world.wake.Tick(t,.05f,r.Box-up,false,default);
+            world.wild.Step(camera.transform,r.Box-up,world.wake,t);
+            site.view.GetPropertyBlock(signal);
+            Need(signal.GetFloat("_LetterLit")==1 && signal.GetVector("_MailLight").w==r.index+1,
+                "return to workshop "+r.index);
+            Need(world.wild.RimDrops==0,"return capacity "+r.index);
+        }
+        Debug.Log($"MAIL {roofs.Count} seals, near meshes and revisits, peak {peakTris} triangles");
         Debug.Log($"MAIL companion and post effects {106*RimSurface.Count} frames, peak {peak}, zero drops");
     }
 }

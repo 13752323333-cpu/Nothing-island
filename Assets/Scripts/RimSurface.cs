@@ -155,6 +155,18 @@ internal sealed partial class RimSurface {
         var p=Center+local;
         var coord=Quaternion.Inverse(rotation)*(p-lodge)/PostScale;
         float shade=Max(.84f*Spot(coord,2.17f),Spot(coord-forward*1.483f,.719f));
+        // Tighten contact at the outer feet of the actual workshop. This
+        // goes in the existing occlusion channel, not an extra texture.
+        float x=coord.x,z=coord.z;
+        float Contact(float a,float b,float radius)=>Spot(new Vector3(a,0,b),radius);
+        float edge=(index%6) switch {
+            1=>Contact(Abs(x)-2.08f,z-.66f,.817f),
+            2=>Contact(Abs(x)-1.84f,Abs(z)-1.06f,.721f),
+            4=>Max(Contact(x+.745f,z+.575f,1.63f),Contact(Abs(x-1.237f)-.756f,z+.394f,.728f)),
+            5=>Contact(Abs(x)-1.552f,z-.099f,.729f),
+            _=>Contact(x,z+.527f,1.676f)
+        };
+        shade=Max(shade,edge);
         foreach(var item in grove)shade=Max(shade,.91f*Spot(p-item.prop.P,2.413f*item.prop.s));
         foreach(var stop in sites)shade=Max(shade,.97f*Spot(p-stop.point,1.78f*stop.size));
         return shade;

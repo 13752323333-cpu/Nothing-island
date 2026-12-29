@@ -21,7 +21,7 @@ internal sealed partial class WaysideCraft {
             case 4:Pottery();break;
             case 5:Rookery();break;
         }
-        Postbox();
+        Postbox(island%6);
         if(fine){
             for(int j=-1;j<=1;j+=2){
                 Pebbles(V(j*2.27f,.03f,.61f),.62f);
@@ -29,7 +29,7 @@ internal sealed partial class WaysideCraft {
             }
         }
     }
-    void Postbox(){
+    void Postbox(int craft){
         var q=V(0,1.097f,1.483f);
         Timber(q-Y*1.72f,q,.13f,Oak);
         Timber(q-Y*1.48f,q-Y*.78f,.222f,Slate,true,1,Rock);
@@ -40,13 +40,15 @@ internal sealed partial class WaysideCraft {
         BoardBox(q+V(0,.129f,.218f),V(.53f,.067f,.021f),Ink,false,Metal);
         if(!fine)return;
         BoardBox(q+V(0,-.093f,.235f),V(.354f,.196f,.021f),Cream,false,Paper);
-        Orb(q+V(0,-.092f,.267f),.048f,Rose,Glaze);
+        Seal(q,craft);
         for(int i=-1;i<=1;i+=2){
             Timber(q+V(.17f*i,0,.248f),q+V(0,-.106f,.248f),.0081f,Old,false,1,Metal);
         }
         Ring(q+V(0,-.538f,0),X,Z,.136f,.017f,Gold);
         Timber(q+V(.392f,.013f,.015f),q+V(.392f,.758f,.015f),.028f,Gold,false);
-        m.Quad(q+V(.4f,.771f,0),q+V(.715f,.701f,0),q+V(.627f,.623f,.021f),q+V(.4f,.525f,0),Rose,Silk);
+        m.Web(Pennon,7,4,(u,v)=>q+V(.394f+u*(.449f+.129f*Cos(PI*2*v)),
+            .847f-v*.296f-.071f*u,.016f+.086f*Sin(6.1f*u)),
+            (u,v)=>v<.026f || v>.973f || u>.974f?Gold:Rose);
     }
     void BeaconHouse(){
         var foot=V(0,0,-.453f);
@@ -67,6 +69,7 @@ internal sealed partial class WaysideCraft {
             Timber(window-Y*.158f+axis*.046f,window+Y*.151f+axis*.046f,.014f,Old,false);
         }
         var head=foot+Y*deck;
+        LanternHouse(foot,head);
         Timber(head-Y*.143f,head+Y*.167f,1.27f,Oak,true);
         for(int i=0;i<12;i++){
             float a=Tau*i/12;
@@ -95,6 +98,7 @@ internal sealed partial class WaysideCraft {
     void Rigger(){
         float height=4.348f+.438f*design;
         var mast=V(-.786f,0,-.257f);
+        Rigging(mast,height);
         Timber(mast-Y*.618f,mast+Y*height,.142f,Oak,true,.422f);
         Timber(mast+V(-1.52f,height*.83f,0),mast+V(2.711f,height*.83f,0),.088f,Cedar);
         var beam=mast+Y*(height*.837f);
@@ -129,6 +133,7 @@ internal sealed partial class WaysideCraft {
         }
     }
     void PrintHouse(){
+        Loom();
         var dye=Color.Lerp(accent,Night,.28f);
         for(int s=-1;s<=1;s+=2)for(int j=-1;j<=1;j+=2)
             Pier(V(1.84f*s,-.63f,1.06f*j),4.19f,Bark);
@@ -144,7 +149,8 @@ internal sealed partial class WaysideCraft {
             float x=(j-2)*.665f;
             float length=1.56f+.281f*Sin(3.48f*j+1.1f*design);
             var q=beam+V(x,.021f,.127f);
-            var tone=j%3==0?accent:j%3==1?warm:dye;
+            var tone=design==0 && j==2?Cream:design==1 && j%2==1?Night:
+                j%3==0?accent:j%3==1?warm:dye;
             int n=fine?21:7;
             Vector3 Cloth(float u,float v)=>q+V(u*.282f,-v*length,.109f*Sin(5*v)+.036f*Cos(6*u));
             for(int i=0;i<n;i++){
@@ -152,11 +158,7 @@ internal sealed partial class WaysideCraft {
                 m.Quad(Cloth(-1,v),Cloth(1,v),Cloth(1,b),Cloth(-1,b),i==n-2?Gold:tone,Silk);
             }
             if(!fine)continue;
-            for(int t=1;t<=3;t++){
-                float v=t*.227f;
-                var c=Cloth(0,v)+Z*.083f;
-                m.Quad(c+Y*.128f,c+X*.103f,c-Y*.128f,c-X*.103f,j%3==1?accent:Cream,Silk);
-            }
+            DyeMark(j,Cloth,j%3==1?accent:Cream);
             for(int i=-4;i<=4;i++){
                 var p=Cloth(i*.22f,1);
                 m.Tube(p,p-Y*(.093f+.036f*Cos(i*3)),.014f,.01f,Rope,4,Silk,false);
@@ -175,6 +177,7 @@ internal sealed partial class WaysideCraft {
     }
     void Orrery(){
         var q=Y*2.841f-Z*.557f;
+        Almanac(q);
         Timber(V(0,-.52f,-.557f),q-Y*1.286f,.545f,Slate,true,.43f,Rock);
         for(int j=0;j<3;j++){
             float r=.828f-.112f*j;
@@ -237,6 +240,7 @@ internal sealed partial class WaysideCraft {
         m.Tube(mouth-Z*.04f,mouth+Z*.072f,.451f,.426f,Ink,19,Rock,false);
         m.Tube(mouth+Z*.072f,mouth+Z*.091f,.347f,.321f,Flame,17,Lamp,false);
         var rack=V(1.237f,0,-.394f);
+        Firing(kiln,rack,mouth);
         for(int s=-1;s<=1;s+=2)Pier(rack+V(s*.756f,-.7f,0),3.29f,Bark);
         for(int j=0;j<3;j++){
             var board=rack+Y*(.31f+j*.721f);
@@ -258,6 +262,7 @@ internal sealed partial class WaysideCraft {
         // house gets a separate platform, entrance, perch and tiled cap.
         float h=3.541f+design*.313f;
         var perch=V(0,h,-.536f);
+        Colony(perch);
         Timber(perch-Y*(h+.811f),perch-Y*.072f,.297f,Bark,true,.583f,Trunk);
         for(int i=0;i<5;i++){
             var d=Rad(i*Tau/5);
