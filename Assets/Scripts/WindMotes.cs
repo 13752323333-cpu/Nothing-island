@@ -242,14 +242,16 @@ internal sealed partial class WindMotes : System.IDisposable {
         Dot(w,.093f,Color.white,glow);
         if(speaking)brush.Arc(w,x,up,.19f+.11f*pulse,t*3.12f,1.46f*PI,.021f,shell,.697f*glow);
     }
+    readonly SpellFigures figures=new SpellFigures();
     public void Draw(Meadow world,ShoreKin kin,RainStory story,Vector3 p,Transform camera,float t,float dt,
         float fog,bool guide,Vector3 destination,bool surface,bool speaking,Vector3 flare,int isle,float age,bool wide,
         ShoreVisit scene=null,InkDuel fight=null,RainRitual ritual=null,bool resting=false,float replyAge=10,Spirit player=null,WalkRoute route=null,
-        DeepSea water=null,Islander resident=null){
+        DeepSea water=null,Islander resident=null,Spirit guest=null){
         lens=camera;
         brush.Begin(camera.position,t);
         bool submerged=water!=null && water.Active;
         bool reading=submerged && water.ReadingPage;
+        figures.Show(!reading && (world.Habits?.portrait==null || fight?.Active==true));
         if(submerged)Currents(water,t);
         if(fight==null || !fight.Active)lastDuel=null;
         if(world.Habits?.portrait!=null && fight?.Active!=true){
@@ -258,6 +260,7 @@ internal sealed partial class WindMotes : System.IDisposable {
             brush.Flush();
             return;
         }
+        if(!reading)figures.Draw(player,fight,t,guest,Wash);
         DrawWash(fight,t,player);
         if(fight!=null && fight.Active)Clash(fight,p+Y);
         else if(scene!=null && scene.Active && scene.Site>=0 && kin.Island>=0)TraceScene(world,kin,scene,p,t,player);
@@ -324,10 +327,12 @@ internal sealed partial class WindMotes : System.IDisposable {
     }
     internal void Show(bool value){
         if(!value){traceTime=-1;Shader.SetGlobalVector(Track,Vector4.zero);}
+        figures.Show(value);
         brush.Show(value);
     }
     public void Dispose(){
         Shader.SetGlobalVector(Track,Vector4.zero);
+        figures.Dispose();
         brush.Dispose();
     }
 }

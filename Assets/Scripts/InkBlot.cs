@@ -4,6 +4,34 @@ using static UnityEngine.Mathf;
 // One continuous drop with a curling tip, two ink eddies and a small golden
 // seed. This geometry has no collider and is shared by the detached knots.
 internal sealed partial class ForestMesh {
+    // Folded wet strokes around the seed. The same brush is drawn wide,
+    // drooping or tight to the centre according to the host's mood. UV0.y
+    // is distance along a stroke and keeps its root still on the body.
+    void InkStroke(float turn,float lift,bool echo){
+        const int steps=22;
+        for(int j=0;j<=steps;j++){
+            float u=j/(float)steps;
+            float a=turn+3.49f*u;
+            var normal=Rad(a);
+            var tip=Vector3.up;
+            float radius=.47f+u*.66f;
+            float h=-.47f+u*lift-.18f*Sin(PI*1.63f*u);
+            if(echo){radius+=.058f;h+=.17f*Sin(PI*u);}
+            var center=normal*radius+tip*h;
+            float w=(echo?.039f:.148f)*(.047f+Pow(Max(0,Sin(PI*u)),.68f));
+            int k=p.Count;
+            var tilt=(tip*.87f+normal*.31f).normalized;
+            for(int i=-1;i<=1;i++){
+                var n=(normal+tip*(i*.28f)).normalized;
+                var q=center+(i==0?normal*.31f:i*tilt)*w;
+                Point(q,n,echo?C(0x9c7cdf):i==0?C(0x39265d):C(0x180f2e),4);
+                uv[uv.Count-1]=new Vector2(4,u);
+            }
+            if(j==0)continue;
+            Face(k-3,k-2,k,false);Face(k-2,k+1,k,false);
+            Face(k-2,k-1,k+1,false);Face(k-1,k+2,k+1,false);
+        }
+    }
     internal Mesh InkDrop(){
         const int rows=24,sides=32;
         Vector3 Drop(float t,float a){
@@ -30,6 +58,8 @@ internal sealed partial class ForestMesh {
         }
         for(int k=0;k<3;k++){
             float phase=k*2*PI/3;
+            InkStroke(phase-.76f,1.61f-.44f*k,false);
+            InkStroke(phase-.84f,1.61f-.44f*k,true);
             Vector3 Curl(float u){
                 float angle=phase+5.6f*u;
                 float r=.35f+.56f*Sin(u*PI*.81f);
@@ -56,6 +86,11 @@ internal sealed partial class ForestMesh {
                 .021f,C(0xffcfa3),26,false,.04f);
         }
         Bead(heart-Vector3.up*.409f,.038f,C(0xffeda8),2);
-        return Bake("离身墨 · 回旋");
+        var drop=Bake("离身墨 · 回旋");
+        var box=drop.bounds;
+        // Include the loose tips under the largest angry or grieving bend.
+        box.Expand(new Vector3(1.46f,1.84f,1.46f));
+        drop.bounds=box;
+        return drop;
     }
 }

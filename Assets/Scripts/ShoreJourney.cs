@@ -283,7 +283,7 @@ public sealed partial class IslandGame {
         // Only its glowing ribbon would cross the resident's face.
         motes.Draw(meadow,kin,rain,p,view.transform,windClock,dt,fog,path && !witnessLens.BesideResident,dest,
             !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise,visitShore,duel,ritual,rest,answerAge,self,footpath,deep,
-            TownSquare && villagers!=null && villagers.Distance<7.6f?villagers.Actor:null);
+            TownSquare && villagers!=null && villagers.Distance<7.6f?villagers.Actor:null,friend);
     }
     bool PauseWay=>deep.Active && !rain.Free(deep.Isle) &&
         ((deep.Isle==TideMoment.Pearl && rain.Promise && !rain.Away) ||

@@ -45,7 +45,7 @@ internal sealed partial class InkSigns {
     }
     static float PulseLength(int id)=>id==0?.48f:.79f;
     internal void BeginMotion(int id){
-        Last=id;Pulse=PulseLength(id);
+        Last=id;Pulse=PulseLength(id);riposte=false;
     }
     internal void Performed(int id,float delay){
         var action=equipped.Equipped(id);

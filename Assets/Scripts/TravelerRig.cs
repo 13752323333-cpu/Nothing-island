@@ -43,6 +43,7 @@ internal sealed class TravelerRig {
     }
     internal sealed class Side {
         internal readonly FootTravel.Leg leg;
+        internal readonly Vector3 humerus,radius,handPad;
         public readonly Joint thigh,calf,foot,toes,clavicle,arm,forearm,palm,forewing,hindwing,petal;
         public readonly Vector3 forearmAxis,handAxis,knuckleAxis,fanAxis;
         public readonly Joint[] fingers,knuckles,tips,digits;
@@ -77,6 +78,9 @@ internal sealed class TravelerRig {
             heelPad=foot.bone.InverseTransformPoint(model.TransformPoint(new Vector3(heel.x,0,heel.z-.031f)));
             handCentre=palm.bone.InverseTransformPoint(Vector3.Lerp(palm.bone.position,fingers[1].bone.position,.83f));
             Vector3 Local(Transform bone)=>model.parent.InverseTransformPoint(bone.position);
+            humerus=Local(forearm.bone)-Local(arm.bone);
+            radius=Local(palm.bone)-Local(forearm.bone);
+            handPad=model.parent.InverseTransformPoint(Hand)-Local(palm.bone);
             leg=new FootTravel.Leg((int)side,Local(thigh.bone),Local(calf.bone),Local(foot.bone),
                 model.parent.InverseTransformPoint(Heel),Local(toes.bone),model.parent.InverseTransformPoint(Tip));
         }

@@ -81,7 +81,7 @@ public sealed class Spirit {
     }
 
     readonly Quaternion[] stepPose=new Quaternion[8];
-    float groundOffset;
+    float groundOffset,brace,castTurn;
     void GroundPose(float mix,bool land,Vector3 p,float floor,float other,float tuck,float dt){
         if(land){
             float baseY=floor> -90 && Mathf.Abs(floor-p.y)<.38f?floor-p.y:0;
@@ -216,11 +216,14 @@ public sealed class Spirit {
         float skim=Mathf.SmoothStep(0,1,skimPhase)*(1-lift)*(1-swim)*(1-sit)*(1-hop);
         float vertical=dt<.0001f?0:travel.y/dt;
         float time=t+(Male?.83f:0);
-        var cast=rainShot>=0?default:new InkSigns.Stroke(Signs,Casting);
+        var cast=rainShot>=0?default:new InkSigns.Cue(Signs,Casting);
         float casting=cast.weight;
         var acting=gestures.Step(dt,cut,speed,vertical,bank,skim,lift,swim,sit,reach,tuck,time,casting>0);
         if(rainShot>=0)acting=RainFinale.Acting(rainShot,joined);
         cast.Accent(ref acting);
+        brace=cut?cast.Brace:Mathf.MoveTowards(brace,cast.Brace,dt*6.7f);
+        castTurn=cut?cast.Hip:Mathf.MoveTowards(castTurn,cast.Hip,dt*90);
+        tuck+=brace*.91f*(1-sit)*(1-swim);
 
         float elapsed=cut?1:dt;
         float tide=time*2.4f;
@@ -249,6 +252,7 @@ public sealed class Spirit {
         float roll=(1.2f*Mathf.Sin(1.38f*time)-bank*(5+7*lift)-acting.sway*2.2f)*(1-sit);
         twist=Mathf.Lerp(twist,stride.Pelvis+reach*3.2f+.46f*wind,planted);
         roll=Mathf.Lerp(roll,stride.Bank-bank*1.7f-acting.sway,planted);
+        twist+=castTurn*(1-.59f*walking);
         body.localRotation=Quaternion.Euler(0,twist,roll)*Flex(tilt);
         float sway=(.016f*Mathf.Sin(1.61f*time)+.019f*acting.sway)*(1-sit)*(1-lift);
         sway=Mathf.Lerp(sway,stride.Sway+.006f*breath+.011f*acting.sway,planted);
@@ -379,6 +383,15 @@ public sealed class Spirit {
             shoulder+=gesture.lift;elbow+=gesture.fold;spread+=gesture.spread;
             palm+=gesture.palm;wrist+=gesture.roll;
             cast.Pose(i,ref shoulder,ref elbow,ref spread,ref palm,ref wrist,ref gesture);
+            // Targets are relative to the fitted rest angles, not world
+            // Euler angles. Guard the final sum after layering gestures.
+            shoulder=Mathf.Clamp(shoulder,-56,147);
+            elbow=Mathf.Clamp(elbow,3,102);
+            spread=Mathf.Clamp(spread,-21,73);
+            palm=Mathf.Clamp(palm,-26,23);
+            wrist=Mathf.Clamp(wrist,-19,19);
+            gesture.turn=Mathf.Clamp(gesture.turn,-70,73);
+            gesture.across=Mathf.Clamp(gesture.across,-32,42);
             locks=Mathf.Max(locks,Ease(4,35,shoulder));
             float invite=i==0?reach:0;
             float cup=s*(gesture.turn+65*invite-8*swim-32*sit);
@@ -387,12 +400,15 @@ public sealed class Spirit {
             // A small clavicle lift leads the elbow. Split palm rotation
             // between the forearm and wrist to keep the hand rounded.
             a.clavicle.Follow(Quaternion.Euler(0,-s*(2*reach+4*high),s*(5*high+.9f*breath)),elapsed,22,103);
-            var arms=Quaternion.AngleAxis(wrap+s*(cast.fan-(Male?16:15)*sit),Vector3.up)*Quaternion.AngleAxis(s*spread,Vector3.forward);
-            a.arm.Follow(arms*Flex(shoulder),elapsed,14+7*casting+15*walking,235+185*casting+239*walking);
+            var arms=Quaternion.AngleAxis(wrap+s*(cast.Fan(i)-(Male?16:15)*sit),Vector3.up)*Quaternion.AngleAxis(s*spread,Vector3.forward);
             var forearm=Quaternion.AngleAxis(-s*((Male?20:19)*sit+gesture.across),Vector3.up)*Flex(elbow);
-            a.forearm.Follow(forearm*Quaternion.AngleAxis(.59f*cup,a.forearmAxis),elapsed,13+7*casting+11*walking,240+120*casting+145*walking);
             var bend=Flex(palm)*Quaternion.AngleAxis(s*wrist,Vector3.forward);
-            a.palm.Follow(bend*Quaternion.AngleAxis(.41f*cup,a.handAxis),elapsed,11+6*casting,185+95*casting);
+            var lower=forearm*Quaternion.AngleAxis(.59f*cup,a.forearmAxis);
+            var hand=bend*Quaternion.AngleAxis(.41f*cup,a.handAxis);
+            var upper=cast.Align(a,root,i,arms*Flex(shoulder),lower,hand);
+            a.arm.Follow(upper,elapsed,14+7*casting+15*walking,Mathf.Min(425,235+185*casting+183*walking));
+            a.forearm.Follow(lower,elapsed,13+7*casting+11*walking,Mathf.Min(407,240+120*casting+145*walking));
+            a.palm.Follow(hand,elapsed,11+6*casting,185+95*casting);
             float relax=Mathf.Clamp01(1-gesture.open-.88f*invite-.58f*swim);
             float curl=(5.3f+1.84f*breath+2.2f*skim+1.3f*driftArm)*relax;
             float extend=1-relax;
@@ -402,6 +418,8 @@ public sealed class Spirit {
                 // the two phalanges. The fingertips follow the palm.
                 bool thumb=j==4;
                 float arc=thumb?-1.4f-.14f*curl:(.39f+.12f*j)*curl-extend*(1.8f+2.4f*j);
+                float curlSign=cast.Finger(j,i);
+                arc+=.47f*curlSign;
                 var axis=a.knuckleAxis;
                 // The open hand fans out to greet. At rest, bring the
                 // fingertips together, little finger curving in last.
@@ -410,8 +428,8 @@ public sealed class Spirit {
                 a.fingers[j].Follow(align*Quaternion.AngleAxis(arc,axis),elapsed,15-.78f*j,155);
                 float bendAmount=(.68f+.133f*j)*curl+sit*(thumb?1.2f:4.5f)-extend*(9.4f+1.7f*j);
                 if(!thumb)
-                    a.knuckles[j].Follow(Quaternion.AngleAxis(bendAmount,axis),elapsed,13-.82f*j,172);
-                float end=thumb?.32f*curl+1.1f:bendAmount*.58f;
+                    a.knuckles[j].Follow(Quaternion.AngleAxis(Mathf.Clamp(bendAmount+curlSign,-14,76),axis),elapsed,13-.82f*j,172);
+                float end=thumb?.32f*curl+1.1f:(bendAmount+curlSign)*.58f;
                 a.tips[j].Follow(Quaternion.AngleAxis(end,axis),elapsed,11-.68f*j,142);
             }
 

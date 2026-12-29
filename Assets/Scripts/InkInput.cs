@@ -138,6 +138,7 @@ public sealed partial class IslandGame {
         trigger.Fired();signs.hold.Cancel();
         signs.rhythm.Land(duel.Beat);
         signs.Performed(0,duel.Fired);
+        signs.riposte=duel.Countered;
         StrikeSound(duel.Beat);pulseTime=Time.time;
     }
     void GestureBeat(int id){

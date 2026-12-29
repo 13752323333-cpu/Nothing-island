@@ -30,6 +30,14 @@ Unity 编辑器中选择 **Kongling → Player → Check grounded motion**，或
 
 `STEP` 日志里的平地 `slip` 比较同一支撑段内实际骨骼的脚跟或脚尖与首次接触点的世界坐标，转弯和坡地检查脚踝与目标点的误差。阈值为 4 毫米。换脚的瞬间另记为 `seam`，按 60 Hz 等效单帧转角记录。行走 13°、跑步 18°、急转或变速 25° 触发检查失败。双脚同时支撑只应出现在步行和停顿阶段。短时采样的每分钟步数会因统计区间起点略有浮动。
 
+## 施法与净化
+
+招式使用同一条时间线驱动肩带、肘、腕、指节与掌边的立体法术。姿态按预备、送出、随动、回收分段，右键蓄力接重击时直接接出手段。肩部先带起手臂，肘和手指依次跟进。双掌合拢按两段实际臂长解算，修正上臂方向。骨盆承重和肩带反向转动，回头和注视由颈部与头部分担。构思参考[投掷动作的动力链](https://pmc.ncbi.nlm.nih.gov/articles/PMC7174497/)和[伸手抓取时各关节的配合](https://pmc.ncbi.nlm.nih.gov/articles/PMC4686280/)。
+
+- `InkCastingPose` 区分三段连击、蓄力、重击、护翼、精准化解、反击、受击和 14 个法术编号。编号包含终结技和扩展卷轴，开放条件取决于当前版本的卷轴表和玩家进度。模型不会解锁卷轴或额外扣蓝。
+- `SpellFigures` 把掌边模型、远程弹体、净化金种和同伴招式写入同一个复用网格。法术的飞行位置取自对应弹体。掌边光迹最多保留 0.142 秒，传送、切换角色或更换招式时截断。墨核与墨影的形变只用于显示。
+- Unity 编辑器中选择 **Kongling → Player → Check spell motion** 或在隔离副本执行 `CastingChecks.Run`。分别以 24、60、120 Hz 驱动地面、空中和移动连招，检查肘部弯曲、掌腕夹角、手和头部距离、转速及落脚偏差。再同时填满野外与战斗弹体槽，验证网格容量、有限坐标、包围盒与收招清空。用 `IslandGame.CheckScrollCombat` 复查学习、装备、冷却、反击和净化判定。
+
 ## 运动依据
 
 步行阶段划分参考 [AAPM&R 的正常步态分析](https://now.aapmr.org/biomechanics-normal-gait/)。脚跟和脚尖支点、共享骨盆高度参考 [Kovar、Schreiner 和 Gleicher 的脚滑修正研究](https://research.cs.wisc.edu/graphics/Papers/Gleicher/Mocap/cleanup.pdf)。上身调校参考[步幅与躯干协调](https://pubmed.ncbi.nlm.nih.gov/20171890/)和[颈部与头部稳定](https://pubmed.ncbi.nlm.nih.gov/16489437/)。具体速度、动作角度与检查阈值均为本游戏的参数。
