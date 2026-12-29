@@ -3,10 +3,104 @@ using UnityEngine;
 
 // Exercise the real capsule without teleporting between objectives. Both
 // orders matter: players can reach a game before the chapter's first meeting.
-internal static class WalkChecks {
+public static class WalkChecks {
     static void Assert(bool ok,string message){
         if(!ok)throw new System.InvalidOperationException("Low flight: "+message);
     }
+    static void CheckDrop(SpiritMotor motor,Vector3 start){
+        var flat=motor.Reset(start);
+        foreach(float gap in new[]{.20f,.29f,1.1f})foreach(bool rise in new[]{false,true}){
+            var edge=motor.Reset(flat+Vector3.up*gap,false);
+            bool grounded=true;
+            float climb=0;
+            motor.pilot=Vector3.zero;
+            var next=motor.Move(Vector3.zero,1f/30,rise,false,ref grounded,ref climb);
+            if(rise)Assert(!grounded && next.y>edge.y,"takeoff above a step");
+            else if(gap<.22f)Assert(grounded && Mathf.Abs(next.y-flat.y)<.02f,"short drop");
+            else Assert(!grounded && edge.y-next.y<.08f,"no snapping over a drop");
+        }
+    }
+
+    // Use the actual on-foot acceleration and stopping distance, with the
+    // same two targets as Destination. Switching from a witness to a spring
+    // must also release the dry-ground restriction on the same route object.
+    public static void CheckOnFoot(){
+        UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene);
+        var world=new Meadow();
+        using var cove=new HiddenCove(world.pools,world.canopy);
+        var motor=new SpiritMotor(new GameObject("Shore walk").transform,world.pools){branches=world.canopy};
+        _=new HearthMap(world);
+        Physics.SyncTransforms();
+        CheckDrop(motor,world.chart.Home(0));
+        using var shore=new ShoreKin();
+        var route=new WalkRoute();
+        int legs=0,steps=0;
+        float distance=0;
+        for(int i=0;i<=HiddenCove.Index;i++){
+            var home=i==HiddenCove.Index?HiddenCove.Spawn:world.chart.Home(i);
+            var story=new RainStory(snapshot:(1<<i)-1);
+            shore.Bind(world,i,story);
+            Physics.SyncTransforms();
+            int heart=ShoreVisit.Heart(i),game=BreezeTrial.Site(i);
+            foreach(int hz in new[]{24,30,60,120})foreach(bool run in new[]{false,true}){
+                var p=home;
+                bool grounded=true;
+                float up=0,dt=1f/hz;
+                void Go(int id){
+                    var goal=shore.Sites[id];
+                    var marker=goal+Vector3.up*(id==heart || id==game?1.18f:1.16f);
+                    Vector3 velocity=Vector3.zero;
+                    int slow=0;
+                    bool braking=false;
+                    float nearest=float.MaxValue;
+                    route.Hide();
+                    for(int frame=0;frame<hz*170;frame++){
+                        braking|=(p-goal).sqrMagnitude<2.45f*2.45f;
+                        if(braking){
+                            if(velocity.sqrMagnitude<1e-6f){
+                                Assert(shore.Nearest(story,p,4.25f)==id,"nearest witness "+i+"/"+id);
+                                legs++;
+                                return;
+                            }
+                            motor.pilot=Vector3.zero;
+                        }else{
+                            route.Guide(world,i,p,marker,walking:true);
+                            if(route.Searching)continue;
+                            if(!route.Ready)break;
+                            if(route.Distance<nearest-.12f){nearest=route.Distance;slow=0;}
+                            if(++slow>2*hz)break;
+                            motor.pilot=Vector3.ProjectOnPlane(route.Aim-p,Vector3.up).normalized;
+                        }
+                        velocity=FootTravel.Accelerate(velocity,motor.pilot,FootTravel.Speed(run),dt);
+                        var before=p;
+                        p=motor.Move(velocity,dt,false,false,ref grounded,ref up);
+                        var pool=world.pools.At(p);
+                        if(!grounded || pool!=null && p.y<pool.level+.13f)break;
+                        distance+=Vector3.ProjectOnPlane(p-before,Vector3.up).magnitude;
+                        steps++;
+                    }
+                    throw new System.InvalidOperationException($"Walking to {i}/{id} at {hz} Hz run={run} near {p}, aiming at {route.Aim}");
+                }
+                // Both orders. Turn at interaction range, never teleport
+                // onto the top of an instrument for the second approach.
+                foreach(bool first in new[]{true,false}){
+                    p=motor.Reset(home);grounded=true;up=0;
+                    Go(first?heart:game);
+                    Go(first?game:heart);
+                }
+                for(int j=0;j<shore.Sites.Length;j++)if(j!=heart && j!=game){
+                    p=motor.Reset(home);grounded=true;up=0;
+                    Go(j);
+                }
+                var spring=i==HiddenCove.Index?world.pools.secret:world.pools.all.Find(l=>l.isle==i && !l.shallow);
+                var water=spring.At(0,0)+Vector3.up;
+                route.Guide(world,i,home,water,13000);
+                Assert(route.Ready && route.For(water),"spring after walk "+i);
+            }
+        }
+        Debug.Log($"WALK shore {legs} visits, {steps} steps, {distance:F1} m. All dry, grounded and within reach.");
+    }
+
     static void CheckStones(Meadow world){
         var fieldwork=Object.FindAnyObjectByType<IslandStones>();
         Assert(fieldwork!=null,"missing outcrops");

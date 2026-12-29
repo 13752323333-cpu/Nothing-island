@@ -115,7 +115,9 @@ public sealed partial class IslandGame {
         if(aloft)return "按 R 回岛，沿逆雨寻找深潭";
         return ShoreObjective();
     }
-    bool Destination(out Vector3 q,out string name){
+    bool Destination(out Vector3 q,out string name)=>Destination(out q,out name,out _);
+    bool Destination(out Vector3 q,out string name,out bool witness){
+        witness=false;
         q=default;name=null;
         if(ritual.AtKey || duel.Active || ritual.Performing)return false;
         if(FindingResident){
@@ -142,7 +144,7 @@ public sealed partial class IslandGame {
             var walk=meadow.wild.circuit;
             q=walk.Goal;name=walk.Next.Name;return true;
         }
-        if(GuidedSide){q=kin.Sites[optional]+Vector3.up*1.16f;name=ShoreVoice.Name(optional);return true;}
+        if(GuidedSide){witness=true;q=kin.Sites[optional]+Vector3.up*1.16f;name=ShoreVoice.Name(optional);return true;}
         if(traceReturn && OnHealedShore){
             q=kin.Heart+Vector3.up;name=RainLines.ReturnTitles[current];return true;
         }
@@ -172,7 +174,7 @@ public sealed partial class IslandGame {
             q=meadow.stories.spots[0]+Vector3.up;name="雾杉旧门";return true;
         }
         int id=Selected();
-        if(LandAim(out q,out name))return true;
+        if(LandAim(out q,out name)){witness=true;return true;}
         if(!rain.CanDive(id)){
             q=id==HiddenCove.Index?HiddenCove.Spawn:meadow.chart.Home(id);
             name=NameOf(id);return true;

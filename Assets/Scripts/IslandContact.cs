@@ -426,6 +426,18 @@ public sealed class SpiritMotor {
                 }
             }
             var flags=body.Move(horizontal+Vector3.up*dy);
+            // The downhill side of a normal step must not switch walking
+            // to flight. Only spend the unused part of the step height,
+            // and only when the capsule can actually stand on that face.
+            if(grounded && !rise && !wet && (flags&CollisionFlags.Below)==0){
+                float left=body.stepOffset+dy;
+                float radius=body.radius-body.skinWidth;
+                var from=body.transform.position+Vector3.up*(radius+.12f);
+                if(left>0 && Physics.SphereCast(from,radius,Vector3.down,out var floorHit,
+                    .12f+left,IslandContact.Obstacles,QueryTriggerInteraction.Ignore) &&
+                    floorHit.normal.y>=Mathf.Cos(body.slopeLimit*Mathf.Deg2Rad))
+                    flags|=body.Move(Vector3.down*left);
+            }
             if((flags&(CollisionFlags.Above|CollisionFlags.Below))!=0){
                 holdingHeight=false;terrain=0;
             }

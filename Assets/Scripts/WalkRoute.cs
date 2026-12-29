@@ -28,6 +28,7 @@ internal sealed partial class WalkRoute {
         internal int status,parent,heap;
         internal float cost,rank;
         internal byte terrain,checkedEdges,passable;
+        internal bool dry;
     }
     readonly CellData[] map;
     readonly int[] open;
@@ -36,7 +37,7 @@ internal sealed partial class WalkRoute {
     Meadow world;
     int island=-1,serial,front,processed,cursor;
     Vector3 origin,goal,source;
-    bool mostRecent,approach;
+    bool mostRecent,approach,byLand;
     internal bool Ready=>mostRecent && path.Count>0;
     internal bool Searching=>mostRecent && front>0;
     internal Vector3 Aim=>Ready?path[cursor]:goal;
@@ -48,6 +49,12 @@ internal sealed partial class WalkRoute {
         var d=(p-origin)/Cell;
         return Index(Clamp(RoundToInt(d.x),2,Side-3),Clamp(RoundToInt(d.z),2,Side-3));
     }
+    // Give a turning player room along a bank. A deck high enough
+    // above the water remains usable even when its footprint is wet.
+    bool WetBank(Vector3 p){
+        var water=world.pools.At(p);
+        return water!=null && p.y<water.level+.27f;
+    }
     bool Ground(ref Vector3 q){
         if(onFoot)return DryGround(ref q);
         if(ShoreVisit.Margin(world.chart,q,island)>-1.4f)return false;
@@ -56,22 +63,37 @@ internal sealed partial class WalkRoute {
         var lake=world.pools.At(q);
         if(lake!=null)q.y=Max(h,lake.level);
         if(!Physics.Raycast(q+Y*1.7f,-Y,out var hit,9,Mask,QueryTriggerInteraction.Ignore))return false;
+        if(byLand){
+            var step=hit.point;
+            var side=Vector3.right*.32f;
+            var along=Vector3.forward*.32f;
+            if(lake!=null && step.y<lake.level+.27f || WetBank(step+side) || WetBank(step-side) ||
+               WetBank(step+along) || WetBank(step-along))return false;
+        }
         if(lake!=null && hit.point.y<lake.level+.12f)q.y=lake.level+.025f;
         else{
             if(hit.normal.y<.724f || hit.point.y<h-1.2f)return false;
             // A ray through the top of a loose boulder can return a gentle
             // normal even though its leading face is taller than a step.
             // The bridge is part of Floor(), the cove's jetty is separate.
-            if(island!=HiddenCove.Index && lake==null && hit.point.y>h+.24f)return false;
+            // The shaped bank mesh can rise above its analytical floor.
+            // Test collider identity before discarding a broad, flat shelf.
+            if(island!=HiddenCove.Index && lake==null && hit.point.y>h+.24f &&
+               (!byLand || hit.collider!=world.groundHulls[island]))return false;
             q=hit.point;
         }
-        // The resting glide rides above the ground. Reserve headroom for
-        // it when going under a crown, including the lag on a downslope.
+        // On a grade, lift the lower sphere along the ground normal's
+        // vertical projection. On level ground keep it low to catch roots.
+        if(byLand)return !Physics.CheckCapsule(q+Y*(.675f/hit.normal.y+.052f),q+Y*1.67f,
+            .66f,IslandContact.Obstacles,QueryTriggerInteraction.Ignore);
+        // Leave extra clearance when gliding under a crown.
         return !Physics.CheckCapsule(q+Y*.817f,q+Y*2.41f,.59f,IslandContact.Obstacles,QueryTriggerInteraction.Ignore);
     }
     bool Stand(int i){
         ref var cell=ref map[i];
-        if(cell.terrain==0){
+        if(cell.terrain==0 || cell.dry!=byLand){
+            // Replace just the touched cells when landing or taking off.
+            cell.dry=byLand;cell.checkedEdges=cell.passable=0;
             int x=i%Side,z=i/Side;
             var p=origin+new Vector3(x*Cell,0,z*Cell);
             bool good=x>0 && z>0 && x<Side-1 && z<Side-1 && Ground(ref p);
@@ -83,6 +105,11 @@ internal sealed partial class WalkRoute {
     bool Across(Vector3 a,Vector3 b){
         var d=b-a;
         if(Abs(d.y)>Flat(d)*.88f+.11f)return false;
+        if(byLand){
+            float low=.754f+.226f*InverseLerp(.27f,.597f,Abs(d.normalized.y));
+            return !Physics.CapsuleCast(a+Y*low,a+Y*1.67f,.66f,d.normalized,d.magnitude,
+                IslandContact.Obstacles,QueryTriggerInteraction.Ignore);
+        }
         if(onFoot)return !Physics.CapsuleCast(a+Y*.77f,a+Y*1.94f,.573f,d.normalized,d.magnitude,
             IslandContact.Obstacles,QueryTriggerInteraction.Ignore);
         float clearance=.727f+.13f*InverseLerp(.25f,.51f,Abs(d.normalized.y));
@@ -131,7 +158,7 @@ internal sealed partial class WalkRoute {
         mostRecent=true;
         // The marker can be inside a seat or a solid instrument. The last
         // step belongs on the visitor's side, with enough room to turn.
-        approach=Physics.CheckCapsule(to-Y*.94f,to+Y*.83f,1.15f,1<<IslandContact.MovingLayer,QueryTriggerInteraction.Ignore);
+        approach=byLand || Physics.CheckCapsule(to-Y*.94f,to+Y*.83f,1.15f,1<<IslandContact.MovingLayer,QueryTriggerInteraction.Ignore);
         if(Flat(p-to)<3.6f && !approach){path.Add(to);return;}
         if(approach && (p+Y-to).sqrMagnitude<2.15f*2.15f){path.Add(p+Y);return;}
         int near=Nearest(p);
@@ -203,8 +230,9 @@ internal sealed partial class WalkRoute {
     // A newly opened hollow changes the physical surface without changing
     // the island. Re-sample the next time a route is requested.
     internal void Invalidate(){Hide();island=-1;}
-    internal void Guide(Meadow meadow,int index,Vector3 p,Vector3 target,int budget=34){
+    internal void Guide(Meadow meadow,int index,Vector3 p,Vector3 target,int budget=34,bool walking=false){
         if(index<0 || index>HiddenCove.Index){Hide();return;}
+        if(byLand!=walking){byLand=walking;mostRecent=false;}
         if(index!=island || world!=meadow){
             System.Array.Clear(map,0,Count);
             world=meadow;island=index;

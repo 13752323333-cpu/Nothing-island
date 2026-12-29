@@ -256,12 +256,14 @@ public sealed partial class IslandGame {
         Vector3 dest=default;
         bool trail=trial==null && compass && !ritual.Talking && !ride.Active && !Surfacing && !hidden &&
             !PauseWay && !duel.Active && LocalTrail;
-        bool path=trail && Destination(out dest,out _);
+        bool witness=false;
+        bool path=trail && Destination(out dest,out _,out witness);
         bool treasure=trail && !path && CacheTrail(out dest);
         path|=treasure;
         if(trial!=null && trial.ForestRun && !trial.Done){path=true;dest=trial.Gates[trial.Gate];}
-        if(path && island>=0 && (!FlightRules.Free(rain) || WildWalk || treasure || FindingResident)){
-            footpath.Guide(meadow,island,p,dest);
+        bool walking=witness && grounded && !swimming;
+        if(path && island>=0 && (walking || !FlightRules.Free(rain) || WildWalk || treasure || FindingResident)){
+            footpath.Guide(meadow,island,p,dest,walking:walking);
             if(treasure && !footpath.Ready)path=false;
             if(WildWalk){
                 meadow.wild.circuit.CheckPath(meadow.wild,footpath);

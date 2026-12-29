@@ -103,6 +103,7 @@ public sealed partial class Meadow {
     int shownSeeds=-1;
     bool petalsVisible=true;
     readonly WaterGarden[] gardens;
+    internal readonly MeshCollider[] groundHulls;
 #if UNITY_EDITOR
     void CheckTrail(SpiritMotor motor,int island,Vector3[] sites){
         var trail=trees.paths.Route(island);
@@ -377,8 +378,11 @@ public sealed partial class Meadow {
         Physics.SyncTransforms();
         stories=new IslandStories(this);
         gardens=new WaterGarden[chart.islands.Length];
-        for(int i=0;i<gardens.Length;i++)
-            gardens[i]=new WaterGarden(this,i,contact.Field(i));
+        groundHulls=new MeshCollider[gardens.Length];
+        for(int i=0;i<gardens.Length;i++){
+            groundHulls[i]=contact.Field(i);
+            gardens[i]=new WaterGarden(this,i,groundHulls[i]);
+        }
         Physics.SyncTransforms();
         wild=new WildPlaces(this);
         wild.residents=life.Settle(wild.atlas);
