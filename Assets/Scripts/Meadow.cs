@@ -448,6 +448,7 @@ public sealed partial class Meadow {
     internal float? villageDusk;
     public void Step(float t,Transform cam,Vector3 p,int mask,int onIsland) {
         sky.Follow(p);
+        sky.TurnMill(p,t,wake.Guest(out var visitorFeet)?visitorFeet:(Vector3?)null);
         int visible=IslandWeather.Nearby(chart,p,onIsland);
         detail.Tick(p,visible,cam.position);
         foreach(var rim in chart.rim)foreach(var tree in rim.grove)tree.Show(trees,cam.position);

@@ -5,7 +5,7 @@ Shader "Kongling/SkyIslands" {
  #include "IslandAir.cginc"
  #include "Contact.cginc"
  float _Breeze;
- float _GardenID;
+ float _GardenID,_Radius;
  // The far side of a repeating cell is outside the visible cloud route.
  // Keep depth and colour coverage identical as the mesh changes cells.
  void GardenVisibility(float3 world,float2 pixel){
@@ -19,7 +19,16 @@ Shader "Kongling/SkyIslands" {
  float4 Terrace(appdata_full v){
     float4 p=v.vertex;
     if(abs(v.texcoord.x-3)<.1)p.y-=387*smoothstep(66,151,_Traveller.y);
-    if(v.texcoord.y>0){
+    if(abs(v.texcoord.x-16.)<.1){
+        float phase=-v.texcoord.y;
+        float u=frac(phase+_Breeze*1.26);
+        p.y-=_Radius*(.233*u*u);
+        p.xz+=u*_Radius*.013*float2(cos(phase*73.),sin(phase*73.));
+    }else if(v.texcoord.x>12.5 && v.texcoord.y>0){
+        float swing=1.23*_Breeze+v.vertex.z*.64+v.texcoord.y*2.4;
+        float flex=v.texcoord.y*(v.texcoord.x>14.5?1.:.28);
+        p.xyz+=flex*float3(.51+.47*sin(swing),.18*sin(swing*1.06),.14*cos(swing));
+    }else if(v.texcoord.y>0){
         float3 world=mul(unity_ObjectToWorld,p).xyz;
         float3 push=PlantContact(world);
         float wind=sin(dot(world.xz,float2(.68,.31))-_Breeze*1.53);
@@ -42,7 +51,8 @@ Shader "Kongling/SkyIslands" {
  float4 _Pillars[6],_GardenChime;
  float3 _BloomTint;
  // Above the cloud deck the forest shadow camera has been released.
- // Project the six tapered spires on their own terrace, in local metres.
+ // A signed footprint describes a post or an overhead feature.
+ // Unused slots have zero radius and do not shade the landing point.
  float GardenShadow(float2 groundXZ,float3 sun){
     float2 direction=-sun.xz/max(.15,sun.y);
     float inv=rcp(max(.01,dot(direction,direction)));
@@ -50,12 +60,14 @@ Shader "Kongling/SkyIslands" {
     [unroll] for(int j=0;j<6;j++){
         float4 pillar=_Pillars[j];
         float2 q=groundXZ-pillar.xy;
-        float t=clamp(dot(q,direction)*inv,0,pillar.z);
-        float width=pillar.w*lerp(.72,.45,t/max(.01,pillar.z));
-        float softness=.24+.095*t;
+        float floating=step(pillar.w,-.0001);
+        float broad=abs(pillar.w);
+        float t=clamp(dot(q,direction)*inv,floating*.74*pillar.z,pillar.z);
+        float width=broad*lerp(.85-.27*t/max(.01,pillar.z),.94,floating);
+        float softness=.24+.071*t;
         float cast=1-smoothstep(width-softness,width+softness,length(q-direction*t));
-        float foot=1-smoothstep(.78,1.56,length(q)/max(.01,pillar.w));
-        shade=max(shade,max(foot,.83*cast));
+        float foot=(1.-floating)*(1-smoothstep(.78,1.56,length(q)/max(.01,broad)));
+        shade=max(shade,step(.01,broad)*max(foot,.79*cast));
     }
     return 1-shade;
  }
@@ -166,12 +178,23 @@ Shader "Kongling/SkyIslands" {
     }
     if(abs(k-6)<.1){
         float tufts=smoothstep(.19,.79,weather+.26*grain.g);
-        pigment=lerp(float3(.096,.213,.164),float3(.307,.451,.232),tufts);
-        pigment*=.74+.37*grain.r+.23*m.g;
+        pigment*=lerp(float3(.39,.54,.62),float3(.91,1.,.74),tufts);
+        pigment*=.81+.26*grain.r+.17*m.g;
     }
     if(abs(k-8)<.1){
         pigment*=.57+.67*weather;
         polish=.39;gloss=108;
+    }
+    if(abs(k-11)<.1){
+        pigment*=.82+.28*weather;
+        polish=.47;gloss=53;
+        mirror=float3(1,.86,.6);
+    }
+    if(abs(k-14)<.1){
+        float strata=p.y*.51+weather*.36+q.x*.044+q.y*.021;
+        float edge=smoothstep(.933,.998,.5+.5*cos(strata*6.28318));
+        pigment*=.76+.3*weather+.24*edge;
+        pigment+=float3(.059,.093,.127)*(1.-max(0.,n.y));
     }
     float2 relief=tex2D(_TrunkNormal,q*.38).rg*2-1;
     float3 tangent=normalize(cross(n,an.y>.9?float3(1,0,0):float3(0,1,0)));
@@ -193,6 +216,32 @@ Shader "Kongling/SkyIslands" {
     if(abs(k-10)<.1)c=pigment*(.82+.5*abs(dot(n,L)))+.072*_BloomTint;
     if(abs(k-6)<.1)c=SoilFinish(c,p,n,L,shadow,0,d,float3(.27,.21,.136));
     else c*=ShadeAtFeet(p);
+    if(abs(k-11)<.1)c+=pigment*(.19+.26*fresnel);
+    if(abs(k-12)<.1){
+        float pulse=.56+.39*sin(_Breeze*2.14+i.world.y*.91+local.x*.26);
+        c=i.c.rgb*(.76+.23*nl+.16*pulse)+.15*_IslandLight+.31*fresnel;
+    }
+    if(abs(k-16)<.1)c=i.c.rgb*(1.26+.35*fresnel)+float3(.24,.14,.049);
+    if(abs(k-17)<.1){
+        float flow=local.y*1.2+_Breeze*1.37;
+        float dune=.5+.5*sin(flow*5.+sin(local.x*3.1)+sin(local.z*3.32));
+        float glint=smoothstep(.82,.97,frac(sin(floor(q.x*41.)+floor(flow*31.)*14.)*342.2));
+        c=i.c.rgb*(.72+.24*nl+.16*dune)+.13*_IslandLight*glint;
+        c+=float3(1.,.84,.51)*(.29*fresnel+.18*shine);
+    }
+    if(abs(k-13)<.1 || abs(k-15)<.1){
+        float light=saturate(dot(n,L)*.51+.49);
+        float glow=pow(saturate(dot(-V,L)),2);
+        c=i.c.rgb*(.63+.29*smoothstep(.43,.54,light)+.21*light+.14*weather);
+        c+=float3(1.,.71,.33)*(.22*fresnel+.17*glow);
+    }
+    if(abs(k-14)<.1)c+=.071*pigment+float3(.14,.19,.21)*fresnel;
+    if(_GardenID>0){
+        // Soft bounce below the sculpture and a grazing edge in its own hue.
+        float wash=1.-smoothstep(1.,_Radius*.44,length(local.xz-float2(0.,_Radius*.439)));
+        float gleam=1.-smoothstep(0.,4.,abs(local.y));
+        c+=_BloomTint*(.12*wash*gleam+.084*fresnel+.024);
+    }
     c+=echo*_BloomTint*(.64+.42*c);
     c=IslandAir(FlightAir(c,p,d),p,d);
     return float4(lerp(c,float3(.037,.34,.4),_WaterView*smoothstep(0,18,d)),1);
