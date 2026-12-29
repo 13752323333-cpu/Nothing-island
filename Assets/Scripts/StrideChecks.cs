@@ -39,7 +39,9 @@ public static class StrideChecks {
         float duration;
         // Count only settled straight walking. A planted foot can have
         // zero slip even when the whole walk stays in a crouch.
-        int loading,passing;
+        readonly float[] lastPhase=new float[2],lastFlex=new float[2];
+        int reaching,arrivals,loading,passing;
+        float reachKnee,arrivalKnee;
         float loadedKnee,stanceKnee,lowHead=float.MaxValue,highHead;
         float torso,cadence,relaxedElbow=180;
         float minKnee=180,maxKnee,ankle,wrist,elbow,head,step,seam,slip,depth,high,opposition,counter;
@@ -71,6 +73,20 @@ public static class StrideChecks {
                     pitch[i].Read(DeltaAngle(0,a.foot.Frame.eulerAngles.x),1f/hz);
                     Check(pivot[i]!=1 || f.Contact!=0 || serial[i]!=f.serial,
                         "pressure reversed to heel at frame "+frame);
+                    // Sample the extended leg before loading bends the knee.
+                    // A slow frame can straddle heel strike, so estimate the
+                    // angle at the boundary from the two adjacent poses.
+                    if(f.last>=.94f){
+                        Check(!f.planted && flex>=5 && flex<14,"leading knee "+flex+" at frame "+frame);
+                        reachKnee+=flex;reaching++;
+                    }
+                    if(samples>0 && f.last<lastPhase[i]){
+                        float before=1-lastPhase[i];
+                        arrivalKnee+=Lerp(lastFlex[i],flex,before/(before+f.last));
+                        arrivals++;
+                    }
+                    lastPhase[i]=f.last;
+                    lastFlex[i]=flex;
                     if(f.last>=.06f && f.last<.13f){loadedKnee+=flex;loading++;}
                     if(f.last>=.19f && f.last<.30f){
                         stanceKnee+=flex;passing++;
@@ -149,11 +165,13 @@ public static class StrideChecks {
             Check(Abs(rate-(run?186:128))<16 && high>(run?.14f:.05f),info);
             Check(head<16 && opposition<0 && counter<0,info);
             if(run)return;
-            Check(loading>0 && passing>0,info);
+            Check(reaching>0 && arrivals>0 && loading>0 && passing>0,info);
+            float reach=reachKnee/reaching,arrival=arrivalKnee/arrivals;
             float loaded=loadedKnee/loading,mid=stanceKnee/passing,bob=highHead-lowHead;
             float tilt=torso/samples,steps=cadence/samples;
-            string posture=$"{name} {timing} cadence {steps:F1} knee loading {loaded:F1} midstance {mid:F1} peak {maxKnee:F1} trunk {tilt:F1} elbow min {relaxedElbow:F1} head travel {1000*bob:F1} mm";
+            string posture=$"{name} {timing} cadence {steps:F1} knee reach {reach:F1} strike {arrival:F1} loading {loaded:F1} midstance {mid:F1} peak {maxKnee:F1} trunk {tilt:F1} elbow min {relaxedElbow:F1} head travel {1000*bob:F1} mm";
             Debug.Log("POSTURE "+posture);
+            Check(reach<10 && arrival>=5 && arrival<12 && loaded>arrival+4,posture);
             Check(steps>131 && steps<140 && mid>=6 && mid<14 && loaded>mid+4 && loaded<23,posture);
             Check(maxKnee>56 && maxKnee<70 && tilt>0 && tilt<6 && relaxedElbow>10,posture);
             Check(bob>.028f && bob<.055f,posture);
