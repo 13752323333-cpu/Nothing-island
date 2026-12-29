@@ -4,6 +4,7 @@ Shader "Kongling/SkyIslands" {
  #include "UnityCG.cginc"
  #include "IslandAir.cginc"
  #include "Contact.cginc"
+ #include "ImpactRadiance.cginc"
  float _Breeze;
  float _GardenID,_Radius;
  // The far side of a repeating cell is outside the visible cloud route.
@@ -242,6 +243,7 @@ Shader "Kongling/SkyIslands" {
         float gleam=1.-smoothstep(0.,4.,abs(local.y));
         c+=_BloomTint*(.12*wash*gleam+.084*fresnel+.024);
     }
+    c=InkLit(c,p,n);
     c+=echo*_BloomTint*(.64+.42*c);
     c=IslandAir(FlightAir(c,p,d),p,d);
     return float4(lerp(c,float3(.037,.34,.4),_WaterView*smoothstep(0,18,d)),1);

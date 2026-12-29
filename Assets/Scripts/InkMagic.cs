@@ -8,7 +8,7 @@ internal sealed class InkJewel {
     internal InkJewel(int price,string passive){Price=price;Passive=passive;}
 }
 [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
-internal readonly struct InkArts {
+internal readonly partial struct InkArts {
     internal static readonly InkJewel[] Jewels={
         new InkJewel(12,"普攻加速 · 闪避少耗 5 体力 · 双星少耗 2 法力"),
         new InkJewel(24,"每两击追加一束 · 闪避间隔减 0.12 秒 · 花雨多一瓣"),
@@ -29,7 +29,7 @@ internal readonly struct InkArts {
         new InkTechnique(10,14,2.4f),new InkTechnique(10,22,2.8f),new InkTechnique(10,22,4.2f),
         new InkTechnique(4,14,1),new InkTechnique(6,14,2),new InkTechnique(6,14,3)
     };
-    internal static string Bonus(int id)=>Jewels[id].Passive;
+    internal static string Bonus(int id)=>School(id)+" · "+Jewels[id].Passive;
     readonly int worn,bindings;
     internal bool CanBloom=>Grants(InkManual.Bloom);
     internal readonly int Weapon;
@@ -47,7 +47,7 @@ internal readonly struct InkArts {
         return 0;
     }
     internal bool Grants(int sign)=>Key(sign)!=0;
-    internal InkTechnique Stats(int id){
+    InkTechnique Technique(int id){
         int first=id switch{
             InkSigns.Stars=>0,InkSigns.Rain=>1,InkSigns.Dew=>2,InkSigns.Return=>3,
             InkSigns.Frost=>6,InkSigns.Lotus=>9,_=>-1

@@ -10,6 +10,7 @@ Shader "Kongling/Stream" {
  #include "CloudWater.cginc"
  #include "GroveLight.cginc"
  #include "MarineWater.cginc"
+ #include "ImpactRadiance.cginc"
  #include "IslandAir.cginc"
  sampler2D _Mirror;
  float _Silver;
@@ -149,6 +150,7 @@ Shader "Kongling/Stream" {
     float crest=saturate(rim)*(.47+.53*abs(dot(ripple.yz,source.xz)));
     c+=float3(.27,.56,.62)*crest*(.46+.54*_Silver);
     c*=1+.21*min(0,rim);
+    c=InkLit(c,p,N);
     return float4(c,alpha*WaterThroughCloud(i.p.xy,p));
  }
  ENDCG

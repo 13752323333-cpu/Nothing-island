@@ -16,7 +16,7 @@ internal sealed partial class InkDuel {
 
     // Only the detached mask is a target. Keep it near the place the ink
     // lifted from, so a swimming or flying animal can leave the fight safely.
-    internal Vector3 Opening(int i)=>Age>.84f?Foes[i].Position:PerchAt(i,1.12f);
+    internal Vector3 Opening(int i)=>Age>.84f?Foes[i].Position:Giant?RestingCore:PerchAt(i,1.12f);
     Vector3 LiftInk(int i,float side,float t){
         float rise=SmoothStep(0,1,t/.84f);
         float beat=t*(Mood==InkMood.Fear?2.72f:1.14f)+2*i;
@@ -78,13 +78,18 @@ internal sealed partial class InkDuel {
         int beat=rhythm.Next;
         int power=Arts.Arm.Damage(beat);
         if(Arts.Has(2) && next%4==0)power=Max(5,power);
+        if(CloseArm){
+            BeginCut(previous,aim,beat,power);
+            if(!Shot)return;
+            strokes=next;rhythm.Land(beat);Fired=InkRhythm.Delay(Arts,beat);
+            return;
+        }
         if(!Emit(chest,aim*Arts.Arm.Speed,Target,true,power,finish:beat==3))return;
         int extra=InkWeapon.Extra(Arts.Weapon,beat);
         int at=Target;
         for(int i=0;i<extra;i++){
             at=NextOpen(at);
-            Emit(chest,aim*6+right*(i==0?-9:9)+Vector3.up*4,at,true,
-                Arts.Weapon==InkWeapon.Bow?2:1,swing:true);
+            Emit(chest,aim*6+right*(i==0?-9:9)+Vector3.up*4,at,true,1,swing:true);
         }
         strokes=next;
         if(Arts.Has(1) && strokes%2==0)
@@ -96,14 +101,6 @@ internal sealed partial class InkDuel {
         if(weapon==InkWeapon.Staff)Gather(1);
         if(weapon is InkWeapon.Sword or InkWeapon.Spear or InkWeapon.Hammer)
             Interrupt(Foes[target]);
-        if(weapon!=InkWeapon.Hammer)return;
-        bool sealedCore=Protected;
-        for(int i=0;i<Count;i++){
-            if(i==target || i==0 && sealedCore || Foes[i].Hearts<=0)continue;
-            Foes[i].Hearts--;Foes[i].Flash=.28f;
-            echoes?.Start(InkEchoes.Kind.Strike,Foes[i].Position,
-                Foes[i].Position-Foes[target].Position,0,3,.56f);
-        }
     }
     void Release(Vector3 chest,Vector3 aim){
         int skill=Arts.Skill;
@@ -117,12 +114,12 @@ internal sealed partial class InkDuel {
         Petals=0;Blossomed=true;Bloom=.84f;Fired=Max(Fired,.28f);
         if(Arts.Has(5))Hearts=Min(Arts.Hearts,Hearts+2);
         if(skill==1)RaiseGuard(2.4f);
-        if(skill==3)Lull=Max(3.5f,Lull);
+        if(skill==3)BindInk(3.5f);
         int at=Target;
         for(int i=0;i<count;i++){
             float angle=i*PI*2/count;
             var drift=aim*4+right*(Cos(angle)*8)+Vector3.up*(5+Sin(angle)*7);
-            Emit(chest,drift,at,true,i==0?3:1,true,skill!=0);
+            Emit(chest,drift,at,true,i==0?3:1,true,skill!=0,joined:i==0 && blessings.pair.Next==InkManual.Bloom);
             at=NextOpen(at);
         }
     }

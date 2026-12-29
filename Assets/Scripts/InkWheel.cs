@@ -83,7 +83,9 @@ public sealed partial class IslandGame {
         }
         // Only the world advances in slow motion. UI, the pointer, network
         // traffic and the real-time respawn deadline keep their own clocks.
-        return dt*wheel.Scale;
+        // The wheel owns its own speed. Never stack an impact on its
+        // selection window, a flight, a dive or a dialogue.
+        return duel.ContactTime(dt,duel.Active && grounded && !deep.Active && !wheelFrame && CanFight)*wheel.Scale;
     }
     void EndCombatFrame(float dt){
         if(!CanFight && wheel.Open)CancelWheel();

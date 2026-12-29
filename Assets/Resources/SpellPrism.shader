@@ -10,6 +10,7 @@ Shader "Kongling/SpellPrism" {
             #pragma fragment frag
             #include "UnityCG.cginc"
             float _WindTime;
+            float3 _IslandSun;
             // Camera-relative centers. Up to three masks and three incoming
             // darts. Never reveal an enemy through opaque scenery.
             float4 _InkSight[6];
@@ -64,6 +65,7 @@ Shader "Kongling/SpellPrism" {
             float silk(float2 q){
                 return noise(q)*.65+noise(mul(float2x2(1.72,1.35,-1.35,1.72),q))*.35;
             }
+            #include "InkVolumes.cginc"
             float4 frag(Facet i):SV_Target {
                 float3 slope=cross(ddx(i.ray),ddy(i.ray));
                 float3 n=slope*rsqrt(max(1e-24,dot(slope,slope)));
@@ -71,7 +73,8 @@ Shader "Kongling/SpellPrism" {
                 n*=dot(n,toEye)<0 ? -1 : 1;
                 float edge=1.-saturate(dot(n,toEye));
                 float glint=saturate(dot(n,normalize(toEye+float3(-.42,.84,.24))));
-                float light=saturate(.53+dot(n,float3(-.31,.52,.21)));
+                float3 sun=dot(_IslandSun,_IslandSun)>.2?_IslandSun:float3(-.52,.83,.21);
+                float light=saturate(.53+.55*dot(n,sun));
                 float2 uv=i.uv;
                 float x=uv.x,y=uv.y,s=abs(x*2.-1.);
                 float mode=i.style.x,age=i.style.y,seed=i.style.z;
@@ -91,15 +94,17 @@ Shader "Kongling/SpellPrism" {
                     c+=i.dye.rgb*(.22+.63*streak+.49*edge);
                 }else if(mode<1.5){
                     // Water curls over the lip. Advect the foam along the actual wave.
-                    float2 q=float2(x*8.+seed,y*3.-age*2.);
+                    float2 q=float2(x*11.+seed,y*4.-age*2.7);
                     float flow=silk(q+float2(0,noise(q*.82)));
                     float lip=smoothstep(.73,1.,y+.47*(flow-.44));
                     float lacy=1.-smoothstep(.01,.064,abs(flow-.57));
-                    float whitecap=smoothstep(.34,.77,y)*lacy;
-                    c*=.47+.56*light+.72*flow;
-                    c=lerp(c,float3(.55,.96,1.08),lip);
-                    spark=.44*lip+.49*whitecap+.13*edge+.28*pow(glint,9.);
-                    a=(.52+.3*y+.17*lip)*smoothstep(.0,.16,y);
+                    float spume=noise(q*3.6+3.41*flow);
+                    float sheet=1.-smoothstep(.045,.105,abs(spume-.51));
+                    float whitecap=smoothstep(.28,.71,y)*(.69*lacy+.52*sheet*smoothstep(.24,.62,flow));
+                    c*=.28+.42*light+.52*flow;
+                    c=lerp(c,float3(.43,.82,.92),lip*.86);
+                    spark=.16*lip+.37*whitecap+.09*edge+.21*pow(glint,14.);
+                    a=(.46+.32*y+.19*lip)*smoothstep(.0,.16,y)*(1.-smoothstep(.87,1.22,y+.35*(spume-.38)));
                 }else if(mode<2.5){
                     // Folded petals are lit on both sides. The centre is a raised rib.
                     float veins=.5+.5*sin(33.*s+sin(y*8.+seed)*1.2-24.*y);
@@ -111,19 +116,20 @@ Shader "Kongling/SpellPrism" {
                     a=.86+.1*lip;
                 }else if(mode<3.5){
                     float f=silk(float2(4.*x+seed,3.*y-5.*t));
-                    float heat=1.15-.86*y-.52*s+.69*(f-.47);
-                    float band=smoothstep(.31,.4,heat);
+                    float tear=noise(float2(17.*x,9.*y-5.4*t)+f*3.+seed);
+                    float heat=1.12-.91*y-.56*s+.93*(f-.47)+.36*(tear-.46);
+                    float band=smoothstep(.19,.51,heat);
                     a=smoothstep(.04,.26,heat);
                     c=lerp(c*.83,float3(1.24,.38,.018),band);
-                    c=lerp(c,float3(1.38,1.,.19),smoothstep(.53,.62,heat));
+                    c=lerp(c,float3(1.38,.91,.19),smoothstep(.48,.87,heat));
                     spark=.42*smoothstep(.68,.89,heat);
                 }else if(mode<4.5){
                     // A travelling caustic on the back of the tide spirit.
                     float wave=silk(float2(12.*x,6.*y-t*1.7)+seed);
                     float fleck=1.-smoothstep(.012,.041,abs(wave-.46));
-                    c*=.38+.7*light+.37*wave;
-                    c+=float3(.01,.27,.46)*fleck;
-                    spark=.18*fleck+.21*pow(glint,8.)+.39*edge*edge;
+                    c*=.37+.51*light+.24*wave;
+                    c+=float3(.025,.19,.23)*fleck;
+                    spark=.11*fleck+.17*pow(glint,11.)+.28*edge*edge;
                     a=.92;
                 }else if(mode<5.5){
                     float dist=abs(y*2.-1.);
@@ -153,6 +159,8 @@ Shader "Kongling/SpellPrism" {
                     a=(1.-smoothstep(.36,1.,r))*(.19+.34*f)+rim*(.21+.23*f);
                     c*=.69+1.17*f;
                     spark=.07*rim;
+                }else if(mode>9.5){
+                    inkFluid(mode,uv,age,seed,light,edge,glint,c,a,spark);
                 }else{
                     float gild=smoothstep(.89,.97,s);
                     c*=.65+.43*light;

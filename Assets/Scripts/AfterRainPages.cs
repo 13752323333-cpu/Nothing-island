@@ -63,7 +63,6 @@ public sealed partial class IslandGame {
     }
     void SelectStyle(int id){
         styleChoice=id;fitYaw=0;showEquipped=false;
-        if(id>=6)jewelOnly=false;
     }
     void DrawStyles(float x,float y){
         var frame=new Rect(x,y,361,410);
@@ -74,7 +73,7 @@ public sealed partial class IslandGame {
         if(ActionButton(new Rect(x+246,y+357,101,39),"转右"))fitYaw-=39;
         x+=389;
         DewText(x,y,410,(jewelOnly?"单看    /    ":showEquipped?"已取下    /    ":"试穿    /    ")+DewLedger.Clothes[styleChoice],21,UiGold);
-        if(styleChoice<6 && ActionButton(new Rect(x+429,y-3,177,35),jewelOnly?"F   返回试穿":"F   单看法器",fontSize:16))TurnJewel();
+        if(ActionButton(new Rect(x+429,y-3,177,35),jewelOnly?"F   返回试穿":"F   单看法器",fontSize:16))TurnJewel();
         for(int i=0;i<4;i++){
             DewText(x,y+60+i*67,74,DewLedger.Slots[i],16,UiCeladon);
             for(int j=0;j<3;j++){
@@ -96,7 +95,8 @@ public sealed partial class IslandGame {
             }
         }
         bool equipped=dew.worn[styleChoice/3]==styleChoice;
-        DewText(x,y+317,606,(equipped?"生效中    /    ":"穿戴后    /    ")+InkArts.Bonus(styleChoice),16,equipped?UiGold:UiCeladon);
+        DewText(x,y+308,606,(equipped?"生效中   ":"穿戴后   ")+InkArts.Bonus(styleChoice),15,equipped?UiGold:UiCeladon);
+        DewText(x,y+330,606,new InkArts(dew).SetHint(styleChoice),14,UiGold);
         bool worn=dew.worn[styleChoice/3]==styleChoice,have=dew.Has(styleChoice);
         if(!have && dew.dew<DewLedger.Cost(styleChoice)){
             if(ActionButton(new Rect(x,y+360,606,46),"还差 "+(DewLedger.Cost(styleChoice)-dew.dew)+" 雨露    ·    去寻迹巡游",true))SwitchDew(3);

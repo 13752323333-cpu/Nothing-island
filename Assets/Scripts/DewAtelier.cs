@@ -7,7 +7,7 @@ using static UnityEngine.Mathf;
 internal sealed class DewDress {
     readonly bool portrait;
     public DewDress(bool portrait=false){this.portrait=portrait;}
-    readonly Transform[] pieces=new Transform[3];
+    readonly Transform[] pieces=new Transform[4];
     readonly int[] showing={-1,-1,-1,-1};
     SkinnedMeshRenderer wings,face;
     int effect=-1;
@@ -44,6 +44,8 @@ internal sealed class DewDress {
             if(id==showing[i])continue;
             showing[i]=id;
             if(i==3){
+                DewCraft.Release(pieces[3]);
+                pieces[3]=id<9?null:art.WingJewel(id,body);
                 if(wings){
                     MaterialPropertyBlock tint=null;
                     if(id>=0){
@@ -74,6 +76,11 @@ internal sealed class DewDress {
             if(earrings)earrings.SetPositionAndRotation(head,axis);
         }
         if(pieces[2])pieces[2].SetPositionAndRotation(rig.neck.bone.position,rig.chest.Frame);
+        if(pieces[3]){
+            var rotation=rig.chest.Frame;
+            var clasp=rig.neck.bone.position+rotation*new Vector3(0,-.098f,body.Male?-.168f:-.149f);
+            pieces[3].SetPositionAndRotation(clasp,rotation*Quaternion.Euler(0,180,0));
+        }
     }
 }
 
@@ -118,14 +125,14 @@ internal sealed class DewPortrait : System.IDisposable {
         cloth.gameObject.SetActive(true);
         if(displayId!=item){
             DewCraft.Release(display);
-            displayId=item;display=art.Ornament(item,model,true);
+            displayId=item;display=item>=9?art.WingJewel(item,model):art.Ornament(item,model,true);
             display.SetParent(art.root,false);display.localScale=Vector3.one;
             displayBounds=display.GetComponent<MeshFilter>().sharedMesh.bounds;
         }
         display.gameObject.SetActive(true);
         var e=displayBounds.extents;
         float radius=Max(Max(e.x,e.z),e.y);
-        float distance=radius*(item==4?5.52f:item==3?4.65f:4.94f);
+        float distance=Max(.12f,radius*(item==4?5.52f:item==3?4.65f:4.94f));
         var focus=Vector3.down*40;
         var tilt=Quaternion.Euler(item<3?26:item==3?32:13,0,item==4?-14:0);
         var turn=Quaternion.Euler(0,angle+(item<3?63:item==4?-64:-9),0);
@@ -168,7 +175,10 @@ internal sealed class DewPortrait : System.IDisposable {
                 center=model.CostumeRig.neck.bone.position+Vector3.up*.023f;
                 offset=new Vector3(.166f,.265f,1.45f);
                 break;
-            case 3:offset=new Vector3(.44f,.24f,-4.48f);break;
+            case 3:
+                center=model.CostumeRig.neck.bone.position+Vector3.down*.136f;
+                offset=new Vector3(.18f,.11f,-1.58f);
+                break;
         }
         lens.transform.SetPositionAndRotation(center+offset,Quaternion.LookRotation(-offset,up));
     }

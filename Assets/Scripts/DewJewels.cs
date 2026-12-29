@@ -92,6 +92,7 @@ internal sealed partial class DewCraft {
         var front=Out(0);
         var u=Across(0);
         var mid=At(0)+front*.003f;
+        BraceletEngraving(m,id,At,Out,Across);
         if(id==0){
             m.Wire(t=>At(t*PI*2),.00112f,Gilt,56,true);
             for(int k=1;k<16;k++){
@@ -191,6 +192,7 @@ internal sealed partial class DewCraft {
                 m.Bead(Band(a+.19f)+Radial(a+.19f)*.008f,.0066f,j%3==0?Lagoon:Ivory);
             }
             Pendant(m,Band(0)-Y*.018f+Z*.012f,X,Y,.019f,Lagoon,Gilt);
+            Spray(m,Band(0)+Z*.013f,X,Y,Z,id);
             return;
         }
         int start=id==4?1:-1;
@@ -202,6 +204,7 @@ internal sealed partial class DewCraft {
             var right=Across(facing);
             var up=Vector3.Cross(n,right).normalized;
             var outwards=right*s;
+            Spray(m,q+n*.009f,outwards,up,n,id);
             if(id==4){
                 for(int k=-2;k<=2;k++){
                     var root=q+right*(k*.016f);
@@ -293,10 +296,16 @@ internal sealed partial class DewCraft {
             float forward=Max(0,Cos(a));
             float fall=forward*forward;
             float pleat=Cos(a*12);
-            float curl=t*t*(.008f*pleat+.003f*Cos(24*a));
+            float edge=t*t*t;
+            float petal=id==7?Pow(.5f-.5f*Cos(a*6),.68f):0;
+            float eclipse=id==8?Pow(1-Abs(Sin(a)),2):0;
+            float curl=t*t*(.008f*pleat+.003f*Cos(24*a))+
+                edge*(petal*.012f+eclipse*.007f);
             float width=.074f+(male?.166f:.152f)*(1-Pow(1-t,2))+.006f*t+curl;
             float depth=.064f+(.077f+(male?.013f:.046f)*forward)*(1-Pow(1-t,1.9f))+curl;
             float drop=t*(.098f*t+.048f*fall)+.012f*t+.013f*pleat*t*t*t+(id==8?.018f*t:0);
+            if(id==7)drop+=edge*(.036f*petal-.012f*Cos(a*6));
+            if(id==8)drop+=edge*(.052f*eclipse+.011f*Sin(3*a));
             return V(Sin(a)*width,.038f-drop,Cos(a)*depth+.009f);
         }
         m.Drape(Fold,dye);
@@ -310,6 +319,7 @@ internal sealed partial class DewCraft {
             m.Bead(q-Y*.0127f,.0061f,Ivory);
         }
         var clasp=Fold(0,.69f)+Z*.012f;
+        Brocade(m,id,Fold,clasp);
         for(int s=-1;s<=1;s+=2){
             var end=Fold(s*1.15f,.4f);
             Vector3 Loop(float t)=>Fold(t*s*1.15f,.69f-.29f*t+.195f*Sin(PI*t))+(Z*.009f+X*(s*t*.006f));

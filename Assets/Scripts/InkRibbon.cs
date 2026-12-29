@@ -27,7 +27,7 @@ public sealed partial class IslandGame {
         Card(r,.83f*a,12,UiBorderSoft,UiMistDeep);
         var boon=fighting?duel.blessings:signs.blessings;
         int pending=boon.pair.Next;
-        bool available=pending>0 && signs.Remaining(pending)<=0 && vitals.mana>=signs.ManaCost(pending);
+        bool available=pending>0 && (pending!=InkManual.Bloom || fighting && duel.Ready) && signs.Remaining(pending)<=0 && vitals.mana>=signs.ManaCost(pending);
         bool counter=fighting && duel.Counter>0;
         var gear=fighting?duel.Arts:signs.Gear;
         bool guard=fighting?duel.Blocking:signs.defense.Held;

@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 // Record events at the simulation contact, rather than inferring them from
 // the selected foe in the next render. The last impact survives duel.Stop().
 internal sealed partial class InkEchoes {
-    internal enum Kind : byte { Cast, Strike, Return, Leaf, Chime, Shatter, Gale, Hurt, Clear, Lesson, Guard, Pair, Fork, Splash, Surface }
+    internal enum Kind : byte { Cast, Strike, Return, Leaf, Chime, Shatter, Gale, Hurt, Clear, Lesson, Guard, Pair, Fork, Splash, Surface, Quake, Crack, Reply }
     internal struct Echo {
         internal Kind kind;
         internal Vector3 at,axis;

@@ -77,7 +77,9 @@ internal sealed partial class InkPainter {
         if(counter || e.power>=6)Wings(core,side,above,forward,u,counter?sea:sun,counter?mint:honey);
         for(int j=0;j<3;j++){
             var root=core+forward*(r*(2.71f+j*.71f));
-            Ring(root,side,above,(.68f+1.31f*r)*(1-.13f*j),.077f,rim,alpha*(.67f-.11f*j),31);
+            var tail=Polar(side,above,j*2.1f+u*3);
+            Fold(root,tail*(.68f+.77f*r)-forward*1.63f,Vector3.Cross(forward,tail)*.35f,
+                tail*.29f,color,rim,alpha*(.67f-.11f*j),j,Finish.Wind,6);
         }
     }
     // Shoulder fans open first. Each tapered primary then folds in behind it.
@@ -105,12 +107,15 @@ internal sealed partial class InkPainter {
         }
     }
 
-    void Bolt(Vector3 p,Vector3 dir,int sign,int power,float age,int index){
+    void Bolt(Vector3 p,Vector3 dir,int sign,int power,float age,int index,int arm=0){
         bool heavy=power>=4 && (sign==0 || sign==InkSigns.Ember);
-        if(!heavy && sign==0 && power<3)return;
         if(dir.sqrMagnitude<.2f)return;
         var axis=dir.normalized;
         var side=Across(axis);var rise=Vector3.Cross(axis,side);
+        if(sign==0 && !heavy){
+            Missile(arm,p,axis,side,rise,age,index,power>=3);
+            return;
+        }
         var tint=sign>0?Pigment(sign):power==7?mint:honey;
         float trail=Min(1,age*8);
         if(sign==Stars)Darter(p,side,rise,axis,age,(index&1)==0);
@@ -146,7 +151,19 @@ internal sealed partial class InkPainter {
             }
             Stamp(p,.29f,tint,.96f,Mark.Petal,time*6);
         }
-        float width=heavy?.102f:.043f;
+        if(heavy && SolidRoom(96)){
+            float range=trail*2.11f;
+            for(int j=0;j<6;j++){
+                var radial=Polar(side,rise,j*PI/3+age*8);
+                var root=p+radial*.19f;
+                Fold(root,-axis*range+radial*.54f,Vector3.Cross(axis,radial)*.26f,radial*.35f,
+                    power==7?mint:goldLeaf,power==7?blue:currant,trail,j,power==7?Finish.Silk:Finish.Fire,6);
+            }
+            Jewel(p-axis*1.17f,p+axis*.39f,.28f,tint,white,1,age);
+            if(power==7)Cloud(p,right,up,lagoon,white,.82f,age,index,Finish.Glow);
+            else EmberCloud(p,1.06f,age,index,.81f);
+        }
+        float width=heavy?.056f:.029f;
         int count=heavy?3:2;
         float len=trail*(heavy?3.34f:2.12f);
         for(int k=0;k<count;k++){
@@ -177,7 +194,10 @@ internal sealed partial class InkPainter {
             var dir=Polar(side,rise,b)+e.axis*(.95f*Sin(j*3.78f));
             var head=at+dir*dist*v-Up*.68f*u*u;
             var tail=at+dir*dist*(v-.52f*(1-u));
-            Beam(tail,head,Up*(.16f*v),.037f+size*.028f,tint,j%2==0?white:tint,a,5);
+            var span=head-tail;
+            var offset=Vector3.Cross(dir,e.axis).normalized*(.038f+size*.044f);
+            if(SolidRoom(12))Fold(tail,span,offset,Up*(.16f*v)-e.axis*(.11f*v),tint,
+                j%2==0?white:tint,a*.87f,b,Finish.Silk,4);
             Stamp(head,.084f*size,tint,a,Mark.Spark,b);
         }
         if(e.sign==Thunder)Rainfall(at,u,violet,Mark.Spark,16,.126f,2.63f,2.83f);
@@ -187,11 +207,12 @@ internal sealed partial class InkPainter {
         if(e.sign==InkSigns.Ember)Rainfall(at,u,sun,Mark.Petal,18,.15f,1.46f,2.46f,1.84f);
         if(surge && e.power>=3)LotusFlower(at,u,1.86f,honey,white);
         if(!high)return;
-        Ring(at,side,rise,.32f+v*2.34f,.112f,honey,a,34);
+        Cloud(at,right*1.98f,up*1.61f,tint,honey,a*.71f,u,3,Finish.Glow);
         for(int s=-1;s<=1;s+=2){
             var dir=(side*s+rise*.69f).normalized;
             var across=dir*size*(1.36f+v*1.2f);
-            Beam(at-across,at+across,Up*.12f,.19f,tint,white,a,21);
+            var pad=Vector3.Cross(e.axis,dir)*(.29f*size);
+            Fold(at-across,across*2,pad,Up*.12f,tint,white,a,s,Finish.Silk,9);
         }
     }
     void Deflect(Echo e){

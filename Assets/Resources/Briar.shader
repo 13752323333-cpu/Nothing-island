@@ -10,6 +10,7 @@ Shader "Kongling/Briar" {
         #include "BranchWake.cginc"
         sampler2D _Sprigs,_Bark;
         #include "VistaFade.cginc"
+ #include "ImpactRadiance.cginc"
         float4 _StandRange;
         float _Breeze;
         float3 PlantVertex(appdata_full v){
@@ -150,6 +151,7 @@ Shader "Kongling/Briar" {
                     c+=lit*tone*(1.-.48*diffuse);
                 }
                 c*=ao*(.84+.16*shadow);
+                c=InkLit(c,i.p,n);
                 return float4(IslandAir(FlightAir(c,i.p,d),i.p,d),1);
             }
             ENDCG

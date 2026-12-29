@@ -117,7 +117,7 @@ public sealed partial class IslandGame {
                 Card(row,.9f*a,6,weaponChoice==i?UiBorderGold:UiBorderSoft,UiMistCard);
             WeaponSeal(new Rect(row.x+6,row.y+2,32,32),i,a);
             Line(510,top+4,145,item.Name+" · "+item.Style,16,owned?UiGold:UiIvory);
-            Line(665,top+4,215,i==0?"随身自带":InkManual.Teacher(InkManual.Lesson(i-1)),15,UiCeladon);
+            Line(665,top+4,215,InkReach.Style(i),15,UiCeladon);
             Line(885,top+4,169,"普攻  "+item.Pattern,15,UiIvory);
             Line(1078,top+4,118,arts.Weapon==i?"已装备":owned?duel.Active?"已拥有":"可装备":item.Price+" 雨露",15,owned?UiGold:UiMuted);
             if(GUI.Button(row,GUIContent.none,GUIStyle.none)){weaponChoice=i;ChooseWeapon(i);}
@@ -125,7 +125,7 @@ public sealed partial class IslandGame {
         var chosen=InkWeapon.Rack[weaponChoice];
         Hairline(x+467,y+371,726);
         Line(470,378,714,chosen.Attack+"  "+chosen.Block,15,UiIvory);
-        Line(470,413,730,WeaponTiming(chosen)+(duel.Active?"    ·    交锋结束后可换装":"    ·    回车装备    退格换回徒手"),15,UiCeladon);
+        Line(470,413,730,WeaponTiming(chosen)+(!dew.OwnWeapon(weaponChoice)?"    ·    购买于 "+InkManual.Teacher(InkManual.Lesson(weaponChoice-1)):duel.Active?"    ·    交锋结束后可换装":"    ·    回车装备    退格换回徒手"),15,UiCeladon);
     }
     bool SignPage(float x,float y,float a){
         if(bookPage!=BookPage.Signs || dew==null)return false;
@@ -146,12 +146,12 @@ public sealed partial class IslandGame {
             Line(34,top+12,52,SignNumbers[i]+" "+InkWheel.Sides[i],15,chosen?UiGold:UiMuted);
             SignSeal(x+106,y+top+27,id,a,17);
             Line(137,top+12,98,InkSigns.Names[id],19,id>0?SignColor(id):UiMuted);
-            Line(252,top+12,138,chosen?"选中":id==0?"待装入":InkSigns.Motions[id],15,chosen?UiGold:UiCeladon);
+            Line(252,top+12,138,id==0?"待装入":InkRoles.Function(id),15,chosen?UiGold:UiCeladon);
             if(GUI.Button(r,GUIContent.none,GUIStyle.none))FocusSign(i);
         }
         Line(28,326,370,"左键普攻    右键轮盘    V 闪避    F 格挡",16,UiIvory);
         string link=InkPairs.Note(scrollChoice);
-        Line(28,359,384,weaponPage?"精准格挡后再次点左键全反击":link??"B 背包换法器    ·    法器只提供被动增益",15,UiCeladon);
+        Line(28,359,384,weaponPage?(weaponChoice==0?"":"全反击   ·   ")+InkDuel.Reply(weaponChoice):link??"B 背包换法器    ·    法器只提供被动增益",15,UiCeladon);
         if(duel.Active){
             Line(28,405,375,"交锋结束后，可更换武器和四格卷轴。",16,UiGold);
         }else if(weaponPage){
@@ -186,7 +186,7 @@ public sealed partial class IslandGame {
             }
         }
         Hairline(x+467,y+374,726);
-        Line(470,383,716,InkManual.Detail[scrollChoice],16,UiIvory);
+        Line(470,383,716,InkRoles.Function(scrollChoice)+"    "+InkManual.Detail[scrollChoice],16,UiIvory);
         Line(470,420,718,duel.Active?"← →  切页    ↑ ↓  查看招式    ·    退出手记后，按住右键选招":"← →  切页    ↑ ↓  选招    回车装入或交换    ·    右键选招，松开释放，回中取消",15,UiMuted);
         return true;
     }

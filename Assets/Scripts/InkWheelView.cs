@@ -79,12 +79,12 @@ public sealed partial class IslandGame {
             string status=empty?"尚未装入":wait>0?CeilToInt(wait)+" 秒冷却":
                 lotus?duel.Active?duel.Petals+" / "+gear.Petals+" 瓣":"交锋中可用":
                 mana+" 法力";
+            bool follow=!blocked && boons.pair.Next==id;
             if(focus){
                 warning=blocked;
-                verdict=empty?"空位":wait>0?"冷却中":lotus?duel.Active?"莲光未满":"未交锋":low?"法力不足":"松开施展";
+                verdict=empty?"空位":wait>0?"冷却中":lotus?duel.Active?"莲光未满":"未交锋":low?"法力不足":follow?"松开 · "+InkPairs.Name(id):"松开施展";
                 detail=empty?"与村民交谈按 K 购买卷轴，在手记中按 Q 装入。":InkManual.Detail[id];
             }
-            bool follow=!blocked && boons.pair.Next==id;
             var baseTint=focus?blocked?new Color(.52f,.29f,.23f):Color.Lerp(tint,UiGold,.36f):
                 empty?new Color(.18f,.26f,.29f):new Color(.18f,.36f,.36f);
             GUIUtility.RotateAroundPivot(90*i,c);

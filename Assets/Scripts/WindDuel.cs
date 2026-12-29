@@ -50,35 +50,13 @@ internal sealed partial class WindMotes {
         var p=bolt.At;
         var dir=friendly?(fight.Foes[bolt.Owner].Position-p).normalized:bolt.Velocity.normalized;
         if(dir.sqrMagnitude<.01f)dir=lens.forward;
-        var side=Vector3.Cross(lens.up,dir).normalized;
-        if(side.sqrMagnitude<.1f)side=lens.right;
-        var rise=Vector3.Cross(dir,side);
-        bool reflected=bolt.Power>1 || bolt.Lotus;
-        var tint=bolt.Heavy?C(0xffbf67):bolt.Sign>0?C(InkSigns.Tints[bolt.Sign]):bolt.Lotus?C(fight.Arts.Skill switch{1=>0x72ffdd,2=>0xff93bf,3=>0x93b0ff,_=>0xffdd74}):
-            friendly?(reflected?light:C(0x48fafa)):warning;
-        var edge=bolt.Heavy?C(0xff6a34):friendly?C(0x527bff):C(0x790b52);
+        // The geometry pass supplies the silhouette and plumes. Retain one
+        // high-contrast point for an incoming thorn even under heavy load.
+        float size=bolt.Heavy?1.41f:!friendly && fight.Giant?1.27f:1;
+        var tint=friendly?light:warning;
         float life=SmoothStep(0,1,bolt.Life*3);
-        float size=bolt.Heavy?1.72f:reflected?1.29f:!friendly && fight.Mood==InkMood.Grief?1.42f:1;
-        float len=Min(friendly?2.126f:1.713f,((bolt.Returned?3:4.5f)-bolt.Life+.013f)*(friendly?29:6)+.28f);
-        var tail=p-dir*len;
-        Ray(tail,p,Vector3.zero,.197f*size,edge,tint,.922f*life,0,9);
-        // Two ribbons wrap the moving dart. Their bases narrow at the
-        // head, so the centre, direction and allegiance stay readable.
-        for(int j=-1;j<=1;j+=2){
-            for(int k=0;k<9;k++){
-                float u=k*.125f;
-                float a=t*10+u*5.24f;
-                strand[k]=Vector3.Lerp(tail,p,u)+(side*Cos(a)+rise*Sin(a))*
-                    (j*.169f*size*(1-u*u)*Sin(u*PI));
-            }
-            brush.Stroke(strand,9,.046f,edge,tint,.867f*life,.27f*j);
-            var spur=p-dir*(.389f*size)+side*(j*.214f*size);
-            Ray(spur,p,side*(.041f*j),.077f,tint,friendly?pale:C(0xff7218),.854f*life,j,5);
-            Dot(spur,.103f*size,tint,.931f*life,Ink.Spark,j*.62f);
-        }
-        Dot(p,.493f*size,tint,.715f*life);
-        Dot(p,.234f*size,tint,life,friendly?Ink.Star:Ink.Spark,t*.36f);
-        Dot(p+dir*.056f,.082f*size,shell,life);
+        Dot(p,.337f*size,tint,.58f*life);
+        Dot(p+dir*.081f,.103f*size,friendly?pale:C(0xffac57),life,Ink.Spark,t*.62f);
     }
     void Defend(InkDuel fight,Vector3 chest,Color warning){
         float t=fight.Age;
@@ -153,8 +131,7 @@ internal sealed partial class WindMotes {
             float u=(t-impacted[j])/.552f;
             if(u>=0 && u<1){
                 float r=.38f+1.46f*u;
-                brush.Arc(hits[j],lens.right,lens.up,r,0,Tau,.091f,light,1-u,t,28);
-                for(int k=0;k<17;k++){
+                for(int k=0;k<6;k++){
                     var pos=hits[j]+(Rad(k*2.4f)+Y*Sin(k*1.66f))*r;
                     Dot(pos,.153f,k%3==0?light:pale,1-u,k%3==0?Ink.Star:Ink.Feather,k+u*3);
                 }
@@ -173,9 +150,9 @@ internal sealed partial class WindMotes {
                     Dot(from,.273f,warning,.956f,Ink.Spark);
                 }
             }
-            if(foe.Charging && fight.Lull<=0)Forecast(foe,t,warning,fight.Fan && j==0);
+            if(!fight.Giant && foe.Charging && fight.Lull<=0)Forecast(foe,t,warning,fight.Fan && j==0);
         }
-        foreach(var bolt in fight.Sparks)if(bolt.Life>0)Dart(bolt,fight,t,warning);
+        foreach(var bolt in fight.Sparks)if(bolt.Life>0 && bolt.Cut==0)Dart(bolt,fight,t,warning);
         Defend(fight,chest,warning);
     }
 }

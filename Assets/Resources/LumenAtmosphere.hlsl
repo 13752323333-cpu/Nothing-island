@@ -1,6 +1,7 @@
 //UNITY_SHADER_NO_UPGRADE
 #ifndef KONGLING_LUMEN_ATMOSPHERE
 #define KONGLING_LUMEN_ATMOSPHERE
+#include "ImpactRadiance.cginc"
 
 // The weather is set in Meadow.Step, then lifted by the current chapter.
 // Sample the same moving gaps as the painted ground in island coordinates.
@@ -73,7 +74,7 @@ float3 LumenLight(float3 studio,float3 pigment,float3 normal,float3 view,float3 
     // A soft shoulder preserves the colour of the bright fabric and wing veins.
     float peak=max(result.r,max(result.g,result.b));
     result/=1.+max(0.,peak-.86)*.69;
-    return lerp(studio,result,weight);
+    return InkLit(lerp(studio,result,weight),position,n);
 #endif
 }
 

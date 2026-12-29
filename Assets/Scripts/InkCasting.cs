@@ -11,7 +11,7 @@ internal sealed partial class InkDuel {
         echoes=hands.echoes;defense=hands.defense;hands.defense=default;
         blessings=hands.blessings;hands.blessings=default;
         if(hands.Warding>Guard){Guard=hands.Warding;GuardLength=hands.WardLength;}
-        Frost=hands.Cold;Lull=Max(blessings.dream,Max(Lull,Frost));
+        Frost=hands.Cold;BindInk(Max(blessings.dream,Frost));
         Grace=Max(Grace,hands.Protection);
         if(hands.Seed>0)Gather(hands.SeedPetals);
         if(blessings.starlight>0){Gather(2);blessings.starlight=0;}
@@ -41,7 +41,7 @@ internal sealed partial class InkDuel {
             for(int k=0;k<count;k++){
                 float side=k-(count-1)*.5f;
                 var drift=aim*5+right*(side*(count==2?16:6))+Vector3.up*(3+Abs(side)*3);
-                Emit(hand,drift,at,true,1,false,true,id);
+                Emit(hand,drift,at,true,1,false,true,id,joined:k==0 && blessings.pair.Next==id);
                 at=NextOpen(at);
             }
         }else if(id==InkSigns.Return){
@@ -57,7 +57,7 @@ internal sealed partial class InkDuel {
             RaiseGuard(technique.Power);
             if(FrostReady)React(Combo.Gale,Target);
         }else if(id==InkSigns.Frost){
-            spentFrost=false;Frost=technique.Power;Lull=Max(Lull,Frost);
+            spentFrost=false;Frost=technique.Power;BindInk(Frost);
         }else if(id==InkSigns.Dew){
             Hearts=Min(Arts.Hearts,Hearts+1);
             Grace=Max(Grace,technique.Power);

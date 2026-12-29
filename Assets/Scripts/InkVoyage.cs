@@ -21,7 +21,7 @@ internal sealed partial class InkPainter {
                 break;
             case Tide:
                 for(int s=-1;s<=1;s+=2)
-                    Rainfall(root+f*(.29f+u*6.8f)+Across(f)*(s*1.83f),u,ice,Mark.Drop,26,.139f,1.93f,3.02f);
+                    Rainfall(root+f*(.29f+u*6.8f)+Across(f)*(s*1.83f),u,ice,Mark.Drop,26,.09f,1.87f,2.93f);
                 break;
             case Dream:
                 Rainfall(root,u,blush,Mark.Star,36,.128f,2.45f,3.59f,2.1f);
@@ -103,15 +103,17 @@ internal sealed partial class InkPainter {
         }
         for(int i=0;i<fight.Sparks.Length;i++){
             ref var shot=ref fight.Sparks[i];
-            if(shot.Life<=0 || !Visible(shot.At,3))continue;
+            if(shot.Life<=0 || shot.Cut!=0 || !Visible(shot.At,3))continue;
             if(!shot.Friendly){
+                Needle(shot.At,shot.Velocity,4.5f-shot.Life,Clamp01(shot.Life*3),fight.Giant || fight.Mood==InkMood.Grief);
                 if(fight.Frost>0)Cold(shot.At,fight.Frost,.42f);
                 continue;
             }
             if(!Room(85))break;
             int power=shot.Heavy?Min(7,shot.Power+2):shot.Power>=2?3:1;
-            Bolt(shot.At,shot.Velocity,shot.Lotus?InkManual.Bloom:shot.Sign,power,
-                Max(0,(shot.Returned?3:4.5f)-shot.Life),i);
+            int sign=shot.Returned?InkSigns.Return:shot.Lotus?InkManual.Bloom:shot.Sign;
+            Bolt(shot.At,shot.Velocity,sign,power,Max(0,(shot.Returned?3:4.5f)-shot.Life),i,
+                shot.Swing && fight.CloseArm?0:fight.Arts.Weapon);
         }
     }
 }

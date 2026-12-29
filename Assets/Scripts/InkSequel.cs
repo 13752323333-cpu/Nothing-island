@@ -61,6 +61,7 @@ internal sealed partial class InkDuel {
     internal InkBlessings blessings;
     internal bool LitStrike {get;private set;}
     void Interrupt(Shade foe){
+        if(Giant)return; // Only a broken shell cancels a committed giant attack.
         foe.Charging=false;
         foe.Next=Max(foe.Next,1.45f);
     }
@@ -87,6 +88,7 @@ internal sealed partial class InkDuel {
             }
             case Tide:{
                 Dissolve(Tide);
+                Scar(4);
                 // Resolve the pulse simultaneously. A core that was sealed
                 // when the wave started stays protected for the entire cast.
                 bool sealedCore=Protected;
@@ -101,7 +103,7 @@ internal sealed partial class InkDuel {
                 return true;
             }
             case Dream:
-                Lull=Max(Lull,technique.Power);
+                BindInk(technique.Power);
                 goto case Bamboo;
             case Ember:
             case Bamboo:

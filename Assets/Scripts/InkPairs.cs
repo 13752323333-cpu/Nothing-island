@@ -3,7 +3,7 @@ using static UnityEngine.Mathf;
 using static InkSigns;
 using Mark=WispCanvas.Ink;
 
-// The next successful numbered cast resolves the link. Looking around,
+// The next successful wheel cast resolves the link. Looking around,
 // guarding, a missed input or a full projectile pool do not consume it.
 internal struct InkPairs {
     internal const float Window=3;
@@ -12,17 +12,22 @@ internal struct InkPairs {
     internal int Joined {get;private set;}
     internal int Next=>Partner(source);
     static int Partner(int from)=>from switch{
-        Tide=>Thunder,Return=>Crane,Rain=>Ember,Dream=>Comet,Dew=>Bamboo,_=>0
+        Tide=>Thunder,Return=>Crane,Rain=>Ember,Dream=>Comet,Dew=>Bamboo,
+        Frost=>Rain,Lotus=>Stars,Stars=>InkManual.Bloom,_=>0
     };
     internal static string Name(int end)=>end switch{
-        Thunder=>"雷池",Crane=>"鹤归",Ember=>"焰花",Comet=>"星蝶",Bamboo=>"青篱",_=>""
+        Thunder=>"雷池",Crane=>"鹤归",Ember=>"焰花",Comet=>"星蝶",Bamboo=>"青篱",
+        Rain=>"霜花",Stars=>"莲灯",InkManual.Bloom=>"流华",_=>""
     };
     internal static string Note(int id)=>id switch{
-        Tide or Thunder=>"雷池   鲸潮 → 引雷    波及其余露出的墨影",
+        Tide or Thunder=>"雷池   鲸潮 → 引雷    再削四甲，波及其他墨影",
         Return or Crane=>"鹤归   回风 → 纸鹤    回复一点心光",
         Rain or Ember=>"焰花   花雨 → 烛羽    烧尽场上的飞刺",
         Dream or Comet=>"星蝶   蝶眠 → 星瀑    额外凝聚两瓣莲光",
         Dew or Bamboo=>"青篱   凝露 → 竹屏    额外生出一片竹叶",
+        Frost=>"霜花   凝霜 → 花雨    首瓣削四甲，解冻后缓敌",
+        Lotus=>"莲灯   点莲 → 双星    首星命中再凝一瓣",
+        Stars or InkManual.Bloom=>"流华   双星 → 净莲    主莲再伤两层，削四甲",
         _=>null
     };
     internal void Tick(float dt){
@@ -65,6 +70,7 @@ internal sealed partial class InkDuel {
         }
     }
     void Relay(int target){
+        if(Giant)Scar(4);
         var start=Foes[target].Position;
         bool shield=Protected;
         for(int k=0;k<Count;k++){
@@ -84,6 +90,38 @@ internal sealed partial class InkPainter {
         float u=e.Phase,a=Envelope(u,.14f,.43f),v=Rise(u);
         var floor=p-Up*.74f;
         switch(e.sign){
+            case Stars:
+                for(int j=-1;j<=1;j+=2){
+                    float b=j*PI*.5f+u*3.7f;
+                    var d=Polar(x,z,b);
+                    var node=p+d*(.57f+v*.6f)+Up*(.15f+v*.71f);
+                    Unfurl(node-Up*.14f,u,.3f,a,false,honey);
+                    Jewel(node,node+Up*(.46f*v),.119f,indigo,pollen,a,b,.39f,6);
+                    Flash(node+Up*(.42f*v),.21f,pollen,a,b);
+                }
+                break;
+            case Rain:
+                for(int j=0;j<6;j++){
+                    float b=j*Circle/6-.48f*u;
+                    var d=Polar(x,z,b);
+                    var node=floor+d*(v*1.67f);
+                    var tip=node+Up*(.41f+.41f*Noise(j))+d*.32f;
+                    Jewel(node,tip,.133f,blue,ice,a,b,.35f,5);
+                    Sakura(tip,Vector3.Cross(Up,d),Up,.165f+.079f*v,b,a);
+                }
+                Rainfall(floor,u,ice,Mark.Petal,13,.16f,1.8f,2.19f);
+                break;
+            case InkManual.Bloom:
+                for(int j=0;j<8;j++){
+                    float b=j*Circle/8+v*.92f;
+                    var d=Polar(x,z,b);
+                    var node=floor+d*(.62f+v*1.8f)+Up*(.11f+u*u*(.91f+Noise(j)*1.23f));
+                    var point=node+Up*.37f-d*(.26f*u);
+                    Fold(node,point-node,Vector3.Cross(Up,d)*.141f,d*.21f,indigo,honey,a,b,Finish.Silk,6);
+                    Jewel(point-Up*.14f,point+Up*.17f,.074f,goldLeaf,pollen,a,b,.39f,5);
+                    Flash(point,.19f,pollen,a,b);
+                }
+                break;
             case Thunder:
                 var baseAt=floor+z*2.73f;
                 for(int i=0;i<4;i++){

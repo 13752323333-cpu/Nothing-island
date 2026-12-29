@@ -23,8 +23,8 @@ internal sealed partial class InkPainter : System.IDisposable {
     internal int Count=>pen.Count;
     bool Room(int n)=>pen.Count+n<=Capacity;
     readonly InkArsenal weapons=new InkArsenal();
-    internal void Show(bool visible){pen.Show(visible);prism.Show(visible);if(!visible)weapons.Hide();}
-    public void Dispose(){weapons.Dispose();prism.Dispose();pen.Dispose();}
+    internal void Show(bool visible){pen.Show(visible);prism.Show(visible);if(!visible){weapons.Hide();Extinguish();}}
+    public void Dispose(){Extinguish();weapons.Dispose();prism.Dispose();pen.Dispose();}
 #if UNITY_EDITOR
     internal void Validate(){pen.Check();prism.Check();}
 #endif
@@ -85,6 +85,7 @@ internal sealed partial class InkPainter : System.IDisposable {
 
     internal void Draw(Transform lens,float t,Vector3 pos,Spirit actor,InkDuel fight,Spirit partner){
         camera=lens;right=lens.right;up=lens.up;eye=lens.position;time=t;
+        first=second=default;
         pen.Begin(eye,t);prism.Begin(eye,t);
         weapons.Pose(actor,fight,t);
         var hands=actor?.Signs;
@@ -101,8 +102,8 @@ internal sealed partial class InkPainter : System.IDisposable {
             if(hands.Cold>0)Cold(pos+Up,hands.Cold,.41f);
             for(int k=0;k<hands.shots.Length;k++){
                 ref var bolt=ref hands.shots[k];
-                if(bolt.time>.17f && Visible(bolt.at,2) && Room(84))
-                    Bolt(bolt.at,bolt.aim,bolt.sign,bolt.force,InkSigns.FlightTime-bolt.time,k);
+                if(!bolt.edge && bolt.time>.17f && Visible(bolt.at,2) && Room(84))
+                    Bolt(bolt.at,bolt.aim,bolt.sign,bolt.force,InkSigns.FlightTime-bolt.time,k,bolt.arm);
             }
             Play(hands.echoes,gear.Weapon!=0);
         }
@@ -116,6 +117,7 @@ internal sealed partial class InkPainter : System.IDisposable {
             Play(other.echoes,other.Gear.Weapon!=0);
         }else weapons.Hide(2);
         if(Faces>0)KeepSight(fight,pos);
+        LightScene();
         prism.Flush();pen.Flush();
     }
     void Play(InkEchoes stream,bool armed=false){
@@ -123,6 +125,7 @@ internal sealed partial class InkPainter : System.IDisposable {
         for(int i=stream.Count-1;i>=0;i--){
             var e=stream.items[i];
             if(!Visible(e.at,9))continue;
+            Illuminate(e);
             if(e.kind==Kind.Cast && e.sign>0 && SolidRoom(1440))Manifest(e);
             else if(e.kind==Kind.Strike && SolidRoom(840))ImpactShape(e);
             if(!Room(720)){
@@ -140,7 +143,9 @@ internal sealed partial class InkPainter : System.IDisposable {
                 case Kind.Clear:Depart(e);break;
                 case Kind.Splash:Droplets(e);break;
                 case Kind.Surface:Chips(e);break;
+                case Kind.Quake:case Kind.Crack:Fracture(e,e.kind==Kind.Crack);break;
                 case Kind.Pair:Flourish(e);break;
+                case Kind.Reply:Answer(e);break;
                 case Kind.Fork:Lightning(e.at,e.at+e.axis*e.span,e.Phase,Fade(e.Phase,.29f));break;
                 case Kind.Lesson:Inscription(e);break;
                 default:Resonate(e);break;

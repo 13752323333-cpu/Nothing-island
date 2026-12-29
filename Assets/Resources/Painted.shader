@@ -8,6 +8,7 @@ Shader "Kongling/Painted" {
  float4 _LandOrigin;
  float4 _MailLight,_MailDye,_MailTrail; // shared with the harbour workshops
  #include "LeafPaint.cginc"
+ #include "ImpactRadiance.cginc"
  // The smaller orchard trees retain their blossom and autumn colours.
  float4 OrchardCoord(float3 p,float3 c){
     float leaf=0;
@@ -161,6 +162,7 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
     // Reserve the riverbed caustics and extra grit for the shaped terrain.
     if(_Kind>=14){
         if(_Kind==14 || _Kind==19)islandColor=LeafDetail(islandColor,i.bed,i.world,d);
+        islandColor=InkLit(islandColor,i.world,normalize(i.normal+.00001));
         float underwater=_WaterView*(1-exp(-max(0,d-1)*.133));
         return float4(lerp(islandColor,float3(.083,.235,.218),underwater),1);
     }
@@ -375,6 +377,7 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
     }
     if(_Kind!=4 && _Kind!=5 && _IslandNumber!=0)c=IslandAir(c,i.world,d);
     #endif
+    c=InkLit(c,i.world,normalize(i.normal+.00001));
     float waterFog=_WaterView*(1-exp(-max(0,d-1)*.133));
     c=lerp(c,lerp(float3(.037,.34,.4),float3(.083,.235,.218),_GroveMix),waterFog);
     return float4(c,1);

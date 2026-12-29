@@ -53,34 +53,92 @@ internal sealed partial class InkPainter {
             var mid=outer-d*(thick*.32f)+norm*(thick*.21f);
             if(i>0){
                 float v=(i-1f)/n;
-                Face(oldBase,inside,mid,oldMid,shade,tint,.77f*a,Finish.Wind,u,3,v,t,0,.77f);
-                Face(oldMid,mid,outer,oldEdge,tint,white,a*(.54f+.44f*t),Finish.Silk,u,1,v,t,.29f,.86f);
+                Face(oldBase,inside,mid,oldMid,shade,tint,.84f*a,Finish.Slice,u,3,v,t,0,.71f);
+                Face(oldMid,mid,outer,oldEdge,tint,white,a*(.62f+.38f*t),Finish.Slice,u,3,v,t,.71f,1);
             }
-            if(i%5==2)Stamp(outer,.11f,tint,a,Mark.Star,t*4);
+            if(i%4==2){
+                var mist=inside-norm*(u*.19f)+d*(u-.14f)*.63f;
+                Cloud(mist,right*.38f,up*.31f,shade,tint,.37f*a,u,i,Finish.Smoke);
+                Stamp(outer,.098f,tint,a,Mark.Star,t*4);
+            }
             oldEdge=outer;oldMid=mid;oldBase=inside;
         }
         Flash(oldEdge,.39f,tint,a,u*4);
     }
-    void HammerFall(Vector3 p,float u,float a,Color c,bool smash){
-        float v=Rise(Clamp01(u*1.45f));
-        float reach=smash?2.74f:1.92f;
-        float radius=reach*(.19f+.81f*v);
-        Cloud(p,East*radius,North*radius,sun,honey,a,u,4,Finish.Wash);
-        for(int j=0;j<15;j++){
-            var d=Rad(j*Circle/15);
-            var tangent=Rad(j*Circle/15+PI*.5f);
-            var at=p+d*radius;
-            float h=Noise(j)*.61f+.28f;
-            var span=Up*(h*v)+d*.31f;
-            Fold(at-d*.31f,span,tangent*.18f,-d*.14f,sun,c,a,j,Finish.Fire);
-            var shard=at+Up*(h*(1.14f-Abs(u-.39f)*1.8f));
-            var longEdge=Polar(tangent,Up,j+5*u)*(.12f*h+.065f);
-            Jewel(shard-longEdge,shard+longEdge,smash?.151f:.11f,C(0x713c36),c,a,j,.54f,5);
-            Cloud(at+Up*.22f,right*.48f,up*.34f,C(0xa4441b),pollen,a*.47f,u,j);
+    // The response reads the weapon at contact. Switching equipment later
+    // cannot repaint the last few sparks of a previous weapon's strike.
+    void Answer(InkEchoes.Echo e){
+        if(!SolidRoom(470) || !Room(106))return;
+        float u=e.Phase,a=Envelope(u,.05f,.35f),v=Rise(u);
+        var at=e.at;
+        var f=Plane(e.axis);var x=Across(f);
+        var hue=C(InkWeapon.Rack[e.power].Hue);
+        switch(e.power){
+            case InkWeapon.Sword:
+                for(int s=-1;s<=1;s+=2){
+                    var aim=(f+Up*(.17f*s)).normalized;
+                    Crescent(at,x*s,aim,.47f+3.8f*v,-1.63f+u,2.96f,.56f,sea,hue,a,u);
+                }
+                Rainfall(at-Up,u,hue,Mark.Leaf,17,.16f,3.84f,2.17f);
+                break;
+            case InkWeapon.Hammer:
+                for(int j=0;j<9;j++){
+                    var d=Polar(x,f,j*Circle/9);
+                    var delta=d*(.32f+v*1.81f)+Up*(u*4.8f-u*u*6.21f);
+                    var axis=Polar(Up,d,j+u*7.3f)*(.18f+.21f*Noise(j));
+                    Jewel(at+delta-axis,at+delta+axis,.18f,clay,hue,a,j,.56f,6,Finish.Basalt);
+                    EmberCloud(at+delta,.51f,u,j,a*.78f);
+                }
+                break;
+            case InkWeapon.Spear:
+                for(int k=0;k<6;k++){
+                    var d=Polar(x,Up,k*Circle/6+u*1.86f);
+                    var tangent=Vector3.Cross(d,f);
+                    var end=at+d*(.43f+v*.72f)+f*(v*3.44f-1.22f);
+                    Jewel(end-f*2.8f,end,.115f,blue,hue,a,k,.69f,5,Finish.Glacier);
+                    Fold(end-f*.21f,-f*2.37f+d*.37f,tangent*.14f,-d*.47f,ice,blue,a,k,Finish.Silk,6);
+                }
+                break;
+            case InkWeapon.Twins:
+                for(int s=-1;s<=1;s+=2){
+                    var span=(x+Up*(s*.88f)).normalized;
+                    Crescent(at+f*(.14f*s),span,-f*s,1.79f,-.96f+u,3.6f,.48f,
+                        peony,hue,a,Max(0,u-(s==1?.071f:0)));
+                    Origami(at+span*s*(v*2.41f),x,Up,f,.84f,Sin(u*9.12f),a);
+                }
+                break;
+            case InkWeapon.Fan:
+                for(int j=0;j<17;j++){
+                    float b=Circle*j/17+u*3.12f;
+                    var d=Polar(x,f,b);
+                    var start=at-Up*.92f+d*(1.23f+.87f*v);
+                    Fold(start,Up*(.81f+1.42f*v)+Vector3.Cross(d,Up)*.84f,d*.18f,
+                        d*.34f,peony,hue,a,b,Finish.Silk,7);
+                }
+                Rainfall(at-Up,u,hue,Mark.Petal,36,.197f,2.03f,2.61f,4.3f);
+                break;
+            case InkWeapon.Bow:
+                for(int s=-1;s<=1;s+=2){
+                    var axis=(f+x*(s*.31f)+Up*.32f).normalized;
+                    var p=at+axis*(v*2.33f-.34f);
+                    ShootingStar(p,axis,.235f,a,u);
+                    Cloud(p,right*.61f,up*.59f,blue,hue,.67f*a,u,1+s,Finish.Glow);
+                }
+                break;
+            case InkWeapon.Staff:
+                for(int j=0;j<7;j++){
+                    float b=j*Circle/7;
+                    var d=Polar(x,f,b);
+                    var stem=at-Up*.91f+d*.81f;
+                    var bud=stem+(Up*(.79f+Noise(j)*.63f)+d*.46f)*v;
+                    Jewel(stem,bud,.055f,cedar,jade,a,b,.54f,5);
+                    for(int k=-1;k<=1;k+=2)Fold(bud,d*.57f+Up*.14f+x*(k*.37f),
+                        Vector3.Cross(d,Up)*.161f,Up*.31f,jade,hue,a,k,Finish.Silk,6);
+                    Flash(bud,.27f,hue,a,b);
+                }
+                break;
         }
-        if(Room(26))Ring(p+Up*.18f,East,North,radius,.084f,c,a,24);
     }
-
     void WeaponTrail(Spirit actor,InkArts gear){
         var hands=actor.Signs;
         if(gear.Weapon==0 || hands.Last!=0 || hands.Pulse<=.04f || hands.hold.Held ||
@@ -143,7 +201,10 @@ internal sealed partial class InkPainter {
                 }
                 break;
             case InkWeapon.Hammer:
-                HammerFall(center+z*1.22f-Up*.98f,u,a,c,end);
+                var arm=(z+Up*(1.3f-2.64f*SmoothStep(0,1,Clamp01(u*1.67f)))).normalized;
+                var head=h+arm*.69f;
+                EmberCloud(head,end?.76f:.61f,u,beat,.91f*a);
+                Crescent(shoulder,Up,z,1.42f,-.41f,2.36f,end?.85f:.62f,cinnabar,c,a,u);
                 break;
             case InkWeapon.Bow:{
                 var shaft=h+z*(.86f+2.31f*v);

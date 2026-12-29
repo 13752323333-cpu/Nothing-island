@@ -64,13 +64,13 @@ internal static class InkManual {
         "五瓣花光依次分向露出的墨影，适合对付成群的敌人。",
         "回复一点心光，短暂获得保护。","凝聚一瓣莲光。交锋前施放，八秒内入战也能带入。",
         "交锋中积满莲光后从轮盘释放，击破三层墨并波及其余墨影。",
-        "落雷击散三层墨，打断目标的蓄势。",
+        "落雷净化三层墨，削去六层墨甲。普通墨影蓄势会被打断。",
         "放出三只纸鹤，从两侧包抄，分头追击墨影。",
-        "唤鲸掀浪，冲散场上所有敌方飞刺，洗去每个暴露目标一层墨。",
-        "引蝶入梦，让墨影安睡 3 秒。已经飞出的墨刺仍要躲开。",
+        "浪潮清除全部飞刺，削四层墨甲，净化露出目标各一层。",
+        "引蝶入梦，让墨影安睡 3 秒。已射出的飞刺仍需闪避。",
         "借火 6 秒。下一次左键普攻打出破势重击，不消耗莲光。",
-        "五颗流星从高处追落，目标消散后，余星会转向其他墨影。",
-        "立起竹屏，8 秒内拦截两支飞刺。主动格挡时不消耗竹叶。"
+        "五颗流星追落，每颗削两层墨甲。击败目标后余星转向别处。",
+        "立起竹屏，8 秒内挡下两次伤害。格挡和闪避会保留竹叶。"
     };
     internal static readonly string[] Verse={
         "","看这两颗露珠，分开时各有方向，落下时却在同一片叶上。",
@@ -97,6 +97,14 @@ internal sealed class InkTechnique {
     internal readonly float Power;
     internal InkTechnique(int seconds,int mana,float power){
         Seconds=seconds;Mana=mana;Power=power;
+    }
+    InkTechnique thrifty,swift;
+    // At most two variants per shared technique. The HUD and payment use
+    // exactly the same object, including on a two-set mixed loadout.
+    internal InkTechnique Thrifty(bool full){
+        int need=Math.Max(1,Mana-2);
+        if(full)return swift??=new InkTechnique(Math.Max(1,Seconds-1),need,Power);
+        return thrifty??=new InkTechnique(Seconds,need,Power);
     }
     internal string Timing=>Seconds+" 秒冷却  ·  "+Mana+" 法力";
     internal static readonly InkTechnique[] Base={

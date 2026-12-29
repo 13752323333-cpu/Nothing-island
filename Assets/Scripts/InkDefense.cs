@@ -46,6 +46,7 @@ internal sealed partial class InkDuel {
             Perfect=true;
             Counter=Arts.CounterTime;
             if(Arts.Has(10))Gather(1);
+            if(Arts.Pieces(1)>=2)Snared=Max(Snared,2.1f);
             if(Arts.Weapon==InkWeapon.Staff)Hearts=Min(Arts.Hearts,Hearts+1);
         }
         if(Blocking && first && Arts.Weapon==InkWeapon.Fan){

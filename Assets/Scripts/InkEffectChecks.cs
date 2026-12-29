@@ -19,7 +19,7 @@ public static class InkEffectChecks {
         if(InkSigns.Slottable(id))ledger.BindScroll(0,id);
         if(opener>0)ledger.BindScroll(1,opener);
         if(id==InkManual.Bloom){
-            ledger.BindScroll(1,InkSigns.Lotus);
+            ledger.BindScroll(opener>0?2:1,InkSigns.Lotus);
             ledger.owned|=1<<3;
             ledger.Wear(3);
         }
@@ -30,6 +30,7 @@ public static class InkEffectChecks {
     }
     public static void Verify(){
         Require(Application.isBatchMode && !Application.isPlaying,"batch test");
+        InkHuntChecks.Verify();
         IslandGame.CheckScrollCombat();
         RainChecks.Run();
         Loopback();
@@ -128,6 +129,13 @@ public static class InkEffectChecks {
                     }
                     Require(brush.Faces==0 && brush.Count==0,"impact lifetime "+id);
                 }
+            }
+            for(int arm=1;arm<=InkWeapon.Count;arm++){
+                host.echoes.Start(InkEchoes.Kind.Reply,center,forward,0,arm,.77f);
+                host.Tick(.22f);Draw(1);brush.Validate();
+                Require(brush.Faces>=48,"solid counter "+arm);
+                host.Tick(.61f);Draw(2);brush.Validate();
+                Require(brush.Faces==0 && brush.Count==0,"counter lifetime "+arm);
             }
             lens.position=center-forward*6;
             lens.forward=forward;
@@ -235,16 +243,18 @@ public static class InkEffectChecks {
             float t=21;
             // Negative cues perform input sequences, positive cues demonstrate
             // a single page. Each row records its timing for the film editor.
-            int[] order={-3,-4,-5,-8,1,2,3,4,5,6,8,9,10,11,12,13,14,-6,-7,-10,-11,-12,-13,-14,7};
+            int[] order={-3,-4,-5,-8,1,2,3,4,5,6,8,9,10,11,12,13,14,-6,-7,-10,-11,-12,-13,-14,-15,-16,-17,7};
             using var timing=new StreamWriter(Path.Combine(output,"timeline.tsv"));
             foreach(int action in order){
                 int opener=action switch{
                     -4=>InkSigns.Ember,-6 or -7=>InkSigns.Frost,-10=>InkSigns.Tide,-11=>InkSigns.Return,
-                    -12=>InkSigns.Rain,-13=>InkSigns.Dream,-14=>InkSigns.Dew,_=>0
+                    -12=>InkSigns.Rain,-13=>InkSigns.Dream,-14=>InkSigns.Dew,
+                    -15=>InkSigns.Lotus,-16=>InkSigns.Frost,-17=>InkSigns.Stars,_=>0
                 };
                 int id=action switch{
                     -7=>InkSigns.Return,-10=>InkSigns.Thunder,-11=>InkSigns.Crane,
-                    -12=>InkSigns.Ember,-13=>InkSigns.Comet,-14=>InkSigns.Bamboo,_=>Max(0,action)
+                    -12=>InkSigns.Ember,-13=>InkSigns.Comet,-14=>InkSigns.Bamboo,
+                    -15=>InkSigns.Stars,-16=>InkSigns.Rain,-17=>InkManual.Bloom,_=>Max(0,action)
                 };
                 bool fire=action==-4,parry=action==-5,chain=action==-3;
                 bool combat=action!=-8 && !fire && action!=InkSigns.Ember && action!=InkSigns.Lotus;

@@ -24,19 +24,21 @@ internal sealed partial class InkPainter {
             var baseAt=head-travel*.31f;
             var finColor=j==1?sun:blue;
             var tint=j==1?honey:ice;
-            Pearl(baseAt,d*.193f,travel*.41f,normal*.175f,finColor,tint,a,9,6,Finish.Skin);
+            Pearl(baseAt,d*.219f,travel*.47f,normal*.188f,finColor,tint,a,12,7,Finish.Skin);
             var tail=baseAt-travel*.37f;
             float wag=.23f*Sin(14*u+j);
             for(int k=-1;k<=1;k+=2){
                 var ray=d*k;
                 var axis=(-travel*.68f+ray*.26f+d*wag);
-                Fold(tail,axis,ray*.167f,d*(.19f-wag),finColor,white,a,j+k);
+                Fold(tail,axis,ray*.18f,d*(.19f-wag),finColor,tint,a,j+k,Finish.Silk,8);
                 Fold(baseAt+ray*.106f,-travel*.33f+ray*.21f,d*.098f,normal*.064f,finColor,tint,a,k);
-                var eyeSpot=baseAt+travel*.19f+normal*(k*.147f)+d*.051f;
-                Jewel(eyeSpot-travel*.052f,eyeSpot+travel*.075f,.05f,indigo,honey,a,k,.4f);
+                if(Vector3.Dot(eye-baseAt,normal)*k<0)continue;
+                var eyeSpot=baseAt+travel*.26f+normal*(k*.158f)+d*.042f;
+                Pearl(eyeSpot,d*.043f,travel*.043f,normal*.029f,charcoal,indigo,.98f*a,7,4,Finish.Skin);
+                Pearl(eyeSpot+normal*(k*.027f)+travel*.011f,d*.014f,travel*.014f,normal*.009f,ice,white,a,6,3,Finish.Gem);
             }
             for(int k=1;k<=3;k++){
-                var q=baseAt+normal*.103f+d*(.036f*Sin(9*u+k))+travel*(.31f-.159f*k);
+                var q=baseAt+normal*(Vector3.Dot(eye-baseAt,normal)>0?.128f:-.128f)+d*(.045f*Sin(9*u+k))+travel*(.23f-.159f*k);
                 Pearl(q,d*.089f,travel*.076f,normal*.069f,tint,white,.84f*a,5,3);
             }
         }
@@ -60,7 +62,7 @@ internal sealed partial class InkPainter {
                 if(i%6!=1)continue;
                 var leaf=tip+ray*(.11f+.28f*Noise(j+i));
                 var edge=Rad(q+PI*.5f);
-                Fold(leaf,(edge+Up*.68f)*.53f,Up*.14f+ray*.06f,ray*.12f,cedar,j%2==0?sprout:mint,a,j,Finish.Silk,4);
+                Fold(leaf,(edge+Up*(.35f+.62f*Noise(j+i)))*(.36f+.24f*Noise(i)),Up*.096f+ray*.051f,ray*.116f,cedar,j%2==0?sprout:mint,a,j,Finish.Silk,6);
             }
         }
     }
@@ -89,7 +91,13 @@ internal sealed partial class InkPainter {
     }
     void SpringRain(Vector3 p,Vector3 x,Vector3 f,float u,float a){
         float v=Rise(u);
-        Sakura(p+f*.94f+Up*.57f,x,Up,1.11f*(.17f+v),.32f+u*.57f,a);
+        for(int i=-1;i<=1;i+=2){
+            var at=p+f*(.88f+.31f*v)+x*(i*(.63f+.73f*v))+Up*(.77f+i*.34f+u*.26f);
+            var normal=(Up+f*(.32f+.21f*Sin(u*2+i))).normalized;
+            var spin=Vector3.Cross(normal,(-f+x*(i*.4f)).normalized);
+            Sakura(at,spin,normal,(i<0?.81f:.61f)*(.17f+v),i*.47f+u*.57f,a);
+            Cloud(at,right*1.06f,up*.86f,peony,pollen,.31f*a,u,i,Finish.Glow);
+        }
         for(int j=0;j<27;j++){
             float t=Clamp01(u*1.36f-.35f*Noise(j+2));
             float b=j*2.4f+t;
@@ -103,7 +111,7 @@ internal sealed partial class InkPainter {
     }
     void DewGarden(Vector3 p,float u,float a){
         float v=Rise(u);
-        Cloud(p+Up*.041f,East*1.97f,North*1.97f,jade,mint,.8f*a,u,8,Finish.Wash);
+        Cloud(p+Up*.041f,East*1.97f,North*1.97f,cedar,jade,.53f*a,u,8,Finish.Wash);
         for(int j=0;j<11;j++){
             float b=Circle*j/11;
             var leaf=Rad(b);

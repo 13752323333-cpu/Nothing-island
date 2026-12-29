@@ -136,7 +136,10 @@ public sealed partial class IslandGame {
         if(CanSeekInk && (primaryFire || InkSigns.Offensive(pressedSign))){
             CheckInkWave();
             FindInk(true);
-            if(inkSearch.Aim.Live && CallInk(inkSearch.Aim,true))return;
+            var prey=inkSearch.Aim;
+            if(prey.Live && (!primaryFire || !InkReach.Close(signs.Gear.Weapon) || signs.blessings.fire>0 ||
+               Vector3.Distance(p+Vector3.up,prey.Point)<=InkReach.Reach(signs.Gear.Weapon)+prey.Radius+1.6f) &&
+               CallInk(prey,true))return;
         }
         var chest=p+Vector3.up;
         var hand=self.Palm(primaryFire?signs.Palm:0);

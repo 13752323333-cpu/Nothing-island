@@ -29,17 +29,18 @@ public sealed partial class IslandGame {
         var state=duel.Step(dt,p,view.transform.forward,primaryFire,blockHeld,Input.GetKey(KeyCode.B),
             primaryPressed,self.Palm(pressedSign==0?signs.Palm:0),pressedSign,signs.dodge.Invulnerable,Input.GetKeyDown(KeyCode.F));
         vitals.Record(duel);
+        ChaseInk();BeastSounds();
         if(duel.UsedSign>0){CommitGesture();SignSound(duel.UsedSign);}
         else if(duel.Shot)PrimaryBeat();
         if(!charged && duel.Ready && state==InkDuel.End.Playing)CloseSound(IslandSound.Fx.String,.2f,1.51f);
         if(duel.Blossomed){
             CloseSound(IslandSound.Fx.String,.41f,1.14f);Ring();
         }
-        if(duel.Crushed)CloseSound(IslandSound.Fx.Chimes,.31f,duel.Countered?1.18f:.76f);
+        if(duel.Crushed)CloseSound(IslandSound.Fx.Chimes,.31f,duel.RiposteHit?1.18f:.76f);
         if(duel.Perfect)CloseSound(IslandSound.Fx.Chimes,.35f,1.5f);
         else if(duel.Parried)CloseSound(IslandSound.Fx.String,.23f,1.31f);
         if(duel.Evaded)CloseSound(IslandSound.Fx.Swoop,.15f,1.72f);
-        if(duel.Hurt>0 && duel.Hurt>=.35f)sound.Play(IslandSound.Fx.Bark,p,.19f,14,.94f,.67f);
+        if(duel.Wounded)sound.Play(IslandSound.Fx.Bark,p,.19f,14,.94f,.67f);
         if(duel.Parried){Ring();self.Cue(SpiritGestures.Gesture.CatchLight);}
         if(duel.Hit)bell.PlayOneShot(meadow.stories.BronzeVoice,.16f);
         if(state==InkDuel.End.Playing)return false;

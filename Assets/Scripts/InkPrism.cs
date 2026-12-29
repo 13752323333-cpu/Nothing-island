@@ -45,7 +45,7 @@ internal sealed partial class InkPainter {
         }
         prism.Vectors(sightId,sight);
     }
-    enum Finish { Gem,Water,Silk,Fire,Skin,Wind,Dew,Mist,Wash,Paper }
+    enum Finish { Gem,Water,Silk,Fire,Skin,Wind,Dew,Mist,Wash,Paper,Flame,Smoke,Foam,Basalt,Slice,Glow,Lacquer,Glacier,Hoarfrost,Wings }
     void Face(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color start,Color end,float alpha,Finish kind,
         float u=0,float salt=0,float x0=0,float x1=1,float y0=0,float y1=1){
         if(alpha<.004f || Faces>=FaceBudget)return;
@@ -125,6 +125,7 @@ internal sealed partial class InkPainter {
         if(a<.01f)return;
         var f=Plane(e.axis);var x=Across(f);
         var floor=e.at-Up*.86f+f*.46f;
+        BlossomMist(e,e.at,x,f,a);
         switch(e.sign){
             case Stars:Pisces(e.at+f*.39f,x,f,u,a);break;
             case Return:Zephyr(e.at,u,a);break;

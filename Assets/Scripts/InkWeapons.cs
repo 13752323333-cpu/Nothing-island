@@ -24,8 +24,8 @@ internal sealed partial class DewLedger {
     }
 }
 
-// One signature rhythm and one defensive speciality per island. All strokes
-// still seek exposed ink, so close combat remains viable over water and in air.
+// One rhythm and defensive speciality per island. The close weapons use
+// InkReach, while the other three and the unarmed bell use projectiles.
 [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 internal sealed class InkWeapon {
     internal const int Sword=1,Fan=2,Spear=3,Twins=4,Hammer=5,Bow=6,Staff=7,Count=Staff;
@@ -35,7 +35,7 @@ internal sealed class InkWeapon {
     readonly int first,second,third;
     internal int Damage(int beat)=>beat==3?third:beat==2?second:first;
     internal static int Extra(int id,int beat)=>id switch{
-        Fan when beat==3=>2,Twins when beat==2=>1,Bow when beat==3=>1,_=>0
+        Fan when beat==3=>2,Bow when beat==3=>1,_=>0
     };
     internal string Pattern=>first+" · "+second+" · "+third;
     InkWeapon(string name,string style,int price,int hue,float tempo,float window,int counter,int a,int b,int c,
@@ -47,18 +47,18 @@ internal sealed class InkWeapon {
         new InkWeapon("铃光","徒手",0,0x95eddb,1,.20f,6,1,1,2,29,
             "交替出掌，第三击加重。","抵消来刺，精准格挡凝一瓣莲光。"),
         new InkWeapon("听松","剑",12,0x91ebca,.94f,.25f,7,1,2,2,34,
-            "横斩、挑锋、回身劈，末击可打断蓄势。","格挡时将墨刺弹回，削去一层墨。"),
+            "近身横扫一片，第三击打断普通墨影蓄势。","格挡时将墨刺弹回，削去一层墨。"),
         new InkWeapon("寄风","折扇",18,0xfaa7bb,1.08f,.24f,5,1,1,1,26,
             "第三击展开扇面，额外分出两束追击。","首次挡住墨刺时再卷走附近飞刺。"),
         new InkWeapon("分潮","长枪",22,0x83d9ff,1.12f,.18f,8,1,1,4,40,
-            "收枪后直贯四层，末击必打断蓄势。","精准格挡将原来的墨刺以双倍威力送回。"),
-        new InkWeapon("归燕","双刃",24,0xffd194,.74f,.16f,7,1,1,1,36,
-            "左右连斩，第二击再飞出一刃。","精准格挡后，全反击的收招更快。"),
+            "直刺贯穿五步内墨影，收招四伤，善破甲。","精准格挡将原来的墨刺以双倍威力送回。"),
+        new InkWeapon("归燕","双刃",24,0xffd194,.74f,.16f,7,1,2,1,36,
+            "小步追身，第二击双刃合斩，贴身连攻。","精准格挡后，全反击的收招更快。"),
         new InkWeapon("暮钟","重锤",30,0xff975b,1.46f,.22f,9,2,2,4,24,
-            "末击震响，打断目标并波及其余露出的墨影。","每次格挡凝一瓣莲光，精准时再凝一瓣。"),
-        new InkWeapon("月弦","长弓",28,0xabbdff,1.16f,.17f,8,1,2,2,53,
-            "快箭直追，末击再发一支双倍伤害的月箭。","精准格挡后可多等半秒再接全反击。"),
+            "砸地震伤一片，末击削去七层墨甲。","每次格挡凝一瓣莲光，精准时再凝一瓣。"),
+        new InkWeapon("月弦","长弓",28,0xabbdff,1.28f,.17f,8,1,1,2,53,
+            "八步外主箭伤害加一，第三击加射月箭。","精准格挡后可多等半秒再接全反击。"),
         new InkWeapon("照竹","灵杖",32,0xc0ef7d,1.07f,.28f,5,1,1,2,30,
-            "末击额外凝聚一瓣莲光。","精准格挡恢复一点心光。")
+            "命中拖慢敌人蓄力，第三击多凝一瓣。","精准格挡恢复一点心光。")
     };
 }

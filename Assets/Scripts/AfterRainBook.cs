@@ -143,7 +143,7 @@ public sealed partial class IslandGame {
             if(dewTab==4)ChangeDistance();
             if(dewTab==5){searchRim=!searchRim;herbRow=0;}
         }
-        if(dewTab==4 && styleChoice<6 && Input.GetKeyDown(KeyCode.F))TurnJewel();
+        if(dewTab==4 && Input.GetKeyDown(KeyCode.F))TurnJewel();
         if(dewTab==4 || dewTab==5)fitYaw+=Axis(KeyCode.D,KeyCode.A)*Time.unscaledDeltaTime*84;
         if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter) ||
             dewTab==CachePage && Input.GetKeyDown(KeyCode.Z))DewAction();

@@ -72,6 +72,7 @@ public sealed partial class IslandGame {
         SaveLiveDew();
         wildlife=null;
         caches.Dispose();
+        CloseLesson();
         fitting?.Dispose();craft?.Dispose();landscapes?.Dispose();
         fitting=null;craft=null;dress=null;dew=null;
     }
@@ -134,7 +135,7 @@ public sealed partial class IslandGame {
             fitting??=new DewPortrait(self.Male);
             if(dewTab==2)fitting.Companion(craft,petChoice,clock);
             else if(dewTab==5)fitting.Makeup(craft,dew,previewFlower?rouge+1:dew.makeup,fitYaw,clock);
-            else if(jewelOnly && styleChoice<6)fitting.Inspect(craft,styleChoice,fitYaw);
+            else if(jewelOnly)fitting.Inspect(craft,styleChoice,fitYaw);
             else fitting.Show(craft,dew,styleChoice,fitYaw,clock,fullLook,showEquipped);
         }else fitting?.Hide();
         DewGuide(play || loose && tracking>=DewLedger.HerbTrail);

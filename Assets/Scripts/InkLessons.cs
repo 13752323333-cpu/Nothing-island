@@ -9,7 +9,10 @@ public sealed partial class IslandGame {
     int LessonPage=>lessonTab==1?InkManual.Sequel(lessonHost):InkManual.Lesson(lessonHost);
     bool CanStudy=>dew!=null && !duel.Active && TalkingToLocal && !tradeOpen &&
         villagers.Index==lessonHost && lessonHost>=0 && lessonHost<7;
-    void CloseLesson(){lessonHost=-1;lessonTab=0;lessonRequest=false;}
+    void CloseLesson(){
+        lessonHost=-1;lessonTab=0;lessonRequest=false;
+        scrollViewer?.Dispose();scrollViewer=null;goodsId=0;
+    }
     bool LessonInput(){
         if(!TalkingToLocal || tradeOpen || dew==null || duel.Active){CloseLesson();return false;}
         if(lessonHost<0){
@@ -49,7 +52,8 @@ public sealed partial class IslandGame {
         arts.Petals+" 瓣  ·  "+arts.Stats(id).Timing:arts.Stats(id).Timing;
     void DrawLesson(float w,float h){
         if(!CanStudy)return;
-        float x=(w-786)*.5f,y=(h-442)*.5f;
+        bool inspect=w>=1058;
+        float x=(w-786+(inspect?248:0))*.5f,y=(h-442)*.5f;
         Card(new Rect(x,y,786,442),.985f,13,UiBorderGold,UiMistDeep);
         if(TabButton(new Rect(x+36,y+14,134,38),"正卷",lessonTab==0))lessonTab=0;
         if(TabButton(new Rect(x+177,y+14,134,38),"续卷",lessonTab==1))lessonTab=1;
@@ -67,16 +71,17 @@ public sealed partial class IslandGame {
         bool locked=lessonTab==1 && !dew.Studied(InkManual.Lesson(lessonHost));
         int cost=arm?item.Price:InkManual.Price(id);
         bool poor=!owned && dew.dew<cost;
+        if(inspect)ShowGoods(x-248,y-58,arm?weapon:id,arm);
         if(arm)WeaponSeal(new Rect(x+38,y+29,66,66),weapon,1);
         else ScrollSeal(new Rect(x+38,y+29,66,66),id,1);
-        Line(126,24,355,arm?item.Name+"  ·  "+item.Style:InkManual.Name(id)+"卷",27,UiGold);
+        Line(126,24,355,arm?item.Name+"  ·  "+InkReach.Style(weapon):InkManual.Name(id)+"卷  ·  "+InkRoles.Function(id),23,UiGold);
         Line(126,61,384,InkManual.Teacher(id)+"  ·  "+IslandFolk.Roles[lessonHost],16,UiCeladon);
         Line(494,41,269,arm?"普攻  "+item.Pattern:TechniqueInfo(id,arts),16,UiIvory);
         Hairline(x+34,y+114,718);
         Line(38,121,710,arm?"普攻    "+item.Attack:"「"+InkManual.Verse[id]+"」",17,UiIvory);
         Line(38,163,710,arm?"格挡    "+item.Block:InkManual.Detail[id],17,UiCeladon);
         string note=InkPairs.Note(id);
-        Line(38,202,710,arm?WeaponTiming(item):note!=null?"三秒内连用    ·    "+note:
+        Line(38,202,710,arm?WeaponTiming(item)+"   ·   "+InkDuel.Reply(weapon):note!=null?"三秒内连用    ·    "+note:
             "按住右键打开四式轮盘，指向招式后松开。",16,UiIvory);
         int key=arts.Key(id);
         string status=locked?"先购买「"+InkManual.Name(InkManual.Lesson(lessonHost))+"」正卷，再购买续卷。":

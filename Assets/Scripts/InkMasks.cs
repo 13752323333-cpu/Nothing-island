@@ -7,6 +7,8 @@ using static ForestMesh;
 internal sealed class InkMasks : System.IDisposable {
     readonly Transform[] face=new Transform[3],wings=new Transform[6];
     readonly Material ink;
+    InkFootprint trace;
+    readonly InkSculpture[] giants=new InkSculpture[4];
     readonly Transform[] drops=new Transform[3];
     readonly Mesh mask,wing,drop;
     readonly Material pool;
@@ -125,10 +127,19 @@ internal sealed class InkMasks : System.IDisposable {
         bool reset=lastAge<0 || elapsed<0 || elapsed>.22f;
         lastAge=duel.Active?duel.Age:-1;
         ink.SetFloat("_WindTime",duel.Age);
+        int form=duel.Active && duel.Giant && duel.Foes[0].Hearts>0?(int)duel.Threat.Form:0;
+        if(form>0){trace??=new InkFootprint();trace.Draw(duel);}
+        else trace?.Hide();
+        for(int i=1;i<giants.Length;i++){
+            if(i==form && duel.Morph>.005f){
+                giants[i]??=new InkSculpture((InkForm)i);
+                giants[i].Pose(duel);
+            }else giants[i]?.Hide();
+        }
         for(int i=0;i<3;i++){
             var body=face[i];
             var foe=duel.Foes[i];
-            bool active=duel.Active && i<duel.Count && foe.Hearts>0;
+            bool active=duel.Active && i<duel.Count && foe.Hearts>0 && (!duel.Giant || duel.Morph<.84f);
             bool liquid=duel.Wild || duel.Chapter==0;
             if(body.gameObject.activeSelf!=(active && !liquid))body.gameObject.SetActive(active && !liquid);
             var blot=drops[i];
@@ -145,6 +156,8 @@ internal sealed class InkMasks : System.IDisposable {
                 float pulse=1+.035f*Sin(phase)+.073f*tension-.14f*shock;
                 float arch=.18f*tension-.217f*recoil-.16f*shock;
                 float scale=duel.Count==1?.98f:duel.Protected && i==0?1.12f:.79f;
+                if(duel.Giant)scale*=1-SmoothStep(0,1,duel.Morph/.84f);
+                else if(duel.Threat.Deep)scale*=1.23f;
                 blot.position=foe.Position;
                 if((eye-blot.position).sqrMagnitude>.0001f)
                     blot.rotation=Quaternion.LookRotation(eye-blot.position)*Quaternion.Euler(-11*tension+17*recoil,9*Cos(phase),11*Sin(phase)+shock*18);
@@ -172,6 +185,8 @@ internal sealed class InkMasks : System.IDisposable {
         }
     }
     public void Dispose(){
+        trace?.Dispose();
+        foreach(var shape in giants)shape?.Dispose();
         foreach(var f in face)if(f)IslandResources.Free(f.gameObject);
         foreach(var blot in drops)if(blot)IslandResources.Free(blot.gameObject);
         IslandResources.Free(drop);IslandResources.Free(pool);

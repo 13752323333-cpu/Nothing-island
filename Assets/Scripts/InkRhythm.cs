@@ -35,12 +35,29 @@ internal sealed partial class InkDuel {
     internal float Counter {get;private set;}
     internal bool Countered {get;private set;}
     internal bool Crushed {get;private set;}
-    void ResetRhythm(){rhythm=default;Counter=0;Crushed=Countered=false;}
+    void ResetRhythm(){rhythm=default;Counter=impactLeft=0;Crushed=Countered=RiposteHit=false;}
+    internal bool RiposteHit {get;private set;}
+    internal bool Wounded {get;private set;}
+    float impactLeft;
+    void MarkContact(){
+        float span=Shattered?.078f:RiposteHit?.066f:Perfect?.042f:Crushed?.048f:
+            !Connected?0:Arts.Weapon==InkWeapon.Hammer?.043f:Beat==3?.033f:
+            Arts.Weapon==InkWeapon.Twins?.012f:.021f;
+        impactLeft=Max(impactLeft,span);
+    }
+    // Integrate just the part of the frame that fits in the hit pause.
+    // At 24 and 165 Hz a hammer costs the same amount of real time.
+    internal float ContactTime(float dt,bool allow){
+        if(!allow || !Active){impactLeft=0;return dt;}
+        float slice=Min(impactLeft,dt);
+        impactLeft-=slice;
+        return dt-.82f*slice;
+    }
     void Heavy(Vector3 palm,Vector3 aim,bool counter){
         int power=counter?Arts.Riposte:Max(4,Arts.Arm.Damage(3)+1);
         if(!Emit(palm,aim*38,Target,true,power,sign:counter?0:InkSigns.Ember,heavy:true))return;
         if(!counter){LitStrike=true;blessings.fire=0;}
-        if(counter && Arts.Has(11))Lull=Max(Lull,1);
+        if(counter && Arts.Has(11))BindInk(1);
         Countered=counter;Counter=0;Shot=true;
         rhythm.Land(4);
         Fired=counter?(Arts.Weapon==InkWeapon.Twins?.25f:.47f):InkRhythm.Delay(Arts,4);

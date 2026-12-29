@@ -13,6 +13,7 @@ public static class InkReel {
         Wheel();
     }
     public static void Wheel()=>IslandGame.CaptureWheel(Skin);
+    public static void Bestiary()=>IslandGame.CaptureWheel(Skin,false,true);
     public static void Controls()=>IslandGame.CaptureWheel(Skin,true);
     public static void Stills(){
         InkEffectChecks.Stress();

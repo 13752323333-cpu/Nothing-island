@@ -176,7 +176,7 @@ public sealed partial class IslandGame {
                     LookAtInk(trail.Point);
                     float gap=Vector3.Distance(trail.Point,p+Vector3.up);
                     string hint=gap<=InkSearch.Reach?"绕开遮挡后按 X":"靠近按 X";
-                    Say("循墨    ·    "+trail.Name+"沾上了"+InkMood.Names[trail.Mood]+"之墨    ·    "+RoundToInt(gap)+" m    ·    "+hint);
+                    Say("循墨    ·    "+trail.Name+"沾上了"+dew.ThreatFor(trail.Key,trail.Mood).Title+"    ·    "+RoundToInt(gap)+" m    ·    "+hint);
                 }else Say(InkDestination(true));
                 return true;
             }
@@ -209,13 +209,15 @@ public sealed partial class IslandGame {
         if(chapter==InkDuel.Bell)aim=Vector3.forward;
         else if(aim.x*aim.x+aim.z*aim.z<.01f)aim=view.transform.forward;
         aim.y=0;
-        duel.Begin(chapter,origin,p,aim,new InkArts(dew),host.Mood,dew?.inkRounds??0);
+        duel.Begin(chapter,origin,p,aim,new InkArts(dew),host.Mood,dew?.inkRounds??0,
+            chapter==InkDuel.Roaming?dew.ThreatFor(host.Key,host.Mood):default);
         vitals.Join(duel);
         duel.Carry(signs);
         witnessLens.Clear();
         if(keepView)return;
         Vector3 target=chapter switch{
             0=>origin+Vector3.up*1.35f,
+            InkDuel.Roaming when duel.Giant=>duel.Opening(0),
             InkDuel.Roaming=>origin+Vector3.up*(duel.Count>1?2.19f:1.78f),
             InkDuel.Bell=>origin+Vector3.forward*2+Vector3.up*2.6f,
             _=>origin+aim.normalized*3+Vector3.up*(chapter==5?3.3f:2.2f)
@@ -236,7 +238,7 @@ public sealed partial class IslandGame {
         Ring();self.Cue(SpiritGestures.Gesture.Wonder);
         if(ticket<0 || ticket!=dew.purifications || !FlightRules.Free(rain) || dew.StainOf(key)!=duel.Mood)return;
         int rounds=dew.inkRounds;
-        int gift=dew.ClearInk(ticket,key,duel.Mood,out var remedy);
+        int gift=dew.PurgeWild(ticket,key,duel.Mood,out var remedy);
         if(dew.purifications==ticket)return;
         dew.Save();
         string reward=gift>0?"雨露 +"+gift:"雨露已满";

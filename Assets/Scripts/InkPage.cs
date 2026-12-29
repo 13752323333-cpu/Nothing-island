@@ -50,6 +50,7 @@ public sealed partial class IslandGame {
     }
     readonly Rect[] inkBars=new Rect[3];
     void DrawInkLayers(float w,float h,Rect header){
+        if(duel.Giant){DrawCarapace(w,header);return;}
         int drawn=0;
         for(int i=0;i<duel.Count;i++){
             var foe=duel.Foes[i];if(foe.Hearts<=0)continue;
@@ -94,7 +95,7 @@ public sealed partial class IslandGame {
         bool hover=box.Contains(Event.current.mousePosition);
         Card(box,.91f,12,hover?UiBorderGold:UiBorderSoft,UiMistDeep);
         InkFlower(box.x+26,box.y+25,14,accent,1);
-        DewText(box.x+48,box.y+8,208,host.Name+"    ·    "+InkMood.Names[wash.Mood]+"之墨",16,accent);
+        DewText(box.x+48,box.y+8,208,host.Name+"  ·  "+dew.ThreatFor(host.Key,wash.Mood).Title,15,accent);
         Hairline(box.x+18,box.y+43,224);
         float turn=DeltaAngle(yaw,Atan2(d.x,d.z)*Rad2Deg);
         string side=Abs(turn)<26?"前方":Abs(turn)>146?"身后":turn<0?"左边":"右边";
@@ -119,24 +120,32 @@ public sealed partial class IslandGame {
         if(duel.Peace>0)return "静听墨里的心声    "+RoundToInt(100*duel.Peace)+"%";
         if(duel.Counter>0)return "精准格挡    ·    再点左键，打出全反击";
         if(signs.dodge.Invulnerable)return "闪避中    ·    无敌";
-        if(duel.Blocking)return duel.PreciseGuard?"精准窗口    ·    接住墨刺后点左键全反击":"持续格挡    ·    松开 F 后可进攻";
+        if(duel.Giant && duel.Foes[0].Charging && duel.Lull<=0)return duel.Forecast.Hint;
+        if(duel.Broken>0)return "墨甲已破  ·  追加伤害，趁机攻击";
+        if(duel.Blocking)return duel.PreciseGuard?"精准窗口    ·    挡住攻击后点左键全反击":"持续格挡    ·    松开 F 后可进攻";
         if(wheel.Open)return danger?"留意飞刺    ·    按 F 取消选招并格挡，按 V 闪避":"轮盘选招中    ·    法力 "+FloorToInt(vitals.mana);
         if(duel.ReactionTime>0 && !danger)return duel.Reaction switch{
             InkDuel.Combo.Gale=>"霜风    ·    所有露出的墨影各散去两层",
             InkDuel.Combo.Shatter=>"碎霜    ·    额外散去两层墨，凝出一瓣莲光",
-            _=>"三响    ·    连续命中，额外散去一层墨"
+            _=>duel.Arts.Pieces(0)==4?"破阵    ·    三响额外散去两层墨":"三响    ·    连续命中，额外散去一层墨"
         };
+        if(!danger && duel.Miss>0)return "挥空    ·    靠近并面朝墨影再出手";
+        if(!danger && duel.Snared>0)return "迟滞    ·    敌人蓄力放慢";
         if(duel.FrostReady)return duel.Arts.Grants(InkSigns.Return)?
             "凝霜    ·    左键碎霜，或用轮盘回风净化多团墨":"凝霜    ·    左键命中触发碎霜";
-        if(duel.Frost>0)return "凝霜已定住墨影和墨刺    ·    按住左键连发";
+        if(duel.Frost>0)return duel.Lull>0?"凝霜已定住墨影和墨刺    ·    按住左键连发":"飞刺仍被冰封    ·    巨墨已恢复行动";
         if(duel.Lull>0)return "墨影已定住    ·    按住左键继续攻击";
         if(duel.Guard>0)return "护翼正将墨刺化作铃光";
 
         if(danger)return duel.Rest>0?"墨刺将至    ·    仍可按住 F 格挡，或用 V 闪避":"墨刺将至    ·    侧身避开，或在近身时按 F";
         if(duel.Ready)return "莲光已满    ·    右键轮盘选净莲";
+        if(duel.Protected && duel.CloseArm)return "核心有守护    ·    靠近两侧的墨影，按住左键攻击";
         if(duel.Protected)return duel.Wild?"先解开两侧的墨团    ·    按住左键追踪施法":"先净化两侧的墨翼    ·    按住左键追踪施法";
+        if(duel.Chapter==0 && duel.CloseArm)return "靠近墨影    ·    按住左键出招，小兔是安全的";
         if(duel.Chapter==0)return "按住左键    ·    铃光只追着墨走，小兔是安全的";
 
+        if(duel.Giant)return duel.Age<2.1f?"墨影正在化形    ·    击破墨甲可打断蓄力":duel.Threat.Tip;
+        if(duel.Wild && duel.Threat.Deep && duel.Age<4)return duel.Threat.Tip;
         if(duel.Wild && duel.Age<4)return InkMood.Tell[duel.Mood];
         return "左键普攻    ·    右键轮盘    ·    F 格挡    ·    V 闪避";
     }
@@ -168,15 +177,25 @@ public sealed partial class IslandGame {
                 if(WildPasture.Locate(meadow,mark.key,out var at))aim=at;
                 LookAtInk(aim+Vector3.up);
             }
-            return "循墨    ·    "+NameOf(mark.Island)+"草地    ·    "+InkMood.Names[mark.mood]+
-                "之墨    ·    约 "+RoundToInt(Vector3.Distance(p,aim))+" m";
+            return "循墨    ·    "+NameOf(mark.Island)+"草地    ·    "+dew.MarkName(mark)+
+                "    ·    约 "+RoundToInt(Vector3.Distance(p,aim))+" m";
         }
         mark=dew.inkLives[0];
         foreach(var pending in dew.inkLives)if(pending.Island==current){mark=pending;break;}
         string place=(mark.key>>24) switch{
             InkId.Forest=>WildPasture.Resident(mark.key)?"草地":"林间",InkId.Ocean=>"水下",InkId.Pool=>"池边",_=>"岸边"
         };
-        return "循墨    ·    去"+NameOf(mark.Island)+place+"寻找"+InkMood.Names[mark.mood]+"之墨";
+        return "循墨    ·    去"+NameOf(mark.Island)+place+"寻找"+dew.MarkName(mark);
+    }
+    string BeastTrails(){
+        string line="";
+        foreach(var mark in dew.inkLives){
+            var rank=dew.ThreatFor(mark.key,mark.mood);
+            if(!rank.Giant)continue;
+            if(line.Length>0)line+="     ";
+            line+=NameOf(mark.Island)+" · "+rank.Name;
+        }
+        return line;
     }
     void DrawInkPage(float x,float y){
         var resident=wash.Revealed?wash.Host:wash.Area?.Trail??default;
@@ -200,20 +219,21 @@ public sealed partial class IslandGame {
         }
         if(mood>=0){
             int gap=RoundToInt(Vector3.Distance(p,resident.Point));
-            DewText(x+23,y+167,421,resident.Name+"    /    "+InkMood.Names[mood]+"之墨    "+gap+" m",20,tint);
+            DewText(x+23,y+167,421,resident.Name+"  /  "+dew.ThreatFor(resident.Key,mood).Title+"    "+gap+" m",20,tint);
             DewText(x+23,y+201,422,"「"+InkMood.Whisper[mood]+"」",15,UiIvory);
-            DewText(x+23,y+231,422,InkMood.Tell[mood],15,UiCeladon);
+            var rank=dew.ThreatFor(resident.Key,mood);
+            DewText(x+23,y+231,422,rank.Giant || rank.Deep?rank.Tip:InkMood.Tell[mood],15,UiCeladon);
         }else{
-            DewText(x+23,y+167,421,dew.inkLives.Count==0?"本轮已清净":"循着墨丝，去找需要帮助的动物",19,tint);
+            DewText(x+23,y+167,421,dew.inkLives.Count==0?"本轮已清净":HuntingGrounds(),19,tint);
             DewText(x+23,y+201,422,InkDestination(),15,UiIvory);
             DewText(x+23,y+231,422,"每 3 小时刷新一次，离线也计时。",15,UiCeladon);
         }
         Hairline(x+23,y+274,421);
-        string reward=$"每只 {DewLedger.ClearGift} 雨露和药草";
+        string reward="淡 6 · 浓 9 · 巨 14 雨露";
         if(mood>=0){
             var remedy=dew.InkRemedy(mood);
             string plant=remedy.count>0?DewLedger.Herbs[remedy.kind]+" ×"+remedy.count:"药草已满";
-            reward=$"本只 {DewLedger.ClearGift} 雨露 · {plant}";
+            reward=$"本只 {DewLedger.ClearGift+dew.ThreatFor(resident.Key,mood).Bonus} 雨露 · {plant}";
         }
         DewText(x+23,y+286,421,$"{reward}    ·    集齐七绪再得 {DewLedger.CircleGift} 雨露",15,UiGold);
         string next=dew.UntilDoubleHerb==1?"下一只药草双份":$"再净化 {dew.UntilDoubleHerb} 只得双份药草";
@@ -223,13 +243,15 @@ public sealed partial class IslandGame {
             if(ActionButton(new Rect(x+24,y+340,419,47),action,true))DewAction();
         }else DewText(x+23,y+351,421,"去散散步吧，岛上已经安静下来了。",16,UiIvory);
         x+=496;
-        DewText(x,y,500,"精灵的铃光",21,UiGold);
+        var giants=BeastTrails();
+        DewText(x,y,148,giants.Length>0?"巨墨行踪":"精灵的铃光",21,UiGold);
+        if(giants.Length>0)DewText(x+122,y+2,373,giants,16,UiCeladon);
         DewCopy(x,y+42,491,57,"左键普攻，按住右键选招，松开施展。V 闪避。\n按住 F 格挡，精准格挡后点左键全反击。",16);
         DewText(x,y+105,495,"三连命中额外净墨   ·   凝霜后用普攻碎霜，或接回风",16);
         DewText(x,y+142,495,"武器  "+arts.Arm.Name+"    ·    心光 "+arts.Hearts+"    ·    闪避 "+arts.EvadeCost+" 体力    ·    全反击 "+arts.Riposte+" 层",16,UiGold);
         DewCopy(x,y+179,493,48,arts.Gift,16);
         Hairline(x,y+235,494);
-        DewText(x,y+250,320,"法器增益",19);
+        DewText(x,y+250,320,"法器增益"+arts.Schools,17);
         if(ActionButton(new Rect(x+331,y+246,162,37),"雨露工坊",fontSize:16))SwitchDew(4);
         for(int i=0;i<4;i++){
             int id=dew.worn[i];

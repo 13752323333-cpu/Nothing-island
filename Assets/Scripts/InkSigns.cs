@@ -80,7 +80,18 @@ internal sealed partial class InkSigns {
             ref var shot=ref shots[i];
             if(shot.time<=0)continue;
             shot.time=Max(0,shot.time-dt);
-            if(shot.time<.17f)continue;
+            if(shot.time<.17f && !shot.edge)continue;
+            if(shot.edge){
+                if(shot.time>.171f)continue;
+                shot.time=0;
+                echoes.Skim(shot.at,shot.end,shot.force>=3);
+                echoes.Surface(shot);
+                if(shot.arm==InkWeapon.Hammer && shot.normal.y>.46f)
+                    echoes.Start(InkEchoes.Kind.Quake,shot.end,shot.aim,0,shot.force>=3?6:0,.65f);
+                if(shot.normal.sqrMagnitude>.25f)
+                    echoes.Start(InkEchoes.Kind.Strike,shot.end,shot.aim,0,shot.force,.39f);
+                continue;
+            }
             var before=shot.at;
             shot.at=Vector3.MoveTowards(shot.at,shot.end,dt*(shot.speed>0?shot.speed:29));
             if(!shot.wet)shot.wet=echoes.Skim(before,shot.at,shot.force>=4 || shot.sign==Thunder);
@@ -97,11 +108,24 @@ internal sealed partial class InkSigns {
     internal struct Light {
         internal Vector3 at,aim,end,normal;
         internal IslandSound.Fx material;
-        internal bool wet;
+        internal bool wet,edge;
         internal float time,speed;
-        internal int sign,beat,force;
+        internal int sign,beat,force,arm;
     }
     internal readonly Light[] shots=new Light[28];
+    void TryEdge(int weapon,Vector3 hand,Vector3 aim){
+        float reach=InkReach.Reach(weapon);
+        if(weapon==InkWeapon.Hammer)aim=(InkReach.Facing(aim)-Vector3.up*.72f).normalized;
+        for(int i=0;i<shots.Length;i++){
+            if(shots[i].time>0)continue;
+            ref var contact=ref shots[i];
+            contact=new Light{at=hand,aim=aim,end=hand+aim*reach,time=.17f+InkReach.Contact(weapon,Beat),edge=true,arm=weapon,force=Beat};
+            if(Physics.SphereCast(hand,.12f,aim,out var hit,reach,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore)){
+                contact.normal=hit.normal;contact.end=hit.point;contact.material=echoes.Material(hit);
+            }
+            return;
+        }
+    }
     internal void FreeCast(int id,Vector3 hand,Vector3 aim,InkArts arts){
         var technique=arts.Equipped(id);
         if(id==InkManual.Bloom || id!=0 && technique==null)return;
@@ -125,6 +149,10 @@ internal sealed partial class InkSigns {
         if(id==Frost){Cold=technique.Power;return;}
         if(id==Dew){Protection=technique.Power;return;}
         if(id==Lotus){Seed=8;SeedPetals=(int)technique.Power;return;}
+        if(id==0 && !fire && InkReach.Close(arts.Weapon)){
+            TryEdge(arts.Weapon,hand,aim);
+            return;
+        }
         int n=id==0?1+InkWeapon.Extra(arts.Weapon,Beat):(int)technique.Power;
         var right=Vector3.Cross(Vector3.up,aim);
         if(right.sqrMagnitude<.01f)right=Vector3.right;
@@ -137,7 +165,7 @@ internal sealed partial class InkSigns {
             float reach=InkSearch.Reach;
             if(Physics.SphereCast(hand,.064f,dir,out var hit,reach,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))
                 reach=Max(0,hit.distance-.025f);
-            shots[i]=new Light{at=hand,aim=dir,end=hand+dir*reach,time=FlightTime,speed=id==0?arts.Arm.Speed:29,sign=fire?Ember:id,beat=id==0?Beat:0,force=power};
+            shots[i]=new Light{at=hand,aim=dir,end=hand+dir*reach,time=FlightTime,speed=id==0?arts.Arm.Speed:29,sign=fire?Ember:id,beat=id==0?Beat:0,force=power,arm=id==0?arts.Weapon:0};
             if(hit.collider){
                 shots[i].normal=hit.normal;
                 shots[i].material=echoes.Material(hit);

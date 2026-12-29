@@ -29,6 +29,7 @@ internal sealed partial class InkPainter {
         float u=e.Phase,a=Fade(u,.32f);
         if(a<.01f)return;
         var at=e.at;
+        Burst(e);
         if(e.sign==Thunder){Stormfall(at,u,a);return;}
         bool wave=e.sign==Tide,star=e.sign==Comet,scroll=e.sign==Crane;
         bool rose=e.sign==Rain,lotus=e.sign==InkManual.Bloom;

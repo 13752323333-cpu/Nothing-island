@@ -21,7 +21,7 @@ internal sealed partial class InkPainter {
                     float radius=.44f+v*.91f;
                     Sweep(origin,x,y,radius*.58f,b-3.38f,3.38f,.119f,j==1?sun:indigo,c,a,radius*.42f,0,30);
                     var head=origin+Polar(x,y,b)*radius;
-                    Flash(head,.73f,c,a,b);
+                    Flash(head,.41f,c,.7f*a,b);
                     var d=Polar(x,y,b+PI*.5f);
                     for(int k=0;k<3;k++)Petal(head,-d*(.56f+k*.06f),Polar(x,y,b)*((k-1)*.18f),
                         f*.098f+Polar(x,y,b)*.064f,white,c,a,b,6);
@@ -38,7 +38,8 @@ internal sealed partial class InkPainter {
                 Rainfall(at-Up*.48f,u,ice,Mark.Spark,37,.103f,3.02f,2.94f);
                 break;
             case Rain:
-                Flash(at+f*.94f+Up*.57f,.73f,honey,a);
+                for(int i=-1;i<=1;i+=2)
+                    Flash(at+f*(.88f+.31f*v)+side*(i*(.63f+.73f*v))+Up*(.77f+i*.34f+u*.26f),.27f,honey,.7f*a);
                 Rainfall(at+Up*1.39f,u,pink,Mark.Petal,34,.123f,2.78f,-2.12f,2.18f);
                 break;
             case Dew:
@@ -61,10 +62,11 @@ internal sealed partial class InkPainter {
                     var ray=Rad(b);var baseAt=basePoint+ray*(1.21f+1.29f*v);
                     float height=2.36f+Noise(j)*2;
                     var tip=baseAt+Up*height*v+ray*.59f;
-                    Beam(baseAt,tip,ray*-.27f,.096f,tint,white,a*.78f,14);
+                    if(SolidRoom(24))Fold(baseAt,tip-baseAt,Across(ray)*.34f,-ray*.61f,
+                        peony,tint,a*.65f,j,Finish.Silk,10);
                     Flash(tip,.33f,tint,a,b);
                 }
-                Ring(basePoint,East,North,.4f+v*4.21f,.101f,tint,a);
+                Cloud(basePoint,East*3.81f,North*3.81f,sun,tint,.62f*a,u,2,Finish.Wash);
                 break;
         }
     }

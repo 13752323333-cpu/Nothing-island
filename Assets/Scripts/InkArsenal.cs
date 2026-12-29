@@ -5,7 +5,7 @@ using static ForestMesh;
 // Rigid weapons are drawn from the two animated hand positions. No hit
 // colliders or physics bodies are added to the traveller. Each weapon is
 // forged once per world. Both travellers share the same meshes and material.
-internal sealed class InkArsenal : System.IDisposable {
+internal sealed partial class InkArsenal : System.IDisposable {
     readonly Mesh[] shapes=new Mesh[InkWeapon.Count+1];
     readonly MeshFilter[] grips=new MeshFilter[4];
     Material metal;
@@ -86,7 +86,7 @@ internal sealed class InkArsenal : System.IDisposable {
             if(hands.dodge.Active)axis=new Vector3(s*.51f,.14f,-.88f);
             else if(block && !(hit && hands.riposte))axis=new Vector3(-s*.48f,.9f,.22f);
             axis=actor.root.TransformDirection(axis.normalized);
-            var facing=id==InkWeapon.Bow?actor.root.right:actor.root.forward;
+            var facing=id==InkWeapon.Bow?-actor.root.right:actor.root.forward;
             var normal=Vector3.ProjectOnPlane(facing,axis);
             if(normal.sqrMagnitude<.018f)normal=Vector3.Cross(axis,actor.root.right);
             var rot=Quaternion.LookRotation(normal.normalized,axis);
@@ -95,7 +95,7 @@ internal sealed class InkArsenal : System.IDisposable {
         }
         metal.SetFloat("_DewTime",time);
     }
-    internal static Mesh Forge(int id){
+    internal static Mesh Forge(int id,bool paired=false){
         var m=new ForestMesh(436+id);
         var jade=C(InkWeapon.Rack[id].Hue);
         Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
@@ -114,17 +114,6 @@ internal sealed class InkArsenal : System.IDisposable {
         void Jewel(Vector3 center,float r){
             Gem(center,r,jade);Rod(center,center+Y*r,r,.003f,jade,3,7);
         }
-        void Blade(float low,float length,float w){
-            var at=Y*low;
-            // A diamond-section blade with a narrow glint along the ridge.
-            for(int s=-1;s<=1;s+=2)for(int t=-1;t<=1;t+=2){
-                var edge=X*w*s;var ridge=Z*w*.32f*t;
-                var neck=at+Y*(length*.8f);
-                m.Quad(at+edge,at+ridge,neck+ridge*.6f,neck+edge*.67f,t*s>0?pearl:steel,1);
-                m.Quad(neck+edge*.67f,neck+ridge*.6f,at+Y*length,at+Y*length-X*s*.004f,jade,1);
-            }
-            Rod(at,at+Y*length*.92f,w*.37f,.003f,jade,3,6);
-        }
         bool pole=id is InkWeapon.Spear or InkWeapon.Staff;
         float butt=pole?-.54f:id==InkWeapon.Hammer?-.29f:-.158f;
         float crown=pole?.97f:id==InkWeapon.Hammer?.66f:.15f;
@@ -138,7 +127,7 @@ internal sealed class InkArsenal : System.IDisposable {
                 Rod(Y*.123f,tip,.032f,.012f,gold);
                 Rod(Y*.111f,tip-Y*.057f,.017f,.006f,jade,2);Jewel(tip,.019f);
             }
-            Blade(.137f,id==InkWeapon.Sword?.884f:.54f,.051f);
+            Edge(m,id,jade);
             Jewel(Y*.15f,.052f);
         }else if(id==InkWeapon.Fan){
             Vector3 Ray(float a)=>Y*Cos(a)+X*Sin(a);
@@ -155,7 +144,7 @@ internal sealed class InkArsenal : System.IDisposable {
                 Rod(v*.36f+fold*.75f,b*.36f-fold*.75f,.006f,.006f,gold);
             }
         }else if(id==InkWeapon.Spear){
-            Blade(.936f,.456f,.073f);Jewel(Y*.94f,.051f);
+            Edge(m,id,jade);Jewel(Y*.94f,.051f);
             for(int s=-1;s<=1;s+=2){
                 Rod(Y*.89f,Y*1.10f+X*s*.112f,.031f,.002f,gold);
                 Rod(Y*.9f,Y*.643f+X*s*.081f,.024f,.004f,jade,5);
@@ -192,6 +181,8 @@ internal sealed class InkArsenal : System.IDisposable {
                 Jewel(v-Y*.178f,.025f);
             }
         }
+        Inlay(m,id,jade,butt,crown);
+        if(paired && id==InkWeapon.Twins)m.DisplayPair();
         var mesh=m.Bake("七岛兵器 · "+InkWeapon.Rack[id].Name);
         mesh.RecalculateBounds();
         return mesh;

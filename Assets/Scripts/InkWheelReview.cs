@@ -7,9 +7,9 @@ using static UnityEngine.Mathf;
 // The normal camera, spirit, mesh effects and IMGUI. No simulated input is
 // sent to the OS, no player profile is opened and no transactions are saved.
 public sealed partial class IslandGame {
-    public static void CaptureWheel(System.Func<Transform,(System.IDisposable lifetime,System.Action bake)> preview,bool reel=false){
+    public static void CaptureWheel(System.Func<Transform,(System.IDisposable lifetime,System.Action bake)> preview,bool reel=false,bool bestiary=false){
         EchoReview.Setup();
-        string path=reel?"Build/Photos/Wheel-"+System.DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"):"Build/WheelReview";
+        string path=bestiary && !reel?"Build/InkReview":reel?"Build/Photos/Wheel-"+System.DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"):"Build/WheelReview";
         if(reel)Debug.Log("Wheel folder "+System.IO.Path.GetFullPath(path));
         var panel=EchoPanels.Open(path);
         bool asyncShaders=ShaderUtil.allowAsyncCompilation;
@@ -18,13 +18,13 @@ public sealed partial class IslandGame {
             var owner=new GameObject("Combat inspection");
             owner.SetActive(false);
             var game=owner.AddComponent<IslandGame>();
-            game.WheelShots(panel,preview,reel);
+            game.WheelShots(panel,preview,reel,bestiary);
         }finally{
             ShaderUtil.allowAsyncCompilation=asyncShaders;
             panel.Finish();
         }
     }
-    void WheelShots(EchoPanels panel,System.Func<Transform,(System.IDisposable lifetime,System.Action bake)> preview,bool reel){
+    void WheelShots(EchoPanels panel,System.Func<Transform,(System.IDisposable lifetime,System.Action bake)> preview,bool reel,bool bestiary){
         meadow=new Meadow();
         view=new GameObject("Lens").AddComponent<Camera>();view.enabled=false;
         view.aspect=1280f/720;view.fieldOfView=47;view.nearClipPlane=.066f;view.farClipPlane=1160;
@@ -94,6 +94,10 @@ public sealed partial class IslandGame {
         }
         try{
             Physics.SyncTransforms();
+            if(bestiary){
+                BeastShots(anchor,tr,Pose,Frame,Picture,reel);
+                return;
+            }
             if(reel){
                 // Fixed-step capture using the actual camera, time scale, hand
                 // controls and combat simulation. No windows receive key events.

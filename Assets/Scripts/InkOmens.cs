@@ -7,6 +7,7 @@ using Mark=WispCanvas.Ink;
 // angle and timer as the red forecast. Frost and sleep pause that clock.
 internal sealed partial class InkPainter {
     void Omen(InkDuel fight,int index){
+        if(fight.Giant){BeastSigns(fight);return;}
         var foe=fight.Foes[index];
         var center=foe.Position;
         int mood=fight.Wild?fight.Mood:fight.Fan && index==0?InkMood.Anger:InkMood.Fear;

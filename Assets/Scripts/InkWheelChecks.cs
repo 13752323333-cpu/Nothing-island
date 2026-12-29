@@ -189,7 +189,31 @@ internal static class InkWheelChecks {
             floor.AddComponent<BoxCollider>().size=new Vector3(38,.5f,40);
             var motor=new SpiritMotor(root.transform,EchoReview.Pools());
             Physics.SyncTransforms();
+            foreach(int arm in new[]{InkWeapon.Sword,InkWeapon.Twins,InkWeapon.Spear,InkWeapon.Hammer}){
+                var from=start+up;
+                Check(InkReach.Touches(arm,1,from,right,from+right*1.63f,.31f),"open swing");
+                Check(!InkReach.Touches(arm,1,from,right,from+right*2.64f,.31f),"closed swing");
+            }
             foreach(float dt in new[]{.06f,1/30f,1/120f}){
+                var fight=new InkDuel();
+                fight.Begin(0,start+right*4,start,right,InkArts.Replica(InkWeapon.Bow));
+                var target=fight.Foes[0];
+                target.Position=start+up+right*4;
+                target.Next=99;target.Charging=true;
+                fight.Sparks[1]=new InkDuel.Spark{At=target.Position,Velocity=left*17,Life=2};
+                for(int f=0;f*dt<.5f;f++)fight.Step(dt,start,right,f==0,false,false);
+                Check(fight.Hearts==3 && target.Hearts==target.MaxHearts &&
+                    fight.Sparks[0].Life<=0 && fight.Sparks[1].Life<=0,"wall stops arrow and dart");
+                foreach(int weapon in new[]{InkWeapon.Staff,InkWeapon.Fan}){
+                    fight.Begin(0,start+right*4,start,right,InkArts.Replica(weapon));
+                    target.Position=start+up+right*4;target.Next=99;target.Charging=true;
+                    fight.Sparks[0]=new InkDuel.Spark{At=start+up+right*.55f,Velocity=left*6,Life=2};
+                    fight.Step(dt,start,right,false,true,false);
+                    fight.Step(dt,start,right,true,true,false,true);
+                    Check(fight.Countered,"counter launched");
+                    while(fight.Age<.53f)fight.Step(dt,start,right,false,false,false);
+                    Check(fight.Grace==0 && fight.Guard==0 && target.Hearts==target.MaxHearts,"no reward through wall");
+                }
                 for(int mode=0;mode<4;mode++){
                     var place=start+(mode==0?zero:up*1.8f);
                     bool land=mode==0;

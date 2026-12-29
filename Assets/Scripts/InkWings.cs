@@ -68,7 +68,7 @@ internal sealed partial class InkPainter {
             for(int k=0;k<2;k++){
                 var span=k==0?wing*1.18f+rise*.84f:wing*.77f-rise*.69f;
                 var half=k==0?wing*.28f-rise*.43f:wing*.33f+rise*.32f;
-                Fold(p,span,half,wing*.06f,indigo,k==0?blush:violet,a,phase,Finish.Silk,7,j*.14f,.24f);
+                Fold(p,span,half,wing*.06f,indigo,k==0?blush:violet,a,phase,Finish.Wings,7,j*.14f,.24f);
                 var dot=p+span*.67f+wing*.046f-z*(.061f*r);
                 Jewel(dot-rise*.127f,dot+rise*.138f,r*.115f,plum,k==0?ice:honey,a,1,.48f,5);
                 if(Room(1))Stamp(dot,.12f*r,white,a,Mark.Star);
@@ -95,24 +95,44 @@ internal sealed partial class InkPainter {
     }
     void Phoenix(Vector3 p,Vector3 x,Vector3 f,float u,float a){
         float v=Rise(Clamp01(u*1.93f)),fall=u*u;
+        var body=p+f*(.21f+v*.58f)+Up*(.56f+u*.63f);
+        var beak=body+Up*.41f+f*.53f;
+        Pearl(body,x*.21f,Up*.34f,f*.57f,peony,goldLeaf,a,11,6,Finish.Fire);
+        Jewel(body-Up*.06f,beak,.181f,sun,pollen,a,u,.62f,7);
+        Jewel(beak-f*.07f,beak+f*.38f-Up*.17f,.118f,goldLeaf,white,a,u,.25f,5);
+        for(int k=-2;k<=2;k++){
+            var span=Up*(.46f-.16f*Abs(k))+x*(k*.17f)-f*.38f;
+            Fold(beak-f*.09f,span,x*.064f,Up*.15f,sun,pollen,a,k,Finish.Fire,6);
+            var tail=-f*(.79f+v*.44f)+x*k*.39f-Up*(1.04f-.15f*Abs(k));
+            Fold(body,tail,x*.21f,x*Sin(9*u+2*k)*.31f-Up*.32f,peony,honey,a,k,Finish.Fire,8);
+        }
+        EmberCloud(body,.87f,u,3,.76f*a);
         for(int j=-1;j<=1;j+=2){
             var side=x*j;
-            var shoulder=p+side*.26f;
+            var shoulder=body+side*.14f;
             var joint=shoulder+side*(.54f+.63f*v)+Up*(.48f+.39f*v-.49f*fall);
             Cloud(joint,right*1.73f,up*1.31f,sun,goldLeaf,a*.54f,u,j,Finish.Wash);
             for(int k=0;k<13;k++){
                 float t=k/12f;
                 var from=Vector3.Lerp(joint,shoulder,.8f*t);
-                var span=side*((2.14f-t*1.56f)*v*(1-.44f*fall))+
-                    Up*(1.41f-2.33f*t+.19f*Sin(u*14-6*t)-fall*.54f)-f*.32f;
+                float variation=Noise(k+7*j);
+                var span=side*((2.08f-t*1.59f+.34f*variation)*v*(1-.44f*fall))+
+                    Up*(1.24f-2.46f*t+.41f*Sin(u*11-4*t)-fall*.54f+.28f*variation)-f*(.13f+t*.51f);
                 var edge=(side*(.81f-t)-Up*.91f).normalized;
                 var bend=side*.36f-Up*.47f;
-                Fold(from,span,edge*.207f,bend,peony,sun,a,t,Finish.Silk,8);
+                Fold(from,span,edge*.207f,bend,peony,sun,.61f*a,t,Finish.Silk,8);
                 Fold(from-f*.052f,span+Up*.29f,edge*.268f,bend+f*.116f,sun,pollen,a,t,Finish.Fire,8);
                 var end=from+span;
                 var plume=Up*(.45f+Noise(k)*.76f)+side*(.183f+.11f*Sin(11*u+3*k));
                 Fold(end-span*.17f,plume,side*.16f,side*.104f,sun,honey,.82f*a,k,Finish.Fire,6);
-                if(Room(1) && k%2==0)Stamp(end,.135f,pollen,a,Mark.Star,t);
+                float age=Repeat(1.4f*u+.78f*variation,1);
+                var smoke=end+plume*(age+.19f);
+                float width=.38f+.39f*variation;
+                if(k%2==0){
+                    Cloud(smoke,right*width,up*width*1.27f,cinnabar,lapis,.54f*a*Sin(PI*age),u,k,Finish.Smoke);
+                    EmberCloud(end, .41f+width*.35f,u,k,.94f*a);
+                }
+                if(Room(1))Stamp(smoke,.087f,pollen,a*Sin(PI*age),Mark.Spark,t+u*5,.51f);
             }
             for(int k=0;k<8;k++){
                 float t=k/7f;
@@ -145,6 +165,17 @@ internal sealed partial class InkPainter {
             var step=f*(5.84f+Noise(j)*2.12f)-x*(.66f*(j-2));
             var point=origin+step*t-Up*(t*t*4.13f);
             var axis=(step-Up*(t*8.26f)).normalized;
+            for(int k=0;k<6;k++){
+                float past=Max(0,t-.034f*(k+1));
+                var prior=origin+step*past-Up*(past*past*4.13f);
+                float size=.69f-.047f*k;
+                var tint=(j%2==0)?violet:blue;
+                Cloud(prior,right*size,up*size*.82f,tint,ice,v*(.63f-.08f*k),t,6*j+k,Finish.Smoke);
+                if(Room(1)){
+                    var ember=prior+Rad(j+4*k+t*.89f)*(.17f+.39f*Noise(k+27*j));
+                    Stamp(ember,.081f,arc,a*v,Mark.Star,j+4*k+t*6);
+                }
+            }
             ShootingStar(point,axis,.269f,v,u+j);
             Cloud(point,right*.83f,up*.84f,indigo,ice,.57f*v,u,j,Finish.Wash);
             if(Room(3))Flash(point,.69f,ice,v,u*3.6f+j);
@@ -158,7 +189,7 @@ internal sealed partial class InkPainter {
             var side=Polar(f,x,b+PI*.5f);
             float v=Rise(Clamp01((u-.037f*Abs(j))*2.14f));
             float h=(.97f+Abs(j)*.37f+.62f*Noise(j))*v;
-            var axis=(Up+d*.17f)*h;
+            var axis=(Up+d*(.09f+.13f*Noise(j+4))+side*(.068f*Sin(u*6.3f+1.35f*j)))*h;
             for(int i=0;i<4;i++){
                 var baseAt=root+axis*(i*.25f);
                 var end=baseAt+axis*.25f;
@@ -170,7 +201,7 @@ internal sealed partial class InkPainter {
                 }
                 var branch=side*(i%2==0?1:-1);
                 if(i<1)continue;
-                var span=(branch*.52f+Up*.31f)*v;
+                var span=(branch*(.31f+.28f*Noise(6*j+i))+Up*(.19f+.17f*Sin(6*u+j+i)))*v;
                 Fold(end,span,(branch-Up)*.078f,Up*.15f,cedar,sprout,a,b,Finish.Silk,4);
                 Fold(end+span*.31f,span*.74f-Up*.26f,Up*.11f,Up*.18f,cedar,mint,a,b,Finish.Silk,4);
                 Fold(end+span*.46f,Up*.47f+branch*.17f,branch*.086f,branch*.14f,
