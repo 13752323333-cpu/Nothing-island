@@ -26,6 +26,7 @@ public static class RimChecks {
         Need(chart.rim.Length==RimSurface.Count && chart.outliers.Count==RimSurface.Count,"land count");
         Need(RimLetters.Titles.Length==RimSurface.Count && RimLetters.Text.Length==RimSurface.Count,"missing letters");
         CheckSpacing(chart);
+        CheckClouds(chart);
         var names=new HashSet<string>();
         var hulls=new HashSet<Mesh>();var roofs=new HashSet<Mesh>();
         foreach(var area in world.wild.areas)foreach(var site in area){
@@ -105,6 +106,31 @@ public static class RimChecks {
             }
         }
         Debug.Log($"MAIL {markers} trail points on foot in both directions, {frames} frames and {metres:F1} m");
+    }
+    static void CheckClouds(Chart chart){
+        Mesh shared=null;
+        int count=0,expected=0;
+        var shader=Resources.Load<Shader>("LowCloud");
+        Need(shader && !UnityEditor.ShaderUtil.ShaderHasError(shader),"low cloud shader");
+        foreach(var a in chart.props)if(a.n=="Cloud")expected++;
+        foreach(var v in UnityEngine.Object.FindObjectsByType<MeshRenderer>()){
+            if(v.name!="Cloud")continue;
+            var mesh=v.GetComponent<MeshFilter>().sharedMesh;
+            if(!shared)shared=mesh;
+            Need(mesh && mesh==shared && mesh.GetIndexCount(0)<=3*1300 &&
+                 v.sharedMaterial.shader==shader,"cloud mesh and material "+count);
+            var bounds=v.bounds;
+            // Account for lateral drift, not only the first rendered frame.
+            float radius=new Vector2(bounds.extents.x+5,bounds.extents.z).magnitude;
+            foreach(var r in chart.rim){
+                var gap=bounds.center-r.Center;
+                if(new Vector2(gap.x,gap.z).magnitude<=radius+r.radius*1.22f)
+                    Need(bounds.max.y<r.Center.y-5,"cloud on landing "+r.index);
+            }
+            count++;
+        }
+        Need(count>0 && count==expected,"missing cloud banks");
+        Debug.Log($"MAIL {count} clouds clear of all landings, {shared.GetIndexCount(0)/3} triangles per bank");
     }
     static void CheckSpacing(Chart chart){
         var source=JsonUtility.FromJson<Chart>(Resources.Load<TextAsset>("Isles").text);

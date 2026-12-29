@@ -262,6 +262,10 @@ public sealed partial class Meadow {
                 ReadVertices(r,block,p,c);
                 Buffer.BlockCopy(r.ReadBytes(ni*4),0,t,0,ni*4);
                 if(ForestFriends.Species(name)>=0)continue;
+                if(name=="Cloud"){
+                    shapes.Add(name,LowCloud.Shape(p));
+                    continue;
+                }
                 if(name.StartsWith("Grass",StringComparison.Ordinal)){
                     grass.Add((name,p,c,t));continue;
                 }
@@ -297,6 +301,10 @@ public sealed partial class Meadow {
         Shader.SetGlobalTexture("_BarkPaint",bark);
         Shader.SetGlobalFloat("_HasPaint",bark?1:0);
         for(int i=0;i<ink.Length;i++) {
+            if(i==3){
+                ink[i]=new Material(Resources.Load<Shader>("LowCloud")){enableInstancing=true};
+                continue;
+            }
             ink[i]=new Material(Resources.Load<Shader>(i==5?"Pearl":i==6?"Gossamer":i==10||i==11?"Stream":"Painted"));ink[i].SetFloat("_Kind",i);
         }
         Material Finish(int type){

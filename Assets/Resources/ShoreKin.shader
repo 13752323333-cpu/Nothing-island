@@ -142,25 +142,7 @@ Shader "Kongling/ShoreKin" {
             }
             return p;
         }
-        float3 Pose(float3 p,float k,float motion,float2 pivot,inout float3 n){
-            if(k<-20.5){
-                float4 chick=pivot.x<-.17?_ChickA:pivot.x>.2?_ChickC:_ChickB;
-                float t=_WindTime+pivot.x*4.2;
-                float height=(p.y-pivot.y)/motion;
-                if(k<-22.5 && k>-24.5){
-                    float blink=1.-smoothstep(.02,.13,abs(frac(t*.281)-.37)*3.55);
-                    p.y=lerp(p.y,pivot.y+.388*motion,.96*max(blink,chick.z));
-                }
-                if(k<-24.5)p.y-=motion*.053*chick.y;
-                float2x2 lean=FriendRotation(.39*chick.x+.044*sin(t*1.36)*(1.-chick.z));
-                p.xy=pivot+mul(lean,p.xy-pivot);
-                n.xy=mul(lean,n.xy);
-                float breath=.009*sin(t*3.71);
-                p.y+=motion*(chick.w+smoothstep(0.,.4,height)*breath-max(height,0.)*(.12*chick.y+.23*chick.z));
-                return p;
-            }
-            if(k<-.5 && (motion>59.5 || (motion>19.5 && motion<29.5)))return BirdPose(p,motion,n);
-            if(k<-.5 && motion>=45.5)return HarePose(p,motion,n);
+        float3 GroundPose(float3 p,float k,float motion,float2 pivot,inout float3 n){
             float3 result=p;
             if(k<-.5){
                 if(abs(motion-1.)<.2)p.y=lerp(p.y,1.555,_Habit.x*.91);
@@ -204,6 +186,30 @@ Shader "Kongling/ShoreKin" {
                 if(_WakeActors>1.5)world=LeanAround(world,root,_BrushGuest,flex,1.27);
                 result=mul(unity_WorldToObject,float4(world,1)).xyz;
             }
+            return result;
+        }
+        float3 Pose(float3 p,float k,float motion,float2 pivot,inout float3 n){
+            float3 result=p;
+            if(k<-20.5){
+                float4 chick=pivot.x<-.17?_ChickA:pivot.x>.2?_ChickC:_ChickB;
+                float t=_WindTime+pivot.x*4.2;
+                float height=(p.y-pivot.y)/motion;
+                if(k<-22.5 && k>-24.5){
+                    float blink=1.-smoothstep(.02,.13,abs(frac(t*.281)-.37)*3.55);
+                    p.y=lerp(p.y,pivot.y+.388*motion,.96*max(blink,chick.z));
+                }
+                if(k<-24.5)p.y-=motion*.053*chick.y;
+                float2x2 lean=FriendRotation(.39*chick.x+.044*sin(t*1.36)*(1.-chick.z));
+                p.xy=pivot+mul(lean,p.xy-pivot);
+                n.xy=mul(lean,n.xy);
+                float breath=.009*sin(t*3.71);
+                p.y+=motion*(chick.w+smoothstep(0.,.4,height)*breath-max(height,0.)*(.12*chick.y+.23*chick.z));
+                result=p;
+            }else if(k<-.5 && (motion>59.5 || (motion>19.5 && motion<29.5))){
+                result=BirdPose(p,motion,n);
+            }else if(k<-.5 && motion>=45.5){
+                result=HarePose(p,motion,n);
+            }else result=GroundPose(p,k,motion,pivot,n);
             return result;
         }
         ENDCG

@@ -101,7 +101,6 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
  // Paint the large shapes before close soil detail. The same blend
  // survives at ground level, across the valley and during a glide.
  float3 Grassland(float3 soil,float3 p,float3 n,float field,float shadow,float ao,float d){
-    UNITY_BRANCH if(field<.002)return soil;
     float2 q=p.xz;
     float mottled=tex2D(_Loam,q*.023).b;
     float mottledFine=tex2D(_Loam,float2(q.x*.086,q.y*.193+q.x*.046)).b;
@@ -167,15 +166,8 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
     }
     #endif
     float fog=1-exp(-pow(d*lerp(.0075,.0029,_HighView),1.56));
-    float3 cloud=lerp(float3(1,.955,.85),float3(.99,.659,.654),_Dusk);
     float3 mist=lerp(float3(.71,.884,.975),float3(.827,.624,.798),_Dusk);
     float3 c=i.col*lerp(float3(1.055,1.015,1.01),float3(1.06,.768,.854),_Dusk);
-    if(_Kind==3){
-        // The old low clouds meet the denser bank on ascent.
-        float cloudFade=smoothstep(61,88,_WorldSpaceCameraPos.y);
-        clip(.99999-cloudFade-frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711,.00584)))));
-        c=lerp(c*float3(.91,.95,1.08),cloud,.48);
-    }
     float2 x=i.world.xz-i.world.y*float2(.51,.21);
     float f=sin(x.x*1.3+x.y*.74+sin(x.y*2.5))+.57*cos(x.y*3.52-x.x+.47*sin(_Breeze*.92))+.31*sin(6*x.x+x.y*4);
     float lit=smoothstep(.59,1.75,f);
@@ -304,7 +296,8 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
         float3 light=float3(.63,.72,.82)+_IslandLight*nl*SHADOW_ATTENUATION(i)*.59;
         float3 soil=pigment*light*(1-.72*ao);
         if(_IslandNumber==_LandOrigin.w)soil=GroundLight(soil,i.world,d,SHADOW_ATTENUATION(i),ao);
-        soil=Grassland(soil,i.world,turf,i.meadow,SHADOW_ATTENUATION(i),ao,d);
+        UNITY_BRANCH if(i.meadow>=.002)
+            soil=Grassland(soil,i.world,turf,i.meadow,SHADOW_ATTENUATION(i),ao,d);
         soil=SoilFinish(soil,i.world,turf,_IslandSun,SHADOW_ATTENUATION(i),i.bed,d,
             lerp(float3(.33,.196,.101),float3(.18,.21,.24),step(4.5,_LandOrigin.w)));
         float wet=smoothstep(.001,.18,wetDepth);
