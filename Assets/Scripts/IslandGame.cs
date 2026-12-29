@@ -336,7 +336,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         pitch=Mathf.Clamp(pitch+Axis(KeyCode.DownArrow,KeyCode.UpArrow)*dt*60,deep.Active?-62:-23,deep.Active?75:61);
         float x=Axis(KeyCode.D,KeyCode.A),z=Axis(KeyCode.W,KeyCode.S);
         bool rise=RiseKey;
-        bool sink=passage.CanSink(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
+        bool sink=passage.CanSink(ShiftKey);
         if(deep.Active){Explore(x,z,rise,sink,dt);return;}
         Vector3 move=Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(new Vector3(x,0,z),1);
         if(AtBellStage){MoveAtBell(move,dt,rise,sink);return;}
@@ -352,7 +352,7 @@ public sealed partial class IslandGame : MonoBehaviour {
                 FacePath(dest);opening=0;
             }
         }
-        bool quick=Input.GetKey(KeyCode.Q) && move.sqrMagnitude>.01f && !swimming;
+        bool quick=TravelKey(KeyCode.Q) && move.sqrMagnitude>.01f && !swimming;
         bool fast=trial!=null?quick:vitals.Accelerate(quick,dt);
         // Returning from the sky should keep the same gentle glide over the
         // island. Rising hands control back to free flight after home.
@@ -424,7 +424,13 @@ public sealed partial class IslandGame : MonoBehaviour {
             if((mask&(1<<k))==0 && (p+Vector3.up-meadow.chart.seeds[k].P).sqrMagnitude<2.65f)Save(mask|(1<<k));
         }
     }
-    int Axis(KeyCode a,KeyCode b)=>(Input.GetKey(a)?1:0)-(Input.GetKey(b)?1:0);
+    static bool TravelKey(KeyCode key){
+#if VALE_REVIEW && !UNITY_EDITOR
+        if(checkingSteps)return key==stepKey || key==stepModifier;
+#endif
+        return Input.GetKey(key);
+    }
+    int Axis(KeyCode a,KeyCode b)=>(TravelKey(a)?1:0)-(TravelKey(b)?1:0);
 #if UNITY_EDITOR
     // Script recompilation keeps scene objects, but discards plain C# objects
     // such as the chart and prop pools. Rebuild the generated runtime only.

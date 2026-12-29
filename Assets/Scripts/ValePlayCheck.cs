@@ -83,14 +83,94 @@ public sealed partial class IslandGame {
             RenderTexture.ReleaseTemporary(rt);Destroy(photo);
         }
     }
+#if VALE_REVIEW
+    static bool checkingSteps;
+    static KeyCode stepKey,stepModifier;
+
+    // Only the held keys are synthetic. Sample the normal Update, capsule,
+    // terrain and rendered joints in the standalone player after each step.
+    IEnumerator FootInspection(string root){
+        IEnumerator Hold(int frames,KeyCode key=KeyCode.None,KeyCode modifier=KeyCode.None){
+            stepKey=key;stepModifier=modifier;
+            for(int i=0;i<frames;i++)yield return null;
+        }
+        var r=meadow.chart.rim[5];
+        var forward=-r.facing;
+        var gait=self.stride;
+        IEnumerator Track(bool run){
+            var speed=run?FootTravel.RunSpeed:FootTravel.WalkSpeed;
+            var modifier=run?KeyCode.Q:KeyCode.None;
+            string name=run?"Run":"Walk";
+            yield return Hold(12,KeyCode.W,modifier);
+            var from=p;
+            var anchors=new Vector3[2];
+            int[] contact={-1,-1};
+            float drift=0;
+            int pairs=0;
+            const int count=19;
+            for(int i=0;i<count;i++){
+                yield return null;
+                for(int foot=0;foot<2;foot++){
+                    var a=self.CostumeRig.sides[foot];
+                    var leg=a.leg;
+                    int part=leg.planted?(leg.last/leg.duty<.42f?0:1):-1;
+                    var at=part==0?a.Heel:a.Tip;
+                    if(part>=0 && part==contact[foot]){
+                        pairs++;
+                        drift=Mathf.Max(drift,Vector3.Distance(at,anchors[foot]));
+                    }else anchors[foot]=at;
+                    contact[foot]=part;
+                }
+                if(i==11)RenderProof(Path.Combine(root,name+".png"));
+            }
+            float actual=Vector3.Dot(p-from,forward)*Time.captureFramerate/count;
+            FieldNeed(grounded && self.Walking && gait.Move>.97f && (run?gait.Run>.97f:gait.Run<.03f)
+                && Mathf.Abs(actual-speed)<.06f && Mathf.Abs(travelSpeed-speed)<.06f,
+                $"{name} controller {actual:F3} m/s, animation {travelSpeed:F3} m/s, {gait.CycleRate*120:F1} steps/min");
+            FieldNeed(pairs>=5 && drift<.003f,$"{name} planted drift {drift*1000:F3} mm over {pairs} samples");
+        }
+        try{
+            checkingSteps=true;
+            p=motor.Reset(r.OnGround(r.lodge+r.facing*10));
+            face=yaw=Quaternion.LookRotation(forward).eulerAngles.y;pitch=11;
+            opening=travelSpeed=boom=up=0;velocity=Vector3.zero;
+            rest=swimming=aloft=false;grounded=true;current=-1;
+            meadow.wake.Clear();
+            yield return Hold(18);
+            FieldNeed(grounded && self.Walking && gait.Move<.01f,"waiting on the landing");
+            yield return Track(false);
+            yield return Track(true);
+            yield return Hold(18);
+            var stopped=p;yield return Hold(12);
+            FieldNeed(grounded && (p-stopped).magnitude<.002f && travelSpeed<.01f && gait.Move<.01f,"stop and settle");
+            foreach(var key in new[]{KeyCode.S,KeyCode.A,KeyCode.D}){
+                var before=p;
+                yield return Hold(18,key);
+                var axis=key==KeyCode.S?-forward:key==KeyCode.A?r.east:-r.east;
+                FieldNeed(grounded && Vector3.Dot(p-before,axis)>.6f,"direction "+key);
+                yield return Hold(14);
+            }
+            var floor=p;
+            yield return Hold(17,KeyCode.Space);
+            yield return Hold(12);
+            FieldNeed(!grounded && gait.Mix<.01f && p.y>floor.y+2,"Space takes off");
+            RenderProof(Path.Combine(root,"Rise.png"));
+            yield return Hold(42,KeyCode.LeftShift);
+            yield return Hold(15);
+            FieldNeed(grounded && self.Walking && Mathf.Abs(p.y-floor.y)<.08f,"Shift lands and recovers both feet");
+            RenderProof(Path.Combine(root,"Touchdown.png"));
+        }finally{
+            stepKey=stepModifier=KeyCode.None;checkingSteps=false;
+        }
+        Return(0);
+        for(int i=0;i<240 && (i<45 || !CanDescend);i++)yield return null;
+        FieldNeed(CanDescend,"back from the outer landing");
+    }
+#endif
     IEnumerator FieldTest(){
         string root=Path.GetFullPath(Path.Combine(Application.dataPath,"..","Views"));
         Directory.CreateDirectory(root);
         IEnumerator Frames(int n){for(int i=0;i<n;i++)yield return null;}
-        IEnumerator Still(string name){
-            yield return new WaitForEndOfFrame();
-            RenderProof(Path.Combine(root,name+".png"));
-        }
         yield return Frames(8);
         var entrance=FindAnyObjectByType<TravelerEntrance>();
         FieldNeed(entrance && !enabled,"single entrance");
@@ -102,7 +182,12 @@ public sealed partial class IslandGame {
 #if SKY_REVIEW
         yield return CloudInspection(root);
 #else
+        IEnumerator Still(string name){
+            yield return new WaitForEndOfFrame();
+            RenderProof(Path.Combine(root,name+".png"));
+        }
         yield return Still("Shore");
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"-walk")>=0)yield return FootInspection(root);
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"-survey")>=0){
             var home=p;
             float angle=yaw,tilt=pitch;

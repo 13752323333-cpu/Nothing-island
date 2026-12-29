@@ -88,8 +88,8 @@ public sealed partial class IslandGame {
     Vector2 packMouse,packStart,packPressAt;
     string packTip;
     Satchel Bag=>dew.bag;
-    static bool RiseKey=>Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
-    static bool ShiftKey=>Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+    static bool RiseKey=>TravelKey(KeyCode.Space) || TravelKey(KeyCode.LeftControl) || TravelKey(KeyCode.RightControl);
+    static bool ShiftKey=>TravelKey(KeyCode.LeftShift) || TravelKey(KeyCode.RightShift);
     static int PackNumber(){
         for(int i=0;i<9;i++)if(Input.GetKeyDown(KeyCode.Alpha1+i) || Input.GetKeyDown(KeyCode.Keypad1+i))return i;
         return -1;
