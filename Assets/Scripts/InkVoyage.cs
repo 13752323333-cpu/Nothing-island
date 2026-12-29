@@ -76,6 +76,7 @@ internal sealed partial class InkPainter {
             for(int j=0;j<3;j++)Stamp(center+Rad(time*2+j*2.09f)*1.25f+Up*.69f,.26f,
                 blush,Clamp01(status.dream*3),Mark.Moth,Sin(time+j));
         if(fight==null)return;
+        HoldWard(fight,center);
         for(int k=0;k<fight.Petals;k++){
             var offset=Rad(k*Circle/fight.Arts.Petals-time*.77f);
             var at=center+offset*.79f-Up*.38f;

@@ -66,14 +66,14 @@ internal sealed partial class WindMotes {
             bool precise=fight.PreciseGuard;
             var hue=precise?C(0xffdb76):fight.Blocking?C(fight.Arts.Arm.Hue):C(0x479aff);
             float radius=1.203f+.141f*Sin(PI*u);
-            brush.Shell(chest,radius,t*.859f,hue,strength);
+            brush.Shell(chest,radius,t*.859f,hue,strength*(fight.Blocking?.39f:.73f));
             for(int j=0;j<3;j++){
                 float a=Tau*j/3+t*2.71f;
                 var axis=Rad(a);
-                var vertical=Quaternion.AngleAxis(29,axis)*Y;
-                brush.Arc(chest,axis,vertical,radius,1.57f+u*1.7f,4.52f,
-                    .047f,precise?light:pale,strength,.33f*j,22);
-                Dot(chest+axis*radius,.154f,light,strength,Ink.Star,a);
+                var side=Rad(a+PI*.5f);
+                var node=chest+axis*radius-Y*.23f;
+                brush.Lobe(node,side*.51f+Y*.29f,axis*.11f,(side-Y)*.079f,hue,light,strength*.62f,a,5);
+                Dot(node,.126f,light,strength,Ink.Star,a);
             }
         }
         if(fight.Hurt>0){
@@ -90,11 +90,6 @@ internal sealed partial class WindMotes {
         float echo=(t-parry)/.587f;
         if(echo>=0 && echo<1){
             float v=1-(1-echo)*(1-echo);
-            for(int j=0;j<2;j++){
-                var y=(Y+Rad(t+j*PI)*.381f).normalized;
-                brush.Arc(reflectedAt,Rad(t+PI*.5f),y,1.14f+v*(.938f+.61f*j),0,Tau,
-                    .091f,j==0?pale:light,.99f*(1-echo),j,32);
-            }
             for(int j=0;j<15;j++){
                 var at=reflectedAt+Rad(j*2.4f)*(.947f+1.358f*v)+Y*(v*1.167f+.582f*Cos(j*4));
                 Dot(at,.184f,j%3==0?light:pale,1-echo,Ink.Star,t*.51f+j);

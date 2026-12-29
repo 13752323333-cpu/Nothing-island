@@ -207,13 +207,54 @@ internal sealed partial class InkPainter {
         if(e.sign==InkSigns.Ember)Rainfall(at,u,sun,Mark.Petal,18,.15f,1.46f,2.46f,1.84f);
         if(surge && e.power>=3)LotusFlower(at,u,1.86f,honey,white);
         if(!high)return;
-        Cloud(at,right*1.98f,up*1.61f,tint,honey,a*.71f,u,3,Finish.Glow);
+        Cloud(at,right*1.39f,up*1.11f,tint,honey,a*.47f,u,3,Finish.Glow);
         for(int s=-1;s<=1;s+=2){
             var dir=(side*s+rise*.69f).normalized;
             var across=dir*size*(1.36f+v*1.2f);
             var pad=Vector3.Cross(e.axis,dir)*(.29f*size);
             Fold(at-across,across*2,pad,Up*.12f,tint,white,a,s,Finish.Silk,9);
         }
+    }
+    // Tilt each leaf back from the boss at the centre. In a side view the
+    // raised midribs and overlapping edges form a shallow bowl. From behind
+    // the traveller, a gap between the tips keeps incoming shots readable.
+    void Ward(Vector3 p,Vector3 n,float radius,Color tint,float phase,float a,bool gold){
+        if(a<.01f || !SolidRoom(310))return;
+        var x=Across(n);
+        var y=Vector3.Cross(n,x).normalized;
+        var baseTint=gold?brass:lagoon;
+        var edge=Color.Lerp(tint,white,gold?.43f:.17f);
+        float turn=.16f*Sin(time*.92f)+.35f*(1-phase);
+        for(int k=0;k<8;k++){
+            float b=k*PI*.25f+turn;
+            var d=Polar(x,y,b);
+            var side=Vector3.Cross(n,d);
+            float longEdge=k%2==0?1.04f:.83f;
+            var hinge=p+(d*.12f+n*.21f)*radius;
+            var end=p+(d*longEdge-n*(.54f-.19f*phase)+side*.051f)*radius;
+            var bow=(n*.11f+side*.031f)*radius;
+            Fold(hinge,end-hinge,side*(.328f*radius),bow,baseTint,tint,.78f*a,b,
+                gold?Finish.Gem:Finish.Glacier,7,.34f,.08f);
+            var tip=end+(n*.021f+d*.057f)*radius;
+            Fold(Vector3.Lerp(hinge,end,.42f)+n*(.07f*radius),tip-Vector3.Lerp(hinge,end,.42f),
+                side*(.082f*radius),n*(.042f*radius),tint,edge,a,b,Finish.Gem,4);
+            Jewel(tip-d*.087f*radius,tip+(d*.12f+n*.024f)*radius,radius*.057f,
+                goldLeaf,edge,a,b,.41f,4);
+        }
+        var core=p+n*(.23f*radius);
+        Pearl(core,x*(.183f*radius),y*(.236f*radius),n*(.13f*radius),baseTint,edge,a,8,4);
+        if(Room(1))Stamp(core,.49f*radius,tint,a*.48f);
+    }
+    void HoldWard(InkDuel fight,Vector3 chest){
+        if(!fight.Blocking || fight.Target<0)return;
+        var facing=fight.Foes[fight.Target].Position-chest;
+        facing.y=Clamp(facing.y,-.42f,.42f);
+        facing=facing.sqrMagnitude<.01f?North:facing.normalized;
+        bool gold=fight.PreciseGuard || fight.Perfect;
+        float growth=SmoothStep(0,1,Clamp01(fight.defense.Age*9));
+        var shade=Color.Lerp(mint,C(fight.Arts.Arm.Hue),.48f);
+        Ward(chest+facing*.89f,facing,.54f+.38f*growth+.019f*Sin(time*4),
+            gold?honey:shade,growth,(gold?.96f:.61f)*growth,gold);
     }
     void Deflect(Echo e){
         float u=e.Phase,v=Rise(u),a=Fade(u,.23f);
@@ -228,14 +269,29 @@ internal sealed partial class InkPainter {
         bool precise=e.power==3;
         var p=e.kind==Kind.Guard?e.at+n*.94f:e.at;
         var tint=precise?honey:mint;
+        bool raise=e.kind==Kind.Guard;
+        if(raise){
+            // A short, outward-opening crown also works on the unarmed
+            // travelling and remote gestures, which have no active duel.
+            for(int i=0;i<8 && SolidRoom(16);i++){
+                float b=Circle*i/8+.47f*v;
+                var d=Polar(x,y,b);
+                var tip=p+d*(.22f+v*.96f)-n*(.27f*v);
+                var side=Vector3.Cross(n,d);
+                Fold(tip,(d*.42f-n*.29f)*v,side*.116f,n*.113f,lagoon,mint,a*.8f,b,Finish.Glacier);
+                Stamp(tip,.098f,honey,a,Mark.Spark,b);
+            }
+            return;
+        }
         if(precise)Wings(p,x,y,n,u,sea,white);
-        Ring(p,x,y,.29f+v*(precise?1.85f:1.13f),.061f,tint,a);
-        Stamp(p,1.08f+v*.49f,tint,a*.81f,Mark.Scroll,.31f+v*.72f);
-        if(e.kind==Kind.Guard)return;
-        Flash(p,.82f,tint,a);
-        for(int i=0;i<10;i++){
-            var d=Polar(x,y,Circle*i/10+.15f);
-            Beam(p+d*.56f,p+d*(.78f+1.37f*v)+n*v,d*.17f,.066f,tint,white,a,6);
+        Ward(p+n*(v*.53f),n,.41f+v*(precise?1.12f:.77f),tint,v,a*(precise?.85f:.51f),precise);
+        Flash(p,.54f,tint,a);
+        for(int i=0;i<14 && SolidRoom(13);i++){
+            float b=Circle*i/14+.93f*Noise(i+7);
+            var d=Polar(x,y,b);
+            var tip=p+d*(.35f+v*(1.19f+.73f*Noise(8+i)))+n*(v*.75f)-Up*(u*u*.84f);
+            Jewel(tip-d*(.34f*(1-u)),tip,.039f+.021f*Noise(i),tint,white,a,b+4*u,.68f,4);
+            Stamp(tip,.11f,tint,a,Mark.Spark,b);
         }
     }
     void Resonate(Echo e){

@@ -31,7 +31,7 @@ internal sealed partial class InkPainter {
         var hue=water?lagoon:armor && e.power==2?brass:cinnabar;
         var tip=water?floe:armor?goldLeaf:clay;
         float flash=Exp(-9*t);
-        Cloud(center+Up*.55f,right*radius,up*radius,hue,white,flash,u,0,Finish.Glow);
+        Cloud(center+Up*.55f,right*radius,up*radius,hue,white,flash*(armor?.42f:water?.38f:.58f),u,0,Finish.Glow);
         int n=armor?33:heavy?46:23;
         for(int i=0;i<n && SolidRoom(19);i++){
             float seed=Noise(i+e.serial*7);

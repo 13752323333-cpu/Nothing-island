@@ -139,6 +139,15 @@ public static class InkEffectChecks {
             }
             lens.position=center-forward*6;
             lens.forward=forward;
+            foreach(var axis in new[]{forward,up,down}){
+                foreach(int strength in new[]{1,3}){
+                    host.echoes.Start(InkEchoes.Kind.Return,center,axis,InkSigns.Return,strength,.69f);
+                    host.Tick(.16f);Draw(1);brush.Validate();
+                    Require(brush.Faces>=260,"faceted return "+strength);
+                    host.Tick(.55f);Draw(2);brush.Validate();
+                    Require(brush.Faces==0 && brush.Count==0,"return lifetime");
+                }
+            }
             Debug.Log($"Impact models passed: {hitChecks} samples at three camera angles.");
             foreach(var fx in new[]{IslandSound.Fx.Bark,IslandSound.Fx.Grass,IslandSound.Fx.Soil,
                 IslandSound.Fx.Litter,IslandSound.Fx.Rock}){
