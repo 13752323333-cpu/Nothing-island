@@ -2,7 +2,7 @@ using UnityEngine;
 
 // A ray's animation, saddle and both players share one analytic path. The
 // rider is not parented to a pooled renderer that can change its world tile.
-public sealed class RayVoyage {
+public sealed partial class RayVoyage {
     public const int Count=9, FirstMode=4;
     public int Index {get;private set;}=-1;
     public bool Active=>Index>=0;
@@ -51,20 +51,23 @@ public sealed class RayVoyage {
         return Mathf.Max(pitch,12+18*side*side);
     }
     public void Start(float t,Vector3 p){
-        Index=Nearest(t,p,out _);Seated=false;Turn=0;
+        End();Index=Nearest(t,p,out _);
     }
-    public void End(){Index=-1;Seated=false;Turn=0;}
+    public void End(){Index=-1;Seated=false;Turn=0;DropReins();}
     public bool Step(float t,float dt,bool rear,ref Vector3 p,ref float heading){
         Turn=0;
         if(!Active)return false;
-        var frame=Sample(Index,t,p);
-        Vector3 goal=frame.Seat(rear);
+        if(FreeHelm)return true;
+        var frame=BoardFrame(t,dt,p);
+        Vector3 goal=CloudSaddle.Seat(Index,frame,rear);
         if(!Seated){
+            if(WaitTime>24){End();return false;}
             // Approach from overhead. If an arch or a cliff blocks the way,
             // climb above it first. Cancel safely underneath a solid ledge.
             var aim=goal;
             float range=Vector3.Distance(p,goal);
-            aim.y+=Mathf.SmoothStep(0,8,Mathf.InverseLerp(2,28,range));
+            aim.y=Mathf.Min(SkyReins.Cap,goal.y+Mathf.SmoothStep(0,8,Mathf.InverseLerp(2,28,range)));
+            approach.Route(p,ref aim,dt,false,true);
             Vector3 delta=aim-p;
             float room=IslandContact.Reach(p+Vector3.up*.86f,delta.normalized,delta.magnitude,.65f);
             if(room+.01f<delta.magnitude){
@@ -77,7 +80,7 @@ public sealed class RayVoyage {
             p=Vector3.MoveTowards(p,p+delta,speed*dt);
             if(new Vector2(delta.x,delta.z).sqrMagnitude>.01f)
                 heading=Mathf.LerpAngle(heading,range<6?frame.Heading:Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*7));
-            if((goal-p).sqrMagnitude>.035f){p=CloudFlight.Fold(p);return true;}
+            if((goal-p).sqrMagnitude>.035f || NeedsLift && WaitTime<1.18f){p=CloudFlight.Fold(p);return true;}
             lastYaw=frame.Heading;Seated=true;
         }
         Turn=Mathf.DeltaAngle(lastYaw,frame.Heading);
@@ -87,7 +90,7 @@ public sealed class RayVoyage {
     public static void Sit(Spirit spirit,int ray,bool rear,float time,Vector3 near){
         var frame=Sample(ray,time,near);
         var q=frame.Seat(rear);
-        spirit.Put(q,frame.Heading,0,2,time,-100);
+        spirit.Put(q,frame.Heading,0,2,time,-100,riding:true);
         spirit.root.SetPositionAndRotation(q,frame.rotation);
     }
 }

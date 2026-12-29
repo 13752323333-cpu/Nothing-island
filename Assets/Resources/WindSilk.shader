@@ -3,11 +3,14 @@ Shader "Kongling/WindSilk" {
  CGINCLUDE
  #include "UnityCG.cginc"
  float _WindClock,_Reveal;
+ float4 _SaddleBeat;
  #include "VistaFade.cginc"
  float3 glide(appdata_full v){
     float3 p=v.vertex.xyz;
     if(v.texcoord.x>1.5){
-        float wave=_WindClock*1.75+unity_ObjectToWorld._m03*.09;
+        // The wild shoal uses position to stagger its wings. After boarding,
+        // use a continuous phase so flying west cannot reverse the beat.
+        float wave=lerp(_WindClock*1.75+unity_ObjectToWorld._m03*.09,_SaddleBeat.x,_SaddleBeat.y);
         float u=saturate(abs(p.x)/13);
         float tail=saturate((-p.z-4)*.058);
         p.y+=u*u*(4.67*sin(wave-u*1.46+p.z*.153)+1.7)+tail*2.21*sin(wave*1.73+p.z*.34);

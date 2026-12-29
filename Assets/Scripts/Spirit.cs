@@ -165,7 +165,7 @@ public sealed class Spirit {
         rig.Expression(close,smile*(1-contact),curiosity*(1-.57f*close),focus);
     }
 
-    public void Put(Vector3 p,float heading,float speed,int mode,float t,float floor,float rainShot=-1,bool joined=false,bool hopping=false,bool onFoot=false){
+    public void Put(Vector3 p,float heading,float speed,int mode,float t,float floor,float rainShot=-1,bool joined=false,bool hopping=false,bool onFoot=false,bool riding=false){
         // A duel shot also rings the world bell. Its one-second wave
         // would otherwise lift the hand again during attack recovery.
         bool air=mode==1,rest=mode==2,greet=mode==3 && Casting?.Active!=true;
@@ -175,7 +175,7 @@ public sealed class Spirit {
         float rush=Ease(2,10,speed);
         float dt=t-lastPose;
         Vector3 travel=p-root.position;
-        bool cut=dt<0 || dt>.22f || travel.sqrMagnitude>9;
+        bool cut=dt<0 || dt>.22f || travel.sqrMagnitude>(riding?36:9);
         // Keep the motor responsive to a direction reversal. The pelvis
         // turns over several weight transfers, never in a single tick.
         if(!cut && onFoot && !air && !hopping && !rest && swim<.1f)
@@ -206,6 +206,8 @@ public sealed class Spirit {
         if(air && travel.y<0 && floor>-90)targetFlight=Mathf.Lerp(.29f,1,Ease(.04f,1.06f,p.y-floor));
         flightPhase=Approach(flightPhase,targetFlight,.3f);
         float sit=Mathf.SmoothStep(0,1,sitPhase);
+        float saddle=riding?sit:0;
+        float breeze=saddle*Ease(11,52,dt>0?travel.magnitude/dt:0);
         float reach=Mathf.SmoothStep(0,1,handPhase)*(1-sit);
         float depart=Ease(.04f,.21f,launchAge);
         float lift=Mathf.SmoothStep(0,1,flightPhase)*depart*(1-swim);
@@ -219,6 +221,12 @@ public sealed class Spirit {
         var cast=rainShot>=0?default:new InkSigns.Cue(Signs,Casting);
         float casting=cast.weight;
         var acting=gestures.Step(dt,cut,speed,vertical,bank,skim,lift,swim,sit,reach,tuck,time,casting>0);
+        // Keep the natural blink and look into the bank, without the long
+        // eyes-closed rest that normally plays after sitting on a bench.
+        if(riding){
+            acting.close=0;acting.pitch=2*breeze;acting.lean=-2*bank;
+            acting.yaw=6*bank;acting.smile+=.1f*breeze;
+        }
         if(rainShot>=0)acting=RainFinale.Acting(rainShot,joined);
         cast.Accent(ref acting);
         brace=cut?cast.Brace:Mathf.MoveTowards(brace,cast.Brace,dt*6.7f);
@@ -236,7 +244,7 @@ public sealed class Spirit {
         float tilt=Mathf.Lerp(-1.4f-8*skim-2.2f*rush+1.1f*breath,
             -11-24*rush+1.65f*Mathf.Sin(pendulum+.8f),lift)-7*tuck;
         tilt=Mathf.Lerp(tilt,-26-36*drift+3.4f*Mathf.Sin(tide),swim);
-        tilt=Mathf.Lerp(tilt,-5+1.4f*breath,sit)-6*Mathf.Sin(sit*Mathf.PI);
+        tilt=Mathf.Lerp(tilt,-5+1.4f*breath,sit)-6*Mathf.Sin(sit*Mathf.PI)-5.7f*breeze;
         root.SetPositionAndRotation(p,Quaternion.Euler(0,heading,0));
         if(!rest && terrain){
             float room=IslandContact.Reach(p+Vector3.up*1.36f,root.forward,1.24f,.34f);
@@ -249,7 +257,7 @@ public sealed class Spirit {
         tilt=Mathf.Lerp(tilt,-stride.Lean-.55f+.5f*breath-5*tuck,planted);
         float seatSide=Male?-1:1;
         float twist=3.2f*reach+1.6f*wind*(1-sit)+2.8f*bank-3.7f*seatSide*sit;
-        float roll=(1.2f*Mathf.Sin(1.38f*time)-bank*(5+7*lift)-acting.sway*2.2f)*(1-sit);
+        float roll=(1.2f*Mathf.Sin(1.38f*time)-bank*(5+7*lift)-acting.sway*2.2f)*(1-sit)-bank*4.2f*saddle;
         twist=Mathf.Lerp(twist,stride.Pelvis+reach*3.2f+.46f*wind,planted);
         roll=Mathf.Lerp(roll,stride.Bank-bank*1.7f-acting.sway,planted);
         twist+=castTurn*(1-.59f*walking);
@@ -280,7 +288,7 @@ public sealed class Spirit {
         }
         rig.neck.Follow(Quaternion.Slerp(Quaternion.identity,aim,.29f),elapsed,19+15*walking,104);
         rig.head.Follow(Quaternion.Slerp(Quaternion.identity,aim,.71f),elapsed,22,202);
-        Expression(t,dt,cut,drift,rush,sit,reach,breath,listen,spin,acting,rainShot>=0);
+        Expression(t,dt,cut,drift,rush,sit-saddle,reach,breath,listen,spin,acting,rainShot>=0);
 
         float locks=Mathf.Max(swim,Mathf.Max(sit,Mathf.Max(reach,lift)));
         // Time drives the swing even when the character hovers in place.
@@ -320,7 +328,11 @@ public sealed class Spirit {
             float gather=1-sit;
             float thighRoll=(Male?-3.16f:-2.79f)-.22f*skim-.46f*lift;
             float shinRoll=(Male?-1.24f:-1.05f)-.35f*skim-.45f*lift;
-            var seatTurn=Quaternion.AngleAxis((seatSide*7-s*2.56f)*sit,Vector3.up);
+            // Settle both legs just forward of the pad. Relax the outside
+            // foot a little as the mount leans into a turn.
+            hipAngle+=3.1f*saddle;
+            knee+=saddle*(2.8f+s*bank*2.3f);
+            var seatTurn=Quaternion.AngleAxis((seatSide*7-s*2.56f)*sit+saddle*(s*6.6f-seatSide*5),Vector3.up);
             a.thigh.Rotate(seatTurn*Quaternion.AngleAxis(s*thighRoll*gather,Vector3.forward)*Flex(hipAngle));
             a.calf.Rotate(Quaternion.AngleAxis(s*shinRoll,Vector3.forward)*Flex(knee));
             a.foot.Rotate(Flex(ankle)*Quaternion.Euler(0,-s*6*gather,s*3.3f*gather));
@@ -379,6 +391,10 @@ public sealed class Spirit {
             palm=Mathf.Lerp(palm,-24,sit);
             spread=Mathf.Lerp(spread,Male?1f:1.8f,sit)+15*Mathf.Sin(sit*Mathf.PI);
             wrist=Mathf.Lerp(wrist,-6,sit);
+            shoulder-=saddle*(20.5f+s*bank*6.3f)-4*breeze;
+            elbow-=saddle*(Male?17:20);
+            palm+=saddle*13;
+            spread+=saddle*(5.2f-s*bank*4.3f)+breeze*12;
             var gesture=i==0?acting.left:acting.right;
             shoulder+=gesture.lift;elbow+=gesture.fold;spread+=gesture.spread;
             palm+=gesture.palm;wrist+=gesture.roll;

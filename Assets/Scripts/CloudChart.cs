@@ -14,6 +14,7 @@ internal sealed class CloudChart {
     }
     internal readonly List<Mark> marks=new List<Mark>(20);
     internal readonly List<Vector2> rays=new List<Vector2>(RayVoyage.Count);
+    internal readonly List<Vector2> koi=new List<Vector2>(SkyJourney.Gardens);
     static readonly float[] offsets={0,.33f,-.33f,.67f,-.67f,1,-1};
     static readonly Vector2 origin=new Vector2(250,236);
     static readonly Rect compass=new Rect(440,372,44,44);
@@ -65,8 +66,8 @@ internal sealed class CloudChart {
         }
         return default;
     }
-    internal void Plot(Vector3 p,Vector3 home,bool atBell,float clock){
-        marks.Clear();rays.Clear();
+    internal void Plot(Vector3 p,Vector3 home,bool atBell,float clock,SkyCaravan riding=null){
+        marks.Clear();rays.Clear();koi.Clear();
         bool high=p.y>282;
         if(!atBell && !high)for(int i=0;i<CloudHavens.Places.Length;i++)
             Add(Kind.Haven,i,Pin(CloudHavens.Center(i,p),p),CloudHavens.Radius[i]*.56f);
@@ -84,10 +85,17 @@ internal sealed class CloudChart {
         for(int i=0;i<marks.Count;i++){
             Mark m=marks[i];m.label=Caption(i);marks[i]=m;
         }
-        // A passing ray must not keep moving a static label under the cursor.
-        if(!atBell)for(int i=0;i<RayVoyage.Count;i++){
-            Vector2 q=Pin(RayVoyage.Sample(i,clock,p).center,p);
-            if(Clear(new Rect(q.x-4,q.y-4,8,8),marks.Count))rays.Add(q);
+        // Place animals last so a moving school never shifts a caption.
+        int animals=high?CloudSaddle.Parade:CloudSaddle.Upper;
+        if(!atBell)for(int i=0;i<animals;i++){
+            if(riding!=null && riding.OnCourse(i)<.98f)continue;
+            Vector2 q=Pin(CloudSaddle.Orbit(i,clock,p).center,p);
+            if(!Clear(new Rect(q.x-5,q.y-5,10,10),marks.Count))continue;
+            if(i<CloudSaddle.Upper){rays.Add(q);continue;}
+            bool overlap=false;
+            foreach(var point in rays)if((q-point).sqrMagnitude<81)overlap=true;
+            foreach(var point in koi)if((q-point).sqrMagnitude<81)overlap=true;
+            if(!overlap)koi.Add(q);
         }
     }
 }

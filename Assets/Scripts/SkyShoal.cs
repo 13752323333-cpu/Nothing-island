@@ -233,6 +233,8 @@ internal sealed partial class SkyShoal:IDisposable {
         var yaw=family.newPass?turn:Quaternion.RotateTowards(f.body.rotation,turn,dt*314);
         f.body.SetPositionAndRotation(f.position,yaw);
         float fade=SmoothStep(.014f,1,InverseLerp(Range,Range-33,Distance(route.home,eye)));
+        fade*=riders?.Wild(CloudSaddle.Shoal+family.route*Size+j)??1;
+        f.view.enabled=fade>.0001f;
         f.body.localScale=one*(f.scale*fade);
         float wing=.21f+.79f*SmoothStep(0,1,InverseLerp(-.39f,.57f,Sin(.827f*t+j+route.phase)));
         if(day!=null){

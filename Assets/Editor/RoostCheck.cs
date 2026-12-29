@@ -7,6 +7,14 @@ using UnityEngine.SceneManagement;
 
 // Rebuild and inspect the live meshes, not a separate set of prop prefabs.
 public static class RoostCheck {
+    // The photo checks open additive scenes, which need a saved scene as the active one.
+    public static void Batch(){
+        if(!Application.isBatchMode)throw new InvalidOperationException("Batch mode only.");
+        EditorSceneManager.OpenScene("Assets/Scenes/Meadow.unity");
+        Capture();
+        CloudStudy.Capture();
+    }
+
     [MenuItem("Kongling/Check Havens and Pools")]
     public static void Capture(){
         if(EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)
@@ -49,13 +57,15 @@ public static class RoostCheck {
                 }
             }
             float dt=1/60f;
+            // Allow a 17 m descent at the current 7.2 m/s cruise speed plus acceleration and contact.
+            int landingFrames=Mathf.CeilToInt((17f/7.2f+.6f)/dt);
             for(int i=0;i<CloudHavens.Places.Length;i++){
                 var center=CloudHavens.Places[i];float t=8+i;
                 var p=center+up*17-forward*3;
                 garden.Step(t,p,0,0);
                 Physics.SyncTransforms();
                 p=motor.Reset(p,false);float climb=0;bool grounded=false;
-                for(int j=0;j<140 && !grounded;j++)p=motor.Move(Vector3.zero,dt,false,true,ref grounded,ref climb);
+                for(int j=0;j<landingFrames && !grounded;j++)p=motor.Move(Vector3.zero,dt,false,true,ref grounded,ref climb);
                 if(!grounded || Mathf.Abs(p.y-center.y)>.24f || CloudHavens.Nearby(p)!=i)
                     throw new Exception("Landing "+i+" missed "+p);
                 for(int j=0;j<48;j++)p=motor.Move(forward*4,dt,false,false,ref grounded,ref climb);

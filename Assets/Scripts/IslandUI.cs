@@ -437,12 +437,12 @@ public sealed partial class IslandGame {
     }
     static readonly (string key,string label)[]
         RestKeys={("F","起身"),("E","摇铃")},
-        RideKeys={("G","离开"),("空格/Shift","离鞍"),("R","回岛")},
+        RideKeys={("WASD","驾驭"),("空格/Shift","升降"),("Q","加速"),("E","回应"),("K","行记"),("G","离鞍")},
         MountKeys={("G","取消"),("R","回岛")},
-        HavenKeys={("E","共鸣"),("F","坐下"),("Ctrl","飞起"),("G","骑云鳐")},
+        HavenKeys={("E","共鸣"),("F","坐下"),("Ctrl","飞起"),("G","骑乘"),("K","行记")},
         HomeKeys={("R","回雾杉岛寻旧门"),("Tab","地图")},
         BellKeys={("WASD","移动"),("E","靠近红绳"),("空格","提绳"),("R","回岛")},
-        FlightKeys={("Q","乘风"),("空格/Shift","升降"),("G","骑云鳐"),("R","回岛")},
+        FlightKeys={("Q","乘风"),("空格/Shift","升降"),("G","骑乘"),("K","行记"),("R","回岛")},
         ReturnKeys={("Shift/空格","潜浮"),("Tab","海图"),("R","回潭口")},
         DiveKeys={("Shift/空格","潜浮"),("E","共鸣"),("Tab","海图"),("R","回潭口")},
         SpringKeys={("长按 Shift","下潜"),("空格","上浮")},
@@ -639,7 +639,7 @@ public sealed partial class IslandGame {
         }:new[]{
             ("鼠标 / 方向键","环视 · 按住 Alt 显示光标"),
             ("Tab / M / J","地图 / 雨后篇 / 光路指引"),
-            ("Q / G",FlightRules.Free(rain)?"高空乘风 / 骑乘云鳐":"低飞加速 / 面向光路"),
+            ("Q / G",FlightRules.Free(rain)?"乘风 / 骑乘    K 云上行记":"低飞加速 / 面向光路"),
             ("C / R / F8",deep.Active?"随风 / 回潭口 / 留影":"随风 / 回岛 / 留影")
         };
         for(int i=0;i<leftKeys.Length;i++){

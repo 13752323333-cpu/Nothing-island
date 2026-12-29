@@ -21,6 +21,10 @@ public static class CloudChartChecks {
                     var n=chart.marks[j];
                     if(r.Contains(n.point) || r.Overlaps(n.label))Fail("covered pin or caption");
                 }
+                foreach(var q in chart.koi){
+                    if(bell || p.y<=282 || r.Contains(q))Fail("koi outside its layer or over caption");
+                    foreach(var ray in chart.rays)if((q-ray).sqrMagnitude<81)Fail("overlapping animal pins");
+                }
                 foreach(var q in chart.rays)if(r.Contains(q))Fail("ray over caption");
                 if(Vector2.Distance(m.point,CloudChart.Closest(r,m.point))>m.radius+6)leads++;
                 labels++;

@@ -7,21 +7,23 @@ using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 public static class ValePlayCheck {
-    public static void Build(){
+    public static void Build()=>Inspection("FieldInspection","VALE_REVIEW");
+    public static void BuildSky()=>Inspection("CloudInspection","SKY_REVIEW");
+    static void Inspection(string name,string define){
         if(!Application.isBatchMode)throw new InvalidOperationException("Batch mode only");
         string company=PlayerSettings.companyName,product=PlayerSettings.productName;
         var screen=PlayerSettings.fullScreenMode;
         bool background=PlayerSettings.runInBackground;
         try{
             PlayerSettings.companyName="KonglingReview";
-            PlayerSettings.productName="FieldInspection";
+            PlayerSettings.productName=name;
             PlayerSettings.runInBackground=true;
             PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
-            System.IO.Directory.CreateDirectory("Build/FieldInspection");
+            System.IO.Directory.CreateDirectory("Build/"+name);
             var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
                 scenes=new[]{"Assets/Scenes/Meadow.unity"},target=BuildTarget.StandaloneWindows64,
-                locationPathName="Build/FieldInspection/Review.exe",options=BuildOptions.None,
-                extraScriptingDefines=new[]{"VALE_REVIEW"}
+                locationPathName="Build/"+name+"/Review.exe",options=BuildOptions.None,
+                extraScriptingDefines=new[]{define}
             });
             if(report.summary.result!=BuildResult.Succeeded)throw new InvalidOperationException("Review "+report.summary.result);
         }finally{
@@ -30,20 +32,25 @@ public static class ValePlayCheck {
         }
     }
 }
-#elif VALE_REVIEW
+#elif VALE_REVIEW || SKY_REVIEW
 using System;
 using System.IO;
 using System.Collections;
 using UnityEngine;
 
 public sealed partial class IslandGame {
+#if SKY_REVIEW
+    const string InspectionName="CloudInspection";
+#else
+    const string InspectionName="FieldInspection";
+#endif
     static void FieldNeed(bool pass,string note){
         if(!pass){Debug.LogError("VALE FAIL "+note);Application.Quit(42);throw new InvalidOperationException(note);}
         Debug.Log("VALE "+note);
     }
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void FieldSetup(){
-        FieldNeed(Application.companyName=="KonglingReview" && Application.productName=="FieldInspection","isolated review player");
+        FieldNeed(Application.companyName=="KonglingReview" && Application.productName==InspectionName,"isolated review player");
         Application.runInBackground=true;
         PlayerPrefs.SetInt("isle.rain.1",255);
         PlayerPrefs.SetInt("isle.first-light.1",4);
@@ -92,6 +99,9 @@ public sealed partial class IslandGame {
         for(int i=0;i<720 && (!enabled || !CanDescend);i++)yield return null;
         FieldNeed(enabled && DewReady && CanDescend,"arrived on a healed shore");
         yield return Frames(42);
+#if SKY_REVIEW
+        yield return CloudInspection(root);
+#else
         yield return Still("Shore");
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"-survey")>=0){
             var home=p;
@@ -176,6 +186,7 @@ public sealed partial class IslandGame {
         }
         Debug.Log("VALE PLAYER PASS "+Screen.width+"x"+Screen.height);
         Application.Quit();
+#endif
     }
 }
 #endif

@@ -13,6 +13,10 @@ public sealed partial class BreezeRoom : IDisposable
         public byte pastime;
         public float poseAmount,posePhase;
         public bool male,hopping;
+        // Optional extension. Zero is the original flight / furniture pose.
+        internal ushort steed;
+        internal bool tandem;
+        internal sbyte pitch,bank;
         internal bool hasDay;
         internal float village;
     }
@@ -72,7 +76,7 @@ public sealed partial class BreezeRoom : IDisposable
                     if(BitConverter.ToInt32(data,4)==other && BitConverter.ToInt32(data,8)==own)ParcelIn?.Invoke(data);
                     continue;
                 }
-                if(data.Length!=42 && data.Length!=43 && data.Length!=46 && data.Length!=50)continue;
+                if(data.Length!=42 && data.Length!=43 && data.Length!=46 && data.Length!=50 && data.Length!=54)continue;
                 using(var r=new BinaryReader(new MemoryStream(data))) {
                     if(r.ReadInt32()!=Protocol)continue;
                     int id=r.ReadInt32();uint s=r.ReadUInt32();
@@ -86,10 +90,19 @@ public sealed partial class BreezeRoom : IDisposable
                         p.poseAmount=r.ReadByte()/255f;
                         p.posePhase=r.ReadByte()/255f;
                     }
-                    if(data.Length==50){
+                    if(data.Length>=50){
                         p.village=r.ReadSingle();
                         if(!(p.village>=0 && p.village<DayPlan.Cycle))continue;
                         p.hasDay=true;
+                    }
+                    if(data.Length==54){
+                        ushort mount=r.ReadUInt16();
+                        p.tandem=(mount&0x8000)!=0;
+                        p.steed=(ushort)(mount&0x7fff);p.pitch=r.ReadSByte();p.bank=r.ReadSByte();
+                        if(p.tandem && (p.steed<=CloudSaddle.Upper || p.steed>CloudSaddle.Parade))continue;
+                        if(p.steed==0 || p.steed>CloudSaddle.Count || p.mode!=1 || p.pastime!=0 ||
+                            !(p.y>=48 && p.y<=CloudFlight.Ceiling+1) ||
+                            Math.Abs((int)p.pitch)>48 || Math.Abs((int)p.bank)>48)continue;
                     }
                     if(flags>3)continue;
                     p.male=(flags&1)!=0;p.hopping=(flags&2)!=0;
@@ -107,7 +120,7 @@ public sealed partial class BreezeRoom : IDisposable
             }
             if(partner==null || now<nextSend)return;
             nextSend=now+.05;
-            using(var m=new MemoryStream(50))
+            using(var m=new MemoryStream(54))
             using(var w=new BinaryWriter(m)) {
                 w.Write(Protocol);w.Write(own);w.Write(++seq);
                 w.Write(me.x);w.Write(me.y);w.Write(me.z);w.Write(me.yaw%360);w.Write(me.speed);w.Write(me.time);
@@ -121,6 +134,13 @@ public sealed partial class BreezeRoom : IDisposable
                     w.Write((byte)(me.posePhase*255));
                     if(me.hasDay){
                         w.Write(me.village);
+                        // Send a compatible ordinary glide at the same sequence.
+                        // A rider-capable peer uses the first packet; older peers
+                        // still see both travellers at their actual coordinates.
+                        if(me.steed>0){
+                            w.Write((ushort)(me.steed|(me.tandem?0x8000:0)));w.Write(me.pitch);w.Write(me.bank);
+                            socket.Send(m.GetBuffer(),54,partner);
+                        }
                         socket.Send(m.GetBuffer(),50,partner);
                         if(dayPeer)return;
                     }

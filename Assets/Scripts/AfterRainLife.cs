@@ -19,7 +19,7 @@ public sealed partial class IslandGame {
     bool FreeToVisit=>CanForage && craft.terrace && FlightRules.Free(rain);
     bool DewPlaying=>FreeToVisit && !dewOpen;
     bool CanForage=>!journalOpen && ForageContext;
-    bool ForageContext=>!landscaping && !Visiting && !TalkingToLocal && DewReady && !menu && CanOpenJournal &&
+    bool ForageContext=>!skyPanel && !landscaping && !Visiting && !TalkingToLocal && DewReady && !menu && CanOpenJournal &&
         !duel.Active && !ritual.Talking && !ritual.Raising && !study.Showing && !ride.Active &&
         !visitShore.Active && passage.Cover<.01f && !Surfacing && !takingPhoto;
     bool OnDeck=>craft!=null && craft.terrace && Abs(p.y-craft.Home.y)<3.6f &&
@@ -160,7 +160,8 @@ public sealed partial class IslandGame {
         beacon.gameObject.SetActive(guide);
     }
     void FlightMark(Vector3 position){
-        if(dew==null || tracking!=3 || dew.story[3]<1 || dew.story[3]>3 || !FreeToVisit)return;
+        if(dew==null || tracking!=3 || dew.story[3]<1 || dew.story[3]>3 ||
+            !(FreeToVisit || ride.Seated && FlightRules.Free(rain) && !menu && !journalOpen && !dewOpen))return;
         var goal=TaskGoal(3);
         // Cross has already verified the swept segment against the disk.
         if((position-goal.at).sqrMagnitude<18*18)FinishStep(3);
@@ -354,6 +355,13 @@ public sealed partial class IslandGame {
             else at+=Vector3.up*Sin(clock)*.55f;
             vista.SetPositionAndRotation(at,Quaternion.Euler(0,speed*clock,0));
             VisitAnimals();
+            if(vistaId==2 && caravan!=null){
+                for(int k=0;k<vista.childCount;k++){
+                    var animal=vista.GetChild(k);
+                    float size=(.26f+.046f*(k%3))*caravan.Wild(CloudSaddle.Parade+k);
+                    animal.localScale=Vector3.one*size;
+                }
+            }
         }
         droplet.gameObject.SetActive(here && dew.gathered<3);
         if(!here || dew.gathered>=3)return;

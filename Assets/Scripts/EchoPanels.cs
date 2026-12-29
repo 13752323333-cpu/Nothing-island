@@ -13,7 +13,10 @@ internal sealed class EchoPanels : EditorWindow {
     Action draw;
     Exception exception;
 
-    public static void Run(){
+    string directory;
+    public static void Run()=>Review("Build/Vale",IslandGame.CheckEchoPanels);
+    public static void Sky()=>Review("Build/CloudPreview",IslandGame.CheckSkyPanels);
+    static void Review(string directory,Action<EchoPanels> review){
         EchoReview.Setup();
         var panel=CreateInstance<EchoPanels>();
         panel.position=new Rect(0,0,1280,720);
@@ -24,8 +27,9 @@ internal sealed class EchoPanels : EditorWindow {
         try{
             panel.canvas.Create();
             panel.ShowUtility();
-            Directory.CreateDirectory("Build/Vale");
-            IslandGame.CheckEchoPanels(panel);
+            panel.directory=directory;
+            Directory.CreateDirectory(directory);
+            review(panel);
         }finally{
             panel.draw=null;
             var rt=panel.canvas;var pixels=panel.shot;
@@ -33,7 +37,7 @@ internal sealed class EchoPanels : EditorWindow {
         }
     }
     internal void Capture(string label,Camera scene,Action frame){
-        path=Path.Combine("Build/Vale",label+".png");
+        path=Path.Combine(directory,label+".png");
         var prev=RenderTexture.active;
         try{
             if(scene){

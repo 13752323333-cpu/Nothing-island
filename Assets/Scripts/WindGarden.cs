@@ -287,9 +287,12 @@ public sealed partial class WindGarden : IDisposable {
         }
         for(int i=0;i<school.Length;i++){
             var pose=RayVoyage.Sample(i,clock,p);
-            if(Habits!=null)Glide(i,p,paired,other,ref pose);
+            float free=riders?.OnCourse(i)??1;
+            if(Habits!=null && free>.65f)Glide(i,p,paired,other,ref pose);
+            rays[i].enabled=free>.001f;
             school[i].SetPositionAndRotation(pose.center,pose.rotation);
-            school[i].localScale=Vector3.one*pose.scale;
+            school[i].localScale=Vector3.one*(pose.scale*free);
+            if(free<=.001f)continue;
             // Both silhouettes use the same deformation and complementary
             // pixels. Keep the rideable ray and its interaction pose intact.
             float d=(pose.center-p).magnitude/Mathf.Max(.01f,pose.scale);
