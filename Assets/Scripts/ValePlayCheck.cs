@@ -201,7 +201,7 @@ public sealed partial class IslandGame {
                 for(int foot=0;foot<2;foot++){
                     var a=self.CostumeRig.sides[foot];
                     var leg=a.leg;
-                    int part=leg.planted?(leg.last/leg.duty<.42f?0:1):-1;
+                    int part=leg.Contact;
                     var at=part==0?a.Heel:a.Tip;
                     if(part>=0 && part==contact[foot]){
                         pairs++;

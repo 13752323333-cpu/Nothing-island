@@ -22,6 +22,7 @@ internal sealed class FootTravel {
         internal readonly Vector3 hip,upper,lower,heel,pad,tip;
         internal readonly float a,b,span,width;
         internal readonly int side;
+        readonly bool rigidSole;
         internal Leg(int sign,Vector3 thigh,Vector3 knee,Vector3 foot,Vector3 heelPoint,Vector3 ball,Vector3 toes){
             side=sign;
             hip=thigh;
@@ -31,11 +32,15 @@ internal sealed class FootTravel {
             width=Abs(foot.x);
             heel=heelPoint-foot;
             pad=ball-foot;tip=toes-foot;
+            rigidSole=pad==tip;
         }
         internal Vector3 point;       // ankle target
         internal Quaternion turn;     // foot frame in world space
         internal float toe;
         internal bool planted;
+        bool onToe;
+        // The same IDs are used by editor and standalone contact checks.
+        internal int Contact=>planted?(onToe?1:0):-1;
         internal Vector3 support;
         internal int serial;
         internal Vector3 Knee {get;private set;}
@@ -53,7 +58,7 @@ internal sealed class FootTravel {
 
         internal void Stand(Vector3 ankle,Quaternion aim){
             sole=point=ankle;soleTurn=turn=aim;
-            planted=true;swinging=false;toe=0;pressure=1;
+            planted=true;onToe=false;swinging=false;toe=0;pressure=1;
             support=point+turn*heel;stepTime=0;duty=.60f;
         }
         internal void Leave(float phase){
@@ -69,14 +74,17 @@ internal sealed class FootTravel {
             float back=Vector3.Dot(sole-hipBase,facing*Z);
             float roll=Lerp(55,65,run)*S(Lerp(.67f,.49f,run),1.065f,u)*S(.02f,-.22f,back);
             // The villagers' sewn soles have no articulated toes.
-            float pitch=(roll-entry)*flex*(pad==tip?.49f:1);
-            if(!swinging && stepTime>dt*1.1f){
+            float pitch=(roll-entry)*flex*(rigidSole?.49f:1);
+            if(!swinging && stepTime>0){
                 float lastPitch=Vector3.SignedAngle(soleTurn*Z,turn*Z,soleTurn*Vector3.right);
                 pitch=MoveTowards(lastPitch,pitch,dt*Lerp(414,596,run));
             }
             // Allow a pivot on the loaded heel or ball during a sharp
             // turn. The planted point stays fixed while the sole rotates.
-            Vector3 pivot=u>.42f?tip:heel;
+            // A quick restart resets the gait clock while the old foot
+            // is still rolling. Its angle determines which end is loaded.
+            onToe=pitch>0 || (pitch==0 && (onToe || u>.42f));
+            Vector3 pivot=onToe?tip:heel;
             float yaw=Vector3.SignedAngle(Flat(soleTurn*Z),facing*Z,Y);
             if(Abs(yaw)>21){
                 var frame=Quaternion.AngleAxis(yaw-Clamp(yaw,-21,21),soleTurn*Y)*soleTurn;
@@ -91,15 +99,28 @@ internal sealed class FootTravel {
             planted=true;pressure=1;
         }
 
+        // Both the pelvis and the ankle use the same length limits.
+        // Reserve up to 18 degrees of knee travel per 60 Hz interval.
+        float bendChange;
+        internal void BeginFrame(float dt)=>bendChange=dt>0 && Flexion>0?1080f*dt:180;
+        float ReachAt(float bend)=>Sqrt(a*a+b*b+2*a*b*Cos(bend*Deg2Rad));
+
         // Pull the common pelvis down before either supporting knee can
         // straighten. Use a softer limit for the free leg to avoid tugging
         // on the torso during recovery.
         internal float Ceiling(Vector3 origin){
-            float r=span*.994f;
+            // Rigid shoes transfer directly to the seated pose at full
+            // standing height. Keep their narrower extension buffer.
+            float r=span*(rigidSole?.994f:.990f);
+            // At full reach a millimetre of extra separation produces a
+            // large knee-angle change. Keep the loaded foot fixed and share
+            // the remaining extension across the next few pelvis updates.
+            float bend=Flexion-bendChange;
+            if(planted && stepTime>0 && bend>12)r=Min(r,ReachAt(bend));
             float gap=Abs(point.y-origin.y);
             float reach=Sqrt(Max(.04f,r*r-Flat(point-origin).sqrMagnitude));
             float x=gap-reach;
-            float softness=.016f*span;
+            float softness=span*(rigidSole?.016f:.043f);
             float lower=x>softness?x:x< -softness?0:(x+softness)*(x+softness)/(4*softness);
             return -lower*pressure;
         }
@@ -110,12 +131,15 @@ internal sealed class FootTravel {
                 // Round out the near-straight part of the free-leg arc.
                 // The ankle retracts with the knee instead of hyperextending.
                 float r=Min(span*Lerp(.987f,.994f,pressure),
-                    Sqrt(a*a+b*b+2*a*b*Cos(freeFold*Deg2Rad)));
+                    ReachAt(Max(freeFold,Flexion-bendChange)));
                 float slack=.016f*span;
                 float gap=distance-r;
                 float pull=gap>slack?gap:gap< -slack?0:(gap+slack)*(gap+slack)/(4*slack);
-                axis*=1-pull/distance;
-                distance-=pull;
+                float near=Flexion+bendChange;
+                float next=distance-pull;
+                if(near<132)next=Max(next,ReachAt(near));
+                axis*=next/distance;
+                distance=next;
                 point=origin+axis;
             }
             Fit(axis,distance,facing,facing*Z,out thigh,out shin,out var knee,out var bend);
@@ -218,6 +242,7 @@ internal sealed class FootTravel {
             if(Mix<=0)Reset();
             return;
         }
+        feet[0].BeginFrame(dt);feet[1].BeginFrame(dt);
         sample=terrain;
         ground=floor> -90 && Abs(floor-now.y)<.38f?floor:now.y;
         var shift=Flat(now-position);
@@ -232,7 +257,9 @@ internal sealed class FootTravel {
         float pivot=Min(1.05f,arc/dt*.24f);
         float drive=Max(actual,pivot);
         steering=Approach(steering,S(.32f,1.03f,pivot),dt,14);
-        if(drive<.045f){
+        // Finish the first landing if a new command interrupts a stop
+        // during flight. The trailing leg has no current footprint yet.
+        if(drive<.045f || (!moving && stopping>=0 && feet[0].swinging && feet[1].swinging)){
             Halt(dt);
             return;
         }
@@ -241,12 +268,16 @@ internal sealed class FootTravel {
             int first=stopping>=0?stopping:d1>d0?1:0;
             // A start begins under the body, not a half-step ahead.
             // Shorten the first transfer by the missing half-step.
-            phase=first==0?.746f:.246f;
+            // During a stop the trailing foot is still behind the hips.
+            // Give it extra recovery time if we start moving again.
+            float gap=S(.055f,.29f,Flat(feet[first].point-Rest(feet[first])).magnitude/size);
+            float start=.74f-(stopping>=0?.12f*gap:0);
+            phase=start+.006f-first*.5f;
             for(int i=0;i<2;i++){
                 var f=feet[i];
                 f.last=Repeat(phase+i*.5f,1);
                 f.duty=.60f;
-                if(i==first)f.Leave(.74f);
+                if(i==first)f.Leave(start);
                 else {f.swinging=false;f.planted=true;}
             }
             moving=true;stopping=-1;
@@ -265,7 +296,7 @@ internal sealed class FootTravel {
         float cadence=Lerp(1.446f+.49f*Min(speed/size,1.7f),2.58f+.135f*speed/size,run);
         cadence*=rhythm*(1+.46f*steering)/Sqrt(size);
         step=Clamp(Max(.06f,speed)/cadence,.226f*size,Lerp(.718f,1.36f,run)*size);
-        pace=Min(2.13f,drive/(2*step));
+        pace=Min(1.94f,drive/(2*step));
         phase=Repeat(phase+dt*pace,1);
         for(int i=0;i<2;i++)AdvanceFoot(feet[i],Repeat(phase+i*.5f,1),dt);
     }
@@ -325,7 +356,7 @@ internal sealed class FootTravel {
         // bringing the thigh through, then extend in preparation for loading.
         // At either end hand back to the vertical/terrain contact constraint.
         float drive=S(.0f,.40f,t)*(1-S(.57f,.995f,t))*strength;
-        float foldUp=Sin(Clamp01(t/.34f)*PI*.5f);
+        float foldUp=Sin(Clamp01(t/Lerp(.34f,.41f,steering))*PI*.5f);
         f.freeFold=Lerp(Clamp(f.releaseFold,12,64),59+run*37,foldUp)
             *(1-S(.28f,.87f,t))*strength;
         float hip=Lerp(-10,29,S(-.10f,.66f,t))+run*Lerp(-8,19,S(0,.64f,t));
@@ -364,10 +395,13 @@ internal sealed class FootTravel {
         }
         if(stopping<0)return;
         var f=feet[stopping];var other=feet[1-stopping];
-        float seconds=Clamp(.145f+Flat(anchor-f.departure).magnitude*.17f,.15f,.233f);
+        float seconds=other.swinging?.117f:Clamp(.145f+Flat(anchor-f.departure).magnitude*.17f,.15f,.233f);
         f.stepTime+=dt;
         SwingFoot(f,Clamp01(f.stepTime/seconds),anchor,alignment,false);
-        if(!other.swinging)other.Rock(Clamp01(other.last/other.duty),activity,run,facing,position,dt);
+        if(!other.swinging){
+            other.stepTime+=dt;
+            other.Rock(Clamp01(other.last/other.duty),activity,run,facing,position,dt);
+        }
         if(f.stepTime<seconds)return;
         f.Stand(anchor,alignment);
         f.serial++;
