@@ -174,6 +174,97 @@ public sealed partial class IslandGame {
 #endif
     }
 
+    // Keep W down long enough to observe several complete cycles through
+    // Update, the contact solver, the character and the gameplay camera.
+    IEnumerator SteadyWalk(string root){
+        var r=meadow.chart.rim[5];
+        var rig=self.CostumeRig;
+        checkingSteps=true;
+        try{
+            for(int pass=0;pass<3;pass++){
+                bool bridge=pass==2;
+                // Include the crown, the plank seams and the descent.
+                int hz=pass==0?30:60,frames=bridge?Mathf.RoundToInt(6.8f*hz):3*hz;
+                Time.captureFramerate=hz;
+                var forward=bridge?Vector3.right:-r.facing;
+                var mark=bridge?new Vector3(-4.5f,.8f,-13):r.OnGround(r.lodge+r.facing*10);
+                p=motor.Reset(mark);
+                face=yaw=Quaternion.LookRotation(forward).eulerAngles.y;pitch=11;
+                opening=travelSpeed=boom=up=0;velocity=Vector3.zero;
+                rest=swimming=aloft=false;grounded=true;current=-1;
+                meadow.wake.Clear();
+                stepKey=stepModifier=KeyCode.None;
+                for(int i=0;i<hz;i++)yield return null;
+                var film=pass==1 && Array.IndexOf(Environment.GetCommandLineArgs(),"-film")>=0?
+                    StartCoroutine(ArrivalFilm(root)):null;
+                stepKey=KeyCode.W;
+                for(int i=0;i<hz;i++)yield return null;
+                var start=p;
+                float head=0,screen=0,boomChange=0,slip=0,knee=0;
+                var prior=new Vector3[3];
+                var delta=new Vector3[3];
+                var bend=new float[2];
+                var turn=new float[2];
+                var anchors=new Vector3[2];
+                int[] contact={-1,-1};
+                int steps=0;
+                float factor=hz*hz/3600f;
+                float Change(int index,Vector3 pos){
+                    var shift=pos-prior[index];
+                    float value=(shift-delta[index]).magnitude*factor;
+                    delta[index]=shift;prior[index]=pos;
+                    return value;
+                }
+                for(int i=0;i<frames;i++){
+                    yield return null;
+                    var point=rig.head.bone.position;
+                    float h=Change(0,point-p);
+                    float pixel=Change(1,view.WorldToScreenPoint(point));
+                    float eye=Change(2,view.transform.position-p);
+                    if(i>1){
+                        head=Mathf.Max(head,h);screen=Mathf.Max(screen,pixel);boomChange=Mathf.Max(boomChange,eye);
+                    }
+                    for(int side=0;side<2;side++){
+                        var a=rig.sides[side];
+                        float angle=Vector3.Angle(a.calf.bone.position-a.thigh.bone.position,
+                            a.foot.bone.position-a.calf.bone.position);
+                        float speed=angle-bend[side];
+                        if(i>1)knee=Mathf.Max(knee,Mathf.Abs(speed-turn[side])*factor);
+                        turn[side]=speed;bend[side]=angle;
+                        int part=a.leg.Contact;
+                        var at=part==0?a.Heel:a.Tip;
+                        if(part>=0 && contact[side]==part)
+                            slip=Mathf.Max(slip,Vector3.Distance(at,anchors[side]));
+                        else{
+                            anchors[side]=at;
+                            if(part==0)steps++;
+                        }
+                        contact[side]=part;
+                    }
+                    if(i==hz)RenderProof(Path.Combine(root,bridge?"StrideBridge.png":"Stride"+hz+".png"));
+                }
+                float travel=Vector3.Dot(p-start,forward)*hz/frames;
+                string info=$"held W {rig.model.name} {hz} Hz{(bridge?" bridge":"")} | {travel:F3} m/s, {steps} contacts, drift {1000*slip:F3} mm, change per 60 Hz frame head {1000*head:F3} mm, knee {knee:F2} deg, lens {1000*boomChange:F3} mm, screen {screen:F3} px";
+                bool smooth=bridge ? steps>=13 && steps<=20 && head<.016f && knee<11
+                    : steps>=6 && steps<=8 && head<.0045f && knee<5.6f;
+                FieldNeed(grounded && self.Walking && Mathf.Abs(travel-FootTravel.WalkSpeed)<.03f &&
+                    slip<.003f && smooth &&
+                    !float.IsNaN(screen) && !float.IsNaN(boomChange),info);
+                stepKey=KeyCode.None;
+                for(int i=0;i<hz;i++)yield return null;
+                FieldNeed(rig.sides[0].leg.planted && rig.sides[1].leg.planted && self.stride.Move<.01f,
+                    "both feet settled after W at "+hz+" Hz");
+                if(film!=null){
+                    wrapReel=true;
+                    yield return film;
+                    FieldNeed(reelFrames>=5*hz,$"held W continuous recording {reelFrames} frames");
+                }
+            }
+        }finally{
+            Time.captureFramerate=30;stepKey=stepModifier=KeyCode.None;checkingSteps=false;
+        }
+    }
+
     // Simulate held keys, one-shot choices and camera yaw. Sample the normal
     // Update, capsule, terrain and rendered joints in the standalone player.
     IEnumerator FootInspection(string root,bool first=false){
@@ -340,6 +431,12 @@ public sealed partial class IslandGame {
             RenderProof(Path.Combine(root,name+".png"));
         }
         yield return Still("Shore");
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"-steadyWalk")>=0){
+            yield return SteadyWalk(root);
+            Debug.Log("VALE STEADY WALK PASS");
+            FinishReview(0);
+            yield break;
+        }
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"-walk")>=0)yield return FootInspection(root);
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"-survey")>=0){
             var home=p;

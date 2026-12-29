@@ -13,13 +13,35 @@ public static class StrideChecks {
     static void Check(bool condition,string reason){
         if(!condition)throw new InvalidOperationException("Stride: "+reason);
     }
+    // A frame can be within the angle limit yet still snap if it reverses
+    // direction instantly. Compare consecutive velocities at their midpoints
+    // and report the change over one 60 Hz interval, including mixed rates.
+    struct Motion {
+        float value,velocity,interval;
+        int count;
+        internal float peak;
+        internal void Read(float next,float dt){
+            float speed=(next-value)/dt;
+            if(count>=2)peak=Max(peak,Abs(speed-velocity)*2/(dt+interval)/3600f);
+            value=next;velocity=speed;interval=dt;
+            count++;
+        }
+    }
     sealed class Measure {
+        readonly Motion[] legBend=new Motion[2],pitch=new Motion[2];
+        Motion headMotion;
         readonly Spirit who;
         readonly TravelerRig.Joint[] joints;
         readonly Quaternion[] prior;
         readonly Vector3[] fixedPoint=new Vector3[2];
         readonly int[] pivot={-1,-1},serial=new int[2];
         int samples,both,contacts,transfers;
+        float duration;
+        // Count only settled straight walking. A planted foot can have
+        // zero slip even when the whole walk stays in a crouch.
+        int loading,passing;
+        float loadedKnee,stanceKnee,lowHead=float.MaxValue,highHead;
+        float torso,cadence,relaxedElbow=180;
         float minKnee=180,maxKnee,ankle,wrist,elbow,head,step,seam,slip,depth,high,opposition,counter;
         string worst;
         internal Measure(Spirit player){
@@ -44,6 +66,21 @@ public static class StrideChecks {
                 float flex=Vector3.Angle(knee-thigh,anklePoint-knee);
                 minKnee=Min(minKnee,flex);
                 maxKnee=Max(maxKnee,flex);
+                if(steady && gait.Run<.01f){
+                    legBend[i].Read(flex,1f/hz);
+                    pitch[i].Read(DeltaAngle(0,a.foot.Frame.eulerAngles.x),1f/hz);
+                    Check(pivot[i]!=1 || f.Contact!=0 || serial[i]!=f.serial,
+                        "pressure reversed to heel at frame "+frame);
+                    if(f.last>=.06f && f.last<.13f){loadedKnee+=flex;loading++;}
+                    if(f.last>=.19f && f.last<.30f){
+                        stanceKnee+=flex;passing++;
+                        Check(f.planted && thigh.y>rig.sides[1-i].thigh.bone.position.y,
+                            "Weight transfer at frame "+frame);
+                    }
+                    var upper=a.forearm.bone.position-a.arm.bone.position;
+                    var lower=a.palm.bone.position-a.forearm.bone.position;
+                    relaxedElbow=Min(relaxedElbow,Vector3.Angle(upper,lower));
+                }
                 ankle=Max(ankle,Quaternion.Angle(a.calf.Frame,a.foot.Frame));
                 wrist=Max(wrist,Quaternion.Angle(a.palm.Frame,a.forearm.Frame));
                 elbow=Max(elbow,Quaternion.Angle(a.arm.Frame,a.forearm.Frame));
@@ -75,6 +112,16 @@ public static class StrideChecks {
                 prior[i]=now;
             }
             if(doubleSupport)both++;
+            duration+=1f/hz;
+            if(steady && gait.Run<.01f){
+                float h=rig.head.bone.position.y-who.root.position.y;
+                headMotion.Read(h*1000,1f/hz);
+                lowHead=Min(lowHead,h);highHead=Max(highHead,h);
+                var hips=(rig.sides[0].thigh.bone.position+rig.sides[1].thigh.bone.position)*.5f;
+                var axis=rig.neck.bone.position-hips;
+                torso+=Atan2(Vector3.Dot(axis,who.root.forward),axis.y)*Rad2Deg;
+                cadence+=120*gait.CycleRate;
+            }
             head=Max(head,Quaternion.Angle(rig.head.Frame,who.root.rotation));
             float shoulder=Vector3.Dot(rig.sides[0].Hand-rig.sides[1].Hand,who.root.forward);
             float feet=Vector3.Dot(rig.sides[0].foot.bone.position-rig.sides[1].foot.bone.position,who.root.forward);
@@ -85,10 +132,11 @@ public static class StrideChecks {
         }
         internal int Frames=>samples;
         internal float Drift=>slip;
+        internal float Penetration=>depth;
         internal float Jump=>step;
         internal void Report(string name,int hz,bool steady,bool run){
             float duty=contacts/(2f*samples);
-            float rate=transfers*60f*hz/samples;
+            float rate=transfers*60f/duration;
             string timing=hz>0?$"{hz} Hz | steps/min {rate:F0}":"variable 24–120 Hz";
             string info=$"{name} {timing} contact {duty:P0} double {both} slip {slip*1000:F2}mm min {-depth:F3} lift {high:F3} knee {minKnee:F1}..{maxKnee:F1} ankle {ankle:F1} arm {elbow:F1}/{wrist:F1} gaze {head:F1} jump {step:F2} {worst} seam {seam:F2} counter {counter/samples:F2} arms {opposition/samples:F3}";
             if(hz>0)Debug.Log("STEP "+info);
@@ -100,6 +148,19 @@ public static class StrideChecks {
             Check(Abs(duty-(run?.296f:.6f))<.035f && (run?both==0:both>0),info);
             Check(Abs(rate-(run?186:128))<16 && high>(run?.14f:.05f),info);
             Check(head<16 && opposition<0 && counter<0,info);
+            if(run)return;
+            Check(loading>0 && passing>0,info);
+            float loaded=loadedKnee/loading,mid=stanceKnee/passing,bob=highHead-lowHead;
+            float tilt=torso/samples,steps=cadence/samples;
+            string posture=$"{name} {timing} cadence {steps:F1} knee loading {loaded:F1} midstance {mid:F1} peak {maxKnee:F1} trunk {tilt:F1} elbow min {relaxedElbow:F1} head travel {1000*bob:F1} mm";
+            Debug.Log("POSTURE "+posture);
+            Check(steps>131 && steps<140 && mid>=6 && mid<14 && loaded>mid+4 && loaded<23,posture);
+            Check(maxKnee>56 && maxKnee<70 && tilt>0 && tilt<6 && relaxedElbow>10,posture);
+            Check(bob>.028f && bob<.055f,posture);
+            float leg=Max(legBend[0].peak,legBend[1].peak),foot=Max(pitch[0].peak,pitch[1].peak);
+            string smooth=$"{name} {timing} change per 60 Hz frame | head {headMotion.peak:F2} mm, knee {leg:F2} deg, foot {foot:F2} deg";
+            Debug.Log("SMOOTH "+smooth);
+            Check(headMotion.peak<4 && leg<6 && foot<6,smooth);
         }
     }
 
@@ -118,11 +179,38 @@ public static class StrideChecks {
             if(frame>=(manoeuvre?0:2*hz))stats.Read(frame,hz,Vector3.up,Vector3.zero,!manoeuvre);
         }
         stats.Report(who.CostumeRig.model.name+(manoeuvre?" turn":run?" run":" walk"),hz,!manoeuvre,run);
+        if(run || manoeuvre)return;
+        // A good cycle can still finish in a crouch. Release the key,
+        // allow the trailing foot to settle, then measure the posed rig.
+        for(int k=0;k<hz;k++){
+            v=FootTravel.Accelerate(v,Vector3.zero,FootTravel.WalkSpeed,dt);
+            p+=v*dt;
+            who.Put(p,0,v.magnitude,0,8+k*dt,0,onFoot:true);
+        }
+        foreach(var a in who.CostumeRig.sides){
+            var knee=a.calf.bone.position;
+            float bend=Vector3.Angle(knee-a.thigh.bone.position,a.foot.bone.position-knee);
+            Check(a.leg.planted && bend>4 && bend<21,$"{who.CostumeRig.model.name} stop at {hz} Hz, knee {bend:F1}");
+        }
     }
-    // Alternate the actual frame interval independently from each input
-    // change. Replays include very short taps between a stop and a reversal.
     static readonly int[] Rates={24,30,60,120,48,60,120,90,50,60,45};
+    static void WalkVariable(Spirit who){
+        var stats=new Measure(who);
+        var random=new System.Random(2287);
+        var p=Vector3.zero;
+        float t=0;
+        for(int frame=0;t<30;frame++){
+            int hz=Rates[random.Next(Rates.Length)];
+            t+=1f/hz;
+            p.z+=FootTravel.WalkSpeed/hz;
+            who.Put(p,0,FootTravel.WalkSpeed,0,t,0,onFoot:true);
+            if(t>2)stats.Read(frame,hz,Vector3.up,Vector3.zero,true);
+        }
+        stats.Report(who.CostumeRig.model.name+" walk",0,true,false);
+    }
     static readonly int[] Pivots={0,90,180,-90,0,-45,-180,-135};
+    // Alternate the frame interval independently from each input change.
+    // Replays include very short taps between a stop and a reversal.
     static Measure Restart(Spirit who,int replay,bool rapid){
         var stats=new Measure(who);
         var random=new System.Random((rapid?341:719)+replay);
@@ -154,7 +242,7 @@ public static class StrideChecks {
 
     // Use the game capsule against real physics geometry, away from saves,
     // actually walk up/down, collide with a wall and launch from standing.
-    static void Slope(IslandPools pools,int degrees,bool run,int hz){
+    static void Slope(IslandPools pools,int degrees,bool male,bool run,int hz){
         var origin=new Vector3(36,86,14);
         var q=Quaternion.Euler(-degrees,0,0);
         var normal=q*Vector3.up;
@@ -171,7 +259,7 @@ public static class StrideChecks {
         Physics.SyncTransforms();
         var parent=new GameObject("Stride test motor");
         var motor=new SpiritMotor(parent.transform,pools);
-        var who=new Spirit(run,pools,true);
+        var who=new Spirit(male,pools,true);
         try{
             var p=motor.Reset(origin);
             var stats=new Measure(who);
@@ -187,8 +275,13 @@ public static class StrideChecks {
                 who.Put(p,0,v.magnitude,0,k*dt,floor,onFoot:true);
                 if(k>hz*.34f && p.z-origin.z<6.5f)
                     stats.Read(k,hz,normal,origin,false);
+                if(k>=frames-hz/2)
+                    foreach(var a in who.CostumeRig.sides)
+                        Check(a.leg.planted,"stepping in place on "+degrees+" degrees @"+k);
             }
-            stats.Report($"slope {degrees} {(run?"run":"walk")}",hz,false,run);
+            string take=$"{who.CostumeRig.model.name} slope {degrees} {(run?"run":"walk")}";
+            stats.Report(take,hz,false,run);
+            Check(run || stats.Penetration<.001f,$"{take} sole below plane by {stats.Penetration*1000:F2} mm");
             Check(p.z-origin.z>6.5f && p.z-origin.z<8.15f && who.stride.Move<.015f,
                 "wall/stop "+degrees+" "+(p-origin)+" "+who.stride.Move);
             float y=p.y;
@@ -223,6 +316,7 @@ public static class StrideChecks {
                     Stride(who,hz,true);
                     Stride(who,hz,false,true);
                 }
+                WalkVariable(who);
                 int count=0,frames=0;
                 float drift=0,jump=0;
                 void Sample(int index,bool rapid){
@@ -241,9 +335,14 @@ public static class StrideChecks {
             }
             var map=JsonUtility.FromJson<Chart>(Resources.Load<TextAsset>("Isles").text);
             var pools=new IslandPools(map);
-            foreach(int degrees in new[]{0,12,-12}){
-                Slope(pools,degrees,false,60);
-                Slope(pools,degrees,true,30);
+            var grades=all?new[]{-16,-12,-6,0,6,12,16}:new[]{-12,0,12};
+            var rates=all?new[]{24,60,120}:new[]{60};
+            foreach(int degrees in grades){
+                foreach(int hz in rates){
+                    Slope(pools,degrees,false,false,hz);
+                    Slope(pools,degrees,true,false,hz);
+                }
+                if(Abs(degrees)==12 || degrees==0)Slope(pools,degrees,true,true,30);
             }
         }finally{
             if(who!=null)UnityEngine.Object.DestroyImmediate(who.root.gameObject);
