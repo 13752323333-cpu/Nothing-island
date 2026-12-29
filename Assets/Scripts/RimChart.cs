@@ -168,7 +168,7 @@ public sealed partial class IslandGame {
         }
         Hairline(page.x+20,page.y+384,width-40);
         string how=rimMail.Mask==RimLetters.Full?"十八封信都归了巢。再去一回，燕子还记得你。":
-            "Ctrl 升空，按 Q 乘风。接近信箱后松开 Q，按 Shift 降落。";
+            "按空格起飞，按住 Q 乘风。接近信箱后松开 Q，按 Shift 降落。";
         DrawStyledText(page.Box(21,389,width-42,48),how,prose,14,UiMuted,a);
         DrawStyledText(page.Box(21,436,width-42,25),"Shift + 回车   ·   前往这座岛旁的候风舟",textLeft,13,UiGold,a);
     }

@@ -27,6 +27,10 @@ public static class RimChecks {
         Need(RimLetters.Titles.Length==RimSurface.Count && RimLetters.Text.Length==RimSurface.Count,"missing letters");
         CheckSpacing(chart);
         var names=new HashSet<string>();
+        var hulls=new HashSet<Mesh>();var roofs=new HashSet<Mesh>();
+        foreach(var area in world.wild.areas)foreach(var site in area){
+            hulls.Add(site.solid.sharedMesh);roofs.Add(site.filter.sharedMesh);
+        }
         int patches=0,stops=0,woods=0,probes=0;
         foreach(var r in chart.rim){
             var q=r.landing;int id=r.index;
@@ -34,7 +38,10 @@ public static class RimChecks {
             Need(r.sites.Count>=2 && r.grove.Count>=2,"empty "+id);
             Need(r.grove.TrueForAll(g=>g.view && world.trees.Collision(g.prop)),"missing tree "+id);
             Need(r.sites.TrueForAll(s=>r.Contains(s.point,-2.62f)),"shore support "+id);
-            Need(world.wild.posts[id].solid.sharedMesh.GetIndexCount(0)>30,"empty post "+id);
+            var post=world.wild.posts[id];
+            Need(hulls.Add(post.solid.sharedMesh) && roofs.Add(post.filter.sharedMesh),
+                "reused a wayside or another post's mesh at "+id);
+            Need(post.solid.sharedMesh.GetIndexCount(0)>30,"empty post "+id);
             Need(world.wild.posts[id].where==r.lodge,"mailbox position "+id);
             Need(RimSurface.Near(chart,q,0)==id && !chart.NeedsRescue(q),"excluded from chart "+id);
             Need(Abs(world.pools.FlightFloor(q)-q.y)<.16f,"flight support "+id);
@@ -54,7 +61,50 @@ public static class RimChecks {
         Need(chart.NeedsRescue(new Vector3(1379,-4,1437)) && chart.NeedsRescue(new Vector3(156,-26,177)),"lost rescue boundary");
         Debug.Log($"MAIL habitat {stops} sites, {woods} trees, {patches} clumps and {probes} landing samples");
         foreach(int hz in new[]{30,60,120})Fly(chart,motor,hz);
+        Paths(world,motor);
         Response(world);
+    }
+    // Walk both directions with the normal capsule and the actual speeds.
+    // A ray down the centre alone misses trunks leaning in from a curve.
+    static void Paths(Meadow world,SpiritMotor motor){
+        int frames=0,markers=0;
+        float metres=0;
+        for(int side=-1;side<=1;side+=2){
+            float dt=side<0?1f/30:1f/60;
+            float pace=FootTravel.Speed(side>0);
+            foreach(var r in world.chart.rim){
+                var last=r.OnGround(r.Center+r.PathBend(0));
+                var p=motor.Reset(last);
+                bool grounded=true;float climb=0;
+                var v=zero;
+                for(int k=1;k<=288;k++){
+                    var goal=r.OnGround(r.Center+r.PathBend(side*k/288f));
+                    if(side<0){
+                        Need(r.Contains(goal,-1.9f) && Abs(IslandContact.Surface(goal,1.14f)-goal.y)<.18f,
+                            $"unsupported path {r.index} at {k}");
+                        Need(!Physics.CheckCapsule(goal+up*.83f,goal+up*1.52f,.512f,IslandContact.Obstacles,
+                            QueryTriggerInteraction.Ignore),$"obstructed path {r.index} at {k}");
+                    }
+                    metres+=Distance(last,goal);
+                    last=goal;
+                    var next=r.Center+r.PathBend(side*(k+1)/288f);
+                    for(int j=0;j<64;j++){
+                        var diff=ProjectOnPlane(goal-p,up);
+                        if(diff.sqrMagnitude<.161f*.161f)break;
+                        var line=ProjectOnPlane(next-goal,up).normalized;
+                        var direction=(diff+.237f*line).normalized;
+                        v=FootTravel.Accelerate(v,direction,pace,dt);
+                        motor.pilot=v;
+                        p=motor.Move(v,dt,false,false,ref grounded,ref climb);
+                        Need(grounded && !world.chart.NeedsRescue(p),$"left ground {r.index} at {k}");
+                        frames++;
+                    }
+                    Need(ProjectOnPlane(goal-p,up).sqrMagnitude<.163f*.163f,$"stuck {r.index} at {k}");
+                    markers++;
+                }
+            }
+        }
+        Debug.Log($"MAIL {markers} trail points on foot in both directions, {frames} frames and {metres:F1} m");
     }
     static void CheckSpacing(Chart chart){
         var source=JsonUtility.FromJson<Chart>(Resources.Load<TextAsset>("Isles").text);
@@ -144,6 +194,7 @@ public static class RimChecks {
         camera.enabled=false;
         float t=0;
         int peak=0;
+        var signal=new MaterialPropertyBlock();
         foreach(var r in world.chart.rim){
             var site=world.wild.posts[r.index];
             var at=r.Box+r.facing*1.3f-up;
@@ -154,7 +205,13 @@ public static class RimChecks {
                 t+=.05f;
                 world.wake.Tick(t,.05f,q,j<44,at);
                 world.wild.Step(camera.transform,q,world.wake,t);
-                if(j==38)Need(site.response>.693f && site.inside && site.seen,"guest "+r.index);
+                if(j==38){
+                    Need(site.response>.693f && site.inside && site.seen,"guest "+r.index);
+                    site.view.GetPropertyBlock(signal);
+                    var source=signal.GetVector("_MailLight");
+                    Need(site.close && source.w==r.index+1 && Distance((Vector3)source,r.Lantern)<.001f,
+                        "workshop light "+r.index);
+                }
                 Need(world.wild.RimDrops==0,"effect capacity "+r.index);
                 peak=Max(peak,world.wild.RimMarks);
             }

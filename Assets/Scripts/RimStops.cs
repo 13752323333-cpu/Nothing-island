@@ -119,13 +119,13 @@ internal sealed partial class WildPlaces {
         float age=t-s.blessed;
         float answer=Sin(PI*Clamp01(age*.198f));
         float clock=t+id*1.85f;
-        var amber=C(0xffd771);var paper=C(0xfff1be);
+        var amber=atlas.rims[id].Afterglow;var paper=C(0xfff1df);
         var sky=C(0x81f3f4);var poppy=C(0xff8878);
         var ink=Color.Lerp(C(RainBell.Pigment(s.stop.island)),paper,.217f);
         int craft=id%6;
         if(craft==0){
-            var source=At(0,5.225f+.671f*design,-.453f);
-            var beam=Rad(clock*.63f+s.turn*1.49f);
+            var source=s.where+r*atlas.rims[id].Lantern*z;
+            var beam=Rad(clock*.63f);
             float range=11.1f+design*2.463f+8*answer;
             wind.Mark(source,z*(2.73f+answer*2),amber,.55f+.21f*answer);
             wind.Mark(source,1.67f*z,paper,.814f,Ink.Star,.33f*t);

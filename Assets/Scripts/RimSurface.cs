@@ -9,6 +9,7 @@ using static UnityEngine.Vector3;
 internal sealed partial class RimSurface {
     internal readonly Place shelf,tree;
     readonly Place rock;
+    internal Place Bedrock=>rock;
     internal readonly int index,season;
     internal readonly float radius;
     internal readonly Vector3 facing,east,lodge,landing,channel;
@@ -21,14 +22,13 @@ internal sealed partial class RimSurface {
         "萤海灯屿","月牙港","夕锦坊","观潮台","花釉坞","燕归林"
     };
     internal static readonly int[] Palettes={6,0,3,5,2,1, 1,4,6,0,2,5, 2,6,4,0,3,1};
-    static readonly int[] Turf={0x478954,0xaba054,0x65955b,0x949360,0xa96c39,0x507480,0x47927a};
-    static readonly int[] Crag={0x4e615d,0x907556,0x5f6f60,0x99757a,0x976453,0x536685,0x457777};
     internal const int Count=18;
     internal RimSurface(int id,Place a,Place b,Place trunk,float sourceRadius,Vector3 bank){
         index=id;shelf=a;rock=b;tree=trunk;
         season=Palettes[id];radius=sourceRadius*a.s;
         facing=Quaternion.Euler(0,Sin(id*3.89f)*17,0)*ProjectOnPlane(-a.P,up).normalized;
         east=Cross(up,facing);
+        bearing=Atan2(facing.z,facing.x);
         rotation=Quaternion.LookRotation(facing);
         // Give the lowest arrivals room above the multiplayer abyss
         // check. Keep all three exported transforms together.
@@ -113,7 +113,7 @@ internal sealed partial class RimSurface {
         }
     }
     internal readonly List<Growth> grove=new List<Growth>();
-    void Copse(){
+    void Copse(Vector3[] guide){
         int id=season==6?2:season;
         tree.r=index*137.51f;
         float h=radius*(id==4?.023f:id==0?.031f:.054f);
@@ -123,11 +123,11 @@ internal sealed partial class RimSurface {
         var rng=new System.Random(7358+index*117);
         float Roll()=>(float)rng.NextDouble();
         int total=Max(1,RoundToInt((radius-13)*.42f)+index%3);
-        for(int j=0;j<total*25 && grove.Count<=total;j++){
+        for(int j=0;j<total*57 && grove.Count<=total;j++){
             float a=(.217f+.579f*Roll())*Tau;
             var d=facing*Cos(a)+east*Sin(a);
             var q=d*(Roll()<.54f?radius*(.269f+.133f*Roll()):Coast(Atan2(d.z,d.x))*(.716f+.153f*Roll()));
-            if(Lane(q)<2.61f || q.magnitude<4.912f)continue;
+            if(Lane(q)<2.61f || q.magnitude<4.912f || OnPath(guide,q,id==2?3.97f:2.94f))continue;
             var p=OnGround(Center+q);
             bool free=(p-lodge).sqrMagnitude>51;
             foreach(var stop in sites)if((p-stop.point).sqrMagnitude<23)free=false;
@@ -163,7 +163,8 @@ internal sealed partial class RimSurface {
     static float Ease(float a,float b,float x)=>SmoothStep(0,1,InverseLerp(a,b,x));
     internal float Coast(float a){
         float seed=1.472f*index;
-        float edge=1+.089f*Sin(a*(3+index%3)+seed)+.061f*Cos(2*a-seed)+.036f*Sin(7*a+seed)+.014f*Cos(17*a-2*seed);
+        float edge=Bay(bearing-a)+.024f*Sin(7*a+seed)+.014f*Cos(17*a-2*seed);
+        edge=Clamp(edge,index==13?.601f:.69f,1.198f);
         // Keep the lawn beyond the front steps wide enough for a touchdown.
         float approach=Vector3.Dot(facing,Rad(a));
         return radius*Lerp(edge,Max(edge,1.033f),Ease(.76f,.918f,approach));
@@ -175,22 +176,24 @@ internal sealed partial class RimSurface {
     float Height(Vector3 q){
         float r=Sqrt(q.x*q.x+q.z*q.z),u=r/radius;
         float x=Vector3.Dot(q,east),z=Vector3.Dot(q,facing);
-        float gate=Ease(2.65f,5.54f,Abs(x))*Ease(-1,4,z);
+        float gate=Ease(2.9f*PostScale,6.73f,Abs(x))*Ease(-1,4,z);
         float back=Ease(1,-5,z);
         float ridge=Max(gate,back)*Ease(1.61f,4.26f,r);
         float f=PerlinNoise(q.x*.136f+118+index*17,q.z*.136f+316);
         float big=PerlinNoise(q.x*.058f+76,q.z*.058f+41+index*11);
-        float folds=(big-.424f)*(4.5f+radius*.145f)+(f-.5f)*1.48f;
+        float folds=Relief(x/radius,z/radius,u,big,f);
+        float lawn=1-Ease(.83f,3.91f,Lane(q));
         float shelfFall=Ease(.8f,1,r/Coast(Atan2(q.z,q.x)));
-        return Clamp((folds+Sin(2.77f*u+index)*.57f)*ridge-.955f*shelfFall,-2.15f,4.8f)
-            +IslandRelief.Humus(q.x,q.z,index%6)*ridge;
+        float rise=folds*(1-.454f*lawn)+IslandRelief.Humus(q.x,q.z,index%6);
+        return Clamp(rise*ridge-.889f*shelfFall,-2.08f,6.23f);
     }
     internal float Surface(Vector3 p)=>shelf.y+Height(p-Center);
     internal Vector3 OnGround(Vector3 p){p.y=Surface(p);return p;}
     internal float Lane(Vector3 d){
         float s=Vector3.Dot(d,east),z=Vector3.Dot(d,facing);
-        float ring=radius*(.543f+.023f*Sin(Atan2(d.z,d.x)*3+index));
-        return Min(Abs(Sqrt(s*s+z*z)-ring),z>0?Abs(s):100);
+        float ring=Track(s,z);
+        float path=Abs(Sqrt(s*s+z*z)-ring);
+        return Min(path,z>radius*.303f?Abs(s):100);
     }
     internal float Wear(Vector3 p){
         var q=p-Center;
@@ -214,7 +217,9 @@ internal sealed partial class RimSurface {
             float edge=Coast(Atan2(q.z,q.x))-Sqrt(q.x*q.x+q.z*q.z);
             float trail=Wear(Center+q);
             float light=.85f+.32f*PerlinNoise(16+q.x*.156f,54+q.z*.147f);
-            colours[j]=Color.Lerp(C(Turf[season]),C(Crag[season]),Ease(2.6f,.36f,edge))*light;
+            float fringe=Ease(3.04f,.27f,edge);
+            var ground=Color.Lerp(Dyes.grass,Dyes.shore,fringe*.94f);
+            colours[j]=Color.Lerp(ground,Dyes.path,trail*.281f)*light;
             marks[j]=new Vector2(Occlusion(q),trail);
         }
         void Put(Place transform,Vector3[] points,Color32[] colors,int[] faces,Vector2[] paths=null){
@@ -238,22 +243,37 @@ internal sealed partial class RimSurface {
         var ink=new Color32[points.Length];
         var faces=new int[(last*2+count)*3];
         int at=0;
-        float keel=radius*(.608f+.064f*(index%5));
+        // Deep fluted lighthouse rocks, shallow harbour shelves and
+        // alternating beds of fired clay have different cut profiles.
+        int craft=index%6;
+        float keel=radius*((craft switch{0=>1.036f,1=>.516f,2=>.65f,3=>.874f,4=>.721f,_=>.542f})+.031f*(index/6));
         for(int i=0;i<count;i++){
             float angle=i*Tau/count;
             var v=rim[i];
             float moss=Sin(6*angle+index);
             float flutes=.23f*Sin(8*angle+index)+.114f*Cos(19*angle)+.087f*Sin(37*angle-index);
             float tufa=.22f*Cos(4*angle+index*3)+.134f*Sin(11*angle+index)+.138f*Cos(31*angle);
+            float slope=craft switch{
+                0=>-.116f+.091f*Cos(angle*12),
+                1=>-.124f*Sin(angle+index),
+                2=>.076f*Cos(angle*5+index),
+                3=>-.216f+.031f*Sin(angle*9),
+                4=>.024f+.051f*Cos(5*angle+index),
+                _=>-.125f+.05f*Cos(10*angle)
+            };
             for(int j=0;j<widths.Length;j++){
                 int k=j*count+i,next=j*count+(i+1)%count;
                 float u=depths[j],fold=Sin(u*PI);
-                var q=v*(widths[j]+fold*.197f*tufa);
-                q.y=v.y*(1-u)-keel*u*(1+fold*flutes*.93f);
+                float radial=widths[j]+fold*(.157f*tufa+slope);
+                if(craft==4)radial+=fold*.073f*Sin(u*30.25f);
+                var q=v*Max(.118f,radial);
+                q.y=v.y*(1-u)-keel*u*(1+fold*flutes*.636f);
                 points[k]=q;
                 bool seam=j==4 || j==8 || j==10;
-                var tint=Color.Lerp(C(Crag[season]),C(Turf[season]),Ease(.22f,.03f,u+.051f*moss));
-                ink[k]=tint*((seam?.59f:.95f)*(.95f+tufa*.21f-.5f*u));
+                var tint=Color.Lerp(Dyes.cliff,Dyes.shore,Ease(.22f,.03f,u+.051f*moss));
+                float band=craft==4?.58f:craft==3?.41f:.22f;
+                if(j==5 || j==9)tint=Color.Lerp(tint,Dyes.shore,band);
+                ink[k]=tint*((seam?.62f:1.031f)*(.95f+tufa*.21f-.427f*u));
                 if(j==0)continue;
                 faces[at++]=k;faces[at++]=next;faces[at++]=next-count;
                 faces[at++]=k;faces[at++]=next-count;faces[at++]=k-count;
@@ -261,7 +281,7 @@ internal sealed partial class RimSurface {
             faces[at++]=last+count;faces[at++]=last+(i+1)%count;faces[at++]=last+i;
         }
         points[last+count]=down*keel*1.15f;
-        ink[last+count]=C(Crag[season])*.37f;
+        ink[last+count]=Dyes.cliff*.37f;
         Put(rock,points,ink,faces);
     }
     internal static int Near(Chart chart,Vector3 p,float margin){
@@ -276,9 +296,14 @@ internal sealed partial class RimSurface {
 }
 
 internal sealed partial class IslandWoods {
+    readonly Dictionary<Place,RimSurface> strandDyes=new();
     readonly Dictionary<Place,RimSurface.Growth> outerTrees=new Dictionary<Place,RimSurface.Growth>();
     internal void RootRims(Chart chart){
         var list=new List<Place>(chart.props);
+        foreach(var rim in chart.rim){
+            strandDyes[rim.shelf]=rim;
+            strandDyes[rim.Bedrock]=rim;
+        }
         foreach(var rim in chart.rim)foreach(var item in rim.grove){
             int id=item.species;
             int model=id==0?item.seed%3:3+(id-1)*Forms+item.seed%Forms;
@@ -289,6 +314,12 @@ internal sealed partial class IslandWoods {
         chart.props=list.ToArray();
     }
     internal void BindRim(Place a,Transform t){
+        if(strandDyes.TryGetValue(a,out var island)){
+            var property=new MaterialPropertyBlock();
+            island.Light(property,true);
+            t.GetComponent<MeshRenderer>().SetPropertyBlock(property);
+            return;
+        }
         if(!outerTrees.TryGetValue(a,out var item))return;
         item.view=t;item.Show(this,Vector3.zero);
     }

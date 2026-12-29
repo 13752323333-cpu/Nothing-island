@@ -25,6 +25,7 @@ internal sealed partial class RimSurface {
         float Roll()=>(float)random.NextDouble();
         int count=Clamp(RoundToInt(radius*.202f),3,7);
         var palette=Places[group];
+        var guide=PathGuide();
         // Prefer a broad level shoulder to a sloping ledge. The loop and the
         // landing lawn remain free of blocking fixtures at every size.
         for(int k=0;k<count;k++){
@@ -32,13 +33,17 @@ internal sealed partial class RimSurface {
             Feature feature=palette[(k+index/6)%palette.Length];
             float lowest=float.PositiveInfinity;
             Vector3 best=default,front=default;
-            for(int t=0;t<33;t++){
-                float a=angle+(Roll()-.5f)*.27f;
+            for(int t=0;t<53;t++){
+                float a=angle+(Roll()-.5f)*(t<26?.276f:.761f);
                 var v=facing*Cos(a)+east*Sin(a);
-                float distance=radius*(.701f+.096f*Roll());
-                float edge=Coast(Atan2(v.z,v.x))-distance;
-                if(edge<2.75f || Lane(v*distance)<2.1f)continue;
+                float bank=Coast(Atan2(v.z,v.x));
+                float distance=Min(bank-2.93f,Lerp(.69f*radius,.82f*bank,Roll()));
+                if(distance<4.811f || Lane(v*distance)<2.47f || OnPath(guide,v*distance,2.296f))continue;
                 var q=OnGround(Center+v*distance);
+                if((q-lodge).sqrMagnitude<6.17f*6.17f)continue;
+                bool crowded=false;
+                foreach(var site in sites)if((site.point-q).sqrMagnitude<5.34f*5.34f){crowded=true;break;}
+                if(crowded)continue;
                 float spread=0;
                 for(int sample=0;sample<8;sample++)spread=Max(spread,Abs(q.y-Surface(q+Rad(sample*PI/4)*1.32f)));
                 if(spread>=lowest)continue;
@@ -49,7 +54,7 @@ internal sealed partial class RimSurface {
             sites.Add(new WildAtlas.Stop(best,Quaternion.LookRotation(front),feature,season,random.Next(),size));
         }
 
-        Copse();
+        Copse(guide);
         DressPost();
         var patches=new Dictionary<Vector2Int,WildAtlas.Patch>();
         void Clump(Vector3 d,Cover kind,float size){
@@ -60,6 +65,11 @@ internal sealed partial class RimSurface {
             if(path<(high?1.89f:.79f+Roll()*.47f))return;
             var delta=Quaternion.Inverse(rotation)*(Center+d-lodge);
             if(Abs(delta.x)<(high?3.79f:2.71f)*PostScale && Abs(delta.z)<3.08f*PostScale)return;
+            // Keep a low fan of grass between the touchdown and the box.
+            if(delta.z>0 && delta.z<9 && Abs(delta.x)<3.94f){
+                if(high || kind==Cover.Fern)return;
+                size*=.57f;
+            }
             var q=OnGround(Center+d);
             foreach(var item in grove){
                 if((q-item.prop.P).sqrMagnitude<(high?3.166f:.819f)*item.prop.s*item.prop.s)return;
@@ -91,7 +101,13 @@ internal sealed partial class RimSurface {
             float x=Roll();
             var family=x<.134f?Cover.Fern:x<.217f?Cover.Hazel:x<.325f?Cover.Berries:
                 x<.39f?Cover.Mushroom:x<.67f?Cover.Blossom:x<.739f?Cover.Reeds:Cover.Grass;
-            if(green<.32f)family=Cover.Grass;
+            // Quiet areas let the soil and the larger colour masses read.
+            if(green<.381f)family=Cover.Grass;
+            if(group==1 && x<.27f)family=Cover.Reeds;
+            if(group==2 && x>.64f)family=Cover.Blossom;
+            if(group==4 && x>.62f)family=Cover.Fern;
+            if(group==5 && x<.346f)family=Cover.Grass;
+            size*=group==4?.872f:.802f;
             if(green>.57f && x<.38f)family=group==3?Cover.Mushroom:Cover.Blossom;
             Clump(q,family,size);
             if(green>.36f)Clump(q+Rad(6.28f*Roll())*.771f,Roll()<.62f?Cover.Grass:family,size*.722f);

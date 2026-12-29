@@ -124,7 +124,9 @@ internal sealed partial class WildPlaces : System.IDisposable {
     void Install(Scene s){
         var stop=s.stop;
         int version=s.Large?stop.island:stop.seed%3;
-        s.model=s.post>=0?200+s.post:10*(int)stop.feature+version;
+        // The last ordinary family used to share 200..202 with the first
+        // three mail stops. Give all posts a separate range after Arch.
+        s.model=s.post>=0?10*(int)Feature.Count+s.post:10*(int)stop.feature+version;
         if(!models.TryGetValue(s.model,out var model)){
             model=s.post>=0?new Form(s.post,s.Name):new Form(stop.feature,version,s.Name);
             models.Add(s.model,model);
@@ -144,6 +146,8 @@ internal sealed partial class WildPlaces : System.IDisposable {
     }
     void Pose(Scene s){
         response.SetVector(Answer,new Vector4(s.response,s.turn,.001f*(s.stop.seed%16181),s.seen?1:0));
+        if(s.post>=0)atlas.rims[s.post].Light(response,false);
+        else RimSurface.Unlit(response);
         VistaFade.Set(response,0,s.coverage);
         s.view.SetPropertyBlock(response);
     }

@@ -6,6 +6,7 @@ Shader "Kongling/Painted" {
  float _Kind, _Breeze, _GroveCalm, _ForestUV;
  float _Finish;
  float4 _LandOrigin;
+ float4 _MailLight,_MailDye,_MailTrail; // shared with the harbour workshops
  #include "LeafPaint.cginc"
  // The smaller orchard trees retain their blossom and autumn colours.
  float4 OrchardCoord(float3 p,float3 c){
@@ -331,10 +332,33 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
         float moss=tex2D(_TrunkMask,i.world.xz*.071).b;
         float trail=smoothstep(.06,.88,i.bed.y+(litter.r-.48)*.47);
         float3 cover=i.col*(.68+.55*moss);
-        cover=lerp(cover,float3(.444,.306,.181)*(.79+.64*litter.g),trail*.82);
+        float3 dirt=_MailLight.w>.5?_MailTrail.rgb:float3(.444,.306,.181);
+        float edge=1.-smoothstep(.0,.182,abs(trail-.541));
+        cover=lerp(cover,dirt*(.748+.646*litter.g),trail*.879);
+        cover*=1.-.079*edge;
         float3 land=cover*(.58+.78*litter.r)*(.72+.56*saturate(dot(geo,sun))*_IslandLight);
         land=SoilFinish(land,i.world,normalize(-i.normal),sun,SHADOW_ATTENUATION(i),float2(0,trail),d,float3(.32,.23,.14));
         land*=1.-.54*i.bed.x;
+        UNITY_BRANCH if(_MailLight.w>.5){
+            float3 gap=(i.world-_MailLight.xyz)/max(.2,_MailDye.w);
+            float2 shadow=gap.xz-sun.xz*min(0.,gap.y)/max(.39,sun.y);
+            float shelter=saturate(1.-abs(gap.y)*.07)*exp2(-.263*dot(shadow,shadow));
+            land*=1.-.206*shelter;
+            float range2=dot(gap.xz,gap.xz);
+            float wash=exp2(-.159*range2);
+            float serial=_MailLight.w-1.;
+            float family=fmod(serial,6.);
+            if(family<.5){
+                // Follow the same angular speed and phase as the lighthouse lens.
+                float a=(_Breeze+serial*1.85)*.63;
+                float2 ray=float2(cos(a),sin(a));
+                float along=dot(ray,gap.xz);
+                float across=dot(float2(-ray.y,ray.x),gap.xz);
+                float r=across/max(.47,.31*along);
+                wash+=.72*exp2(-r*r)*smoothstep(.6,4.,along)*(1.-smoothstep(8.,16.,along));
+            }
+            land+=_MailDye.rgb*(.196+cover*.173)*wash*(.56+.66*_Dusk);
+        }
         c=FlightAir(land,i.world,d);
     }
     if(_Finish==2){
@@ -348,6 +372,12 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
         cliff*=.71+.47*wear+.28*grain;
         float wetRock=smoothstep(.45,.84,wear)*smoothstep(.06,.72,geo.y);
         cliff=lerp(cliff,float3(.135,.303,.159)*(.68+.89*planeLight),.52*wetRock);
+        if(_MailLight.w>.5){
+            float edge=saturate(.39+.61*planeLight);
+            cliff=lerp(cliff,i.col*(.627+.451*edge),.346);
+            float terrace=smoothstep(.9,.99,cos(i.world.y*4.41+wear*1.49));
+            cliff*=1.-.06*terrace;
+        }
         c=lerp(FlightAir(cliff,i.world,d),c,LocalMist(i.world));
     }
     if(_Kind!=4 && _Kind!=5 && _IslandNumber!=0)c=IslandAir(c,i.world,d);

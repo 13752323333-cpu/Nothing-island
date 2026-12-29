@@ -11,6 +11,7 @@ Shader "Kongling/Wayside" {
         #include "VistaFade.cginc"
         float _Breeze;
         float4 _Answer;
+        float4 _MailLight,_MailDye;
         float4 _BellLeft,_BellRight;
         float2x2 Rotary(float angle){
             float c=cos(angle),s=sin(angle);
@@ -205,6 +206,22 @@ Shader "Kongling/Wayside" {
                 c+=lobe*strength*shade*_IslandLight*.674+color*glow;
                 float r2=dot(q.xz,q.xz);
                 c+=color*float3(.36,.194,.087)*wake*exp2(-.143*r2);
+                UNITY_BRANCH if(_MailLight.w>.5){
+                    float family=fmod(_MailLight.w-1.,6.);
+                    float3 delta=q-_MailLight.xyz;
+                    if(abs(family-2.)<.1)delta.x=abs(delta.x)-1.746;
+                    float path=dot(delta,delta);
+                    float inner=exp2(-1.273*path);
+                    float glowEdge=exp2(-.257*path);
+                    float flutter=.84+.15*sin(_Breeze*3.7+_Answer.z+q.y*1.15);
+                    float caseShadow=1.-smoothstep(.4,1.98,abs(q.z));
+                    c*=1.-.147*caseShadow*(1.-smoothstep(.18,1.41,q.y));
+                    float3 wax=_MailDye.rgb*(.751+.249*flutter)*(.633+.46*wake);
+                    c+=wax*(color*(inner*.51+glowEdge*.213)+.133*inner+.036*glowEdge);
+                    // Cool sky rim against darker timber, warm reflected light on metal.
+                    c+=fresnel*(.031+.085*max(0.,n.y))*float3(.86,.928,1.);
+                    c+=fresnel*glowEdge*_MailDye.rgb*strength*.317;
+                }
                 return float4(IslandAir(FlightAir(c,i.p,d),i.p,d),1);
             }
             ENDCG
