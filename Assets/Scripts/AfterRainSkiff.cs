@@ -133,7 +133,7 @@ public sealed partial class IslandGame {
         sailing=true;rest=true;grounded=swimming=false;
         skiffAngle=yaw=face=up=travelSpeed=0;velocity=Vector3.zero;
         pitch=16;p=motor.Reset(SkiffDock+Vector3.up*DewSkiff.Seat,false);
-        Say("WASD 划船    ·    V 下船");
+        Say("WASD 划船    ·    E 或空格下船");
     }
     void LeaveSkiff(){
         leftSkiff=true;
@@ -154,7 +154,7 @@ public sealed partial class IslandGame {
         p=motor.Reset(at,false);
     }
     void MoveSkiff(float dt){
-        if(Input.GetKeyDown(KeyCode.V) || Input.GetKeyDown(KeyCode.Space)){LeaveSkiff();return;}
+        if(Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Space)){LeaveSkiff();return;}
         if(MouseLookReady)yaw+=Input.GetAxisRaw("Mouse X")*2.45f*mouseSensitivity;
         var move=Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(new Vector3(Axis(KeyCode.D,KeyCode.A),0,Axis(KeyCode.W,KeyCode.S)),1);
         if(move.sqrMagnitude>.01f)face=skiffAngle=LerpAngle(skiffAngle,Atan2(move.x,move.z)*Rad2Deg,1-Exp(-dt*6));

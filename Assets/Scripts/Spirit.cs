@@ -281,6 +281,14 @@ public sealed partial class Spirit {
         roll=Mathf.Lerp(roll,stride.Bank-bank*1.7f-acting.sway,planted);
         twist+=castTurn*(1-.59f*walking)+swim*power*5*Mathf.Sin(tide-.38f);
         roll+=swim*power*6.6f*Mathf.Cos(tide-.24f);
+        float evade=Signs?.dodge.Active==true?Mathf.Sin(Mathf.PI*Signs.dodge.Age/InkDodge.Duration):0;
+        float slip=0;
+        if(evade>0){
+            var local=root.InverseTransformDirection(Signs.dodge.Direction);
+            slip=local.x*evade;
+            tilt-=(11+local.z*7)*evade;
+            roll-=slip*17;twist+=slip*9;
+        }
         body.localRotation=Quaternion.Euler(0,twist,roll)*Flex(tilt);
         float sway=(.016f*Mathf.Sin(1.61f*time)+.019f*acting.sway)*(1-sit)*(1-lift);
         sway=Mathf.Lerp(sway,stride.Sway+.006f*breath+.011f*acting.sway,planted);
@@ -366,6 +374,9 @@ public sealed partial class Spirit {
             // foot a little as the mount leans into a turn.
             hipAngle+=saddle*(5.4f+1.8f*breeze-s*2.2f*bank);
             knee+=saddle*(2.8f+s*bank*2.3f);
+            hipAngle+=14*evade+s*slip*7;
+            knee-=21*evade;
+            thighRoll-=4*evade;
             var seatTurn=Quaternion.AngleAxis((seatSide*7-s*2.56f)*sit+saddle*(s*15.6f-seatSide*7),Vector3.up);
             a.thigh.Rotate(seatTurn*Quaternion.AngleAxis(s*thighRoll*gather,Vector3.forward)*Flex(hipAngle));
             a.calf.Rotate(Quaternion.AngleAxis(s*shinRoll,Vector3.forward)*Flex(knee));
@@ -429,6 +440,9 @@ public sealed partial class Spirit {
             shoulder+=gesture.lift;elbow+=gesture.fold;spread+=gesture.spread;
             palm+=gesture.palm;wrist+=gesture.roll;
             cast.Pose(i,ref shoulder,ref elbow,ref spread,ref palm,ref wrist,ref gesture);
+            shoulder-=24*evade+s*slip*11;
+            elbow+=17*evade;
+            spread+=14*evade;
             // Targets are relative to the fitted rest angles, not world
             // Euler angles. Guard the final sum after layering gestures.
             shoulder=Mathf.Clamp(shoulder,-56,147);

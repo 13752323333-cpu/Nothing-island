@@ -135,8 +135,8 @@ public sealed partial class IslandGame {
                 PlayUiTone(.088f,.96f);
             }
             if(!use){
-                if(!Input.GetKeyDown(KeyCode.F) || ByRainBell || !NearGround)return false;
-                // Preserve F for resting on the ground where there is no seat.
+                if(!Input.GetKeyDown(KeyCode.Home) || ByRainBell || !NearGround)return false;
+                // Preserve Home for resting on the ground where there is no seat.
                 Spot seat=null;
                 for(int i=0;i<offerCount;i++)if(offers[i].Sitting &&
                     (seat==null || FlatDistance(offers[i].at,p)<FlatDistance(seat.at,p)))seat=offers[i];

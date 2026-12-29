@@ -79,7 +79,7 @@ public static class WindVisualChecks {
         foreach(int chapter in new[]{2,5,InkDuel.Bell}){
             duel.Begin(chapter,start+forward*2,start,forward);
             for(int k=0;k<320;k++){
-                var end=duel.Step(dt,start,forward,k%71==14 && k>136,chapter==2 && k==106,k>=157);
+                var end=duel.Step(dt,start,forward,k%71==14 && k>136,chapter==2 && k>=106 && k<144,k>=157);
                 parried|=duel.Parried;hurt|=duel.Hurt>0;soothed|=end==InkDuel.End.Soothed;
                 ink.Draw(world,kin,story,start,tr,t,dt,0,false,zero,true,false,
                     zero,-1,-1,false,fight:duel,player:actor);

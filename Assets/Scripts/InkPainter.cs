@@ -6,8 +6,8 @@ using Kind=InkEchoes.Kind;
 using Echo=InkEchoes.Echo;
 using static InkSigns;
 
-// One additional dynamic mesh, including both travellers. It always submits
-// before the separate danger/targeting pass. No emitters or lights per cast.
+// Two shared passes for both travellers. Solid spell silhouettes, then
+// fine ink and highlights. Enemy targeting draws last.
 internal sealed partial class InkPainter : System.IDisposable {
     const float Circle=2*PI;
     const int Capacity=5376;
@@ -22,10 +22,11 @@ internal sealed partial class InkPainter : System.IDisposable {
     float time;
     internal int Count=>pen.Count;
     bool Room(int n)=>pen.Count+n<=Capacity;
-    internal void Show(bool visible)=>pen.Show(visible);
-    public void Dispose()=>pen.Dispose();
+    readonly InkArsenal weapons=new InkArsenal();
+    internal void Show(bool visible){pen.Show(visible);prism.Show(visible);if(!visible)weapons.Hide();}
+    public void Dispose(){weapons.Dispose();prism.Dispose();pen.Dispose();}
 #if UNITY_EDITOR
-    internal void Validate()=>pen.Check();
+    internal void Validate(){pen.Check();prism.Check();}
 #endif
 
     static float Rise(float u)=>1-(1-u)*(1-u)*(1-u);
@@ -84,42 +85,55 @@ internal sealed partial class InkPainter : System.IDisposable {
 
     internal void Draw(Transform lens,float t,Vector3 pos,Spirit actor,InkDuel fight,Spirit partner){
         camera=lens;right=lens.right;up=lens.up;eye=lens.position;time=t;
-        pen.Begin(eye,t);
+        pen.Begin(eye,t);prism.Begin(eye,t);
+        weapons.Pose(actor,fight,t);
         var hands=actor?.Signs;
         if(fight!=null && fight.Active){
             Enemy(fight);
             if(fight.Retry<=0)Boon(pos+Up,fight.blessings,fight);
         }
         if(hands!=null){
+            var gear=fight?.Active==true?fight.Arts:hands.Gear;
+            Slipstream(hands.dodge,pos,gear.Arm.Hue);
+            WeaponTrail(actor,gear);
             if(hands.hold.Held)Charge(actor,hands.hold.Fill);
             if(fight==null || !fight.Active)Boon(pos+Up,hands.blessings,null);
             if(hands.Cold>0)Cold(pos+Up,hands.Cold,.41f);
-            foreach(var bolt in hands.shots)
+            for(int k=0;k<hands.shots.Length;k++){
+                ref var bolt=ref hands.shots[k];
                 if(bolt.time>.17f && Visible(bolt.at,2) && Room(84))
-                    Bolt(bolt.at,bolt.aim,bolt.sign,bolt.force,1.22f-bolt.time);
-            Play(hands.echoes);
+                    Bolt(bolt.at,bolt.aim,bolt.sign,bolt.force,InkSigns.FlightTime-bolt.time,k);
+            }
+            Play(hands.echoes,gear.Weapon!=0);
         }
         if(partner?.Signs!=null && Visible(partner.root.position,5) &&
             (partner.root.position-eye).sqrMagnitude<42*42){
-            if(partner.Signs.hold.Held && Room(256))Charge(partner,partner.Signs.hold.Fill);
-            Play(partner.Signs.echoes,true);
-        }
-        pen.Flush();
+            weapons.Pose(partner,null,t,true);
+            var other=partner.Signs;
+            Slipstream(other.dodge,partner.root.position,other.Gear.Arm.Hue);
+            WeaponTrail(partner,other.Gear);
+            if(other.hold.Held && Room(256))Charge(partner,other.hold.Fill);
+            Play(other.echoes,other.Gear.Weapon!=0);
+        }else weapons.Hide(2);
+        if(Faces>0)KeepSight(fight,pos);
+        prism.Flush();pen.Flush();
     }
-    void Play(InkEchoes stream,bool guest=false){
+    void Play(InkEchoes stream,bool armed=false){
         // The newest release always takes priority over old embers.
         for(int i=stream.Count-1;i>=0;i--){
             var e=stream.items[i];
             if(!Visible(e.at,9))continue;
+            if(e.kind==Kind.Cast && e.sign>0 && SolidRoom(1440))Manifest(e);
+            else if(e.kind==Kind.Strike && SolidRoom(840))ImpactShape(e);
             if(!Room(720)){
                 if(Room(3))Flash(e.at,.48f,Pigment(e.sign),Fade(e.Phase));
                 continue;
             }
             switch(e.kind){
                 case Kind.Cast:
-                    if(e.sign==0)Cut(e);
+                    if(e.sign==0){if(!armed || e.power>=4)Cut(e);}
                     else if(e.sign<=InkManual.Bloom)First(e);
-                    else Second(e,guest);
+                    else Second(e);
                     break;
                 case Kind.Strike:Contact(e);break;
                 case Kind.Guard:case Kind.Leaf:case Kind.Return:case Kind.Hurt:Deflect(e);break;

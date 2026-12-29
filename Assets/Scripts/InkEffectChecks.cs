@@ -11,7 +11,7 @@ using static UnityEngine.Vector3;
 // as play mode. Batch only, in a throwaway scene, without entering a save.
 public static class InkEffectChecks {
     static InkArts Load(int id,int opener=0){
-        var ledger=new DewLedger();
+        var ledger=new DewLedger{dew=999};
         for(int i=0;i<7;i++){
             Require(ledger.Study(i,InkManual.Lesson(i)),"first volume");
             Require(ledger.Study(i,InkManual.Sequel(i)),"second volume");
@@ -19,7 +19,7 @@ public static class InkEffectChecks {
         if(InkSigns.Slottable(id))ledger.BindScroll(0,id);
         if(opener>0)ledger.BindScroll(1,opener);
         if(id==InkManual.Bloom){
-            ledger.BindScroll(0,InkSigns.Lotus);
+            ledger.BindScroll(1,InkSigns.Lotus);
             ledger.owned|=1<<3;
             ledger.Wear(3);
         }
@@ -45,6 +45,7 @@ public static class InkEffectChecks {
     public static void Stress(){
         Require(Application.isBatchMode && !Application.isPlaying,"batch test");
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+        InkPainter.CheckSight();
         var lens=new GameObject("Cast lens").transform;
         var actor=new Spirit(false){Signs=new InkSigns()};
         var friend=new Spirit(true){Signs=new InkSigns()};
@@ -56,11 +57,11 @@ public static class InkEffectChecks {
         actor.root.position=pos;
         friend.root.position=pos+right*3;
         lens.position=center-forward*6;
-        int peak=0;
+        int peak=0,prisms=0;
         var arts=Load(InkSigns.Bamboo);
         void Draw(float t){
             brush.Draw(lens,t,pos,actor,fight,friend);
-            peak=Max(peak,brush.Count);
+            peak=Max(peak,brush.Count);prisms=Max(prisms,brush.Faces);
         }
         try{
             // Exercise the capacity limiter both with only embers and with
@@ -91,10 +92,46 @@ public static class InkEffectChecks {
                 Draw(k*.075f);brush.Validate();
                 host.ClearField();visitor.ClearField();fight.Stop();
                 Draw(k*.075f);brush.Validate();
-                Require(brush.Count==0,"no lingering effects");
+                Require(brush.Count==0 && brush.Faces==0,"no lingering effects");
             }
-            Require(peak>4400,"heavy load");
+            Require(peak>4400 && prisms>6000,"heavy load");
             lens.forward=forward;
+            int minShapes=int.MaxValue,maxShapes=0;
+            for(int id=1;id<=InkSigns.Count;id++){
+                int rich=0;
+                foreach(var axis in new[]{up,down,forward}){
+                    host.echoes.Cast(center,axis,id,1);
+                    for(int k=0;k<60;k++){
+                        host.Tick(1/30f);
+                        Draw(k/30f);
+                        brush.Validate();
+                        if(k==9)rich=brush.Faces;
+                    }
+                    Require(brush.Faces==0 && brush.Count==0,"skill lifetime "+id);
+                    Require(rich>=48,"skill has modelled geometry "+id);
+                    minShapes=Min(minShapes,rich);maxShapes=Max(maxShapes,rich);
+                }
+            }
+            Debug.Log($"Spell models passed: 14 signs at three pitches, 2520 samples, {minShapes}..{maxShapes} faces at 1/3 s.");
+            lens.forward=forward;
+            int hitChecks=0;
+            foreach(var id in new[]{0,InkSigns.Stars,InkSigns.Return,InkSigns.Rain,InkManual.Bloom,
+                InkSigns.Thunder,InkSigns.Crane,InkSigns.Tide,InkSigns.Ember,InkSigns.Comet}){
+                foreach(var axis in new[]{up,down,forward}){
+                    lens.forward=axis;
+                    lens.position=center-axis*6;
+                    host.echoes.Start(InkEchoes.Kind.Strike,center,axis,id,id==0?7:3,.72f);
+                    for(int k=0;k<24;k++){
+                        host.Tick(1/30f);Draw(k/30f);brush.Validate();
+                        if(k==4)Require(brush.Faces>=32,"solid impact "+id);
+                        hitChecks++;
+                    }
+                    Require(brush.Faces==0 && brush.Count==0,"impact lifetime "+id);
+                }
+            }
+            lens.position=center-forward*6;
+            lens.forward=forward;
+            Debug.Log($"Impact models passed: {hitChecks} samples at three camera angles.");
             foreach(var fx in new[]{IslandSound.Fx.Bark,IslandSound.Fx.Grass,IslandSound.Fx.Soil,
                 IslandSound.Fx.Litter,IslandSound.Fx.Rock}){
                 host.echoes.Surface(new InkSigns.Light{at=center,end=center,material=fx,normal=up});
@@ -103,6 +140,24 @@ public static class InkEffectChecks {
                 host.ClearField();
             }
             lens.forward=forward;
+            for(int model=1;model<=InkWeapon.Count;model++){
+                host.Sync(InkArts.Replica(InkWeapon.Twins));visitor.Sync(InkArts.Replica(model));
+                host.BeginMotion(0);visitor.BeginMotion(0);
+                host.rhythm.Land(1);visitor.rhythm.Land(2);
+                host.Tick(.12f);visitor.Tick(.12f);
+                Draw(0);brush.Validate();
+                var mine=actor.root.Find("握兵 · 左");
+                var theirs=friend.root.Find("握兵 · 左");
+                Require(mine && theirs && mine.gameObject.activeSelf && theirs.gameObject.activeSelf &&
+                    (mine.GetComponent<MeshFilter>().sharedMesh==theirs.GetComponent<MeshFilter>().sharedMesh)==
+                    (model==InkWeapon.Twins),"separate partner grips, shared mesh "+model);
+                var blade=friend.root.Find("握兵 · 右");
+                Require((blade && blade.gameObject.activeSelf)==(model==InkWeapon.Twins),"offhand visibility");
+                brush.Draw(lens,.13f,pos,actor,fight,null);
+                Require(mine.gameObject.activeSelf && !theirs.gameObject.activeSelf,"partner left, keep owner");
+                host.ClearField();visitor.ClearField();
+            }
+            host.Sync(default);visitor.Sync(default);
             host.echoes.Cast(center,forward,InkSigns.Ember,1);
             visitor.echoes.Cast(center+right*3,forward,InkSigns.Dream,1);
             host.hold.Read(true,true,true,1.21f);
@@ -114,7 +169,7 @@ public static class InkEffectChecks {
             long allocated=GC.GetAllocatedBytesForCurrentThread()-bytes;
             timer.Stop();
             brush.Validate();
-            Debug.Log($"INK FX stress passed, peak {peak}, typical {brush.Count} quads, 240 two-player draws: {timer.Elapsed.TotalMilliseconds:F1} ms / {allocated} managed bytes.");
+            Debug.Log($"INK FX stress passed, peak {peak} ink + {prisms} faces, typical {brush.Count} ink + {brush.Faces} faces, 240 two-player draws: {timer.Elapsed.TotalMilliseconds:F1} ms / {allocated} managed bytes.");
         } finally {
             UnityEngine.Object.DestroyImmediate(lens.gameObject);
             UnityEngine.Object.DestroyImmediate(actor.root.gameObject);
@@ -129,6 +184,7 @@ public static class InkEffectChecks {
         Directory.CreateDirectory(output);
         Debug.Log("Reel folder "+output);
         var world=new Meadow();
+        using var cove=new HiddenCove(world.pools,world.canopy);
         using var motes=new WindMotes();
         using var enemies=new InkMasks();
         using var kin=new ShoreKin();
@@ -183,20 +239,21 @@ public static class InkEffectChecks {
             using var timing=new StreamWriter(Path.Combine(output,"timeline.tsv"));
             foreach(int action in order){
                 int opener=action switch{
-                    -6 or -7=>InkSigns.Frost,-10=>InkSigns.Tide,-11=>InkSigns.Return,
+                    -4=>InkSigns.Ember,-6 or -7=>InkSigns.Frost,-10=>InkSigns.Tide,-11=>InkSigns.Return,
                     -12=>InkSigns.Rain,-13=>InkSigns.Dream,-14=>InkSigns.Dew,_=>0
                 };
                 int id=action switch{
                     -7=>InkSigns.Return,-10=>InkSigns.Thunder,-11=>InkSigns.Crane,
                     -12=>InkSigns.Ember,-13=>InkSigns.Comet,-14=>InkSigns.Bamboo,_=>Max(0,action)
                 };
-                bool charge=action==-4,parry=action==-5,chain=action==-3;
-                bool combat=action!=-8 && !charge && action!=InkSigns.Ember && action!=InkSigns.Lotus;
+                bool fire=action==-4,parry=action==-5,chain=action==-3;
+                bool combat=action!=-8 && !fire && action!=InkSigns.Ember && action!=InkSigns.Lotus;
                 int shore=action switch{
                     1 or 8 or -6=>0,2 or 9 or -11=>1,4 or 11 or -13 or -8=>3,
-                    12 or -4 or -12=>4,5 or 13 or -7=>5,_=>2
+                    12 or -4 or -12=>4,5 or 13 or -7=>5,6 or 14=>HiddenCove.Index,_=>2
                 };
-                var p=world.chart.Home(shore);
+                var p=shore==HiddenCove.Index?HiddenCove.Spawn:world.chart.Home(shore);
+                if(shore==HiddenCove.Index)p.y=HiddenCove.Floor(p);
                 // Step clear of the first island's lantern and the cliff
                 // awning on the sixth. Leave the actual scenery in view.
                 if(shore==0 || shore==5){
@@ -219,7 +276,7 @@ public static class InkEffectChecks {
                 duel.Carry(hands);
                 if(!combat)duel.Stop();
                 const int start=8;
-                int release=charge?42:parry?start+13:chain?start+34:opener>0?start+23:start;
+                int release=fire?42:parry?start+13:chain?start+34:opener>0?start+23:start;
                 int finish=release+(parry?61:id==InkManual.Bloom?55:chain?34:42);
                 timing.WriteLine($"{action}\t{frames}\t{finish}\t{start}\t{release}\t{opener}\t{id}\t{shore}");
                 bool linked=false;
@@ -227,23 +284,22 @@ public static class InkEffectChecks {
                     t+=dt;
                     hands.echoes.Bind(world,t);
                     hands.Tick(dt);
-                    if(charge)hands.hold.Read(k==0,k>=0 && k<release,true,dt);
                     var palm=actor.Palm(hands.Palm);
                     var aim=action==-8?(pond.At(PI*.5f,.16f)-palm).normalized:forward;
                     bool primary=chain && (k==start || k==start+17 || k==release) || action==-6 && k==release;
                     if(combat && duel.Active){
-                        int request=k==start && opener>0?opener:k==release && id!=InkManual.Bloom?id:0;
-                        bool guard=parry && k==start;
+                        int request=k==start && opener>0?opener:k==release?id:0;
+                        bool guard=parry && k>=start && k<=release;
                         if(parry && k==start-6){
                             duel.Sparks[0]=new InkDuel.Spark{At=p+up+forward*2.21f,Owner=0,Velocity=-forward*6,Life=3};
                         }
-                        var end=duel.Step(dt,p,aim,false,guard,false,k==release && id==InkManual.Bloom,
-                            palm,request,primary,parry && k==release?0:-1);
+                        var end=duel.Step(dt,p,aim,primary || parry && k==release,guard,false,
+                            parry && k==release,palm,request);
                         if(request!=0){
                             Require(duel.UsedSign==request,"cast "+request);
                             hands.Performed(request,.24f);
                         }
-                        if(k==release && id==InkManual.Bloom)Require(duel.Blossomed,"release G");
+                        if(k==release && id==InkManual.Bloom)Require(duel.Blossomed,"wheel finisher");
                         if(primary || parry && k==release){
                             Require(duel.Shot && (!parry || duel.Countered),"hit "+action);
                             hands.rhythm.Land(duel.Beat);
@@ -259,8 +315,12 @@ public static class InkEffectChecks {
                                 hands.echoes.Start(InkEchoes.Kind.Clear,duel.Foes[0].Position,aim,mood+1,1,2.16f);
                             duel.Stop();
                         }
+                    }else if(fire && k==start){
+                        hands.FreeCast(opener,palm,aim,arts);
+                        Require(hands.blessings.fire>0,"arm ember");
                     }else if(!combat && k==release){
-                        hands.FreeCast(id,palm,aim,arts,charge?1:-1);
+                        hands.FreeCast(id,palm,aim,arts);
+                        if(fire)Require(hands.Beat==4 && hands.blessings.fire==0,"ember on primary");
                         if(action==-8)Debug.Log($"INK FX pool {pond.level} from {palm} to {hands.shots[0].end}.");
                         hands.hold.Cancel();
                     }
@@ -277,7 +337,9 @@ public static class InkEffectChecks {
                         forward*(combat || action==-8?2.51f:1.32f));
                     camera.fieldOfView=id is InkSigns.Comet or InkSigns.Thunder?53:combat?49:47;
                     world.wake.Tick(t,dt,p,false,zero);
-                    world.Step(t,tr,p,262143,shore);
+                    // The cove has its own renderer outside the six chart indices.
+                    world.Step(t,tr,p,262143,shore==HiddenCove.Index?-1:shore);
+                    cove.Step(t,world);
                     enemies.Show(duel,p,tr.position);
                     motes.Draw(world,kin,story,p,tr,t,dt,0,false,zero,true,false,zero,-1,-1,false,
                         fight:duel,player:actor);
@@ -295,6 +357,7 @@ public static class InkEffectChecks {
                 Require(!combat && action!=-8 || linked,"cue "+action);
             }
             Require(!ShaderUtil.ShaderHasError(Resources.Load<Shader>("ScrollInk")),"ScrollInk shader");
+            Require(!ShaderUtil.ShaderHasError(Resources.Load<Shader>("SpellPrism")),"SpellPrism shader");
             Require(peak>180,"decorative pass");
             Debug.Log("Reel passed "+frames+" frames, peak "+peak+" quads.");
         } finally {
@@ -302,6 +365,64 @@ public static class InkEffectChecks {
             camera.targetTexture=null;RenderTexture.active=original;
             RenderTexture.ReleaseTemporary(target);
             UnityEngine.Object.DestroyImmediate(outputImage);
+        }
+    }
+}
+
+internal sealed partial class InkPainter {
+    // Probe the actual shader. Foreground fragments fade, while fragments
+    // behind the same target and material used after a duel stay unchanged.
+    internal static void CheckSight(){
+        if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)return;
+        const int size=96;
+        var was=ShaderUtil.allowAsyncCompilation;
+        var before=RenderTexture.active;
+        var camera=new GameObject("Sight test").AddComponent<Camera>();
+        camera.enabled=false;camera.clearFlags=CameraClearFlags.SolidColor;
+        camera.backgroundColor=Color.clear;camera.aspect=1;
+        camera.allowHDR=false;camera.allowMSAA=false;
+        var tex=new Texture2D(size,size,TextureFormat.RGBA32,false,true);
+        var canvas=RenderTexture.GetTemporary(size,size,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Linear);
+        var sim=new InkDuel();
+        using var brush=new InkPainter();
+        var center=Up*118;
+        camera.transform.position=brush.eye=center-5*North;
+        camera.targetTexture=canvas;
+        float Cover(){
+            brush.prism.Begin(brush.eye,0);
+            var dye=new Color(.31f,.41f,.38f);
+            brush.Face(center-East-Up,center+East-Up,center+East+Up,center-East+Up,dye,dye,.84f,Finish.Silk);
+            brush.KeepSight(sim,center-Up);
+            brush.prism.Flush();
+            camera.Render();RenderTexture.active=canvas;
+            tex.ReadPixels(new Rect(0,0,size,size),0,0,false);tex.Apply(false);
+            return tex.GetPixel(size/2,size/2).g;
+        }
+        try{
+            ShaderUtil.allowAsyncCompilation=false;
+            float normal=Cover();
+            sim.Begin(0,center+North*4,center-Up,North);
+            var mask=sim.Foes[0];
+            mask.Position=center-North;
+            float behind=Cover();
+            mask.Position=center+North*4;
+            float shade=Cover();
+            mask.Charging=true;mask.Next=.08f;
+            float danger=Cover();
+            mask.Position+=East*3;
+            float aside=Cover();
+            sim.Sparks[0]=new InkDuel.Spark{At=center+North*2,Life=1,Velocity=-North*6};
+            float dart=Cover();
+            sim.Stop();float clear=Cover();
+            Debug.Log($"Spell visibility: base {normal:F3}, behind {behind:F3}, mask {shade:F3}, charging {danger:F3}, aside {aside:F3}, thorn {dart:F3}, clear {clear:F3}");
+            if(normal<.04f || shade>=normal*.8f || danger>=shade*.8f || dart>=normal*.31f ||
+                Abs(behind-normal)>.01f || Abs(clear-normal)>.01f || Abs(aside-normal)>.01f)
+                throw new System.InvalidOperationException("Spell sight test");
+        }finally{
+            camera.targetTexture=null;RenderTexture.active=before;
+            RenderTexture.ReleaseTemporary(canvas);
+            ShaderUtil.allowAsyncCompilation=was;
+            UnityEngine.Object.DestroyImmediate(tex);UnityEngine.Object.DestroyImmediate(camera.gameObject);
         }
     }
 }
@@ -360,7 +481,21 @@ public sealed partial class BreezeRoom {
             throw new InvalidOperationException("Missing release");
         for(int i=16;i<=27;i++)Pump(i);
         if(stream.Count!=0 || b.CastStamp!=0)throw new InvalidOperationException("Stale visual");
-        Debug.Log("INK FX loopback passed, ordinary pose with day, 20-byte parcel, wave, charge, heavy, expiry.");
+        local.Sync(InkArts.Replica(InkWeapon.Twins));
+        local.echoes.Cast(Vector3.up,axis,0,2);
+        for(int i=28;i<=30;i++)Pump(i);
+        if(visitor.Hands.Gear.Weapon!=InkWeapon.Twins || visitor.Hands.Beat!=2 || stream.Count!=1)
+            throw new InvalidOperationException("Missing partner blades");
+        local.defense.Step(.08f,local.Gear,true,true);
+        Pump(31);Pump(32);
+        if(!visitor.Hands.defense.Held || visitor.Hands.defense.Precise)
+            throw new InvalidOperationException("Missing visual guard");
+        local.defense=default;
+        local.dodge.Begin(new TravelerVitals(),local.Gear,Vector3.right);
+        Pump(33);Pump(34);
+        if(!visitor.Hands.dodge.Active || visitor.Hands.dodge.Invulnerable || visitor.Hands.defense.Held)
+            throw new InvalidOperationException("Missing visual evade");
+        Debug.Log("INK FX loopback passed, ordinary pose with day, 20-byte parcel, wave, charge, heavy, expiry, blades, guard, evade.");
     }
 }
 #endif

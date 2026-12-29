@@ -63,7 +63,7 @@ public sealed partial class IslandGame {
         if(I.Stackable(id))return MedicineDescription(id);
         if(id>=I.Wear && id<I.Herb){
             int style=id-I.Wear;
-            string stats="佩戴增益    ·    "+DewLedger.Slots[style/3]+"\n"+InkArts.Bonus(style);
+            string stats="法器增益    ·    "+DewLedger.Slots[style/3]+"\n"+InkArts.Bonus(style);
             return dew.Owns(id)?stats:stats+"\n"+Vendor(id)+" · "+VillageMarket.Cost(id);
         }
         if(!dew.Owns(id))return Vendor(id)+"   对话按 J\n"+VillageMarket.Cost(id);

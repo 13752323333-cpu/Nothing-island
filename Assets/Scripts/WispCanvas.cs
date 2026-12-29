@@ -72,6 +72,7 @@ internal sealed class WispCanvas : System.IDisposable {
         eye=camera;time=seconds;total=Dropped=0;
         low=Vector3.positiveInfinity;high=Vector3.negativeInfinity;
     }
+    internal void Vectors(int id,Vector4[] values)=>mat.SetVectorArray(id,values);
     void Include(Vector3 p,float margin){
         var pad=Vector3.one*margin;
         low=Vector3.Min(low,p-pad);high=Vector3.Max(high,p+pad);
@@ -93,6 +94,21 @@ internal sealed class WispCanvas : System.IDisposable {
         samples[i+6]=new Sample(tip+across,tint,1,1,shape);
         samples[i+7]=new Sample(tip-across,tint,-1,1,shape);
         Include(bend,(tip-root).magnitude+across.magnitude);total+=2;
+    }
+    // Modelled surfaces share the fixed quad index buffer. The per-corner
+    // coordinates remain attached to the object while the camera moves.
+    internal void Sheet(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color root,Color tip,
+        float alpha,Vector4 shape,float x0,float x1,float y0,float y1){
+        int i=total*4;
+        if(i+3>=samples.Length){Dropped++;return;}
+        root.a=tip.a=Clamp01(alpha);
+        Color32 bottom=root,top=tip;
+        samples[i]=new Sample(a,bottom,x0,y0,shape);
+        samples[i+1]=new Sample(b,bottom,x1,y0,shape);
+        samples[i+2]=new Sample(c,top,x1,y1,shape);
+        samples[i+3]=new Sample(d,top,x0,y1,shape);
+        Include(a,0);Include(b,0);Include(c,0);Include(d,0);
+        total++;
     }
     internal void Mark(Vector3 p,float radius,Color color,float opacity=1,Ink kind=Ink.Glow,
         float angle=0,float aspect=1){

@@ -32,61 +32,20 @@ internal sealed partial class InkPainter {
                 }
                 break;
             case Return:
-                for(int j=0;j<4;j++){
-                    float b=j*PI*.5f+v*4.37f;
-                    var baseAt=at-Up*(.87f-.19f*j);
-                    Sweep(baseAt,East,North,.54f+1.33f*v,b,4.97f,.13f,sea,mint,a,.58f,1.55f,36);
-                    Sweep(baseAt,East,North,.59f+1.33f*v,b,4.84f,.042f,mint,white,a,.66f,1.68f,36);
-                    Stamp(baseAt+Rad(b+4.84f)*(1.25f+1.33f*v)+Up*1.68f,.32f,mint,a,Mark.Feather,b);
-                }
                 Rainfall(at-Up*.8f,u,mint,Mark.Feather,29,.22f,2.21f,3.8f,4.46f);
                 break;
             case Frost:
-                at-=Up*.7f;
-                Ring(at,East,North,.42f+3.43f*v,.069f,ice,a);
-                for(int j=0;j<12;j++){
-                    float b=Circle*j/12;
-                    var n=Rad(b);var tangent=Rad(b+PI*.5f);
-                    float radius=.44f+v*(j%2==0?2.65f:2.12f);
-                    var root=at+n*radius;
-                    float height=a*(j%2==0?1.34f:.72f);
-                    var tip=root+Up*height+n*(.34f*v);
-                    Petal(root,tip-root,n*.09f,tangent*.25f,blue,ice,a,b,5);
-                    Petal(root,tip-root,n*.09f,n*.14f,blue,white,.72f*a,b,5);
-                    Beam(at+n*.28f,root,Up*.07f,.054f,ice,white,a,5);
-                    Stamp(tip,.26f,ice,a,Mark.Spark,b);
-                }
-                Rainfall(at,u,ice,Mark.Spark,32,.097f,3.02f,2.94f);
+                Rainfall(at-Up*.48f,u,ice,Mark.Spark,37,.103f,3.02f,2.94f);
                 break;
             case Rain:
-                Blossom(at+f*.94f+Up*.57f,side,Up,f,u,1.02f);
-                for(int i=0;i<5;i++){
-                    float b=Circle*i/5+.38f+v;
-                    var d=Polar(side,Up,b);
-                    var end=at+d*(v*2.45f)+Up*(1.13f-u*u*1.74f)+f*(.55f+u*3.2f);
-                    Beam(at,end,Up*1.08f,.08f,pink,blush,a,16);
-                    Stamp(end,.234f,pink,a,Mark.Petal,b);
-                }
-                Rainfall(at+Up*1.39f,u,pink,Mark.Petal,42,.123f,2.78f,-2.12f,2.18f);
+                Flash(at+f*.94f+Up*.57f,.73f,honey,a);
+                Rainfall(at+Up*1.39f,u,pink,Mark.Petal,34,.123f,2.78f,-2.12f,2.18f);
                 break;
             case Dew:
-                at-=Up*.84f;
-                for(int j=0;j<3;j++){
-                    float age=Clamp01(u*1.38f-.18f*j);
-                    var baseAt=at+Up*(age*age*.61f);
-                    Ring(baseAt,East,North,.37f+1.47f*Rise(age),.054f,j==0?ice:mint,Envelope(age));
-                }
-                for(int j=0;j<10;j++){
-                    float b=Circle*j/10;
-                    var origin=at+Rad(b)*.5f;
-                    var tip=origin+Rad(b)*(.37f+v*.59f)+Up*(.16f+v*(.43f+Noise(j)));
-                    Petal(origin,tip-origin,Up*(.16f*v),Rad(b+PI*.5f)*.14f,jade,mint,a,b);
-                    Stamp(tip,.19f,ice,a,Mark.Drop);
-                }
-                Rainfall(at,u,mint,Mark.Bubble,36,.17f,1.55f,3.46f,2.7f);
+                Rainfall(at-Up*.84f,u,mint,Mark.Bubble,24,.12f,1.55f,3.46f,2.7f);
                 break;
             case Lotus:
-                LotusFlower(at+f*.4f+Up*(.25f+u*.43f),u,.96f,indigo,blush);
+                Rainfall(at,u,blush,Mark.Petal,24,.127f,1.57f,2.49f,1.56f);
                 for(int k=0;k<8;k++){
                     float b=Circle*k/8+u*2.72f;
                     Sweep(at,East,North,1.36f,b,1.83f,.056f,violet,blush,a,-1.24f,1.15f,15);
@@ -96,7 +55,7 @@ internal sealed partial class InkPainter {
                 // Leave the reticle clear while the flower opens below the hands.
                 var tint=e.power switch{1=>mint,2=>blush,3=>violet,_=>honey};
                 var basePoint=at-Up*.86f;
-                LotusFlower(basePoint,u,2.45f,tint,white);
+                Rainfall(basePoint,u,tint,Mark.Petal,42,.21f,2.7f,4.46f,1.36f);
                 for(int j=0;j<7;j++){
                     float b=j*Circle/7+u*.47f;
                     var ray=Rad(b);var baseAt=basePoint+ray*(1.21f+1.29f*v);

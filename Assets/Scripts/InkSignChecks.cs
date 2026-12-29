@@ -8,9 +8,10 @@ public sealed partial class IslandGame {
     public static void CheckScrollCombat(){
         CheckHands();
         InkSequelChecks.Run();
+        InkWheelChecks.Run();
         CheckJournal();
         InkChecks.Run();
-        Debug.Log("Scroll combat passed: study, binding, gear, journal, charge, counter and encounters.");
+        Debug.Log("Scroll combat passed: purchase, binding, gear, journal, wheel, counter and encounters.");
     }
     public static void CheckHands(){
         if(!Application.isBatchMode)throw new System.InvalidOperationException("Use batch mode.");
@@ -54,7 +55,7 @@ public sealed partial class IslandGame {
             }
         }
         Expect(total==396,"complete set price");
-        var book=new DewLedger();
+        var book=new DewLedger{dew=999};
         Expect(!book.BindScroll(0,1) && !book.Study(-1,0) && !book.Study(7,8),"invalid lesson");
         for(int teacher=0;teacher<7;teacher++){
             int id=InkManual.Lesson(teacher);
@@ -64,10 +65,11 @@ public sealed partial class IslandGame {
         for(int teacher=0;teacher<7;teacher++){
             int id=InkManual.Lesson(teacher);
             int next=InkManual.Sequel(teacher);
-            Expect(!new DewLedger().Study(teacher,next) && !book.Study((teacher+1)%7,next),"sequel requires correct first lesson");
+            Expect(!new DewLedger{dew=999}.Study(teacher,next) && !book.Study((teacher+1)%7,next),"sequel requires correct first lesson");
             Expect(InkManual.Teacher(next)==InkManual.Teacher(id) && book.Study(teacher,next) && !book.Study(teacher,next),"second volume");
         }
-        Expect(book.Bound(3)==InkSigns.Rain && !book.BindScroll(1,InkManual.Bloom),"full book and dedicated G");
+        Expect(book.Bound(3)==InkSigns.Rain && !new InkArts(book).CanBloom &&
+            book.BindScroll(3,InkManual.Bloom),"learned finish needs a slot");
         Expect(book.BindScroll(0,2) && book.Bound(1)==1 && book.BindScroll(2,0),"swap and clear");
         book=DewLedger.Decode(JsonUtility.ToJson(book));
         Expect(book.Bound(0)==2 && book.Bound(1)==1 && book.Bound(2)==0 && new InkArts(book).CanBloom,"reload bindings");
@@ -86,7 +88,15 @@ public sealed partial class IslandGame {
             cast.FreeCast(id,chest,gaze,single);
             var encounter=new InkDuel();
             encounter.Begin(Roaming,p+gaze*6,p,gaze,single);
-            encounter.Step(.02f,p,gaze,false,false,false,false,chest,id,false);
+            if(id==InkManual.Bloom){
+                Expect(cast.Remaining(id)==0,"outside encounter no finisher");
+                for(int k=0;k<4;k++){
+                    encounter.Sparks[0]=new Spark{Owner=0,At=encounter.Foes[0].Position,Life=1,Friendly=true,Power=1};
+                    encounter.Step(.02f,p,gaze,false,false,false);
+                }
+            }
+            encounter.Step(.02f,p,gaze,false,false,false,palm:chest,sign:id);
+            if(encounter.Blossomed)cast.Performed(id,.24f);
             Expect(encounter.UsedSign==id && cast.Remaining(id)==move.Seconds,"cast without jewelry");
             if(id==InkSigns.Return)Expect(cast.Warding==move.Power && encounter.Guard==move.Power,"ward");
             if(id==InkSigns.Frost)Expect(cast.Cold==move.Power && encounter.Frost==move.Power,"frost");
@@ -191,29 +201,19 @@ public sealed partial class IslandGame {
                 foreach(var spark in d.Sparks)if(spark.Life>0 && spark.Friendly==friendly)sum++;
                 return sum;
             }
-            End Tick(int skill=0,bool fire=false)=>d.Step(dt,p,gaze,false,false,false,false,chest,skill,fire);
+            End Tick(int skill=0,bool fire=false)=>d.Step(dt,p,gaze,fire,false,false,palm:chest,sign:skill);
             d.Begin(Roaming,p+gaze*6,p,gaze,default,InkMood.Fear);
-            d.Step(dt,p,gaze,false,true,false,true,chest,InkSigns.Rain,false);
-            Expect(!d.Ready && d.Guard>0 && d.UsedSign==0 && !d.Blossomed,"basic guard without training");
-            var hold=new InkHold();
-            hold.Read(true,true,true,dt);hold.Read(false,true,false,dt);hold.Read(false,false,true,dt);
-            Expect(!hold.Ready && !hold.Held,"overlay cancels charge");
-            hold.Read(true,true,true,dt);
-            for(int i=0;i<1.1f/dt;i++)hold.Read(false,true,true,dt);
-            hold.Read(false,false,true,dt);
-            Expect(hold.Ready && hold.Fill==1,"release heavy");
+            d.Step(dt,p,gaze,false,true,false,sign:InkSigns.Rain);
+            Expect(!d.Ready && d.Blocking && d.UsedSign==0 && !d.Blossomed,"basic guard without training");
             d.Sparks[0]=new Spark{At=chest+gaze*.91f,Velocity=-gaze*10,Life=2,Owner=0};
-            Tick();
+            d.Step(dt,p,gaze,false,true,false);
             Expect(d.Parried && d.Counter>0,"precise guard");
-            d.Step(dt,p,gaze,false,false,false,heavy:0);
+            d.Step(dt,p,gaze,true,true,false,pressed:true);
             Expect(d.Shot && d.Countered && d.Counter==0 && d.Beat==4,"instant counter");
-            Begin();
-            d.Step(dt,p,gaze,false,false,false,heavy:1);
-            Expect(d.Shot && d.Sparks[0].Power==4 && d.Petals==0,"full charge");
             Begin();Tick(InkSigns.Lotus);
             for(int i=0;i<.3f/dt;i++)Tick();
-            d.Step(dt,p,gaze,false,false,false,heavy:1);
-            Expect(d.Shot && d.Sparks[0].Power==5 && d.Petals==0,"one petal amplifies heavy");
+            Tick(0,true);
+            Expect(d.Shot && d.Sparks[0].Power==1 && d.Petals==1,"light preserves petals");
             Begin();int beats=0;
             for(int i=0;i<2/dt && beats<3;i++){
                 Tick(0,true);
@@ -281,11 +281,11 @@ public sealed partial class IslandGame {
                     fights++;
                 }
                 Begin(mood);
-                Expect(d.Step(dt,p+gaze*43,gaze,false,false,false,false,null,4,true)==End.Retreat &&
+                Expect(d.Step(dt,p+gaze*43,gaze,true,false,false,sign:4)==End.Retreat &&
                     d.UsedSign==0 && !d.Shot,"out of range");
             }
         }
-        Debug.Log("Hands passed: "+checks+" checks, "+fights+" clears, 7 moods, 4 time steps, 13 signs.");
+        Debug.Log("Hands passed: "+checks+" checks, "+fights+" clears, 7 moods, 4 time steps, 14 signs.");
     }
 }
 #endif

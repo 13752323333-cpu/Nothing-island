@@ -11,6 +11,7 @@ internal sealed partial class DewLedger {
         scrollSlots=(scrollSlots&~(15<<shift))|(id<<shift);
     }
     internal void ValidateScrolls(){
+        ValidateWeapons();
         learnedScrolls&=(1<<(InkSigns.Count+1))-2;
         for(int who=0;who<7;who++)
             if(!Studied(InkManual.Lesson(who)))learnedScrolls&=~(1<<InkManual.Sequel(who));
@@ -25,8 +26,11 @@ internal sealed partial class DewLedger {
     internal bool Study(int teacher,int id){
         if(!InkManual.Teaches(teacher,id) || Studied(id))return false;
         if(id>InkManual.Bloom && !Studied(InkManual.Lesson(teacher)))return false;
+        int price=InkManual.Price(id);
+        if(dew<price)return false;
+        dew-=price;
         learnedScrolls|=1<<id;
-        if(id!=InkManual.Bloom)for(int i=0;i<4;i++)if(Bound(i)==0){SetPage(i,id);break;}
+        for(int i=0;i<4;i++)if(Bound(i)==0){SetPage(i,id);break;}
         return true;
     }
     internal bool BindScroll(int slot,int id){
@@ -40,6 +44,8 @@ internal sealed partial class DewLedger {
 
 internal static class InkManual {
     internal const int Bloom=7;
+    static readonly int[] Tuition={0,6,8,10,12,10,8,16,16,15,20,18,16,22,18};
+    internal static int Price(int id)=>id>0 && id<=InkSigns.Count?Tuition[id]:0;
     static readonly int[] Teachers={-1,0,1,2,3,5,6,4,0,1,2,3,4,5,6};
     internal static int Sequel(int who)=>who>=0 && who<7?Bloom+1+who:0;
     internal static bool Teaches(int who,int id)=>id>0 && id<=InkSigns.Count && Teachers[id]==who;
@@ -56,13 +62,13 @@ internal static class InkManual {
         "弹回飞刺并护身。凝霜后接回风，可震散多团墨。",
         "冻住墨影和飞刺。接普攻碎霜，接回风震开霜雾。",
         "五瓣花光依次分向露出的墨影，适合对付成群的敌人。",
-        "回复一点心光，短暂获得保护。","凝聚莲光。满蓄重击可借力，学会净莲后也可按 G 释放。",
-        "命中积攒莲光。蓄满后按 G 释放强光，并波及其他墨影。",
+        "回复一点心光，短暂获得保护。","凝聚一瓣莲光。交锋前施放，八秒内入战也能带入。",
+        "交锋中积满莲光后从轮盘释放，击破三层墨并波及其余墨影。",
         "落雷击散三层墨，打断目标的蓄势。",
         "放出三只纸鹤，从两侧包抄，分头追击墨影。",
         "唤鲸掀浪，冲散场上所有敌方飞刺，洗去每个暴露目标一层墨。",
         "引蝶入梦，让墨影安睡 3 秒。已经飞出的墨刺仍要躲开。",
-        "借火 6 秒。下一次右键轻点也能打出满蓄重击，不消耗莲光。",
+        "借火 6 秒。下一次左键普攻打出破势重击，不消耗莲光。",
         "五颗流星从高处追落，目标消散后，余星会转向其他墨影。",
         "立起竹屏，8 秒内拦截两支飞刺。主动格挡时不消耗竹叶。"
     };
@@ -96,7 +102,7 @@ internal sealed class InkTechnique {
     internal static readonly InkTechnique[] Base={
         null,new InkTechnique(3,8,2),new InkTechnique(8,18,1.5f),
         new InkTechnique(10,22,2.4f),new InkTechnique(10,26,5),
-        new InkTechnique(14,30,2),new InkTechnique(6,14,1),null, // G uses lotus petals
+        new InkTechnique(14,30,2),new InkTechnique(6,14,1),new InkTechnique(4,TravelerVitals.BloomCost,3),
         new InkTechnique(8,20,3),new InkTechnique(7,18,3),new InkTechnique(12,24,1),
         new InkTechnique(13,22,3),new InkTechnique(12,22,6),new InkTechnique(14,32,5),
         new InkTechnique(15,26,8)

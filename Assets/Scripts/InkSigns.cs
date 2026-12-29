@@ -1,13 +1,13 @@
 using UnityEngine;
 using static UnityEngine.Mathf;
 
-// Keys are positions in a loadout. Timers belong to their respective
+// Wheel sectors are positions in a loadout. Timers belong to their respective
 // gestures so moving a sign or reopening the journal cannot reset it.
 internal sealed partial class InkSigns {
     internal const int Stars=1,Return=2,Frost=3,Rain=4,Dew=5,Lotus=6;
-    // ID 7 is the original G finisher in existing saves. Each hotbar cell has four bits.
+    // Keep the old finisher ID 7. Each wheel sector has four save bits.
     internal const int Thunder=8,Crane=9,Tide=10,Dream=11,Ember=12,Comet=13,Bamboo=14,Count=Bamboo;
-    internal static bool Slottable(int id)=>id>=1 && id<=Count && id!=InkManual.Bloom;
+    internal static bool Slottable(int id)=>id>=1 && id<=Count;
 
     internal static readonly string[] Names={"空位","双星","回风","凝霜","花雨","凝露","点莲","净莲",
         "引雷","纸鹤","鲸潮","蝶眠","烛羽","星瀑","竹屏"};
@@ -22,6 +22,7 @@ internal sealed partial class InkSigns {
     readonly float[] duration=new float[Count+1];
     internal float CooldownLength(int id)=>duration[id];
     internal int ManaCost(int id)=>equipped.ManaCost(id);
+    internal InkArts Gear=>equipped;
     internal float WardLength {get;private set;}
     internal int SeedPetals {get;private set;}
     readonly float[] left=new float[Count+1];
@@ -64,7 +65,7 @@ internal sealed partial class InkSigns {
     }
     internal void ClearField(){
         System.Array.Clear(shots,0,shots.Length);
-        hold.Cancel();rhythm=default;blessings=default;echoes.Clear();
+        hold.Cancel();dodge.Clear();defense=default;rhythm=default;blessings=default;echoes.Clear();
         Warding=Cold=Protection=Seed=Pulse=Note=Show=0;
     }
     internal void Tick(float dt){
@@ -81,7 +82,7 @@ internal sealed partial class InkSigns {
             shot.time=Max(0,shot.time-dt);
             if(shot.time<.17f)continue;
             var before=shot.at;
-            shot.at=Vector3.MoveTowards(shot.at,shot.end,dt*29);
+            shot.at=Vector3.MoveTowards(shot.at,shot.end,dt*(shot.speed>0?shot.speed:29));
             if(!shot.wet)shot.wet=echoes.Skim(before,shot.at,shot.force>=4 || shot.sign==Thunder);
             if((shot.end-shot.at).sqrMagnitude<.001f){
                 shot.time=.169f;
@@ -92,22 +93,23 @@ internal sealed partial class InkSigns {
     }
     // Free flight uses the same palm speed and attack beat as an encounter.
     // No health, animal, seed or story state is touched by a missed shot.
+    internal const float FlightTime=1.42f;
     internal struct Light {
         internal Vector3 at,aim,end,normal;
         internal IslandSound.Fx material;
         internal bool wet;
-        internal float time;
+        internal float time,speed;
         internal int sign,beat,force;
     }
     internal readonly Light[] shots=new Light[28];
-    internal void FreeCast(int id,Vector3 hand,Vector3 aim,InkArts arts,float heavy=-1){
+    internal void FreeCast(int id,Vector3 hand,Vector3 aim,InkArts arts){
         var technique=arts.Equipped(id);
-        if(id!=0 && technique==null)return;
+        if(id==InkManual.Bloom || id!=0 && technique==null)return;
         Sync(arts);
-        if(id==0)rhythm.Land(heavy>=0?4:rhythm.Next);
+        bool fire=id==0 && blessings.fire>0;
+        if(id==0)rhythm.Land(fire?4:rhythm.Next);
         Performed(id,id==0?InkRhythm.Delay(arts,Beat):.24f);
-        bool fire=id==0 && heavy>=0 && blessings.fire>0;
-        int power=id>0?1:heavy<0?Beat:fire?6:InkRhythm.HeavyPower(heavy)+2;
+        int power=id>0?1:fire?6:Beat;
         echoes.Cast(hand,aim,id,power);
         bool joined=blessings.pair.Record(id,arts,echoes,hand,aim);
         if(joined && id==Comet)blessings.starlight=8;
@@ -123,7 +125,7 @@ internal sealed partial class InkSigns {
         if(id==Frost){Cold=technique.Power;return;}
         if(id==Dew){Protection=technique.Power;return;}
         if(id==Lotus){Seed=8;SeedPetals=(int)technique.Power;return;}
-        int n=id==0?1:(int)technique.Power;
+        int n=id==0?1+InkWeapon.Extra(arts.Weapon,Beat):(int)technique.Power;
         var right=Vector3.Cross(Vector3.up,aim);
         if(right.sqrMagnitude<.01f)right=Vector3.right;
         right.Normalize();
@@ -135,7 +137,7 @@ internal sealed partial class InkSigns {
             float reach=InkSearch.Reach;
             if(Physics.SphereCast(hand,.064f,dir,out var hit,reach,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore))
                 reach=Max(0,hit.distance-.025f);
-            shots[i]=new Light{at=hand,aim=dir,end=hand+dir*reach,time=1.22f,sign=fire?Ember:id,beat=id==0?Beat:0,force=power};
+            shots[i]=new Light{at=hand,aim=dir,end=hand+dir*reach,time=FlightTime,speed=id==0?arts.Arm.Speed:29,sign=fire?Ember:id,beat=id==0?Beat:0,force=power};
             if(hit.collider){
                 shots[i].normal=hit.normal;
                 shots[i].material=echoes.Material(hit);

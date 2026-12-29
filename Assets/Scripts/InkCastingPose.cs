@@ -1,7 +1,7 @@
 using UnityEngine;
 using static UnityEngine.Mathf;
 
-// Numeric scroll keys share the saved manual order. The remaining cues
+// Scroll IDs share the saved manual order. The remaining cues
 // exist only for animation, so they can never occupy a hotbar slot.
 internal enum SpellForm {
     Left,Stars,Return,Frost,Rain,Dew,Lotus,Bloom,Thunder,Crane,Tide,Dream,Ember,Comet,Bamboo,
@@ -16,6 +16,8 @@ internal sealed partial class InkSigns {
         internal readonly SpellForm form;
         internal readonly float phase,weight;
         readonly float gather,extend,follow;
+        readonly int weapon;
+        bool Wielding=>weapon!=0 && form is SpellForm.Left or SpellForm.Right or SpellForm.Pair;
         static float S(float a,float b,float x)=>SmoothStep(0,1,InverseLerp(a,b,x));
         static SpellForm BeatForm(int beat,bool counter)=>counter?SpellForm.Counter:beat switch{
             2=>SpellForm.Right,3=>SpellForm.Pair,4=>SpellForm.Heavy,_=>SpellForm.Left
@@ -23,6 +25,7 @@ internal sealed partial class InkSigns {
         internal Cue(InkSigns signs,InkDuel duel){
             this=default;
             bool fighting=duel!=null && duel.Active;
+            weapon=fighting?duel.Arts.Weapon:signs?.Gear.Weapon??0;
             float pulse=signs?.Pulse??0;
             float bloom=fighting?duel.Bloom:0;
             if(signs?.hold.Held==true){
@@ -31,6 +34,15 @@ internal sealed partial class InkSigns {
                 return;
             }
             int id=signs?.Last??0;
+            var guard=fighting?duel.defense:signs?.defense??default;
+            if(guard.Held && (pulse<=0 || !signs.riposte) && (!fighting || duel.Counter<=duel.Arts.CounterTime-.36f)){
+                form=SpellForm.Guard;
+                phase=Clamp01(guard.Age/.32f);
+                extend=S(.012f,.155f,guard.Age);
+                weight=S(0,.095f,guard.Age);
+                gather=1-extend;
+                return;
+            }
             float elapsed=PulseLength(id)-pulse;
             if(bloom>0 && (pulse<=0 || .84f-bloom<elapsed)){
                 form=SpellForm.Bloom;phase=Clamp01(1-bloom/.84f);
@@ -39,8 +51,8 @@ internal sealed partial class InkSigns {
                 phase=Clamp01(elapsed/PulseLength(id));
             }else if(fighting && duel.Hurt>0){
                 form=SpellForm.Hurt;phase=1-duel.Hurt/.40f;
-            }else if(fighting && duel.Counter>.74f){
-                form=SpellForm.Parry;phase=Clamp01((1.10f-duel.Counter)/.36f);
+            }else if(fighting && duel.Counter>duel.Arts.CounterTime-.36f){
+                form=SpellForm.Parry;phase=Clamp01((duel.Arts.CounterTime-duel.Counter)/.36f);
             }else if(fighting && duel.Guard>0){
                 form=SpellForm.Guard;
                 float age=duel.GuardLength-duel.Guard;
@@ -124,7 +136,29 @@ internal sealed partial class InkSigns {
                 shoulder=lift;elbow=fold;spread=gap;cup=roll;inward=across;open=fingers;
             }
         }
+        Arm WeaponArm(bool left){
+            bool returnCut=form==SpellForm.Right,finish=form==SpellForm.Pair;
+            float reach=extend-.55f*follow;
+            switch(weapon){
+                case InkWeapon.Sword:
+                    return left?new Arm(finish?95-37*reach:returnCut?82:67,25,
+                        (returnCut?1:-1)*(19*reach-11),32,12,.16f):new Arm(9,41,15,22,0,.51f);
+                case InkWeapon.Fan:
+                    return left?new Arm(61,32,20-28*reach,48,7,.24f):new Arm(22,51,18,20);
+                case InkWeapon.Spear:
+                    return left?new Arm(finish?84:72,19,3,20,7,.14f):new Arm(39,67,-8,34,17,.34f);
+                case InkWeapon.Twins:
+                    return new Arm(finish?81:left!=returnCut?77:56,22,23-24*reach,34,10,.13f);
+                case InkWeapon.Hammer:
+                    return left?new Arm(106-58*reach,34,9,23,6,.12f):new Arm(54,67,-4,27,10,.52f);
+                case InkWeapon.Bow:
+                    return left?new Arm(79,17,4,23,4,.13f):new Arm(56,95,21,17,9,.12f+.54f*follow);
+                default:
+                    return left?new Arm(76,34,-8+15*reach,24,9,.19f):new Arm(58,31,14,29,5,.87f);
+            }
+        }
         Arm Peak(bool left){
+            if(Wielding)return WeaponArm(left);
             switch(form){
                 case SpellForm.Left:case SpellForm.Right:
                     return (left==(form==SpellForm.Left))?new Arm(71,19,3,31,2,.61f):new Arm(-16,24,11,7,0,.25f);
@@ -157,7 +191,7 @@ internal sealed partial class InkSigns {
             if(weight<=0)return;
             bool left=hand==0;
             var key=Peak(left);
-            bool brace=form==SpellForm.Left && !left || form==SpellForm.Right && left;
+            bool brace=!Wielding && (form==SpellForm.Left && !left || form==SpellForm.Right && left);
             bool hold=form is SpellForm.Windup or SpellForm.Guard;
             float delay=form switch{
                 SpellForm.Rain or SpellForm.Return or SpellForm.Dream=>left?.071f:0,
@@ -192,7 +226,7 @@ internal sealed partial class InkSigns {
                                   Quaternion upper,Quaternion lower,Quaternion palm){
             if(weight<=0)return upper;
             float side=hand==0?-1:1;
-            float spacing=form switch{
+            float spacing=Wielding?(weapon==InkWeapon.Bow && hand==1?.31f:.183f):form switch{
                 SpellForm.Dew=>.065f,SpellForm.Lotus=>.087f,
                 SpellForm.Windup=>.155f-.079f*phase,
                 SpellForm.Guard=>-.034f,SpellForm.Ember=>.099f,

@@ -10,18 +10,18 @@ internal sealed class InkJewel {
 [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 internal readonly struct InkArts {
     internal static readonly InkJewel[] Jewels={
-        new InkJewel(12,"普攻加速 · 双星少耗 2 法力"),
-        new InkJewel(24,"每两击追加一束 · 花雨多一瓣"),
-        new InkJewel(40,"每四击触发五倍威力 · 凝露冷却减 3 秒"),
-        new InkJewel(15,"开场三瓣莲光 · 回风冷却减 2 秒"),
-        new InkJewel(28,"净莲只需两瓣 · 回风延至 1.9 秒"),
-        new InkJewel(48,"净莲回复两点心光 · 回风延至 3 秒"),
-        new InkJewel(18,"心光上限五点 · 凝霜少耗 8 法力"),
-        new InkJewel(32,"护翼延至 1.1 秒 · 凝霜延至 2.8 秒"),
-        new InkJewel(56,"受击保护 2.8 秒 · 凝霜延至 4.2 秒"),
-        new InkJewel(21,"净莲清刺并护身 · 点莲冷却减 2 秒"),
-        new InkJewel(38,"净莲追加六束 · 点莲凝聚两瓣"),
-        new InkJewel(64,"净莲追加三束并定身 · 点莲凝聚三瓣")
+        new InkJewel(12,"普攻加速 · 闪避少耗 5 体力 · 双星少耗 2 法力"),
+        new InkJewel(24,"每两击追加一束 · 闪避间隔减 0.12 秒 · 花雨多一瓣"),
+        new InkJewel(40,"每四击威力至少 5 · 全反击 +2 · 凝露冷却减 3 秒"),
+        new InkJewel(15,"开场三瓣 · 精准格挡间隔减 0.15 秒 · 回风冷却减 2 秒"),
+        new InkJewel(28,"净莲只需两瓣 · 格挡凝一瓣 · 回风延至 1.9 秒"),
+        new InkJewel(48,"精准格挡回 10 体力 · 净莲回两点心光 · 回风延至 3 秒"),
+        new InkJewel(18,"心光上限五点 · 闪过飞刺回 4 法力 · 凝霜少耗 8 法力"),
+        new InkJewel(32,"精准窗口延长 0.07 秒 · 凝霜延至 2.8 秒"),
+        new InkJewel(56,"受击保护 2.8 秒 · 闪避无敌 0.33 秒 · 凝霜延至 4.2 秒"),
+        new InkJewel(21,"闪过飞刺凝一瓣 · 净莲清刺护身 · 点莲冷却减 2 秒"),
+        new InkJewel(38,"精准格挡再凝一瓣 · 净莲追加六束 · 点莲凝聚两瓣"),
+        new InkJewel(64,"全反击定身 1 秒 · 净莲追加三束并定身 · 点莲凝聚三瓣")
     };
     static readonly InkTechnique[] Boosts={
         new InkTechnique(3,6,2),new InkTechnique(10,26,6),new InkTechnique(11,30,2),
@@ -31,7 +31,16 @@ internal readonly struct InkArts {
     };
     internal static string Bonus(int id)=>Jewels[id].Passive;
     readonly int worn,bindings;
-    internal readonly bool CanBloom;
+    internal bool CanBloom=>Grants(InkManual.Bloom);
+    internal readonly int Weapon;
+    internal InkWeapon Arm=>InkWeapon.Rack[Weapon];
+    internal int EvadeCost=>Has(0)?15:20;
+    internal float EvadeTime=>Has(8)?.33f:.25f;
+    internal float ParryWindow=>Arm.Window+(Has(7)?.07f:0);
+    internal int Riposte=>Arm.Counter+(Has(2)?2:0);
+    internal float CounterTime=>Weapon==InkWeapon.Bow?1.6f:1.1f;
+    internal float GuardRecovery=>Has(3)?.4f:.55f;
+    internal int GuardPetals=>Has(4)?1:0;
     internal int At(int slot)=>slot>=0 && slot<4?(bindings>>(slot*4))&15:0;
     internal int Key(int sign){
         if(sign>0)for(int i=0;i<4;i++)if(At(i)==sign)return i+1;
@@ -49,9 +58,13 @@ internal readonly struct InkArts {
     }
     internal InkTechnique Equipped(int sign)=>Grants(sign)?Stats(sign):null;
     internal int ManaCost(int sign)=>Equipped(sign)?.Mana??0;
+    // Remote equipment only selects the mesh, gesture and trail. The
+    // spectator never receives a ledger, skill bindings or relic stats.
+    InkArts(int model){worn=bindings=0;Weapon=Clamp(model,0,InkWeapon.Count);}
+    internal static InkArts Replica(int model)=>new InkArts(model);
     internal InkArts(DewLedger data){
         worn=bindings=0;
-        CanBloom=data!=null && data.Studied(InkManual.Bloom);
+        Weapon=data!=null && data.OwnWeapon(data.weapon)?data.weapon:0;
         if(data==null)return;
         for(int i=0;i<4;i++){
             int id=data.Bound(i);
@@ -65,14 +78,13 @@ internal readonly struct InkArts {
     internal int Hearts=>Has(6)?5:3;
     internal int Petals=>Has(4)?2:4;
     internal int StartPetals=>Has(3)?3:0;
-    internal float Guard=>Has(7)?1.1f:InkDuel.GuardTime;
     internal float Safety=>Has(8)?2.8f:1.08f;
-    internal float Delay=>Has(0)?.48f:.77f;
+    internal float Delay=>(Has(0)?.48f:.77f)*Arm.Tempo;
     internal int Skill=>Has(9)?1:Has(10)?2:Has(11)?3:0;
     internal int Volley=>Has(9)?2:Has(10)?7:Has(11)?4:1;
-    internal string Spell=>CanBloom?"净莲":"未习得";
-    internal string Gift=>!CanBloom?"向"+InkManual.Teacher(InkManual.Bloom)+" 请教净莲。":
-        Skill==0?"G   净莲    主目标散去三层墨，也波及其余墨影。":Jewels[Skill+8].Passive;
+    internal string Spell=>CanBloom?"净莲":"未装入";
+    internal string Gift=>!CanBloom?"净莲须购买并装入四式轮盘。":
+        Skill==0?"净莲    主目标散去三层墨，也波及其余墨影。":Jewels[Skill+8].Passive;
 }
 
 internal static class InkMood {
@@ -91,10 +103,10 @@ internal static class InkMood {
     };
     internal static readonly string[] Tell={
         "墨影一闪就会定住。看准红线，侧身避开快刺。",
-        "三道墨刺扇形散开。等它们飞近再用护翼。",
+        "三道墨刺扇形散开。飞近时按住 F 格挡。",
         "两团墨一前一后出手。留心身后的第二声。",
         "三团细墨接连亮起。沿一个方向移动，别急着折返。",
-        "两面墨镜会同时出手。一次护翼能把两束光都送回去。",
+        "两面墨镜会同时出手。按住格挡能同时接下两束光。",
         "墨结把自己裹住了。先净化两侧的墨团，结心才会松开。",
         "大滴的墨缓慢落下。留一点心光，等它靠近再接住。"
     };

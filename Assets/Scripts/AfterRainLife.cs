@@ -119,9 +119,9 @@ public sealed partial class IslandGame {
                 int mark=NearbyMark();
                 if(mark>=0)Survey(mark);
             }
-            bool press=!leftSkiff && Input.GetKeyDown(KeyCode.V);
+            bool press=!leftSkiff && Input.GetKeyDown(KeyCode.E);
             bool onTask=tracking>=0 && tracking<DewLedger.HerbTrail && Within(TaskGoal(tracking));
-            StepDewGoal(dt,press,Input.GetKey(KeyCode.V));
+            StepDewGoal(dt,press,Input.GetKey(KeyCode.E));
             if(!onTask && press && !sailing){
                 if(OnDeck)AtHome();
                 else if(dew.Finished(2) && NearSkiff)BoardSkiff();

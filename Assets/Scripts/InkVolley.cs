@@ -3,7 +3,6 @@ using static UnityEngine.Mathf;
 
 internal sealed partial class InkDuel {
     internal const int Roaming=8;
-    internal const float GuardDelay=1.27f;
     internal InkArts Arts {get;private set;}
     internal int Petals {get;private set;}
     internal int Mood {get;private set;}=-1;
@@ -77,12 +76,34 @@ internal sealed partial class InkDuel {
     void Sing(Vector3 chest,Vector3 aim){
         int next=strokes+1;
         int beat=rhythm.Next;
-        int power=Arts.Has(2) && next%4==0?5:beat==3?2:1;
-        if(!Emit(chest,aim*29,Target,true,power))return;
+        int power=Arts.Arm.Damage(beat);
+        if(Arts.Has(2) && next%4==0)power=Max(5,power);
+        if(!Emit(chest,aim*Arts.Arm.Speed,Target,true,power,finish:beat==3))return;
+        int extra=InkWeapon.Extra(Arts.Weapon,beat);
+        int at=Target;
+        for(int i=0;i<extra;i++){
+            at=NextOpen(at);
+            Emit(chest,aim*6+right*(i==0?-9:9)+Vector3.up*4,at,true,
+                Arts.Weapon==InkWeapon.Bow?2:1,swing:true);
+        }
         strokes=next;
         if(Arts.Has(1) && strokes%2==0)
             Emit(chest,right*8+Vector3.up*4,NextOpen(Target),true,1,false,true);
         rhythm.Land(beat);Shot=true;Fired=InkRhythm.Delay(Arts,beat);
+    }
+    void FinishStrike(int target){
+        int weapon=Arts.Weapon;
+        if(weapon==InkWeapon.Staff)Gather(1);
+        if(weapon is InkWeapon.Sword or InkWeapon.Spear or InkWeapon.Hammer)
+            Interrupt(Foes[target]);
+        if(weapon!=InkWeapon.Hammer)return;
+        bool sealedCore=Protected;
+        for(int i=0;i<Count;i++){
+            if(i==target || i==0 && sealedCore || Foes[i].Hearts<=0)continue;
+            Foes[i].Hearts--;Foes[i].Flash=.28f;
+            echoes?.Start(InkEchoes.Kind.Strike,Foes[i].Position,
+                Foes[i].Position-Foes[target].Position,0,3,.56f);
+        }
     }
     void Release(Vector3 chest,Vector3 aim){
         int skill=Arts.Skill;

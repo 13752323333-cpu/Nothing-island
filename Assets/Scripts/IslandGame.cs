@@ -207,6 +207,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         // Keep the bell's combat dodge and moving platform. On the quiet deck
         // use the same pace as ashore, without changing the pulley speed.
         if(!duel.Active)move*=FootTravel.Speed(Input.GetKey(KeyCode.Q))/TravelPace.Walk;
+        if(signs.dodge.Active)move=signs.dodge.Motion(dt)/(duel.Active?TravelPace.BellDodge:TravelPace.Walk);
         var target=FlightRules.BellStep(p,move,dt,duel.Active,ritual.Holding,rise,sink);
         var before=p;
         p=motor.Displace(target-p);
@@ -241,8 +242,9 @@ public sealed partial class IslandGame : MonoBehaviour {
         var move=Quaternion.Euler(pitch,yaw,0)*new Vector3(x,0,z);
         if(x*x+z*z>.01f)face=Mathf.LerpAngle(face,Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*7));
         var prior=p;
-        bool fast=vitals.Accelerate(Input.GetKey(KeyCode.Q) && (move.sqrMagnitude>.01f || rise || sink),dt);
-        p=DeepSea.Swim(motor,move,rise,sink,fast,dt,ref velocity,deep);
+        bool fast=vitals.Accelerate(!signs.dodge.Active && Input.GetKey(KeyCode.Q) && (move.sqrMagnitude>.01f || rise || sink),dt);
+        if(signs.dodge.Active){var step=signs.dodge.Motion(dt);p=motor.Dive(ref step,dt);}
+        else p=DeepSea.Swim(motor,move,rise,sink,fast,dt,ref velocity,deep);
         travelSpeed=(p-prior).magnitude/Mathf.Max(.001f,dt);
         // Stop below the wave trough during the short return dissolve.
         bool surface=DeepSea.Depth(p)<2.6f || DeepSea.Region(p)!=deep.Isle;
@@ -327,7 +329,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             if((Input.GetKeyDown(KeyCode.C) || wantC) && !aloft){EnterSky();return;}
         }
         if(!ride.Active && trial==null && !duel.Active && Input.GetKeyDown(KeyCode.E) && EchoBell())return;
-        if(trial==null && !duel.Active && Input.GetKeyDown(KeyCode.F)&&NearGround&&!swimming)rest=!rest;
+        if(trial==null && !duel.Active && Input.GetKeyDown(KeyCode.Home)&&NearGround&&!swimming)rest=!rest;
         if(MouseLookReady){
             yaw+=Input.GetAxisRaw("Mouse X")*2.45f*mouseSensitivity;
             pitch-=Input.GetAxisRaw("Mouse Y")*1.85f*mouseSensitivity*(invertY?-1:1);
@@ -352,7 +354,7 @@ public sealed partial class IslandGame : MonoBehaviour {
                 FacePath(dest);opening=0;
             }
         }
-        bool quick=TravelKey(KeyCode.Q) && move.sqrMagnitude>.01f && !swimming;
+        bool quick=!signs.dodge.Active && TravelKey(KeyCode.Q) && move.sqrMagnitude>.01f && !swimming;
         bool fast=trial!=null?quick:vitals.Accelerate(quick,dt);
         // Returning from the sky should keep the same gentle glide over the
         // island. Rising hands control back to free flight after home.
@@ -381,10 +383,12 @@ public sealed partial class IslandGame : MonoBehaviour {
         else velocity=Vector3.MoveTowards(velocity,move*speed,dt*(swimming?34:41));
         if(move.sqrMagnitude>.01f)face=Mathf.LerpAngle(face,Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*12))%360;
         var prior=p;
+        if(signs.dodge.Active){move=signs.dodge.Direction;velocity=signs.dodge.Motion(dt);}
         motor.pilot=move;
         if(onFoot || !glide)p=motor.Move(velocity,dt,rise,sink,ref grounded,ref up,
             trial!=null?GroundForFlight(p)+9:CloudFlight.Ceiling);
         else p=motor.Glide(velocity,dt,rise,sink,ref grounded,ref up,rest);
+        if(signs.dodge.Active)velocity=Vector3.zero;
         RespectCoast(prior);
         if(FlightRules.Free(rain) && flight.Cross(prior,p,dt)){
             sound.Play(IslandSound.Fx.String,p,.38f,28,.35f,1,true);
@@ -411,7 +415,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(HiddenCove.Above(p))current=HiddenCove.Index;
         // Animate actual movement so pressing into a wall never looks like flight.
         var travelled=p-prior;travelled.y=0;
-        travelSpeed=Mathf.Min(velocity.magnitude,travelled.magnitude/Mathf.Max(.001f,dt));
+        travelSpeed=Mathf.Min(signs.dodge.Active?11:velocity.magnitude,travelled.magnitude/Mathf.Max(.001f,dt));
         int landed=grounded && aloft?CloudHavens.Nearby(p):-1;
         if(landed>=0 && landed!=haven){Ring();Say(CloudHavens.Names[landed]+"    ·    在地标旁按 E 摇铃");}
         haven=landed;
@@ -460,7 +464,7 @@ public sealed partial class IslandGame : MonoBehaviour {
 #if UNITY_EDITOR
         if(meadow==null || motor==null){RecoverPlay();return;}
 #endif
-        float dt=Mathf.Min(Time.deltaTime,.06f);
+        float dt=CombatTime(Mathf.Min(Time.deltaTime,.06f));
         clock+=dt;
         if(StepEcho(dt))return;
         StepVillageTime(dt);
@@ -478,6 +482,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             if(!takingPhoto&&Input.GetKeyDown(KeyCode.F8))StartCoroutine(Photo());
             if(sailing || !StudyInput(dt))Travel(dt);
         }else if(ride.Active)FollowRay(dt);
+        EndCombatFrame(dt);
         FaceCast(dt);
         bool gliding=!grounded && ShoreHover && !motor.Wings;
         int mode=NewSeat?1:ride.Seated?RayVoyage.FirstMode+ride.Index:rest?2:!grounded && !gliding?1:opening>.35f||Time.time-pulseTime<1?3:0;
@@ -828,6 +833,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         float w=pixelWidth/scale,h=pixelHeight/scale;
         if(echoVisit==null || echoVisit.cave==null)DrawShoreUI(w,h,scale);
         EchoUI(w,h);
+        if(wheel.Open)DrawWheel(w,h);
     }
     void DrawShoreUI(float w,float h,float scale){
         if(skyPanel){DrawSkyPage(w,h);return;}
@@ -980,6 +986,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
 #endif
     void OnDestroy(){
+        IslandResources.Free(wheelInlay);wheelInlay=null;
         caravan?.Dispose();caravan=null;
         echoVisit?.cave?.Dispose();echoVisit=null;
         ReleaseSatchelArt();

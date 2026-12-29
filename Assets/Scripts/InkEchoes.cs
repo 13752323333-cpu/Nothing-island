@@ -60,16 +60,16 @@ internal sealed partial class InkSigns {
 
 internal sealed partial class InkDuel {
     InkEchoes echoes;
-    void RecordCast(Vector3 hand,Vector3 aim,float heavy){
+    void RecordCast(Vector3 hand,Vector3 aim){
         if(echoes==null)return;
-        if(UsedSign>0)echoes.Cast(hand,aim,UsedSign,1);
-        else if(Blossomed)echoes.Cast(hand,aim,InkManual.Bloom,Arts.Skill);
-        else if(Shot)echoes.Cast(hand,aim,0,Countered?7:Beat!=4?Beat:LitStrike?6:InkRhythm.HeavyPower(heavy)+2);
+        if(Blossomed)echoes.Cast(hand,aim,InkManual.Bloom,Arts.Skill);
+        else if(UsedSign>0)echoes.Cast(hand,aim,UsedSign,1);
+        else if(Shot)echoes.Cast(hand,aim,0,Countered?7:LitStrike?6:Beat);
     }
     void Impact(Spark shot,Vector3 at){
         if(echoes==null)return;
         int id=shot.Lotus?InkManual.Bloom:shot.Returned?InkSigns.Return:shot.Sign;
-        int power=shot.Heavy?(shot.Power==6?7:Min(6,shot.Power+2)):shot.Power;
+        int power=shot.Heavy?(shot.Sign==InkSigns.Ember?6:7):shot.Power;
         echoes.Start(InkEchoes.Kind.Strike,at,shot.Velocity,id,power,
             id==InkManual.Bloom?1.26f:shot.Heavy || id==InkSigns.Thunder?.88f:.56f);
     }

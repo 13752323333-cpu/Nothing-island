@@ -12,6 +12,7 @@ internal static class InkChecks {
         var book=new DewLedger{dew=999};
         foreach(int id in styles)Assert(book.Exchange(VillageMarket.Seller(IslandItems.Wear+id),IslandItems.Wear+id,false)==null && book.Wear(id),"unlock "+id);
         foreach(int teacher in new[]{0,1,2,3,4})Assert(book.Study(teacher,InkManual.Lesson(teacher)),"study");
+        Assert(book.BindScroll(3,InkManual.Bloom),"slot finisher");
         return new InkArts(book);
     }
     static void Ledgers(){
@@ -197,7 +198,7 @@ internal static class InkChecks {
         var twin=Equip(1,4,7,10);
         var star=Equip(2,5,8,11);
         Assert(fast.Delay==.48f && fast.Hearts==5 && fast.Skill==1,"mist");
-        Assert(twin.Petals==2 && twin.Guard==1.1f && twin.Guard<GuardDelay && twin.Skill==2,"petals");
+        Assert(twin.Petals==2 && twin.ParryWindow>.26f && twin.ParryWindow<twin.GuardRecovery && twin.Skill==2,"petals");
         Assert(star.Safety==2.8f && star.Skill==3,"tide");
         foreach(var arts in new[]{fast,twin,star,Equip(0)}){
             var duel=new InkDuel();
@@ -205,7 +206,7 @@ internal static class InkChecks {
             Assert(duel.Hearts==arts.Hearts && duel.Petals==(arts.Has(3)?3:0),"opening spell");
             var dart=new Spark{At=Start+Vector3.up,Life=1,Owner=1};
             duel.Sparks[0]=dart;
-            duel.Step(.02f,Start,Look,false,false,false,true);
+            duel.Step(.02f,Start,Look,false,false,false,sign:InkManual.Bloom);
             Assert(duel.Hearts==arts.Hearts-1 && !duel.Blossomed && duel.Grace==arts.Safety,"early cast");
             bool bonus=false;
             for(int k=0;k<230 && !duel.Ready;k++){
@@ -216,14 +217,14 @@ internal static class InkChecks {
             duel.Sparks[24]=new Spark{At=Start+Look*9,Life=1,Owner=1};
             if(arts.Has(5))duel.RestoreHearts(1);
             int hp=duel.Hearts;
-            duel.Step(.02f,Start,Look,false,false,false,true);
+            duel.Step(.02f,Start,Look,false,false,false,sign:InkManual.Bloom);
             Assert(duel.Blossomed && duel.Petals==0,"activation");
             int petals=0;
             foreach(var s in duel.Sparks)if(s.Life>0 && s.Lotus)petals++;
             Assert(petals==(arts.Skill==0?1:arts.Skill==1?2:arts.Skill==2?7:4),"volley");
             if(arts.Skill==1)Assert(duel.Guard==2.4f && duel.Sparks[24].Life==0,"mist screen");
             if(arts.Skill==3)Assert(duel.Lull==3.5f && duel.Hearts==hp+2,"tide and healing");
-            duel.Step(.02f,Start,Look,false,false,false,true);
+            duel.Step(.02f,Start,Look,false,false,false,sign:InkManual.Bloom);
             Assert(!duel.Blossomed,"no free recast");
         }
     }
@@ -336,7 +337,7 @@ internal static class InkChecks {
         incoming.At=chest+Look*1.02f;
         duel.Sparks[0]=incoming;incoming.Owner=1;duel.Sparks[1]=incoming;
         duel.Step(.05f,Start,Look,false,true,false);
-        Assert(duel.Petals==2 && duel.Parried && duel.Sparks[0].Friendly && duel.Sparks[1].Power==3,"two timed returns");
+        Assert(duel.Petals==1 && duel.Perfect && duel.Sparks[0].Life==0 && duel.Sparks[1].Life==0,"two blocks, one opening");
         Assert(!duel.InDanger(Start) && duel.Hearts==3,"reflected light is safe");
         duel.Begin(Roaming,Start+Look*6,Start,Look);
         for(int i=0;i<3;i++){
@@ -359,7 +360,7 @@ internal static class InkChecks {
                     for(int j=0;j*dt<35 && state==End.Playing;j++){
                         int center=d.Foes[0].Hearts;
                         bool shield=d.Protected;
-                        state=d.Step(dt,Start,Look,true,false,false,true);
+                        state=d.Step(dt,Start,Look,true,false,false,sign:d.Ready?InkManual.Bloom:0);
                         if(shield && d.Protected)Assert(center==d.Foes[0].Hearts,"protected knot");
                         Assert(d.Hearts>=0 && d.Hearts<=a.Hearts,"heart range");
                     }

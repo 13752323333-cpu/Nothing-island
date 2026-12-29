@@ -8,6 +8,15 @@ public static class InkReel {
         var skin=new LumenShots.PosePreview(rig);
         return (skin,skin.Sample);
     }
-    public static void Stills()=>InkEffectChecks.Record(false,Skin);
+    public static void Combat(){
+        InkEffectChecks.Verify();
+        Wheel();
+    }
+    public static void Wheel()=>IslandGame.CaptureWheel(Skin);
+    public static void Controls()=>IslandGame.CaptureWheel(Skin,true);
+    public static void Stills(){
+        InkEffectChecks.Stress();
+        InkEffectChecks.Record(false,Skin);
+    }
     public static void Film()=>InkEffectChecks.Record(true,Skin);
 }

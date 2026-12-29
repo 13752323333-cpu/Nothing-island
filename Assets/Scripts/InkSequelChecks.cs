@@ -16,17 +16,18 @@ internal static class InkSequelChecks {
         }
         var old=DewLedger.Decode("{\"learnedScrolls\":254,\"scrollSlots\":17185}");
         Test(old.scrollSlots==0x4321 && old.learnedScrolls==254,"keep old book");
+        old.dew=999;
         for(int i=0;i<7;i++)Test(old.Study(i,InkManual.Sequel(i)),"new visit");
         var all=DewLedger.Decode(JsonUtility.ToJson(old));
         Test(DewLedger.Count(all.learnedScrolls)==14 && all.scrollSlots==0x4321,"all scrolls saved");
         var invalid=new DewLedger{learnedScrolls=(1<<14)|(1<<7),scrollSlots=0xe77e};
         invalid.ValidateScrolls();
-        Test(invalid.scrollSlots==0 && !invalid.Studied(14) && invalid.Studied(7),"orphan sequel, G and duplicates");
+        Test(invalid.scrollSlots==0x70 && !invalid.Studied(14) && invalid.Studied(7),"orphan sequel, finisher and duplicates");
         for(int raw=0;raw<65536;raw++){
             int expected=0,mask=0;
             for(int slot=0;slot<4;slot++){
                 int id=(raw>>(4*slot))&15;
-                if(id>0 && id!=7 && id!=15 && (mask&(1<<id))==0){
+                if(id>0 && id!=15 && (mask&(1<<id))==0){
                     mask|=1<<id;expected|=id<<(4*slot);
                 }
             }
@@ -51,9 +52,9 @@ internal static class InkSequelChecks {
             d.Sparks[index]=new Spark{At=chest+forward*.67f,Owner=0,Velocity=-forward*4,Life=3};
         }
         foreach(float dt in new[]{1f/24,1f/60,1f/120,.06f}){
-            End Tick(int sign=0,bool guard=false,float force=-1){
+            End Tick(int sign=0,bool guard=false,bool attack=false){
                 field.Tick(dt);
-                return d.Step(dt,hero,forward,false,guard,false,false,chest,sign,false,force);
+                return d.Step(dt,hero,forward,attack,guard,false,palm:chest,sign:sign);
             }
             Begin(Thunder);
             for(int i=0;i<1.12f/dt;i++)Tick();
@@ -83,7 +84,7 @@ internal static class InkSequelChecks {
             Begin(Ember);
             Tick(Ember);
             for(int i=0;i<.35f/dt;i++)Tick();
-            Tick(force:0);
+            Tick(attack:true);
             Test(d.LitStrike && d.Shot && d.blessings.fire==0,"one flame spent");
             for(int i=0;i<.42f/dt;i++)Tick();
             Test(d.Foes[0].Hearts==3,"flame breaks four layers");
@@ -202,6 +203,50 @@ internal static class InkSequelChecks {
             Test(stream.Count==0,"no delayed cast on return");
             frame+=2;
         }
+        // Weapon motions are presentation only, including new packets
+        // repeated by the transport or received before a pose update.
+        for(int model=1;model<=InkWeapon.Count;model++){
+            local.Sync(InkArts.Replica(model));
+            foreach(int strength in new[]{1,2,3,6,7}){
+                local.echoes.Clear();
+                var swing=(forward+right*.79f+up*.16f).normalized;
+                local.echoes.Cast(chest,swing,0,strength);
+                local.Tick(.13f);
+                var code=InkCompanion.Pack(local);
+                BreezeRoom.PutCast(wire,88,91,frame,code);
+                Test(BreezeRoom.TryCast(wire,88,91,frame,frame-1,out var n,out var act),"weapon packet");
+                partner.Read(4,n,act,chest,.031f);
+                partner.Read(4,n+1,act,chest,.031f);
+                var replica=partner.Hands;
+                Test(replica.Gear.Weapon==model && replica.echoes.Count==1 &&
+                    replica.echoes.items[0].power==strength && Dot(replica.echoes.items[0].axis,swing)>.98f &&
+                    replica.riposte==(strength==7),"replicated swing");
+                Test(replica.Gear.At(0)==0 && replica.shots[0].time==0 && replica.Interval==0,"no remote grants");
+                partner.Hide(4,n+1);frame+=2;
+            }
+            local.defense.Step(.04f,local.Gear,true,true);
+            var block=InkCompanion.Pack(local,null,zero,forward);
+            partner.Read(4,frame++,block,chest,.04f);
+            partner.Read(4,frame++,block,chest,.04f);
+            Test(partner.Hands.Gear.Weapon==model && partner.Hands.defense.Held &&
+                !partner.Hands.defense.Precise && partner.Hands.echoes.Count==1,"continuous remote guard");
+            partner.Read(4,frame-1,block,chest,.31f);
+            Test(!partner.Hands.defense.Held,"lost guard release");
+            local.defense=default;
+            var point=chest-up;
+            local.dodge.Begin(new TravelerVitals(),local.Gear,right,point);
+            local.dodge.Tick(.15f);
+            var slide=InkCompanion.Pack(local,null,point+right*.67f);
+            partner.Read(4,frame++,slide,chest+right*.67f,.01f);
+            Test(partner.Hands.dodge.Active && !partner.Hands.dodge.Invulnerable &&
+                Distance(point,partner.Hands.dodge.Origin)<.04f &&
+                Dot(partner.Hands.dodge.Direction,right)>.99f,"clipped remote dodge is visual only");
+            partner.Read(4,frame-1,slide,chest,.8f);
+            Test(partner.Hands.dodge.Recovery==0,"expired remote step");
+            partner.Hide(4,frame++);
+            local.ClearField();
+        }
+        local.Sync(default);
         local.hold.Read(true,true,true,.75f);
         var charging=InkCompanion.Pack(local);
         partner.Read(2,1,charging,chest,.01f);
@@ -212,7 +257,7 @@ internal static class InkSequelChecks {
         Test(partner.Hands.hold.Held,"new session");
         partner.Read(3,2,0,chest,.01f);
         Test(!partner.Hands.hold.Held,"charge cancelled");
-        foreach(uint bad in new uint[]{31,24,23|(1u<<15),14|(43u<<5),32,0xffffffff}){
+        foreach(uint bad in new uint[]{31,24,24|(1u<<11),31|(1u<<11)|(1u<<30),31|(1u<<11)|(1u<<29)|(33u<<5),23|(1u<<15),14|(43u<<5),32,0xffffffff}){
             BreezeRoom.PutCast(wire,88,91,10,bad);
             Test(!BreezeRoom.TryCast(wire,88,91,10,0,out _,out _),"invalid form");
         }

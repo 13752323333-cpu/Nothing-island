@@ -436,10 +436,10 @@ public sealed partial class IslandGame {
         DrawKeyStrip(w,h,keys);
     }
     static readonly (string key,string label)[]
-        RestKeys={("F","起身"),("E","摇铃")},
+        RestKeys={("Home","起身"),("E","摇铃")},
         RideKeys={("WASD","驾驭"),("空格/Shift","升降"),("Q","加速"),("E","回应"),("K","行记"),("G","离鞍")},
         MountKeys={("G","取消"),("R","回岛")},
-        HavenKeys={("WASD","步行"),("按住 Q","跑步"),("E","共鸣"),("F","坐下"),("空格","起飞"),("G","骑乘"),("K","行记")},
+        HavenKeys={("WASD","步行"),("按住 Q","跑步"),("E","共鸣"),("Home","坐下"),("空格","起飞"),("G","骑乘"),("K","行记")},
         HomeKeys={("R","回雾杉岛寻旧门"),("Tab","地图")},
         BellKeys={("WASD","移动"),("E","靠近红绳"),("空格","提绳"),("R","回岛")},
         FlightKeys={("Q","乘风"),("空格/Shift","升降"),("G","骑乘"),("K","行记"),("R","回岛")},
@@ -453,7 +453,7 @@ public sealed partial class IslandGame {
         LowAirKeys={("WASD","飞行"),("按住 Q","加速"),("空格","上升"),("Shift","下降"),("E","互动")},
         FreeKeys={("WASD","步行"),("按住 Q","跑步"),("空格","起飞"),("Shift","下降"),("E","回应"),("Tab","地图")},
         GlideKeys={("WASD","步行"),("按住 Q","跑步"),("空格","起飞"),("Shift","下降"),("E","互动"),("J","光路")},
-        CombatKeys={("左键","轻击"),("右键","重击"),("1–4","卷轴"),("G","莲光法术"),("F","护翼反击"),("WASD","闪避"),("X","转向"),("长按 B","静听"),("R","离开")};
+        CombatKeys={("左键","普攻"),("按住右键","选招"),("按住 F","格挡"),("V","闪避"),("X","转向"),("长按 B","静听"),("R","离开")};
     (string key,string label)[] SwimKeys(){
         var pool=meadow.pools.At(p);
         if(pool!=null && !pool.shallow)return rain.CanDive(pool.isle)?SpringKeys:SealedKeys;
@@ -626,12 +626,12 @@ public sealed partial class IslandGame {
         float ky=y+142;
         DrawStyledText(new Rect(x,ky,w,22),"操作速查",textLeft,14,UiGold,a);
         var leftKeys=duel.Active?new[]{
-            ("左键 / 右键","三连轻击 · 蓄力重击"),("1–4","卷轴 · 手记内按 Q 配招"),
-            ("F","护翼反击"),("G",!duel.Arts.CanBloom?"向洪九请教":duel.Arts.Spell+"   "+duel.Petals+" / "+duel.Arts.Petals)
+            ("左键","普攻 · 精准格挡后全反击"),("右键","按住选招 · 松开施展"),
+            ("F","按住格挡 · 不耗体力"),("V","闪避 · "+duel.Arts.EvadeCost+" 体力")
         }:new[]{
             ("WASD / Q","步行 / 按住跑步"),
             ("空格 / Shift",AtBellStage?"升台 / 降台":FlightRules.Free(rain)?"上升 / 下降与下潜":"升降，松开悬停"),
-            ("E / F","互动摇铃 / 坐下护翼"),
+            ("E / Home","互动摇铃 / 静坐"),
             ("B","轻按背包 / 长按轮盘")
         };
         var rightKeys=duel.Active?new[]{

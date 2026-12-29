@@ -1,3 +1,6 @@
+#if VALE_REVIEW
+using Input=ReviewControls;
+#endif
 using UnityEngine;
 using static UnityEngine.Mathf;
 
@@ -21,7 +24,6 @@ public sealed partial class IslandGame {
     readonly InkTrigger trigger=new InkTrigger();
     int pressedSign;
     bool primaryFire;
-    float heavyFire=-1;
     float shoulder;
     // Ease the lens across the firing shoulder, without changing the
     // direction used for aiming. Never pan through a wall or past the
@@ -63,16 +65,17 @@ public sealed partial class IslandGame {
     bool CanFaceInk=>HandsFree && !Input.GetKey(KeyCode.LeftAlt) && !Input.GetKey(KeyCode.RightAlt) &&
         !Input.GetKey(KeyCode.O) && !uiWantReturn && !uiWantCross;
     void PrepareHands(){
+        PrepareWheelArt();
         signs.Sync(new InkArts(dew));
         self.Signs=signs;
     }
     void ResetHands(){
-        trigger.Cancel();signs.ClearField();shoulder=0;primaryFire=false;pressedSign=0;
+        CancelWheel();signs.ClearField();shoulder=0;primaryFire=false;pressedSign=0;
     }
     void HandClock(float dt){
         signs.Sync(duel.Active?duel.Arts:new InkArts(dew));
-        primaryFire=false;heavyFire=-1;pressedSign=0;
-        if(!CanFaceInk || !Application.isFocused){trigger.Cancel();signs.hold.Cancel();}
+        primaryFire=primaryPressed=blockHeld=false;pressedSign=0;
+        if(!CanFight)CancelWheel();
         if(HandsFree){
             signs.echoes.Bind(meadow,clock,this);
             signs.Tick(dt);
@@ -89,28 +92,45 @@ public sealed partial class IslandGame {
         return -1;
     }
     void ReadHands(float dt){
-        if(dt<=0 || !CanFaceInk || !Application.isFocused || Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Tab) ||
+        if(dt<=0 || !CanFight || Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.Tab) ||
            Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.C) ||
            duel.Active && (duel.Retry>0 || Input.GetKey(KeyCode.B))){
-            trigger.Cancel();signs.hold.Cancel();return;
+            CancelWheel();return;
         }
-        int slot=NumberKey();
-        bool shot=trigger.Read(Input.GetMouseButtonDown(0),Input.GetMouseButton(0),
-            MouseLookCaptured && mouseLockGrace<2,dt);
-        bool canCharge=MouseLookCaptured && mouseLockGrace<2 && slot<0 &&
-            !(duel.Active && (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.G)));
-        signs.hold.Read(Input.GetMouseButtonDown(1),Input.GetMouseButton(1),canCharge,dt);
-        if(signs.hold.Held || signs.hold.Ready){trigger.Cancel();shot=false;}
-        if(signs.hold.Ready && (signs.Interval<=0 || duel.Active && duel.Counter>0))heavyFire=signs.hold.Fill;
-        PlayHands(slot,shot);
+        bool evade=DodgeInput();
+        blockHeld=!evade && Input.GetKey(KeyCode.F);
+        if(!duel.Active && signs.defense.Step(dt,signs.Gear,blockHeld,Input.GetKeyDown(KeyCode.F)))
+            signs.echoes.Start(InkEchoes.Kind.Guard,p+Vector3.up,view.transform.forward,life:.38f);
+        if(blockHeld){opening=0;rest=false;}
+        if(evade){CancelWheel();return;}
+        if(wheelFrame){
+            if(wheelRelease>=0)PlayHands(wheelRelease,false);
+            return;
+        }
+        bool locked=MouseLookCaptured && mouseLockGrace<2;
+        bool down=Input.GetMouseButtonDown(0);
+        primaryPressed=down && locked;
+        bool counter=primaryPressed && duel.Active && duel.Counter>0;
+        if(blockHeld || counter){
+            trigger.Cancel();
+            if(counter)primaryFire=true;
+            return;
+        }
+        bool shot=trigger.Read(down,Input.GetMouseButton(0),locked,dt);
+        PlayHands(-1,shot);
     }
     void PlayHands(int slot,bool shot){
         pressedSign=slot<0?0:signs.Request(slot);
+        if(pressedSign==InkManual.Bloom && (!duel.Active || !duel.Ready)){
+            pressedSign=0;
+            Say(duel.Active?"莲光未满    ·    命中或用点莲积攒":"净莲须在交锋中积满莲光后释放");
+            return;
+        }
         if(pressedSign>0 && vitals.mana<signs.ManaCost(pressedSign)){
             Say("法力不足    ·    F3 服药，或使用普通攻击");
             pressedSign=0;
         }
-        primaryFire=(shot && signs.Interval<=0 || heavyFire>=0) && pressedSign==0;
+        primaryFire=shot && signs.Interval<=0 && pressedSign==0;
         if(!primaryFire && pressedSign==0)return;
         if(duel.Active)return;
         if(CanSeekInk && (primaryFire || InkSigns.Offensive(pressedSign))){
@@ -119,14 +139,14 @@ public sealed partial class IslandGame {
             if(inkSearch.Aim.Live && CallInk(inkSearch.Aim,true))return;
         }
         var chest=p+Vector3.up;
-        var hand=self.Palm(heavyFire<0 && primaryFire?signs.Palm:0);
+        var hand=self.Palm(primaryFire?signs.Palm:0);
         if((hand-chest).sqrMagnitude>4)hand=chest;
         var ray=view.transform;
         var aim=(ray.position+ray.forward*(InkSearch.Reach+Vector3.Distance(hand,ray.position))-hand).normalized;
         var arts=new InkArts(dew);
         if(!sailing && !ride.Active){rest=false;opening=0;}
         if(pressedSign>0 && (!arts.Grants(pressedSign) || !vitals.Pay(arts.ManaCost(pressedSign))))return;
-        signs.FreeCast(pressedSign,hand,aim,arts,heavyFire);
+        signs.FreeCast(pressedSign,hand,aim,arts);
         if(pressedSign==InkSigns.Dew || pressedSign==InkSigns.Crane &&
             signs.blessings.pair.Joined==InkSigns.Crane)vitals.Mend();
         if(primaryFire){
@@ -135,7 +155,15 @@ public sealed partial class IslandGame {
         }else SignSound(pressedSign);
     }
     void StrikeSound(int beat){
-        bell.PlayOneShot(chime,beat==4?.32f:.205f);
+        var gear=duel.Active?duel.Arts:signs.Gear;
+        bell.PlayOneShot(chime,beat==4?.32f:gear.Weapon==0?.205f:.13f);
+        if(gear.Weapon>0){
+            var tone=gear.Weapon switch{
+                InkWeapon.Sword=>IslandSound.Fx.String,InkWeapon.Fan=>IslandSound.Fx.Paper,
+                InkWeapon.Spear=>IslandSound.Fx.Bamboo,InkWeapon.Twins=>IslandSound.Fx.Chimes,
+                InkWeapon.Hammer=>IslandSound.Fx.Drum,InkWeapon.Bow=>IslandSound.Fx.Dart,_=>IslandSound.Fx.Leaves};
+            CloseSound(tone,beat>=3?.29f:.18f,Clamp((1.14f-.07f*beat)/gear.Arm.Tempo,.72f,1.49f));
+        }
         CloseSound(IslandSound.Fx.Swoop,beat>=3?.24f:.13f,beat switch{1=>1.37f,2=>1.18f,3=>.98f,_=>.71f});
     }
     void PrimaryBeat(){
@@ -145,9 +173,13 @@ public sealed partial class IslandGame {
         signs.riposte=duel.Countered;
         StrikeSound(duel.Beat);pulseTime=Time.time;
     }
-    void GestureBeat(int id){
+    // Only the simulation knows whether a target and enough projectile
+    // slots were available. A rejected release never pays or starts a timer.
+    void CommitGesture(){
+        int id=duel.UsedSign;
+        if(id==0)return;
+        vitals.Pay(duel.Arts.ManaCost(id));
         signs.Performed(id,.24f);
-        SignSound(id);
     }
     void SignSound(int id){
         if((duel.Active?duel.blessings:signs.blessings).pair.Joined==id)

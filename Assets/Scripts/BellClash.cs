@@ -1,6 +1,9 @@
+#if VALE_REVIEW
+using Input=ReviewControls;
+#endif
 using UnityEngine;
 
-// Hold E for consecutive light strikes, time F to return a thorn.
+// Hold F to block. A fresh left press after a precise block releases the counter.
 // B is a full, deliberately quiet resolution of the same encounter.
 public sealed partial class IslandGame {
     readonly InkDuel duel=new InkDuel();
@@ -22,31 +25,27 @@ public sealed partial class IslandGame {
         }
         if(Input.GetKeyDown(KeyCode.R)){Return(home);return true;}
         if(Input.GetKeyDown(KeyCode.X))LookAtInk(duel.Target>=0?duel.Foes[duel.Target].Position:duel.Origin,true);
-        if(Input.GetKeyDown(KeyCode.F) && duel.Rest<=0)self.Cue(SpiritGestures.Gesture.Stretch);
         bool charged=duel.Ready;
-        bool bloom=Input.GetKeyDown(KeyCode.G);
-        if(bloom && !duel.Arts.CanBloom)Say("向"+InkManual.Teacher(InkManual.Bloom)+" 请教净莲");
-        if(bloom && charged && vitals.mana<TravelerVitals.BloomCost){
-            bloom=false;Say("释放花术需要 30 法力    ·    F3 服药");
-        }
-        var state=duel.Step(dt,p,view.transform.forward,TravelKey(KeyCode.E) && !signs.hold.Held && !signs.hold.Ready,
-            Input.GetKeyDown(KeyCode.F),Input.GetKey(KeyCode.B),bloom,self.Palm(heavyFire<0 && pressedSign==0?signs.Palm:0),pressedSign,primaryFire,heavyFire);
+        var state=duel.Step(dt,p,view.transform.forward,primaryFire,blockHeld,Input.GetKey(KeyCode.B),
+            primaryPressed,self.Palm(pressedSign==0?signs.Palm:0),pressedSign,signs.dodge.Invulnerable,Input.GetKeyDown(KeyCode.F));
         vitals.Record(duel);
-        if(duel.UsedSign>0){vitals.Pay(duel.Arts.ManaCost(duel.UsedSign));GestureBeat(duel.UsedSign);}
+        if(duel.UsedSign>0){CommitGesture();SignSound(duel.UsedSign);}
         else if(duel.Shot)PrimaryBeat();
         if(!charged && duel.Ready && state==InkDuel.End.Playing)CloseSound(IslandSound.Fx.String,.2f,1.51f);
         if(duel.Blossomed){
-            vitals.Pay(TravelerVitals.BloomCost);
             CloseSound(IslandSound.Fx.String,.41f,1.14f);Ring();
         }
         if(duel.Crushed)CloseSound(IslandSound.Fx.Chimes,.31f,duel.Countered?1.18f:.76f);
-        if(duel.Parried)CloseSound(IslandSound.Fx.String,.23f,1.31f);
+        if(duel.Perfect)CloseSound(IslandSound.Fx.Chimes,.35f,1.5f);
+        else if(duel.Parried)CloseSound(IslandSound.Fx.String,.23f,1.31f);
+        if(duel.Evaded)CloseSound(IslandSound.Fx.Swoop,.15f,1.72f);
         if(duel.Hurt>0 && duel.Hurt>=.35f)sound.Play(IslandSound.Fx.Bark,p,.19f,14,.94f,.67f);
         if(duel.Parried){Ring();self.Cue(SpiritGestures.Gesture.CatchLight);}
         if(duel.Hit)bell.PlayOneShot(meadow.stories.BronzeVoice,.16f);
         if(state==InkDuel.End.Playing)return false;
         bool skyFight=duel.Sky;
         int chapter=duel.Chapter;
+        signs.defense=duel.defense;
         FreeInk(state);
         duel.Stop();
         if(state==InkDuel.End.Retreat){
@@ -86,10 +85,10 @@ public sealed partial class IslandGame {
 
         if(duel.Peace>0)ProgressBar(new Rect(r.x+28,r.yMax-14,r.width-56,6),duel.Peace,UiGold,1);
         else if(duel.Guard>0)ProgressBar(new Rect(r.x+28,r.yMax-14,r.width-56,6),Mathf.Clamp01(duel.Guard/duel.GuardLength),UiCeladon,1);
-        else if(duel.Rest>0)ProgressBar(new Rect(r.x+28,r.yMax-14,r.width-56,6),1-Mathf.Clamp01(duel.Rest/InkDuel.GuardDelay),UiMuted,.7f);
+        else if(duel.Rest>0)ProgressBar(new Rect(r.x+28,r.yMax-14,r.width-56,6),1-Mathf.Clamp01(duel.Rest/duel.Arts.GuardRecovery),UiMuted,.7f);
 
         DrawInkLayers(w,h,r);
 
-        DrawKeyStrip(w,h,CombatKeys,true,danger);
+        if(!wheel.Open)DrawKeyStrip(w,h,CombatKeys,true,danger);
     }
 }

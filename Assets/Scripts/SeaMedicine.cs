@@ -69,6 +69,11 @@ internal sealed class TravelerVitals {
     internal int Life(InkDuel duel,DewLedger ledger)=>duel.Active?duel.Hearts:Max(1,MaxLife(duel,ledger)-wounds);
     internal void Join(InkDuel duel)=>duel.RestoreHearts(duel.Arts.Hearts-wounds);
     internal void Record(InkDuel duel){
+        if(duel.Perfect && duel.Arts.Has(5)){
+            energy=Min(100,energy+10);
+            if(energy>=25)spent=false;
+        }
+        if(duel.Evaded && duel.Arts.Has(6))mana=Min(100,mana+4);
         wounds=duel.Arts.Hearts-Max(1,duel.Hearts);
         quiet=0;
     }
@@ -86,6 +91,11 @@ internal sealed class TravelerVitals {
         if(!requested || spent || energy<=0)return false;
         energy=Max(0,energy-dt*9);
         winded=.8f;spent=energy==0;
+        return true;
+    }
+    internal bool PayDodge(int cost){
+        if(cost<=0 || energy<cost)return false;
+        energy-=cost;winded=Max(winded,.88f);spent=energy<=0;
         return true;
     }
     internal void Mend()=>wounds=Max(0,wounds-1);

@@ -95,14 +95,17 @@ internal sealed partial class InkPainter {
                     -forward*(.19f+.95f*(1-fan));
                 var bend=span*.18f-vertical*.31f+forward*.12f;
                 var half=(span*(.9f-v)-vertical*.86f).normalized;
-                Petal(from,end,bend,half*.135f,root,v<.51f?tip:white,a*(1-.38f*v),v*5);
+                if(SolidRoom(18)){
+                    Fold(from,end,half*.182f,bend,root,v<.51f?tip:white,a*(.87f-.45f*v),v*5,Finish.Silk,8);
+                    Petal(from,end,bend,half*.129f,root,white,a*.42f,v*5);
+                }else Petal(from,end,bend,half*.135f,root,v<.51f?tip:white,a*(1-.38f*v),v*5);
                 if(k%2==0)Beam(from,from+end,bend,.041f,tip,white,.8f*a);
                 Stamp(from+end,.12f,tip,a,Mark.Star,1.14f*j);
             }
         }
     }
 
-    void Bolt(Vector3 p,Vector3 dir,int sign,int power,float age){
+    void Bolt(Vector3 p,Vector3 dir,int sign,int power,float age,int index){
         bool heavy=power>=4 && (sign==0 || sign==InkSigns.Ember);
         if(!heavy && sign==0 && power<3)return;
         if(dir.sqrMagnitude<.2f)return;
@@ -110,21 +113,39 @@ internal sealed partial class InkPainter {
         var side=Across(axis);var rise=Vector3.Cross(axis,side);
         var tint=sign>0?Pigment(sign):power==7?mint:honey;
         float trail=Min(1,age*8);
+        if(sign==Stars)Darter(p,side,rise,axis,age,(index&1)==0);
+        if(sign==Return && SolidRoom(42)){
+            for(int k=0;k<3;k++){
+                var d=Polar(side,rise,k*Circle/3+age*13);
+                Fold(p+d*.087f,d*.31f-axis*.71f,Vector3.Cross(axis,d)*.155f,d*.22f,
+                    jade,mint,.92f,k,Finish.Silk);
+            }
+        }
         if(sign==Crane){
-            // SpellFigures draws the folded paper at the physical bolt.
-            for(int j=-1;j<=1;j+=2){
-                var offset=side*(j*.17f);
-                Beam(p-axis*(2.31f*trail)+offset,p+offset,rise*.27f,.053f,honey,white,trail,11);
+            Origami(p,side,rise,axis,.42f,Sin(time*24),1);
+            if(SolidRoom(24))for(int i=-1;i<=1;i+=2){
+                var d=side*(i*.26f);
+                Fold(p+d,-axis*(2.11f*trail),side*.083f,rise*.27f,honey,white,trail,1,Finish.Paper,5);
             }
             return;
         }
-        if(sign==Thunder){Lightning(p-axis*Min(5,age*29),p,age,1);return;}
+        if(sign==Thunder){
+            StormHead(p,axis,age);
+            Lightning(p-axis*Min(5,age*29),p,age,1);
+            return;
+        }
         if(sign==Comet){
-            Beam(p-axis*trail*3,p,rise*.22f,.22f,violet,ice,trail,14);
+            ShootingStar(p,axis,.195f,1,age);
             Flash(p,.59f,white,trail);
         }
-        if(sign==Rain || sign==InkManual.Bloom)
+        if(sign==Rain || sign==InkManual.Bloom){
+            if(SolidRoom(70))for(int k=0;k<5;k++){
+                var d=Polar(side,rise,time*6+k*Circle/5);
+                Fold(p,d*.28f-axis*.45f,Vector3.Cross(axis,d)*.124f,d*.152f,
+                    sign==Rain?peony:sun,tint,1,k,Finish.Silk,5);
+            }
             Stamp(p,.29f,tint,.96f,Mark.Petal,time*6);
+        }
         float width=heavy?.102f:.043f;
         int count=heavy?3:2;
         float len=trail*(heavy?3.34f:2.12f);
@@ -149,7 +170,7 @@ internal sealed partial class InkPainter {
         var side=Across(e.axis);
         var rise=Vector3.Cross(e.axis,side);
         Flash(at,size*Lerp(1.54f,.43f,v),tint,a,.41f+u*.67f);
-        int n=high || surge?17:9;
+        int n=e.sign==0?high?13:9:surge?7:4;
         for(int j=0;j<n;j++){
             float b=Circle*j/n+.21f;
             float dist=size*(.59f+Noise(j)*1.31f);
@@ -159,7 +180,7 @@ internal sealed partial class InkPainter {
             Beam(tail,head,Up*(.16f*v),.037f+size*.028f,tint,j%2==0?white:tint,a,5);
             Stamp(head,.084f*size,tint,a,Mark.Spark,b);
         }
-        if(e.sign==Thunder)Lightning(at+Up*(5.74f-u*2),at,u,Fade(u,.24f));
+        if(e.sign==Thunder)Rainfall(at,u,violet,Mark.Spark,16,.126f,2.63f,2.83f);
         if(e.sign==Rain || e.sign==Crane || e.sign==InkManual.Bloom)
             Rainfall(at,u,tint,Mark.Petal,13,.117f,1.41f,.96f,1.35f);
         if(e.sign==Tide)Rainfall(at,u,sea,Mark.Drop,18,.135f,1.41f,2.82f);

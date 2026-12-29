@@ -8,8 +8,9 @@ using UnityEngine;
 
 public static class ValePlayCheck {
     public static void Build()=>Inspection("FieldInspection","VALE_REVIEW");
+    public static void BuildWheel()=>Inspection("WheelInspection","VALE_REVIEW","WHEEL_REVIEW");
     public static void BuildSky()=>Inspection("CloudInspection","SKY_REVIEW");
-    static void Inspection(string name,string define){
+    static void Inspection(string name,params string[] defines){
         if(!Application.isBatchMode)throw new InvalidOperationException("Batch mode only");
         string company=PlayerSettings.companyName,product=PlayerSettings.productName;
         var screen=PlayerSettings.fullScreenMode;
@@ -23,7 +24,7 @@ public static class ValePlayCheck {
             var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
                 scenes=new[]{"Assets/Scenes/Meadow.unity"},target=BuildTarget.StandaloneWindows64,
                 locationPathName="Build/"+name+"/Review.exe",options=BuildOptions.None,
-                extraScriptingDefines=new[]{define}
+                extraScriptingDefines=defines
             });
             if(report.summary.result!=BuildResult.Succeeded)throw new InvalidOperationException("Review "+report.summary.result);
         }finally{
@@ -39,7 +40,9 @@ using System.Collections;
 using UnityEngine;
 
 public sealed partial class IslandGame {
-#if SKY_REVIEW
+#if WHEEL_REVIEW
+    const string InspectionName="WheelInspection";
+#elif SKY_REVIEW
     const string InspectionName="CloudInspection";
 #else
     const string InspectionName="FieldInspection";
@@ -372,9 +375,11 @@ public sealed partial class IslandGame {
                 RenderProof(Path.Combine(root,"Ink.png"));
                 int casts=0;
                 for(int i=0;i<360 && duel.Active;i++){
-                    yield return Hold(1,KeyCode.E);
+                    ReviewControls.Frame(left:true);
+                    yield return null;
                     if(duel.Shot && ++casts==1)RenderProof(Path.Combine(root,"Cast.png"));
                 }
+                ReviewControls.Frame();
                 yield return Hold(26);
                 FieldNeed(casts>0 && !duel.Active && grounded && rain.Restored(0,site) && rain.MainSteps(0)==1,
                     $"first purification in {casts} casts");
@@ -384,6 +389,7 @@ public sealed partial class IslandGame {
                 RenderProof(Path.Combine(root,"Clear.png"));
             }
         }finally{
+            ReviewControls.Stop();
             stepKey=stepModifier=KeyCode.None;checkingSteps=false;
         }
         if(first)yield break;
@@ -423,7 +429,12 @@ public sealed partial class IslandGame {
         for(int i=0;i<720 && (!enabled || !CanDescend);i++)yield return null;
         FieldNeed(enabled && DewReady && CanDescend,"arrived on a healed shore");
         yield return Frames(42);
-#if SKY_REVIEW
+#if WHEEL_REVIEW
+        yield return BattleCheck(root);
+        Debug.Log("WHEEL PLAYER PASS");
+        FinishReview(0);
+        yield break;
+#elif SKY_REVIEW
         yield return CloudInspection(root);
 #else
         IEnumerator Still(string name){

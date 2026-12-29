@@ -32,8 +32,12 @@ public sealed partial class IslandGame {
     LookCapture lookCapture;
     bool lastCursorFree;
     int mouseLockGrace;
-    bool MouseLookCaptured=>Cursor.lockState==CursorLockMode.Locked;
-    bool MouseLookReady=>MouseLookCaptured && mouseLockGrace==0 && Application.isFocused && !WantsCursorFree;
+    bool MouseLookCaptured=>
+#if VALE_REVIEW
+        ReviewControls.Active?ReviewControls.Focused:
+#endif
+        Cursor.lockState==CursorLockMode.Locked;
+    bool MouseLookReady=>!wheelFrame && MouseLookCaptured && mouseLockGrace==0 && Application.isFocused && !WantsCursorFree;
     bool MouseLooking=>MouseLookReady &&
         (Mathf.Abs(Input.GetAxisRaw("Mouse X"))>.02f || Mathf.Abs(Input.GetAxisRaw("Mouse Y"))>.02f);
 
@@ -50,7 +54,7 @@ public sealed partial class IslandGame {
         if(Cursor.lockState!=CursorLockMode.None)Cursor.lockState=CursorLockMode.None;
         if(!Cursor.visible)Cursor.visible=true;
         mouseLockGrace=0;
-        trigger.Cancel();
+        CancelWheel();
     }
     void ReleaseMouseLook(){
         lastCursorFree=false;
@@ -59,6 +63,14 @@ public sealed partial class IslandGame {
     }
     void OnDisable()=>ReleaseMouseLook();
     void StepCursorCapture(){
+#if VALE_REVIEW
+        // A background review player must never take the desktop pointer.
+        if(ReviewControls.Active){
+            mouseLockGrace=0;
+            if(WantsCursorFree || !ReviewControls.Focused)CancelWheel();
+            return;
+        }
+#endif
         if(mouseLockGrace>0)mouseLockGrace--;
         bool blocked=WantsCursorFree;
         bool down=Input.GetMouseButtonDown(0) && new Rect(0,0,Screen.width,Screen.height).Contains(Input.mousePosition);

@@ -59,20 +59,20 @@ public sealed partial class IslandGame {
         if(index>=ChartTrail)return MarkGoal(index-ChartTrail);
         if(index==WeatherTrail)return WeatherGoal();
         int step=dew.story[index];
-        if(step==0)return new DewGoal(index,kin.Heart,"V 听听雨后的心愿");
+        if(step==0)return new DewGoal(index,kin.Heart,"E 听听雨后的心愿");
         switch(index){
             case 0:
-                if(step==1)return new DewGoal(0,kin.Sites[6],"停下，按住 V 陪小兔等一等",DewAct.Wait);
-                if(step==2)return new DewGoal(0,craft.Home+craft.OnGrass(Vector3.right*2.9f),"V 在花园里铺干草",DewAct.Home,3);
-                return new DewGoal(0,kin.Heart,"V 带两只小兔回家");
+                if(step==1)return new DewGoal(0,kin.Sites[6],"停下，按住 E 陪小兔等一等",DewAct.Wait);
+                if(step==2)return new DewGoal(0,craft.Home+craft.OnGrass(Vector3.right*2.9f),"E 在花园里铺干草",DewAct.Home,3);
+                return new DewGoal(0,kin.Heart,"E 带两只小兔回家");
             case 1:
                 if(step==1)return MarkGoal(2);
-                if(step==2)return new DewGoal(1,kin.Sites[1],"按住 V 种下信纸",DewAct.Plant);
-                return new DewGoal(1,kin.Heart,"V 读读新长出的第一封信");
+                if(step==2)return new DewGoal(1,kin.Sites[1],"按住 E 种下信纸",DewAct.Plant);
+                return new DewGoal(1,kin.Heart,"E 读读新长出的第一封信");
             case 2:
                 if(step==1)return MarkGoal(4);
-                if(step==2)return new DewGoal(2,SkiffDock,"V 装上灯芯，登船",DewAct.Sail,4);
-                return new DewGoal(2,sailing?SkiffFinish:SkiffDock,sailing?"WASD 划向对岸花灯":"V 回到小船上",DewAct.Sail,sailing?1.65f:4);
+                if(step==2)return new DewGoal(2,SkiffDock,"E 装上灯芯，登船",DewAct.Sail,4);
+                return new DewGoal(2,sailing?SkiffFinish:SkiffDock,sailing?"WASD 划向对岸花灯":"E 回到小船上",DewAct.Sail,sailing?1.65f:4);
             case 3:
                 if(step==4)return MarkGoal(15);
                 var ring=CloudFlight.Nearest(CloudFlight.Harps[step==1?0:step==2?1:9],p);
@@ -80,15 +80,15 @@ public sealed partial class IslandGame {
             case 4:
                 if(step==1)return MarkGoal(9);
                 if(step==2)return MarkGoal(17);
-                return new DewGoal(4,kin.Heart,"V 把星光抖落在伞上");
+                return new DewGoal(4,kin.Heart,"E 把星光抖落在伞上");
             case 5:
                 if(step==1)return MarkGoal(10);
-                if(step==2)return new DewGoal(5,deep.Active?deep.Encounter:default,"按住 V 听完鲸歌",DewAct.Sing,13);
-                return new DewGoal(5,DeepSea.Arrival(5),"V 在入口回应远方的鲸",DewAct.Sing,6);
+                if(step==2)return new DewGoal(5,deep.Active?deep.Encounter:default,"按住 E 听完鲸歌",DewAct.Sing,13);
+                return new DewGoal(5,DeepSea.Arrival(5),"E 在入口回应远方的鲸",DewAct.Sing,6);
             default:
-                if(step==7)return new DewGoal(6,kin.Heart,"V 把六张画交给门里的人");
+                if(step==7)return new DewGoal(6,kin.Heart,"E 把六张画交给门里的人");
                 int next=dew.NextPage;
-                return new DewGoal(next,kin.Heart,"V 拍下这里的风景 · "+step+" / 6",DewAct.Photo,6);
+                return new DewGoal(next,kin.Heart,"E 拍下这里的风景 · "+step+" / 6",DewAct.Photo,6);
         }
     }
     bool InDewRegion(DewGoal goal){

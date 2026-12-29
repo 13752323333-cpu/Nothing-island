@@ -9,8 +9,8 @@ using static UnityEngine.Mathf;
 internal sealed partial class InkDuel {
     internal void StudyClock(SpellForm cue,float age){
         Bloom=cue==SpellForm.Bloom?Max(0,.84f-age):0;
-        GuardLength=GuardTime;
-        Guard=cue==SpellForm.Guard?Max(0,GuardTime-age):0;
+        GuardLength=.68f;
+        Guard=cue==SpellForm.Guard?Max(0,GuardLength-age):0;
         Counter=cue==SpellForm.Parry?Max(0,1.1f-age):0;
         Hurt=cue==SpellForm.Hurt?Max(0,.4f-age):0;
     }
@@ -18,12 +18,12 @@ internal sealed partial class InkDuel {
 
 public static class CastingChecks {
     static readonly SpellForm[] Forms=(SpellForm[])Enum.GetValues(typeof(SpellForm));
-    internal static void Pose(Spirit actor,SpellForm action,int frame,float dt,Vector3 p,float yaw=0,bool fly=false,float clock=0,float speed=0){
+    internal static void Pose(Spirit actor,SpellForm action,int frame,float dt,Vector3 p,float yaw=0,bool fly=false,float clock=0,float speed=0,InkArts arts=default){
         actor.Signs??=new InkSigns();
         actor.Casting??=new InkDuel();
         if(frame==-1 || frame==0){
             actor.Signs.ClearField();
-            actor.Casting.Begin(0,p+Vector3.forward*7,p,Vector3.forward);
+            actor.Casting.Begin(0,p+Vector3.forward*7,p,Vector3.forward,arts);
         }
         var hand=actor.Signs;
         hand.Tick(dt);
@@ -31,7 +31,6 @@ public static class CastingChecks {
         actor.Casting.StudyClock(frame<0?SpellForm.Left:action,Max(t,0));
         if(action==SpellForm.Windup){
             hand.hold.Read(frame==0,t>=0 && t<.79f,true,dt);
-            if(hand.hold.Ready)hand.hold.Cancel();
         }else if(frame==0){
             if(action is SpellForm.Left or SpellForm.Right or SpellForm.Pair or SpellForm.Heavy or SpellForm.Counter){
                 hand.rhythm.Land(action switch{SpellForm.Left=>1,SpellForm.Right=>2,SpellForm.Pair=>3,_=>4});
@@ -150,6 +149,23 @@ public static class CastingChecks {
         Debug.Log($"PASS spell mesh {peak} peak vertices, including simultaneous projectiles");
     }
 
+    static void WeaponPoses(Spirit who,int hz,bool fly){
+        var bag=new DewLedger{dew=400};
+        var place=fly?Vector3.up*4:Vector3.zero;
+        for(int id=1;id<=InkWeapon.Count;id++){
+            bag.BuyWeapon(id-1,id);bag.EquipWeapon(id);
+            var arts=new InkArts(bag);
+            foreach(var cue in new[]{SpellForm.Left,SpellForm.Right,SpellForm.Pair}){
+                var sample=new Sample(who.CostumeRig);
+                for(int frame=-hz/3;frame<hz;frame++){
+                    Pose(who,cue,frame,1f/hz,place,0,fly,arts:arts);
+                    sample.Frame(who,frame,hz,fly);
+                }
+                if(!sample.Valid)throw new InvalidOperationException($"Weapon {id} {cue} at {hz} Hz, flying {fly}: {sample}");
+            }
+        }
+    }
+
     [UnityEditor.MenuItem("Kongling/Player/Check spell motion")]
     public static void Run(){
         var who=new Spirit(false);
@@ -159,6 +175,7 @@ public static class CastingChecks {
                 who.SetAppearance(male);
                 foreach(int hz in new[]{24,60,120})Chain(who,hz);
                 foreach(bool fly in new[]{false,true})foreach(int hz in new[]{24,60,120}){
+                    WeaponPoses(who,hz,fly);
                     float speed=0;
                     foreach(var cue in Forms){
                         var measure=new Sample(who.CostumeRig);
@@ -180,6 +197,7 @@ public static class CastingChecks {
                     Debug.Log($"STEP spells {male}/{fly}/{hz}, peak arm {speed:F2} deg/s");
                 }
             }
+            Debug.Log("Weapon poses passed, 7 weapons x 3 strikes x two rigs, grounded and flying at 24, 60 and 120 Hz.");
             Geometry(who);
         }finally{UnityEngine.Object.DestroyImmediate(who.root.gameObject);}
         if(errors>0)throw new InvalidOperationException($"Spell poses failed {errors} of {Forms.Length*12}");

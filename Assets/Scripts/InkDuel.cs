@@ -18,7 +18,7 @@ internal sealed partial class InkDuel {
         public float Life;
         public int Owner;
         public bool Friendly,Lotus,Returned;
-        public bool Swing,Heavy,Relay,Wet;
+        public bool Swing,Heavy,Relay,Wet,Finish;
         public int Power,Sign;
     }
     public readonly Shade[] Foes={new Shade(),new Shade(),new Shade()};
@@ -30,7 +30,6 @@ internal sealed partial class InkDuel {
     public Vector3 Origin {get;private set;}
     public float Age {get;private set;}
     public float Guard {get;private set;}
-    public float Rest {get;private set;}
     public float Grace {get;private set;}
     public float Peace {get;private set;}
     public float Fired {get;private set;}
@@ -46,17 +45,17 @@ internal sealed partial class InkDuel {
     public string Warning=>Wild?InkMood.Whisper[Mood]:Chapter==0?
         "雷声早就停了。留在它耳边的，是一小缕墨。":Sky?"那是我系的结。先让两侧的墨翼松开，我会和你一起。":
         Chapter==2?"灯一亮，影子就从灯罩里钻出来了。看它眼里的红光，亮起来就躲开。":
-        "小雀的声音被它们吞下去了。红光快碰到你时，按 F 把声音送回去。";
+        "小雀的声音被它们吞下去了。红光快碰到你时，按 F 挡住它，再点左键反击。";
     Vector3 right,forward,previous;
-    internal const float GuardTime=.68f,StrongGuard=.33f,HitRadius=.89f,FanAngle=22;
+    internal const float HitRadius=.89f,FanAngle=22;
     public void Stop(){
-        Chapter=-1;Target=-1;Mood=-1;ResetRhythm();echoes=null;blessings=default;LitStrike=false;
+        Chapter=-1;Target=-1;Mood=-1;defense=default;Perfect=Evaded=false;ResetRhythm();echoes=null;blessings=default;LitStrike=false;
         Reaction=Combo.None;ReactionTime=0;Reacted=consecutive=0;spentFrost=false;
         System.Array.Clear(Sparks,0,Sparks.Length);
     }
     public void Begin(int chapter,Vector3 origin,Vector3 player,Vector3 look,InkArts arts=default,int mood=0,int rounds=0){
         Stop();Chapter=chapter;Origin=origin;
-        Age=Guard=Rest=Grace=Peace=Fired=Hurt=Retry=0;
+        Age=Guard=Grace=Peace=Fired=Hurt=Retry=0;
         Shot=Hit=Parried=false;
         Arts=arts;Petals=arts.StartPetals;strokes=UsedSign=0;Blossomed=false;Frost=Lull=Bloom=0;
         Hearts=arts.Hearts;
@@ -102,10 +101,10 @@ internal sealed partial class InkDuel {
         }
         return result;
     }
-    bool Emit(Vector3 start,Vector3 v,int owner,bool friendly,int power=1,bool lotus=false,bool swing=false,int sign=0,bool heavy=false,bool relay=false){
+    bool Emit(Vector3 start,Vector3 v,int owner,bool friendly,int power=1,bool lotus=false,bool swing=false,int sign=0,bool heavy=false,bool relay=false,bool finish=false){
         for(int k=0;k<Sparks.Length;k++){
             if(Sparks[k].Life>0)continue;
-            Sparks[k]=new Spark{At=start,Velocity=v,Owner=owner,Friendly=friendly,Power=power,Life=4.5f,Lotus=lotus,Swing=swing,Sign=sign,Heavy=heavy,Relay=relay};
+            Sparks[k]=new Spark{At=start,Velocity=v,Owner=owner,Friendly=friendly,Power=power,Life=4.5f,Lotus=lotus,Swing=swing,Sign=sign,Heavy=heavy,Relay=relay,Finish=finish};
             return true;
         }
         return false;
@@ -168,7 +167,7 @@ internal sealed partial class InkDuel {
             }
         }
     }
-    void Advance(ref Spark shot,float dt,Vector3 chest,Vector3 aim){
+    void Advance(ref Spark shot,float dt,Vector3 chest,Vector3 aim,bool evading){
         if(shot.Life<=0 || Frost>0 && !shot.Friendly)return;
         shot.Life-=dt;
         if(shot.Friendly){
@@ -179,12 +178,13 @@ internal sealed partial class InkDuel {
             if(shot.Swing && shot.Life>4.30f){
                 shot.At+=shot.Velocity*dt;return;
             }
-            float speed=shot.Heavy?35:29;
+            float speed=shot.Heavy?38:shot.Sign==0 && !shot.Returned && !shot.Lotus?Arts.Arm.Speed:29;
             shot.Velocity=(foe.Position-shot.At).normalized*speed;
             shot.At=Vector3.MoveTowards(shot.At,foe.Position,dt*speed);
             if((shot.At-foe.Position).sqrMagnitude>.6f)return;
             if(shot.Heavy)Crushed=true;
             if((shot.Heavy && shot.Power>=4) || shot.Sign==InkSigns.Thunder)Interrupt(foe);
+            if(shot.Finish)FinishStrike(shot.Owner);
             Impact(shot,foe.Position);
             if(shot.Relay)Relay(shot.Owner);
             LinkLight(shot);
@@ -203,18 +203,12 @@ internal sealed partial class InkDuel {
         var prior=shot.At;shot.At+=shot.Velocity*dt;
         if(!Swept(prior-previous,shot.At-chest))return;
         shot.Life=0;
-        if(Guard>0){
-            int sender=shot.Owner;
-            if((Protected && sender==0) || Foes[sender].Hearts<=0)sender=Pick(chest,aim);
-            if(sender>=0){
-                Parried=true;shot.Friendly=shot.Returned=true;shot.Owner=sender;shot.Life=3;
-                shot.Power=PreciseGuard?3:2;
-                if(PreciseGuard)Counter=1.1f;
-                echoes?.Start(InkEchoes.Kind.Return,chest-shot.Velocity.normalized*.83f,-shot.Velocity,
-                    InkSigns.Return,PreciseGuard?3:2,.69f);
-                Gather(1);
-            }
-        }else if(Grace<=0 && Hearts>0){
+        if(evading){
+            if(!Evaded && Arts.Has(9))Gather(1);
+            Evaded=true;
+            echoes?.Start(InkEchoes.Kind.Leaf,chest,shot.Velocity,InkSigns.Return,life:.36f);
+        }else if(Blocking || Guard>0)Block(ref shot,chest,aim);
+        else if(Grace<=0 && Hearts>0){
             if(blessings.Block()){
                 echoes?.Start(InkEchoes.Kind.Leaf,chest-shot.Velocity.normalized*.87f,-shot.Velocity,InkSigns.Bamboo);
                 return;
@@ -223,8 +217,9 @@ internal sealed partial class InkDuel {
             echoes?.Start(InkEchoes.Kind.Hurt,chest,shot.Velocity,life:.53f);
         }
     }
-    public End Step(float dt,Vector3 p,Vector3 aim,bool ring,bool guard,bool soothe,bool blossom=false,Vector3? palm=null,int sign=0,bool primary=false,float heavy=-1){
-        Shot=Parried=Hit=Blossomed=Countered=Crushed=LitStrike=false;UsedSign=0;
+    public End Step(float dt,Vector3 p,Vector3 aim,bool primary,bool guard,bool soothe,
+        bool pressed=false,Vector3? palm=null,int sign=0,bool evading=false,bool guardPress=true){
+        Shot=Parried=Perfect=Evaded=Hit=Blossomed=Countered=Crushed=LitStrike=false;UsedSign=0;
         rhythm.Tick(dt);Counter=Max(0,Counter-dt);
         if(!Active || (p-Origin).sqrMagnitude>32*32)return End.Retreat;
         var chest=p+Vector3.up;
@@ -238,13 +233,11 @@ internal sealed partial class InkDuel {
             if(Retry==0){Hearts=Arts.Hearts;Grace=2.2f;}
             return End.Playing;
         }
-        Age+=dt;Guard=Max(0,Guard-dt);Rest=Max(0,Rest-dt);Fired=Max(0,Fired-dt);
+        Age+=dt;Guard=Max(0,Guard-dt);Fired=Max(0,Fired-dt);
         Bloom=Max(0,Bloom-dt);Lull=Max(0,Lull-dt);Frost=Max(0,Frost-dt);
         blessings.Tick(dt);
-        if(guard && Rest<=0 && !soothe){
-            RaiseGuard(Arts.Guard);
+        if(defense.Step(dt,Arts,guard && !soothe && !evading,guardPress))
             echoes?.Start(InkEchoes.Kind.Guard,chest,aim,life:.38f);
-        }
         for(int i=0;i<Count;i++){
             var foe=Foes[i];
             if(foe.Hearts<=0)continue;
@@ -260,27 +253,29 @@ internal sealed partial class InkDuel {
             if(foe.Next<=0)Cast(i);
         }
         Target=Pick(chest,aim);
-        if(Target>=0 && !soothe && (primary || heavy>=0 || sign>0 || !(Wild || Chapter==0) || Age>=.44f)){
+        if(Target>=0 && !soothe && !evading && (primary || sign>0)){
             var hand=palm.HasValue && (palm.Value-chest).sqrMagnitude<4?palm.Value:chest;
-            if(sign>0)HandSign(sign,hand,aim);
-            else if(blossom && Ready)Release(hand,aim);
-            if(UsedSign==0 && !Blossomed){
-                if(heavy>=0 && (Fired<=0 || Counter>0))Heavy(hand,aim,heavy);
-                else if(heavy<0 && (ring || primary) && Fired<=0)Sing(hand,aim);
+            if(primary && pressed && Counter>0)Heavy(hand,aim,true);
+            else if(!Blocking){
+                if(sign>0)HandSign(sign,hand,aim);
+                else if(primary && Fired<=0){
+                    if(blessings.fire>0)Heavy(hand,aim,false);
+                    else Sing(hand,aim);
+                }
             }
-            RecordCast(hand,aim,heavy);
+            RecordCast(hand,aim);
         }
         for(int k=0;k<Sparks.Length;k++){
             ref var bolt=ref Sparks[k];
             if(bolt.Life<=0)continue;
             var before=bolt.At;
-            Advance(ref bolt,dt,chest,aim);
+            Advance(ref bolt,dt,chest,aim,evading);
             if(!bolt.Wet && echoes!=null)bolt.Wet=echoes.Skim(before,bolt.At,bolt.Heavy || bolt.Sign==InkSigns.Thunder);
         }
         previous=chest;
         if(Pick(chest,aim)<0)return End.Cleared;
         if(Hearts==0){
-            Retry=1.6f;Guard=Rest=Fired=Frost=Lull=Bloom=0;
+            Retry=1.6f;defense=default;Guard=Fired=Frost=Lull=Bloom=0;
             consecutive=0;ReactionTime=0;ResetRhythm();blessings=default;
             System.Array.Clear(Sparks,0,Sparks.Length);
         }

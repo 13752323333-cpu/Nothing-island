@@ -6,7 +6,7 @@ public sealed partial class IslandGame {
         if(!live){
             DewText(x,y,490,"雾杉岛的林间花园",24);
             DewCopy(x,y+65,475,97,"这儿有八处空位给你安放喜欢的东西。摆件只需兑换一次。试摆不会扣钱，收起以后还能再放回来。",18);
-            DewCopy(x,y+174,470,134,"花圃和风铃可以直接使用。摆好苔花圃，走近按 V 浇水。每过一分钟可以再浇一次，第三次花就开了。",17);
+            DewCopy(x,y+174,470,134,"花圃和风铃可以直接使用。摆好苔花圃，走近按 E 浇水。每过一分钟可以再浇一次，第三次花就开了。",17);
             DewText(x,y+327,504,"初次摆放每种设计    ·    雨露 +3",16,UiGold);
             DewText(x,y+368,510,"按 R 回到雾杉岛岸边。",16,UiMuted);
             x+=584;
@@ -74,7 +74,7 @@ public sealed partial class IslandGame {
         if(ActionButton(new Rect(x+246,y+357,101,39),"转右"))fitYaw-=39;
         x+=389;
         DewText(x,y,410,(jewelOnly?"单看    /    ":showEquipped?"已取下    /    ":"试穿    /    ")+DewLedger.Clothes[styleChoice],21,UiGold);
-        if(styleChoice<6 && ActionButton(new Rect(x+429,y-3,177,35),jewelOnly?"F   返回试穿":"F   单看首饰",fontSize:16))TurnJewel();
+        if(styleChoice<6 && ActionButton(new Rect(x+429,y-3,177,35),jewelOnly?"F   返回试穿":"F   单看法器",fontSize:16))TurnJewel();
         for(int i=0;i<4;i++){
             DewText(x,y+60+i*67,74,DewLedger.Slots[i],16,UiCeladon);
             for(int j=0;j<3;j++){

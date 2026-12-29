@@ -91,7 +91,7 @@ public sealed partial class IslandGame {
         var place=NameOf(i)+"   ·   "+IslandFolk.Roles[i];
         DrawStyledText(new Rect(left,rect.y+10,104,34),name,textLeft,24,UiGold,1);
         DrawStyledText(new Rect(left+94,rect.y+13,287,30),place,textLeft,15,UiMuted,1);
-        if(dew!=null && ActionButton(new Rect(rect.xMax-484,rect.y+10,120,32),"K   学招",false,true,1,15))lessonRequest=true;
+        if(dew!=null && ActionButton(new Rect(rect.xMax-484,rect.y+10,120,32),"K   武学铺",false,true,1,15))lessonRequest=true;
         FolkShopButtons(rect);
         Hairline(left,rect.y+49,width-72);
         DrawStyledText(new Rect(left,rect.y+56,width-72,43),villagers.Line,textLeft,MeasureWidth(villagers.Line,textLeft,20)>width-72?18:20,UiIvory,1);

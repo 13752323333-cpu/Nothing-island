@@ -4,12 +4,11 @@ using static UnityEngine.Mathf;
 internal sealed partial class InkDuel {
     internal int UsedSign {get;private set;}
     internal float GuardLength {get;private set;}
-    internal bool PreciseGuard=>Guard>0 && Guard>GuardLength-StrongGuard;
     internal float Frost {get;private set;}
     // A ward or an unopened flower belongs to the traveller, even when
     // the stain rises one beat after the gesture.
     internal void Carry(InkSigns hands){
-        echoes=hands.echoes;
+        echoes=hands.echoes;defense=hands.defense;hands.defense=default;
         blessings=hands.blessings;hands.blessings=default;
         if(hands.Warding>Guard){Guard=hands.Warding;GuardLength=hands.WardLength;}
         Frost=hands.Cold;Lull=Max(blessings.dream,Max(Lull,Frost));
@@ -23,12 +22,15 @@ internal sealed partial class InkDuel {
     // A shorter guard or mist screen must never trim a pre-cast ward.
     void RaiseGuard(float duration){
         if(duration>Guard)Guard=GuardLength=duration;
-        Rest=Max(Rest,GuardDelay);
     }
     void HandSign(int id,Vector3 hand,Vector3 aim){
         var technique=Arts.Equipped(id);
         if(technique==null)return;
-        if(id>InkManual.Bloom){
+        if(id==InkManual.Bloom){
+            if(!Ready)return;
+            Release(hand,aim);
+            if(!Blossomed)return;
+        }else if(id>InkManual.Bloom){
             if(!ContinueScroll(id,hand,aim,technique))return;
         }else if(InkSigns.Offensive(id)){
             int count=(int)technique.Power;

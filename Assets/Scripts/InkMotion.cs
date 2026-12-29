@@ -21,7 +21,7 @@ internal sealed partial class WindMotes {
                 }
                 continue;
             }
-            var tail=at-bolt.aim*Min(1.9f,.07f+29*(1.22f-bolt.time));
+            var tail=at-bolt.aim*Min(1.9f,.07f+bolt.speed*Max(0,InkSigns.FlightTime-bolt.time));
             Ray(tail,at,lens.up*.075f,.194f,C(0x4b81fc),color,.96f,t,12);
             Ray(tail,at,-lens.up*.17f,.073f,C(0xffd193),pale,.78f,t,11);
             Dot(at,.59f,color,.88f,Ink.Fog,t);
