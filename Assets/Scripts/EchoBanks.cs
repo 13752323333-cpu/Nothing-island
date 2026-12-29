@@ -6,10 +6,6 @@ using static EchoPassage;
 // The surface forest, waterline and mineral colour repeat underground.
 // These details grow from rock lips and wet ledges, clear of the lamp routes.
 internal sealed partial class EchoGrotto {
-    Color ShoreTint=>C(plan.Bank switch {
-        0=>0x86efc7,1=>0xffd477,2=>0x61dfaa,3=>0xff9eba,
-        4=>0xff9866,5=>0xb0b4ff,_=>0x79e8fb
-    });
 
     // A small shelf carries the falling water back to the side of the cavern.
     void SpringLip(ForestMesh m,int side,float z){
@@ -35,7 +31,7 @@ internal sealed partial class EchoGrotto {
 
     void ShoreDetails(){
         var m=new ForestMesh(plan.seed+439,Detail.Distant);
-        var tint=ShoreTint;
+        var tint=Color.Lerp(light,spark,.36f);
         void Tip(Vector3 q,float r,Color c){
             m.Oval(q,new Vector3(r,.136f+r,r),c,4,6,3);
             haze.EchoHalo(q,c,r*7);

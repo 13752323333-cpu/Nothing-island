@@ -12,7 +12,7 @@ internal sealed class EchoPilot {
     internal float Speed {get;private set;}
     internal float Floor {get;private set;}
     Vector3 velocity,arm,last;
-    float boom,lift;
+    float boom,lift,shoulder;
     internal bool OnFoot=>lift<=.001f && Abs(Local.y-Floor)<.27f;
     internal float Pace(bool quick)=>OnFoot?FootTravel.Speed(quick):quick?9.5f:5.35f;
     internal EchoPilot(EchoGrotto cave,IslandPools pools){
@@ -28,7 +28,7 @@ internal sealed class EchoPilot {
         motor.Reset(EchoGrotto.Origin+start);
         var dir=plan.Ground(0,z+11)-start;
         yaw=face=Atan2(dir.x,dir.z)*Rad2Deg;pitch=7.5f;
-        velocity=arm=Vector3.zero;Speed=lift=boom=0;
+        velocity=arm=Vector3.zero;Speed=lift=boom=shoulder=0;
     }
     internal void Move(Vector3 wish,float vertical,float dt){
         var p=Local;
@@ -59,14 +59,26 @@ internal sealed class EchoPilot {
         bool grounded=OnFoot;
         float surface=grounded?IslandContact.Surface(point,.54f):Floor;
         hero.Put(point,face,Speed,grounded?0:1,time,surface,onFoot:grounded);
-        camera.fieldOfView=63;
-        var focus=point+Vector3.up*1.51f;
-        var back=Quaternion.Euler(pitch,yaw,0)*Vector3.back;
-        var eye=IslandContact.FollowPosition(focus,back,5.32f,dt,ref boom,ref arm,focus-last);
-        last=focus;
-        camera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(focus-eye));
         room.Shadow(Local);
         Shader.SetGlobalVector("_Traveller",point);
         Shader.SetGlobalFloat("_Breeze",time);
+        Frame(camera,dt);
+    }
+    internal void Frame(Camera camera,float dt){
+        var point=motor.Feet;
+        camera.fieldOfView=63;
+        var focus=point+Vector3.up*1.51f;
+        // Ease across the right shoulder as the tunnel opens. The wing used to
+        // hide the middle lamp from directly in front. Sweep the full offset
+        // boom against the existing hull; never displace an already safe eye.
+        var view=Quaternion.Euler(pitch,yaw,0);
+        float open=VistaFade.Rise(7.3f,13.6f,plan.Radius(Local.z));
+        shoulder=Lerp(shoulder,.342f*open,boom<=0?1:1-Exp(-dt*6));
+        var back=view*(Vector3.back+Vector3.right*shoulder).normalized;
+        var eye=IslandContact.FollowPosition(focus,back,5.32f,dt,ref boom,ref arm,focus-last);
+        last=focus;
+        float shift=shoulder*Max(0,Vector3.Dot(eye-focus,view*Vector3.back));
+        var aim=focus+view*Vector3.right*shift;
+        camera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
     }
 }

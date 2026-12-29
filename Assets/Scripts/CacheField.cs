@@ -51,6 +51,22 @@ internal sealed class CacheField : IDisposable {
     }
     internal static Quaternion Facing(int island,int slot)=>
         Quaternion.Euler(0,Marks[island*DewLedger.CacheCount+slot].y,0);
+    // Slots 3 and 4 are permanent. Consume the vegetation rolls first and
+    // reserve their approach in both the visual atlas and the collision atlas.
+    internal static bool InEntrance(int island,Vector3 local,bool tall){
+        for(int slot=3;slot<=4;slot++){
+            var mark=Marks[island*DewLedger.CacheCount+slot];
+            float dx=local.x-mark.x,dz=local.z-mark.z;
+            if(dx*dx+dz*dz>225)continue;
+            float yaw=mark.y*Deg2Rad,c=Cos(yaw),s=Sin(yaw);
+            float x=dx*c-dz*s,z=dx*s+dz*c;
+            float length=(slot==3?6.65f:7.75f)+(tall?3.25f:1.24f);
+            float r=tall?2.94f:1.43f;
+            z-=Clamp(z,-.94f,length);
+            if(x*x+z*z<r*r)return true;
+        }
+        return false;
+    }
     internal sealed class Box {
         internal Transform root,lid,seal,glint;
         internal Vector3 Foot=>root.position;

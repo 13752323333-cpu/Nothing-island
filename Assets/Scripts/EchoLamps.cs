@@ -24,8 +24,21 @@ internal sealed partial class EchoGrotto {
             if(!end){
                 int n=plan.Mark(i);
                 var center=foot+Y*2.37f;
+                // A dark enamel inset separates the count from a bright
+                // waterfall. The seeds have faces on both sides of the dial.
+                m.Tube(center-Z*.047f,center+Z*.047f,1.051f,1.051f,rock*.59f,24,9,false);
                 Ring(m,center,X*1.08f,Y*1.08f,.078f,Rim,6);
-                Ring(m,center,X*.961f,Y*.961f,.028f,light,5);
+                for(int s=-1;s<=1;s+=2){
+                    var face=center+Z*(s*.067f);
+                    Ring(m,face,X*.943f,Y*.943f,.022f,light,5,24);
+                    for(int n0=-3;n0<=3;n0++){
+                        float angle=n0*PI/12;
+                        var ray=X*Sin(angle)+Y*Cos(angle);
+                        var tangent=X*Cos(angle)-Y*Sin(angle);
+                        m.Quill(face+ray*1.05f,face+ray*(n0==0?1.44f:1.26f),
+                            tangent*.089f,Z*(.074f*s),n0==0?Gilt:Rim,6);
+                    }
+                }
                 for(int j=-1;j<=1;j+=2){
                     var side=center+X*j*1.08f;
                     m.Tube(side-Y*.233f,side+X*.29f*j,.044f,.117f,Rim,6,6,false);
@@ -35,15 +48,19 @@ internal sealed partial class EchoGrotto {
                 // colour support the silhouette rather than carrying the clue.
                 for(int j=0;j<n;j++){
                     var at=center+X*((j-(n-1)*.5f)*.562f)+Y*((n==3 && j==1)?.21f:0);
-                    float w=n==1?.32f:.211f;
-                    m.Tube(at-Y*.42f,at,.007f,w,Gilt,7,7,false);
-                    m.Tube(at,at+Y*.42f,w,.007f,Gilt,7,7,false);
-                    haze.EchoHalo(at,Gilt,.83f);
+                    float w=n==1?.327f:.208f;
+                    for(int s=-1;s<=1;s+=2){
+                        var face=at+Z*s*.126f;
+                        m.Quill(face-Y*.43f,face+Y*.43f,X*w,Z*(s*.145f),Gilt,7);
+                        haze.EchoHalo(face+Z*s*.178f,Gilt,.79f);
+                    }
                 }
                 for(int j=0;j<8;j++){
                     var u=Rad(j*.785398f);
                     var start=foot+u*.68f+Y*.31f;
-                    m.Tube(start,start+u*.36f+Y*.66f,.129f,0,leaf,5,3,false);
+                    var edge=start+u*.232f+Y*.72f;
+                    m.Quill(start,edge,Vector3.Cross(u,Y)*.24f,u*.194f,leaf,3);
+                    m.Tube(start,edge,.045f,.017f,light,4,5,false);
                 }
             }else{
                 var center=foot+Y*2.42f;
@@ -76,6 +93,7 @@ internal sealed partial class EchoGrotto {
             beacons[i]=Place(end?"归泉花心":Stars(plan.Mark(i))+"灯",m,true);
         }
     }
+    static readonly int Resonance=Shader.PropertyToID("_Resonance");
     float head=12;
     internal void Shadow(Vector3 local)=>stone.SetVector("_Glider",local);
     internal void Step(float time,float dt){
@@ -93,6 +111,9 @@ internal sealed partial class EchoGrotto {
             beacons[i].SetPropertyBlock(state);
         }
         float bloom=SmoothStep(0,1,charged[Heart]);
+        var response=new Vector4(charged[plan.Answer(0)],charged[plan.Answer(1)],charged[plan.Answer(2)],bloom);
+        stone.SetVector(Resonance,response);
+        air.SetVector(Resonance,response);
         for(int j=0;j<corolla.Length;j++){
             float opening=(j%2==0?13:23)+(50+j%2*4)*bloom;
             corolla[j].localRotation=Quaternion.Euler(0,90-30*j,0)*Quaternion.Euler(opening+1.8f*Sin(1.9f*time+j*1.7f),0,0);

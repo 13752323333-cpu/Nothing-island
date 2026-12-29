@@ -142,6 +142,18 @@ public static class ValeChecks {
                 var cliff=field.Cliff(i,slot);
                 var item=field.boxes[slot];
                 Need(ids.Add(cliff.root) && item.Foot==cliff.Foot && item.Mouth==cliff.Mouth,"moved entrance");
+                // Test in entrance space, independently of the planting
+                // filter. A sapling used to grow through two of the portals.
+                float length=item.root.InverseTransformPoint(item.Mouth).z;
+                foreach(var patch in region.cells){
+                    if(patch.bounds.SqrDistance(item.Foot)>225)continue;
+                    foreach(var plant in patch.plants){
+                        var local=item.root.InverseTransformPoint(plant.foot);
+                        if(local.z<-.52f || local.z>length+1)continue;
+                        float span=plant.kind==WildAtlas.Cover.Sapling?2.32f:1.12f;
+                        Need(Abs(local.x)>span,"growth blocks cave "+i+"/"+slot+" "+plant.kind+" at "+local);
+                    }
+                }
                 var p=item.Foot+item.root.forward*1.68f;
                 Need(item.Inside(p) && item.CanSee(p) && !item.Inside(item.Foot+Vector3.up*12),"gate approach "+i+"/"+slot);
                 for(int j=0;j<32;j++){

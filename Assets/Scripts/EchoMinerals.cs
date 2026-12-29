@@ -1,0 +1,29 @@
+using UnityEngine;
+using static ForestMesh;
+
+// The two seams on each island have different minerals but share a silhouette.
+// These colours are authored in the same gamma space as the vertex paint.
+internal readonly struct EchoMinerals {
+    internal readonly Color deep,wall,moss,stream,bloom,ember;
+    EchoMinerals(int deep,int wall,int moss,int stream,int bloom,int ember){
+        this.deep=C(deep);this.wall=C(wall);this.moss=C(moss);this.stream=C(stream);
+        this.bloom=C(bloom);this.ember=C(ember);
+    }
+    internal static EchoMinerals In(int cave)=>cave switch {
+        // Fog fir, birch, banyan, cherry, redwood, dry sea, hidden tide.
+        0=>new(0x172f44,0x385660,0x3a8069,0x165979,0x72f7ca,0xffb763),
+        1=>new(0x141c46,0x364172,0x497ea1,0x253e8a,0x78e3ff,0xdba7ff),
+        2=>new(0x3d3039,0x786047,0xac8934,0x336560,0xffd461,0xfc8b38),
+        3=>new(0x322442,0x705269,0xb6835e,0x445989,0xffc77b,0xf5f1de),
+        4=>new(0x102e30,0x315849,0x65973b,0x196453,0xc3f66c,0xffcc38),
+        5=>new(0x0e213a,0x274e59,0x1d806a,0x135478,0x4ff6cf,0x6ebaff),
+        6=>new(0x341e43,0x66455e,0xcd5373,0x483c71,0xff90ae,0xffde92),
+        7=>new(0x24143f,0x664b94,0x9d4d9d,0x463b8d,0xe68dff,0xffbace),
+        8=>new(0x391f29,0x6d3835,0xa75226,0x36616a,0xff923d,0xfde776),
+        9=>new(0x321739,0x654059,0xb14446,0x47628a,0xff6e59,0xffcd54),
+        10=>new(0x172741,0x3f526a,0x8c86a3,0x1d6075,0xa3caff,0xffe6ae),
+        11=>new(0x14123c,0x383375,0x6458b4,0x24359c,0x9384ff,0x65ddff),
+        12=>new(0x103041,0x226469,0xc7645a,0x13677f,0x4ff2db,0xff8b69),
+        _=>new(0x101e48,0x26507c,0x2582a4,0x064e90,0x47cdff,0x63ffda)
+    };
+}

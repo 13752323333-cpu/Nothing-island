@@ -327,6 +327,7 @@ internal sealed partial class WildAtlas {
             // Reserve the four surveyed herb stops even if a neighbouring
             // clearing changes the forest. Do this after consuming the rolls.
             if((tall || kind==Cover.Stones) && HerbGarden.OnTrail(id,q-origin))return;
+            if(CacheField.InEntrance(id,q-origin,tall || kind==Cover.Fern || kind==Cover.Stones))return;
             var key=Cell(q,27);
             if(!patches.TryGetValue(key,out var cell)){
                 patches.Add(key,cell=new Patch());cells.Add(cell);

@@ -16,7 +16,7 @@ Shader "Kongling/MountainCache" {
    #include "VistaFade.cginc"
    float _Cliff;
    sampler2D _Loam;
-    float4 _GateA,_GateB,_HeartA,_HeartB,_CaveLight;
+    float4 _GateA,_GateB,_HeartA,_HeartB,_CaveLight,_CrestLamp,_EchoWarm;
     // Local light from the crystals and caps. Evaluate it on the rock
     // vertices so no extra pass or moving point lights are needed.
     float BasinLight(float3 q,float3 source){
@@ -98,14 +98,29 @@ Shader "Kongling/MountainCache" {
            c+=_IslandLight*(.023+metal*.68+enamel*.41)*pow(gloss,36.)*sun;
            c+=tint*(.10+.074*edge);
        }
-       if(k>3.5 && k<6.5)c+=_CaveLight.rgb*i.pools*(.21+.19*tint);
+       UNITY_BRANCH if(_CaveLight.w>.5 && k>3.5 && k<6.5){
+           float depth=smoothstep(-2.7,-.7,i.q.z)*(1.-smoothstep(_CrestLamp.w-.72,_CrestLamp.w+.24,i.q.z));
+           float vault=depth*(1.-smoothstep(1.43,2.75,abs(i.q.x)))*(1.-smoothstep(_CrestLamp.y-1.5,_CrestLamp.y,i.q.y));
+           float relief=BasinLight(i.q,_CrestLamp.xyz);
+           float speckle=.66+.34*sin(2.17*i.q.z+i.q.y*4.1+soil.b*3.);
+           c=lerp(c,c*float3(.38,.46,.56),vault*.82);
+           c+=_CaveLight.rgb*(i.pools*(.34+.17*tint)+.18*relief);
+           c+=vault*(_CaveLight.rgb*.09*speckle+_EchoWarm.rgb*.11*BasinLight(i.q,float3(0,2.,0)));
+           c+=_EchoWarm.rgb*(.33*relief*edge);
+       }
        c*=ShadeAtFeet(i.p);
        if(abs(k-3.)<.2 || abs(k-7.)<.2)c=tint*(1.08+.16*edge)+float3(.10,.062,.016);
-       if(abs(k-8.)<.2)c=tint*(.84+.22*n.y+.25*edge)+float3(.115,.086,.042);
+       if(abs(k-8.)<.2)c=tint*(.95+.18*n.y+.22*edge)+float3(.13,.09,.046);
        if(abs(k-9.)<.2){
            float flash=pow(saturate(dot(n,h)),24.);
            float facet=.5+.5*sin(i.q.y*5.6+11.*n.x+6.1*n.z);
            c=tint*(.62+.34*facet+.23*n.y)+float3(.74,.94,1.)*(.12+.28*edge+.42*flash);
+       }
+       if(abs(k-10.)<.2){
+           float3 toVisitor=_Traveller-i.p;
+           float near=1.-smoothstep(3.2,9.,length(toVisitor));
+           float wave=.5+.5*sin(3.25*i.q.y+.8*i.q.x-1.6*_Time.y);
+           c=tint*(.51+.13*edge+.16*wave+near*.43)+near*.13;
        }
        float3 fog=IslandAir(FlightAir(c,i.p,d),i.p,d);
        return float4(lerp(c,fog,smoothstep(.9,21.,d)),1.);

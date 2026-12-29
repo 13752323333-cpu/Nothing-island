@@ -29,15 +29,9 @@ internal sealed partial class EchoGrotto : IDisposable {
     internal GameObject Owner=>root.gameObject;
     internal EchoGrotto(EchoPassage route){
         plan=route;
-        bool violet=plan.Amethyst;
-        rock=C(violet?0x344465:0x274950);shale=C(violet?0x59658a:0x466569);
-        water=C(violet?0x235c85:0x187272);leaf=C(violet?0x616da3:0x53806a);
-        light=C(violet?0x82ddff:0x76f6cd);spark=C(violet?0xe99af6:0xffbd67);
-        rock=Color.Lerp(rock,ShoreTint*.52f,.18f);
-        shale=Color.Lerp(shale,ShoreTint*.59f,.26f);
-        leaf=Color.Lerp(leaf,ShoreTint*.65f,.46f);
-        light=Color.Lerp(light,ShoreTint,.27f);
-        spark=Color.Lerp(spark,ShoreTint,.37f);
+        var seam=EchoMinerals.In(plan.id);
+        rock=seam.deep;shale=seam.wall;water=seam.stream;
+        leaf=seam.moss;light=seam.bloom;spark=seam.ember;
         root=new GameObject(Title(plan.id)).transform;
         root.position=Origin;
         try{
@@ -58,7 +52,19 @@ internal sealed partial class EchoGrotto : IDisposable {
         if(!shader || !shader.isSupported)throw new InvalidOperationException(name+" is unavailable");
         var paint=new Material(shader);
         paint.SetVector("_Cavern",new Vector4(Origin.x,Origin.z,plan.Bank,plan.Amethyst?1:0));
-        if(name=="EchoStone")paint.SetColor("_ShoreGlow",ShoreTint);
+        if(name=="EchoStone"){
+            paint.SetColor("_ShoreGlow",light);
+            paint.SetColor("_Amber",spark);
+            paint.SetColor("_Vault",rock);
+            // Static world-space pools projected around the actual lamps.
+            // The floor meanders but their concentric inlays stay circular.
+            var pools=new Matrix4x4();
+            for(int i=0;i<Chambers;i++)
+                pools.SetColumn(i,new Vector4(plan.stones[3*i].x,plan.stones[3*i+1].x,
+                    plan.stones[3*i+2].x,plan.Spine(Depth(i))));
+            pools.SetColumn(Chambers,Vector4.one*plan.stones[Heart].x);
+            paint.SetMatrix("_LampX",pools);
+        }
         return paint;
     }
     MeshRenderer Place(string name,ForestMesh m,bool solid=false,bool translucent=false){
@@ -198,9 +204,15 @@ internal sealed partial class EchoGrotto : IDisposable {
             }
             for(int s=-1;s<=1;s+=2){
                 SpringLip(m,s,z+1);
-                var well=BankPoint(z,s*.25f);
-                haze.EchoVeil(well-X*4.5f,well+X*4.5f,Y*plan.Height(z)-X*(s*2.7f),light,2);
-                haze.EchoVeil(well-Z*5,well+Z*5,Y*plan.Height(z)-X*(s*2.7f),light,2);
+                if(s==(step%2==0?1:-1)){
+                    var well=plan.Ground(s*3.1f,z+1.4f);
+                    float height=plan.Height(z)*.96f;
+                    var ray=(Y-X*(s*.31f)-Z*.12f)*height;
+                    var tint=Color.Lerp(light,spark,step==1?.75f:step==3?.32f:.16f);
+                    haze.EchoVeil(well-X*5.6f,well+X*5.6f,ray,tint,2);
+                    haze.EchoVeil(well-Z*5,well+Z*5,ray,tint,2);
+                    haze.EchoVeil(well-X*1.34f,well+X*1.34f,ray,tint,2);
+                }
                 Cluster(m,BankPoint(z+6,s*.65f),m.Range(4.3f,7.3f));
             }
             for(int n=0;n<90;n++){
@@ -209,6 +221,7 @@ internal sealed partial class EchoGrotto : IDisposable {
                 haze.EchoHalo(q,n%4==0?spark:light,m.Range(.022f,.106f),1);
             }
         }
+        CarveHalls(m);
         Fringe(Place("石门、垂乳与发光岩床",m,true));
     }
     void Fringe(MeshRenderer show){
@@ -225,13 +238,10 @@ internal sealed partial class EchoGrotto : IDisposable {
             var end=start+Y*h+d*(i==0?.09f:.34f)*h;
             var tint=Color.Lerp(light,spark,m.Range(.07f,.93f));
             if(plan.Amethyst){
-                m.Tube(start,end,h*.19f,h*.164f,tint*.77f,6,4,h>2.1f);
-                m.Tube(end,end+(end-start)*.23f,h*.164f,0,tint,6,4,false);
+                m.EchoShard(start,end+(end-start)*.23f,h*.19f,tint,4,h>2.1f);
             }else{
-                m.Tube(start,end,h*.111f,h*.072f,shale,7,0,h>2.1f);
-                m.Tube(end-Y*.04f*h,end+Y*.023f*h,h*.078f,h*.38f,tint,10,4,false);
-                m.Tube(end+Y*.023f*h,end+Y*.19f*h,h*.38f,h*.23f,tint*.83f,10,4,false);
-                m.Tube(end+Y*.19f*h,end+Y*.23f*h,h*.23f,.023f,tint,10,4,false);
+                m.Tube(start,end,h*.111f,h*.072f,Color.Lerp(shale,tint,.23f),7,0,h>2.1f);
+                m.BellCap(end,h*.41f,tint,4,h>1.8f);
             }
             if(i==0)haze.EchoHalo(end,tint,h*.93f);
         }

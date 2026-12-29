@@ -9,7 +9,7 @@ Shader "Kongling/EchoAir" {
    #pragma fragment frag
    #include "UnityCG.cginc"
    float _EchoClock;
-   float4 _Cavern;
+   float4 _Cavern,_Resonance;
    struct io {
        float4 pos:SV_POSITION;
        float4 color:COLOR;
@@ -39,6 +39,9 @@ Shader "Kongling/EchoAir" {
        float d=i.fog.x,k=i.fog.y;
        float2 p=i.uv;
        float t=_EchoClock;
+       float hall=clamp(floor((i.rel.z-6.)/42.),0.,3.);
+       float4 window=saturate(1.-abs(hall-float4(0,1,2,3)));
+       float answer=dot(window,_Resonance);
        float a;
        if(k<1.5){
            float s=saturate(1.-dot(p,p));
@@ -48,13 +51,18 @@ Shader "Kongling/EchoAir" {
            float y=saturate(1.-p.y*p.y);
            if(k<2.5){
                float beam=.83+.17*sin(p.x*20+sin(3*p.x)+.35*t);
-               a=.126*x*x*y*beam;
-           }else{
+               float bands=.69+.31*sin(18*p.x+.8*sin(12*p.x+2*p.y+.18*t));
+               a=(.135+.095*answer)*x*x*sqrt(y)*beam*bands;
+           }else if(k<3.5){
                float cascade=.67+.33*sin(41*p.x+3.1*sin(26*p.x+4*p.y+3.7*t)+.67*sin(89*p.x));
                a=.45*cascade*x*sqrt(y)*(.75+.25*sin(36*p.y+10*t+2*sin(8*p.x)));
+           }else{
+               // Firefly trails. Keep a lit core as the room settles.
+               float stream=.5+.5*cos(13.*p.y-1.42*t+3.*i.rel.x);
+               a=(.24+.56*stream*stream)*x*x*y*(.55+.45*answer);
            }
        }
-       a*=smoothstep(.25,2,d)*(1-smoothstep(21,82,d));
+       a*=smoothstep(.25,2,d)*(1-smoothstep(16,62,d))*(.93+.1*answer);
        return float4(i.color.rgb,a);
    }
    ENDCG

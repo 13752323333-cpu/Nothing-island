@@ -138,6 +138,13 @@ float SprigContact(float3 p,float4 root){
 float TrampledGrass(float3 p){
     float3 v=p-_CacheFoot.xyz;
     float bed=(1.-smoothstep(.99,2.12,dot(v.xz,v.xz)))*(1.-smoothstep(1.56,2.41,abs(v.y)));
+    UNITY_BRANCH if(_CacheFoot.w>0. && _CacheAxis.w>0. && dot(v,v)<144.){
+        float z=dot(v.xz,_CacheAxis.xz);
+        float across=abs(dot(v.xz,_CacheAxis.zx*float2(1,-1)));
+        float worn=smoothstep(-1.86,-.74,z)*(1.-smoothstep(_CacheAxis.w+.35,_CacheAxis.w+2.,z));
+        float floor=1.-smoothstep(1.57,2.46,abs(v.y-z*_CacheAxis.y));
+        bed=max(bed,worn*floor*(1.-smoothstep(.99,1.74,across)));
+    }
     float wear=max(max(_CacheFoot.w*bed,max(TrampledAt(p,_LaidStones[0]),TrampledAt(p,_LaidStones[1]))),
                    max(TrampledAt(p,_LaidStones[2]),TrampledAt(p,_LaidStones[3])));
     float3 boot=p-_VillageSoles.xyz;

@@ -13,7 +13,9 @@ internal static class MountainHollow {
     internal static void Shape(ForestMesh m,int shore,int slot,System.Func<float,float,float> floor,MaterialPropertyBlock lamps){
         bool vault=slot==4;
         var stone=Color.Lerp(Basalt,C(Strata[shore]),.62f);
-        var gem=CacheArt.Gem(shore);
+        int id=EchoPassage.Id(shore,slot);
+        var vein=EchoMinerals.In(id);
+        var gem=vein.bloom;
         var leaf=C(Lichen[shore]);
         int slope=(shore%2==0?1:-1)*(vault?1:-1);
         float seam=shore*.83f;
@@ -105,8 +107,10 @@ internal static class MountainHollow {
             var lip=inner[6,k+3];
             var outwards=outer[6,k+3];
             var at=Vector3.Lerp(lip,outwards,.47f);
-            at.z+=.26f;
-            m.Outcrop(at,m.Range(.95f,1.57f),m.Range(1.36f,1.97f),m.Range(.98f,1.73f)*f,Rock(1.22f),leaf);
+            // Recess the crown behind the carved rim on steep banks.
+            float recess=1-Abs(3-k)/4f;
+            at.z-=recess*.34f;
+            m.Outcrop(at,m.Range(.95f,1.57f),m.Range(1.36f,1.97f)*(1-.34f*recess),m.Range(.98f,1.73f)*f,Rock(1.22f),leaf);
         }
         for(int i=0;i<6;i++){
             var summit=outer[i,6];
@@ -146,7 +150,7 @@ internal static class MountainHollow {
                 var stem=Y*r*m.Range(1.3f,2.97f)+X*r*sign*.52f;
                 m.Tube(p,p+stem,r*.37f,r*.25f,C(0xd09654),7,0,false);
                 if(vault){
-                    Quartz(m,p,p+stem*1.33f,r*.84f,gem);
+                    m.EchoShard(p,p+stem*1.33f,r*.84f,gem,9,false);
                 }else m.Oval(p+stem,V(r,.48f*r,r),gem,8,9,5);
             }
         }
@@ -179,7 +183,7 @@ internal static class MountainHollow {
                     var start=shelf+Z*k*r*1.18f;
                     var end=start+(axis*(1.72f-Abs(k)*.51f)+Y*m.Range(.54f,1.38f)+Z*k*.36f)*r;
                     if(vault){
-                        Quartz(m,start-Y*r*.59f,end+Y*r*(k==0?1.42f:.54f),r*(k==0?.77f:.52f),gem);
+                        m.EchoShard(start-Y*r*.59f,end+Y*r*(k==0?1.42f:.54f),r*(k==0?.77f:.52f),gem,9,false);
                     }else{
                         m.Tube(start-Y*r*.41f,end,r*.39f,r*.26f,Shale,6,4,false);
                         float cap=r*(k==0?1.2f:.73f);
@@ -188,27 +192,125 @@ internal static class MountainHollow {
                 }
             }
         }
+        Portal(m,id,inner,floor,lamps,vein);
+        BackLight(m,id,vein);
         lamps.SetVector("_CaveLight",new Vector4(gem.r,gem.g,gem.b,1));
     }
-    static void Quartz(ForestMesh m,Vector3 baseAt,Vector3 point,float radius,Color tint){
-        var shaft=point-baseAt;
-        var axis=shaft.normalized;
-        var left=Vector3.Cross(axis,X).normalized;
-        var front=Vector3.Cross(left,axis);
-        var shoulder=baseAt+shaft*.71f;
-        // Different shoulders catch the light along a broken six-sided edge.
-        float phase=baseAt.z+baseAt.x*.43f;
-        Vector3 Corner(int i){
-            float a=i*PI/3+phase;
-            return (front*Cos(a)+left*Sin(a))*radius;
+    // Stitch the new carved moulding to the surveyed rock lip. All positions
+    // below are in the mouth's own sloping frame; the passage is unchanged.
+    static void Portal(ForestMesh m,int id,Vector3[,] rim,System.Func<float,float,float> floor,
+                       MaterialPropertyBlock lamps,EchoMinerals vein){
+        bool quartz=(id&1)!=0;
+        var copper=C(0xcc9952);
+        var rimDye=Color.Lerp(vein.wall,Shale,.28f);
+        float front=quartz?6.94f:5.93f;
+        float ground=floor(0,front);
+        var top=V(0,ground+(quartz?5.22f:4.86f),front+1.03f);
+        lamps.SetVector("_CrestLamp",new Vector4(top.x,top.y,top.z,front));
+        lamps.SetColor("_EchoWarm",vein.ember);
+
+        Vector3 Rim(float a,float lift){
+            float t=PI*a;
+            float h=quartz?3.29f:3.05f;
+            var offset=quartz?Abs(.5f-a)*.81f:.124f*Sin(4*t);
+            return V(Cos(t)*(2.48f+lift),ground+1.13f+Sin(t)*(h+lift)+offset,front+.21f*Sin(t));
         }
-        Vector3 Tip(Vector3 u)=>shoulder+u*.91f+axis*Vector3.Dot(u,front)*.43f;
-        for(int i=0;i<6;i++){
-            var a=Corner(i);var b=Corner((i+1)%6);
-            float brightness=.68f+.22f*Sin(i*2.6f+phase);
-            m.Quad(baseAt+a,baseAt+b,Tip(b),Tip(a),Color.Lerp(Shale,tint,.86f)*brightness,9);
-            m.Facet(Tip(a),Tip(b),point,Color.Lerp(tint,Color.white,.36f)*(.47f+brightness*.55f),9);
-            m.Facet(baseAt,baseAt+b,baseAt+a,tint*.43f,9);
+        int cuts=quartz?12:18;
+        for(int i=0;i<cuts;i++){
+            float a=(i+.016f)/cuts,b=(i+.984f)/cuts;
+            var p=Rim(a,-.14f);var q=Rim(b,-.14f);
+            var r=Rim(b,.46f);var s=Rim(a,.46f);
+            var tint=rimDye*(1+.16f*Sin(7*i+id));
+            m.Quad(p,q,r,s,tint,4);
+            var rear=Z*1.56f;
+            m.Quad(p,q,q-rear,p-rear,tint*.79f,4);
+            m.Quad(r,s,s-rear,r-rear,tint*1.14f,4);
+            m.Quad(p,s,s-rear,p-rear,tint*.52f,4);
+            m.Quad(q,r,r-rear,q-rear,tint*.68f,4);
+            m.Tube(p,q,.038f,.04f,vein.bloom,5,8,false);
+            m.Tube(r,s,.057f,.057f,copper,5,1,false);
+            var edge=(p+q)*.5f+Z*.038f;
+            var outwards=(r+s)*.5f+Z*.05f;
+            m.Quill(edge,outwards,(p-q)*.34f,Z*.14f,i%3==0?vein.bloom:copper,i%3==0?8:1);
+        }
+        // Outer fans grow in pairs through the shoulder seams. Keep the
+        // sharper, more exposed points away from head and wing clearance.
+        for(int side=-1;side<=1;side+=2){
+            var foot=Rim(side==1?0:1,.18f);
+            var toe=V(foot.x,floor(foot.x,foot.z)-.82f,foot.z);
+            m.Tube(toe,foot,.68f,.39f,rimDye,6,4,false);
+            var root=V(side*2.96f,ground+1.84f,front+.11f);
+            for(int j=0;j<7;j++){
+                float a=-.23f+j*.269f;
+                float scale=1.45f+.79f*Cos((j-3)*.64f);
+                var radial=Y*Cos(a)+X*side*Sin(a);
+                var tip=root+radial*scale+Z*(.21f+.14f*Cos(j));
+                if(quartz)m.EchoShard(root,tip,.264f,Color.Lerp(vein.bloom,vein.ember,j*.14f),9,false);
+                else{
+                    var bend=Vector3.Cross(radial,Z);
+                    m.Quill(root,tip,bend*.42f,Z*.23f,Color.Lerp(vein.moss,vein.bloom,j*.109f),6);
+                    m.Tube(root+Z*.09f,tip,.03f,.01f,vein.ember,4,8,false);
+                }
+            }
+            var pod=Rim(side==1?.232f:.768f,-.17f)+Z*.18f;
+            var drop=pod-Y*(side==1?.63f:.85f);
+            m.Tube(pod-Z*.31f,pod,.051f,.05f,copper,5,1,false);
+            m.Tube(pod,drop,.03f,.018f,copper,4,1,false);
+            if(quartz)m.EchoShard(drop+Y*.15f,drop-Y*.51f,.13f,vein.bloom,8,false);
+            else{
+                m.BellCap(drop,.27f,vein.bloom,8,true);
+                m.Oval(drop-Y*.12f,V(.132f,.23f,.132f),vein.ember,8,6,4);
+            }
+            // A second line of light strands connects the relief to the box.
+            for(int k=0;k<5;k++){
+                var u=Vector3.Lerp(rim[k,side==1?4:9],rim[k,side==1?3:10],.51f);
+                var v=Vector3.Lerp(rim[k+1,side==1?4:9],rim[k+1,side==1?3:10],.51f);
+                Vector3 Inset(Vector3 p)=>p-X*(side*.14f)-Y*.09f;
+                m.Tube(u+Y*.31f,Inset(u),.055f,.044f,copper,4,1,false);
+                m.Tube(Inset(u),Inset(v),.032f,.032f,vein.bloom,4,8,false);
+                if(k==0 || k%2==0){
+                    var w=Inset(v)-Y*.41f;
+                    m.Tube(Inset(v),w,.032f,.018f,copper,4,1,false);
+                    m.Oval(w,V(.099f,.169f,.099f),vein.ember,8,6,4);
+                }
+            }
+        }
+        m.Tube(top-Z*2.57f,top,.98f,1.17f,vein.deep,quartz?8:14,4,false);
+        m.Tube(top,top+Z*.09f,1.19f,1.11f,copper,quartz?8:14,1,false);
+        m.Tube(top+Z*.087f,top+Z*.13f,1.06f,1.032f,vein.deep*.71f,quartz?8:14,4,false);
+        _=new EchoRelief(m,id,top+Z*.18f,X*.91f,Y*.94f,Z,true);
+        for(int j=-6;j<=6;j++){
+            var dir=Y*Cos(j*.24f)+X*Sin(j*.24f);
+            m.Quill(top+dir*.96f,top+dir*(j%2==0?1.73f:1.37f),Vector3.Cross(dir,Z)*.22f,
+                Z*.16f,j%2==0?vein.bloom:copper,j%2==0?8:1);
+        }
+    }
+    static void BackLight(ForestMesh m,int id,EchoMinerals vein){
+        // This opening is a relief behind the chest, outside the swing of
+        // the lid. The blades of the iris light up as a visitor steps closer.
+        var p=V(0,1.74f,-1.42f);
+        var copper=Color.Lerp(C(0xbc8651),vein.ember,.28f);
+        bool gem=id%2==1;
+        int n=gem?12:24;
+        m.Tube(p-Z,p,1.47f,1.39f,vein.deep*.82f,n,4,false);
+        for(int i=0;i<n;i++){
+            float a=i*2*PI/n,b=(i+1)*2*PI/n;
+            var r=X*Cos(a)+Y*Sin(a);
+            var s=X*Cos(b)+Y*Sin(b);
+            var v=(r+s).normalized;
+            var u=Vector3.Cross(v,Z);
+            m.Tube(p+r*1.41f,p+s*1.41f,.097f,.097f,copper,5,1,false);
+            m.Tube(p+r*.63f+Z*.08f,p+s*.63f+Z*.08f,.034f,.034f,vein.bloom,4,10,false);
+            var from=p+v*.46f+Z*.16f;
+            var end=p+v*(i%2==0?1.34f:1.12f)+Z*.13f;
+            m.Quill(from,end,u*(gem?.281f:.153f),Z*.15f,
+                i%2==0?vein.bloom:vein.ember,10);
+        }
+        m.Quill(p-Y*.44f+Z*.14f,p+Y*.44f+Z*.14f,X*.25f,Z*.19f,vein.bloom,10);
+        for(int side=-1;side<=1;side+=2){
+            var bottom=p+X*side*1.36f-Y*2.18f;
+            m.Tube(bottom,bottom+Y*2.24f,.33f,.163f,vein.wall,6,4,false);
+            m.Tube(bottom+Y*1.54f,bottom+Y*1.66f,.27f,.29f,copper,6,1,false);
         }
     }
     static void Bouquet(ForestMesh m,Vector3 root,int side,float scale,Color light,bool vault,System.Func<float,float,float> floor){
@@ -221,12 +323,10 @@ internal static class MountainHollow {
             var dir=(Y+Z*i*.28f+X*side*m.Range(-.16f,.34f)).normalized;
             var tip=baseAt+dir*height;
             if(vault){
-                Quartz(m,baseAt,tip,r,light);
+                m.EchoShard(baseAt,tip,r,light,9,false);
             }else{
                 m.Tube(baseAt,tip,r*.41f,r*.24f,stem,7,0,false);
-                m.Tube(tip-Y*r*.53f,tip,r*.36f,r*1.37f,Color.Lerp(light,Color.white,.54f),9,8,false);
-                m.Tube(tip,tip+Y*r*.57f,r*1.37f,r*.96f,light,9,8,false);
-                m.Tube(tip+Y*r*.57f,tip+Y*r*.87f,r*.96f,.01f,light,9,8,false);
+                m.BellCap(tip,r*1.47f,light,8,true);
             }
         }
     }

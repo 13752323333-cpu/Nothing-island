@@ -57,10 +57,40 @@ public static class EchoChecks {
             Need(seen.Add(code),"duplicate path "+id);
         }
     }
+    // Walk to the threshold on the ordinary controller. A player looking
+    // down the aisle should be able to count all three dials side by side.
+    static void Inspect(EchoPilot pilot,Camera camera,int hall,float dt){
+        var plan=pilot.plan;
+        var dir=plan.Ground(0,Depth(hall))-pilot.Local;
+        pilot.yaw=Atan2(dir.x,dir.z)*Rad2Deg;
+        pilot.pitch=7.5f;
+        for(float t=0;t<.65f;t+=dt)pilot.Frame(camera,dt);
+        var eye=camera.transform.position;
+        Vector3 Project(Vector3 p)=>camera.WorldToViewportPoint(p+EchoGrotto.Origin);
+        var head=Project(pilot.Local+Vector3.up*1.47f);
+        Need(head.z>.73f && head.x>.16f && head.x<.56f && head.y>.18f && head.y<.81f,
+            "framing "+plan.id+" "+hall+" "+head);
+        for(int j=0;j<3 && hall<Chambers;j++){
+            int id=hall*3+j;
+            var center=plan.stones[id]+Vector3.up*2.37f;
+            var dial=Project(center);
+            var side=Project(center+Vector3.right*.82f);
+            var width=Abs(side.x-dial.x);
+            float d=Abs(dial.x-head.x);
+            bool clear=dial.x-width>.032f && dial.x+width<.968f &&
+                       dial.y>.12f && dial.y<.865f && dial.z>0 && d>width+.044f;
+            Need(clear,$"DIAL missed {plan.id} {id} head {head:F3} dial {dial:F3} w {width:F3}");
+            Need(!Physics.Linecast(eye,EchoGrotto.Origin+center,IslandContact.Obstacles,
+                QueryTriggerInteraction.Ignore),"occluded lamp "+plan.id+" "+id);
+        }
+    }
     static int moves;
     static float Cruise(EchoGrotto room,IslandPools pools,int hz,bool reprise){
         var plan=room.plan;
         var pilot=new EchoPilot(room,pools);
+        var camera=new GameObject("Cave view").AddComponent<Camera>();
+        camera.enabled=false;camera.aspect=16f/9;
+        camera.transform.SetParent(room.Owner.transform,false);
         var book=new DewLedger();
         if(reprise)book.vaultMask=1<<plan.id;
         float dt=1f/hz,length=0;
@@ -82,6 +112,7 @@ public static class EchoChecks {
             float z=Depth(i);
             for(float walk=pilot.Local.z+4;walk<z-10;walk+=4)Go(0,walk,.74f);
             Go(0,z-10,.53f);
+            Inspect(pilot,camera,i,dt);
             Need(plan.Attune(pilot.Local,book)==Result.Distant,"remote trigger");
             int right=plan.Answer(i);
             if(i<Chambers){
@@ -130,7 +161,7 @@ public static class EchoChecks {
             Physics.SyncTransforms();
             Need(!Physics.CheckSphere(EchoGrotto.Origin,300,1<<IslandContact.Layer),"leftover collision "+id);
         }
-        Debug.Log($"ECHO PASS {flights} full flights, {total:F1}m, {moves} capsule steps, {flights*Chambers} wrong attempts and {flights} blooms. Weekly rewards, cap, save and rollback checked.");
+        Debug.Log($"ECHO PASS {flights} full flights, {total:F1}m, {moves} capsule steps, {flights*Chambers} wrong attempts and {flights} blooms. {flights*Heart} lamp views. Weekly rewards, cap, save and rollback checked.");
     }
 }
 #endif
