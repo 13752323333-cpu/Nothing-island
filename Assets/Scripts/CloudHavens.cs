@@ -64,14 +64,14 @@ internal sealed partial class ForestMesh {
         SeaRing(center,x,y,r,thickness,tint,kind,steps,detail==Detail.Close?10:7);
     }
 }
-public sealed class CloudHavens : IDisposable {
+public sealed partial class CloudHavens : IDisposable {
     public static readonly string[] Names={"听风台","绯花屿","落泉岛","星轨庭"};
     public static readonly string[] Themes={"自由","欢喜","平静","向往"};
     public static readonly Vector3[] Places={
         new Vector3(62,202,61),new Vector3(-124,209,117),new Vector3(213,201,-94),new Vector3(-67,245,-251)
     };
     public static readonly float[] Radius={27,36,31,34};
-    static readonly int[] Meadow={0x75ba79,0x7dbc91,0x54ac9d,0x657eab};
+    static readonly int[] Meadow={0x8dbc59,0x78aa77,0x4db4a1,0x6481b7};
     static readonly int[] Bud={0xffdc77,0xff98af,0x87fff4,0xdaaaff};
     static readonly Color stone=C(0xd2c6a3),gold=C(0xfab044),slate=C(0x456381),ink=C(0x2c435d);
     static readonly Vector3 up=Vector3.up,z=Vector3.forward,x=Vector3.right;
@@ -97,11 +97,9 @@ public sealed class CloudHavens : IDisposable {
             nearest=Mathf.Sqrt(d);point=q+land[2].position;
         }
     }
-    int tuned=-1;
-    float chime=-100;
     readonly Vector3[] petals=new Vector3[164];
     Vector3 reed,heardAt;
-    Quaternion heardTurn;
+    Quaternion heardTurn=Quaternion.identity;
     int heard=-1;
     // Read the resolved transform after collision handling. A blocked bell
     // or gear does not keep sounding just because its target is moving.
@@ -110,9 +108,12 @@ public sealed class CloudHavens : IDisposable {
         var part=mobile[i];
         var turn=part.localRotation;
         var pos=part.localPosition;
-        bool moved=heard==i && ((pos-heardAt).sqrMagnitude>.0000001f || Quaternion.Angle(heardTurn,turn)>.01f);
+        // Tiny sub-degree turns still cross the bell's neutral point at 120 Hz.
         var previous=heardTurn;
-        float rise=pos.y-heardAt.y;
+        var delta=Quaternion.Inverse(previous)*turn;
+        bool moved=heard==i && ((pos-heardAt).sqrMagnitude>.0000001f ||
+            delta.x*delta.x+delta.y*delta.y+delta.z*delta.z>7.6e-9f);
+        bool falling=heardAt.y>=.35f && pos.y<.35f;
         heard=i;heardAt=pos;heardTurn=turn;
         if(!moved)return;
         if(i==0){
@@ -128,7 +129,7 @@ public sealed class CloudHavens : IDisposable {
             }
             audio.Play(IslandSound.Fx.Leaves,part.TransformPoint(nearest),.116f,19,3.6f);
         }else if(i==2){
-            if(rise<-.012f)audio.Play(IslandSound.Fx.Drops,part.TransformPoint(reed),.101f,15,3.94f,1.29f);
+            if(falling)audio.Play(IslandSound.Fx.Drops,part.TransformPoint(reed),.101f,15,3.94f,1.29f);
         }else audio.Play(IslandSound.Fx.Clock,part.TransformPoint(up*6.8f),.098f,18,3.25f,.69f);
     }
     public static Vector3 Center(int i,Vector3 p)=>CloudFlight.Nearest(Places[i],p);
@@ -142,19 +143,59 @@ public sealed class CloudHavens : IDisposable {
         return -1;
     }
     public static Vector3 Shrine(int i,Vector3 p)=>Center(i,p)+z*5;
+    // A second strike starts at the actual angle. In particular, beginning
+    // the old 130-degree ease by resetting its progress could teleport a
+    // moving collider through the rider standing beside it.
+    struct ChimeMotion {
+        bool struck;
+        float start,angle,rate,lift,force;
+        public float Age(float clock)=>struck?Mathf.Max(0,clock-start):100;
+        public float Pulse(float clock){
+            float t=Age(clock);
+            return t>=7?0:(lift+force*t)*Mathf.Exp(-2.36f*t);
+        }
+        public float Evaluate(int i,float clock,out float speed){
+            speed=0;
+            if(!struck)return 0;
+            float t=Mathf.Max(0,clock-start);
+            if(i==0){
+                const float swing=3.54f,loss=.89f;
+                float c=Mathf.Cos(swing*t),s=Mathf.Sin(swing*t),fall=Mathf.Exp(-loss*t);
+                float b=(rate+loss*angle)/swing;
+                float pos=fall*(angle*c+b*s);
+                speed=fall*swing*(b*c-angle*s)-loss*pos;
+                return pos;
+            }
+            const float damping=1.36f,travel=118;
+            float fade=Mathf.Exp(-damping*t);
+            float residual=rate-travel*damping;
+            speed=(rate-damping*residual*t)*fade;
+            return angle+travel*(1-fade)+residual*t*fade;
+        }
+        public void Strike(int i,float clock){
+            float current=Evaluate(i,clock,out float velocity);
+            angle=i==0?current:Mathf.Repeat(current,360);
+            rate=i==0?Mathf.Clamp(velocity+16,-21,21):velocity;
+            lift=Pulse(clock);
+            force=Mathf.Max(0,6.4f-4.1f*lift);
+            start=clock;struck=true;
+        }
+    }
+    readonly ChimeMotion[] response=new ChimeMotion[Places.Length];
     public bool Play(Vector3 p,float clock){
         int id=Nearby(p);
         if(id<0 || (Shrine(id,p)-p).sqrMagnitude>64)return false;
-        chime=clock;tuned=id;return true;
+        response[id].Strike(id,clock);
+        return true;
     }
     static float Height(Vector3 p,int i){
         float radius=Mathf.Sqrt(p.x*p.x+p.z*p.z);
         float rim=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.45f,1,radius/Radius[i]));
         float rise=Mathf.SmoothStep(0,1,Mathf.InverseLerp(11,16,radius));
-        return rim*(.98f*Mathf.Sin(p.x*.37f+i)+.61f*Mathf.Cos(p.z*.49f)-.61f)
+        float h=rim*(.98f*Mathf.Sin(p.x*.37f+i)+.61f*Mathf.Cos(p.z*.49f)-.61f)
             +rise*IslandRelief.Humus(p.x,p.z,i);
+        return i==2?BankHeight(p,h):h;
     }
-    static float Rim(float a,int i)=>Radius[i]*(1+.056f*Mathf.Sin(5*a+i)+.071f*Mathf.Sin(3*a)+.039f*Mathf.Cos(7*a));
     static float PathWear(Vector3 q){
         float distance=Mathf.Abs(q.x-1.29f*Mathf.Sin(q.z*.22f));
         return Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.91f,.47f,distance))
@@ -167,6 +208,8 @@ public sealed class CloudHavens : IDisposable {
         if(hit.triangleIndex<soilFaces[i])
             return PathWear(q)>.56f?IslandSound.Fx.Soil:IslandSound.Fx.Grass;
         if(i==1 && hit.triangleIndex>=firstBough)return IslandSound.Fx.Bark;
+        if(i==2 && hit.transform==land[i] && hit.triangleIndex>=firstChannel && hit.triangleIndex<lastChannel)
+            return IslandSound.Fx.Ripple;
         if(i==2 && Mathf.Abs(q.y-.87f)<.025f && q.x*q.x+(q.z-5)*(q.z-5)<3.13f*3.13f)
             return IslandSound.Fx.Ripple;
         return IslandSound.Fx.Rock;
@@ -185,50 +228,20 @@ public sealed class CloudHavens : IDisposable {
         var turf=C(Meadow[i]);
         m.AddSoil(top,faces,trail,turf*.76f,turf*1.21f);
         soilFaces[i]=m.CollisionFaces;
-        for(int j=0;j<steps;j++){
-            Vector3 Layer(int seg,int k){
-                var q=rim[seg%steps];float h=seg*Tau/steps;
-                float wobble=1+.06f*Mathf.Cos(9*h+2*k);
-                if(k==0)return q;
-                if(k==1)return q-up*(1.02f+.48f*Mathf.Sin(13*h));
-                if(k==2)return q*(.88f*wobble)-up*(5+1.7f*Mathf.Cos(h*7));
-                if(k==3)return q*(.69f*wobble)-up*(12+Mathf.Cos(h*5)*3);
-                if(k==4)return q*.31f-up*(19+Mathf.Sin(h*11)*4);
-                return -up*(Radius[i]*.97f);
-            }
-            for(int k=0;k<5;k++){
-                var a=Layer(j,k);var b=Layer(j+1,k);var c=Layer(j+1,k+1);var d=Layer(j,k+1);
-                var tint=k==0?C(Meadow[i])*.71f:Color.Lerp(slate,ink,k*.19f)*m.Range(.77f,1.2f);
-                m.Facet(a,b,d,tint,1,true);
-                if(k!=4)m.Facet(b,c,d,tint*.91f,1,true);
-            }
-            if(j%2==0){
-                var a=Layer(j,2);
-                m.Tube(a-up*m.Range(4,15),a+up*2,.05f,m.Range(.7f,2.6f),slate,6,1);
-            }
-            for(int v=0;v<3;v++){
-                var q=rim[j]+Rad(j*Tau/steps)*.13f;
-                float len=m.Range(1.3f,8.4f);
-                var end=q-up*len+Rad(j*.35f+v)*.8f;
-                m.Tube(q,end,.066f,.012f,C(0x3c856e),4,2,false);
-                for(int k=0;k<8;k++){
-                    var u=Vector3.Lerp(q,end,k/8f);
-                    var d=Rad(k*2.39f);
-                    m.BankLeaf(u,d*.41f-up*.79f,Vector3.Cross(up,d)*.11f,C(Meadow[i])*m.Range(.74f,1.18f),2);
-                }
-            }
-        }
+        Undercroft(m,rim,i);
     }
     static void Garden(ForestMesh m,int i){
         for(int j=0;j<655;j++){
             float a=j*2.39996f;
             var q=Rad(a)*(Mathf.Sqrt(m.Range(.016f,.96f))*Rim(a,i));
             if((q-z*5).magnitude<7 || Mathf.Abs(q.x-1.3f*Mathf.Sin(q.z*.22f))<2.75f)continue;
+            if(i==2 && InChannel(q,.72f))continue;
             q.y=Height(q,i)-.092f;
             float h=m.Range(.28f,1.07f);
             for(int k=0;k<8;k++){
                 var d=Rad(k*2.4f+a);
                 var b=q+d*m.Range(.1f,1.11f);
+                if(i==2 && InChannel(b,.16f))continue;
                 b.y=Height(b,i)-.046f;
                 var w=Vector3.Cross(d,up)*(.021f+.047f*h);
                 m.BankLeaf(b,up*h*m.Range(.55f,1.1f)+d*.39f,w,C(Meadow[i])*m.Range(.75f,1.29f),2,true);
@@ -252,6 +265,7 @@ public sealed class CloudHavens : IDisposable {
             q.y=Height(q,i);
             for(int k=0;k<4;k++){
                 var b=q+Rad(k*2.41f+j)*m.Range(.28f,1);
+                if(i==2 && InChannel(b,.16f))continue;
                 b.y=Height(b,i)-.046f;
                 var top=b+up*m.Range(.38f,.99f)+x*.14f;
                 int start=m.VertexCount;
@@ -273,6 +287,7 @@ public sealed class CloudHavens : IDisposable {
             float t=2-n*.99f;
             Vector3 q=z*t+x*(1.29f*Mathf.Sin(t*.22f));
             q.y=Height(q,i);
+            if(i==2 && InChannel(q,-.21f))q.y+=.155f;
             m.Flagstone(q,n*2.4f+i,stone*m.Range(.86f,1.13f));
         }
     }
@@ -291,6 +306,7 @@ public sealed class CloudHavens : IDisposable {
             m.Vane(root+d*.91f,d*(k%2==0?.59f:.32f),across*.135f,up*.018f,gold,stone,1);
             m.Oval(root+across*.287f+d*.4f,new Vector3(.058f,.022f,.058f),gold,3,8,5);
         }
+        Apron(m,i);
         int structure=m.SkinStart;
         if(i==0){
             for(int k=0;k<8;k++){
@@ -308,25 +324,21 @@ public sealed class CloudHavens : IDisposable {
                     m.Oval(tip-.105f*up,Vector3.one*.096f,C(Bud[i]),3,6,4);
                 }
             }
-            Disk(6.62f,6.82f,7,gold);
-            m.Tube(o+up*6.8f,o+up*9.84f,7,.62f,slate,16,1,false);
-            m.Tube(o+up*9.8f,o+up*13,.57f,.032f,gold,8,3,false);
+            Disk(6.62f,6.82f,6.73f,Color.Lerp(bronze,ink,.43f));
+            m.Hoop(o+up*6.58f,x,z,4.6f,.104f,bronze,Bronze,48);
+            m.Hoop(o+up*6.56f,x,z,3.7f,.052f,teal,Fire,48);
             // The bell turns on the pin at the roof, leaving its mouth
             // free to sway without pulling the neck through the tiles.
             m.Tube(o+up*6.36f,o+up*6.7f,.238f,.319f,ink,12,1,false);
             m.SolidSkin(structure,ForestMesh.Skin.Structure,.047f);
-            moving.Tube(-up*2.58f,Vector3.zero,1.33f,.46f,gold,24,1,false);
-            moving.Hoop(-up*2.53f,x,z,1.34f,.11f,stone,3);
-            moving.Hoop(-up*1.83f,x,z,1.09f,.042f,slate,1);
-            moving.Hoop(-up*1.71f,x,z,1.052f,.023f,stone,3);
-            moving.Tube(-up*2.57f,-up*2.88f,.083f,.065f,ink,10,1,false);
-            moving.Oval(-up*2.88f,Vector3.one*.35f,C(Bud[i]),3);
-            moving.SolidSkin(0,ForestMesh.Skin.Structure,.037f);
+            FluteRoof(m,o);
+            Bell(moving);
         }else if(i==1){
             firstBough=m.CollisionFaces;
             for(int k=0;k<8;k++){
-                float a=k*Tau/8+.4f;
-                var foot=o+Rad(a)*m.Range(8,14);
+                float a=k*Tau/8+(k==0?.047f:k==4?.088f:.4f);
+                var foot=o+Rad(a)*m.Range(8.7f,14);
+                if(k==0 || k==4)foot=o+Rad(a)*14.51f;
                 var head=foot+up*m.Range(5,9)+Rad(a+1.7f)*2.4f;
                 // Keep the stone approach open even at full canopy height.
                 if(foot.z<o.z){
@@ -353,68 +365,84 @@ public sealed class CloudHavens : IDisposable {
                         b.z+=Mathf.Sign(b.z-head.z)*Mathf.Min(lean,1.61f);
                     }
                     m.Tube(head-up,b,.32f,.08f,C(0x694354),6,5);
-                    m.Crown(b,new Vector3(2.87f,1.98f,2.93f),Color.Lerp(C(0xe56588),C(0xffdec9),m.Range(.13f,.96f)),13,2);
-                    for(int f=0;f<46;f++){
-                        var basePoint=b+Rad(f*2.4f)*m.Range(1.55f,3.1f)+up*m.Range(-1.42f,1.52f);
+                    m.Crown(b,new Vector3(2.53f,1.34f,2.73f),Color.Lerp(C(0xe56588),C(0xffdec9),m.Range(.13f,.96f)),13,2);
+                    for(int f=0;f<26;f++){
+                        var edge=Rad(f*2.4f+a);
+                        var basePoint=b+edge*m.Range(1.68f,2.55f)+up*m.Range(-.89f,.59f);
                         var tint=Color.Lerp(C(0xd65479),C(0xffedda),m.Range(.11f,.99f));
+                        var w=Vector3.Cross(edge,up);
+                        var axis=(edge-up*(f%2==0?.39f:1.42f)).normalized;
                         for(int j2=0;j2<5;j2++){
-                            var d=Rad(j2*Tau/5+f);
-                            var w=Vector3.Cross(d,up)*.27f;
-                            m.BankLeaf(basePoint,d*.6f-up*.27f,w,tint,2);
+                            float phase=j2*Tau/5+f;
+                            var d=w*Mathf.Cos(phase)+Vector3.Cross(w,axis)*Mathf.Sin(phase);
+                            m.BankLeaf(basePoint,d*.39f+axis*.21f,Vector3.Cross(axis,d)*.21f,tint,2);
                         }
+                        m.Oval(basePoint+axis*.11f,Vector3.one*.081f,cream,Fire,5,3);
                     }
                 }
             }
+            BlossomShade(m,moving,o);
             for(int k=0;k<petals.Length;k++){
                 var v=Rad(k*2.4f)*m.Range(1,11)+up*m.Range(.75f,9.3f);
                 petals[k]=v;
                 moving.BankLeaf(v,x*.16f+z*.11f+up*.07f,Rad(k*.13f)*.065f,C(Bud[i]),3);
             }
         }else if(i==2){
-            Disk(.14f,.82f,3.47f,slate);Disk(.82f,.87f,3.13f,C(0x5fe2ec),4);
+            Disk(.118f,.82f,3.47f,slate);Disk(.82f,.87f,3.13f,C(0x5fe2ec),4);
+            LotusBowl(m,o);
+            Waterways(m,o);
             for(int j=0;j<15;j++){
-                var v=Rad(j*2.4f)*m.Range(.3f,2.62f)+up*.86f;
+                // Graduated organ pipes in three alternating tiers.
+                float a=j<3?j*Tau/3:j<8?(j-3)*Tau/5+.33f:(j-8)*Tau/7+.21f;
+                var v=Rad(a)*(j<3?.57f:j<8?1.54f:2.45f)+up*.86f;
                 if(j==0)reed=v;
-                float h=m.Range(2,9);var d=v+Rad(j*2.4f)*1.36f+up*h;
+                float h=(j<3?8.6f:j<8?5.71f:3.04f)+.83f*Mathf.Cos(j*2.21f);
+                var d=v+Rad(a)*(j<3?.61f:j<8?.77f:1.07f)+up*h;
                 // The reeds telescope into brass sockets below the waterline.
                 moving.Tube(v-up*.737f,v,.438f,.482f,slate,10,1,false);
                 moving.Hoop(v,x,z,.503f,.055f,gold,1,22);
-                moving.Tube(v,d,.53f,.35f,C(0x2ab1bc),5,1,false);
-                moving.Tube(Vector3.Lerp(v,d,.83f),Vector3.Lerp(v,d,.86f),.405f,.406f,gold,5,3,false);
-                moving.Tube(d,d+up*1.7f,.36f,.004f,C(Bud[i]),5,3,false);
+                var stem=(d-v).normalized;
+                var across=Vector3.Cross(stem,Rad(a)).normalized;
+                var face=Vector3.Cross(stem,across);
+                moving.Tube(v,d,.39f,.23f,Color.Lerp(teal,slate,j<3?.54f:j<8?.31f:.12f),8,Enamel,false);
+                var joint=Vector3.Lerp(v,d,.64f);
+                moving.Tube(joint-stem*.061f,joint+stem*.061f,.307f,.307f,gold,8,Bronze,false);
+                moving.Quill(v+stem*.17f-face*.407f,joint-face*.301f,across*.17f,-face*.081f,cream,Fire);
+                moving.Quill(joint-face*.23f,d-stem*.14f-face*.35f,across*.11f,-face*.15f,bronze,Bronze);
+                moving.Tube(d-stem*.37f,d,.26f,.412f,bronze,9,Bronze,false);
+                moving.Hoop(d,across,face,.41f,.043f,gold,Bronze,12);
+                moving.Oval(d+stem*.39f,new Vector3(.19f,.52f,.19f),C(Bud[i]),Fire,6,4);
+                for(int s=-1;s<=1;s+=2){
+                    var tip=d+stem*.91f+across*(s*.28f);
+                    moving.Quill(d+across*(s*.31f),tip,face*.18f,across*(s*.09f),teal,Enamel);
+                }
             }
             moving.SolidSkin(0,ForestMesh.Skin.Structure,.047f);
             for(int k=0;k<14;k++){
                 var r=Rad(k*Tau/14);
-                var u=o+up*.86f+r*2.91f;
-                m.StemArc(u,u+up*7+r*2.44f,o+r*5.31f,.063f,.028f,C(Bud[i]),6,4,false);
+                Jet(m,k);
                 for(int j=0;j<6;j++){
                     moving.Oval(r*m.Range(3.4f,5.6f)+up*m.Range(.5f,4.02f),Vector3.one*m.Range(.039f,.12f),C(Bud[i]),3,5,3);
                 }
             }
             for(int k=0;k<veils;k++){
-                float a=k*1.53f;
                 for(int j=0;j<strands;j++){
-                    var v=Rad(a+.012f*j)*(Rim(a+.012f*j,i)+.48f);
-                    v.y=Height(v,i);
+                    var v=Channels.paths[k].Bed(1,2f*j/(strands-1)-1);
                     int slot=k*strands+j;
                     springs[slot]=v;drops[slot]=m.Range(24,41);
-                    m.Tube(v-up*drops[slot],v,.12f,.42f,j%3==0?C(0xadeef5):C(0x55beeb),5,4,false);
+                    Fall(m,k,j);
                 }
             }
         }else{
-            for(int k=0;k<7;k++){
-                var v=o+Rad(.31f+k*Tau/7)*6.41f;
-                m.Tube(v,v+up*3,.5f,.28f,slate,7,1);
-                m.Oval(v+up*3.4f,new Vector3(.36f,.82f,.36f),gold,3,solid:true);
-            }
+            for(int k=0;k<7;k++)StarPost(m,o,k);
             var h=up*6.8f;
             moving.Oval(h,Vector3.one*1.79f,C(0xffcd74),3,20,14);
             for(int j=0;j<4;j++){
                 var d=Rad(j*1.07f);
                 moving.Hoop(h,d,Vector3.Slerp(up,Vector3.Cross(d,up),j*.26f),3.74f+j*.53f,j==1?.14f:.085f,j==1?stone:gold,1,56);
-                moving.Oval(h+d*(3.74f+j*.53f),Vector3.one*.46f,C(Bud[i]),3);
+                moving.Oval(h+d*(3.74f+j*.53f),Vector3.one*.46f,C(Bud[i]),Fire);
             }
+            Daybreak(m,moving,o);
         }
     }
     static void LowGrass(ForestMesh m,int i){
@@ -424,6 +452,7 @@ public sealed class CloudHavens : IDisposable {
             float a=j*2.39996f;
             var q=Rad(a)*(Mathf.Sqrt(m.Range(.006f,.93f))*Rim(a,i));
             if((q-z*5).sqrMagnitude<39 || (q.z<4 && Mathf.Abs(q.x-1.29f*Mathf.Sin(q.z*.22f))<1.24f))continue;
+            if(i==2 && InChannel(q,.18f))continue;
             float vigor=Mathf.PerlinNoise(q.x*.28f+26,q.z*.28f+37);
             if(vigor<.36f)continue;
             var green=Color.Lerp(C(0x397350),C(Meadow[i]),vigor*.96f);
@@ -444,6 +473,9 @@ public sealed class CloudHavens : IDisposable {
         if(i==3)motion.SolidSkin(0,ForestMesh.Skin.Structure,.041f);
         mobile[i]=motion.Place("Breeze",paint,Places[i]+5*z,i!=1);
         mobile[i].SetParent(land[i],true);
+        var state=new MaterialPropertyBlock();
+        Finish(state,land[i],i,false);
+        Finish(state,mobile[i],i,true);
         if(i!=1){
             var gauge=WaterBody.Gauge(land[i]);
             instruments[i]=new WaterBody(mobile[i],gauge,i==0?3.34f:i==2?12.6f:13,
@@ -464,9 +496,9 @@ public sealed class CloudHavens : IDisposable {
             if(land[i].gameObject.activeSelf!=visible){land[i].gameObject.SetActive(visible);sync=true;}
             if(!visible){seen[i]=float.NegativeInfinity;continue;}
             if(land[i].position!=center){land[i].position=center;seen[i]=float.NegativeInfinity;sync=true;}
-            float echo=i==tuned?Mathf.Exp(-Mathf.Max(0,t-chime)*.53f):0;
-            mobile[i].localRotation=i==0?Quaternion.Euler(0,0,(1+4*echo)*Mathf.Sin(t*2.9f)):
-                Quaternion.Euler(0,t*(i==1?6:11)+130*(1-echo),0);
+            float angle=response[i].Evaluate(i,t,out _);
+            mobile[i].localRotation=i==0?Quaternion.Euler(0,0,angle+Mathf.Sin(t*2.9f)):
+                Quaternion.Euler(0,t*(i==1?6:11)+130+angle,0);
             mobile[i].localPosition=z*5+up*(i==0?6.53f:i==2?.35f+.32f*Mathf.Sin(t):.32f*Mathf.Sin(t));
             if(instruments[i]!=null){
                 // An instrument is one assembly. Stop all its parts at the
@@ -481,8 +513,15 @@ public sealed class CloudHavens : IDisposable {
             }
         }
         if(sync)Physics.SyncTransforms();
-        if(paint){paint.SetFloat("_T",t);paint.SetVector("_Call",tuned<0?Vector4.zero:
-            new Vector4(Places[tuned].x,Places[tuned].y,Places[tuned].z+5,chime));}
+        if(paint){
+            // Give each stop its own echo, even with two visitors.
+            Vector4 ages=default,lift=default;
+            for(int i=0;i<Places.Length;i++){
+                ages[i]=response[i].Age(t);
+                lift[i]=response[i].Pulse(t);
+            }
+            paint.SetFloat("_T",t);paint.SetVector("_Ages",ages);paint.SetVector("_Lift",lift);
+        }
     }
     public void Dispose(){
         foreach(var a in land)IslandResources.FreeMeshes(a,true);
