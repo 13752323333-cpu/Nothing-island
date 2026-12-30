@@ -41,6 +41,7 @@ internal sealed partial class InkPainter {
     }
 
     void Cut(Echo e){
+        if(e.weapon>0){CounterSwing(e);return;}
         float u=e.Phase,alpha=Envelope(u,.072f,.35f),r=Rise(u);
         bool heavy=e.power>=4,finish=e.power==3,counter=e.power==7;
         int sign=e.power==2?-1:1;
@@ -116,7 +117,12 @@ internal sealed partial class InkPainter {
             Missile(arm,p,axis,side,rise,age,index,power>=3);
             return;
         }
-        var tint=sign>0?Pigment(sign):power==7?mint:honey;
+        bool counter=sign==0 && power==7;
+        if(counter && arm is InkWeapon.Fan or InkWeapon.Staff or InkWeapon.Bow){
+            Missile(arm,p,axis,side,rise,age,index,true);
+            return;
+        }
+        var tint=sign>0?Pigment(sign):counter?C(InkWeapon.Rack[arm].Hue):honey;
         float trail=Min(1,age*8);
         if(sign==Stars)Darter(p,side,rise,axis,age,(index&1)==0);
         if(sign==Return && SolidRoom(42)){
@@ -157,10 +163,10 @@ internal sealed partial class InkPainter {
                 var radial=Polar(side,rise,j*PI/3+age*8);
                 var root=p+radial*.19f;
                 Fold(root,-axis*range+radial*.54f,Vector3.Cross(axis,radial)*.26f,radial*.35f,
-                    power==7?mint:goldLeaf,power==7?blue:currant,trail,j,power==7?Finish.Silk:Finish.Fire,6);
+                    counter?tint:goldLeaf,counter?white:currant,trail,j,counter?Finish.Silk:Finish.Fire,6);
             }
             Jewel(p-axis*1.17f,p+axis*.39f,.28f,tint,white,1,age);
-            if(power==7)Cloud(p,right,up,lagoon,white,.82f,age,index,Finish.Glow);
+            if(counter)Cloud(p,right,up,tint,white,.68f,age,index,Finish.Glow);
             else EmberCloud(p,1.06f,age,index,.81f);
         }
         float width=heavy?.056f:.029f;
@@ -172,12 +178,24 @@ internal sealed partial class InkPainter {
                 float v=i/15f;
                 nodes[i]=p-axis*len*v+Polar(side,rise,a+v*5.35f)*(Sin(v*PI)*(heavy?.38f:.18f));
             }
-            pen.Stroke(nodes,16,width,white,k==0?tint:heavy?sun:sea,trail*.92f,a);
+            pen.Stroke(nodes,16,width,white,k==0?tint:counter?white:heavy?sun:sea,trail*.92f,a);
         }
         if(heavy)Stamp(p,.84f,tint,.7f,Mark.Star,time*4);
     }
 
     void Contact(Echo e){
+        if(e.weapon>0){
+            float t=e.Phase,h=1-t;
+            var edge=C(InkWeapon.Rack[e.weapon].Hue);
+            Flash(e.at,.71f*h,edge,h*h);
+            var x=Across(e.axis);var y=Vector3.Cross(e.axis,x);
+            for(int j=0;j<7 && SolidRoom(10);j++){
+                var d=Polar(x,y,j*Circle/7+e.serial);
+                var p=e.at+d*(Rise(t)*(.44f+.62f*Noise(j)));
+                Jewel(p-d*(.39f*h),p+d*.096f,.068f*h,edge,white,h,j,.36f,4);
+            }
+            return;
+        }
         float u=e.Phase,v=Rise(u),a=Fade(u,.15f);
         bool high=e.power>=4 && (e.sign==0 || e.sign==InkSigns.Ember);
         bool surge=e.sign==InkManual.Bloom;

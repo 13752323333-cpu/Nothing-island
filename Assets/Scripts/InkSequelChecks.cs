@@ -224,6 +224,17 @@ internal static class InkSequelChecks {
                 Test(replica.Gear.At(0)==0 && replica.shots[0].time==0 && replica.Interval==0,"no remote grants");
                 partner.Hide(4,n+1);frame+=2;
             }
+            // Switching after release cannot turn a flying counter into the
+            // next weapon. An older sender can omit the captured weapon.
+            local.echoes.Clear();
+            local.echoes.Cast(chest,forward,0,7,model);
+            local.Sync(InkArts.Replica(model==InkWeapon.Count?1:model+1));
+            partner.Read(4,frame++,InkCompanion.Pack(local),chest,.016f);
+            var reply=partner.Hands.echoes;
+            Test(reply.Count==1 && reply.items[0].weapon==model && partner.Hands.Gear.Weapon==model &&
+                partner.Hands.riposte && partner.Hands.shots[0].time==0,"remote counter keeps release weapon");
+            local.echoes.Clear();partner.Hide(4,frame++);
+            local.Sync(InkArts.Replica(model));
             local.defense.Step(.04f,local.Gear,true,true);
             var block=InkCompanion.Pack(local,null,zero,forward);
             partner.Read(4,frame++,block,chest,.04f);

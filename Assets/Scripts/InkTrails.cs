@@ -65,6 +65,88 @@ internal sealed partial class InkPainter {
         }
         Flash(oldEdge,.39f,tint,a,u*4);
     }
+    // The counter opens at the hand. Its short leading edge gives way to
+    // Answer at contact, or fades on its own when a missile hits a wall.
+    void CounterSwing(InkEchoes.Echo e){
+        float u=e.Phase,a=Envelope(u,.084f,.21f),v=Rise(u);
+        if(a<=.008f)return;
+        var f=e.axis;var x=Across(f);var y=Vector3.Cross(f,x);
+        var tint=C(InkWeapon.Rack[e.weapon].Hue);
+        var hand=e.at;
+        var core=hand+f*(.19f+.88f*v);
+        Flash(core,.48f,tint,.51f*a);
+        if(!SolidRoom(248))return;
+        switch(e.weapon){
+            case InkWeapon.Sword:
+                Crescent(hand+f*.31f,(x+y*.46f).normalized,f,1.03f+v*.98f,-.11f+.46f*u,
+                    3.03f,.68f,lagoon,tint,a,u);
+                for(int i=0;i<8;i++){
+                    var d=Polar(x,f,i*.31f+.28f*u);
+                    var p=hand+d*(.73f+v*1.24f)+y*(.27f*Sin(i+u));
+                    Fold(p,(f+d)*.48f,y*.095f,d*.13f,jade,pollen,a,i,Finish.Silk,5);
+                }
+                break;
+            case InkWeapon.Fan:
+                for(int j=0;j<11;j++){
+                    float angle=Lerp(-1.37f,1.37f,j*.1f)*(.29f+.71f*v);
+                    var dir=Polar(f,x,angle);
+                    var half=Polar(x,-f,angle)*(.089f+.18f*v);
+                    var span=dir*(.46f+v*1.21f)+y*(.13f+j*.052f);
+                    var point=hand+span;
+                    Fold(hand,span,half,y*.27f,peony,tint,a,j,Finish.Paper,6,.49f,.39f);
+                    Jewel(point-dir*.44f,point+dir*.16f,.047f,goldLeaf,white,a,j,.75f,4);
+                }
+                break;
+            case InkWeapon.Spear:{
+                var end=hand+f*(.56f+2.41f*v);
+                Jewel(hand,end,.22f,abyss,floe,a,u,.69f,6,Finish.Glacier);
+                for(int j=0;j<4;j++){
+                    var d=Polar(x,y,j*PI*.5f+u*2.43f);
+                    Fold(hand+d*.66f,end-hand-d*.66f,Vector3.Cross(f,d)*.163f,d*.39f,
+                        sea,tint,a,j,Finish.Water,8);
+                    Pearl(hand+d*(.47f+.42f*v)+f*.63f,x*.071f,y*.071f,f*.2f,blue,floe,a,5,3);
+                }
+                break;
+            }
+            case InkWeapon.Twins:
+                for(int i=-1;i<=1;i+=2){
+                    var axis=(x*i+y*.81f).normalized;
+                    float k=Clamp01((u-(i<0?.09f:0))*1.12f);
+                    Crescent(hand-x*(.31f*i),axis,f,1.11f+.51f*v,.4f*k,2.88f,.51f,
+                        i==1?sun:peony,i==1?tint:blush,Envelope(k,.1f,.24f),k);
+                }
+                break;
+            case InkWeapon.Hammer:
+                Crescent(hand,y,f,1.32f,-.43f+.78f*u,2.17f,.88f,currant,tint,a,u);
+                for(int j=0;j<7;j++){
+                    var d=Polar(x,y,j*Circle/7+u*2);
+                    var p=core+d*(.16f+.69f*v)-y*(.32f*u);
+                    Jewel(p-d*.21f,p+d*.19f,.14f,charcoal,brass,a,j,.44f,5,Finish.Basalt);
+                    EmberCloud(p,.27f,u,j,.69f*a);
+                }
+                break;
+            case InkWeapon.Bow:
+                for(int j=-1;j<=1;j++){
+                    var dir=(f+x*(j*.28f)).normalized;
+                    var head=hand+dir*(.42f+(j==0?2.67f:1.78f)*v);
+                    Jewel(head-dir*.72f,head+dir*.34f,.139f,indigo,tint,a,j,.65f,5);
+                    Jewel(hand,head,.041f,violet,white,a,u,.33f,4);
+                    for(int i=-1;i<=1;i+=2)
+                        Fold(head-dir*.59f,y*(i*.33f)-dir*.61f,(dir+y*i)*.081f,x*.081f,
+                            violet,tint,a,i,Finish.Silk,6);
+                }
+                break;
+            case InkWeapon.Staff:
+                Pearl(core,x*.31f,y*.31f,f*.39f,cedar,tint,a,7,4);
+                for(int j=0;j<9;j++){
+                    var d=Polar(x,y,j*Circle/9+u*2.9f);
+                    var span=d*(.37f+.64f*v)+f*(.59f-.85f*v);
+                    Fold(core,span,Vector3.Cross(d,f)*.186f,f*.31f,cedar,tint,a,j,Finish.Silk,7);
+                    Jewel(core+span,core+span+d*.16f,.064f,honey,white,a,j,.36f,5);
+                }
+                break;
+        }
+    }
     // The response reads the weapon at contact. Switching equipment later
     // cannot repaint the last few sparks of a previous weapon's strike.
     void Answer(InkEchoes.Echo e){

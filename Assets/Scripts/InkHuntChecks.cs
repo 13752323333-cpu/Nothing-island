@@ -268,6 +268,7 @@ internal static class InkHuntChecks {
         var hand=p+up;
         const int hp=64;
         void Trigger(){
+            var hands=new InkSigns();hands.Sync(gear);d.Carry(hands);
             d.Sparks[0]=new InkDuel.Spark{At=hand+forward*.67f,Velocity=back*4,Life=1,Owner=d.Giant?0:1};
             d.Sparks[1]=new InkDuel.Spark{At=hand+right*7,Velocity=right,Life=3};
             d.Step(dt,p,forward,false,true,false);
@@ -276,6 +277,14 @@ internal static class InkHuntChecks {
             Check(d.Countered,"reply cast");
             while(!d.RiposteHit && d.Age<.7f)d.Step(dt,p,forward,false,false,false);
             Check(d.RiposteHit,"reply reached "+weapon);
+            bool start=false,contact=false,reply=false;
+            for(int i=0;i<hands.echoes.Count;i++){
+                var e=hands.echoes.items[i];
+                start|=e.kind==InkEchoes.Kind.Cast && e.weapon==weapon && e.power==7;
+                contact|=e.kind==InkEchoes.Kind.Strike && e.weapon==weapon && e.life<.3f;
+                reply|=e.kind==InkEchoes.Kind.Reply && e.power==weapon;
+            }
+            Check(start && contact && reply,"distinct swing, contact and response "+weapon);
         }
         d.Begin(InkDuel.Roaming,p+forward*5,p,forward,gear,InkMood.Blame);
         for(int i=0;i<3;i++){

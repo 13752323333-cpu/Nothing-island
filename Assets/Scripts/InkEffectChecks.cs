@@ -131,6 +131,16 @@ public static class InkEffectChecks {
                 }
             }
             for(int arm=1;arm<=InkWeapon.Count;arm++){
+                foreach(var aim in new[]{forward,up,down}){
+                    host.echoes.Cast(center,aim,0,7,arm);
+                    host.Tick(.119f);Draw(1);brush.Validate();
+                    Require(brush.Faces>=44,"armed counter swing "+arm);
+                    host.echoes.Start(InkEchoes.Kind.Strike,center,aim,0,7,.26f,weapon:arm);
+                    host.Tick(.089f);Draw(2);brush.Validate();
+                    Require(brush.Faces>=60,"armed contact "+arm);
+                    host.Tick(.33f);Draw(3);brush.Validate();
+                    Require(brush.Faces==0 && brush.Count==0,"armed counter expiry "+arm);
+                }
                 host.echoes.Start(InkEchoes.Kind.Reply,center,forward,0,arm,.77f);
                 host.Tick(.22f);Draw(1);brush.Validate();
                 Require(brush.Faces>=48,"solid counter "+arm);

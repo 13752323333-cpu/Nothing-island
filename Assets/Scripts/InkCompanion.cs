@@ -48,6 +48,7 @@ internal sealed class InkCompanion {
             int form=e.kind==InkEchoes.Kind.Guard?Guard:e.sign==0?14+e.power:e.sign;
             int stamp=RoundToInt(e.age*100)<<5|(e.serial&63)<<12|Heading(e.axis)<<18;
             float pitch=Clamp01(e.axis.y*.5f+.5f);
+            if(e.weapon!=0)arm=e.weapon;
             if(arm>0 && form>14 && form<Guard)
                 return (uint)(stamp|Extension|(ArmStart+arm-1)|RoundToInt(pitch*7)<<26|e.power<<29);
             return (uint)(stamp|form|RoundToInt(pitch*63)<<26);
@@ -109,7 +110,7 @@ internal sealed class InkCompanion {
             int sign=form<=14?form:0;
             if(sign==0)display.rhythm.Land(Min(4,power));
             display.BeginMotion(sign);display.riposte=power==7;
-            display.echoes.Cast(at+dir*.17f,dir,sign,power);
+            display.echoes.Cast(at+dir*.17f,dir,sign,power,display.Gear.Weapon);
         }
         display.echoes.items[display.echoes.Count-1].age=Min(.22f,(age&63)*.01f);
     }

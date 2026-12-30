@@ -127,7 +127,7 @@ internal sealed partial class InkPainter : System.IDisposable {
             if(!Visible(e.at,9))continue;
             Illuminate(e);
             if(e.kind==Kind.Cast && e.sign>0 && SolidRoom(1440))Manifest(e);
-            else if(e.kind==Kind.Strike && SolidRoom(840))ImpactShape(e);
+            else if(e.kind==Kind.Strike && e.weapon==0 && SolidRoom(840))ImpactShape(e);
             if(!Room(720)){
                 if(Room(3))Flash(e.at,.48f,Pigment(e.sign),Fade(e.Phase));
                 continue;

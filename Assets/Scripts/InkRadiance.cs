@@ -50,7 +50,7 @@ internal sealed partial class InkPainter {
                 var hot=e.sign switch{
                     InkSigns.Ember=>C(0xff5912),Thunder=>C(0x8558ff),Tide or Frost=>C(0x299aff),
                     Dream or Rain=>pink,Bamboo or Dew=>jade,InkManual.Bloom=>honey,
-                    0=>e.power==7?mint:sun,_=>Pigment(e.sign)
+                    0=>e.weapon>0?C(InkWeapon.Rack[e.weapon].Hue):e.power==7?mint:sun,_=>Pigment(e.sign)
                 };
                 float pulse=Envelope(u,.078f,.28f);
                 var pos=e.at+Plane(e.axis)*(e.sign==Tide?5.78f*u:1.04f);
@@ -67,6 +67,10 @@ internal sealed partial class InkPainter {
                 Scatter(e.at+Up*.64f,glow,4.31f,(e.kind==Kind.Crack?.83f:1.03f)*Fade(u,.06f));
                 break;
             case Kind.Strike:case Kind.Return:case Kind.Shatter:case Kind.Clear:
+                if(e.weapon>0){
+                    Scatter(e.at,C(InkWeapon.Rack[e.weapon].Hue),2.17f,.51f*Exp(-9*u));
+                    break;
+                }
                 int sign=Clamp(e.sign,0,InkSigns.Count);
                 bool storm=sign==Thunder;
                 bool heavy=e.power>=4 || sign==InkManual.Bloom;
