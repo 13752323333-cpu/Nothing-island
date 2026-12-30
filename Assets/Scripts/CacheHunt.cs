@@ -53,6 +53,7 @@ public sealed partial class IslandGame {
     void CollectCache(int slot){
         bool repeat=dew.Spring(current);
         bool guided=Seeking && MarkedHere && dew.Suggested(current)==slot;
+        int before=dew.doublePicks;
         int paid=dew.Unseal(current,slot);
         if(paid<=0)return;
         caches.Open(slot,paid);
@@ -66,7 +67,12 @@ public sealed partial class IslandGame {
         Ring();
         string note=repeat?"回春匣":dew.Spring(current)?
             (dew.Surveyed==35?"七岛寻齐":"本岛寻齐"):dew.Finds(current)+" / 5";
-        Say(note+"    雨露 +"+paid);
+        string gift="";
+        if(dew.doublePicks>before){
+            gift="    双生露  ·  采药双份剩 "+dew.doublePicks+" 次";
+            CloseSound(IslandSound.Fx.Chimes,.32f,1.45f);
+        }
+        Say(note+"    雨露 +"+paid+gift);
     }
     void PickOrUnseal(bool loose){
         bool click=clickedHunt.use!=HuntUse.None && Time.frameCount-huntClickFrame<=1;

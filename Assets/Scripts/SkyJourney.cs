@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 
 // A route names existing places in the repeating world. Its progress belongs to
 // this flight only. Completions and lap times live in the ordinary island save.
-internal sealed class SkyJourney {
+internal sealed partial class SkyJourney {
     internal const int Races=3, Gardens=7, Count=Races+Gardens;
     internal const int GiftRace=15, GiftHome=12;
     internal const float CallRange=17;
@@ -41,6 +41,7 @@ internal sealed class SkyJourney {
     internal int Hundredths=>RoundToInt(Elapsed*100);
     internal void End(){
         Id=-1;Step=Reward=Result=0;Elapsed=Since=0;Record=Centered=false;
+        DropWind();Ghost=null;PriorBest=0;Trim=Sail.Gale;
     }
     internal void Start(int id){
         if((uint)id>=Count)throw new ArgumentOutOfRangeException(nameof(id));
@@ -49,7 +50,7 @@ internal sealed class SkyJourney {
     // No clock until the first harp. The initial approach can be leisurely.
     internal void Dismount(){
         if(!Active || !Race)return;
-        Elapsed=Since=0;Step=0;Centered=false;
+        Elapsed=Since=0;Step=0;Centered=false;DropWind();
     }
     internal static Vector3 Home(int garden){
         int index=garden+SkyIslands.HighGardens;
@@ -94,7 +95,8 @@ internal sealed class SkyJourney {
         Step=Stops(Id);Since=0;
         return Event.Finished;
     }
-    internal Event Advance(Vector3 before,Vector3 after,float dt,float clock,bool call,DewLedger book){
+    internal Event Advance(Vector3 before,Vector3 after,float dt,float clock,bool call,DewLedger book,
+        Quaternion? beforeTurn=null,Quaternion? afterTurn=null,bool fish=false){
         if(!Active || book==null || dt<=0)return Event.None;
         Since+=dt;
         if(!Race){
@@ -102,18 +104,44 @@ internal sealed class SkyJourney {
             if(AtHome)return Finish(book);
             Step++;Since=0;return Event.Stray;
         }
+        Rush=Max(0,Rush-dt);
+        float previous=Elapsed;
         if(Step!=0)Elapsed=Min(Elapsed+dt,3599.98f);
         var to=CloudFlight.Nearest(after,before,2*CloudFlight.HalfSpan);
-        if((to-before).sqrMagnitude>Pow(dt*84+1.4f,2))return Event.None;
+        if((to-before).sqrMagnitude>Pow(dt*84+1.4f,2)){
+            Trace=null;return Event.None;
+        }
         var centre=Goal(before,clock);
         int cross=Through(before,to,centre,Normal,out float f);
-        if(cross==0)return Event.None;
-        if(cross<0)return Event.WrongWay;
-        Centered=(Vector3.Lerp(before,to,f)-centre).sqrMagnitude<=Heart*Heart;
+        var r0=beforeTurn??Quaternion.identity;
+        var r1=afterTurn??r0;
+        if(cross<=0){
+            Trace?.Add(before,to,r0,r1,previous,Elapsed);
+            if(Step>0)Pace(to);
+            return cross==0?Event.None:Event.WrongWay;
+        }
+        var contact=Vector3.Lerp(before,to,f);
+        var turn=Quaternion.Slerp(r0,r1,f);
+        Centered=(contact-centre).sqrMagnitude<=Heart*Heart;
+        WindContact(contact-centre);
         Since=0;
-        if(Step==0){Elapsed=(1-f)*dt;Step=1;return Event.Start;}
-        if(Step+1<Stops(Id)){Step++;return Event.Gate;}
-        Elapsed=Max(.01f,Elapsed-(1-f)*dt);
+        if(Step==0){
+            Elapsed=(1-f)*dt;Step=1;
+            if(beforeTurn.HasValue){
+                Trace=new SkyTrace(Id,fish);
+                Trace.Launch(contact,turn);
+                Trace.Add(contact,to,turn,r1,0,Elapsed);
+            }
+            return Event.Start;
+        }
+        float at=Min(3599.98f,previous+dt*f);
+        Split(at);
+        Trace?.Add(before,contact,r0,turn,previous,at,Step);
+        if(Step+1<Stops(Id)){
+            Trace?.Add(contact,to,turn,r1,at,Elapsed);
+            Step++;return Event.Gate;
+        }
+        Elapsed=Max(.01f,at);
         Result=Hundredths;
         return Finish(book);
     }
@@ -121,6 +149,8 @@ internal sealed class SkyJourney {
 
 internal sealed partial class DewLedger {
     public int aerialVisits,unclaimedFlights;
+    public int skySail;
+    public bool hideSkyTrace;
     internal bool SkyOwed(int id)=>SkyClear(id) && (unclaimedFlights&(1<<id))!=0;
     // A full purse must never keep the player in a completed route. Preserve
     // each whole receipt and settle it next time the journal is opened.
@@ -145,6 +175,7 @@ internal sealed partial class DewLedger {
         }
     }
     internal void ValidateFlights(){
+        if((uint)skySail>2)skySail=0;
         aerialVisits&=(1<<SkyJourney.Count)-1;
         unclaimedFlights&=aerialVisits;
         if(harpTimes==null || harpTimes.Length!=SkyJourney.Races)Array.Resize(ref harpTimes,SkyJourney.Races);

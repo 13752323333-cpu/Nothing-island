@@ -1,3 +1,6 @@
+#if VALE_REVIEW
+using Input=ReviewControls;
+#endif
 using UnityEngine;
 using static UnityEngine.Mathf;
 using static CloudSaddle;
@@ -64,6 +67,34 @@ public sealed partial class IslandGame {
         Say("正飞向"+CloudSaddle.Name(id)+"    ·    G 取消");
         return true;
     }
+    void SelectRace(int route){
+        skyTrip.Start(route);helpWind.Reset();skyResultUntil=0;
+        if(!skyTrip.Race)return;
+        int best=dew.harpTimes[route];
+        var replay=!dew.hideSkyTrace && best>0?
+            SkyTrace.Decode(route,best,PlayerPrefs.GetString(SkyTrace.Key(route),"")):null;
+        skyTrip.Prepare((SkyJourney.Sail)Clamp(dew.skySail,0,2),best,replay);
+    }
+    bool CanRetryRace=>ride.Seated && skyTrip.Race && (skyTrip.Active || clock<skyResultUntil);
+    bool RetryRace(){
+        if(!AirBook || !CanRetryRace)return false;
+        int route=skyTrip.Id;
+        var start=SkyJourney.Approach(route,p,out float direction);
+        if(Physics.CheckCapsule(start+Vector3.up*.2f,start-Vector3.up*2.3f,1.88f,IslandContact.Obstacles,
+            QueryTriggerInteraction.Ignore)){
+            Say("起跑处有遮挡    ·    按住 F 沿风线靠近");return false;
+        }
+        ride.Lead(Rear,p,face);
+        ride.reins.Restart(direction);
+        p=motor.Reset(start,false);
+        face=yaw=direction;pitch=5;boom=up=travelSpeed=0;
+        velocity=Vector3.zero;skyHintAt=0;
+        flight.Reset();meadow.wake.Clear();meadow.sky.Follow(p);
+        ride.SetSeat(p,Rear);
+        SelectRace(route);
+        Say(SkyJourney.Name(route)+"    ·    穿过首门起跑");
+        return true;
+    }
     void LeaveCompanion(){
         string who=CloudSaddle.Name(ride.Index);
         bool racing=skyTrip.Active && skyTrip.Race && skyTrip.Step>0;
@@ -106,6 +137,11 @@ public sealed partial class IslandGame {
         if(g && ride.Active){LeaveCompanion();return true;}
         if(g && CanFlyWith && AboveClouds)TakeSkySeat(-1);
         if(!ride.Active)return false;
+        if(Input.GetKeyDown(KeyCode.Backspace) && RetryRace())return true;
+        if(ride.Seated && Input.GetKeyDown(KeyCode.Z) && skyTrip.ReleaseWind()){
+            CloseSound(IslandSound.Fx.Swoop,.36f,1.24f);
+            caravan?.Celebrate(p,UiGold);
+        }
         bool guide=skyTrip.Active && Input.GetKey(KeyCode.F);
         var stick=new SkyReins.Input{direction=move,vertical=(rise?1:0)-(sink?1:0),
             sprint=Input.GetKey(KeyCode.Q),guide=guide};
@@ -135,6 +171,8 @@ public sealed partial class IslandGame {
                 Say("再等 "+CeilToInt(drive.Cool)+" 秒，风就蓄满了");
             }
         }
+        var priorTurn=drive.Rotation;
+        hand.rush=skyTrip.Power;hand.sail=skyTrip.Trim;
         p=drive.Step(ride.Index,dt,p,hand,flight.boost);
         travelSpeed=drive.Speed;face=drive.Heading;
         ride.SetSeat(p,Rear);
@@ -145,7 +183,7 @@ public sealed partial class IslandGame {
             sound.Play(IslandSound.Fx.String,p,.36f,28,.35f,1,true);
             FlightMark(p);
         }
-        var result=skyTrip.Advance(prior,p,dt,clock,answer,dew);
+        var result=skyTrip.Advance(prior,p,dt,clock,answer,dew,priorTurn,drive.Rotation,ride.Fish);
         if(result!=SkyJourney.Event.None)FlightReply(result);
         else if(harp && !skyTrip.Active){Ring();Say("风弦共鸣    ·    顺风加速");}
         if(drive.Braking && hand.Held && clock>skyHintAt){
@@ -158,16 +196,26 @@ public sealed partial class IslandGame {
             ride.reins.Refill();
             CloseSound(IslandSound.Fx.Drops,.19f,1.43f);
         }
+        if(skyTrip.Eddy && response is SkyJourney.Event.Start or SkyJourney.Event.Gate){
+            CloseSound(IslandSound.Fx.Chimes,.28f,1.06f+.095f*skyTrip.Feathers);
+            caravan?.Celebrate(p,UiGold);
+        }
         switch(response){
             case SkyJourney.Event.WrongWay:
                 if(clock>skyHintAt){Say("迎着金羽穿过门心    ·    按住 F 校正方向");skyHintAt=clock+2;}
                 return;
-            case SkyJourney.Event.Start:Say("计时开始    ·    穿过青色内环可恢复绝技");break;
+            case SkyJourney.Event.Start:Say("计时开始    ·    青心回绝技    金环攒双羽");break;
             case SkyJourney.Event.Stray:
                 Say(skyTrip.AtHome?"小锦鲤都跟上来了    ·    飞回"+SkyJourney.Name(skyTrip.Id):
                     "小锦鲤游到了身边    ·    "+skyTrip.Found+" / 3");
                 break;
             case SkyJourney.Event.Finished:
+                if(skyTrip.Race && skyTrip.Trace!=null && (skyTrip.Record ||
+                    skyTrip.Ghost==null && skyTrip.Result==skyTrip.PriorBest)){
+                    // A full preferences store must not cancel a legitimate result.
+                    try{PlayerPrefs.SetString(SkyTrace.Key(skyTrip.Id),skyTrip.Trace.Encode());}
+                    catch(PlayerPrefsException){Say("本次未能保存飞行留影");}
+                }
                 dew.Save();
                 skyResultUntil=clock+8;
                 if(!skyTrip.Race){
@@ -178,11 +226,12 @@ public sealed partial class IslandGame {
                 break;
         }
         helpWind.Reset();
-        Ring();CloseSound(IslandSound.Fx.String,.29f,1+.065f*skyTrip.Step);
+        Ring();CloseSound(IslandSound.Fx.String,.29f,skyTrip.Race?
+            1+.04f*skyTrip.Step+.08f*Min(4,skyTrip.Streak):1+.065f*skyTrip.Step);
     }
     float SkyBoom(float dt,float lens,float normal){
         if(ride.Seated && !skyPanel && !menu && !PackBlocking && !journalOpen && !dewOpen && !FollowingAnimal)
-            skyZoomTarget=Clamp(skyZoomTarget*Exp(-Input.mouseScrollDelta.y*.14f),.165f,1.8f);
+            skyZoomTarget=Clamp(skyZoomTarget*Exp(-UnityEngine.Input.mouseScrollDelta.y*.14f),.165f,1.8f);
         skyZoom=Lerp(skyZoom,skyZoomTarget,1-Exp(-dt*9));
         wingView=MoveTowards(wingView,ride.Seated?1:0,dt*1.8f);
         float u=SmoothStep(0,1,wingView);

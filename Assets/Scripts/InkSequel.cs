@@ -81,7 +81,7 @@ internal sealed partial class InkDuel {
                     float dx=k-(count-1)*.5f;
                     var spread=id==Crane?right*(dx*11)+Vector3.up*(5+4*Abs(dx))+aim*6:
                         right*(dx*7)+Vector3.up*(27-Abs(dx)*5)+aim*4;
-                    Emit(hand,spread,at,true,1,swing:true,sign:id);
+                    Emit(hand,spread,at,true,1,swing:true,sign:id,satellite:k!=0);
                     at=NextOpen(at);
                 }
                 return true;
@@ -91,11 +91,13 @@ internal sealed partial class InkDuel {
                 Scar(4);
                 // Resolve the pulse simultaneously. A core that was sealed
                 // when the wave started stays protected for the entire cast.
-                bool sealedCore=Protected;
+                bool sealedCore=Protected,lead=true;
                 for(int i=0;i<Count;i++){
                     var mask=Foes[i];
                     if(mask.Hearts<=0 || i==0 && sealedCore)continue;
-                    mask.Hearts=Max(0,mask.Hearts-(int)technique.Power);
+                    int chord=lead?ChordHit(InkCadence.Scroll+Tide):0;
+                    lead=false;
+                    mask.Hearts=Max(0,mask.Hearts-(int)technique.Power-chord);
                     mask.Flash=.28f;Hit=true;
                     echoes?.Start(InkEchoes.Kind.Strike,mask.Position,mask.Position-hand,Tide,2,.9f);
                 }

@@ -8,7 +8,36 @@ internal sealed partial class EchoGrotto {
         Vector3 At(int i)=>p+u*Cos(i*2*PI/n)+v*Sin(i*2*PI/n);
         for(int j=0;j<n;j++)m.Tube(At(j),At(j+1),width,width,c,5,kind,false);
     }
+    MeshRenderer windGate;
+    int windStage=-1;
+    void WindGate(){
+        // One non-solid pair of wings travels between halls. An open arc
+        // and swept feathers keep it distinct from the numbered lamp faces.
+        var ribbon=new ForestMesh(plan.seed+997,Detail.Distant);
+        Color foam=C(0xa4ffeb);
+        for(int s=-1;s<=1;s+=2){
+            var side=X*s;
+            Vector3 RimAt(float angle)=>WindRadius*(side*Cos(angle)+Y*Sin(angle));
+            for(int j=0;j<20;j++){
+                float a=(j-10)*.139f;
+                float thickness=.023f+.042f*Cos(a);
+                ribbon.Tube(RimAt(a),RimAt(a+.139f),thickness,thickness,foam,5,8,false);
+            }
+            for(int j=0;j<3;j++){
+                var root=side*(WindRadius-.01f)+Y*(.24f-j*.23f);
+                var tip=root+side*(1.24f-j*.23f)+Y*(.77f-j*.22f)+Z*(.34f+j*.04f);
+                ribbon.Quill(root,tip,Y*.15f,-Z*.13f,j==0?Gilt:foam,8);
+                ribbon.Tube(root,tip,.043f,.017f,Gilt,5,8,false);
+            }
+            for(int j=0;j<3;j++){
+                var nose=Z*(.86f+j*1.1f)-Y*1.29f;
+                ribbon.Quill(nose-side*.48f-Z*.46f,nose,(side-Z)*.062f,Y*.04f,foam,8);
+            }
+        }
+        windGate=Place("借风 · 双羽",ribbon);
+    }
     void Lamps(){
+        WindGate();
         for(int i=0;i<Heart+1;i++){
             var m=new ForestMesh(plan.seed+611+i,Detail.Distant);
             var foot=plan.stones[i];
@@ -97,6 +126,11 @@ internal sealed partial class EchoGrotto {
     float head=12;
     internal void Shadow(Vector3 local)=>stone.SetVector("_Glider",local);
     internal void Step(float time,float dt){
+        if(windStage!=plan.Stage){
+            windStage=plan.Stage;
+            windGate.enabled=plan.HasWind;
+            if(plan.HasWind)windGate.transform.localPosition=plan.WindEye;
+        }
         float goal=plan.Stage==0?Depth(0)-10:plan.Stage>=Chambers?Depth(Chambers):Depth(plan.Stage)-10;
         head=MoveTowards(head,goal,dt*21);
         stone.SetFloat(TimeKey,time);air.SetFloat(TimeKey,time);

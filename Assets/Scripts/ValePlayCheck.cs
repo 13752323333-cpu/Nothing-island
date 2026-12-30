@@ -51,6 +51,7 @@ public sealed partial class IslandGame {
     // Only an opt-in, separately named batch project can touch review saves.
     static bool PreviewEnabled=>Application.isBatchMode && Application.companyName=="KonglingReview" &&
         Application.productName==InspectionName && (Array.IndexOf(Environment.GetCommandLineArgs(),"-arrival")>=0 ||
+        Array.IndexOf(Environment.GetCommandLineArgs(),"-windplay")>=0 ||
         Array.IndexOf(Environment.GetCommandLineArgs(),"-costumes")>=0);
     public static void ArrivalPreview(){
         if(!PreviewEnabled)throw new InvalidOperationException("Use the isolated FieldInspection project in batch mode");
@@ -445,6 +446,12 @@ public sealed partial class IslandGame {
         IEnumerator Still(string name){
             yield return new WaitForEndOfFrame();
             RenderProof(Path.Combine(root,name+".png"));
+        }
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"-windplay")>=0){
+            yield return WindVisit();
+            Debug.Log("VALE WIND PASS");
+            FinishReview(0);
+            yield break;
         }
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"-costumes")>=0){
             yield return OutfitVisit();

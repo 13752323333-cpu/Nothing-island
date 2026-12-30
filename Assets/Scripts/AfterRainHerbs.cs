@@ -86,13 +86,16 @@ public sealed partial class IslandGame {
         int patch=grove.Patch(slot),type=DewLedger.Species(slot);
         float cooldown=dew.shoots[patch];
         bool first=dew.FirstSprig(patch);
+        int stored=dew.herbs[type];
         if(!dew.Pick(patch)){
             Say(cooldown>0?CeilToInt(cooldown)+" 秒后可再采摘":DewLedger.Herbs[type]+" 已装满");return;
         }
         sound.Reply(IslandSound.Fx.Chop,grove.At(slot),.32f,14);
         sound.Reply(IslandSound.Fx.Leaves,grove.At(slot),.2f,14);
         dew.Save();self.Cue(SpiritGestures.Gesture.CatchLight);Ring();
-        Say(DewLedger.Herbs[type]+" +1"+(first?"    雨露 +3":"")+"    ·    已放入背包，按 B 服用");
+        int picked=dew.herbs[type]-stored;
+        string message=picked==2?"双生露  ·  剩 "+dew.doublePicks+" 次":"已放入背包，按 B 服用";
+        Say(DewLedger.Herbs[type]+" +"+picked+(first?"    雨露 +3":"")+"    ·    "+message);
     }
     void HerbPrompt(float top,bool full){
         if(grove.Island<0)return;
@@ -117,7 +120,8 @@ public sealed partial class IslandGame {
         if(ActionButton(new Rect(x+84,y+358,139,45),previewFlower?"看当前效果":"预览花露",fontSize:15))previewFlower=!previewFlower;
         if(ActionButton(new Rect(x+229,y+358,78,45),"转右",fontSize:15))fitYaw-=22;
         x+=336;
-        DewText(x,y-7,475,"Z 采摘   ·   两分钟长好   ·   外环初采 +3 雨露    "+DewLedger.Count(dew.outer)+" / 28",16,herbRow==0?UiGold:UiCeladon);
+        string harvest=dew.doublePicks>0?"双生露  ·  采药双份剩 "+dew.doublePicks+" 次":"Z 采摘   ·   两分钟长好";
+        DewText(x,y-7,475,harvest+"   ·   外环初采 +3 雨露    "+DewLedger.Count(dew.outer)+" / 28",16,herbRow==0?UiGold:UiCeladon);
         if(ActionButton(new Rect(x+490,y-8,170,31),searchRim?"R 范围 · 只找外环":"R 范围 · 就近寻找",fontSize:14)){
             searchRim=!searchRim;herbRow=0;
         }

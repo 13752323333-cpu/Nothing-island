@@ -13,6 +13,8 @@ internal sealed class EchoPilot {
     internal float Floor {get;private set;}
     Vector3 velocity,arm,last;
     float boom,lift,shoulder;
+    internal bool Drifting {get;private set;}
+    internal bool Catchable=>lift>0 && plan.InWind(Local);
     internal bool OnFoot=>lift<=.001f && Abs(Local.y-Floor)<.27f;
     internal float Pace(bool quick)=>OnFoot?FootTravel.Speed(quick):quick?9.5f:5.35f;
     internal EchoPilot(EchoGrotto cave,IslandPools pools){
@@ -22,6 +24,7 @@ internal sealed class EchoPilot {
         Reset();
     }
     internal void Reset(){
+        Drifting=false;
         float z=Max(0,EchoPassage.Depth(plan.Stage)-28);
         var start=plan.Ground(0,z);
         Floor=start.y;
@@ -30,13 +33,30 @@ internal sealed class EchoPilot {
         yaw=face=Atan2(dir.x,dir.z)*Rad2Deg;pitch=7.5f;
         velocity=arm=Vector3.zero;Speed=lift=boom=shoulder=0;
     }
-    internal void Move(Vector3 wish,float vertical,float dt){
+    // Steer through the existing capsule, bed, walls and camera sweep. F is
+    // voluntary and releasing it (or descending) immediately returns control.
+    void Drift(Vector3 p,ref Vector3 wish,ref float vertical,float dt,bool held){
+        bool active=Drifting;
+        float left=plan.WindEnd-p.z;
+        Drifting=held && vertical>=0 && plan.HasWind && left>.58f && (active || Catchable);
+        if(!Drifting){
+            if(active)velocity=Vector3.ClampMagnitude(velocity,5.35f);
+            return;
+        }
+        float z=p.z+Min(3.2f,left);
+        var direction=new Vector3(plan.Spine(z)-p.x,0,z-p.z).normalized;
+        wish=direction*Min(17.6f,left*5.6f);
+        lift=MoveTowards(lift,2.46f,dt*2.8f);
+        vertical=0;
+    }
+    internal void Move(Vector3 wish,float vertical,float dt,bool wind=false){
         var p=Local;
         float z=Clamp(p.z,EchoPassage.Start+2,EchoPassage.End-2);
         if(!float.IsFinite(p.x) || !float.IsFinite(p.y) || !float.IsFinite(p.z) ||
             Abs(p.x-plan.Spine(z))>plan.Radius(z)+2 || Abs(z-p.z)>3 || p.y<plan.Rise(z)-3){
             Reset();return;
         }
+        if(wind || Drifting)Drift(p,ref wish,ref vertical,dt,wind);
         lift=Clamp(lift+vertical*dt*3.1f,0,3.55f);
         velocity=lift>0?Vector3.Lerp(velocity,wish,1-Exp(-dt*10.8f)):
             FootTravel.Accelerate(velocity,wish.normalized,wish.magnitude,dt);

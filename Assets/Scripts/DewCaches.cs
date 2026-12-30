@@ -5,6 +5,17 @@ using UnityEngine;
 // just one box is replenished at a time and it always moves on collection.
 internal sealed partial class DewLedger {
     internal const int CacheCount=5, FullShore=(1<<CacheCount)-1;
+    // A chest can leave dew on the next three herb shoots. Keep this roll
+    // independent of scenery, animal behaviour and the order of visited islands.
+    public int bloomSeed,emptyBlooms,doublePicks;
+    internal const int BloomLimit=30, BloomPicks=3;
+    void CacheBloom(){
+        var fortune=new System.Random(bloomSeed==0?Guid.NewGuid().GetHashCode():bloomSeed);
+        bloomSeed=fortune.Next(1,int.MaxValue);
+        if(++emptyBlooms<BloomLimit && fortune.Next(20)!=0)return;
+        emptyBlooms=0;
+        doublePicks=Mathf.Min(999999,doublePicks+BloomPicks);
+    }
     static readonly int[] CachePay={4,6,8,12,16};
     internal static readonly string[] CacheTitles={"迎风木匣","苔径藏匣","花台金匣","石窟铜匣","山心宝匣"};
     public int[] foundBoxes=new int[7],seenBoxes=new int[7],springBoxes=new int[7];
@@ -19,6 +30,8 @@ internal sealed partial class DewLedger {
             springBoxes[i]=foundBoxes[i]==FullShore?Mathf.Clamp(springBoxes[i],0,CacheCount-1):0;
         }
         springHarvest=Mathf.Clamp(springHarvest,0,999999);
+        emptyBlooms=Mathf.Clamp(emptyBlooms,0,BloomLimit-1);
+        doublePicks=Mathf.Clamp(doublePicks,0,999999);
         if(cachePin<1 || cachePin>7*CacheCount || !CacheAvailable((cachePin-1)/CacheCount,(cachePin-1)%CacheCount))
             cachePin=0;
     }
@@ -50,6 +63,7 @@ internal sealed partial class DewLedger {
         seenBoxes[island]|=1<<slot;
         if(Spring(island))springBoxes[island]=(slot+2)%CacheCount;
         if(cachePin==island*CacheCount+slot+1)cachePin=0;
+        CacheBloom();
         Adventure();
         return Grant(value);
     }

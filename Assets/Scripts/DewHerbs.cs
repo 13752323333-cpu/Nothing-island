@@ -70,6 +70,9 @@ internal sealed partial class DewLedger {
         int type=Species(patch);
         if(herbs[type]>=99)return false;
         herbs[type]++;shoots[patch]=Regrow;
+        if(doublePicks>0 && herbs[type]<99){
+            doublePicks--;herbs[type]++;
+        }
         if(FirstSprig(patch)){outer|=OuterMark(patch);Grant(3);Adventure();}
         if(follow==1+PickTrail+type || follow==1+RimTrail+type && OuterMark(patch)!=0)follow=0;
         return true;

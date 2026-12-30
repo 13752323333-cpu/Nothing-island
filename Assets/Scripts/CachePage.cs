@@ -156,7 +156,10 @@ public sealed partial class IslandGame {
         DewText(a+64,y+47,238,CacheClue[bookBox],16,UiCeladon);
         Hairline(a,y+96,307);
         string price=live?"雨露 +"+dew.CacheValue(bookIsland,bookBox):"已开启";
-        DewText(a+4,y+115,298,price,19,live?UiGold:UiMuted);
+        DewText(a+4,y+115,116,price,19,live?UiGold:UiMuted);
+        int left=DewLedger.BloomLimit-dew.emptyBlooms;
+        string bud=left==1?"下匣必得双生露":"双生露 5%  ·  最多 "+left+" 匣";
+        DewText(a+124,y+115,182,bud,14,left==1?UiGold:UiCeladon);
         if(bookBox>=3)EchoGuide(a,y);
         else{
             string progress=again?"回春匣 · "+DewLedger.CacheTitles[dew.springBoxes[bookIsland]]:

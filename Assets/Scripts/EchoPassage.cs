@@ -44,9 +44,23 @@ internal sealed class EchoPassage {
     }
     internal Vector3 Goal=>Stage<Chambers?Ground(0,Depth(Stage)):stones[Heart];
     internal static float Depth(int chamber)=>chamber switch{0=>27,1=>69,2=>111,_=>151};
-    internal EchoPassage(int id,long cycle,bool cleared=false){
+    // The wind always ends before the next puzzle. Completion of any
+    // cave or race opens the shorter entrance glide on every shore.
+    readonly bool entryWind;
+    internal const float WindRadius=1.86f;
+    internal bool HasWind=>!Done && (Stage>0 || entryWind);
+    internal float WindDoor=>Stage==0?6:Depth(Stage-1)+13;
+    internal float WindEnd=>Depth(Stage)-10;
+    internal Vector3 WindEye=>Ground(0,WindDoor)+Vector3.up*3.55f;
+    internal bool InWind(Vector3 local){
+        if(!HasWind || Abs(local.z-WindDoor)>1.05f)return false;
+        var delta=local+Vector3.up-WindEye;
+        return delta.x*delta.x+delta.y*delta.y<=WindRadius*WindRadius;
+    }
+    internal EchoPassage(int id,long cycle,bool cleared=false,bool openWind=false){
         if(id<0 || id>=Count || cycle<1)throw new ArgumentOutOfRangeException();
         this.id=id;this.cycle=cycle;
+        entryWind=cleared || openWind;
         refrain=cleared && Featured(cycle)==id?1+(int)(cycle/Count%2):0;
         seed=1949+4813*id;
         for(int i=0;i<Heart;i++){

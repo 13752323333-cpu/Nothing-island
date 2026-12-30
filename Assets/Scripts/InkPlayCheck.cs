@@ -6,15 +6,16 @@ using UnityEngine;
 // Only the isolated Windows inspection player can replace these five inputs.
 // A held button keeps its history, just as it does in the normal Update loop.
 internal static class ReviewControls {
-    static KeyCode key,lastKey;
+    static KeyCode key,lastKey,other,lastOther;
     static int held,previous;
     static Vector2 movement;
     internal static bool Active {get;private set;}
     internal static bool Focused {get;private set;}
-    internal static void Frame(KeyCode next=KeyCode.None,bool left=false,bool right=false,Vector2 delta=default,bool focus=true){
+    internal static void Frame(KeyCode next=KeyCode.None,bool left=false,bool right=false,Vector2 delta=default,bool focus=true,KeyCode modifier=KeyCode.None){
         Active=true;Focused=focus;
         previous=held;held=(left?1:0)|(right?2:0);
         lastKey=key;key=next;movement=delta;
+        lastOther=other;other=modifier;
     }
     internal static void Stop(){
         Frame();Frame();Active=false;
@@ -23,8 +24,77 @@ internal static class ReviewControls {
     internal static bool GetMouseButtonDown(int i)=>Active?(held&~previous&(1<<i))!=0:Input.GetMouseButtonDown(i);
     internal static bool GetMouseButtonUp(int i)=>Active?(~held&previous&(1<<i))!=0:Input.GetMouseButtonUp(i);
     internal static float GetAxisRaw(string axis)=>Active?(axis=="Mouse X"?movement.x:movement.y):Input.GetAxisRaw(axis);
-    internal static bool GetKey(KeyCode k)=>Active?key==k:Input.GetKey(k);
-    internal static bool GetKeyDown(KeyCode k)=>Active?key==k && lastKey!=k:Input.GetKeyDown(k);
+    internal static bool GetKey(KeyCode k)=>Active?key==k || other==k:Input.GetKey(k);
+    internal static bool GetKeyDown(KeyCode k)=>Active?GetKey(k) && lastKey!=k && lastOther!=k:Input.GetKeyDown(k);
+}
+
+// Exercise input dispatch, the live controller, rewards and the actual
+// preference store in the isolated review player (-windplay).
+public sealed partial class IslandGame {
+    IEnumerator WindVisit(){
+        IEnumerator Tap(KeyCode key){
+            ReviewControls.Frame(key);yield return null;
+            ReviewControls.Frame();yield return null;
+        }
+        void Chord(bool guard){
+            duel.cadence.Touch(InkCadence.Perfect,false);
+            duel.cadence.Touch(InkCadence.Perfect,false);
+            ReviewControls.Frame();
+            ReviewControls.Frame(KeyCode.Z,modifier:guard?KeyCode.F:KeyCode.None);
+            ReadHands(1f/30);ChordKeys();
+            ReviewControls.Frame();
+        }
+        checkingSteps=true;
+        try{
+            ReviewControls.Frame();
+            FieldNeed(CanFight && !duel.Active,"island ready");
+            duel.Begin(InkDuel.Roaming,p+Vector3.forward*6,p,Vector3.forward);
+            duel.RestoreHearts(1);
+            Chord(true);
+            FieldNeed(duel.Hearts==2 && !duel.cadence.Full && duel.cadence.Surge==0,"F + Z recovers one heart");
+            Chord(false);
+            FieldNeed(duel.cadence.Surge>0 && duel.Hearts==2,"Z spends on surge");
+            duel.Stop();ResetHands();
+
+            int before=dew.dew;
+            EnterSky();
+            for(int i=0;i<12;i++)yield return null;
+            FieldNeed(aloft && AirBook && caravan!=null,"sky ready");
+            yield return Tap(KeyCode.K);
+            FieldNeed(skyPanel && skyTab==0,"K opens companion page");
+            yield return Tap(KeyCode.RightArrow);
+            yield return Tap(KeyCode.Alpha2);
+            yield return Tap(KeyCode.G);
+            FieldNeed(skyPanel && skyTab==1 && dew.hideSkyTrace && dew.skySail==1 && !ride.Active,"trim and replay controls");
+            yield return Tap(KeyCode.G);
+            yield return Tap(KeyCode.Return);
+            for(int i=0;i<760 && ride.Active && !ride.Seated;i++)yield return null;
+            FieldNeed(!skyPanel && ride.Seated && skyTrip.Active && skyTrip.Id==0,"boarded for first wind");
+            yield return Tap(KeyCode.Backspace);
+            var start=SkyJourney.Approach(0,p,out _);
+            FieldNeed((p-start).magnitude<1 && skyTrip.Step==0 && skyTrip.Trim==SkyJourney.Sail.Turn,"restart before first gate");
+            for(int lap=0;lap<2;lap++){
+                bool spent=false;
+                for(int tick=0;tick<1200 && skyTrip.Active;tick++){
+                    bool release=!spent && skyTrip.Feathers>0;
+                    ReviewControls.Frame(KeyCode.F,modifier:release?KeyCode.Z:KeyCode.None);
+                    yield return null;
+                    if(release)spent=skyTrip.Rush>0;
+                }
+                ReviewControls.Frame();
+                FieldNeed(spent && !skyTrip.Active && skyTrip.Result>0,"guided race with gust "+lap);
+                var saved=DewLedger.Load();
+                FieldNeed(saved.dew==before+SkyJourney.GiftRace && saved.harpTimes[0]>0 && saved.skySail==1,"race paid once "+lap);
+                yield return Tap(KeyCode.Backspace);
+                FieldNeed(skyTrip.Active && skyTrip.Step==0 && skyTrip.Rush==0 && skyTrip.Ghost!=null &&
+                    skyTrip.PriorBest==saved.harpTimes[0],"personal flight restored on retry "+lap);
+            }
+            yield return Tap(KeyCode.G);
+            FieldNeed(!ride.Active && skyTrip.Trace==null && skyTrip.Step==0,"leave saddle");
+        }finally{
+            checkingSteps=false;ReviewControls.Stop();
+        }
+    }
 }
 
 #if WHEEL_REVIEW

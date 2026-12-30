@@ -11,6 +11,7 @@ public sealed partial class IslandGame {
     void BeginClash(int chapter,Vector3 origin,int gift=0,bool keepView=false){
         if(shadows==null)shadows=new InkMasks();
         visitShore.Reset();rest=hidden=false;
+        chordCue=false;chordImpact=float.PositiveInfinity;
         StartWash(chapter,origin,gift,keepView);
         self.Casting=duel;
         narrator.Listen(duel.Warning);
@@ -25,9 +26,11 @@ public sealed partial class IslandGame {
         }
         if(Input.GetKeyDown(KeyCode.R)){Return(home);return true;}
         if(Input.GetKeyDown(KeyCode.X))LookAtInk(duel.Target>=0?duel.Foes[duel.Target].Position:duel.Origin,true);
+        ChordKeys();
         bool charged=duel.Ready;
         var state=duel.Step(dt,p,view.transform.forward,primaryFire,blockHeld,Input.GetKey(KeyCode.B),
             primaryPressed,self.Palm(pressedSign==0?signs.Palm:0),pressedSign,signs.dodge.Invulnerable,Input.GetKeyDown(KeyCode.F));
+        if(state==InkDuel.End.Playing)ChordReply();
         vitals.Record(duel);
         ChaseInk();BeastSounds();
         if(duel.UsedSign>0){CommitGesture();SignSound(duel.UsedSign);}
@@ -89,7 +92,7 @@ public sealed partial class IslandGame {
         else if(duel.Guard>0)ProgressBar(new Rect(r.x+28,r.yMax-14,r.width-56,6),Mathf.Clamp01(duel.Guard/duel.GuardLength),UiCeladon,1);
         else if(duel.Rest>0)ProgressBar(new Rect(r.x+28,r.yMax-14,r.width-56,6),1-Mathf.Clamp01(duel.Rest/duel.Arts.GuardRecovery),UiMuted,.7f);
 
-        DrawInkLayers(w,h,r);
+        DrawInkLayers(w,h,ChordRow(r));
 
         if(!wheel.Open)DrawKeyStrip(w,h,CombatKeys,true,danger);
     }

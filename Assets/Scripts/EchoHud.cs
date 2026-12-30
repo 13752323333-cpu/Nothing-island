@@ -88,7 +88,13 @@ public sealed partial class IslandGame {
             }
             var keys=new Rect(w*.5f-283,h-61,566,36);
             Card(keys,.67f,18,UiBorderSoft);
-            LabelColored(keys,"WASD  步行     Q  跑步 / 加速     空格 / Shift  起落     E  共鸣     F8  拍照",15,UiIvory);
+            float approach=plan.WindDoor-v.pilot.Local.z;
+            bool breeze=plan.HasWind && approach>=-1 && approach<19;
+            string controls=v.pilot.Drifting?"沿溪借风    ·    松开 F 或按 Shift 退出":
+                v.pilot.Catchable?"风环已回应    ·    按住 F 借风飞往"+Hall(stage):
+                breeze?"空格升起，飞入羽翼风环后按住 F 借风    ·    也可以沿溪步行":
+                "WASD  步行     Q  跑步 / 加速     空格 / Shift  起落     E  共鸣     F8  拍照";
+            LabelColored(keys,controls,15,v.pilot.Catchable || v.pilot.Drifting?UiGold:UiIvory);
         }
         if(v.veil>0)GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,
             ScaleMode.StretchToFill,true,0,new Color(.031f,.089f,.122f,SmoothStep(0,1,v.veil)),0,0);

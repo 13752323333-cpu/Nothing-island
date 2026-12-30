@@ -12,18 +12,66 @@ public sealed partial class IslandGame {
         GUI.DrawTexture(new Rect(x-r,y-r,r*2,r*2),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
             hue,1.9f,r);
         var tag=new Rect(x-73,y-51,146,28);
-        if(tag.yMax>144 && tag.xMax>w-361 && tag.y<310)return;
+        if(tag.yMax>144 && tag.xMax>w-361 && tag.y<(skyTrip.Race?411:310))return;
         Pill(tag,.81f,UiMistDeep,WithAlpha(hue,.67f));
         SkyText(tag.x,tag.y,tag.width,tag.height,label,14,hue,true);
+    }
+    static string FlightGap(int delta)=>delta==0?"持平":(delta<0?"快 ":"慢 ")+(Abs(delta)*.01f).ToString("0.00")+" 秒";
+    void RaceFinish(float w){
+        var r=new Rect(w*.5f-243,101,486,CanRetryRace?162:132);
+        Card(r,.94f,15,UiBorderGold);
+        int id=skyTrip.Id,score=skyTrip.Result;
+        int target=SkyJourney.gold[id],best=skyTrip.PriorBest;
+        bool gold=score<=target;
+        SkyText(r.x,r.y+6,r.width,31,SkyJourney.Name(id)+(gold?"   ·   金羽":"   ·   完赛")+
+            (skyTrip.Record?"   ·   个人最佳":""),19,UiGold,true);
+        string delta=best>0?"比上次最佳"+FlightGap(score-best):"首次完赛";
+        SkyText(r.x,r.y+37,r.width,30,SkyJourney.TimeText(score)+"    "+delta,17,UiIvory,true);
+        var bar=new Rect(r.x+28,r.y+74,r.width-56,5);
+        float total=Max(Max(target,best),score)*1.05f;
+        ProgressBar(bar,score/total,gold?UiGold:UiCeladon,1);
+        for(int i=0;i<2;i++){
+            int value=i==0?target:best;
+            if(value<=0)continue;
+            GlowDot(bar.x+bar.width*value/total,bar.center.y,i==0?5:3,i==0?UiGold:UiIvory);
+        }
+        string gift=dew.SkyOwed(id)?"雨露待领 · K":skyTrip.Reward>0?"雨露 +"+skyTrip.Reward:"最佳连奏 "+skyTrip.Longest;
+        string gap=gold?"金羽达成":"距金羽差 "+((score-target)*.01f).ToString("0.00")+" 秒";
+        SkyText(r.x,r.y+87,r.width,27,gap+"     ·     "+gift,15,UiCeladon,true);
+        if(CanRetryRace)SkyText(r.x,r.y+117,r.width,31,"退格键   再飞一次        K   选航线",15,UiGold,true);
+    }
+    void DrawWind(float x,float y){
+        bool running=skyTrip.Rush>0;
+        float span=running?skyTrip.Rush:skyTrip.Potential;
+        bool final=skyTrip.Step+1==SkyJourney.Stops(skyTrip.Id);
+        string power=running?Sails[(int)skyTrip.Trim]+"  "+span.ToString("0.0")+" 秒":
+            span>0?"Z   "+Sails[(int)skyTrip.Trim]+"  "+span.ToString("0.0")+" 秒":
+            final?"终门在前":skyTrip.Dropped && skyTrip.Since<1.4f?"风羽散去":"青心 +1   金环 +2";
+        SkyText(x,y,158,26,power,14,running || span>0?UiGold:UiCeladon);
+        for(int i=0;i<SkyJourney.MaxFeathers;i++){
+            bool got=i<skyTrip.Feathers;
+            float at=x+173+i*24;
+            float beat=got && skyTrip.Since<.45f?Sin(skyTrip.Since*PI/.45f):0;
+            var c=got?UiGold:UiBorderSoft;
+            GlowDot(at,y+13,got?6+2*beat:5,WithAlpha(c,got?.32f:.61f));
+            SkyStroke(new Vector2(at-4,y+18),new Vector2(at+4,y+8),got?4:2,c);
+            if(got)SkyStroke(new Vector2(at-4,y+15),new Vector2(at-4,y+10),2,c);
+        }
+        if(running)ProgressBar(new Rect(x,y+27,267,3),span/skyTrip.Span,UiGold,1);
+        bool delta=skyTrip.LiveDiff || skyTrip.HasSplit;
+        string info=delta?(skyTrip.LiveDiff?"留影  ":"分段  ")+FlightGap(skyTrip.Diff):
+            (skyTrip.PriorBest>0?"最佳  "+SkyJourney.TimeText(skyTrip.PriorBest):"金羽  "+SkyJourney.TimeText(SkyJourney.gold[skyTrip.Id]));
+        SkyText(x,y+32,186,25,info,14,delta && skyTrip.Diff>0?UiCoral:UiCeladon);
+        SkyText(x+177,y+32,98,25,"退格键重试",13,UiMuted,true);
     }
     void DrawSkyGuide(float w,float h){
         bool live=skyTrip.Active;
         if(!live && skyTrip.Id>=0 && clock<skyResultUntil){
+            if(skyTrip.Race){RaceFinish(w);return;}
             var done=new Rect(w*.5f-208,101,416,92);
             Card(done,.92f,15,UiBorderGold);
-            string medal=skyTrip.Race && skyTrip.Result<=SkyJourney.gold[skyTrip.Id]?"    ·    金羽":"";
-            SkyText(done.x,done.y+7,416,36,SkyJourney.Name(skyTrip.Id)+(skyTrip.Race?"    完赛":"    鱼群已归庭")+medal,21,UiGold,true);
-            string score=skyTrip.Race?SkyJourney.TimeText(skyTrip.Result)+(skyTrip.Record?"    个人最佳":""):"三尾小锦鲤已安家";
+            SkyText(done.x,done.y+7,416,36,SkyJourney.Name(skyTrip.Id)+"    鱼群已归庭",21,UiGold,true);
+            const string score="三尾小锦鲤已安家";
             SkyText(done.x,done.y+47,416,32,score+(dew.SkyOwed(skyTrip.Id)?"    雨露待领 · K":skyTrip.Reward>0?"    雨露 +"+skyTrip.Reward:"    K 再选一程"),16,UiIvory,true);
             return;
         }
@@ -36,7 +84,7 @@ public sealed partial class IslandGame {
             return;
         }
         float right=w-26,top=158;
-        var panelBox=new Rect(right-300,top,300,live?147:86);
+        var panelBox=new Rect(right-300,top,300,live?skyTrip.Race && ride.Seated?208:147:86);
         Card(panelBox,.825f,13,UiBorderSoft);
         float x=panelBox.x+15;
         string species=ride.Active?CloudSaddle.Name(ride.Index):"尚未骑乘";
@@ -69,8 +117,11 @@ public sealed partial class IslandGame {
         string height=Abs(diff.y)<4?"平飞":(diff.y>0?"升 ":"降 ")+RoundToInt(Abs(diff.y))+" 米";
         string route=reply?(skyTrip.AtHome?"按 E 送归    ·    到达花庭":"按 E 呼唤    ·    小锦鲤在等你"):
             turn+"    "+height+"    "+(behind?"绕至门前":"按住 F 循风");
-        if(ride.Seated && skyTrip.Race && skyTrip.Centered && skyTrip.Since<.81f)
-            route="正中风心    ·    E 已就绪";
+        if(ride.Seated && skyTrip.Race){
+            DrawWind(x,top+139);
+            if(skyTrip.Since<.92f && skyTrip.Streak>0)
+                route=(skyTrip.Eddy?"金环双羽":"风心回满绝技")+"    ·    "+skyTrip.Streak+" 连奏";
+        }
         SkyText(x,top+108,278,27,route,14,UiCeladon);
         string next=!skyTrip.Race?skyTrip.AtHome?"花心":"小锦鲤":behind?"门前":skyTrip.Step==0?"起点":"风弦门";
         SkyBeacon(w,h,q,next+"   "+CeilToInt(diff.magnitude)+" 米",skyTrip.Race?UiGold:UiCeladon);

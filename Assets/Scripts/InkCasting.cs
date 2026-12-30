@@ -41,7 +41,7 @@ internal sealed partial class InkDuel {
             for(int k=0;k<count;k++){
                 float side=k-(count-1)*.5f;
                 var drift=aim*5+right*(side*(count==2?16:6))+Vector3.up*(3+Abs(side)*3);
-                Emit(hand,drift,at,true,1,false,true,id,joined:k==0 && blessings.pair.Next==id);
+                Emit(hand,drift,at,true,1,false,true,id,joined:k==0 && blessings.pair.Next==id,satellite:k!=0);
                 at=NextOpen(at);
             }
         }else if(id==InkSigns.Return){

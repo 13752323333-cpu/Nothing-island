@@ -52,9 +52,10 @@ internal static class DewChecks {
                 Require(next.shoots[patch]==(j<stride?old.shoots[legacyIndex]:0),"preserve original timer");
             }
         }
-        var trail=new DewLedger();
+        var trail=new DewLedger{bloomSeed=73};
         for(int isle=0;isle<7;isle++){
             Array.Clear(trail.herbs,0,trail.herbs.Length);
+            int extra=trail.doublePicks;
             for(int j=DewLedger.Patches;j<DewLedger.FieldSlots;j++){
                 int patch=DewLedger.PatchIndex(isle,j),id=DewLedger.Species(j);
                 trail.follow=1+DewLedger.RimTrail+id;
@@ -63,7 +64,8 @@ internal static class DewChecks {
             }
             Require(trail.Unseal(isle,2)==8 && trail.Unseal(isle,4)==16,"currency chests");
             trail=RoundTrip(trail);
-            foreach(int n in trail.herbs)Require(n==(DewLedger.FieldSlots-DewLedger.Patches)/4,"no herbs spent");
+            for(int k=0;k<trail.herbs.Length;k++)
+                Require(trail.herbs[k]==(DewLedger.FieldSlots-DewLedger.Patches)/4+(extra+3-k)/4,"base herbs plus dew");
         }
         trail.Grow(119);
         trail=RoundTrip(trail);
@@ -73,6 +75,41 @@ internal static class DewChecks {
             if(patch%120==0)Array.Clear(trail.herbs,0,trail.herbs.Length);
             Require(trail.Pick(patch),"new shoot regrowth");
         }
+    }
+    internal static void CheckBlooms(){
+        var book=DewLedger.Decode("{\"doublePicks\":-6,\"emptyBlooms\":100}");
+        Require(book.doublePicks==0 && book.emptyBlooms==29,"repair shoot bonus");
+        book.dew=999999;
+        Require(book.Unseal(0,0)==0 && book.emptyBlooms==29 && book.doublePicks==0,"full wallet");
+        book.dew=0;
+        Require(book.Unseal(0,0)==4 && book.emptyBlooms==0 && book.doublePicks==3 &&
+            book.Unseal(0,0)==0 && book.doublePicks==3 && book.emptyBlooms==0,"guarantee once");
+        book.herbs[0]=98;
+        Require(book.Pick(0) && book.herbs[0]==99 && !book.Pick(4) && book.doublePicks==3,"save the extra");
+        book=RoundTrip(book);
+        Require(book.Pick(1) && !book.Pick(1) && book.doublePicks==2 && book.herbs[1]==2,"no duplicate picks");
+        Require(book.Pick(2) && book.Pick(3) && book.doublePicks==0 && book.Pick(5) && book.herbs[1]==3,"back to one");
+        int early=0,limit=0;
+        for(int i=1;i<=96;i++){
+            book=new DewLedger{bloomSeed=i};
+            for(int n=0;n<30;n++){
+                int shore=n/5,slot=n%5;
+                if(n==14){
+                    var resumed=RoundTrip(book);
+                    int result=book.Unseal(shore,slot);
+                    Require(result==resumed.Unseal(shore,slot) && book.bloomSeed==resumed.bloomSeed &&
+                        book.emptyBlooms==resumed.emptyBlooms && book.doublePicks==resumed.doublePicks,"keep roll on reload");
+                    book=resumed;
+                }else Require(book.Unseal(shore,slot)>0,"thirty openings");
+                if(book.doublePicks>0){
+                    if(n<29)early++;else limit++;
+                    break;
+                }
+            }
+            Require(book.doublePicks==3 && book.emptyBlooms==0,"one gift within 30");
+        }
+        Require(early>0 && limit>0,"natural and guaranteed drops");
+        Debug.Log($"PASS treasure bloom: 96 saves, {early} early, {limit} guaranteed, restarts and full bags.");
     }
     static void CheckButterflies(){
         // The old active recipe and purchase bit must resolve without
@@ -139,6 +176,7 @@ internal static class DewChecks {
     [MenuItem("Kongling/Check After Rain")]
     internal static void Run(){
         CacheChecks.Ledger();
+        CheckBlooms();
         CheckFlowers();
         CheckButterflies();
         CheckOrnaments();

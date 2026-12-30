@@ -93,6 +93,19 @@ internal sealed class SkySignals : IDisposable {
                 Arc(q,x,y,12.28f,a-.62f,1.55f,.22f,Mint,.81f*focus,22);
                 Arc(q,x,y,SkyJourney.Heart,-a,1.31f,.163f,Mint,focus,16);
             }
+            if(plan.ShowEddy){
+                var eye=q+plan.EddyOffset();
+                float pulse=.78f+.18f*Sin(5*t);
+                Arc(eye,x,y,plan.EddyRadius,0,Tau,.30f,Sun,focus,32);
+                for(int i=0;i<2;i++){
+                    float a=t*2+PI*i;
+                    Arc(eye,x,y,plan.EddyRadius+.39f,a,2.13f,.17f,Sun,focus*pulse,16);
+                    var at=eye+x*(i==0?-.46f:.46f);
+                    Pair(at-y*.83f,x*.01f,Sun,0,true);
+                    Pair(at,x*.34f,Sun,focus*pulse,false);
+                    Pair(at+y*.83f,x*.01f,Sun,0,false);
+                }
+            }
             // Three pairs of flowing arrowheads indicate the legal direction.
             for(int i=0;i<3;i++){
                 float u=Repeat(t*.76f-i/3f,1);
@@ -191,7 +204,44 @@ internal sealed class SkySignals : IDisposable {
         }
         following=plan.Found;
     }
-    void Wake(float t,RayVoyage ride,Vector3 speed){
+    // A translucent kite with two fading streamers, in the existing wind
+    // mesh. No extra actor, collision, light, shadow or multiplayer identity.
+    void Trace(Vector3 p,SkyJourney plan){
+        var trace=plan.Ghost;
+        float time=plan.Elapsed;
+        if(trace==null || plan.Step==0 || time>=trace.End)return;
+        var pose=trace.Sample(time);
+        var q=CloudFlight.Nearest(pose.point,p);
+        float d=Distance(p,q);
+        float alpha=.74f*VistaFade.Rise(1.6f,7.3f,d)*(1-VistaFade.Rise(177,254,d))*
+            Clamp01(time*4)*Clamp01((trace.End-time)*3);
+        if(alpha<.01f)return;
+        var tint=new Color(.71f,.72f,1);
+        float span=trace.fish?1.4f:3.35f;
+        var f=pose.rotation*forward;
+        var r=pose.rotation*right;
+        var u=pose.rotation*up;
+        float beat=time*(trace.fish?5.3f:3.4f);
+        for(int i=-8;i<=8;i++){
+            float a=i/8f,v=Abs(a),b=Sin(beat-v*1.3f);
+            var point=q+r*(span*a)-f*(v*.86f)+u*(.63f*v*v*b+.21f*v);
+            Pair(point,f*(.06f+1.63f*Pow(1-v,.82f)),tint,alpha*(1-.65f*v),i==-8);
+        }
+        for(int s=-1;s<=1;s+=2){
+            for(int i=0;i<=16;i++){
+                float a=i/16f;
+                float behind=Max(0,time-.46f*a);
+                var prev=trace.Sample(behind);
+                var root=CloudFlight.Nearest(prev.point,q);
+                var bend=prev.rotation*new Vector3(s*span*(.72f-.38f*a),.32f*Sin(beat-6*a),-1.1f);
+                Pair(root+bend,(u+r*(s*.47f))*(.18f-.13f*a),tint,alpha*(1-a)*Clamp01(behind*6),i==0);
+            }
+        }
+        Pair(q-f*2.8f,r*.02f,Mint,0,true);
+        Pair(q,r*.31f,Mint,alpha,false);
+        Pair(q+f*2,r*.01f,Mint,alpha*.22f,false);
+    }
+    void Wake(float t,RayVoyage ride,Vector3 speed,float power){
         if(!ride.Seated || !ride.FreeHelm)return;
         float wind=VistaFade.Rise(15,56,speed.magnitude);
         if(wind<.01f)return;
@@ -204,7 +254,8 @@ internal sealed class SkySignals : IDisposable {
             for(int i=0;i<=16;i++){
                 float u=i/16f;
                 var q=start-speed*(u*.23f)+up*(.45f+.58f*Sin(t*3-6*u)+.3f*u)+side*(.36f*Sin(4*u));
-                Pair(q,up*(.04f+Sin(u*PI)*.124f),ride.Fish?Sun:Mint,wind*Sin(PI*u)*.81f,i==0);
+                Pair(q,up*(.04f+Sin(u*PI)*(.124f+power*.16f)),Color.Lerp(ride.Fish?Sun:Mint,Sun,power),
+                    wind*Sin(PI*u)*(.81f+.19f*power),i==0);
             }
         }
     }
@@ -214,7 +265,8 @@ internal sealed class SkySignals : IDisposable {
         focus=MoveTowards(focus,plan.Active?1:0,dt*2.1f);
         Swimmers(p,t,dt,plan,mount,ledger);
         if(plan.Active)Target(p,t,plan);
-        Wake(t,mount,velocity);
+        if(plan.Active && plan.Race)Trace(p,plan);
+        Wake(t,mount,velocity,plan.Power);
         if(age<2.7f){
             age+=dt;
             Rosette(CloudFlight.Nearest(origin,p,2*CloudFlight.HalfSpan),2+12*VistaFade.Rise(0,2.55f,age),

@@ -172,7 +172,7 @@ internal sealed partial class InkDuel {
         // A secondary arrow or fan echo never multiplies the exposed bonus.
         int exposed=Giant && Broken>0 && (!shot.Swing || shot.Sign!=0)?1:0;
         if(Giant)Scar(ImpactForce(shot));
-        foe.Hearts=Max(0,foe.Hearts-shot.Power-exposed);
+        foe.Hearts=Max(0,foe.Hearts-shot.Power-exposed-ChordHit(shot,primary));
         foe.Flash=.28f;Hit=true;
         if(!shot.Lotus){if(primary && !shot.Heavy)Gather(1);}
         else if(shot.Power>=3){

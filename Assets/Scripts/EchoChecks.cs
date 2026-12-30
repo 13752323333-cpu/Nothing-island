@@ -137,6 +137,65 @@ public static class EchoChecks {
         Need(plan.Done && book.VaultClear(plan.id) && book.dew==plan.Award && book.dew==(reprise?WeeklyGift:FirstGift+WeeklyGift),"reward "+plan.id);
         return length;
     }
+    public static void Wind(){
+        EchoReview.Setup();
+        var pools=EchoReview.Pools();
+        int flights=0;
+        float farthest=0;
+        for(int id=0;id<Count;id++){
+            Need(!new EchoPassage(id,3129).HasWind && new EchoPassage(id,3129,true).HasWind,"return entrance");
+            var plan=new EchoPassage(id,3129,openWind:true);
+            var book=new DewLedger();
+            using var room=new EchoGrotto(plan);
+            var pilot=new EchoPilot(room,pools);
+            for(int stage=0;stage<=Chambers;stage++){
+                Need(plan.HasWind && plan.InWind(plan.WindEye-Vector3.up) &&
+                    !plan.InWind(plan.WindEye-Vector3.up+Vector3.left*2) &&
+                    !plan.InWind(plan.Ground(0,plan.WindDoor)),"ring reach");
+                foreach(int hz in new[]{24,60,120}){
+                    float dt=1f/hz;
+                    void Launch(){
+                        pilot.Reset();
+                        pilot.motor.Reset(EchoGrotto.Origin+plan.Ground(0,plan.WindDoor-3));
+                        for(int k=0;k<hz*.86f;k++)pilot.Move(Vector3.zero,1,dt);
+                        var gate=plan.WindEye;
+                        for(int i=0;i<hz && !pilot.Drifting;i++){
+                            var towards=gate-pilot.Local;towards.y=0;
+                            pilot.Move(towards.normalized*9.5f,0,dt,true);
+                        }
+                        Need(pilot.Drifting,"catch "+id+" "+stage+" "+hz+" at "+pilot.Local+" for "+gate);
+                    }
+                    if(hz==60){
+                        Launch();pilot.Move(Vector3.zero,0,dt);
+                        Need(!pilot.Drifting,"let go");
+                        Launch();pilot.Move(Vector3.zero,-1,dt,true);
+                        Need(!pilot.Drifting,"descend");
+                    }
+                    Launch();
+                    int moves=0;
+                    float best=0;
+                    while(pilot.Drifting && moves++<hz*3){
+                        var before=pilot.Local;
+                        pilot.Move(Vector3.zero,0,dt,true);
+                        float distance=Vector3.Distance(pilot.Local,before);
+                        farthest=Max(farthest,distance);
+                        Need(distance<20*dt,"capsule jump");
+                        Need(Abs(pilot.Local.x-plan.Spine(pilot.Local.z))<plan.Radius(pilot.Local.z)-1,"left tunnel");
+                        best=Max(best,distance/dt);
+                    }
+                    Need(!pilot.Drifting && best>12 && Abs(pilot.Local.z-plan.WindEnd)<1 &&
+                        plan.Nearest(pilot.Local)<0 && plan.Stage==stage && book.dew==0,
+                        "glide exit "+id+" "+stage+" "+hz+" at "+pilot.Local);
+                    flights++;
+                }
+                Need(plan.Attune(plan.stones[plan.Answer(stage)],book)==
+                    (stage==Chambers?Result.Bloom:Result.Lit),"attune after travel");
+                room.Step(stage,.15f);
+            }
+            Need(!plan.HasWind && plan.Done && book.dew==plan.Award,"wind after bloom");
+        }
+        Debug.Log($"PASS echo wind: {flights} flights, {Count*4*2} voluntary exits, maximum step {farthest:F3} m.");
+    }
     public static void Run(){
         EchoReview.Setup();
         Gifts();Orders();

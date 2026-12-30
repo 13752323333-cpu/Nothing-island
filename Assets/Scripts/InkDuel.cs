@@ -23,7 +23,7 @@ internal sealed partial class InkDuel {
         public int Owner;
         public bool Friendly,Lotus,Returned;
         public bool Swing,Heavy,Relay,Wet,Finish;
-        internal bool Joined;
+        internal bool Joined,Satellite;
         public int Power,Sign;
     }
     public readonly Shade[] Foes={new Shade(),new Shade(),new Shade()};
@@ -55,6 +55,7 @@ internal sealed partial class InkDuel {
     internal const float HitRadius=.89f,FanAngle=22;
     public void Stop(){
         FollowStep=default;Snared=Miss=stepLeft=0;Connected=Wounded=false;ArmContact=null;
+        cadence=default;
         Chapter=-1;Target=-1;Mood=-1;Threat=default;Broken=Exhaust=0;Forecast=default;defense=default;Perfect=Evaded=false;ResetRhythm();echoes=null;blessings=default;LitStrike=false;
         Reaction=Combo.None;ReactionTime=0;Reacted=consecutive=0;spentFrost=false;
         System.Array.Clear(Sparks,0,Sparks.Length);
@@ -109,10 +110,10 @@ internal sealed partial class InkDuel {
         }
         return result;
     }
-    bool Emit(Vector3 start,Vector3 v,int owner,bool friendly,int power=1,bool lotus=false,bool swing=false,int sign=0,bool heavy=false,bool relay=false,bool finish=false,bool joined=false){
+    bool Emit(Vector3 start,Vector3 v,int owner,bool friendly,int power=1,bool lotus=false,bool swing=false,int sign=0,bool heavy=false,bool relay=false,bool finish=false,bool joined=false,bool satellite=false){
         for(int k=0;k<Sparks.Length;k++){
             if(Sparks[k].Life>0)continue;
-            Sparks[k]=new Spark{Launch=start,At=start,Velocity=v,Owner=owner,Friendly=friendly,Power=power,Life=4.5f,Lotus=lotus,Swing=swing,Sign=sign,Heavy=heavy,Relay=relay,Finish=finish,Joined=joined};
+            Sparks[k]=new Spark{Launch=start,At=start,Velocity=v,Owner=owner,Friendly=friendly,Power=power,Life=4.5f,Lotus=lotus,Swing=swing,Sign=sign,Heavy=heavy,Relay=relay,Finish=finish,Joined=joined,Satellite=satellite};
             return true;
         }
         return false;
@@ -230,6 +231,7 @@ internal sealed partial class InkDuel {
         FollowStep=default;Connected=false;ArmContact=null;
         Miss=Max(0,Miss-dt);Snared=Max(0,Snared-dt);
         rhythm.Tick(dt);Counter=Max(0,Counter-dt);
+        if(Wild)cadence.Tick(dt);
         if(!Active || (p-Origin).sqrMagnitude>32*32)return End.Retreat;
         var chest=p+Vector3.up;
         // Let a player keep choosing non-violence through a hit or recovery.
@@ -238,8 +240,8 @@ internal sealed partial class InkDuel {
         Grace=Max(0,Grace-dt);Hurt=Max(0,Hurt-dt);
         ReactionTime=Max(0,ReactionTime-dt);
         if(Retry>0){
-            Retry=Max(0,Retry-dt);previous=chest;
-            if(Retry==0){Hearts=Arts.Hearts;Grace=2.2f;}
+            previous=chest;
+            if(dt>=Retry)ResumeClash();else Retry-=dt;
             return End.Playing;
         }
         Age+=dt;Guard=Max(0,Guard-dt);Fired=Max(0,Fired-dt);
@@ -286,11 +288,16 @@ internal sealed partial class InkDuel {
             Advance(ref bolt,dt,chest,aim,evading);
             if(!bolt.Wet && echoes!=null)bolt.Wet=echoes.Skim(before,bolt.At,bolt.Heavy || bolt.Sign==InkSigns.Thunder);
         }
+        if(Wild){
+            if(Wounded)cadence.Break();
+            else if(Perfect || Evaded)cadence.Touch(Perfect?InkCadence.Perfect:InkCadence.Slip,Low);
+        }
         previous=chest;
         MarkContact();
         if(Pick(chest,aim)<0)return End.Cleared;
         if(Hearts==0){
-            Retry=1.6f;defense=default;Guard=Fired=Frost=Lull=Bloom=0;
+            cadence=default;
+            Retry=Wild?.94f:1.6f;defense=default;Guard=Fired=Frost=Lull=Bloom=0;
             consecutive=0;ReactionTime=0;ResetRhythm();blessings=default;
             System.Array.Clear(Sparks,0,Sparks.Length);
         }

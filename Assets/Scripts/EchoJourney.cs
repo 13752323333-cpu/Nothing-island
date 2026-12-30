@@ -45,7 +45,7 @@ public sealed partial class IslandGame {
     }
     void StartEcho(int id,long cycle){
         echoVisit=new EchoVisit{
-            plan=new EchoPassage(id,cycle,dew.VaultClear(id)),position=view.transform.position,rotation=view.transform.rotation,
+            plan=new EchoPassage(id,cycle,dew.VaultClear(id),dew.VaultCount>0 || dew.SkyRaces>0),position=view.transform.position,rotation=view.transform.rotation,
             sky=view.clearFlags,background=view.backgroundColor,far=view.farClipPlane,
             lens=view.fieldOfView,clouds=sea && sea.enabled
         };
@@ -89,7 +89,9 @@ public sealed partial class IslandGame {
         if(result==Result.Full){v.Tell("雨露已满，留出空间后再来取花心");return;}
         if(result==Result.Bloom){
             dew.Save();
-            v.Tell(route.Award>0?"花心已绽放    ·    雨露 +"+route.Award:"花心已绽放");
+            v.Tell(dew.VaultCount==1 && route.Award>=FirstGift && dew.SkyRaces==0?
+                "花心已绽放    ·    雨露 +"+route.Award+"    ·    各洞口风环已开启":
+                route.Award>0?"花心已绽放    ·    雨露 +"+route.Award:"花心已绽放");
         }else{
             v.Tell(route.Stage==Chambers?"三盏灯已亮，顺着溪流唤醒花心":Hall(route.Stage-1)+"已点亮    ·    沿光纹前往"+Hall(route.Stage));
         }
@@ -120,7 +122,9 @@ public sealed partial class IslandGame {
             if(Input.GetKeyDown(KeyCode.F8) && !takingPhoto)StartCoroutine(Photo());
         }
         v.press=false;
-        pilot.Move(move,vertical,dt);
+        bool gliding=pilot.Drifting;
+        pilot.Move(move,vertical,dt,active && Input.GetKey(KeyCode.F));
+        if(!gliding && pilot.Drifting)CloseSound(IslandSound.Fx.Chimes,.28f,1.35f);
         v.cave.Step(v.age,dt);
         pilot.Compose(view,self,clock,dt);
         dress.Pose(self,craft,dew);

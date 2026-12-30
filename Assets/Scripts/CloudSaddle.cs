@@ -124,6 +124,7 @@ internal sealed class SkyReins {
         Pitch=Clamp(DeltaAngle(0,e.x),-27,27);Bank=Clamp(DeltaAngle(0,e.z),-26,26);
         momentum=(saddle.rotation*Vector3.forward)*7;
     }
+    internal void Restart(float yaw){Clear();Heading=yaw;}
     internal void Refill(){Cool=0;}
     internal bool Signal(){
         if(Cool>0)return false;
@@ -133,6 +134,8 @@ internal sealed class SkyReins {
         internal Vector3 direction;
         internal float vertical;
         internal bool sprint,guide;
+        internal float rush;
+        internal SkyJourney.Sail sail;
         internal bool Held=>sprint || Abs(vertical)>.01f || direction.sqrMagnitude>.01f;
     }
     // Collision is checked at speed, including the core under the saddle.
@@ -160,27 +163,32 @@ internal sealed class SkyReins {
         var horizontal=Vector3.ProjectOnPlane(hand.direction,Vector3.up);
         float push=Clamp01(horizontal.magnitude);
         bool burst=Pulse>.005f;
-        if(push<.01f && (hand.sprint || burst)){
+        if(push<.01f && (hand.sprint || burst || hand.rush>0 && !hand.guide)){
             horizontal=Quaternion.Euler(0,Heading,0)*Vector3.forward;push=1;
         }
         float yaw=push>.01f?Atan2(horizontal.x,horizontal.z)*Rad2Deg:Heading;
         float prior=Heading;
-        Heading=MoveTowardsAngle(Heading,yaw,dt*(fish?178:126));
+        float turnAid=hand.sail==SkyJourney.Sail.Turn?hand.rush:0;
+        float liftAid=hand.sail==SkyJourney.Sail.Climb?hand.rush:0;
+        float sailAid=hand.sail==SkyJourney.Sail.Gale?hand.rush:0;
+        Heading=MoveTowardsAngle(Heading,yaw,dt*(fish?178:126)*(1+turnAid*.78f));
         float turn=DeltaAngle(prior,Heading)/dt;
         var forward=Quaternion.Euler(0,Heading,0)*Vector3.forward;
         float speed=hand.sprint?(fish?52:59):(fish?30:35);
         float power=Clamp01(Max(boost,Sin(PI*Pulse)));
-        speed=Lerp(speed,fish?60:72,power);
+        speed=Lerp(speed,fish?60:72,Max(power,hand.rush*.86f));
+        speed=Lerp(speed,fish?70:74,sailAid);
         float bend=Clamp01(1-Abs(DeltaAngle(Heading,yaw))/120);
-        float climb=Clamp(hand.vertical,-1,1)*(fish?24:19);
+        float climb=Clamp(hand.vertical,-1,1)*(fish?24:19)*(1+liftAid*.89f);
         if(fish && burst && Abs(hand.vertical)<.1f && !hand.guide)
             climb+=Sin(Pulse*PI)*24;
         Vector3 desired=forward*(push*speed*bend)+Vector3.up*climb;
         var flat=Vector3.ProjectOnPlane(momentum,Vector3.up);
         float lean=-Clamp(turn*.16f,-24,24)*InverseLerp(.2f,16,flat.magnitude);
         Bank=Lerp(Bank,lean,1-Exp(-dt*4));
-        float lift=MoveTowards(momentum.y,desired.y,dt*(fish?60:45));
-        flat=Vector3.MoveTowards(flat,desired-Vector3.up*climb,dt*(push<.05f?70:fish?67:53));
+        float lift=MoveTowards(momentum.y,desired.y,dt*(fish?60:45)*(1+1.1f*liftAid));
+        float response=push<.05f?70:fish?67:53;
+        flat=Vector3.MoveTowards(flat,desired-Vector3.up*climb,dt*response*(1+turnAid*1.15f+sailAid*.48f));
         Pitch=Lerp(Pitch,Clamp(-.64f*lift,-19,19),1-Exp(-dt*5));
         momentum=Vector3.ClampMagnitude(flat+Vector3.up*lift,74);
         var delta=momentum*dt;
