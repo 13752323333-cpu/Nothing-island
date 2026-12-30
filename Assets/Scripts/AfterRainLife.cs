@@ -73,6 +73,7 @@ public sealed partial class IslandGame {
         wildlife=null;
         caches.Dispose();
         CloseLesson();
+        outfitHost=-1;
         fitting?.Dispose();craft?.Dispose();landscapes?.Dispose();
         fitting=null;craft=null;dress=null;dew=null;
     }
@@ -131,7 +132,10 @@ public sealed partial class IslandGame {
         }
         craft.TimeOfDay(clock);
         GuideButterfly(dt,!dewOpen && !sailing && !OnDeck && (CanForage || takingPhoto));
-        if(dewOpen && (dewTab==4 || dewTab==2 || dewTab==5)){
+        if(AtTailor || packMode==PackMode.Wardrobe){
+            fitting??=new DewPortrait(self.Male);
+            fitting.Outfit(craft,dew,compareOutfit?dew.outfit:outfitChoice,outfitTurn,clock,outfitDetail);
+        }else if(dewOpen && (dewTab==4 || dewTab==2 || dewTab==5)){
             fitting??=new DewPortrait(self.Male);
             if(dewTab==2)fitting.Companion(craft,petChoice,clock);
             else if(dewTab==5)fitting.Makeup(craft,dew,previewFlower?rouge+1:dew.makeup,fitYaw,clock);

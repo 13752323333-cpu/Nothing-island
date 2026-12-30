@@ -1,3 +1,6 @@
+#if VALE_REVIEW
+using Input=ReviewControls;
+#endif
 using UnityEngine;
 using static UnityEngine.Mathf;
 using I=IslandItems;
@@ -64,7 +67,7 @@ internal static class PackGeometry {
 }
 
 public sealed partial class IslandGame {
-    enum PackMode:byte { Shut,Wheel,Bag,Ranch }
+    enum PackMode:byte { Shut,Wheel,Bag,Ranch,Wardrobe }
     enum PackKey:byte { None,Waiting,Tap,Hold }
     struct PackPress {
         bool tracking;
@@ -94,7 +97,7 @@ public sealed partial class IslandGame {
         for(int i=0;i<9;i++)if(Input.GetKeyDown(KeyCode.Alpha1+i) || Input.GetKeyDown(KeyCode.Keypad1+i))return i;
         return -1;
     }
-    static Vector2 PackPointer()=>PackGeometry.ToCanvas(Input.mousePosition,Screen.width,Screen.height);
+    static Vector2 PackPointer()=>PackGeometry.ToCanvas(UnityEngine.Input.mousePosition,Screen.width,Screen.height);
     const float GutterRadius=323;
     int WheelCount=>packPage==0?Satchel.Hot:I.Pages[packPage][packRow].count;
     int WheelItem(int sector)=>packPage==0?Bag.At(sector).id:I.Pages[packPage][packRow].At(sector);
@@ -164,7 +167,7 @@ public sealed partial class IslandGame {
             packWaitMouse=Input.GetMouseButton(0) || Input.GetMouseButton(1);
             packBlockFrame=Time.frameCount;return true;
         }
-        if(!Application.isFocused){
+        if(!WindowFocused){
             packPressB=default;packHeld=false;
             return PackShowing;
         }
@@ -173,6 +176,7 @@ public sealed partial class IslandGame {
             if(!PackShowing)return false;
             EndPack();return true;
         }
+        if(WardrobeInput())return true;
         bool b=Input.GetKeyDown(KeyCode.B);
         if(Input.GetKeyDown(KeyCode.F6)){
             if(packMode==PackMode.Ranch)EndPack();else OpenRanch();
@@ -212,7 +216,7 @@ public sealed partial class IslandGame {
         bool mouseMoved=(pointer-packMouse).sqrMagnitude>.25f;
         packMouse=pointer;
         int number=PackNumber();
-        float scroll=Input.mouseScrollDelta.y;
+        float scroll=UnityEngine.Input.mouseScrollDelta.y;
         int pageStep=Input.GetKeyDown(KeyCode.Tab)?(ShiftKey?-1:1):
             Input.GetKeyDown(KeyCode.D)?1:Input.GetKeyDown(KeyCode.A)?-1:0;
         if(handSource<0 && pageStep!=0){PageOfBag(packPage+pageStep);return true;}

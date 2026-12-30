@@ -50,11 +50,16 @@ public sealed partial class IslandGame {
 #if UNITY_EDITOR
     // Only an opt-in, separately named batch project can touch review saves.
     static bool PreviewEnabled=>Application.isBatchMode && Application.companyName=="KonglingReview" &&
-        Application.productName==InspectionName && Array.IndexOf(Environment.GetCommandLineArgs(),"-arrival")>=0;
+        Application.productName==InspectionName && (Array.IndexOf(Environment.GetCommandLineArgs(),"-arrival")>=0 ||
+        Array.IndexOf(Environment.GetCommandLineArgs(),"-costumes")>=0);
     public static void ArrivalPreview(){
         if(!PreviewEnabled)throw new InvalidOperationException("Use the isolated FieldInspection project in batch mode");
-        UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/Meadow.unity");
-        UnityEditor.EditorApplication.EnterPlaymode();
+        // Let the editor finish its startup search-index callbacks before
+        // play mode resets static state. The review owns the eventual exit.
+        UnityEditor.EditorApplication.delayCall+=()=>{
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/Meadow.unity");
+            UnityEditor.EditorApplication.EnterPlaymode();
+        };
     }
     void DrawGameUIForFilm()=>DrawViewport(1280,720);
 #endif
@@ -440,6 +445,12 @@ public sealed partial class IslandGame {
         IEnumerator Still(string name){
             yield return new WaitForEndOfFrame();
             RenderProof(Path.Combine(root,name+".png"));
+        }
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"-costumes")>=0){
+            yield return OutfitVisit();
+            Debug.Log("VALE OUTFIT PASS");
+            FinishReview(0);
+            yield break;
         }
         yield return Still("Shore");
         if(Array.IndexOf(Environment.GetCommandLineArgs(),"-steadyWalk")>=0){

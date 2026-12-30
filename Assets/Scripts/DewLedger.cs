@@ -72,6 +72,7 @@ internal sealed partial class DewLedger {
             story[i]=Mathf.Clamp(story[i],0,Steps(i));bond[i]=Mathf.Clamp(bond[i],0,6);
         }
         if(story[6]>0 && !Finished(6))story[6]=1+Count(album);
+        ValidateOutfits();
         ValidateHerbs();ValidateMarket(legacy);
         for(int i=0;i<Plots;i++){
             if(garden[i]<0 || garden[i]>=Prices.Length || !Has(12+garden[i]))garden[i]=0;

@@ -6,6 +6,8 @@ using UnityEngine;
 // These FBX files are the same rest cages as the turntable, with the surface
 // images split out so the player only carries the platform's GPU textures.
 internal sealed class TravelerImport : AssetPostprocessor {
+    // Reimport pre-wardrobe models so existing checkouts get the weave coordinates too.
+    public override uint GetVersion()=>1;
     bool Traveler => assetPath.StartsWith("Assets/Resources/Travelers/",StringComparison.Ordinal);
     void OnPreprocessModel(){
         if(!Traveler)return;
@@ -24,6 +26,17 @@ internal sealed class TravelerImport : AssetPostprocessor {
         f.optimizeGameObjects=false;
         f.weldVertices=false;
     }
+    // Keep the weave in the garment's rest frame. Skinned vertices move
+    // in the shader and UV0 shares the original, tightly packed body atlas.
+    void OnPostprocessModel(GameObject root){
+        if(!Traveler || !(assetPath.EndsWith("/Top.fbx",StringComparison.Ordinal) ||
+                          assetPath.EndsWith("/Bottom.fbx",StringComparison.Ordinal)))return;
+        var mesh=root.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMesh;
+        var cloth=new System.Collections.Generic.List<Vector3>(mesh.vertexCount);
+        foreach(var v in mesh.vertices)cloth.Add(new Vector3(v.x,v.z,-v.y));
+        mesh.SetUVs(2,cloth);
+    }
+
     void OnPreprocessTexture(){
         if(!Traveler)return;
         var tex=(TextureImporter)assetImporter;

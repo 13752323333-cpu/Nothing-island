@@ -77,6 +77,22 @@ public sealed class TravelerWardrobe {
         lower.Drape(sit,lift);
     }
 
+    // Property blocks belong to the two pieces of this particular
+    // traveler. The body, the other player and the preview share materials.
+    MaterialPropertyBlock dye;
+    internal void Dress(int id,bool male){
+        var style=TravelOutfit.All[id];
+        if(id!=0){
+            dye??=new MaterialPropertyBlock();
+            dye.SetVector("_SilkGround",style.ground);
+            dye.SetVector("_SilkPanel",style.panel);
+            dye.SetVector("_SilkThread",style.thread);
+            dye.SetVector("_SilkCut",new Vector4(id,male?1:0,0,0));
+        }
+        upper.skin.SetPropertyBlock(id==0?null:dye);
+        lower.skin.SetPropertyBlock(id==0?null:dye);
+    }
+
     public bool Visible(TravelerSlot slot)=>Item(slot).skin.enabled;
     public void SetVisible(TravelerSlot slot,bool visible)=>Item(slot).skin.enabled=visible;
     public void Restore(TravelerSlot slot){

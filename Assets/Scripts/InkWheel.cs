@@ -46,12 +46,12 @@ public sealed partial class IslandGame {
     readonly InkWheel wheel=new InkWheel();
     bool wheelFrame,blockHeld,primaryPressed;
     int wheelRelease=-1;
-    bool CombatFocused=>
+    bool WindowFocused=>
 #if VALE_REVIEW
         ReviewControls.Active?ReviewControls.Focused:
 #endif
         Application.isFocused;
-    bool CanFight=>echoVisit==null && ritual!=null && CanFaceInk && CombatFocused && !ride.Active && !sailing &&
+    bool CanFight=>echoVisit==null && ritual!=null && CanFaceInk && WindowFocused && !ride.Active && !sailing &&
         !WantsCursorFree && !(duel.Active && duel.Retry>0);
     void CancelWheel(){
         wheel.Cancel();wheelRelease=-1;signs.hold.Cancel();trigger.Cancel();

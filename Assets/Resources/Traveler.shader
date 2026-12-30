@@ -4,6 +4,10 @@ Shader "Kongling/Traveler" {
     [HideInInspector] _Surface("Surface", Float) = 0
     [HideInInspector] _Rose("Rose water", Float) = 0
     [HideInInspector] _WingDye("Wing dye", Color) = (1,1,1,0)
+    [HideInInspector] _SilkCut("Cut", Vector) = (0,0,0,0)
+    [HideInInspector] _SilkGround("Silk ground", Vector) = (1,1,1,1)
+    [HideInInspector] _SilkPanel("Silk panel", Vector) = (1,1,1,1)
+    [HideInInspector] _SilkThread("Silk thread", Vector) = (1,1,1,1)
     [HideInInspector] _Depth("Write depth", Float) = 1
     [HideInInspector] _Source("Source", Float) = 1
     [HideInInspector] _Destination("Destination", Float) = 0
@@ -19,6 +23,7 @@ Shader "Kongling/Traveler" {
         #include "UnityCG.cginc"
         #include "LumenAtmosphere.hlsl"
         #include "MarineWater.cginc"
+        #include "TravelSilk.cginc"
         sampler2D _SwimDepth;
         float4 _SwimCell,_SwimSun,_SwimTint;
         float3 _SwimCore,_SwimGate;
@@ -35,12 +40,14 @@ Shader "Kongling/Traveler" {
             float3 world:TEXCOORD2;
             half4 throat:TEXCOORD3;
             half2 detail:TEXCOORD4;
+            float3 cloth:TEXCOORD5;
         };
         io vert(appdata_full v){
             io o;
             o.pos=UnityObjectToClipPos(v.vertex);
             o.uv=v.texcoord.xy;
             o.detail=v.texcoord1.xy;
+            o.cloth=v.texcoord2.xyz;
             // Only the jaw and neck carry this colour set. An absent
             // attribute reads back as white on some platforms.
             o.throat=v.color*step(v.color.g,.96);
@@ -218,6 +225,9 @@ Shader "Kongling/Traveler" {
             if(_Surface==0. && _Rose>.5){
                 float skin=smoothstep(.15,.64,paint.r)*saturate((paint.r-paint.g)*5.);
                 paint=lerp(paint,float3(1.,.56,.62),skin*.16);
+            }
+            UNITY_BRANCH if(_SilkCut.x>.5){
+                paint=WeaveSilk(i.cloth,paint,key,bounce,rim,gloss);
             }
             // Retain the portrait key in deep shade. The face, hands and
             // feet share a small shadow budget so the skin stays continuous.

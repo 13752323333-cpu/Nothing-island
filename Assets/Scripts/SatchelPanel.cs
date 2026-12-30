@@ -137,6 +137,7 @@ public sealed partial class IslandGame {
     void PackGrid(G.Frame frame){
         Card(frame.Box(203,82,729,554),.975f,14,UiBorderGold);
         PackText(frame.Box(223,101,329,46),packPage==0?"随身物品":I.Categories[packPage],25,UiIvory,textLeft);
+        WardrobeButton(frame.Box(420,102,142,38));
         if(ActionButton(frame.Box(578,102,151,38),"F6   牧场",fontSize:16))OpenRanch();
         if(packPage==0){
             if(ActionButton(frame.Box(777,102,137,38),"T   整理",false,false,1,16))TidyBag();
@@ -256,6 +257,7 @@ public sealed partial class IslandGame {
     }
 
     void DrawSatchel(float w,float h){
+        if(packMode==PackMode.Wardrobe){DrawOutfits(w,h);return;}
         var frame=new G.Frame(w,h);
         bool wheel=packMode==PackMode.Wheel;
         GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,

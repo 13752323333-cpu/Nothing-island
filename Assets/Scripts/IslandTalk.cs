@@ -37,7 +37,7 @@ public sealed partial class IslandGame {
             villagers.Bind(meadow,kin,shore);
         }
         bool before=TalkingToLocal;
-        if(!before){tradeOpen=false;CloseLesson();}
+        if(!before){outfitHost=-1;tradeOpen=false;CloseLesson();}
         Vector3? friendAt=room.Paired?(Vector3?)other:null;
         if(shore>=0 && hearths!=null){
             var house=hearths.addresses[shore];
@@ -49,8 +49,8 @@ public sealed partial class IslandGame {
         if(indoors && !before){villageClick=Answer.None;return false;}
         if(residentTrip>=0 && (!FindingResident || LocalPrompt))residentTrip=-1;
         if(!before && !LocalPrompt){villageClick=Answer.None;return false;}
-        if(before && !TalkingToLocal){tradeOpen=false;villageClick=Answer.None;return true;}
-        if(LessonInput() || FolkTradeKeys(shore))return true;
+        if(before && !TalkingToLocal){outfitHost=-1;tradeOpen=false;villageClick=Answer.None;return true;}
+        if(TailorInput(shore) || LessonInput() || FolkTradeKeys(shore))return true;
         Answer choice=villageClick;villageClick=Answer.None;
         if(TalkingToLocal && (Input.GetKeyDown(KeyCode.B) || Input.GetKeyDown(KeyCode.Escape)))choice=Answer.Leave;
         else if(TalkingToLocal && Input.GetKeyDown(KeyCode.F))choice=Answer.Guide;
@@ -80,6 +80,7 @@ public sealed partial class IslandGame {
         return true;
     }
     void DrawLocal(float w,float h){
+        if(AtTailor){DrawOutfits(w,h);return;}
         if(CanStudy){DrawLesson(w,h);return;}
         if(tradeOpen){DrawTrade(w,h);return;}
         var i=villagers.Index;
@@ -96,10 +97,12 @@ public sealed partial class IslandGame {
         Hairline(left,rect.y+49,width-72);
         DrawStyledText(new Rect(left,rect.y+56,width-72,43),villagers.Line,textLeft,MeasureWidth(villagers.Line,textLeft,20)>width-72?18:20,UiIvory,1);
         var row=rect.yMax-56;
-        if(ActionButton(new Rect(left,row,314,37),"E   "+villagers.Ask,true,false,1,16))villageClick=Answer.Next;
+        if(ActionButton(new Rect(left,row,width-607,37),"E   "+villagers.Ask,true,false,1,16))villageClick=Answer.Next;
         if(villagers.Showing!=IslandFolk.Page.Directions &&
-            ActionButton(new Rect(left+328,row,218,37),"F   我该往哪儿走？",false,false,1,16))
+            ActionButton(new Rect(rect.xMax-558,row,208,37),"F   我该往哪儿走？",false,false,1,16))
             villageClick=Answer.Guide;
+        if(DewReady && ActionButton(new Rect(rect.xMax-337,row,156,37),"I   试衣铺",false,true,1,16))
+            OpenOutfits(i);
         if(ActionButton(new Rect(rect.xMax-168,row,132,37),"B   告辞",false,false,1,16))
             villageClick=Answer.Leave;
     }
