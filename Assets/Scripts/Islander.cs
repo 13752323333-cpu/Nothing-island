@@ -19,6 +19,8 @@ internal sealed partial class Islander : System.IDisposable {
     internal readonly Texture2D facePaint;
     internal readonly float scale;
     internal Vector3 Face=>eyes.position;
+    readonly Vector3 irisAnchor;
+    internal Vector3 Eyes=>eyes.TransformPoint(irisAnchor);
     internal Vector3 Foot=>root.position;
     internal Vector3 Forward=>root.forward;
     internal Vector3 Hand=>tool.position;
@@ -53,6 +55,7 @@ internal sealed partial class Islander : System.IDisposable {
         head.GetComponent<MeshRenderer>().SetPropertyBlock(portrait);
         if(id==2)hat=Piece(head,Y*1.829f,"斗笠",StrawHat);
         eyes=Piece(head,H,"眼睑",m=>Gaze(m,false),BindBlink);
+        irisAnchor=Vector3.forward*(Front(EyeSpacing,0)+.0128f);
         BindSmile(mat);
         upper=Piece(spine,Arm(1),"右袖",m=>Sleeve(m,1));
         elbow=Piece(upper,Bend(1),"腕与指节",m=>Cuff(m,1),(t,m,p)=>BindHand(1,t,m,p));

@@ -470,6 +470,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         StepVillageTime(dt);
         HandClock(dt);
         if(HandsFree)vitals.Tick(dt,duel.Active,rest);
+        StepFrameRate(Time.unscaledDeltaTime);
         StepUI(Mathf.Min(.1f,Time.unscaledDeltaTime));
         StepCursorCapture();
         bool airInput=SkyPageInput();
@@ -621,6 +622,10 @@ public sealed partial class IslandGame : MonoBehaviour {
         winds.Step(clock,p,face,travelSpeed,paired,other,otherFace,paired?room.Friend.speed:0);
         memories.Step(p,clock,!Visiting && !TalkingToLocal && !ride.Active && !menu && !study.Showing && passage.Cover<.01f,view);
         meadow.stories.Step(resident,p,clock,Visiting || TalkingToLocal || menu || journalOpen || dewOpen || inventory || trial!=null?0:dt,narrator.Delivered,ritual,rain.Mask,ambientVolume);
+        bool portrait=!deep.Active && !aloft && !swimming && !sailing && !ride.Active &&
+            !duel.Active && !signs.hold.Held && !study.Showing && !landscaping && !FollowingAnimal &&
+            !Visiting && !ritual.Performing && !ritual.Talking && trial==null && !menu && !journalOpen;
+        mirrors.Compose(portrait,TalkingToLocal?villagers.Actor.Eyes:(Vector3?)null);
         mirrors.Step(resident,trialStage!=null && trialStage.WaterSet?trialStage.Pond:p,face,travelSpeed,mode,clock,dt);
         int shore=current==HiddenCove.Index && p.y<HiddenCove.Floor(p)+16?current:resident;
         RainStep(inventory || landscaping || dewOpen || Visiting || TalkingToLocal?0:dt,shore);
@@ -834,6 +839,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(echoVisit==null || echoVisit.cave==null)DrawShoreUI(w,h,scale);
         EchoUI(w,h);
         if(wheel.Open)DrawWheel(w,h);
+        DrawFrameRate(w,h);
     }
     void DrawShoreUI(float w,float h,float scale){
         if(skyPanel){DrawSkyPage(w,h);return;}

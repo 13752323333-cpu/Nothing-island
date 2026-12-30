@@ -17,6 +17,8 @@ internal sealed class TravelerRig {
     public readonly Joint head,chest,neck;
     public readonly Side[] sides;
     readonly SkinnedMeshRenderer face,eyes,hair,skinBase;
+    readonly Vector3 irisAnchor;
+    internal Vector3 Eyes=>head.bone.TransformPoint(irisAnchor);
     readonly int hairLift,bowLift;
     float lifted;
     readonly int eyelid,cornea,smile,brow,right,left;
@@ -193,6 +195,9 @@ internal sealed class TravelerRig {
         wardrobe=new TravelerWardrobe(path,skinBase,palette[3]);
         hip=anchor.InverseTransformPoint(bones["Hips"].position);
         head=new Joint(model,bones["Head"]);
+        // Record the centre between the two irises in the bind pose once.
+        // Blink keys must not pull focus, and no per-frame mesh bake is needed.
+        irisAnchor=head.bone.InverseTransformPoint(eyes.transform.TransformPoint(eyes.sharedMesh.bounds.center));
         neck=new Joint(model,bones["Neck"]);
         chest=new Joint(model,bones["Chest"]);
         sides=new[]{new Side(model,bones,0),new Side(model,bones,1)};

@@ -40,6 +40,15 @@ float3 GroveFloor(float3 p,float3 tint,float d,float shadow,float3 smoothNormal,
         float moss=smoothstep(.29,.78,n.y*.64+1.52*(speck-.46)+.19*saturate(-dot(n,L)));
         float3 slate=lerp(float3(.165,.159,.16),float3(.451,.443,.421),speck);
         c=lerp(slate,float3(.287,.344,.158)*(.64+.72*speck),moss)*(fill+key*.86)*(.72+.56*tex2D(_Litter,uv*1.7).r);
+        UNITY_BRANCH if(_Handwork>.5 && d<24.){
+            float3 mineral=n;
+            float2 mark=StoneRelief(mineral,p*1.19);
+            float3 color=lerp(slate,float3(.287,.344,.158)*(.64+.72*speck),moss);
+            color*=1.+.65*(mark.x-.5)-.135*mark.y;
+            float3 response=IslandBRDF(color,mineral,normalize(_WorldSpaceCameraPos-p),
+                L,_IslandLight,shadow*(.23+.77*sunHole),1.-.18*mark.y,.72+.12*moss+.08*mark.y,0.);
+            c=lerp(c,response,(.74-.16*moss)*(1.-smoothstep(9.,24.,d)));
+        }
     }else if(_Kind==17){
         // The crossing follows X. Follow its arch so the fibres run lengthwise.
         float y=p.y-(1.16+.087*cos(p.x*1.1)-.019*p.x*p.x);

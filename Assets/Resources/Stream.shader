@@ -13,7 +13,9 @@ Shader "Kongling/Stream" {
  #include "ImpactRadiance.cginc"
  #include "IslandAir.cginc"
  sampler2D _Mirror;
- float _Silver;
+ float _Silver,_PondStrength;
+ float4 _PondWindow;
+ float4x4 _PondView;
  float _Breeze,_Kind,_WaterView,_HighView,_HasRipples,_GroveCalm;
  float4 _Ripples[16]; // room for both swimmers over the full ripple lifetime
  // Height and both horizontal components of the radial wave slope.
@@ -127,6 +129,31 @@ Shader "Kongling/Stream" {
     }
     c=lerp(c,float3(.62,.81,.88),smoothstep(65,390,d)*.79);
     c=IslandAir(c,i.q,d);
+    UNITY_BRANCH if(_PondStrength>.001 && V.y>0){
+        // Project wave slopes onto the camera basis. A walk around the pool
+        // rotates the highlights and the warped reflection together.
+        float4 projected=mul(_PondView,float4(p,1));
+        float2 baseUV=(projected.xy/max(.01,projected.w))*.5+.5;
+        float3 undulation=float3(slope.x,0,slope.y);
+        float2 offset=mul((float3x3)UNITY_MATRIX_V,undulation).xy;
+        offset*=float2(.064,.126)*lerp(.62,1.,fine);
+        offset.y+=.0041*sw+.006*rim;
+        offset+=.012*mul((float3x3)UNITY_MATRIX_V,float3(ripple.y,0,ripple.z)).xy;
+        float2 pad=min(baseUV,1.-baseUV);
+        float edge=smoothstep(.0,.042,min(pad.x,pad.y));
+        float2 uv=(baseUV+edge*offset*smoothstep(.013,.18,depth)-_PondWindow.xy)*_PondWindow.zw;
+        float2 margin=min(uv,1.-uv);
+        float coverage=smoothstep(0,.024,min(margin.x,margin.y));
+        float3 mirrored=tex2D(_Mirror,saturate(uv)).rgb;
+        // Short paths keep their visible bed. At grazing incidence the
+        // environment replaces it. Ripples, foam and glints stay above both.
+        float reflectance=lerp(.26+.18*(1.-shallow),.96,sqrt(fresnel));
+        float blend=coverage*_PondStrength*smoothstep(.002,.131,depth)*(1.-.83*foam);
+        float3 reflected=mirrored*float3(.927,.986,.995);
+        float influence=saturate(blend*reflectance);
+        c=sqrt(max(0.,lerp(c*c,reflected*reflected,influence)));
+        alpha=lerp(alpha,max(alpha,.91),influence);
+    }
     if(_Silver>.01){
         float2 uv=i.screen.xy/i.screen.w;
         uv+=float2(a-.5,b-.5)*.0026+float2(sw,rim)*.0016+ripple.yz*.009;

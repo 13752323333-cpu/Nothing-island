@@ -34,6 +34,27 @@ public sealed partial class IslandGame {
     float masterVolume=1,ambientVolume=1,mouseSensitivity=1;
     bool invertY;
     int aaLevel=4;
+    IslandOptics.Effects picture=IslandOptics.Effects.All;
+    bool picturePage;
+    // Session-only counter. Use real frame time even when the skill wheel
+    // slows the simulation. No allocations per frame while it is hidden.
+    bool showRate;
+    int rateFrames;
+    float rateSeconds;
+    string frameRateText;
+    void StepFrameRate(float seconds){
+        if(!showRate || seconds<=0)return;
+        rateFrames++;rateSeconds+=seconds;
+        if(rateSeconds<.5f)return;
+        frameRateText=$"{rateFrames/rateSeconds:F0} FPS   ·   {1000*rateSeconds/rateFrames:F1} ms";
+        rateFrames=0;rateSeconds=0;
+    }
+    void DrawFrameRate(float w,float h){
+        if(!showRate || frameRateText==null || hidden && !menu || takingPhoto)return;
+        var badge=new Rect(w-178,h-32,168,26);
+        Pill(badge,.86f,UiMistDeep,UiBorderSoft);
+        DrawStyledText(badge,frameRateText,text,14,UiIvory,1);
+    }
 
     void LoadPreferences(){
         quiet=PlayerPrefs.GetInt("isle.quiet",0)!=0;
@@ -42,6 +63,8 @@ public sealed partial class IslandGame {
         musicVolume=Mathf.Clamp01(PlayerPrefs.GetFloat("isle.vol.music",ambientVolume));
         mouseSensitivity=Mathf.Clamp(PlayerPrefs.GetFloat("isle.sens",1),.4f,2.2f);
         invertY=PlayerPrefs.GetInt("isle.inverty",0)!=0;
+        picture=(IslandOptics.Effects)PlayerPrefs.GetInt("isle.optics",(int)IslandOptics.Effects.All)&IslandOptics.Effects.All;
+        if(mirrors!=null)mirrors.Features=picture;
         aaLevel=PlayerPrefs.GetInt("isle.aa",4);
         if(aaLevel!=0 && aaLevel!=2 && aaLevel!=4)aaLevel=4;
         ApplyAudioSettings();
@@ -55,6 +78,7 @@ public sealed partial class IslandGame {
         PlayerPrefs.SetFloat("isle.sens",mouseSensitivity);
         PlayerPrefs.SetInt("isle.inverty",invertY?1:0);
         PlayerPrefs.SetInt("isle.aa",aaLevel);
+        PlayerPrefs.SetInt("isle.optics",(int)picture);
         PlayerPrefs.Save();
     }
     void ApplyAudioSettings(){
@@ -71,6 +95,7 @@ public sealed partial class IslandGame {
     }
     void StepUI(float udt){
         menuAnim=Mathf.MoveTowards(menuAnim,menu?1:0,udt*6.5f);
+        if(menuTab!=1 || menuAnim<=.002f)picturePage=false;
         journalAnim=Mathf.MoveTowards(journalAnim,journalOpen && !menu?1:0,udt*7.5f);
         foundAnim=Mathf.MoveTowards(foundAnim,foundTime>0 && lastSea>=0?1:0,udt*4.5f);
         string obj=rain!=null?Objective()??"":"";
@@ -550,7 +575,39 @@ public sealed partial class IslandGame {
         }
 #endif
     }
+    void DrawPictureSettings(float x,float y,float w,float a){
+        var before=picture;
+        void Row(int index,IslandOptics.Effects flag,string title,string note){
+            float top=y+index*46;
+            DrawStyledText(new Rect(x,top,w*.21f,36),title,textLeft,16,UiIvory,a);
+            DrawStyledText(new Rect(x+w*.213f,top,w*.59f,36),note,textLeft,14,UiCeladon,a);
+            bool on=(picture&flag)!=0;
+            bool available=IslandOptics.Available(flag);
+            if(ActionButton(new Rect(x+w-96,top,96,35),!available?"当前不可用":on?"开启":"关闭",
+                false,on && available,a,15,available))picture^=flag;
+            if(index!=4)Hairline(x,top+40,w);
+        }
+        Row(0,IslandOptics.Effects.Sun,"林间体积光","枝叶和屋檐在薄雾里投下光影");
+        Row(1,IslandOptics.Effects.Surfaces,"材质细节","近看金属磨痕、皮纹、石面和木纹");
+        Row(2,IslandOptics.Effects.Ponds,"水面倒影","额外渲染近处水面，关闭可减轻负担");
+        Row(3,IslandOptics.Effects.Air,"空气透视","远处的山林逐渐融入蓝灰色薄雾");
+        Row(4,IslandOptics.Effects.Portrait,"人像景深","对话或近距离看向正脸时对焦双眼");
+        float col=(w-36)/4;
+        if(ActionButton(new Rect(x,y+250,col,38),"返回设置",false,false,a,15))picturePage=false;
+        if(ActionButton(new Rect(x+2*(col+12),y+250,col,38),"全部关闭",false,picture==0,a,15))picture=0;
+        if(ActionButton(new Rect(x+col+12,y+250,col,38),showRate?"隐藏帧率":"显示帧率",false,showRate,a,15)){
+            showRate=!showRate;
+            rateFrames=0;rateSeconds=0;frameRateText=null;
+        }
+        if(ActionButton(new Rect(x+w-col,y+250,col,38),"全部开启",false,picture==IslandOptics.Effects.All,a,15))
+            picture=IslandOptics.Effects.All;
+        if(before!=picture){
+            if(mirrors!=null)mirrors.Features=picture;
+            SavePreferences();
+        }
+    }
     void DrawMenuSettings(float x,float y,float w,float a){
+        if(picturePage){DrawPictureSettings(x,y,w,a);return;}
         bool dirty=false;
         if(SliderRow(101,new Rect(x,y,w,30),"主音量",quiet?0:masterVolume,0,1,quiet?"静音":Mathf.RoundToInt(masterVolume*100)+"%",a,out float nextMaster)){
             masterVolume=nextMaster;quiet=masterVolume<.005f;ApplyAudioSettings();dirty=true;
@@ -588,10 +645,14 @@ public sealed partial class IslandGame {
             aaLevel=aaLevel==4?2:aaLevel==2?0:4;
             QualitySettings.antiAliasing=aaLevel;dirty=true;
         }
-        if(ActionButton(new Rect(x,y+250,bw,38),"光路指引："+(compass?"开启":"关闭"),false,compass,a,15)){
+        float col=(w-24)/3;
+        if(ActionButton(new Rect(x,y+250,col,38),"画面效果",false,true,a,15))picturePage=true;
+        if(ActionButton(new Rect(x+col+12,y+250,col,38),"光路指引："+(compass?"开启":"关闭"),false,compass,a,15)){
             compass=!compass;
         }
-        if(ActionButton(new Rect(x+bw+14,y+250,bw,38),"恢复默认设置",false,false,a,15)){
+        if(ActionButton(new Rect(x+w-col,y+250,col,38),"恢复默认设置",false,false,a,15)){
+            picture=IslandOptics.Effects.All;showRate=false;
+            if(mirrors!=null)mirrors.Features=picture;
             quiet=false;masterVolume=1;ambientVolume=musicVolume=1;mouseSensitivity=1;invertY=false;aaLevel=4;
             ApplyAudioSettings();QualitySettings.antiAliasing=aaLevel;dirty=true;
         }

@@ -8,7 +8,7 @@ using static UnityEngine.Mathf;
 // therefore carry the cloth, hand and its tool without a skinning seam.
 [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 internal sealed class VillageMesh {
-    internal const int Linen=0,Hair=1,Skin=2,Gold=3,Glaze=4,Wick=5,Eye=6,Wood=7,Silk=8,Felt=9,Complexion=10;
+    internal const int Linen=0,Hair=1,Skin=2,Gold=3,Glaze=4,Wick=5,Eye=6,Wood=7,Silk=8,Felt=9,Complexion=10,Leather=11,Steel=12;
     internal const float Tau=2*PI;
     internal static Vector3 V(float x,float y,float z=0)=>new Vector3(x,y,z);
     internal static readonly Vector3 X=Vector3.right,Y=Vector3.up,Z=Vector3.forward;
@@ -21,23 +21,42 @@ internal sealed class VillageMesh {
     readonly List<Vector3> vertices=new List<Vector3>(2048),normals=new List<Vector3>(2048),uv=new List<Vector3>(2048);
     readonly List<Color32> colors=new List<Color32>(2048);
     readonly List<int> indices=new List<int>(4096);
+    readonly List<Vector2> panels=new List<Vector2>();
+    void DetailUV(int start,int rows,int cols,bool wrap){
+        // Retain the original rig/export material index and the normalised
+        // sewing UV. Measure the cut in bind pose so pores stay the same size
+        // on a belt, an apron and a boot through the entire stride.
+        int stride=cols+1,mid=start+(rows/2)*stride;
+        float length=0,height=0;
+        for(int j=1;j<=cols;j++)length+=Vector3.Distance(vertices[mid+j-1],vertices[mid+j]);
+        for(int i=1;i<=rows;i++){
+            int k=start+i*stride+cols/2;
+            height+=Vector3.Distance(vertices[k-stride],vertices[k]);
+        }
+        float uScale=length*8.4f,vScale=height*8.4f;
+        if(wrap)uScale=Max(1,Round(uScale));
+        while(panels.Count<start)panels.Add(Vector2.zero);
+        for(int j=start;j<vertices.Count;j++)
+            panels.Add(new Vector2(uv[j].x*uScale,uv[j].y*vScale)+Vector2.one);
+    }
 
     internal void Surface(int rows,int cols,Func<float,float,Vector3> point,Color pigment,int kind,
                           Func<float,float,Color> tint=null,bool wrap=true){
 #if UNITY_EDITOR
-        if((uint)kind>Complexion)throw new ArgumentOutOfRangeException(nameof(kind),kind,"Unknown villager material");
+        if((uint)kind>Steel)throw new ArgumentOutOfRangeException(nameof(kind),kind,"Unknown villager material");
 #endif
         int start=vertices.Count,stride=cols+1;
         for(int i=0;i<=rows;i++)for(int j=0;j<=cols;j++){
             float u=j/(float)cols,t=i/(float)rows;
             vertices.Add(point(u,t));
             colors.Add(tint==null?pigment:tint(u,t));
-            uv.Add(V(kind==Complexion?PortraitU(u):u,t,kind));
+            uv.Add(V(kind==Complexion?PortraitU(u):u,t,kind==Leather?Felt:kind==Steel?Glaze:kind));
             if(i==0 || j==0)continue;
             int a=start+(i-1)*stride+j-1,b=a+stride;
             indices.Add(a);indices.Add(a+1);indices.Add(b);
             indices.Add(b);indices.Add(a+1);indices.Add(b+1);
         }
+        if(kind==Leather || kind==Steel)DetailUV(start,rows,cols,wrap);
         for(int i=0;i<=rows;i++)for(int j=0;j<=cols;j++){
             int index=start+i*stride+j;
             var dx=vertices[index+(j==cols?(wrap?1-cols:0):1)]-vertices[index-(j==0?(wrap?1-cols:0):1)];
@@ -127,6 +146,10 @@ internal sealed class VillageMesh {
         var mesh=new Mesh{name=name};
         if(vertices.Count>65534)mesh.indexFormat=IndexFormat.UInt32;
         mesh.SetVertices(vertices);mesh.SetColors(colors);mesh.SetUVs(0,uv);mesh.SetNormals(normals);
+        if(panels.Count!=0){
+            while(panels.Count<vertices.Count)panels.Add(Vector2.zero);
+            mesh.SetUVs(1,panels);
+        }
         mesh.SetTriangles(indices,0);
         if(rig!=null){
             rig(t,mesh,mat);

@@ -45,6 +45,7 @@ Shader "Kongling/Painted" {
  #include "AutoLight.cginc"
  #include "GroveLight.cginc"
  #include "IslandAir.cginc"
+ #include "Handwork.cginc"
  #include "WindTrack.cginc"
  #include "Loam.cginc"
  #include "SunGrass.cginc"
@@ -377,6 +378,14 @@ float3 GroundLight(float3 c,float3 p,float d,float shadow,float ao){
     }
     if(_Kind!=4 && _Kind!=5 && _IslandNumber!=0)c=IslandAir(c,i.world,d);
     #endif
+    UNITY_BRANCH if(_Handwork>.5 && _Finish==2 && detail>0){
+        float3 normal=geo;
+        float2 mark=StoneRelief(normal,i.world*1.26);
+        float3 albedo=i.col*(1.+(mark.x-.5)*.68-.12*mark.y);
+        float3 mineral=IslandBRDF(albedo,normal,V,sun,_IslandLight,SHADOW_ATTENUATION(i),
+            1.-.29*mark.y,.72+.12*mark.y,0.);
+        c=lerp(c,mineral,.64*detail);
+    }
     c=InkLit(c,i.world,normalize(i.normal+.00001));
     float waterFog=_WaterView*(1-exp(-max(0,d-1)*.133));
     c=lerp(c,lerp(float3(.037,.34,.4),float3(.083,.235,.218),_GroveMix),waterFog);

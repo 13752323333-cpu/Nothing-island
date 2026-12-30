@@ -8,6 +8,8 @@ public sealed class CloudSea : MonoBehaviour {
     Material air;
     Texture3D noise;
     bool requestedDepth;
+    // The ground pass may relinquish its request during this same ascent.
+    internal void TakeDepthRequest()=>requestedDepth=true;
     float strength;
     RenderTexture waterMask;
     static readonly int WaterMask=Shader.PropertyToID("_CloudWaterMask");

@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>空灵岛 · 光影对照</title>
+<style>
+:root {
+  color-scheme:dark;
+  --paper:#f6f0df; --soft:#bacbc4; --gold:#e8c48b; --green:#a5ddc7; --quiet:#8fa9a2;
+  --rule:#334f49; --ink:#102421; --deep:#0b1a19; --veil:#132c28;
+  --serif:"STSong","Songti SC","SimSun","Noto Serif CJK SC",serif;
+  --narrow:Consolas,"Cascadia Mono",monospace;
+  background:var(--deep); color:var(--paper);
+  font:15px/1.65 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+* { box-sizing:border-box }
+body,p,h1,h2,h3,figure,dl,dt,dd { margin:0 }
+body { background:radial-gradient(ellipse at 32% 0%,#1a3631,transparent 67%); min-height:100vh }
+button,a,select,input,summary { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation }
+button,select { border:none; background:none; padding:0 }
+button:hover,a:hover,summary:hover { color:var(--paper) }
+:focus-visible { outline:2px solid var(--gold); outline-offset:3px }
+a { color:var(--green); text-decoration-thickness:1px; text-underline-offset:5px }
+[hidden] { display:none!important }
+main { margin:auto; width:min(94%,1500px); padding:22px 0 40px }
+header,.title,.modes,.links,.notes,.headrow,.line,.facts,.nav { display:flex; align-items:center; gap:16px; flex-wrap:wrap }
+header,.headrow,.line,.facts,.notes { justify-content:space-between }
+.title { gap:14px; color:var(--gold) }
+.mark { height:46px; width:46px; flex-shrink:0 }
+h1 { font:600 clamp(24px,2.3vw,33px)/1.4 var(--serif); letter-spacing:.12em; color:var(--paper) }
+.title p,.dim { font-size:13px; color:var(--soft) }
+.modes { gap:0; border-radius:40px; background:#091917; border:1px solid var(--rule); padding:4px }
+.modes button { min-width:104px; font-size:14px; line-height:34px; padding:0 15px; border-radius:35px; color:var(--soft) }
+.modes [aria-pressed=true] { color:#112722; background:var(--green); font-weight:600 }
+.nav { border-block:1px solid var(--rule); margin:20px 0; gap:0; align-items:stretch }
+.nav button { flex:1; position:relative; min-height:54px; padding:7px 5px; color:var(--soft); font-size:16px }
+.nav [aria-pressed=true],.nav button:hover { background:#aac7ac0d; color:var(--paper) }
+.nav [aria-pressed=true]::after { content:""; position:absolute; bottom:-1px; left:8%; right:8%; height:2px; background:var(--gold) }
+.nav span { font:italic 18px/1 var(--serif); padding-right:10px; color:var(--quiet) }
+.nav [aria-pressed=true] span { color:var(--gold) }
+.layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(295px,23%); gap:clamp(18px,2.3vw,36px); align-items:start }
+figure { min-width:0 }
+#photo { --split:50%; position:relative; overflow:hidden; border-radius:8px; aspect-ratio:16/9; isolation:isolate;
+         background:#071211; box-shadow:0 12px 30px #07110f45; user-select:none; touch-action:pan-y }
+#photo:focus-within { outline:2px solid var(--green); outline-offset:3px }
+#photo img,#cut { position:absolute; inset:0; width:100%; height:100%; display:block; pointer-events:none }
+#left { clip-path:inset(0 calc(100% - var(--split)) 0 0) }
+#cut { opacity:0; z-index:3; cursor:ew-resize; padding:0; margin:0; pointer-events:auto; touch-action:pan-y }
+#handle { position:absolute; left:var(--split); top:0; bottom:0; width:2px; transform:translateX(-1px); background:#fffdf2; box-shadow:0 0 5px #19272168 }
+#handle::after { content:"‹  ›"; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); white-space:pre;
+  text-align:center; font:23px/39px Arial; width:39px; border:2px solid #fffdf1; color:#fffdf1; border-radius:50%; background:#122b24be }
+.stamp { position:absolute; top:14px; font-size:13px; border-radius:3px; background:#0a1b19cd; color:#fcf9e9; padding:4px 11px }
+#before { left:14px } #after { right:14px }
+#problem { padding:15px; background:#542424; margin:10px 0 }
+figcaption { padding:12px 0; font-size:13px; color:var(--soft); gap:8px!important }
+.links { gap:16px; font-size:13px }
+#views { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(115px,1fr)) }
+#views button { min-width:0; max-width:280px; display:flex; flex-direction:column; align-items:stretch; color:var(--soft); gap:6px; font-size:13px; text-align:left }
+#views img { display:block; width:100%; aspect-ratio:2.55; object-fit:cover; border-radius:4px; opacity:.62 }
+#views button:hover img,#views [aria-pressed=true] img { opacity:1 }
+#views [aria-pressed=true] img { outline:2px solid var(--gold); outline-offset:-2px }
+#views [aria-pressed=true] { color:var(--gold) }
+#views small { color:var(--quiet); font-size:12px; display:block }
+aside { min-width:0 }
+#stage { font-size:13px; letter-spacing:.12em; color:var(--gold) }
+h2 { font:600 clamp(22px,2.1vw,30px)/1.35 var(--serif); margin:7px 0 11px }
+#note { color:var(--soft); line-height:1.9 }
+.meter { margin-top:20px; padding:16px 0; border-block:1px solid var(--rule) }
+h3,summary { font-weight:500; font-size:16px }
+.stats { display:grid; grid-template-columns:1fr 1fr; padding:12px 0 15px; gap:10px }
+dt,.factor,.range { color:var(--soft); font-size:13px }
+dd { line-height:1.45 }
+.fps { font:500 clamp(25px,2.5vw,36px)/1.32 var(--narrow); color:var(--paper) }
+#on .fps { color:var(--green) }
+.range { margin:12px 0 0; line-height:1.85 }
+.factor { white-space:nowrap }
+#delta { font:18px var(--narrow); color:var(--gold) }
+#method { margin:14px 0 0; font-size:13px; line-height:1.85; color:var(--soft) }
+#scope { display:inline-block; color:var(--green); font-size:13px; margin-top:10px }
+details { margin-top:24px; border-top:1px solid var(--rule); padding:14px 0 }
+summary { width:fit-content }
+details p { margin:8px 0; max-width:92ch; color:var(--soft); font-size:14px }
+.tablebox { overflow-x:auto }
+table { border-collapse:collapse; width:100%; font-size:14px; margin:15px 0 }
+th,td { padding:10px 12px; text-align:right; border-bottom:1px solid var(--rule); white-space:nowrap }
+th { color:var(--quiet); font-size:13px; font-weight:400 }
+th:first-child,td:first-child { text-align:left; padding-left:2px }
+td button { color:var(--green); text-decoration:underline; text-underline-offset:4px }
+footer { color:var(--quiet); border-top:1px solid var(--rule); padding-top:16px; font-size:13px }
+@media (min-width:1000px) and (max-height:820px) {
+  main { padding-top:13px; max-width:min(1500px,calc(171vh + 50px)) }
+  .nav { margin:12px 0 }
+  .nav button { min-height:46px }
+}
+@media (max-width:980px) {
+  .layout { display:flex; flex-direction:column; gap:22px }
+  figure,aside { width:100% }
+  aside { display:grid; grid-template-columns:1fr 1fr; column-gap:22px; align-items:start }
+  #method { grid-column:1; margin-top:9px }
+  .meter { grid-column:2; grid-row:1/3; margin-top:0; padding:0 0 12px; border-top:0 }
+  .nav button { font-size:14px }
+  #views { grid-template-columns:repeat(auto-fit,minmax(90px,1fr)) }
+}
+@media (max-width:650px) {
+  main { width:93%; padding-top:16px }
+  header { gap:12px }
+  .modes { width:100%; flex-wrap:nowrap }
+  .modes button { flex:1; min-width:0; min-height:42px; padding:0 5px }
+  .nav { margin:14px 0 12px; flex-wrap:nowrap }
+  .nav button { font-size:clamp(12px,3.32vw,14px); flex:1 1 0; padding:7px 1px; line-height:1.55 }
+  .nav span { display:block; padding:0 0 5px; font-size:15px }
+  .stamp { top:7px; padding:3px 7px; font-size:12px }
+  #before { left:7px } #after { right:7px }
+  #handle::after { font-size:18px; line-height:28px; width:28px }
+  #views { display:flex; flex-wrap:wrap; gap:8px }
+  #views button { width:calc(50% - 4px); display:grid; align-items:center; grid-template-columns:39% 1fr; min-height:45px; line-height:1.5; font-size:12px }
+  #views img { aspect-ratio:1.4 }
+  .notes { font-size:12px }
+  .notes a,.links a { display:inline-flex; min-height:35px; align-items:center }
+  aside { display:block }
+  .meter { margin-top:15px; padding-top:15px; border-top:1px solid var(--rule) }
+  .layout { gap:16px }
+  .mark { width:34px; height:34px }
+  .title { gap:10px }
+  .title p { font-size:12px }
+  .links { gap:12px }
+  #scope { margin:7px 0 0 }
+}
+@media (max-width:379px) {
+  .nav span { display:none }
+  .nav button { width:20%; overflow-wrap:anywhere; text-wrap:balance }
+  .title h1 { font-size:21px }
+  .title p { font-size:11px }
+  #views button { font-size:12px; grid-template-columns:32% 1fr }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="title">
+    <svg viewBox="0 0 46 46" class="mark" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+      <circle cx="23" cy="23" r="21"/><path d="M6 30Q15 29 22 13Q24 22 30 25T40 30M10 34Q19 31 26 34T36 34M20 38Q23 37 27 38"/>
+      <circle cx="31" cy="14" r="3.8"/><path d="M11 19l3-3 3 2"/>
+    </svg>
+    <div><h1>空灵岛 · 光影对照</h1><p id="device"></p></div>
+  </div>
+  <div class="modes" role="group" aria-label="测量方式">
+    <button id="stills" aria-pressed="true">逐项开关</button>
+    <button id="sweep" aria-pressed="false">移动 · 全开与全关</button>
+  </div>
+</header>
+<nav class="nav" aria-label="画面效果"></nav>
+<div class="layout">
+  <figure>
+    <div id="photo">
+      <img id="right" alt="" draggable="false">
+      <img id="left" alt="" draggable="false">
+      <div class="stamp" id="before"></div><div class="stamp" id="after"></div>
+      <div id="handle" aria-hidden="true"></div>
+      <input id="cut" type="range" min="0" max="100" value="50" aria-label="左侧关闭效果的画面占比" aria-describedby="guide">
+    </div>
+    <div id="problem" role="alert" hidden>无法读取原始截图。请将对照页与两个图片目录保存在一起。</div>
+    <figcaption class="notes">
+      <span id="guide">拖动或按左右键对比，双击居中</span>
+      <span class="links"><a id="saveLeft" target="_blank" rel="noopener">关闭时原图</a><a id="saveRight" target="_blank" rel="noopener">开启时原图</a></span>
+    </figcaption>
+    <div role="group" aria-label="选择机位" id="views"></div>
+  </figure>
+  <aside>
+    <div aria-live="polite">
+      <div id="stage"></div>
+      <h2 id="where"></h2>
+      <p id="note"></p>
+      <span id="scope"></span>
+    </div>
+    <div class="meter">
+      <div class="line"><h3>相机渲染帧率</h3><span class="dim">折算 FPS</span></div>
+      <dl class="stats">
+        <div id="off"><dt></dt><dd class="fps"></dd><dd class="factor"></dd></div>
+        <div id="on"><dt></dt><dd class="fps"></dd><dd class="factor"></dd></div>
+      </dl>
+      <div class="line"><span class="dim">逐轮耗时差的中位数</span><span id="delta"></span></div>
+      <p class="range" id="spread"></p>
+    </div>
+    <p id="method"></p>
+  </aside>
+</div>
+<details id="all">
+  <summary>查看全部机位、测量方法和原始数据</summary>
+  <p>每个机位先预热，再交替测量关闭和开启两种状态。每轮改变测量顺序，减少先后顺序和显卡频率波动的影响。时间包括镜面更新、相机渲染和每组末尾的一次单像素回读，排除了保存截图的时间。</p>
+  <p id="measurement"></p>
+  <p>帧率以 1000 除以各状态每帧耗时的中位数计算。逐轮差值用同一轮的开启耗时减去关闭耗时，再取中位数，所以可能与两个中位数直接相减不同。若耗时范围重叠、差值在零附近，不能据此判断提速。</p>
+  <p>这是 Unity 编辑器里固定场景的渲染测试，未计入完整的角色逻辑、物理、界面、音频和显示同步。游戏内可按 Esc，进入「设置」里的「画面效果」，点「显示帧率」查看游玩时的实际帧率。</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>机位</th><th>关闭 FPS</th><th>开启 FPS</th><th>关闭 ms</th><th>开启 ms</th><th>逐轮差值中位数 ms</th><th>开启耗时更长的轮数</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+  <div class="links">
+    <a href="summary.csv">全部汇总 CSV</a><a id="raw">逐轮耗时 CSV</a><a id="review" target="_blank" rel="noopener">渲染检查记录</a>
+    <a id="settings" href="stills/settings.png" target="_blank" rel="noopener">游戏设置截图</a>
+  </div>
+</details>
+<footer class="facts"><span id="gpu"></span><span id="build"></span></footer>
+</main>
+<script type="application/json" id="data">@CAPTURES@</script>
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const data = JSON.parse($('data').textContent)
+const info = data.stills.info
+const fmt = ms => ms.toFixed(2)
+const fps = ms => (1000/ms).toFixed(1)
+const sign = ms => (ms>0.005?'+':'') + (Math.abs(ms)<0.005?'0.00':ms.toFixed(2))
+const active = (el, selected) => el.setAttribute('aria-pressed',selected?'true':'false')
+const photo = $('photo'), cut = $('cut'), nav = document.querySelector('.nav')
+let mode='stills', current, transfer=0
+$('device').textContent=info[3].replace('x',' × ')+'　'+info[4]+'　'+info[8].split(' ')[1]+'× MSAA'
+$('gpu').textContent=info[1]+'　·　'+info[2]
+$('build').textContent='Unity '+info[0]+'　·　'+info[6]+'　·　'+info[5]
+$('settings').hidden=!data.stills.panel
+$('sweep').parentElement.hidden=!data.sweep
+
+function split(){
+  const x=cut.valueAsNumber
+  photo.style.setProperty('--split',x+'%')
+  $('before').hidden=x<15
+  $('after').hidden=x>85
+  $('handle').hidden=x===0 || x===100
+  cut.setAttribute('aria-valuetext','左侧关闭 '+x+'%，右侧开启 '+(100-x)+'%')
+}
+cut.addEventListener('input',split)
+function drag(event){
+  const box=photo.getBoundingClientRect()
+  cut.value=Math.max(0,Math.min(100,Math.round((event.clientX-box.left)*100/box.width)))
+  split()
+}
+cut.addEventListener('pointerdown',event=>{
+  if(!event.isPrimary || event.button!==0)return
+  event.preventDefault()
+  cut.focus({preventScroll:true})
+  cut.setPointerCapture(event.pointerId)
+  drag(event)
+})
+cut.addEventListener('pointermove',event=>{
+  if(cut.hasPointerCapture(event.pointerId))drag(event)
+})
+cut.addEventListener('dblclick',()=>{cut.value=50;split()})
+
+function button(name,onClick){
+  const node=document.createElement('button')
+  node.type='button'
+  node.textContent=name
+  node.onclick=onClick
+  return node
+}
+function file(view,which){return mode+'/'+view.key+'-'+which+'.png'}
+function select(view){
+  current=view
+  const run=data[mode], moving=mode==='sweep'
+  for(const b of nav.children)active(b,Number(b.dataset.index)===view.stage)
+  for(const b of $('views').children)active(b,b.dataset.key===view.key)
+  const before=moving?'全部关闭':'关闭', after=moving?'全部开启':'开启'
+  $('before').textContent=before
+  $('after').textContent=after
+  const terms=['Volumetric lighting','PBR','Planar reflections','Atmospheric perspective','Depth of field']
+  $('stage').textContent=moving?'移动镜头　/　全部效果':('0'+view.stage+'　/　'+terms[view.stage-1])
+  $('where').textContent=view.name
+  $('note').textContent=view.note
+  $('scope').textContent=moving?'截图取自起点，计时覆盖镜头移动过程。':
+    (view.stage===1?'只切换林间体积光。':'保留前 '+(view.stage-1)+' 项，只切换这一项。')
+  for(const key of ['off','on']){
+    const el=$(key), ms=view[key][0]
+    el.querySelector('dt').textContent=key==='off'?before:after
+    el.querySelector('.fps').textContent=fps(ms)
+    el.querySelector('.factor').textContent=fmt(ms)+' ms / 帧'
+  }
+  const range=arr=>fmt(arr[1])+'–'+fmt(arr[2])+' ms'
+  $('delta').textContent=sign(view.paired)+' ms'
+  $('spread').textContent='各轮均值范围，关闭 '+range(view.off)+'，开启 '+range(view.on)+'。'+view.rounds+' 轮中有 '+view.slower+' 轮开启后耗时更长。'
+  const cadence=run.info[10].endsWith('True')?'有倒影时每帧重绘。':'倒影按游戏实际节奏更新。'
+  $('method').textContent='每轮每种状态渲染 '+view.frames+' 帧。'+cadence+'帧率由渲染耗时的中位数折算，完整游玩时会有差异。'
+  const ticket=++transfer
+  $('problem').hidden=true
+  const srcs=['off','on'].map(x=>file(view,x))
+  const pending=srcs.map(src=>{const img=new Image();img.src=src;return img})
+  photo.setAttribute('aria-busy','true')
+  photo.style.opacity='.72'
+  $('saveLeft').href=srcs[0]
+  $('saveRight').href=srcs[1]
+  Promise.all(pending.map(img=>img.decode())).then(()=>{
+    if(ticket!==transfer)return
+    $('left').src=srcs[0]
+    $('right').src=srcs[1]
+    $('left').alt=view.name+'，'+before
+    $('right').alt=view.name+'，'+after
+    photo.style.opacity='1'
+    photo.setAttribute('aria-busy','false')
+  }).catch(()=>{
+    if(ticket!==transfer)return
+    photo.setAttribute('aria-busy','false')
+    $('left').removeAttribute('src')
+    $('right').removeAttribute('src')
+    $('problem').hidden=false
+  })
+}
+function views(first){
+  const group=data[mode].items.filter(row=>row.stage===first.stage)
+  $('views').hidden=group.length===1
+  $('views').replaceChildren(...group.map(item=>{
+    const b=button('',()=>select(item))
+    const thumb=document.createElement('img')
+    thumb.src=file(item,'on');thumb.alt=''
+    const label=document.createElement('span')
+    label.textContent=item.name
+    b.dataset.key=item.key
+    b.append(thumb,label)
+    return b
+  }))
+  select(first)
+}
+function switchTo(next){
+  mode=next
+  const run=data[mode], groups=new Map()
+  active($('stills'),mode==='stills')
+  active($('sweep'),mode==='sweep')
+  for(const item of run.items)if(!groups.has(item.stage))groups.set(item.stage,item)
+  nav.replaceChildren(...Array.from(groups.values(),item=>{
+    const b=button(item.effect==='林间体积光'?'体积光':item.effect,()=>views(item))
+    const num=document.createElement('span')
+    num.textContent='0'+item.stage
+    b.prepend(num)
+    b.dataset.index=item.stage
+    return b
+  }))
+  $('raw').href=mode+'/timings.csv'
+  $('review').href=mode+'/review.txt'
+  $('measurement').textContent=(mode==='stills'?'逐项测试采用累积开关，左右画面只相差当前一项。':'移动测试重复同一条横移路径，左右两次分别关闭和允许全部效果。计入了场景、涟漪与云层的更新。')+
+    (run.info[10].endsWith('True')?'当水面需要倒影时，每帧重新渲染。':'镜头稳定时允许复用上一张倒影。')
+  $('rows').replaceChildren(...run.items.map(item=>{
+    const row=document.createElement('tr')
+    const jump=button(item.name,()=>{views(item);nav.scrollIntoView({block:'start'})})
+    row.insertCell().append(jump)
+    for(const value of [fps(item.off[0]),fps(item.on[0]),fmt(item.off[0]),fmt(item.on[0]),
+                        sign(item.paired),item.slower+' / '+item.rounds]){
+      row.insertCell().textContent=value
+    }
+    return row
+  }))
+  views(run.items.find(item=>item.key===current?.key) || groups.get(current?.stage) || run.items[0])
+}
+$('stills').onclick=()=>switchTo('stills')
+$('sweep').onclick=()=>switchTo('sweep')
+split()
+switchTo('stills')
+</script>
+</body>
+</html>

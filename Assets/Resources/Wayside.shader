@@ -95,6 +95,7 @@ Shader "Kongling/Wayside" {
             #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
             #include "AutoLight.cginc"
             #include "IslandAir.cginc"
+            #include "Handwork.cginc"
             sampler2D _Bark,_Litter;
             struct io {
                 float4 pos:SV_POSITION;
@@ -226,6 +227,21 @@ Shader "Kongling/Wayside" {
                 float3 c=color*(lerp(float3(.428,.431,.536),float3(.95,.919,.836),light)
                     +_IslandLight*.31*light)*(.759+.241*shade)*ao;
                 c+=lobe*strength*shade*_IslandLight*.674+color*glow;
+                // The same boards, plinths and chased fittings continue to
+                // receive their local lantern light below.
+                bool brass=abs(k-3.)<.2 || abs(k-10.)<.2 || abs(k-15.)<.2;
+                UNITY_BRANCH if(_Handwork>.5 && d<29. && (brass || (k>=0. && k<2.5))){
+                    bool stone=abs(k-2.)<.25;
+                    float3 normal=n;
+                    float3 scale=brass?float3(2.3,2.3,2.3):stone?float3(.71,.71,.71):float3(.59,1.12,.66);
+                    float2 mark=CutRelief(normal,q*scale,brass?0.:stone?1.:3.,brass?.42:stone?.92:.46);
+                    float rough=brass?.265+.24*mark.y:stone?.761+.126*mark.y:.538+.161*mark.y;
+                    float3 base=brass?i.c:color;
+                    base*=1.+(mark.x-.5)*(stone?.71:.44);
+                    float metal=brass?.95-.39*mark.y:0.;
+                    float3 plate=IslandBRDF(base,normal,view,sun,_IslandLight,shade,ao,rough,metal);
+                    c=lerp(c,plate+color*glow,(1.-smoothstep(12.,29.,d))*(brass?.91:stone?.68:.52));
+                }
                 float r2=dot(q.xz,q.xz);
                 c+=color*float3(.36,.194,.087)*wake*exp2(-.143*r2);
                 UNITY_BRANCH if(_MailLight.w>.5){

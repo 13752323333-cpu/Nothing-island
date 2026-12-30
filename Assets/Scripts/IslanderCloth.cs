@@ -48,8 +48,8 @@ internal sealed partial class Islander {
                 across,skin,Skin,14,19,(u,t)=>skin*(.96f-.21f*t*t));
             m.Ring(foot+Y*.137f,across*.066f,toe*.071f,.012f,hide,Linen);
         }else{
-            Block(m,low+Y*.08f,V(breadth*.98f,.051f,length*.971f),turn,leather,Felt,.69f);
-            m.Egg(foot+Y*.113f+toe*.021f,V(breadth*.94f,.081f,length*.617f),leather,Felt,22,14,turn);
+            Block(m,low+Y*.08f,V(breadth*.98f,.051f,length*.971f),turn,leather,Leather,.69f);
+            m.Egg(foot+Y*.113f+toe*.021f,V(breadth*.94f,.081f,length*.617f),leather,Leather,22,14,turn);
             if(female){
                 var sock=child?Dye(0xffded4):id==0?lining:indigo;
                 m.Sweep(t=>foot+Y*(.122f+.294f*t),t=>new Vector2(.053f+.009f*t,.058f+.014f*t),
@@ -67,8 +67,8 @@ internal sealed partial class Islander {
                 float r=breadth*(.94f+.17f*t-.09f*Sin(PI*2*t)+.038f*Sin(24*t+Tau*u*2));
                 return foot+Y*Lerp(.091f,top,t)+turn*V(r*Sin(Tau*u),0,1.094f*r*Cos(Tau*u)+.031f*Pow(1-t,5));
             }
-            m.Surface(22,29,Boot,leather,Felt,(u,t)=>leather*(.793f+.19f*t+.17f*Sin(24*t+u*Tau*2)));
-            m.Line(u=>Boot(u,.996f),.012f,.012f,leather*1.22f,Felt,29,7);
+            m.Surface(22,29,Boot,leather,Leather,(u,t)=>leather*(.793f+.19f*t+.17f*Sin(24*t+u*Tau*2)));
+            m.Line(u=>Boot(u,.996f),.012f,.012f,leather*1.22f,Leather,29,7);
             if(id==6){
                 for(int i=0;i<5;i++){
                     float f=.209f+.111f*i;
@@ -79,12 +79,12 @@ internal sealed partial class Islander {
                         m.Curve(eye,(eye+dest)*.5f+toe*.035f,dest,.0046f,.0046f,hide,Linen,8);
                     }
                 }
-                m.Surface(6,30,(u,v)=>Boot(u,.814f+.181f*v)+turn*Rad(u*Tau)*.01f,leather*1.21f,Felt);
+                m.Surface(6,30,(u,v)=>Boot(u,.814f+.181f*v)+turn*Rad(u*Tau)*.01f,leather*1.21f,Leather);
             }
             if(smith){
                 for(int i=0;i<2;i++){
                     float f=.391f+.233f*i;
-                    m.Line(u=>Boot(u,f+.048f*Sin(Tau*u+i*3)),.013f,.013f,i%2==0?leather*.84f:leather*1.24f,Felt,31,7);
+                    m.Line(u=>Boot(u,f+.048f*Sin(Tau*u+i*3)),.013f,.013f,i%2==0?leather*.84f:leather*1.24f,Leather,31,7);
                 }
                 Block(m,Boot(s==1?.178f:.822f,.4f),V(.014f,.016f,.021f),turn,gold,Gold);
             }
@@ -258,7 +258,7 @@ internal sealed partial class Islander {
             return V(Sin(a)*x,Lerp(smith?.595f:.666f,1.193f,t)+.027f*a*a*(1-t),
                 z*Cos(a)+.006f*Sin(28*u+2*t)+.019f*Sin(t*PI));
         }
-        m.Surface(30,44,Flap,cloth,smith?Felt:Linen,(u,t)=>cloth*(.914f+.074f*Cos(26*u-2*t)+
+        m.Surface(30,44,Flap,cloth,smith?Leather:Linen,(u,t)=>cloth*(.914f+.074f*Cos(26*u-2*t)+
             .046f*Sin(49*u+17*t)-.161f*Pow(t,6)+.122f*Pow(1-t,6)),false);
         var seam=smith?ochre:Dye(0x62717d);
         foreach(float side in new[]{.016f,.984f})
@@ -272,7 +272,7 @@ internal sealed partial class Islander {
             var q=Flap(Lerp(left,1-left,u),.291f+.398f*v+.029f*Pow(2*u-1,2));
             return q+Z*(.006f+(.026f+.013f*v)*Sin(PI*u)*Sin(1.9f*v));
         }
-        m.Surface(12,32,Pocket,cloth,smith?Felt:Linen,
+        m.Surface(12,32,Pocket,cloth,smith?Leather:Linen,
             (u,v)=>cloth*(.853f+.196f*v+.063f*Sin(17*u-3*v)),false);
         foreach(float v in new[]{0f,1f})m.Line(u=>Pocket(u,v),.005f,.005f,seam,Linen,34,6);
         foreach(float u in new[]{0f,.5f,1f}){
@@ -287,8 +287,8 @@ internal sealed partial class Islander {
                 var p=Pocket(.139f+.186f*j,1)-Z*.017f;
                 for(int k=-1;k<=1;k+=2){
                     m.Curve(p+X*(k*.028f)-Y*.041f,p-X*(k*.021f)+Y*.061f,
-                        p+X*(k*.026f)+Y*.109f,.009f,.011f,iron,Glaze,13);
-                    m.Line(t=>p+V(k*(.026f-.014f*t),.107f+.035f*t),.011f,.006f,iron,Glaze,7);
+                        p+X*(k*.026f)+Y*.109f,.009f,.011f,iron,Steel,13);
+                    m.Line(t=>p+V(k*(.026f-.014f*t),.107f+.035f*t),.011f,.006f,iron,Steel,7);
                 }
                 m.Egg(p+Y*.049f+Z*.009f,Vector3.one*.013f,ochre,Gold,11,6);
             }

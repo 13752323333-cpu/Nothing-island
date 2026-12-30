@@ -4,6 +4,32 @@
 float _IslandPresence,_IslandNumber,_MistDistance,_LocalRadius;
 float3 _IslandSky,_IslandMist,_IslandLight,_IslandSun,_Traveller,_TeaLamp,_IslandOrigin;
 sampler2D _WoodlandGaps;
+float _SunPath,_AerialWeight;
+// Integrate a smooth height profile along the sight line. A ridge seen from
+// above is clearer than the same path through low valley haze. This runs on
+// world surfaces, including distant meshes without a camera depth pass.
+float AirColumn(float3 p,float d){
+    float2 heights=float2(_WorldSpaceCameraPos.y,p.y);
+    float2 ends=exp2(-max(heights-7.,0.)*.012);
+    float mid=exp2(-max(0.,.5*(heights.x+heights.y)-7.)*.012);
+    float density=(ends.x+4.*mid+ends.y)/6.;
+    float path=max(0.,d-15.)*(.37+.63*density);
+    float nearClarity=lerp(.48,1.,smoothstep(15.,82.,d));
+    return (1.-exp2(-path*.0083))*nearClarity*_AerialWeight;
+}
+float3 Skyline(float3 dir,float warm){
+    float night=saturate(1.-abs(_IslandNumber-5.))*_IslandPresence;
+    float3 sky=lerp(float3(.382,.508,.621),float3(.545,.694,.831),smoothstep(-.69,.12,dir.y));
+    sky+=_IslandLight*(.018+.096*warm);
+    // The redwood and lantern forests have a coloured sky even at noon.
+    float climate=saturate(_IslandNumber)*_IslandPresence;
+    sky=lerp(sky,_IslandMist*.81+_IslandSky*.19,.45*climate);
+    return lerp(sky,float3(.263,.337,.514)+_IslandLight*.055*warm,night);
+}
+float3 LoseChroma(float3 c,float loss){
+    float grey=dot(c,float3(.244,.657,.099));
+    return lerp(c,grey,saturate(loss));
+}
 float4 _PorchA,_PorchB,_GardenBeacon;
 float PaperLight(float3 p,float4 lamp){
     float3 v=p-lamp.xyz;
@@ -32,7 +58,17 @@ float3 FlightAir(float3 c,float3 p,float d){
     air+=_IslandLight*(.19*light+.035);
     float extinction=1-exp(-max(0,d-18)*lerp(.00242,.0041,smoothstep(150,435,d)));
     float low=smoothstep(6,77,-p.y)*smoothstep(22,98,d);
-    return lerp(c,air,saturate(max(extinction,low))*(1-LocalMist(p)));
+    float weight=1.-LocalMist(p);
+    UNITY_BRANCH if(_AerialWeight>.001 && d>13. && weight>.001){
+        float column=AirColumn(p,d);
+        // Use the existing extinction as a floor rather than stacking a
+        // second full fog pass on water, distant terrain and the cloud deck.
+        float target=column*(.83+.14*smoothstep(72.,290.,d));
+        extinction=max(extinction,target);
+        air=lerp(air,Skyline(dir,light),.79*column);
+        c=LoseChroma(c,.29*column*weight);
+    }
+    return lerp(c,air,saturate(max(extinction,low))*weight);
 }
 float3 IslandAir(float3 c,float3 p,float d){
     float m=LocalMist(p);
@@ -86,6 +122,7 @@ float3 IslandAir(float3 c,float3 p,float d){
     float shafts=smoothstep(.43,.98,gap)*smoothstep(3,23,d)*cloud*(1-.88*night);
     float mist=saturate(veil*.97+bank*.107);
     result=lerp(result,fog,mist);
+    float3 unlitAir=result;
     result+=_IslandLight*shafts*(.012+.071*angle+.034*fire)*(1-veil);
     // Air between the crowns is warmer in the direction of the sun.
     // Integrate a second sample inside the sight line, never on the lens.
@@ -98,6 +135,18 @@ float3 IslandAir(float3 c,float3 p,float d){
     result+=_IslandLight*path*angle*(.105+.064*fire);
     float glade=path*opening*volume*(.56+.44*angle)*forest;
     result+=_IslandLight*glade*lerp(.164,.081,night);
+    // Keep the original approximation for visitors without a shadow atlas.
+    result=lerp(result,unlitAir,.76*_SunPath);
+    UNITY_BRANCH if(_AerialWeight>.001 && d>13.){
+        float column=AirColumn(p,d);
+        float existing=saturate(mist);
+        // Retain each island's characteristic near colour. Match a common
+        // blue-grey horizon as the distance through the local air increases.
+        float3 horizon=Skyline(-ray,angle);
+        float balance=column*(.56+.211*existing);
+        result=LoseChroma(result,column*.31);
+        result=lerp(result,horizon,balance*(1.-.27*night));
+    }
     return lerp(c,result,m);
 }
 #endif

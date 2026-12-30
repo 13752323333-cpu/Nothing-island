@@ -16,6 +16,7 @@ Shader "Kongling/Islanders" {
         #include "AutoLight.cginc"
         #include "LumenAtmosphere.hlsl"
         #include "WindowLight.cginc"
+        #include "Handwork.cginc"
         float4 _HandLamp;
         sampler2D _Portrait;
         struct io {
@@ -25,13 +26,14 @@ Shader "Kongling/Islanders" {
             float3 uv:TEXCOORD2;
             float3 c:COLOR;
             SHADOW_COORDS(3)
+            float2 panel:TEXCOORD4;
         };
         io vert(appdata_full v){
             io o;
             o.pos=UnityObjectToClipPos(v.vertex);
             o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
             o.n=UnityObjectToWorldNormal(v.normal);
-            o.c=v.color.rgb;o.uv=v.texcoord.xyz;
+            o.c=v.color.rgb;o.uv=v.texcoord.xyz;o.panel=v.texcoord1.xy;
             TRANSFER_SHADOW(o);
             return o;
         }
@@ -52,6 +54,8 @@ Shader "Kongling/Islanders" {
             float rim=pow(1.-saturate(dot(v,n)),3);
             float diffuse=smoothstep(-.72,.96,dot(n,key));
             float k=round(i.uv.z);
+            bool leather=k==9. && i.panel.x>.5;
+            bool steel=k==4. && i.panel.x>.5;
             float2 q=i.uv.xy;
             float3 c=i.c;
             UNITY_BRANCH if(k==10.){
@@ -61,7 +65,7 @@ Shader "Kongling/Islanders" {
             float shadow=SHADOW_ATTENUATION(i);
             float weave=1.-smoothstep(.003,.026,max(fwidth(q.x),fwidth(q.y)));
             // Keep the fibres locked to each lock, panel or length of wood.
-            if(k==0. || k==8. || k==9.){
+            UNITY_BRANCH if(k==0. || k==8. || (k==9. && !(leather && _Handwork>.5 && d<6.))){
                 float2 f=q*float2(967.61,788.53);
                 // Fade the fine weave before a thread becomes subpixel.
                 float threadFade=1.-smoothstep(1.2,3.1,max(fwidth(f.x),fwidth(f.y)));
@@ -112,6 +116,16 @@ Shader "Kongling/Islanders" {
             }else if(k==6.)col=lerp(c,col,.42);
             else col+=float3(.95,.87,.69)*((k==8.?.086:.036)*glint+rim*.042);
             if(k==9.)col+=float3(.098,.069,.042)*pow(h,13.);
+            UNITY_BRANCH if(_Handwork>.5 && d<12. && (leather || steel || k==3.)){
+                float3 normal=n;
+                float2 mark=SewnRelief(normal,i.world,(leather||steel)?i.panel:q*float2(1.,.62),
+                                       leather?2.:0.,leather?.345:.51);
+                float3 albedo=i.c*(1.+(mark.x-.5)*(leather?.42:.58))*(leather?.91:1.);
+                if(steel)albedo=lerp(albedo,float3(.68,.695,.71),.58);
+                float rough=leather?.67-.19*mark.y:(steel?.31:.235)+.28*mark.y;
+                float3 response=IslandBRDF(albedo,normal,v,key,_IslandLight,shadow,1.,rough,leather?0.:.94-.38*mark.y);
+                col=lerp(col,response,(1.-smoothstep(6.,12.,d))*.86);
+            }
             // Local reflected light on the lamp bearer and her sleeves.
             float3 light=_HandLamp.xyz-i.world;
             float radius2=dot(light,light);

@@ -45,6 +45,7 @@ Shader "Kongling/TrailRelic" {
  #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
  #include "AutoLight.cginc"
  #include "IslandAir.cginc"
+ #include "Handwork.cginc"
  struct Vary {
     float4 pos:SV_POSITION;
     float3 world:TEXCOORD0;
@@ -179,6 +180,17 @@ Shader "Kongling/TrailRelic" {
     float3 sunSpec=float3(1,.879,.705)*lobe(n,v,l,rough)*shade;
     float3 c=paint*(light+pin*(.13+.82*saturate(dot(n,toward))))*(1-.56*metal);
     c+=fresnel*(sky*(.91-.49*rough)+sunSpec+pin*lobe(n,v,toward,rough+.08));
+    UNITY_BRANCH if(_Handwork>.5 && detail>0 && k<4.5){
+        float3 normal=n;
+        float tile=k<2.5?0.:k<3.5?1.:3.;
+        float2 mark=CutRelief(normal,p*(k<2.5?2.39:.86),tile,k<2.5?.54:.89);
+        float3 base=paint*(1.+(mark.x-.5)*.51);
+        float3 key=IslandBRDF(base,normal,v,l,_IslandLight,shade,1.,
+            rough+.19*mark.y,metal*(1.-.34*mark.y));
+        float3 local=pin*(base*(.13+.82*saturate(dot(normal,toward)))*(1.-.56*metal)
+            +fresnel*lobe(normal,v,toward,rough+.08));
+        c=lerp(c,key+local,detail*.85);
+    }
     c*=ao*lerp(.83,1,shade);
     c=IslandAir(c,i.world,dist);
     c+=glow*(1-smoothstep(22,106,dist));

@@ -6,11 +6,13 @@ Shader "Kongling/Spore" {
  #pragma fragment frag
  #include "UnityCG.cginc"
  #include "SilkPaint.cginc"
- float _GroveMix;
+ float _GroveMix,_SunPath;
  struct v2f {float4 p:SV_POSITION;float3 uv:TEXCOORD0;float4 c:COLOR;float eyeDepth:TEXCOORD1;};
  v2f vert(appdata_full v){
     v2f o;o.p=UnityObjectToClipPos(v.vertex);o.uv=v.texcoord.xyz;
-    o.c=v.color;o.eyeDepth=o.p.w;return o;
+    o.c=v.color;
+    if(abs(v.texcoord.z-3)<.49)o.c.a*=1-.93*_SunPath;
+    o.eyeDepth=o.p.w;return o;
  }
  float4 frag(v2f i):SV_Target{
     float2 q=i.uv.xy;
