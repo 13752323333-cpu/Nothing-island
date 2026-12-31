@@ -14,7 +14,7 @@ public sealed partial class IslandGame {
     float tipEnd,writeAt;
     static string PlotPath=>Path.Combine(Application.persistentDataPath,"Homestead","islands-v1.bin");
     bool CanLandscape=>plots!=null && CanForage && !dewOpen && !deep.Active && !sailing &&
-        !uiWantReturn && !uiWantCross && !swimming && (FlightRules.Free(rain) || parcelRoom.Guest);
+        !uiWantReturn && !uiWantCross && !swimming && (rain.Wander || parcelRoom.Guest);
     void ParcelNotice(string s){
         if(!landscaping){Say(s);return;}
         parcelTip=s;tipEnd=Time.unscaledTime+2.35f;
@@ -36,7 +36,7 @@ public sealed partial class IslandGame {
     }
     void ParcelStep(){
         if(craft==null || hearths==null)return;
-        if(privateLand==null && FlightRules.Free(rain) && !Rear){
+        if(privateLand==null && rain.Wander && !Rear){
             privateLand=ParcelLand.Load(PlotPath,out var notice);
             if(notice!=null)ParcelNotice(notice);
             parcelRoom?.Dispose();parcelRoom=null;

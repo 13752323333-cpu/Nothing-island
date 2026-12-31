@@ -74,6 +74,11 @@ public sealed partial class RayVoyage {
         End();
         Index=id;boarding=Saddle=live;
     }
+    internal void Summon(Vector3 anchor,float heading,bool rear){
+        const int yearling=2;
+        Board(yearling,CloudSaddle.FromSeat(yearling,anchor,Quaternion.Euler(0,heading,0),rear));
+        Seated=true;Lead(rear,anchor,heading);reins.momentum=Vector3.zero;
+    }
     void DropReins(){
         FreeHelm=false;WaitTime=0;approach=default;
         reins.Clear();
@@ -157,7 +162,7 @@ internal sealed class SkyReins {
         }
         return step;
     }
-    internal Vector3 Step(int id,float dt,Vector3 p,Input hand,float boost,bool collide=true){
+    internal Vector3 Step(int id,float dt,Vector3 p,Input hand,float boost,bool collide=true,float floor=Floor,float limit=Cap){
         if(dt<=0)return p;
         bool fish=CloudSaddle.Carp(id);
         var horizontal=Vector3.ProjectOnPlane(hand.direction,Vector3.up);
@@ -174,10 +179,11 @@ internal sealed class SkyReins {
         Heading=MoveTowardsAngle(Heading,yaw,dt*(fish?178:126)*(1+turnAid*.78f));
         float turn=DeltaAngle(prior,Heading)/dt;
         var forward=Quaternion.Euler(0,Heading,0)*Vector3.forward;
-        float speed=hand.sprint?(fish?52:59):(fish?30:35);
+        float speed=hand.sprint? (fish?52:59):(fish?30:35);
         float power=Clamp01(Max(boost,Sin(PI*Pulse)));
         speed=Lerp(speed,fish?60:72,Max(power,hand.rush*.86f));
         speed=Lerp(speed,fish?70:74,sailAid);
+        if(floor<Floor)speed*=.42f;
         float bend=Clamp01(1-Abs(DeltaAngle(Heading,yaw))/120);
         float climb=Clamp(hand.vertical,-1,1)*(fish?24:19)*(1+liftAid*.89f);
         if(fish && burst && Abs(hand.vertical)<.1f && !hand.guide)
@@ -192,7 +198,7 @@ internal sealed class SkyReins {
         Pitch=Lerp(Pitch,Clamp(-.64f*lift,-19,19),1-Exp(-dt*5));
         momentum=Vector3.ClampMagnitude(flat+Vector3.up*lift,74);
         var delta=momentum*dt;
-        delta.y=Clamp(p.y+delta.y,Min(Floor,p.y),Max(Cap,p.y))-p.y;
+        delta.y=Clamp(p.y+delta.y,Min(floor,p.y),Max(limit,p.y-dt*12))-p.y;
         float r=fish?.79f:Max(.76f,1.14f*CloudSaddle.Size(id));
         bool stop=false;
         var step=collide?ClearTravel(p,delta,r,fish?1.12f:r*1.22f,out stop):delta;

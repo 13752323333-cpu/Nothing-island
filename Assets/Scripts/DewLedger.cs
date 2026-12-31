@@ -81,7 +81,7 @@ internal sealed partial class DewLedger {
         for(int i=0;i<4;i++)if(!Has(worn[i]) || worn[i]/3!=i)worn[i]=-1;
         if(!CanCall(active))active=-1;
         ValidateInk();
-        ValidateScrolls();
+        ValidateScrolls();ValidatePrizes();ValidateNursery();
         ValidateDays();
         ValidateVaults();
         ValidateFlights();

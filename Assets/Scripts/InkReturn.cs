@@ -90,14 +90,16 @@ public sealed partial class IslandGame {
             if(greet)CloseSound(IslandSound.Fx.String,.19f,.73f);
         }else if(wash.Waiting)wash.Leave(0);
     }
-    float inkSide,inkTilt;
+    float inkSide,inkTilt,guardianRoom;
+    float GuardianArm=>!duel.Active || !duel.Guardian?0:
+        duel.Chapter==0?2.38f:duel.Giant?1.71f:duel.Sky?1.27f:.94f;
     readonly Vector3[] inkViews=new Vector3[3];
     // A clear boom can still leave a side knot behind a rock. Test the
     // actual opening formation from both shoulders before settling the lens.
     // Only run this on entry / explicit refocus, never during free orbit.
     void ComposeInk(float angle){
         var pivot=p+Vector3.up*(deep.Active?1.04f:1.54f);
-        float boomLength=FlightRules.Close*(deep.Active?.9f:1);
+        float boomLength=FlightRules.Close*(deep.Active?.9f:1)+GuardianArm;
         float center=yaw,level=pitch,best=float.NegativeInfinity;
         for(int i=0;i<duel.Count;i++)inkViews[i]=duel.Opening(i);
         void Try(float side,float orbit,float height){
@@ -126,7 +128,10 @@ public sealed partial class IslandGame {
                 var gap=point-eye;
                 float z=Max(.01f,Vector3.Dot(gap,aim));
                 float x=Vector3.Dot(gap,right)/z,y=Vector3.Dot(gap,upAxis)/z;
-                tilt=Max(tilt,Atan(y)*Rad2Deg-15);
+                // Leave room above the head for the ears when the first
+                // guardian springs forward. Orbit stays in the user's hands.
+                if(duel.Guardian && duel.Chapter==0)y+=2.75f/z;
+                tilt=Max(tilt,Atan(y)*Rad2Deg-(duel.Guardian && duel.Chapter==0?20:15));
                 score-=Max(0,Abs(x)-view.aspect*.49f)*12;
                 if(Abs(x+side*.155f)<.14f && y<.2f)score-=3;
             }
@@ -211,13 +216,17 @@ public sealed partial class IslandGame {
         aim.y=0;
         duel.Begin(chapter,origin,p,aim,new InkArts(dew),host.Mood,dew?.inkRounds??0,
             chapter==InkDuel.Roaming?dew.ThreatFor(host.Key,host.Mood):default);
+        if(!duel.Wild)duel.AwakenGuard(p);
+        duel.StarLotus=FlightRules.Star(rain);
+        duel.Breaking=FlightRules.Shatter(rain);
+        duel.TideStrike=rain.Wander && rain.Free(6);
         vitals.Join(duel);
         duel.Carry(signs);
         witnessLens.Clear();
         if(keepView)return;
         Vector3 target=chapter switch{
-            0=>origin+Vector3.up*1.35f,
-            InkDuel.Roaming when duel.Giant=>duel.Opening(0),
+            0=>origin+Vector3.up*2.38f,
+            _ when duel.Giant=>duel.RestingCore,
             InkDuel.Roaming=>origin+Vector3.up*(duel.Count>1?2.19f:1.78f),
             InkDuel.Bell=>origin+Vector3.forward*2+Vector3.up*2.6f,
             _=>origin+aim.normalized*3+Vector3.up*(chapter==5?3.3f:2.2f)
@@ -236,7 +245,7 @@ public sealed partial class IslandGame {
         CloseSound(IslandSound.Fx.Drops,.33f,1.22f);
         if(!duel.Wild)return;
         Ring();self.Cue(SpiritGestures.Gesture.Wonder);
-        if(ticket<0 || ticket!=dew.purifications || !FlightRules.Free(rain) || dew.StainOf(key)!=duel.Mood)return;
+        if(ticket<0 || ticket!=dew.purifications || !rain.Wander || dew.StainOf(key)!=duel.Mood)return;
         int rounds=dew.inkRounds;
         int gift=dew.PurgeWild(ticket,key,duel.Mood,out var remedy);
         if(dew.purifications==ticket)return;

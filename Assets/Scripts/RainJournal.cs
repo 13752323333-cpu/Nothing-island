@@ -18,6 +18,11 @@ public sealed partial class IslandGame {
         compass=true;
         PlayUiTone(.12f,1.22f);
     }
+    string SeaProgress(){
+        string goal=!rain.Awake?"再净 "+(4-rain.Count)+" 岛唤钟":!rain.Healed?"雨钟已醒":
+            rain.FullRain?rain.HomeAnswered?"七海归家":"旧门尾声":"七海 "+rain.Count+"/7";
+        return goal+"   ·   相遇 "+TotalShoreEncounters()+"/63   ·   卷页 "+(dew?.scrollLeaves??0);
+    }
     void StepLetterPage(int delta){
         int end=rain.Healed?rain.Count+1:rain.Count;
         int page=reread<0?end:reread;
@@ -26,15 +31,14 @@ public sealed partial class IslandGame {
         PlayUiTone(.10f,delta>0?1.24f:1.08f);
     }
     void StepShoreTarget(int sign){
-        if(deep.Active || aloft || current<0 || current!=rain.Frontier)return;
-        for(int n=1;n<=9;n++){
-            int candidate=(landTarget+sign*n+18)%9;
-            if(rain.Restored(current,candidate))continue;
-            if(candidate!=ShoreVisit.Heart(current) && candidate!=BreezeTrial.Site(current))continue;
-            meadow.wild.circuit.End();
-            pinned=optional=-1;compass=true;landTarget=candidate;
-            PlayUiTone(.11f,1.18f);
-            break;
+        if(route.Island<0 || route.Target(rain,chosenNote)<0)return;
+        int k=route.Target(rain,chosenNote);
+        for(int n=1;n<=3;n++){
+            int candidate=(k+sign*n+6)%3;
+            if((rain.Chord(route.Island,route.Sea)&(1<<candidate))!=0)continue;
+            meadow.wild.circuit.End();chosenNote=candidate;
+            pinned=optional=-1;compass=true;
+            PlayUiTone(.11f,1.18f);break;
         }
     }
     void DrawSkyfall(float w,float h){
@@ -57,8 +61,10 @@ public sealed partial class IslandGame {
         }
         Line(1.54f,4.9f,rain.Ending==1?"我在。":"我在。我们都在。");
         for(int i=0;i<7;i++){
-            float reply=RainFinale.Beat(i)+1.07f;
-            Line(reply,reply+(i==6?1.4f:.88f),RainFinale.Reply(i));
+            float start=RainFinale.Beat(rain,i);
+            if(start<0)continue;
+            float reply=start+1.07f;
+            Line(reply,reply+(start>=RainFinale.Beat(6)-.01f?1.4f:RainFinale.Spacing(rain)),RainFinale.Reply(i));
         }
         Line(18.76f,21.61f,"风，你也把手伸出来。是雨。");
         if(t<3.38f || ritual.Skip>0){
@@ -190,7 +196,7 @@ public sealed partial class IslandGame {
         // --- Left Column: 7 Shores List ---
         Card(new Rect(lx,oy,lw,ch),.92f*a,16,UiBorderSoft,UiMistDeep);
         DrawStyledText(new Rect(lx+20,oy+12,lw-40,30),RainLines.Title,textLeft,21,UiIvory,a);
-        DrawStyledText(new Rect(lx+20,oy+42,lw-40,22),"听完的话  "+rain.Count+" / 7    ·    相遇  "+TotalShoreEncounters()+" / 63",textLeft,13,UiCeladon,.92f*a);
+        DrawStyledText(new Rect(lx+20,oy+42,lw-40,22),SeaProgress(),textLeft,13,UiCeladon,.92f*a);
         ProgressBar(new Rect(lx+20,oy+69,lw-40,5),rain.Count/7f,UiGold,a);
 
         int id=ReadingField?current:pinned>=0?pinned:deep.Active?deep.Isle:
@@ -213,8 +219,8 @@ public sealed partial class IslandGame {
             if(!free)GlowDot(row.x+18,row.y+21,4.5f,new Color(.05f,.13f,.18f,a));
             DrawStyledText(new Rect(row.x+32,row.y,20,42),(i+1).ToString(),text,13,UiMuted,.78f*a);
             DrawStyledText(new Rect(row.x+54,row.y,86,42),NameOf(i),textLeft,16,open?UiIvory:UiMuted,(open?1:.62f)*a);
-            DrawStyledText(new Rect(row.x+140,row.y,68,42),DeepSea.Themes[i],textLeft,14,UiCeladon,(open?.9f:.45f)*a);
-            string status=free?"已归还":open?"主线 "+rain.MainSteps(i)+" / 2":"封岸";
+            DrawStyledText(new Rect(row.x+140,row.y,68,42),RainGifts.Short(i),textLeft,13,UiCeladon,(open?.9f:.45f)*a);
+            string status=free?"已归还":!open?"封岸":rain.CanDive(i)?"海柱 "+rain.Notes(i,true)+"/3":rain.Notes(i)==3?rain.StageReady(i)?"守护者":"穿林":"风铃 "+rain.Notes(i)+"/3";
             var badge=new Rect(row.xMax-72,row.y+9,64,24);
             Pill(badge,.72f*a,free?new Color(.34f,.27f,.12f,.82f):open?new Color(.172f,.303f,.249f,.812f):new Color(.133f,.202f,.176f,.62f),
                 free?new Color(1,.84f,.50f,.55f):UiBorderSoft);
@@ -247,18 +253,15 @@ public sealed partial class IslandGame {
                 "「"+(rain.Free(id)?RainLines.Whole[id]:RainLines.Stuck[id])+"」",prose,15,UiCeladon,a);
 
             string clue=rain.Free(id)?RainLines.Evidence[id]:"潜入"+NameOf(id)+"的深潭，找到"+TideMoment.Titles[id]+"。";
-            bool canCycleShore=!rain.CanDive(id) && current==id && landTarget>=0;
-            if(!rain.CanDive(id)){
-                if(canCycleShore)
-                    clue="主线  "+rain.MainSteps(id)+" / 2 · "+BreezeTrial.Subject(id,landTarget)+"\n"+
-                        (landTarget==ShoreVisit.Heart(id)?"这里藏着一段很深的记忆。":"按 E 开始「"+BreezeTrial.Name(id)+"」");
-                else clue="主线  "+rain.MainSteps(id)+" / 2    ·    "+BreezeTrial.Name(id)+"\n"+
-                    "听完关键故事，完成玩法即可下潜。";
-            }else if(deep.Active && id==deep.Isle && !rain.Free(id)){
-                clue=deep.Story.InReach || PauseWay?rain.Hint(deep.Story,deep.EchoWindow):
-                    "游近"+TideMoment.Titles[id]+"    ·    水深 "+Mathf.RoundToInt(DeepSea.Depth(deep.Encounter))+" m";
-            }else if(id==0 && !rain.Free(id) && rain.FirstLight>0)clue=RainLines.First(rain.FirstLight);
-            else if(rain.Free(id))clue+="\n"+RainWindows.At(id).title+" · "+rain.Windows.Label(id);
+            bool inSea=deep.Active && id==deep.Isle;
+            bool canCycleShore=route.Island==id && rain.Notes(id,inSea)<2;
+            if(!rain.Open(id))clue="净化雾杉岛后即可前往。\n"+RainGifts.Power(id);
+            else if(rain.Free(id))clue=RainGifts.Power(id)+"\n"+RainGifts.Souvenir(id);
+            else if(inSea)clue=rain.Notes(id,true)<3?WindQuest(id,true):rain.Hint(deep.Story,deep.EchoWindow);
+            else if(rain.Notes(id)<3)clue=RainRoute.Title(id,false)+"    "+rain.Notes(id)+"/3\n"+RainGifts.Power(id);
+            else if(!rain.StageReady(id))clue="穿林逐风    ·    到垂铃风车前按 E，飞过四道风环。";
+            else if(!rain.CanDive(id))clue=RainGuard.Name(id)+"    ·    "+RainGuard.Tip(id);
+            else clue+="\n"+RainGifts.Power(id);
 
             DrawStyledText(new Rect(rx+20,oy+150,rw-(canCycleShore?92:40),56),clue,prose,14,UiMuted,.96f*a);
             if(canCycleShore){
@@ -307,7 +310,7 @@ public sealed partial class IslandGame {
             bx+=158;
         }
         if(JournalRoute(out int port)){
-            string label=port>=0?"C  随风去"+NameOf(port):FlightRules.Free(rain)?"C  前往风眠云海":"C  随风前往雨钟";
+            string label=port>=0?"C  随风去"+NameOf(port):HeadingToBell?"C  随风前往雨钟":"C  前往风眠云海";
             float width=port>=0?182:172;
             if(ActionButton(new Rect(bx,bar.y+7,width,32),label,true,false,a,14)){
                 journalOpen=false;uiWantCross=true;
@@ -319,7 +322,7 @@ public sealed partial class IslandGame {
             bx+=162;
         }
         if(CanGuideSide){
-            string label=GuidedSide?"L  换一处支线":"L  支线 "+(rain.Helped(current)-rain.MainSteps(current))+" / 7";
+            string label=GuidedSide?"L  换一处支线":"L  支线 "+rain.Extras(current)+" / "+(current==0?7:8);
             if(ActionButton(new Rect(bx,bar.y+7,128,32),label,false,GuidedSide,a,14))GuideSide();
             bx+=138;
         }

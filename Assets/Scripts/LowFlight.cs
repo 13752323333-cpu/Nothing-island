@@ -5,6 +5,7 @@ using static UnityEngine.Mathf;
 // world Y at takeoff. Nearby props may lift the capsule but not its set point.
 internal sealed class LowFlight {
     internal const float Height=5;
+    internal float LimitHeight=Height;
     const float Clearance=.64f,FollowRate=5.9f;
     readonly CharacterController body;
     readonly IslandPools pools;
@@ -17,8 +18,8 @@ internal sealed class LowFlight {
     }
     internal void Reset(Vector3 p){
         datum=pools.FlightFloor(p);
-        if(datum< -90)datum=Min(FlightRules.CoastLimit-Height,p.y-Height);
-        clearance=Clamp(p.y-datum,0,Height);glideY=p.y;pace=1;manual=turning=Wings=false;
+        if(datum< -90)datum=Min(FlightRules.CoastLimit-LimitHeight,p.y-LimitHeight);
+        clearance=Clamp(p.y-datum,0,LimitHeight);glideY=p.y;pace=1;manual=turning=Wings=false;
     }
 
     // Look only a short distance above the soil for steps and roots. A
@@ -34,7 +35,7 @@ internal sealed class LowFlight {
     float Ahead(Vector3 p,float margin)=>Support(p,pools.FlightFloor(p))+margin;
     float Limit(Vector3 p,Vector3 velocity,float seconds){
         float ground=pools.FlightFloor(p+velocity*seconds);
-        return ground< -90?FlightRules.CoastLimit:ground+Height+FollowRate*seconds;
+        return ground< -90?FlightRules.CoastLimit:ground+LimitHeight+FollowRate*seconds;
     }
 
     internal Vector3 Step(Vector3 velocity,float dt,bool rise,bool sink,ref bool grounded,ref float up,bool sit){
@@ -52,7 +53,7 @@ internal sealed class LowFlight {
         if(rise)Wings=true;
         else if(wet || grounded)Wings=false;
         if(soil>-90)datum=soil;
-        float cap=datum+Height;
+        float cap=datum+LimitHeight;
         // Follow ordinary grades immediately. Clamp the contribution of a
         // single ledge and let the spring take up the remaining difference.
         float carry=0;
@@ -78,7 +79,7 @@ internal sealed class LowFlight {
                 float climb=soil>-90 && ahead>-90?(ahead-soil)/.36f:0;
                 float slope=Max(0,Abs(climb)/3.4f-1);
                 float ease=1/Sqrt(1+slope*slope);
-                if((climb>0 && p.y>ahead+Clearance) || (climb<0 && manual && p.y<ahead+Height))ease=1;
+                if((climb>0 && p.y>ahead+Clearance) || (climb<0 && manual && p.y<ahead+LimitHeight))ease=1;
                 pace=Lerp(pace,Max(.52f,ease),1-Exp(-dt*12));
                 velocity*=pace;
                 if((manual || rise || sink) && soil>-90){
@@ -103,7 +104,7 @@ internal sealed class LowFlight {
                 smooth=.17f;
             }else{
                 if(turning){
-                    clearance=Clamp(p.y-datum,0,Height);
+                    clearance=Clamp(p.y-datum,0,LimitHeight);
                     up=0;turning=false;
                 }
                 if(manual){

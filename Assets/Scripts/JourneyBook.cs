@@ -13,7 +13,7 @@ public sealed partial class IslandGame {
         }
     }
     bool CanReadHerbs=>ForageContext && !sailing;
-    bool CanReadRain=>CanReadHerbs && craft.terrace && FlightRules.Free(rain);
+    bool CanReadRain=>CanReadHerbs && craft.terrace && rain.Wander;
     const int WorkshopTab=4,HerbTab=5;
     int RainStart=>bookPage==BookPage.Signs?WorkshopTab:
         dewTab==HerbTab || tracking<0 && !OnDeck?CachePage:dewTab;
@@ -92,7 +92,7 @@ public sealed partial class IslandGame {
            Tab(456,126,"Q   武学卷册",BookPage.Signs,dew!=null) ||
            Tab(582,114,dewOpen && rainReady?"U / 6   花草":"U   花草笺",BookPage.Herbs,CanReadHerbs) ||
            Tab(696,143,rainReady?(bookPage==BookPage.Signs?"M   工坊试穿":"M   雨后篇"):
-               FlightRules.Free(rain)?"雨后篇 · 暂停":"雨后篇 · 通关后",BookPage.Rain,rainReady))return true;
+               rain.Wander?"雨后篇 · 暂停":"雨后篇 · 净化雾杉岛后",BookPage.Rain,rainReady))return true;
         if(dew!=null)DrawStyledText(new Rect(x+839,y,115,54),"雨露  "+dew.dew,text,16,UiGold,a);
         if(ActionButton(new Rect(x+957,y+10,88,34),"Esc 收起",false,false,a,14)){
             ShowJournal(BookPage.Closed);

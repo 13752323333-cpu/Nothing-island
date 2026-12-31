@@ -4,7 +4,7 @@ using I=IslandItems;
 public sealed partial class IslandGame {
     bool tradeOpen,askForTrade,askForVisit;
     string shopNote;
-    bool CanBuyPlan=>TalkingToLocal && FlightRules.Free(rain) && privateLand!=null && !Rear && !privateLand.locked;
+    bool CanBuyPlan=>TalkingToLocal && rain.Wander && privateLand!=null && !Rear && !privateLand.locked;
     const int MarketRows=6;
     int marketPage,marketWho;
     int[] goods;
@@ -39,6 +39,21 @@ public sealed partial class IslandGame {
         else if(Input.GetKeyDown(KeyCode.RightArrow))Browse(1);
         return true;
     }
+    void WelcomeOffer(float x,float y,float width){
+        int i=marketWho;
+        bool unlocked=rain.Free(i) && rain.Extras(i)>0;
+        string gift=DewLedger.Herbs[i%DewLedger.Varieties]+" ×2  ·  卷页 ×2";
+        bool sold=dew.Wrapped(i);
+        string word=sold?"已换回晴礼    ·    K 购卷时每两页抵半价":unlocked?"回晴礼    ·    "+gift:
+            "净化本岛并完成一段支线，开放回晴礼    ·    Tab + L 指引";
+        DrawStyledText(new Rect(x,y,width-213,31),word,textLeft,16,UiCeladon,1);
+        if(!sold && unlocked && ActionButton(new Rect(x+width-204,y,204,33),"3 雨露   换回晴礼",false,true,1,16)){
+            shopNote=dew.Unwrap(rain,i);
+            if(shopNote!=null){PlayUiTone(.09f,.77f);return;}
+            dew.Save();shopNote="回晴礼    ·    "+gift+"    ·    K 购卷时每两页抵半价";
+            CloseSound(IslandSound.Fx.Chimes,.22f);
+        }
+    }
     void DrawTrade(float w,float h){
         if(!AtCounter || goods==null)return;
         var r=new Rect((w-940)*.5f,(h-590)*.5f,940,590);
@@ -49,7 +64,7 @@ public sealed partial class IslandGame {
         Words(0,0,465,BuildingTrade.Merchant(marketWho)+"    ·    雨露小铺",22,UiGold);
         Words(570,0,199,"雨露    "+dew.dew,18,UiCeladon);
         if(ActionButton(new Rect(x+773,y,118,32),"B   返回",false,false,1,15)){tradeOpen=false;return;}
-        Words(0,40,730,"雨露可在净化、寻宝和完成委托后获得。",16,UiCeladon);
+        WelcomeOffer(x,y+40,892);
         for(int row=0;row<MarketRows;row++){
             int pos=marketPage*MarketRows+row;
             if(pos>=goods.Length)break;
@@ -59,10 +74,10 @@ public sealed partial class IslandGame {
             PackIcon(id,new Rect(x+6,y+top+4,49,49));
             Words(68,top+1,385,I.Name(id),18,UiIvory);
             string info=page==I.OutfitPage?InkArts.Bonus(id-I.Wear):I.Categories[page]+
-                (I.Stackable(id)?"    ·    每次一株":I.Construction(id)?"    ·    通关后营造":"    ·    永久持有");
+                (I.Stackable(id)?"    ·    每次一株":I.Construction(id)?"    ·    净化雾杉岛后营造":"    ·    永久持有");
             Words(68,top+25,427,info,14,UiCeladon);
             string blocked=I.Stackable(id)?(dew.herbs[id-I.Herb]>=99?"已满":null):
-                dew.Owns(id)?"已拥有":VillageMarket.Plan(id) && !CanBuyPlan?"通关后在自己的世界兑换":null;
+                dew.Owns(id)?"已拥有":VillageMarket.Plan(id) && !CanBuyPlan?"净化雾杉岛后在自己的世界兑换":null;
             if(blocked!=null){Words(560,top+13,313,blocked,16,UiMuted);continue;}
             if(ActionButton(new Rect(x+640,y+top+9,240,39),VillageMarket.Cost(id)+"    兑换",false,true,1,16))BuyGoods(id);
         }
@@ -95,6 +110,7 @@ public sealed partial class IslandGame {
         if(!TalkingToLocal)return false;
         if(visit){VisitAddress(i);return true;}
         if(!trade || dew==null)return false;
+        if(!rain.Wander){Say("净化雾杉岛后，村民小铺开放");return true;}
         marketWho=villagers.Index;marketPage=0;goods=VillageMarket.Stock(marketWho);
         tradeOpen=true;shopNote=null;PlayUiTone(.11f,1.1f);
         return true;
@@ -104,7 +120,7 @@ public sealed partial class IslandGame {
             DrawStyledText(new Rect(r.xMax-349,r.y+10,150,32),"正有约在身",text,15,UiMuted,1);
         else if(ActionButton(new Rect(r.xMax-349,r.y+10,150,32),villagers.AtResidence?"H   回工坊":"H   去你家做客",false,false,1,15))
             askForVisit=true;
-        if(dew!=null && ActionButton(new Rect(r.xMax-186,r.y+10,150,32),"J   兑换物品",false,true,1,15))
+        if(dew!=null && ActionButton(new Rect(r.xMax-186,r.y+10,150,32),rain.Wander?"J   兑换物品":"雾杉放晴后开放",false,true,1,15))
             askForTrade=true;
     }
 }

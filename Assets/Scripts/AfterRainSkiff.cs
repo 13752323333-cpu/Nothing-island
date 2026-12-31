@@ -110,7 +110,7 @@ public sealed partial class IslandGame {
     bool NearSkiff=>!deep.Active && current==2 && (p-SkiffDock).sqrMagnitude<16;
     void StepSkiffs(bool scene,float dt){
         bool here=scene && !deep.Active && !aloft && current==2;
-        bool local=here && craft.terrace && dew.story[2]>=1;
+        bool local=here && craft.terrace && FlightRules.Rider(rain);
         bool guest=here && room.Paired && DewSkiff.Aboard(room.Friend,Spring(2));
         if(lamp)lamp.gameObject.SetActive(local && dew.story[2]==3);
         var foot=Vector3.zero;

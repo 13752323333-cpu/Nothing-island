@@ -15,8 +15,8 @@ public sealed partial class IslandGame {
             if(!ok)throw new InvalidOperationException("Parcel checks: "+why);
             count++;
         }
-        Require(!FlightRules.Free(new RainStory(false,127)),"early unlock");
-        Require(!FlightRules.Free(new RainStory(false,255)),"answer still pending");
+        Require(!new RainStory().Wander && new RainStory(false,1).Wander,"mist unlocks a parcel");
+        Require(!FlightRules.Free(new RainStory(false,1)),"plot before high flight");
         foreach(int snapshot in new[]{255,383})Require(FlightRules.Free(new RainStory(false,snapshot,0,4)),"old epilogue");
         var world=new ParcelLand{time=111};
         // Check the same drawing path used by the inventory and placed pieces.

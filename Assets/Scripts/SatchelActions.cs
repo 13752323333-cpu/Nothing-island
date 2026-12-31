@@ -5,8 +5,8 @@ public sealed partial class IslandGame {
     bool CanPack=>dew!=null && !sailing && !passage.Returning && !uiWantReturn && !uiWantCross &&
         (landscaping && !menu || CanForage);
     bool CanPackBuild=>plots!=null && (landscaping || CanLandscape ||
-        dewOpen && CanForage && !swimming && !deep.Active && (FlightRules.Free(rain) || parcelRoom.Guest));
-    bool CanPackLife=>craft!=null && craft.terrace && FlightRules.Free(rain);
+        dewOpen && CanForage && !swimming && !deep.Active && (rain.Wander || parcelRoom.Guest));
+    bool CanPackLife=>craft!=null && craft.terrace && rain.Wander;
     bool OnBody(int id){
         if(id>=I.Wear && id<I.Herb)return dew.worn[(id-I.Wear)/3]==id-I.Wear;
         if(id>=I.Flower && id<I.Pet)return dew.makeup==id-I.Flower+1;
@@ -25,7 +25,7 @@ public sealed partial class IslandGame {
         if(!I.Valid(id))return "在背包里放入物品";
         if(!dew.Owns(id))return FindGoods(id);
         if(I.Construction(id)){
-            if(!CanPackBuild)return deep.Active || swimming?"回到岸上再营造":"完成主线后开放营造";
+            if(!CanPackBuild)return deep.Active || swimming?"回到岸上再营造":"净化雾杉岛后开放营造";
             if(id!=I.Port){
                 if(Site.locked)return "家园只读";
                 if(!parcelRoom.CanWrite)return "请岛主先开启共建";
@@ -34,7 +34,7 @@ public sealed partial class IslandGame {
             return null;
         }
         if(!CanPackLife && (I.Garden(id) || id>=I.Pet && id<I.Bell ||
-            id==I.Trails || id==I.Ink))return "完成主线后开放";
+            id==I.Trails || id==I.Ink))return "净化雾杉岛后开放";
 
 
         return null;

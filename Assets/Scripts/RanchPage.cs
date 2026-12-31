@@ -51,7 +51,7 @@ public sealed partial class IslandGame {
         }
         PackRule(frame,179,606,922);
         bool notice=packTip!=null && Time.unscaledTime<packTipEnd;
-        string help=!CanPackBuild?"在岛上采集药草，引来一只动物同行。完成主线后可建造牧栏、安置动物。":
+        string help=!CanPackBuild?"在岛上采集药草，引来一只动物同行。净化雾杉岛后可建造牧栏、安置动物。":
             dew.lured!=0?"走到自家牧栏门口，按 F6 送入牧栏。营造时按 E 开关门、喂食，按 T 跟随或回窝。":
             "带一株喜欢的草药靠近动物，也可用雨露购买。营造时按 E 喂食，按 T 跟随或回窝。";
         PackText(Box(172,615,936,50),notice?packTip:help,16,notice?UiGold:UiMuted);

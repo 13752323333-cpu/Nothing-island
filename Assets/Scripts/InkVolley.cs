@@ -27,6 +27,10 @@ internal sealed partial class InkDuel {
         var motion=right*(side*span+Sin(beat)*step)
             +Vector3.up*(lift+.41f*Sin(beat*1.47f))
             +forward*(1.52f+.54f*Cos(beat));
+        if(Guardian && Chapter==0){
+            float hop=Max(0,Sin(t*2.24f));
+            motion+=right*Sin(t*1.4f)*1.63f+Vector3.up*(hop*hop*.94f)-forward*hop;
+        }
         var point=Origin+Vector3.up*.24f+motion*rise;
         // Only solid scenery stops a knot. Never collide with or reposition
         // the animal itself, even if its moving hull is directly in front.
@@ -76,7 +80,7 @@ internal sealed partial class InkDuel {
     void Sing(Vector3 chest,Vector3 aim){
         int next=strokes+1;
         int beat=rhythm.Next;
-        int power=Arts.Arm.Damage(beat);
+        int power=Arts.Arm.Damage(beat)+(Breaking && beat==3?2:0);
         if(Arts.Has(2) && next%4==0)power=Max(5,power);
         if(CloseArm){
             BeginCut(previous,aim,beat,power);
@@ -96,6 +100,24 @@ internal sealed partial class InkDuel {
             Emit(chest,right*8+Vector3.up*4,NextOpen(Target),true,1,false,true);
         rhythm.Land(beat);Shot=true;Fired=InkRhythm.Delay(Arts,beat);
     }
+    // Only the lead hit sends the wave. It cannot pass a shielded core or
+    // propagate from one target into a second wave.
+    void ReturnWave(int target){
+        var centre=Foes[target].Position;
+        echoes?.Start(InkEchoes.Kind.Gale,centre,centre-previous,life:.85f);
+        for(int j=0;j<Count;j++){
+            var near=Foes[j];
+            if(j==target || j==0 && Protected || near.Hearts<=0 || (near.Position-centre).sqrMagnitude>64)continue;
+            near.Hearts=Max(0,near.Hearts-2);near.Flash=.28f;
+            echoes?.Start(InkEchoes.Kind.Strike,near.Position,near.Position-centre,life:.55f);
+        }
+        for(int j=0;j<Sparks.Length;j++){
+            ref var dart=ref Sparks[j];
+            if(dart.Friendly || dart.Life<=0 || (dart.At-centre).sqrMagnitude>64)continue;
+            echoes?.Start(InkEchoes.Kind.Leaf,dart.At,-dart.Velocity,life:.43f);
+            dart.Life=0;
+        }
+    }
     void FinishStrike(int target){
         int weapon=Arts.Weapon;
         if(weapon==InkWeapon.Staff)Gather(1);
@@ -105,21 +127,21 @@ internal sealed partial class InkDuel {
     void Release(Vector3 chest,Vector3 aim){
         int skill=Arts.Skill;
         // A mist screen can reuse enemy bolts, but only clear them on success.
-        int count=Arts.Volley;
+        int count=Arts.Volley+(StarLotus?4:0);
         int open=0;
-        foreach(var dart in Sparks)if(dart.Life<=0 || skill==1 && !dart.Friendly)open++;
+        foreach(var dart in Sparks)if(dart.Life<=0 || (skill==1 || StarLotus) && !dart.Friendly)open++;
         if(open<count)return;
-        if(skill==1)for(int i=0;i<Sparks.Length;i++)
+        if(skill==1 || StarLotus)for(int i=0;i<Sparks.Length;i++)
             if(!Sparks[i].Friendly)Sparks[i].Life=0;
         Petals=0;Blossomed=true;Bloom=.84f;Fired=Max(Fired,.28f);
         if(Arts.Has(5))Hearts=Min(Arts.Hearts,Hearts+2);
         if(skill==1)RaiseGuard(2.4f);
-        if(skill==3)BindInk(3.5f);
+        if(skill==3 || StarLotus)BindInk(skill==3?3.5f:1.6f);
         int at=Target;
         for(int i=0;i<count;i++){
             float angle=i*PI*2/count;
             var drift=aim*4+right*(Cos(angle)*8)+Vector3.up*(5+Sin(angle)*7);
-            Emit(chest,drift,at,true,i==0?3:1,true,skill!=0,joined:i==0 && blessings.pair.Next==InkManual.Bloom);
+            Emit(chest,drift,at,true,i==0?3:1,true,skill!=0 || StarLotus,joined:i==0 && blessings.pair.Next==InkManual.Bloom);
             at=NextOpen(at);
         }
     }

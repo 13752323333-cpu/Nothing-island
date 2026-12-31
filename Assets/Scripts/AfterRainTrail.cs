@@ -104,12 +104,12 @@ public sealed partial class IslandGame {
         point=g.at;
         if(g.act==DewAct.Home && !OnDeck)return "Y 前往林间花园";
         if(InDewRegion(g))return g.prompt;
-        if(!FlightRules.Free(rain) && (g.act==DewAct.Pick || g.act==DewAct.Offer)){
+        if(!rain.Wander && (g.act==DewAct.Pick || g.act==DewAct.Offer)){
             point=p;
             return "回到"+NameOf(g.shore)+"再寻访";
         }
         if(g.Below && current==g.shore && !aloft && !deep.Active){
-            point=Spring(g.shore);return "潭口按住 Shift 下潜";
+            point=Spring(g.shore,inlet:true);return "潭口按住 Shift 下潜";
         }
         point=p;
         return "Y 循风去"+(g.Sky?"云海":NameOf(g.shore));
@@ -141,7 +141,10 @@ public sealed partial class IslandGame {
         CloseDew();
         if(!travel)return;
         if(goal.act==DewAct.Home){GoTerrace();return;}
-        if(goal.Sky && !aloft){Return(home);EnterSky();}
+        if(goal.Sky && !aloft){
+            if(!FlightRules.Free(rain)){Say("净化红杉岛，开启风眠云海");return;}
+            Return(home);EnterSky(true);
+        }
         else if(!goal.Sky && !InDewRegion(goal) && (current!=goal.shore || deep.Active || aloft || kin.Island!=goal.shore))Return(goal.shore);
         Say(RegionName(goal)+"    ·    "+goal.prompt);
     }

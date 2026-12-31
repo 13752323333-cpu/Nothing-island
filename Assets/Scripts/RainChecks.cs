@@ -63,9 +63,9 @@ internal static class RainChecks {
         Require(!FlightRules.Free(fresh) && !FlightRules.BellVisit(fresh,true),"no early clouds");
         for(int mask=0;mask<=127;mask++){
             var beforeHome=new RainStory(false,mask,0,4);
-            Require(!FlightRules.Free(beforeHome),"shore and letter cannot unlock wings "+mask);
+            Require(FlightRules.Free(beforeHome)==((mask&17)==17),"redwood restores flight "+mask);
         }
-        Require(!FlightRules.Free(seven),"no flight after seven");
+        Require(FlightRules.Free(seven),"flight independent from the letter");
         Require(!FlightRules.BellVisit(seven,false) && FlightRules.BellVisit(seven,true),"letter before bell");
         var start=RainRitual.Start(CloudFlight.Arrival);
         var p=start;
@@ -86,7 +86,7 @@ internal static class RainChecks {
         Require(!Petal(true,0) && !Petal(false,0) && Petal(false,.9f),"catch from uneven ground");
         foreach(int ending in new[]{1,2}){
             var home=new RainStory(false,127|(ending<<7));
-            Require(!FlightRules.Free(home) && !FlightRules.BellVisit(home,true),"return before free flight");
+            Require(FlightRules.Free(home) && !FlightRules.BellVisit(home,true),"flight before coda");
             home.FinishHome();
             var restored=new RainStory(false,home.Snapshot,0,home.Memory);
             Require(FlightRules.Free(restored),"home unlock persists");
@@ -158,6 +158,7 @@ internal static class RainChecks {
             Require(!resume.AnswerKey(!listen) && !new RainRitual(resume).BeginKey(key),"no repeated answer");
             Tick(.55f,true);
             key.Advance(12,12,0,false);
+            for(int j=0;j<3;j++)Require(resume.Light(3,j,true),"key pillars");
             Require(!r.Talking && resume.Observe(key,false) && resume.Free(3),"return to the sea");
         }
         for(int route=0;route<16;route++){
@@ -349,18 +350,18 @@ internal static class RainChecks {
             }
             int original=story.Count;
             Require(!Tick(),"mere proximity "+i);
+            Require(!story.Observe(m,true,true),"chain before sea pillars");
+            for(int j=2;j>=0;j--)Require(story.Light(i,j,true) && !story.Light(i,j,true),"pillar once");
             bool solved=false;
             switch(i){
                 case TideMoment.Shell:
-                    for(int n=0;n<28;n++)Require(!Tick(),"early trust");
-                    Touch();
-                    for(int n=0;n<64;n++)solved|=Tick();
-                    break;
+                    for(int n=0;n<66;n++)Require(!Tick() && !m.Revealed,"no wait-to-win");
+                    solved=Touch();break;
                 case TideMoment.Letter:
                     Require(!Touch() && !Tick(9),"automatic close");
                     Tick();Touch();solved=Touch();break;
                 case TideMoment.Ship:
-                    Require(!Touch() && !Tick(8),"lamp");solved=Tick(11);break;
+                    solved=Touch();break;
                 case TideMoment.Bubbles:
                     Require(!Touch(),"early release");
                     for(int n=0;n<150;n++)Require(!Tick(17),"key needs a reply");
@@ -368,9 +369,8 @@ internal static class RainChecks {
                     solved=Tick(17);
                     break;
                 case TideMoment.Pearl:
-                    Tick(11);Tick();
-                    Require(!Touch() && !Tick(11),"one-way promise");
-                    solved=Tick();break;
+                    Require(!Tick(11) && !Tick(),"swimming alone never completes the contract");
+                    solved=Touch();break;
                 case TideMoment.Whale:
                     Require(!Touch(false),"early echo");solved=Touch(true);break;
                 case TideMoment.Door:
@@ -391,17 +391,18 @@ internal static class RainChecks {
         }
         var path=new RainStory();
         for(int i=0;i<7;i++){
-            Require(path.Frontier==i && !path.CanDive(i) && !path.Answer(true),"shore before sea");
-            for(int j=0;j<7;j++)Require(path.Open(j)==(j<=i),"locked island");
-            Require(!path.Help((i+1)%7,0),"foreign cure");
+            Require(path.Frontier==i && !path.CanDive(i) && path.Awake==(i>=4),"shore before sea");
+            for(int j=0;j<7;j++)Require(path.Open(j)==(j==0 || i>0),"locked island");
+            if(i==0)Require(!path.Help(1,0),"tutorial boundary");
             var sample=new TideMoment(i);
             sample.Advance(7,2,0,false);sample.Touch();sample.Advance(21,2,0,false);
             Require(!path.Observe(sample,true,true),"premature dive");
+            for(int j=0;j<3;j++)Require(path.Light(i,j),"bell "+j);
             for(int j=8;j>=0;j--){
                 Require(path.Help(i,j) && !path.Help(i,j),"one cure per site");
-                path=new RainStory(false,path.Snapshot,path.Shore(i));
+                path=new RainStory(false,path.Snapshot,path.Shore(i),anchors:path.Bells);
                 Require(path.Helped(i)==9-j && path.CanDive(i)==
-                    (j<=Mathf.Min(ShoreVisit.Heart(i),BreezeTrial.Site(i))),"shore reload");
+                    (j<=ShoreVisit.Heart(i) && (i!=0 || j<=BreezeTrial.Site(i))),"shore reload");
             }
             path=TryOne(path,i);
         }
@@ -410,9 +411,11 @@ internal static class RainChecks {
         for(int i=0;i<7;i++){
             int heart=ShoreVisit.Heart(i),play=BreezeTrial.Site(i);
             Require(direct.Help(i,heart,i==0?2:0) && !direct.CanDive(i),"heart alone "+i);
-            Require(direct.Help(i,play) && direct.CanDive(i),"two visits "+i);
+            for(int k=0;k<3;k++)Require(direct.Light(i,k),"three bells "+i);
+            if(i==0)Require(direct.Help(i,play),"forest flight");
+            Require(direct.CanDive(i),"optional puzzles "+i);
             direct=TryOne(direct,i);
-            for(int j=0;j<=i;j++)Require(direct.Helped(j)==2 && direct.CanDive(j),"optional stays open "+j);
+            for(int j=0;j<=i;j++)Require(direct.Helped(j)==(j==0?2:1) && direct.CanDive(j),"optional stays open "+j);
         }
         Require(direct.FirstLight==2 && direct.KeyReply==RainStory.Manner.Bell && direct.Clear &&
             direct.Answer(true) && direct.Ending==2,"unbroken short path");
@@ -420,12 +423,12 @@ internal static class RainChecks {
             for(int j=0;j<RainStory.Sites;j++)if(!direct.Restored(i,j))Require(direct.Help(i,j),"late return "+i);
             Require(direct.Shore(i)==RainStory.FullShore && direct.Ending==2,"all optional "+i);
         }
-        Debug.Log("Rain direct route passed: 14 mandatory scenes, 7 dives with reloads, 49 late returns.");
+        Debug.Log("Rain direct route passed: 7 guardians, forest flight, 7 dives and 55 late returns.");
         for(int mask=0;mask<128;mask++){
             var legacy=new RainStory(false,mask);
             for(int i=0;i<7;i++){
                 bool complete=(mask&(1<<i))!=0;
-                Require(legacy.Open(i)==(complete || i==legacy.Frontier),"legacy access");
+                Require(legacy.Open(i)==(complete || i==0 || (mask&1)!=0),"legacy access");
                 Require(legacy.CanDive(i)==complete,"legacy sea");
             }
         }

@@ -33,10 +33,11 @@ public sealed partial class IslandGame : MonoBehaviour {
     float boom,travelSpeed;
     Vector3 cameraArm,lastFocus;
     bool swimming;
-    bool AtBellStage=>aloft && !FlightRules.Free(rain);
+    bool bellLanding;
+    bool AtBellStage=>aloft && !InStorm && (bellLanding && !rain.Healed || !FlightRules.Free(rain));
     readonly BreezeRoom room=new BreezeRoom();
     Vector3 p,velocity,other;
-    internal const float HomePitch=10;
+    internal const float HomePitch=10,FirstPitch=-3;
     float up,yaw,pitch=HomePitch,face,otherFace,clock,toastEnd,pulseTime=-9,opening;
     int mask,home,current,resident=-1;
     bool grounded,rest,menu,quiet,hidden,paired;
@@ -119,7 +120,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         friend.root.gameObject.SetActive(false);
         mask=PlayerPrefs.GetInt(SaveKey,0)&262143;
         LoadMail();
-        Sound();LoadPreferences();BeginRain();StartShores();forestLife=new QuietGrove(meadow);Return(rain.Clear?0:rain.Frontier);
+        Sound();LoadPreferences();BeginRain();motor.GlideHeight=FlightRules.Height(rain);StartShores();forestLife=new QuietGrove(meadow);Return(rain.Clear?0:rain.Frontier);
         ReleaseMouseLook();
 #if UNITY_EDITOR
     }
@@ -129,7 +130,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             var saved=state.position;
             // A hot reload may restore an old airborne pose. Never restore a
             // suspended player above this chapter's shore or bell platform.
-            if(!FlightRules.Free(rain) && saved.y>GroundForFlight(saved)+LowFlight.Height+.12f){Return(home);return;}
+            if(!FlightRules.Free(rain) && saved.y>Mathf.Max(-8,GroundForFlight(saved))+FlightRules.Height(rain)+.12f){Return(home);return;}
             meadow.sky.Follow(saved);
             p=motor.Reset(saved,state.grounded);
             aloft=FlightRules.Free(rain) && p.y>=137;
@@ -156,6 +157,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     void Ring(){bell.PlayOneShot(chime,.46f);pulseTime=Time.time;}
     void Say(string s){toast=s;toastStart=Time.time;toastEnd=Time.time+3.2f;}
     void Return(int i){
+        stormStep=-1;
         CloseParcel();
         EndVisit();
         EndMail();
@@ -167,7 +169,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         transfer=-1;visitShore.Reset();pinned=optional=-1;traceReturn=false;ritual.Cancel();duel.Stop();
         inkRequest=false;wash.Leave(1.2f);ResetHands();
         deep.Close();passage.Clear();
-        ClearSky();haven=-1;flight.Reset();aloft=false;
+        ClearSky();haven=-1;flight.Reset();windRush=0;aloft=bellLanding=false;
         home=current=i;
         if(i==HiddenCove.Index)p=HiddenCove.Spawn;
         else p=meadow.chart.Home(i);
@@ -177,6 +179,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(rain.Helped(i)==0){
             var trail=meadow.trees.paths.Route(i);
             face=trail.Facing;yaw=trail.ArrivalYaw;
+            if(i==0 && !rain.Wander)pitch=FirstPitch;
         }
     }
     void Save(int next){
@@ -186,11 +189,12 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
     int Count(){int n=0;for(int a=mask;a>0;a>>=1)n+=a&1;return n;}
     float GroundForFlight(Vector3 point)=>meadow.pools.FlightFloor(point);
-    void EnterSky(){
-        bool free=FlightRules.Free(rain);
+    void EnterSky(bool touring=false){
+        bool free=FlightRules.Free(rain) && (touring || !HeadingToBell);
         if(!free && !FlightRules.BellVisit(rain,narrator.LetterComplete))return;
         deep.Close();passage.Clear();
         ClearSky();
+        bellLanding=!free;
         var spawn=free?CloudFlight.Arrival:RainRitual.Start(CloudFlight.Arrival)+Vector3.back*4;
         p=motor.Reset(spawn,false);
         flight.Reset();meadow.wake.Clear();
@@ -199,8 +203,9 @@ public sealed partial class IslandGame : MonoBehaviour {
         velocity=Vector3.zero;
         pitch=5;aloft=true;
         rest=swimming=false;grounded=!free;
-        if(!free){FaceBell();Say("落泉钟台    ·    E 听红绳里的声音");}
-        else Say("风眠云海    ·    G 骑乘    ·    K 云上行记");
+        if(!free && !rain.CalmBell)StartStorm();
+        else if(!free){FaceBell();Say("落泉钟台    ·    E 听红绳里的声音");}
+        else Say(CloudGreeting);
     }
     void MoveAtBell(Vector3 move,float dt,bool rise,bool sink){
         if(HomePending){travelSpeed=0;return;}
@@ -220,6 +225,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         shoreYaw=yaw;shorePitch=pitch;shoreFace=face;
         home=pool.isle;
         p=motor.Reset(deep.Enter(pool,p),false);
+        deep.ClearSight(FlightRules.Deep(rain));
         opening=boom=face=yaw=up=travelSpeed=0;
         rest=grounded=aloft=false;swimming=true;current=resident=-1;
         pitch=24;velocity=Vector3.zero;
@@ -242,7 +248,8 @@ public sealed partial class IslandGame : MonoBehaviour {
         var move=Quaternion.Euler(pitch,yaw,0)*new Vector3(x,0,z);
         if(x*x+z*z>.01f)face=Mathf.LerpAngle(face,Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*7));
         var prior=p;
-        bool fast=vitals.Accelerate(!signs.dodge.Active && Input.GetKey(KeyCode.Q) && (move.sqrMagnitude>.01f || rise || sink),dt);
+        bool swimRush=!signs.dodge.Active && Input.GetKey(KeyCode.Q) && (move.sqrMagnitude>.01f || rise || sink);
+        bool fast=FlightRules.Deep(rain)?swimRush:vitals.Accelerate(swimRush,dt);
         if(signs.dodge.Active){var step=signs.dodge.Motion(dt);p=motor.Dive(ref step,dt);}
         else p=DeepSea.Swim(motor,move,rise,sink,fast,dt,ref velocity,deep);
         travelSpeed=(p-prior).magnitude/Mathf.Max(.001f,dt);
@@ -265,7 +272,17 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
     // Hand bells respond to water and landmarks from either input path.
     bool EchoBell(){
+        if(deep.Active && !rain.Free(deep.Isle) && rain.Chord(deep.Isle,true)!=7 && deep.Story.InReach){
+            Say(rain.Hint(deep.Story,deep.EchoWindow));return true;
+        }
+        bool snap=SealReady;
         if(deep.Active && deep.TouchStory(p)){
+            if(snap){
+                var centre=deep.Encounter;
+                signs.echoes.Start(InkEchoes.Kind.Shatter,centre,centre-p,life:1.19f);
+                signs.echoes.Start(InkEchoes.Kind.Clear,centre,Vector3.up,3,1,1.56f);
+                sound.Play(IslandSound.Fx.ShellRupture,centre,.41f,34);
+            }
             if(deep.Isle==TideMoment.Shell || deep.Isle==TideMoment.Ship ||
                deep.Isle==TideMoment.Pearl || deep.Isle==TideMoment.Whale){Ring();unchecked{calls++;}}
             TouchTide();
@@ -341,6 +358,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         bool sink=passage.CanSink(ShiftKey);
         if(deep.Active){Explore(x,z,rise,sink,dt);return;}
         Vector3 move=Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(new Vector3(x,0,z),1);
+        if(InStorm){SailStorm(move,rise,sink,dt);return;}
         if(AtBellStage){MoveAtBell(move,dt,rise,sink);return;}
         if(MountInput(dt,move,rise,sink))return;
         if(move.sqrMagnitude>.01f || rise || sink)rest=false;
@@ -348,7 +366,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             yaw!=0||pitch!=HomePitch||opening<1)
             opening=Mathf.MoveTowards(opening,0,dt*1.08f);
         bool fly=FlightRules.Free(rain);
-        if(!fly && trial==null && !duel.Active && Input.GetKeyDown(KeyCode.G)){
+        if(!fly && !FlightRules.Rider(rain) && trial==null && !duel.Active && Input.GetKeyDown(KeyCode.G)){
             compass=true;
             if(Destination(out var dest,out _) && LocalTrail){
                 FacePath(dest);opening=0;
@@ -378,12 +396,14 @@ public sealed partial class IslandGame : MonoBehaviour {
                 RimLetters.Range(meadow.chart.rim[rimMail.Target],p);
             speed=TravelPace.Approach(speed,d);
         }
+        if(!onFoot && !swimming && trial==null && !duel.Active)speed=RideCurrent(speed,height,move,dt,fast);
         if(onFoot)velocity=FootTravel.Accelerate(velocity,move,speed,dt);
         else if(!glide)flight.Steer(ref velocity,move,speed,height,swimming?34:grounded?29:17,dt);
         else velocity=Vector3.MoveTowards(velocity,move*speed,dt*(swimming?34:41));
         if(move.sqrMagnitude>.01f)face=Mathf.LerpAngle(face,Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*12))%360;
         var prior=p;
         if(signs.dodge.Active){move=signs.dodge.Direction;velocity=signs.dodge.Motion(dt);}
+        motor.GlideHeight=FlightRules.Height(rain);
         motor.pilot=move;
         if(onFoot || !glide)p=motor.Move(velocity,dt,rise,sink,ref grounded,ref up,
             trial!=null?GroundForFlight(p)+9:CloudFlight.Ceiling);
@@ -401,13 +421,13 @@ public sealed partial class IslandGame : MonoBehaviour {
             meadow.wake.Clear();
         }
         if(FlightRules.Free(rain) && !aloft && p.y>=137){
-            aloft=true;Say("穿过云层    ·    G 骑乘    ·    K 云上行记");
+            aloft=true;Say(CloudGreeting);
         }else if(aloft && p.y<105)aloft=false;
         var pool=meadow.pools.At(p);
         bool dipped=pool!=null && p.y<pool.level+.13f;
         bool sealedPool=pool!=null && !pool.shallow && !rain.CanDive(pool.isle);
         if(dipped && !swimming && !pool.shallow)
-            Say(sealedPool?"沿金光完成两段岸上主线就能下潜":reefs.Caption(p)+"    ·    按住 Shift 下潜");
+            Say(sealedPool?"先循光解封三处，再净化守护者":reefs.Caption(p)+"    ·    按住 Shift 下潜");
         swimming=dipped;
         if(passage.Descend(pool,p,trial==null&&!duel.Active&&!sealedPool&&sink&&!rise,dt)){DiveThrough(pool);return;}
         if(swimming)rest=false;
@@ -557,6 +577,8 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(ride.Seated)angle=ride.Fish?Mathf.Max(-4,angle):
             RayVoyage.ViewPitch(angle,yaw-face)-Mathf.Clamp(ride.reins.momentum.y*.32f,-6,9);
         if(deep.Active)angle=pitch;
+        float reveal=DawnView(dt);
+        angle=Mathf.LerpAngle(angle,18,reveal);
         var rot=Quaternion.Euler(angle,yaw,0);
         var focus=p+Vector3.up*Mathf.Lerp(ride.Seated?.91f:rest?.98f:1.54f,1.04f,dive);
         if(Visiting)focus=VisitFocus(focus);
@@ -567,6 +589,8 @@ public sealed partial class IslandGame : MonoBehaviour {
         float distance=landscaping?7.35f:FlightRules.Close*(deep.Active?.9f:1);
         view.fieldOfView=62;
         distance=SkyBoom(dt,view.fieldOfView,distance);
+        distance+=reveal*10.4f;
+        view.fieldOfView+=reveal*4;
         var back=rot*Vector3.back;
         var look=Visiting || landscaping?Vector3.zero:ObserveNearby(focus,ref back,distance,dt);
         Vector3 eye=IslandContact.FollowPosition(focus,back,distance,dt,ref boom,ref cameraArm,focus-lastFocus);
@@ -576,6 +600,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         HandView(ref eye,ref focus,dt);
         var followEye=eye;
         focus+=look*Mathf.InverseLerp(.54f,1.89f,(eye-focus).magnitude);
+        focus+=Vector3.up*(2.48f*reveal*Mathf.InverseLerp(3,10,(eye-focus).magnitude));
         FrameInk(eye,ref focus);
         if(trialStage!=null && trialStage.Scenic){
             view.fieldOfView=trialStage.Frame(view.aspect,ref eye,ref focus);
@@ -873,9 +898,7 @@ public sealed partial class IslandGame : MonoBehaviour {
                 var story=deep.Story;
                 bool pending=!rain.Free(deep.Isle);
                 string task=rain.Hint(story,deep.EchoWindow);
-                bool leaving=deep.Isle==TideMoment.Pearl && rain.Promise ||
-                             deep.Isle==TideMoment.Ship && rain.Lit;
-                string hint=pending && (story.InReach || leaving || story.Released)?task:story.Hint;
+                string hint=pending && (story.InReach || story.Released)?task:story.Hint;
                 if(hint!=null){
                     bool reading=story.Reading;
                     float height=reading?118:76;
@@ -1016,6 +1039,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(chime)Destroy(chime);
         meadow?.canopy.Dispose();
         sound?.Dispose();
+        rainVista?.Dispose();rainVista=null;
         rainSound?.Dispose();shadows?.Dispose();kin?.Dispose();motes?.Dispose();rainBell?.Dispose();
         meadow?.stories.threshold.Dispose();
         neighbours.Dispose();narrator?.Dispose();

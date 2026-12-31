@@ -58,10 +58,12 @@ internal sealed partial class WindMotes {
     }
     // Draw a true flight path from the bronze to each mapped island,
     // including the western cove. Arrival and the seven lines share a clock.
-    void SevenShores(Chart chart,Vector3 tower,float t){
+    void SevenShores(Chart chart,Vector3 tower,float t,RainStory story){
         var source=tower+Y*9;
         for(int j=0;j<7;j++){
-            float age=t-RainFinale.Beat(j);
+            float reply=RainFinale.Beat(story,j);
+            if(reply<0)continue;
+            float age=t-reply;
             if(age<0)continue;
             var foot=(j==HiddenCove.Index?HiddenCove.Center:chart.islands[j].P)+Y*37;
             var color=C(RainBell.Pigment(j));
@@ -112,14 +114,16 @@ internal sealed partial class WindMotes {
         Dot(source,56,light,.576f);
         Dot(source,28,shell,.91f,Ink.Star);
     }
-    void Skyfall(Meadow world,Vector3 p,Transform camera,float t,int ending,Spirit player){
+    void Skyfall(Meadow world,Vector3 p,Transform camera,float t,RainStory story,Spirit player){
+        int ending=story.Ending;
         if(RainFinale.Overhead(t)){
-            SevenShores(world.chart,RainRitual.Bell(Vector3.zero),t);
+            SevenShores(world.chart,RainRitual.Bell(Vector3.zero),t,story);
             return;
         }
         if(t<RainFinale.Wide){
             var striker=RainRitual.Bell(p)+Y*2.18f;
             for(int j=0;j<7;j++){
+                if(!story.Free(j))continue;
                 float u=RainFinale.Ease(t,RainFinale.Bronze+j*.31f,3.84f+j*.31f);
                 if(u<=0)continue;
                 var color=C(RainBell.Pigment(j));

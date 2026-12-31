@@ -12,6 +12,20 @@ public sealed partial class IslandGame {
     bool sunrise;
     bool Surfacing=>sunrise && flareAge>=0 && flareAge<5.9f;
     float Breath=>Surfacing?Sin(PI*flareAge/5.9f):0;
+    // A brief local break in the clouds, even if the village is asleep.
+    // Neither the world clock nor the day of a visiting friend changes.
+    float Sunbreak=>!Surfacing || deep.Active || aloft || current!=flareIsle?0:
+        SmoothStep(0,1,InverseLerp(.18f,1.56f,flareAge))*SmoothStep(0,1,InverseLerp(5.84f,3.5f,flareAge));
+    float dawnAngle,dawnPitch,dawnView;
+    bool dawnReleased;
+    float DawnView(float dt){
+        if(!Surfacing || deep.Active || aloft || current!=flareIsle || transfer>=0 || duel.Active ||
+            trial!=null || study.Showing || Visiting || ritual.Talking || landscaping)return dawnView=0;
+        dawnReleased|=travelSpeed>1.35f || Abs(up)>1 || Abs(DeltaAngle(dawnAngle,yaw))>5 ||
+            Abs(pitch-dawnPitch)>5 || Abs(Input.mouseScrollDelta.y)>.001f || (flareAt-p).sqrMagnitude>9;
+        dawnView=MoveTowards(dawnView,dawnReleased?0:Sunbreak,dt*(dawnReleased?2.2f:1));
+        return dawnView;
+    }
 
     void StartShores(){
         kin=new ShoreKin();motes=new WindMotes();
@@ -38,8 +52,8 @@ public sealed partial class IslandGame {
     int WindPort(){
         if(aloft || deep.Active)return -1;
         if(pinned>=0 && pinned!=current && rain.Open(pinned))return pinned;
-        if(!rain.Clear)return rain.Frontier==current?-1:rain.Frontier;
-        return current!=0 && (HomePending || (!rain.Healed && !narrator.LetterComplete))?0:-1;
+        if(HomePending || WantsFinale)return current!=0 && !HeadingToBell?0:-1;
+        return rain.LocalGoal(current) || rain.Clear?-1:rain.Frontier;
     }
     bool CrossInput(float dt,bool forced=false){
         if(transfer>=0){
@@ -68,7 +82,8 @@ public sealed partial class IslandGame {
             Ring();return true;
         }
         if(FlightRules.Free(rain) || FlightRules.BellVisit(rain,narrator.LetterComplete))return false;
-        if(rain.Clear){Say("先沿光路回到雾杉岛的旧门");return true;}
+        if(WantsFinale){Say("先沿光路回到雾杉岛的旧门");return true;}
+        if(rain.Wander){Say("Tab 选择海岛    ·    C 随风出发");return true;}
         ShellOfMist();
         return true;
     }
@@ -90,14 +105,17 @@ public sealed partial class IslandGame {
         var v=visitShore;
         int id=kin.Nearest(rain,p,4.25f);
         if(!v.Active && (NearWindow || NearReturn || AtOldDoor && (HomePending ||
-            rain.Clear && !narrator.LetterComplete || CanAnswerDoor) || CanTakeName()))id=-1;
+            rain.Awake && !narrator.LetterComplete || CanAnswerDoor) || CanTakeName()))id=-1;
         if(v.Active && v.Site>=0){
-            // The player has to leave the normal pickup radius to light the
-            // way home or make good on a promise. Keep the same witness.
-            float leash=v.SteppingOut?19:v.Chapter==3?7:4.6f;
+            float leash=v.Chapter==3?7:4.6f;
             if((p-kin.Sites[v.Site]).sqrMagnitude<=leash*leash)id=v.Site;
         }
         if(id<0){v.Reset();return false;}
+        if(id==ShoreVisit.Heart(current) && !rain.StageReady(current)){
+            v.Reset();
+            if(pressed){compass=true;Say(ShoreObjective());}
+            return pressed;
+        }
         if(id==BreezeTrial.Site(current)){
             v.Reset();
             v.Step(id,false,false,false,0,current);
@@ -122,7 +140,7 @@ public sealed partial class IslandGame {
             if(id%3==2 && v.Chapter<0 && !wasReply)Ring();
         }
         if(done){
-            if(v.Chapter==TideMoment.Shell || v.Chapter==TideMoment.Ship || v.Chapter==TideMoment.Whale){
+            if(v.Chapter>=0){
                 BeginClash(current,kin.Sites[id],v.Light);
                 return true;
             }
@@ -133,25 +151,25 @@ public sealed partial class IslandGame {
     }
     void GrantShore(int island,int id,int light,bool quietVictory){
         var manner=quietVictory?RainStory.Manner.Listen:RainStory.Manner.Bell;
-        bool battle=(island==TideMoment.Ship || island==TideMoment.Whale) && id==ShoreVisit.Heart(island);
+        bool battle=id==ShoreVisit.Heart(island);
         if(!rain.Help(island,id,light,battle?manner:RainStory.Manner.Unknown))return;
         if(id!=BreezeTrial.Site(island))AnswerWitness(id);
         flareAt=kin.Sites[id];flareAge=0;flareIsle=island;sunrise=false;
         Ring();unchecked{calls++;}
         self.Cue(SpiritGestures.Gesture.Wonder);
-        bool required=id==BreezeTrial.Site(island) || id==ShoreVisit.Heart(island);
-        bool purified=battle || island==0 && id==ShoreVisit.Heart(0);
-        Say((purified?"已净化    ·    ":"")+BreezeTrial.Target(island,id)+"    ·    "+(required?
-            rain.CanDive(island)?"潭口已开，沿光路下潜":"岸上主线  1 / 2":"支线相遇  "+(rain.Helped(island)-rain.MainSteps(island))+" / 7"));
-        string line=quietVictory?(island==2?"你听，墨影里有脚步声。它不过也想借一点灯光回家。":
-            "它一直在学小雀唱歌。你听完了，它就肯把声音还回来。"):
+        string label=BreezeTrial.Target(island,id);
+        Say(label+"    ·    "+(rain.CanDive(island)?"潭口已开，沿光路下潜":
+            island==0 && id==BreezeTrial.Site(0)?"穿林逐风完成":"支线相遇  "+rain.Extras(island)+" / "+(island==0?7:8)));
+        string line=quietVictory?RainGuard.Soothed(island):
             id==BreezeTrial.Site(island)?BreezeTrial.ReplyFor(island):ShoreVoice.Heard(island,id,light);
+        if(id==ShoreVisit.Heart(island))AwardShore(island);
+        else if(rain.Free(island) && rain.Extras(island)==1)Say(IslandFolk.Names[island]+"的回晴礼    ·    到村民小铺按 J 兑换");
         narrator.Listen(line);
         firstWords=-1;reminder=rain.CanDive(island)?6.7f:24;
         visitShore.Reset();landTarget=optional=-1;
     }
     void PickLight(int i){
-        landTarget=i==rain.Frontier?rain.NextMain(i):-1;
+        landTarget=rain.LocalGoal(i)?rain.NextMain(i):-1;
     }
     // C takes the player across open water. Never draw a walkable-looking
     // trail out into the sea, or past a witness waiting for a response.
@@ -160,26 +178,27 @@ public sealed partial class IslandGame {
         (aloft || deep.Active || FindingResident || WildWalk || GuidedSide || (traceReturn && OnHealedShore) || WindPort()<0);
     bool LandAim(out Vector3 point,out string name){
         point=default;name=null;
-        if(landTarget<0 || kin.Island!=rain.Frontier || kin.Island<0)return false;
+        if(landTarget<0 || !rain.LocalGoal(kin.Island) || kin.Island<0)return false;
         point=kin.Sites[landTarget]+Vector3.up*1.18f;
         name=BreezeTrial.Target(kin.Island,landTarget);
         return true;
     }
     string ShoreObjective(){
-        int i=rain.Frontier;
+        int i=Selected();
         if(i<0)return null;
         if(current!=i)return rain.Count>0?"按 C 随风去"+NameOf(i):"沿着金光，回到雾杉岛";
-        if(rain.CanDive(i))return NameOf(i)+"  ·  到潭心长按 Shift 下潜";
+        if(rain.CanDive(i))return NameOf(i)+"  ·  到深水处长按 Shift 下潜";
         if(visitShore.Chapter>=0)return "风   ·   "+visitShore.Title;
-        return "主线  "+rain.MainSteps(i)+" / 2    ·    "+(landTarget==BreezeTrial.Site(i)?
-            BreezeTrial.Name(i)+"  ·  "+ShoreVoice.Name(landTarget):
-            "寻找"+(landTarget>=0?ShoreVoice.Name(landTarget):"墨雾里的微光"));
+        if(rain.Chord(i)!=7)return WindQuest(i,false);
+        if(!rain.StageReady(i))return "穿林逐风    ·    E 启动垂铃风车，飞过四道风环";
+        return "净化守护者    ·    "+RainGuard.Name(i)+"    ·    靠近"+ShoreVoice.Name(ShoreVisit.Heart(i));
     }
-    void LiftWeather(float fog){
+    void LiftWeather(float fog)=>CloudCover(fog,Breath);
+    internal static void CloudCover(float fog,float breath){
         // Meadow resets the local palette every frame, before this override.
         float presence=Shader.GetGlobalFloat("_IslandPresence");
         if(presence<=0)return;
-        float dark=presence*fog,warm=presence*Breath;
+        float dark=presence*fog,warm=presence*breath;
         void Mix(string key,int bruise,int clear){
             var normal=Shader.GetGlobalColor(key);
             var dim=Color.Lerp(normal,ForestMesh.C(bruise),dark);
@@ -193,13 +212,16 @@ public sealed partial class IslandGame {
     }
     void Dawn(int island){
         returningLight=-1;flareAge=0;sunrise=true;flareIsle=island;
+        welcomeIsland=island;
+        dawnAngle=yaw;dawnPitch=pitch;dawnReleased=false;dawnView=0;
+        rainVista?.RestoreAt(island,Spring(island));
         // A fast ascent can cut off Feng's line. Carry the disclosure across
         // the dissolve in print, independently of speech availability.
         flareAt=p;foundTime=Max(foundTime,6.2f);traceTime=0;
         narrator.Listen(ShoreVoice.Wake(island,rain.FirstLight,rain.KeyReply));
         self.Cue(SpiritGestures.Gesture.Stretch);
         bell.PlayOneShot(meadow.stories.BronzeVoice,.63f);
-        Say(NameOf(island)+"    ·    雨停了");
+        Say(NameOf(island)+"    ·    "+RainGifts.Power(island));
     }
     void ShoreStep(float dt,int shore){
         windClock+=dt;borderDelay-=dt;
@@ -207,7 +229,8 @@ public sealed partial class IslandGame {
             float old=flareAge;flareAge+=dt;
             if(sunrise && old<2.35f && flareAge>=2.35f){
                 Ring();
-                if(!rain.Clear)Say("风已通往"+NameOf(rain.Frontier)+"    ·    C 随风去");
+                Say(rain.FullRain?"七海皆明    ·    回到雾杉旧门":rain.Awake && !rain.Healed?
+                    "雨钟已醒    ·    回旧门读信，或 Tab 继续净化":"Tab 自选海岛    ·    C 随风出发");
             }
             if(flareAge>=(sunrise?6:2.6f)){flareAge=-1;sunrise=false;}
         }
@@ -230,6 +253,7 @@ public sealed partial class IslandGame {
                 if(reminder<=0 && narrator.Caption==null && !visitShore.Active){
                     reminder=48;
                     if(rain.CanDive(island))narrator.Listen(ShoreVoice.Below[island]);
+                    else if(rain.Chord(island)!=7)narrator.Listen("风里还有声音。"+WindQuest(island,false));
                     else if(landTarget>=0)narrator.Listen("看，"+ShoreVoice.Name(landTarget)+"那边还有一点光。我在你身边。");
                 }
             }
@@ -247,7 +271,7 @@ public sealed partial class IslandGame {
         }
         float fog=0;
         if(island>=0){
-            if(!rain.Free(island))fog=1-.235f*rain.MainSteps(island)-.012f*(rain.Helped(island)-rain.MainSteps(island));
+            if(!rain.Free(island))fog=Max(.23f,1-.11f*rain.Notes(island)-.13f*rain.MainSteps(island)-.012f*rain.Extras(island));
             else if(returningLight==island)fog=.45f;
             else if(Surfacing && flareIsle==island)fog=.45f*(1-SmoothStep(0,1,flareAge/2.58f));
             LiftWeather(fog);
@@ -274,8 +298,10 @@ public sealed partial class IslandGame {
             deep.GuideGarden(p);
             path&=deep.Course.Ready;
         }
-        if(deep.Active && !deep.Charting && path && !deep.Story.InReach &&
-            (p-deep.Encounter).sqrMagnitude>11*11)dest+=Vector3.back*7+Vector3.up*4;
+        if(deep.Active && !deep.Charting && path && !rain.Free(deep.Isle)){
+            int k=route.Sea && route.Island==deep.Isle?route.Target(rain,chosenNote):-1;
+            deep.GuideMemory(p,dest,k<0?null:route.Task(k));
+        }else deep.HideMemory();
         shadows?.Show(duel,p,view.transform.position);
         motes.Wash=wash;
         bool insert=TalkingToLocal || study.Showing || ritual.Visiting || ritual.AtLetter || ritual.AtKnocker || ritual.Bloom;
@@ -287,15 +313,10 @@ public sealed partial class IslandGame {
             !deep.Active && !aloft,narrator.Caption!=null,flareAt,flareIsle,flareAge,sunrise,visitShore,duel,ritual,rest,answerAge,self,footpath,deep,
             TownSquare && villagers!=null && villagers.Distance<7.6f?villagers.Actor:null,friend);
     }
-    bool PauseWay=>deep.Active && !rain.Free(deep.Isle) &&
-        ((deep.Isle==TideMoment.Pearl && rain.Promise && !rain.Away) ||
-        deep.Isle==TideMoment.Ship && rain.Lit || deep.Story.Released);
+    bool PauseWay=>deep.Active && !rain.Free(deep.Isle) && deep.Story.Released;
     void DrawShore(float w,float h){
         if(deep.Active || aloft || ritual.Talking)return;
-        if(visitShore.ClosingEyes && Input.GetKey(KeyCode.F))
-            GUI.DrawTexture(new Rect(0,0,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
-                new Color(.028f,.061f,.105f,visitShore.Progress*.78f),0,0);
-        if(visitShore.Site>=0 && visitShore.Active){
+        if(visitShore.Site>=0 && visitShore.Active && !visitShore.Choosing){
             ProgressBar(new Rect(w*.5f-116,h-84,232,7),visitShore.Progress,UiGold,1);
         }
     }

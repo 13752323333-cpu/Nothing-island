@@ -4,7 +4,7 @@ using static UnityEngine.Mathf;
 public sealed partial class IslandGame {
     readonly RelicLens study=new RelicLens();
     const int Below=9,Porch=16;
-    bool CanReadAgain=>study.Site==Porch && rain.Clear && narrator.LetterComplete;
+    bool CanReadAgain=>study.Site==Porch && rain.Awake && narrator.LetterComplete;
     int StudyNearby(){
         if(menu || transfer>=0 || trial!=null || duel.Active || journalOpen || ritual.Talking ||
             ritual.Raising || ride.Active || aloft || visitShore.Active || passage.Cover>.02f ||

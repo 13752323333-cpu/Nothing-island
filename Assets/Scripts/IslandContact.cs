@@ -244,6 +244,7 @@ public sealed class SpiritMotor {
     internal Vector3 Feet=>body.transform.position;
     readonly CharacterController body;
     readonly LowFlight low;
+    internal float GlideHeight {set=>low.LimitHeight=value;}
     const float LevelAbove=10f,FollowBelow=8f;
     float hoverHeight,lastFloor;
     bool holdingHeight,changingHeight,levelFlight;
@@ -318,6 +319,18 @@ public sealed class SpiritMotor {
     }
     internal bool Gliding { get; private set; }
     internal bool Wings=>Gliding && low.Wings;
+    // While holding descent without steering, a narrow current takes the
+    // swimmer clear of the roots. Stay on the same side, outside the deck.
+    Vector3 InletFlow(Vector3 feet,Vector3 velocity){
+        if(pilot.sqrMagnitude>.001f || velocity.sqrMagnitude>.01f)return velocity;
+        var lake=pools.At(feet);
+        if(lake==null || !lake.spring || lake.isle!=0 || Mathf.Abs(feet.x-lake.x)>1.65f ||
+            feet.y>lake.level+2.7f || feet.y<lake.level-2.1f)return velocity;
+        float z=feet.z-lake.z;
+        if(Mathf.Abs(z)<3.46f || Mathf.Abs(z)>6.29f)return velocity;
+        float offset=Mathf.Abs(DeepSea.Inlet(lake).z-lake.z)-Mathf.Abs(z);
+        return Mathf.Abs(offset)<.13f?velocity:Vector3.forward*(Mathf.Sign(z)*Mathf.Clamp(offset*3,-1.7f,1.7f));
+    }
     internal Vector3 Glide(Vector3 velocity,float dt,bool rise,bool sink,ref bool grounded,ref float up,bool sit=false){
         // Stepping the capsule up every obstacle is for walking only.
         if(!Gliding){
@@ -326,6 +339,7 @@ public sealed class SpiritMotor {
         }
         if(branches!=null && !grounded && !sit)
             velocity=branches.ThroughLeaves(body.transform.position,velocity,dt);
+        if(sink && !rise)velocity=InletFlow(body.transform.position,velocity);
         return low.Step(velocity,dt,rise,sink,ref grounded,ref up,sit);
     }
     internal float AirHeight(Vector3 feet)=>pools.AirHeight(feet);
@@ -380,7 +394,7 @@ public sealed class SpiritMotor {
             var feet=body.transform.position;
             var basin=pools.At(feet);
             if(basin!=null)velocity=basin.SurfaceDrift(feet,velocity,rise);
-        }
+        }else if(!rise)velocity=InletFlow(body.transform.position,velocity);
         float terrain=0;
         if(grounded || levelFlight || changingHeight || deflect!=0 || ceiling<CloudFlight.Ceiling ||
             (pools.At(start) is { } lakeAtStart && start.y<=lakeAtStart.level+.12f))holdingHeight=false;

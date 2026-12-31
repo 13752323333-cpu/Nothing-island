@@ -173,13 +173,14 @@ internal sealed partial class IslandFolk : System.IDisposable {
         var at=Actor.Foot;
         Distance=Vector3.Distance(at,visitor);
         if(Distance>15)waiting=true;
-        if(Distance>49 && !Speaking){CanSpeak=false;return;}
+        if(Distance>49 && !Speaking && !celebrating){CanSpeak=false;return;}
         var direction=visitor-at;
         var look=visitor+Vector3.up*1.6f;
         bool inSight=Distance<11.52f && Abs(direction.y)<3.1f &&
             !Physics.Linecast(look,Actor.Face,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore);
         bool clear=inSight && Distance<6.5f && Abs(direction.y)<1.8f;
-        if(waiting && available && inSight && !Speaking && time-saluteAt>19){
+        if(celebrating && !Speaking && time-saluteAt>4.25f){saluteAt=time;waiting=false;}
+        else if(waiting && available && inSight && !Speaking && time-saluteAt>19){
             waiting=false;
             if(Distance>3.9f)saluteAt=time;
         }
@@ -205,7 +206,7 @@ internal sealed partial class IslandFolk : System.IDisposable {
         // Following their hovering feet here would tip the chin into the sky.
         float gaze=SmoothStep(0,1,InverseLerp(0,.29f,Age));
         if(Speaking && listener.HasValue)look=Vector3.Lerp(look,listener.Value,gaze);
-        Actor.Meet(time,dt,look,Speaking || chatting,speech,showing,inSight && !chatting?time-saluteAt:10,visitor,friend);
+        Actor.Meet(time,dt,look,Speaking || chatting,speech,showing,(celebrating || inSight) && !chatting?time-saluteAt:10,visitor,friend);
         if(Distance<8.2f || friend.HasValue && Horizontal(friend.Value,at)<24)
             Physics.SyncTransforms();
         if(Index==0 && Actor.Equipped){

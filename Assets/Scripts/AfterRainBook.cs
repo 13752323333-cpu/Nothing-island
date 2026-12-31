@@ -188,8 +188,8 @@ public sealed partial class IslandGame {
         }else if(OnDeck){
             int plot=NearestPlot();
             int k=plot<0?0:dew.garden[plot];
-            info=k==1?"E 浇水 · 苔花圃 "+dew.harvest+" / 3":k==2?"E 敲响竹风铃":k==3 || k==8?"E 休息":k==7?"E 翻阅来信":k==11?"E 看六岛相册":"E 布置花园";
-        }else if(dew.Finished(2) && NearSkiff && !sailing)info="E 登上小船";
+            info=k==1?dew.GardenHint(plot):k==2?"E 敲响竹风铃":k==3 || k==8?"E 休息":k==7?"E 翻阅来信":k==11?"E 看六岛相册":"E 布置花园";
+        }else if(FlightRules.Rider(rain) && NearSkiff && !sailing)info="E 登上小船";
         else if(mark>=0 && (dew.circuit&(1<<mark))==0){
             info="E 寻迹 · "+DewSiteName(mark)+(dew.Marked(mark)?"":"  +"+DewLedger.First(mark));
         }

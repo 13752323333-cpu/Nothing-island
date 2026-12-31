@@ -23,9 +23,7 @@ public sealed class TideMoment {
     public int Days {get;private set;}
     public bool Revealed {get;private set;}
     public float Radiance=>.19f+.81f*(1-4f/(4+Days));
-    float still,clockCheck,afterglow;
-    const float ShellWait=3.4f;
-    internal float Listening=>Mathf.Clamp01(still/ShellWait);
+    float clockCheck,afterglow;
     bool door,withdrawn=true;
     internal bool DoorOpen=>door;
     public TideMoment(int id){Id=id;}
@@ -55,17 +53,15 @@ public sealed class TideMoment {
             if(clockCheck<=0 || (InReach&&!Revealed)){Calendar(InReach);clockCheck=1;}
         }
         if(Id==Shell){
-            if(distance>7 || speed>.52f){still=0;withdrawn=true;}
-            else if(distance<=5.2f && speed<.16f)still+=dt;
-            if(still>=ShellWait)withdrawn=false;
-            Swing(withdrawn?0:1,dt*(withdrawn?3.6f:.54f),clear);
+            if(distance>7)withdrawn=true;
+            Swing(withdrawn?0:1,dt*(withdrawn?3.6f:1.17f),clear);
             if(Opening>.96f)Revealed=true;
         }else if(Id==Door){
             if(distance>10)door=false;
             Swing(door?1:0,dt*.6f,clear);
             if(Opening>.85f)Revealed=true;
         }else if(Id==Bubbles){
-            if(Released)Rise=Mathf.Min(1,Rise+dt/14f);
+            if(Released)Rise=Mathf.Min(1,Rise+dt/3.7f);
             if(Rise>.98f)Revealed=true;
             if(Rise>=1)afterglow+=dt;
         }else if(Id==Letter){
@@ -75,7 +71,7 @@ public sealed class TideMoment {
     public bool Touch(){
         if(!InReach)return false;
         switch(Id){
-            case Shell:still=0;withdrawn=true;break;
+            case Shell:Answered=true;withdrawn=!withdrawn;break;
             case Letter:Reading=!Reading;Revealed=true;break;
             case Door:door=!door;break;
             case Bubbles:Released=true;break;
@@ -92,7 +88,7 @@ public sealed class TideMoment {
             if(!InReach)return null;
             if(Held)return Id==Shell?"退到沙窝边，给贝壳留点地方。":"让开门扇，等它转过去。";
             switch(Id){
-                case Shell:return Opening>.9f?"它终于愿意靠近了。":"别惊动它，安静地陪它一会儿。";
+                case Shell:return Opening>.9f?"它终于愿意靠近了。":"E  轻叩贝壳";
                 case Letter:return Reading?"E  收好这封信":"E  借着瓶光读信";
                 case Ship:return "海水漫过了船舱，灯却还亮着。";
                 case Bubbles:return "E  松开旧钥匙";

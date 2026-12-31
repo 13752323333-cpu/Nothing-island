@@ -69,8 +69,8 @@ internal static class RelicChecks {
             Check(instruments.Add(BreezeTrial.Subject(i,site)),"distinct toy "+i);
             Check(BreezeTrial.Subject(i,heart)==ShoreVoice.Name(heart),"witness name "+i);
             var state=new RainStory(false,(1<<i)-1);
-            Check(!FlightRules.Free(state) && !state.CanDive(i),"no skip "+i);
-            Check(state.Help(i,site) && !state.Help(i,site) && !state.CanDive(i) && !FlightRules.Free(state),"replay "+i);
+            Check(FlightRules.Free(state)==(i>4) && !state.CanDive(i),"no skip "+i);
+            Check(state.Help(i,site) && !state.Help(i,site) && !state.CanDive(i) && FlightRules.Free(state)==(i>4),"replay "+i);
         }
         var cabinet=new ShoreKin.CabinetWalk();
         Check(cabinet.Count>2 && cabinet.Count<65,"cabinet length");
@@ -80,9 +80,8 @@ internal static class RelicChecks {
         Check(cabinet.Follow(30,true,true)==Vector4.one,"retrace the path on inspection");
         var flower=new ShoreVisit();
         Check(!flower.Step(7,true,true,true,.08f,3),"wait for petal");
-        bool held=false;
-        for(int i=0;i<65 && !held;i++)held=flower.Step(7,false,true,true,.05f,3);
-        Check(held && flower.PetalAge>2,"hold to catch");
+        Check(!flower.Step(7,false,true,true,3,3),"holding still cannot catch the petal");
+        Check(flower.Step(7,true,true,false,.05f,3),"catch on a deliberate reply");
         flower.Reset();
         Check(flower.PetalAge==0,"release petal");
     }
@@ -310,7 +309,7 @@ internal static class RelicChecks {
                     FloatNear(32);
                     Check(tide.EchoWindow,"missing reply beat");
                 }
-                if(island!=TideMoment.Shell)Check(tide.TouchStory(player),"cannot touch "+island);
+                Check(tide.TouchStory(player),"cannot touch "+island);
                 FloatNear(island==0?154:island==5?133:47);
                 if(island==TideMoment.Whale)Check(tide.Duet,"second whale");
                 if(island==TideMoment.Shell)Check(tide.Story.Opening>.97f,"hinge");

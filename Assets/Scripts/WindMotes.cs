@@ -274,11 +274,11 @@ internal sealed partial class WindMotes : System.IDisposable {
         bool key=ritual!=null && ritual.AtKey;
         bool finale=ritual!=null && ritual.Performing;
         bool above=finale && RainFinale.Overhead(ritual.PageAge);
-        if(finale)Skyfall(world,p,camera,ritual.PageAge,story.Ending,player);
+        if(finale)Skyfall(world,p,camera,ritual.PageAge,story,player);
         else if(home)DoorLight(flare,p,ritual.LightAge,story.FirstLight);
         else if(age>=0 && isle>=0)Burst(flare,isle,age,wide);
         Shader.SetGlobalVector(Track,Vector4.zero);
-        if(guide && !reading)Thread(p+Y*1.08f,destination,t,world,surface,route,water?.Course);
+        if(guide && !reading)Thread(p+Y*1.08f,destination,t,world,surface,route,water?.Guidance);
         if(!above && !reading && (!story.Healed || speaking || age>=0 || home || finale || resting || kin.Island>=0)){
             var at=p+Y*1.57f+camera.right*1.38f+camera.forward*.32f;
             var hand=p+Y*1.14f+camera.right*.42f+camera.forward*.32f;
@@ -313,7 +313,7 @@ internal sealed partial class WindMotes : System.IDisposable {
                 // Hover a little farther away when a creature needs space.
                 var site=kin.Sites[scene.Site];
                 at=Vector3.Lerp(at,site+Y*1.53f,story.KeyReply==RainStory.Manner.Unknown?.29f:.58f);
-                if(scene.ClosingEyes || scene.Choosing){at=hand;still=true;}
+                if(scene.Choosing){at=hand;still=true;}
             }else if(guide && surface && (destination-p).sqrMagnitude>49){
                 float lead=story.KeyReply==RainStory.Manner.Unknown?.23f:.78f;
                 var onward=((route!=null && route.For(destination)?route.Aim:destination)-p).normalized;

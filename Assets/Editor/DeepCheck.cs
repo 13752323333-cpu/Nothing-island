@@ -17,7 +17,10 @@ public static class DeepCheck {
     public static void Capture(){
         if(EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)throw new Exception("Use Edit mode");
         var prior=SceneManager.GetActiveScene();
-        var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive);
+        // Batch mode can start with only an untitled scene. Unity refuses
+        // to add another scene to it. Never replace an interactive scene.
+        bool batch=Application.isBatchMode;
+        var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,batch?NewSceneMode.Single:NewSceneMode.Additive);
         var original=RenderTexture.active;
         bool async=ShaderUtil.allowAsyncCompilation;
         try{
@@ -93,7 +96,7 @@ public static class DeepCheck {
             Debug.Log("Deep water photos "+path);
         }finally{
             RenderTexture.active=original;ShaderUtil.allowAsyncCompilation=async;
-            SceneManager.SetActiveScene(prior);EditorSceneManager.CloseScene(scene,true);
+            if(!batch){SceneManager.SetActiveScene(prior);EditorSceneManager.CloseScene(scene,true);}
             EditorUtility.UnloadUnusedAssetsImmediate();
         }
     }
@@ -155,7 +158,7 @@ public static class DeepCheck {
             SwimTo(target+Vector3.back*(pool.isle==TideMoment.Ship?.86f:3.1f)+Vector3.up*(pool.isle==TideMoment.Ship?-.55f:2));
             for(int k=0;k<=65;k++)sea.Step(9+.1f*k,p);
             if(!sea.Story.InReach)throw new Exception("Cannot reach "+sea.Isle);
-            if(pool.isle==TideMoment.Shell && !sea.Story.Revealed)throw new Exception("Closed shell");
+            if(pool.isle==TideMoment.Shell && sea.Story.Revealed)throw new Exception("Shell opened before knock");
             if(!sea.TouchStory(p))throw new Exception("Missing interaction");
             for(int k=1;k<=146;k++)sea.Step(15.5f+.1f*k,p);
             if(!sea.Story.Revealed)throw new Exception("Unseen story "+pool.isle);
@@ -214,6 +217,8 @@ public static class DeepCheck {
         for(int j=0;j<50;j++)shell.Advance(.1f,2,1,false);
         if(shell.Opening!=0)throw new Exception("Moving diver startled shell");
         for(int j=0;j<55;j++)shell.Advance(.1f,2,0,false);
+        if(shell.Revealed || shell.Opening>0 || !shell.Touch())throw new Exception("Shell ignored knock");
+        shell.Advance(1,2,.9f,false);
         shell.Touch();shell.Advance(.4f,2,0,false);
         if(!shell.Revealed||shell.Opening>0)throw new Exception("Shell did not retreat");
         var letter=new TideMoment(TideMoment.Letter);

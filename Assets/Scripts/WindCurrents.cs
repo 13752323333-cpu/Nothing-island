@@ -51,10 +51,9 @@ internal sealed partial class WindMotes {
         switch(scene.Id){
             case TideMoment.Shell:{
                 float f=scene.Opening;
-                float listen=scene.Listening;
+                float listen=scene.Answered?1:.33f+.11f*Sin(t*2.71f);
                 var at=ocean.PearlLight;
-                // A quiet breath collects around the lip as the visitor
-                // holds still. When the shell opens the beads rise instead.
+                // Knocking sets the beads loose as the shell opens.
                 for(int j=0;j<2;j++){
                     float a=PI*j-.36f+t*.317f;
                     brush.Arc(at-Y*.417f,X,Z,2.16f-.658f*listen,a,PI*.947f*listen,

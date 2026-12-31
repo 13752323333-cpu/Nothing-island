@@ -99,7 +99,7 @@ internal sealed partial class RainBell : System.IDisposable {
         if(high){
             tower.position=RainRitual.Bell(act.Performing && RainFinale.Overhead(act.PageAge)?Vector3.zero:p);
             Show(chasing,(p-tower.position).sqrMagnitude<82*82 && !(act.Performing && RainFinale.Overhead(act.PageAge)));
-            PositionDais(p,!FlightRules.Free(story) && chasing.gameObject.activeSelf);
+            PositionDais(p,story.Awake && !story.Healed && chasing.gameObject.activeSelf);
             float size=1-SmoothStep(0,1,act.RainTime*.52f);
             Show(second,story.Ending==2);
             float t=act.PageAge;

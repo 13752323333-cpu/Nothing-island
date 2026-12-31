@@ -11,7 +11,7 @@ public sealed partial class IslandGame {
         Vector3 subject=pivot;
         if(!aloft && !ride.Active && !duel.Active && trial==null && transfer<0 &&
             (!ritual.Talking || ritual.AtKey) && passage.Cover<.09f){
-            if(LocalPrompt && !visitShore.SteppingOut){
+            if(LocalPrompt){
                 // At a stop, show both faces even if the traveller's wings
                 // covered the resident on approach. Keep manual orbit free.
                 id=90+villagers.Index;
@@ -20,7 +20,7 @@ public sealed partial class IslandGame {
             }else if(deep.Active && deep.Story.InReach){
                 id=70+deep.Isle;
                 subject=deep.Encounter;
-            }else if(current>=0 && kin.Island==current && visitShore.Site>=0 && !visitShore.SteppingOut){
+            }else if(current>=0 && kin.Island==current && visitShore.Site>=0){
                 int site=visitShore.Site;
                 id=current*9+site;
                 subject=id==0?kin.Witness(site).Point:

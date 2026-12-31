@@ -47,6 +47,9 @@ public sealed partial class IslandGame {
             roomLight=SmoothStep(0,1,InverseLerp(4.5f,1.93f,q.magnitude));
         }
         float land=deep.Active || ritual.Performing?0:1-SmoothStep(0,1,InverseLerp(92,151,p.y));
+        float sunbreak=Sunbreak;
+        dark*=1-sunbreak;
+        amber=Lerp(amber,.25f,sunbreak);
         meadow.villageDusk=amber*land;
         Shader.SetGlobalVector(Daylight,new Vector4(dark*land,amber*(1-dark)*land,roomLight,
             ((hour+6)%24-6)*.1396f));

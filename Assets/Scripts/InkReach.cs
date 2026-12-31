@@ -161,7 +161,10 @@ internal sealed partial class InkDuel {
         if(shot.Heavy && shot.Sign==0 && Arts.Pieces(1)==4)
             Hearts=Min(Hearts+1,Arts.Hearts);
         if((shot.Heavy && shot.Power>=4) || shot.Sign==InkSigns.Thunder)Interrupt(foe);
-        if(shot.Finish)FinishStrike(shot.Owner);
+        if(shot.Finish){
+            FinishStrike(shot.Owner);
+            if(primary && TideStrike)ReturnWave(shot.Owner);
+        }
         var contact=foe.Position;
         if(Giant)contact+=BeastAxis*1.04f;
         if(primary && Arts.Weapon!=0 && (basic || shot.Heavy))ArmContact=contact;

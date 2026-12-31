@@ -70,7 +70,7 @@ public sealed partial class IslandGame {
             ChooseItem(id);return;
         }
         if(id==(int)Piece.Pen && (privateLand==null || Site!=privateLand || privateLand.locked)){
-            PackNote("完成主线后，在自己可营造的世界购买图纸");return;
+            PackNote("净化雾杉岛后，在自己可营造的世界购买图纸");return;
         }
         string reason=dew.Exchange(VillageMarket.Seller(id),id,false);
         if(reason!=null){PackNote(reason);return;}
@@ -93,7 +93,7 @@ public sealed partial class IslandGame {
         int id=dew.lured;
         if(id==0)return "先用一株药草引来动物";
         if(dew.StainOf(id)>=0)return "先净化它身上的墨";
-        if(!CanPackBuild || Site==null)return "完成主线后，在岸上建造牧栏";
+        if(!CanPackBuild || Site==null)return "净化雾杉岛后，在岸上建造牧栏";
         if(parcelRoom.Guest || Site!=privateLand || Site.locked)return "请回到自己可营造的家园";
         if(!NearGround || swimming || deep.Active)return "请在牧栏附近落地";
         if(Site.animals>=ParcelLand.MaxPets)return "家园已经住满 96 只动物";

@@ -8,7 +8,7 @@ public sealed partial class IslandGame {
     int bookIsland,bookBox;
     int newFind=-1;
     float foundAt;
-    bool InCacheCountry=>dew!=null && FlightRules.Free(rain) && !deep.Active && !aloft &&
+    bool InCacheCountry=>dew!=null && rain.Wander && !deep.Active && !aloft &&
         !ride.Active && !sailing && current>=0 && current<=HiddenCove.Index && !OnDeck;
     bool Seeking=>InCacheCountry && tracking<0 && !WildWalk && !MailRun && !FindingResident &&
         !traceReturn && !GuidedSide && (pinned<0 || pinned==current);
@@ -39,7 +39,7 @@ public sealed partial class IslandGame {
             if(!CanUnseal(slot))return (HuntUse.Move,current,slot);
             return (HuntUse.Open,current,slot);
         }
-        if(full && (!Seeking || NearSkiff && dew.Finished(2) || caches.ShowingReward(p)))return default;
+        if(full && (!Seeking || NearSkiff && FlightRules.Rider(rain) || caches.ShowingReward(p)))return default;
         int patch=LocalSprig();
         if(patch>=0 && dew.shoots[grove.Patch(patch)]<=0)return (HuntUse.Pick,current,patch);
         if(!full)return default;
@@ -97,7 +97,7 @@ public sealed partial class IslandGame {
         }
     }
     void CacheTick(float dt,bool loose){
-        int region=FlightRules.Free(rain) && !deep.Active && !aloft?grove.Island:-1;
+        int region=rain.Wander && !deep.Active && !aloft?grove.Island:-1;
         if(caches.Island!=region)footpath.Invalidate();
         caches.Bind(meadow,craft,dew,region);
         if(caches.Island>=0)caches.Tick(dew,clock,loose?dt:0,p,view.transform.position,OtherScout);

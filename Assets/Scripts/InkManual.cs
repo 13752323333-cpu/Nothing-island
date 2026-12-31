@@ -26,9 +26,10 @@ internal sealed partial class DewLedger {
     internal bool Study(int teacher,int id){
         if(!InkManual.Teaches(teacher,id) || Studied(id))return false;
         if(id>InkManual.Bloom && !Studied(InkManual.Lesson(teacher)))return false;
-        int price=InkManual.Price(id);
+        int price=Tuition(id);
         if(dew<price)return false;
         dew-=price;
+        if(scrollLeaves>=2)scrollLeaves-=2;
         learnedScrolls|=1<<id;
         for(int i=0;i<4;i++)if(Bound(i)==0){SetPage(i,id);break;}
         return true;

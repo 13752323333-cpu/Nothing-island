@@ -11,6 +11,13 @@ internal sealed partial class IslandFolk {
     bool scheduled,atBench,invited,escortHome,restPose,rejoining;
     float stayUntil,bedMotion,lastMinute;
     int visitorId=-1;
+    // A celebration never rewrites the day clock or summons a villager
+    // who is visiting a neighbour on another island.
+    float festivalEnd;
+    bool celebrating;
+    internal void Welcome(float clock){
+        if(Index>=0)festivalEnd=clock+19;
+    }
     internal Islander Guest=>visitorId<0?null:people[visitorId];
     internal bool OffIsland {get;private set;}
     internal bool InWind {get;private set;}
@@ -37,6 +44,7 @@ internal sealed partial class IslandFolk {
         ClearPhrase();
     }
     void EndDay(){
+        festivalEnd=0;celebrating=false;
         HideGuest();
         if(!scheduled)return;
         if(Actor!=null){
@@ -91,7 +99,8 @@ internal sealed partial class IslandFolk {
            moment.InBed || moment.Travelling || moment.Abroad || moment.state==DayPlan.State.Hosting ||
            Horizontal(player,Actor.Foot)>11*11))invited=false;
         OffIsland=moment.Abroad;
-        Sleeping=moment.InBed;
+        celebrating=clock<festivalEnd && !OffIsland && !moment.Travelling && !moment.WithGuest && !invited;
+        Sleeping=moment.InBed && !celebrating;
         WaitingForBed=false;
         InWind=moment.wind>0;
         ClearPhrase();
@@ -125,6 +134,7 @@ internal sealed partial class IslandFolk {
             rejoining=false;
         }
         float target=invited?(escortHome?0:road.Length):moment.trip*(moment.Travelling?road.Landing:road.Length);
+        if(celebrating && !shift)target=Min(road.Length,Max(target,6.27f));
         if(Sleeping && (!owner.placed || owner.distance<.035f)){
             Inside(true);
             Bedtime(h,clock,dt,player,companion,usingBed,jump,sound);

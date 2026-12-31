@@ -118,7 +118,11 @@ internal sealed partial class IslandFolk {
             var both=new RainStory(false,record,personal|game);
             Require(village.Greeting(a1)!=first && village.Greeting(a2)!=first &&
                 village.Greeting(a1)!=village.Greeting(a2) && village.Greeting(both)!=first,"middle of shore");
-            Require(village.Directions(a1,false,-1)==toyHint[i] && village.Directions(a2,false,-1)==heartHint[i] &&
+            Require(village.Directions(a1,false,-1).Contains(RainRoute.Title(i,false)) &&
+                village.Directions(a2,false,-1).Contains(RainRoute.Title(i,false)),"missing bells");
+            for(int n=0;n<3;n++){a1.Light(i,n);a2.Light(i,n);}
+            Require((i==0?village.Directions(a1,false,-1)==toyHint[i]:a1.CanDive(i)) &&
+                village.Directions(a2,false,-1).Contains(RainGuard.Name(i)) &&
                 village.Directions(both,false,-1).Contains(TideMoment.Titles[i]),"next shore task");
             var end=new RainStory(false,255);
             Require(village.Directions(after,false,-1).Contains("旧门") && village.Directions(after,true,-1).Contains("雨钟")

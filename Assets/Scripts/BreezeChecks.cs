@@ -15,13 +15,14 @@ internal static class BreezeChecks {
                 var s=new RainStory(false,mask,v);
                 bool open=(v&required)==required;
                 Check(s.CanDive(i)==open && (s.NextMain(i)<0)==open,"partial shore "+i+" bits "+v);
-                if(!open)Check(!s.Restored(i,s.NextMain(i)) &&
-                    ((1<<s.NextMain(i))&required)!=0,"guide selects a missing main scene");
+                if(!open)Check(s.NextMain(i)==heart,"old partial save returns to wind route");
             }
             foreach(int first in new[]{heart,game}){
                 var s=new RainStory(false,mask);
                 Check(s.Help(i,first) && !s.CanDive(i),"one encounter is not enough");
-                Check(s.Help(i,s.NextMain(i)) && s.CanDive(i) && s.Helped(i)==2,"two in either order");
+                for(int k=0;k<3;k++)Check(s.Light(i,k),"light shore bell");
+                Check(s.CanDive(i)==(i!=0 && first==heart),"only the forest game is required");
+                Check(s.Help(i,first==game?heart:game) && s.CanDive(i) && s.Helped(i)==2,"game and encounter in either order");
                 var past=new int[7];past[i]=s.Shore(i);
                 var after=new RainStory(false,mask|(1<<i),0,0,0,past);
                 Check(after.Free(i) && after.CanDive(i) && after.Helped(i)==2,"optional visits survive resurfacing");

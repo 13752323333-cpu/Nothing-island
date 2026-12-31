@@ -16,7 +16,7 @@ public sealed partial class IslandGame {
     readonly VistaGroup homeView=new VistaGroup(),weatherView=new VistaGroup();
     float holdDew,patAge,petHeight,skiffAngle;
     Transform buddy,friendStar,vista,droplet,beacon,keepsake,lamp,visitor,nest;
-    bool FreeToVisit=>CanForage && craft.terrace && FlightRules.Free(rain);
+    bool FreeToVisit=>CanForage && craft.terrace && rain.Wander;
     bool DewPlaying=>FreeToVisit && !dewOpen;
     bool CanForage=>!journalOpen && ForageContext;
     bool ForageContext=>!skyPanel && !landscaping && !Visiting && !TalkingToLocal && DewReady && !menu && CanOpenJournal &&
@@ -27,7 +27,7 @@ public sealed partial class IslandGame {
     void BeginHerbs(){
         var saved=DewLedger.Load();
         craft=new DewCraft();dress=new DewDress();
-        dew=saved;
+        dew=saved;RestorePrizes();
         caches.Survey(meadow,craft);
         var echoOutfit=new DewDress();
         mirrors.DressEcho=body=>echoOutfit.Pose(body,craft,dew);
@@ -82,7 +82,7 @@ public sealed partial class IslandGame {
     bool DewInput(){
         leftSkiff=false;
         if(!DewReady)BeginHerbs();
-        if(!craft.terrace && FlightRules.Free(rain))BeginDew();
+        if(!craft.terrace && rain.Wander)BeginDew();
         bool seek=inkRequest;
         inkRequest=false;
         if(JournalInput())return true;
@@ -113,10 +113,11 @@ public sealed partial class IslandGame {
         CacheTick(dt,loose);
         if(!play)holdDew=0;
         if(play){
+            bool cropReady=dew.GrowAtHome(dt);
             if(dew.Tick(dt)){
                 if(tracking==WeatherTrail)Say("风向变了    ·    "+DewLedger.Events[dew.weather]);
                 dew.Save();
-            }
+            }else if(cropReady)dew.Save();
             if(Input.GetKeyDown(KeyCode.E) && !sailing){
                 int mark=NearbyMark();
                 if(mark>=0)Survey(mark);
@@ -126,11 +127,12 @@ public sealed partial class IslandGame {
             StepDewGoal(dt,press,Input.GetKey(KeyCode.E));
             if(!onTask && press && !sailing){
                 if(OnDeck)AtHome();
-                else if(dew.Finished(2) && NearSkiff)BoardSkiff();
+                else if(FlightRules.Rider(rain) && NearSkiff)BoardSkiff();
             }
             if(Input.GetKeyDown(KeyCode.N) && buddy && dew.active>=0 && !sailing)PetFriend();
         }
         craft.TimeOfDay(clock);
+        if(craft.terrace)PlayMemento();
         GuideButterfly(dt,!dewOpen && !sailing && !OnDeck && (CanForage || takingPhoto));
         if(AtTailor || packMode==PackMode.Wardrobe){
             fitting??=new DewPortrait(self.Male);
@@ -166,7 +168,7 @@ public sealed partial class IslandGame {
     }
     void FlightMark(Vector3 position){
         if(dew==null || tracking!=3 || dew.story[3]<1 || dew.story[3]>3 ||
-            !(FreeToVisit || ride.Seated && FlightRules.Free(rain) && !menu && !journalOpen && !dewOpen))return;
+            !(FreeToVisit || ride.Seated && rain.Wander && !menu && !journalOpen && !dewOpen))return;
         var goal=TaskGoal(3);
         // Cross has already verified the swept segment against the disk.
         if((position-goal.at).sqrMagnitude<18*18)FinishStep(3);
@@ -176,11 +178,10 @@ public sealed partial class IslandGame {
         if(plot<0){OpenDew(1);return;}
         int type=dew.garden[plot];
         if(type==1){
-            int gift=dew.Water();
-            if(gift<0){Say(dew.harvest==3?"花开了，风会帮忙照顾它。":"再过 "+CeilToInt(60-dew.waterAge)+" 秒来浇水吧");return;}
+            if(!dew.Tend(plot,out string message)){Say(message);return;}
             dew.Save();craft.Layout(dew);
             CloseSound(IslandSound.Fx.Ripple,.3f);
-            Say((dew.harvest==3?"花开了":"新芽长高了")+"    ·    雨露 +"+gift);
+            Say(message);
             self.Cue(SpiritGestures.Gesture.Bow);Ring();
         }else if(type==11){OpenDew(0);chapter=6;readingAlbum=true;}
         else if(type==7)OpenDew(0);

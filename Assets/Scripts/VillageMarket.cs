@@ -65,7 +65,9 @@ internal sealed partial class DewLedger {
         }else if(Owns(id))return "已经拥有，无需重复兑换";
         int cost=VillageMarket.Price(id);
         if(dew<cost)return "雨露不足，需要 "+cost+" 雨露";
-        dew-=cost;
+        dew-=cost;ReceiveGoods(id);return null;
+    }
+    void ReceiveGoods(int id){
         if(VillageMarket.Plan(id))drawings|=1<<(id-41);
         else if(id>=I.Home && id<I.Clear)owned|=1<<(12+I.Furniture(id));
         else if(id>=I.Wear && id<I.Herb)owned|=1<<(id-I.Wear);
@@ -74,6 +76,5 @@ internal sealed partial class DewLedger {
         else purchased[id]=true;
         var pack=OpenBag(false);
         if(!I.Stackable(id))pack.Receive(id);
-        return null;
     }
 }

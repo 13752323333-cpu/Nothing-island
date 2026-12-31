@@ -6,13 +6,46 @@ using static UnityEngine.Mathf;
 // oculus. The thread has to pass the same solid masonry as the controller.
 public sealed partial class DeepSea {
     readonly GardenCourse course=new GardenCourse();
+    readonly GardenCourse memoryPath=new GardenCourse(true);
     internal GardenCourse Course=>Charting?course:null;
+    internal GardenCourse Guidance=>Charting?course:Active && memoryPath.Ready?memoryPath:null;
+    Vector3 risingRing;
+    bool ascending;
+    internal void HideMemory(){memoryPath.Reset();ascending=false;}
+    internal void GuideMemory(Vector3 feet,Vector3 mark,RainRoute.Action? task){
+        if(!Active || Charting){HideMemory();return;}
+        var goal=mark-Y;
+        if(task!=RainRoute.Action.Rise)ascending=false;
+        if(!task.HasValue){
+            // The relic's centre is inside its own collider. End at a
+            // reachable viewpoint on the approach side of the seal.
+            if(Story.InReach){HideMemory();return;}
+            float reach=Isle==TideMoment.Whale?8:3.7f;
+            var offset=Z*(-reach)+Y*(Isle==TideMoment.Whale?0:1.2f);
+            for(int k=0;k<14;k++){
+                var way=k==13?goal+Y*reach:goal+Quaternion.Euler(0,k*30,0)*offset;
+                if(!GardenCourse.Space(way))continue;
+                goal=way;break;
+            }
+        }else if(task==RainRoute.Action.Rise){
+            var v=feet-goal;
+            if((mark-risingRing).sqrMagnitude>.01f || v.x*v.x+v.z*v.z>4 || v.y>.3f)ascending=false;
+            if(v.x*v.x+v.z*v.z<3.4f && v.y<-.64f)ascending=true;
+            risingRing=mark;
+            goal+=Y*(ascending?1.35f:-1.86f);
+        }
+        memoryPath.ToPosition(this,feet,goal);
+    }
     internal void GuideGarden(Vector3 feet){
         if(Charting)course.Guide(this,feet,ChartTarget);
     }
 
     internal sealed class GardenCourse {
-        const int Solid=1<<IslandContact.Layer;
+        readonly bool mobile;
+        internal GardenCourse(bool mobileGoal=false){mobile=mobileGoal;}
+        int Solid=>mobile?IslandContact.Obstacles:1<<IslandContact.Layer;
+        internal static bool Space(Vector3 q)=>!Physics.CheckCapsule(q+Y*.51f,q+Y*1.43f,
+            Room,IslandContact.Obstacles,QueryTriggerInteraction.Ignore);
         const float Room=.63f;
         const float Body=.97f;
         readonly List<Vector3> points=new List<Vector3>(84);
@@ -70,12 +103,13 @@ public sealed partial class DeepSea {
             Add(Arrival(sea));
             for(int x=-1;x<=1;x++)for(int j=0;j<4;j++)
                 Add(seaCell.Origin+new Vector3(x*41,-17,-45+40*j));
+            if(mobile)points.Add(default);
             int count=points.Count;
             previous=new int[count];cost=new float[count];estimate=new float[count];
             closed=new bool[count];
             edges=new byte[count,count];
         }
-        static bool Clear(Vector3 a,Vector3 b,float radius=Room){
+        bool Clear(Vector3 a,Vector3 b,float radius=Room){
             var v=b-a;
             float len=v.magnitude;
             return len<.01f || !Physics.CapsuleCast(a+Y*.51f,a+Y*1.43f,radius,
@@ -83,7 +117,7 @@ public sealed partial class DeepSea {
         }
         // A forward sweep may start inside the extra safety margin when a
         // swimmer has nudged a pillar. Check back towards the body as well.
-        static bool CanLeave(Vector3 a,Vector3 b)=>Clear(a,b) && Clear(b,a,.50f);
+        bool CanLeave(Vector3 a,Vector3 b)=>Clear(a,b) && Clear(b,a,.50f);
         bool Open(int a,int b){
             byte state=edges[a,b];
             if(state==0){
@@ -140,14 +174,35 @@ public sealed partial class DeepSea {
         }
         internal void Guide(DeepSea cell,Vector3 p,int site){
             if(sea!=cell.Isle)Stations(cell);
-            if(!tried || !Ready && (start-p).sqrMagnitude>1)Plan(p,site+1);
+            Advance(p,site+1);
+        }
+        internal void ToPosition(DeepSea cell,Vector3 p,Vector3 at){
+            if(sea!=cell.Isle){Stations(cell);Reset();}
+            int lastPoint=points.Count-1;
+            var moved=(at-points[lastPoint]).sqrMagnitude;
+            if(!tried || moved>.25f){
+                if(Ready && moved<9 && path.Count-next==1 && CanLeave(p,at)){
+                    path[next]=points[lastPoint]=at;
+                    start=p;
+                }else{
+                    points[lastPoint]=at;
+                    Reset();
+                }
+                // Reuse stable connections among tunnels, gardens and arches.
+                // Only the two ends of the route are free to move.
+                for(int j=0;j<points.Count;j++)edges[lastPoint,j]=edges[j,lastPoint]=0;
+            }
+            Advance(p,lastPoint);
+        }
+        void Advance(Vector3 p,int destination){
+            if(!tried || !Ready && (start-p).sqrMagnitude>1)Plan(p,destination);
             if(!Ready)return;
             if((p-last).sqrMagnitude>.36f){
                 last=p;
                 var a=next==0?start:path[next-1];
                 var v=Aim-a;
                 var closest=a+v*Clamp01(Vector3.Dot(p-a,v)/Max(v.sqrMagnitude,.001f));
-                if((p-closest).sqrMagnitude>4 || !CanLeave(p,Aim))Plan(p,site+1);
+                if((p-closest).sqrMagnitude>4 || !CanLeave(p,Aim))Plan(p,destination);
             }
             if((corner-p).sqrMagnitude>.016f){
                 corner=p;

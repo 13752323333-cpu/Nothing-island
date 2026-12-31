@@ -151,7 +151,9 @@ internal sealed partial class RainRitual {
                     "小雀唱完的时候，那群乌鸦还给它留了一个空拍。你听，这一拍还在。把铃借给我，好吗？":
                     story.Flock==RainStory.Manner.Bell?"你替小雀拨开鸦群，留出了第三声。现在，能把铃借给我吗？":
                     "她敲了两下。这次，我听见了。你愿意把铃借给我吗？";
-                case Act.Rain:return line==3?(story.Keeper==RainStory.Manner.Listen?"刚才捂住钟声的手，正替一扇小窗挡雨。我们回雾杉岛看看吧。":
+                case Act.Rain:
+                    if(line==3 && !story.Clear)return "初雨先落在你唤醒的岛上。等七片海都亮起，我们就到旧门那儿见。";
+                    return line==3?(story.Keeper==RainStory.Manner.Listen?"刚才捂住钟声的手，正替一扇小窗挡雨。我们回雾杉岛看看吧。":
                     story.Keeper==RainStory.Manner.Bell?"最后一片墨翼落在门前，成了一只湿漉漉的纸船。我们回雾杉岛看看吧。":
                     "风落在门环上。雾杉岛那把椅子，现在还在门边吗？"):(story.Ending==1?RainLines.Alone:RainLines.Together)[line];
                 default:return null;
@@ -176,9 +178,9 @@ internal sealed partial class RainRitual {
         inkReplay=false;brush=default;
     }
     public bool Enter(bool delivered,bool atDoor,bool atBell){
-        if(!story.Clear || Stage!=Act.Wander)return false;
+        if(!story.Awake || Stage!=Act.Wander)return false;
         if(story.Healed){
-            if(!atDoor || story.HomeAnswered)return false;
+            if(!story.Clear || !atDoor || story.HomeAnswered)return false;
             Begin(Act.Home);return true;
         }
         if(!delivered && atDoor)Begin(Act.Letter);

@@ -294,12 +294,12 @@ public sealed partial class IslandGame {
         float floor=low?GroundForFlight(p):(free || aloft)?meadow.pools.AirFloor(p):-100;
         bool flying=(low || free && !aloft) && floor>-90;
         float height=IslandPools.AirHeight(p.y,floor);
-        bool atLimit=low && flying && height>LowFlight.Height-.075f;
-        if(flying)theme=atLimit?"限高 "+LowFlight.Height+" 米":"离地 "+height.ToString("0.0")+" 米";
+        bool atLimit=low && flying && height>FlightRules.Height(rain)-.075f;
+        if(flying)theme=atLimit?"限高 "+FlightRules.Height(rain)+" 米":"离地 "+height.ToString("0.0")+" 米";
         string stat=rim>=0?"远屿来信 "+rimMail.Total+" / "+RimSurface.Count:
             deep.Active?"水深 "+Mathf.RoundToInt(DeepSea.Depth(p))+" m":
             aloft?(floor>-90?"离地 "+Mathf.RoundToInt(height)+" 米":"云海"):
-            !rain.Healed?"雨声 "+rain.Count+"/7"+(current>=0?"  ·  主线 "+rain.MainSteps(current)+"/2":""):
+            !rain.FullRain?"雨声 "+rain.Count+"/7"+(rain.LocalGoal(current)?rain.Notes(current)<3?"  ·  风铃 "+rain.Notes(current)+"/3":rain.CanDive(current)?"  ·  深潭已开":rain.StageReady(current)?"  ·  守护者":"  ·  穿林逐风":""):
             "光种 "+Count()+" / 18";
 
         // Single unified Wind Crest card instead of four stacked blocks.
@@ -315,7 +315,7 @@ public sealed partial class IslandGame {
         DrawStyledText(badge,theme,text,13,atLimit?UiGold:UiCeladon,1);
         Hairline(card.x+16,card.y+41,card.width-32);
         if(flying && low){
-            float progress=Mathf.Clamp01(height/LowFlight.Height);
+            float progress=Mathf.Clamp01(height/FlightRules.Height(rain));
             var level=new Rect(card.x+16,card.y+40,(card.width-32)*progress,2);
             GUI.DrawTexture(level,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
                 WithAlpha(atLimit?UiGold:UiCeladon,.86f),0,1);
@@ -330,8 +330,8 @@ public sealed partial class IslandGame {
         }
 
         // Collapsible objective strip: shown when compass is active or right after an update.
-        bool showObj=(compass || objectiveTimer>0 || traceTime>0 || (rain.Clear && aloft && !rain.Healed)) &&
-            (!rain.Healed || HomePending || traceReturn || WildWalk || MailRun || deep.Charting) && !ritual.Raising && !Surfacing;
+        bool showObj=(compass || objectiveTimer>0 || traceTime>0 || (aloft && HeadingToBell)) &&
+            (!rain.FullRain || HomePending || traceReturn || WildWalk || MailRun || deep.Charting) && !ritual.Raising && !Surfacing;
         if(showObj){
             string obj=Objective();
             if(!string.IsNullOrEmpty(obj)){
@@ -366,11 +366,11 @@ public sealed partial class IslandGame {
     }
     void DrawTopBanners(float w,float h){
         float nextY=22;
-        bool guide=compass || ritual.Raising || (rain.Clear && aloft && !rain.Healed);
+        bool guide=compass || ritual.Raising || (aloft && HeadingToBell);
         if(guide && !ride.Active && LocalTrail && !Surfacing && !PauseWay &&
             Destination(out var q,out string name)){
             bool routed=footpath.For(q);
-            var swim=deep.Course;
+            var swim=deep.Guidance;
             bool diving=swim!=null && swim.Ready;
             var v=(diving?swim.Aim:routed?footpath.Aim:q)-p;
             float range=diving?swim.Distance:routed?footpath.Distance:swim!=null?0:v.magnitude;
@@ -398,7 +398,7 @@ public sealed partial class IslandGame {
         // Single top notification slot: Sea-healed banner takes priority over Toast.
         if(foundAnim>.01f && lastSea>=0){
             float a=Mathf.SmoothStep(0,1,foundAnim);
-            float bw=548,bh=124;
+            float bw=548,bh=174;
             var card=new Rect((w-bw)*.5f,nextY+(1-a)*-8,bw,bh);
             Card(card,.86f*a,16,UiBorderGold,UiMistDeep);
             DrawStyledText(new Rect(card.x+20,card.y+8,bw-40,28),
@@ -407,6 +407,9 @@ public sealed partial class IslandGame {
             Hairline(card.x+72,card.y+78,bw-144);
             DrawStyledText(new Rect(card.x+26,card.y+82,bw-52,36),
                 deep.Active?RainLines.Evidence[lastSea]:"风："+RainLines.Thread[rain.Count],proseCenter,15,UiCeladon,a);
+            DrawStyledText(new Rect(card.x+14,card.y+117,bw-28,25),RainGifts.Power(lastSea),text,16,UiGold,a);
+            DrawStyledText(new Rect(card.x+14,card.y+143,bw-28,24),
+                tideReceipt+"    ·    "+(deep.Active?"R 浮上水面":"Tab 自选海岛"),text,14,UiIvory,a);
             return;
         }
         float toastAlpha=ToastAlpha();
@@ -447,7 +450,7 @@ public sealed partial class IslandGame {
             return;
         }
         if(ShoreHover && !rest && motor.Wings && RiseKey &&
-            p.y>=GroundForFlight(p)+LowFlight.Height-.075f){
+            p.y>=GroundForFlight(p)+FlightRules.Height(rain)-.075f){
             DrawKeyStrip(w,h,HeightKeys);
             return;
         }
@@ -701,7 +704,7 @@ public sealed partial class IslandGame {
         }:new[]{
             ("鼠标 / 方向键","环视 · 按住 Alt 显示光标"),
             ("Tab / M / J","地图 / 雨后篇 / 光路指引"),
-            ("Q / G",FlightRules.Free(rain)?"乘风 / 骑乘    K 云上行记":"低飞加速 / 面向光路"),
+            ("Q / G",FlightRules.Rider(rain)?"乘风 / 呼唤云鳐":"低飞加速 / 面向光路"),
             ("C / R / F8",deep.Active?"随风 / 回潭口 / 留影":"随风 / 回岛 / 留影")
         };
         for(int i=0;i<leftKeys.Length;i++){

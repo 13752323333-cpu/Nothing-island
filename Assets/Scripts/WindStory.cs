@@ -22,7 +22,7 @@ internal sealed class WindStory {
         if(!m.InReach)return null;
         switch(m.Id){
             case TideMoment.Shell:return m.Opening>.96f?"它开了。原来你们都在等，对方先说一声你好。":
-                m.Opening>0?null:"那只小贝壳有点怕我。我们一起，安静地等一等吧。";
+                m.Opening>0?null:"墨链把它缠住了。把海柱点亮，替它解开吧。";
             case TideMoment.Letter:return m.Reading?null:"瓶子里还有半封信。剩下的半句，她在心里说了好多遍。";
             case TideMoment.Ship:return "船早就靠不了岸了。可这盏灯，还在替谁守着一个家的方向。";
             case TideMoment.Bubbles:return m.Released?null:"这把钥匙握得太久了。要不要试着，把手张开？";

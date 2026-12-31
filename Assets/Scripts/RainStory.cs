@@ -2,7 +2,7 @@ using UnityEngine;
 
 // The traveller is the only witness. A partner's bell, the cloud clock and
 // old light-seed saves cannot solve a scene or choose its ending.
-internal sealed class RainStory {
+internal sealed partial class RainStory {
     const string Key="isle.rain.1";
     const int All=127;
     readonly bool remember;
@@ -11,8 +11,13 @@ internal sealed class RainStory {
     public int Ending {get;private set;}
     public RainWindows Windows {get;}
     public bool Clear=>Mask==All;
-    // Keep the old sea / ending snapshot intact. Only the two pivotal
-    // encounters open the spring. Seven independent stories remain optional.
+    // The mist shore is the tutorial. The other six seals award powers by
+    // identity, not in discovery order. This also upgrades old seven-bit saves.
+    public bool Wander=>Free(0);
+    public bool Awake=>Wander && Count>=4;
+    public bool FullRain=>Clear && Healed;
+    public bool LocalGoal(int i)=>Open(i) && !Free(i);
+    public int Aim(int current)=>LocalGoal(current)?current:Frontier;
     public const int Sites=9,FullShore=(1<<Sites)-1;
     // Keep the first light and the optional return separate from the original
     // seven-bit save. A player upgrading mid-story never inherits a choice.
@@ -36,28 +41,29 @@ internal sealed class RainStory {
         return true;
     }
     public void SootheBell(Manner manner=Manner.Unknown){
-        if(!Clear || CalmBell)return;
+        if(!Awake || CalmBell)return;
         CalmBell=true;Keeper=manner;
         if(remember){PlayerPrefs.SetInt(MemoryKey,Memory);PlayerPrefs.Save();}
     }
     public void FinishHome(){
-        if(!Healed || HomeAnswered)return;
+        if(!FullRain || HomeAnswered)return;
         HomeAnswered=true;
         if(remember){PlayerPrefs.SetInt(MemoryKey,Memory);PlayerPrefs.Save();}
     }
     const string ShoreKey="isle.embers.1.";
     readonly int[] shore=new int[7];
     public int Frontier=>Next(0);
-    public bool Open(int i)=>Free(i) || (i>=0 && i==Frontier);
+    public bool Open(int i)=>(uint)i<7 && (i==0 || Wander || Free(i));
     public int Shore(int i)=>i>=0 && i<7?shore[i]:0;
     public bool Restored(int i,int id)=>(Shore(i)&(1<<id))!=0;
-    public int MainSteps(int i)=>!Open(i)?0:(Restored(i,ShoreVisit.Heart(i))?1:0)+(Restored(i,BreezeTrial.Site(i))?1:0);
-    public bool CanDive(int i)=>MainSteps(i)==2;
+    public int MainSteps(int i)=>!Open(i)?0:(Restored(i,ShoreVisit.Heart(i))?1:0)+(StageReady(i)?1:0);
+    internal int Extras(int i)=>Helped(i)-(Restored(i,ShoreVisit.Heart(i))?1:0)-
+        (i==0 && Restored(i,BreezeTrial.Site(i))?1:0);
+    public bool CanDive(int i)=>Open(i) && (Free(i) || MainSteps(i)==2);
     public int NextMain(int i){
-        if(!Open(i))return -1;
-        int heart=ShoreVisit.Heart(i),play=BreezeTrial.Site(i);
-        if(!Restored(i,heart) && (heart<play || Restored(i,play)))return heart;
-        return Restored(i,play)?-1:play;
+        if(!LocalGoal(i))return -1;
+        if(i==0 && Chord(i)==7 && !Restored(i,BreezeTrial.Site(i)))return BreezeTrial.Site(i);
+        return CanDive(i)?-1:ShoreVisit.Heart(i);
     }
     public int Helped(int i){
         int count=0;
@@ -82,19 +88,16 @@ internal sealed class RainStory {
     public bool Healed=>Ending!=0;
     public bool Free(int i)=>i>=0 && i<7 && (Mask&(1<<i))!=0;
     public int Snapshot=>Mask|(Ending<<7);
-    public bool Lit {get;private set;}
-    public bool Promise {get;private set;}
-    public bool Away {get;private set;}
     bool sawInside,closing;
     TideMoment visit;
 
-    public RainStory(bool remember=false,int snapshot=0,int partialShore=0,int memory=0,int windows=0,int[] pastShores=null){
+    public RainStory(bool remember=false,int snapshot=0,int partialShore=0,int memory=0,int windows=0,int[] pastShores=null,int anchors=-1,int underwater=0){
         this.remember=remember;
         int data=remember?PlayerPrefs.GetInt(Key,0):snapshot;
         if(data<0 || data>383){Windows=new RainWindows(this,false,0);return;}
         Mask=data&All;
         Windows=new RainWindows(this,remember,windows);
-        Ending=Clear?data>>7:0;
+        Ending=0;
         for(int i=0;i<7;i++)if(Free(i)){
             Count++;
             // Old free-order saves have no record of the individual sites.
@@ -102,13 +105,18 @@ internal sealed class RainStory {
             int savedShore=remember?PlayerPrefs.GetInt(ShoreKey+i,FullShore):
                 pastShores!=null && i<pastShores.Length?pastShores[i]:FullShore;
             shore[i]=savedShore;
-            if(savedShore<0 || savedShore>FullShore || MainSteps(i)<2)shore[i]=FullShore;
+            if(savedShore<0 || savedShore>FullShore || !Restored(i,ShoreVisit.Heart(i)) ||
+                i==0 && !Restored(i,BreezeTrial.Site(i)))shore[i]=FullShore;
         }
+        Ending=Awake?data>>7:0;
         int first=Frontier;
-        if(first>=0){
-            int bits=remember?PlayerPrefs.GetInt(ShoreKey+first,0):partialShore;
-            if(bits>=0 && bits<=FullShore)shore[first]=bits;
+        for(int i=0;i<7;i++){
+            if(!LocalGoal(i))continue;
+            int bits=remember?PlayerPrefs.GetInt(ShoreKey+i,0):
+                pastShores!=null && i<pastShores.Length?pastShores[i]:i==first?partialShore:0;
+            if(bits>=0 && bits<=FullShore)shore[i]=bits;
         }
+        ReadChords(anchors,underwater);
         int saved=remember?PlayerPrefs.GetInt(MemoryKey,0):memory;
         if(saved>=0 && saved<=4095 && (saved&3)<3){
             Manner Read(int shift){
@@ -119,8 +127,8 @@ internal sealed class RainStory {
             if(Restored(TideMoment.Ship,ShoreVisit.Heart(TideMoment.Ship)))Lamp=Read(6);
             if(Restored(TideMoment.Whale,ShoreVisit.Heart(TideMoment.Whale)))Flock=Read(8);
             if(Restored(0,0))FirstLight=saved&3;
-            HomeAnswered=Healed && (saved&4)!=0;
-            CalmBell=Clear && (saved&8)!=0;
+            HomeAnswered=FullRain && (saved&4)!=0;
+            CalmBell=Awake && (saved&8)!=0;
             if(CalmBell)Keeper=Read(10);
         }
     }
@@ -137,7 +145,7 @@ internal sealed class RainStory {
         return -1;
     }
     public bool Answer(bool together){
-        if(!Clear || Healed)return false;
+        if(!Awake || Healed)return false;
         Ending=together?2:1;
         Save();
         return true;
@@ -148,29 +156,26 @@ internal sealed class RainStory {
     public bool Observe(TideMoment m,bool pressed,bool echo=false){
         if(m!=visit){
             visit=m;
-            Lit=Promise=Away=sawInside=closing=false;
+            sawInside=closing=false;
         }
-        if(m==null || Free(m.Id) || !CanDive(m.Id))return false;
+        if(m==null || Free(m.Id) || !CanDive(m.Id) || Chord(m.Id,true)!=7)return false;
         bool here=m.InReach;
         bool done=false;
         switch(m.Id){
             case TideMoment.Shell:
-                done=here && m.Opening>.96f;
+                done=pressed && here && m.Answered;
                 break;
             case TideMoment.Letter:
                 done=pressed && here && !m.Reading && m.Revealed;
                 break;
             case TideMoment.Ship:
-                if(pressed && here)Lit=true;
-                done=Lit && m.Distance>=10;
+                done=pressed && here && m.Answered;
                 break;
             case TideMoment.Bubbles:
                 done=m.Released && m.Rise>=.98f && KeyReply!=Manner.Unknown;
                 break;
             case TideMoment.Pearl:
-                if(pressed && here)Promise=true;
-                if(Promise && m.Distance>=10)Away=true;
-                done=Away && here;
+                done=pressed && here && m.Answered;
                 break;
             case TideMoment.Whale:
                 done=pressed && here && echo;
@@ -188,14 +193,15 @@ internal sealed class RainStory {
     }
     public string Hint(TideMoment m,bool echo){
         if(m==null||Free(m.Id))return null;
+        if(Chord(m.Id,true)!=7)return "循暗流点亮海柱  "+Notes(m.Id,true)+" / 3";
         switch(m.Id){
-            case TideMoment.Shell:return "收起铃，停在贝壳身边，等它自己打开";
-            case TideMoment.Letter:return m.Reading?"E  在省略号处停笔，把信放回去":"E  读一读瓶中的半封信";
-            case TideMoment.Ship:return Lit?"灯已经亮了。背朝它游出十米":"E  为没回来的船摇一次铃";
-            case TideMoment.Bubbles:return m.Released?"看着钥匙升起，留在这片海里就好":"E  松手，让旧钥匙浮向光";
-            case TideMoment.Pearl:return !Promise?"E  和珍珠约好再见":!Away?"先游出十米，给明天留一点地方":"回到珍珠身边，赴一次约";
+            case TideMoment.Shell:return "左键 / E  斩断贝壳上的墨链，让它迎向光";
+            case TideMoment.Letter:return m.Reading?"E  在省略号处停笔，把信放回去":"左键 / E  解开瓶口墨链，展开信纸";
+            case TideMoment.Ship:return "左键 / E  斩断船锚墨链，点亮归航灯";
+            case TideMoment.Bubbles:return m.Released?"看着钥匙升起，留在这片海里就好":"左键 / E  切断墨链，让旧钥匙浮向光";
+            case TideMoment.Pearl:return "左键 / E  斩断墨链，唤醒明日之珠";
             case TideMoment.Whale:return echo?"E  七颗星转金了，接上这一拍":"等鲸背的星从蓝转金，接住回声";
-            default:return !m.DoorOpen?(closing?"让门轻轻合上":"E  轻轻推开半掩的门"):
+            default:return !m.DoorOpen?(closing?"让门轻轻合上":"左键 / E  断开墨锁，推开半掩的门"):
                 !sawInside?"等门打开，留在门外":"E  替它把门掩好";
         }
     }

@@ -4,6 +4,7 @@ using Answer=IslandFolk.Choice;
 // Meet the people of each shore without adding a condition to the main story.
 public sealed partial class IslandGame {
     IslandFolk villagers;
+    int welcomeIsland=-1;
     Answer villageClick;
     bool TalkingToLocal=>villagers!=null && villagers.Speaking;
     bool TownSquare=>!menu && !journalOpen && !dewOpen && !sailing && !swimming && !rest &&
@@ -12,7 +13,7 @@ public sealed partial class IslandGame {
         !ritual.Raising && passage.Cover<.01f && !takingPhoto;
     bool LocalPrompt=>villagers!=null && villagers.CanSpeak && TownSquare && !hidden &&
         current==villagers.Index && PreferResident() && !NearReturn && !NearWindow &&
-        !(AtOldDoor && (HomePending || rain.Clear && !narrator.LetterComplete)) && !CanAnswerDoor && !CanTakeName();
+        !(AtOldDoor && (HomePending || rain.Awake && !narrator.LetterComplete)) && !CanAnswerDoor && !CanTakeName();
 
     // If the player stands between a resting animal and an islander, prefer
     // the nearer subject. A deliberate look at the other one breaks a tie.
@@ -40,6 +41,10 @@ public sealed partial class IslandGame {
         if(!before){outfitHost=-1;tradeOpen=false;CloseLesson();}
         Vector3? friendAt=room.Paired?(Vector3?)other:null;
         if(shore>=0 && hearths!=null){
+            if(welcomeIsland>=0){
+                if(welcomeIsland==shore)villagers.Welcome(clock);
+                welcomeIsland=-1;
+            }
             var house=hearths.addresses[shore];
             bool seated=houseSpot!=null && houseSpot.house==house && houseSpot.Sitting;
             villagers.Live(meadow,house,villageTime,clock,dt,p,friendAt,seated,sound,Site?.revision??0,newDayView);

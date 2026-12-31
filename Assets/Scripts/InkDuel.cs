@@ -45,9 +45,12 @@ internal sealed partial class InkDuel {
     public bool Hit {get;private set;}
     public bool Active=>Chapter>=0;
     public bool Sky=>Chapter==Bell;
-    public bool Protected=>Count==3 && !Giant && (Sky || Wild && Mood==InkMood.Blame) && (Foes[1].Hearts>0 || Foes[2].Hearts>0);
-    public string Title=>Giant?Threat.Title:Wild?InkMood.Names[Mood]+" · "+Threat.Name:Chapter==0?"惊惧之墨":Sky?"缚钟者":Chapter==2?"灯下的影子":"吞歌的鸦群";
-    public string Warning=>Wild?InkMood.Whisper[Mood]:Chapter==0?
+    internal bool TideStrike {get;set;}
+    internal bool StarLotus {get;set;}
+    internal bool Breaking {get;set;}
+    public bool Protected=>Count==3 && !Giant && (Sky || Guardian && (Chapter==3 || Chapter==6) || Wild && Mood==InkMood.Blame) && (Foes[1].Hearts>0 || Foes[2].Hearts>0);
+    public string Title=>Guardian?RainGuard.Name(Chapter):Giant?Threat.Title:Wild?InkMood.Names[Mood]+" · "+Threat.Name:Chapter==0?"惊惧之墨":Sky?"缚钟者":Chapter==2?"灯下的影子":"吞歌的鸦群";
+    public string Warning=>Guardian?RainGuard.Tip(Chapter):Wild?InkMood.Whisper[Mood]:Chapter==0?
         "雷声早就停了。留在它耳边的，是一小缕墨。":Sky?"那是我系的结。先让两侧的墨翼松开，我会和你一起。":
         Chapter==2?"灯一亮，影子就从灯罩里钻出来了。看它眼里的红光，亮起来就躲开。":
         "小雀的声音被它们吞下去了。红光快碰到你时，按 F 挡住它，再点左键反击。";
@@ -56,7 +59,7 @@ internal sealed partial class InkDuel {
     public void Stop(){
         FollowStep=default;Snared=Miss=stepLeft=0;Connected=Wounded=false;ArmContact=null;
         cadence=default;
-        Chapter=-1;Target=-1;Mood=-1;Threat=default;Broken=Exhaust=0;Forecast=default;defense=default;Perfect=Evaded=false;ResetRhythm();echoes=null;blessings=default;LitStrike=false;
+        Guardian=TideStrike=StarLotus=Breaking=false;Chapter=-1;Target=-1;Mood=-1;Threat=default;Broken=Exhaust=0;Forecast=default;defense=default;Perfect=Evaded=false;ResetRhythm();echoes=null;blessings=default;LitStrike=false;
         Reaction=Combo.None;ReactionTime=0;Reacted=consecutive=0;spentFrost=false;
         System.Array.Clear(Sparks,0,Sparks.Length);
     }
@@ -95,6 +98,11 @@ internal sealed partial class InkDuel {
         float span=Chapter==2?3.8f:4.75f;
         float z=4.2f+1.4f*Cos(.78f*t+2*i);
         if(Chapter==5){x+=.49f*Sin(t*1.2f+i);y+=1.2f*(1+Sin(t*1.74f+i));}
+        if(Guardian){
+            if(Chapter==1){x*=Cos(t*1.31f);z+=x*Sin(t*2.62f)*2;y+=.66f*Sin(t*2+i*PI);}
+            if(Chapter==3){x*=.64f+.24f*Sin(2*t);y+=i==0?.65f:.92f*Cos(2*t+i);}
+            if(Chapter==6){z-=i==0?0:2.1f;x*=.72f+.19f*Sin(t*2+i*PI);}
+        }
         var q=Origin+right*(span*x)+forward*z+Vector3.up*y;
         float floor=IslandContact.Surface(q,1.35f);
         q.y=Max(q.y,floor+1.56f);
@@ -129,6 +137,7 @@ internal sealed partial class InkDuel {
         }
         foe.Next=Wild?InkMood.Delay(Mood,i):Sky && !Protected?2.05f:Chapter==2?3.78f:3.37f;
         foe.Charging=false;
+        if(Guardian)CounterFlight(i,d,speed);
         if(Threat.Deep){foe.Next*=.89f;foe.Twin=!foe.Twin;if(foe.Twin)foe.Next=1.28f;}
     }
     static bool Swept(Vector3 a,Vector3 b){

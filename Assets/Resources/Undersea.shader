@@ -17,6 +17,7 @@ Shader "Kongling/Undersea" {
     sampler2D _MarineDepth,_InkSheet,_Sediment;
     float4 _Mooring;
     float4 _AnimalPortrait;
+    float _ClearSight;
     float4 _Mist,_Lamp,_Petal,_Echo,_SeaSun,_Atlas;
     float4 _Memory,_MemoryColor,_Fires[4],_RuinBeam,_CaveBeam;
     float4 _RainScar;
@@ -117,7 +118,7 @@ Shader "Kongling/Undersea" {
     float3 Through(float path){
         // Separate extinction for red, green and blue. Work in linear light.
         float3 sigma=float3(.047,.014,.007)+float3(.014,.016,.017)*_SeaSun.w;
-        return exp(-sigma*max(0,path));
+        return exp(-sigma*max(0,path)*lerp(1,.64,saturate(_ClearSight)));
     }
     float2 Projected(float3 q){
         return MarineProjection(q,_SeaSun.xyz,_Atlas.x);

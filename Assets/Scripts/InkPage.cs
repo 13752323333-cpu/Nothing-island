@@ -78,6 +78,10 @@ public sealed partial class IslandGame {
             y=chip.center.y;
             Pill(chip,.93f,UiMistDeep,WithAlpha(fill,warning?.9f:.55f));
             InkDrop(chip.x+11,y,6.5f,fill,!lockCore);
+            if(foe.MaxHearts>14){
+                ProgressBar(new Rect(chip.x+22,y-2.6f,width,5.2f),(float)foe.Hearts/foe.MaxHearts,fill,1);
+                continue;
+            }
             float stride=width/foe.MaxHearts;
             for(int j=0;j<foe.MaxHearts;j++){
                 var r=new Rect(chip.x+22+stride*j,y-2.6f,stride-1.5f,5.2f);
@@ -116,7 +120,7 @@ public sealed partial class IslandGame {
             InkDrop(x+97+19*i,y,duel.Ready?10+.65f*Sin(clock*5):9,color,i<duel.Petals);
     }
     string InkHelp(bool danger){
-        if(duel.Retry>0)return "风在护着你，片刻后心光就会恢复";
+        if(duel.Retry>0)return "风在护着你    ·    心光恢复后，重新按左键起手";
         if(duel.Peace>0)return "静听墨里的心声    "+RoundToInt(100*duel.Peace)+"%";
         if(duel.Counter>0)return "精准格挡    ·    再点左键，打出全反击";
         if(signs.dodge.Invulnerable)return "闪避中    ·    无敌";
@@ -138,9 +142,11 @@ public sealed partial class IslandGame {
         if(duel.Guard>0)return "护翼正将墨刺化作铃光";
 
         if(danger)return duel.Rest>0?"墨刺将至    ·    仍可按住 F 格挡，或用 V 闪避":"墨刺将至    ·    侧身避开，或在近身时按 F";
+        if(duel.Ready && duel.StarLotus)return "星辉共鸣    ·    右键净莲可荡清飞刺、定身群敌";
         if(duel.Ready)return "莲光已满    ·    右键轮盘选净莲";
         if(duel.Protected && duel.CloseArm)return "核心有守护    ·    靠近两侧的墨影，按住左键攻击";
         if(duel.Protected)return duel.Wild?"先解开两侧的墨团    ·    按住左键追踪施法":"先净化两侧的墨翼    ·    按住左键追踪施法";
+        if(duel.Guardian && duel.Age<5.4f)return RainGuard.Tip(duel.Chapter);
         if(duel.Chapter==0 && duel.CloseArm)return "靠近墨影    ·    按住左键出招，小兔是安全的";
         if(duel.Chapter==0)return "按住左键    ·    铃光只追着墨走，小兔是安全的";
 

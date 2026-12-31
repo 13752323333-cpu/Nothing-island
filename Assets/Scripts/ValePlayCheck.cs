@@ -9,6 +9,7 @@ using UnityEngine;
 public static class ValePlayCheck {
     public static void Build()=>Inspection("FieldInspection","VALE_REVIEW");
     public static void BuildWheel()=>Inspection("WheelInspection","VALE_REVIEW","WHEEL_REVIEW");
+    public static void BuildFreeSeas()=>Inspection("SeasInspection","FREE_SEAS_REVIEW");
     public static void BuildSky()=>Inspection("CloudInspection","SKY_REVIEW");
     static void Inspection(string name,params string[] defines){
         if(!Application.isBatchMode)throw new InvalidOperationException("Batch mode only");
@@ -86,7 +87,11 @@ public sealed partial class IslandGame {
 #if VALE_REVIEW
         first=Array.IndexOf(Environment.GetCommandLineArgs(),"-arrival")>=0;
         if(first){
-            PlayerPrefs.SetInt("isle.embers.1.0",0);
+            PlayerPrefs.SetFloat(DaySave,Array.IndexOf(Environment.GetCommandLineArgs(),"-midnight")>=0?
+                21*60:DayPlan.First);
+            PlayerPrefs.SetInt("isle.rain.bells.1",0);
+            PlayerPrefs.SetInt("isle.rain.reefs.1",0);
+            for(int i=0;i<7;i++)PlayerPrefs.SetInt("isle.embers.1."+i,0);
             PlayerPrefs.SetInt("isle.rain.last",-1);
             PlayerPrefs.SetString("isle.feng.letter.1","");
             FieldNeed(new FengLetter(true).Fresh,"first morning");
@@ -350,21 +355,64 @@ public sealed partial class IslandGame {
             FieldNeed(grounded && self.Walking && Mathf.Abs(p.y-floor.y)<.08f,"Shift lands and recovers both feet");
             RenderProof(Path.Combine(root,"Touchdown.png"));
             if(first){
-                int site=rain.NextMain(0);
-                FieldNeed(site==landTarget && site>=0 && footpath.Ready,"first gold trail after landing");
-                for(int i=0;i<360 && visitShore.Site!=site;i++){
-                    if(!footpath.Ready){yield return Hold(1);continue;}
-                    var delta=footpath.Aim-p;
-                    yaw=Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg;
-                    yield return Hold(1,KeyCode.W);
-                    if(!grounded || swimming)break;
+                // Steer the existing player with the same keys as a traveller.
+                // No resets, direct progression writes or synthetic contacts.
+                IEnumerator Follow(string label,Func<Vector3> point,Func<bool> done,bool walk=false){
+                    for(int n=0;n<780 && !done();n++){
+                        Vector3 q=point();
+                        var delta=q-p-Vector3.up;
+                        float d=new Vector2(delta.x,delta.z).magnitude;
+                        var guide=footpath.For(q) && d>4?footpath.Aim:q;
+                        var heading=guide-p;
+                        if(d>.36f)yaw=Mathf.Atan2(heading.x,heading.z)*Mathf.Rad2Deg;
+                        if(!walk)pitch=12;
+                        stepKey=d>.18f?KeyCode.W:KeyCode.None;
+                        float lift=d>4?Mathf.Max(guide.y-p.y-1,GroundForFlight(p)+2.8f-p.y):delta.y;
+                        stepModifier=walk?KeyCode.None:lift>.36f?KeyCode.Space:lift<-.57f?KeyCode.LeftShift:KeyCode.None;
+                        if(n%150==0)Debug.Log($"VALE route {label} at {p:F2} to {q:F2} via {guide:F2}");
+                        yield return null;
+                    }
+                    stepModifier=stepKey=KeyCode.None;
+                    if(!done())RenderProof(Path.Combine(root,"Stalled.png"));
+                    FieldNeed(done(),label+" reached at "+p);
                 }
-                yield return Hold(20);
+                Vector3 Note(int k)=>route.Spot(k,windClock);
+                Vector3 Site(int id)=>kin.Sites[id]+Vector3.up*1.18f;
+                FieldNeed(route.Island==0 && !route.Sea && rain.Chord(0)==0 &&
+                    Destination(out var firstGoal,out _) && (firstGoal-Note(0)).sqrMagnitude<.1f,"first bell marked");
+                yield return Follow("walk to the bell",()=>Note(0),()=>(Note(0)-p-Vector3.up).sqrMagnitude<7.4f,true);
+                yield return Hold(10);
+                FieldNeed(grounded && self.Walking,"bell reachable on foot");
+                RenderProof(Path.Combine(root,"FirstBell.png"));
+                uiClickE=true;
+                yield return Hold(5);
+                FieldNeed(rain.Chord(0)==1 && !rain.StageReady(0),"first chime");
+                yield return Follow("cross the wind ring",()=>Note(1),()=>rain.Chord(0)==3);
+                yield return Follow("approach the crystal",()=>Note(2),()=>(Note(2)-p-Vector3.up).sqrMagnitude<6.2f);
+                yield return Hold(10);
+                uiClickE=true;yield return Hold(7);
+                int mill=BreezeTrial.Site(0);
+                FieldNeed(rain.Chord(0)==7 && rain.NextMain(0)==mill && !rain.CanDive(0),"windmill revealed");
+                yield return Follow("reach the mill",()=>Site(mill),()=>kin.Nearest(rain,p,3.24f)==mill);
+                yield return Hold(10);
+                uiClickE=true;yield return Hold(4);
+                FieldNeed(trial!=null && trial.ForestRun,"start the forest flight");
+                for(int k=0;k<4;k++){
+                    yield return Follow("fly through ring "+k,()=>trial.Gates[k],
+                        ()=>trial==null || trial.Done || trial.Gate>k);
+                    FieldNeed(trial!=null,"still flying");
+                }
+                yield return Hold(48);
+                int site=ShoreVisit.Heart(0);
+                FieldNeed(trial==null && rain.StageReady(0) && rain.NextMain(0)==site,"cage available");
+                yield return Follow("return to the hare",()=>Site(site),()=>kin.Nearest(rain,p,3.35f)==site);
+                yield return Hold(36,KeyCode.LeftShift);
+                yield return Hold(15);
                 FieldNeed(grounded && self.Walking && kin.Nearest(rain,p,4.25f)==site,"first witness in reach");
                 RenderProof(Path.Combine(root,"Witness.png"));
                 uiClickE=true;
-                yield return Hold(72);
-                FieldNeed(visitShore.Site==site && visitShore.Choosing && grounded,"quiet beside the hare");
+                yield return Hold(24);
+                FieldNeed(visitShore.Site==site && visitShore.Choosing && grounded,"choose the light beside the hare");
                 var hare=kin.Witness(site).Point;
                 var frame=view.WorldToViewportPoint(hare);
                 var eye=view.transform.position;
@@ -372,27 +420,112 @@ public sealed partial class IslandGame {
                 Debug.Log($"VALE stopped {p:F3} eye {eye:F3} hare {hare:F3} screen {frame:F3} obstacle {obstruction.collider?.name}");
                 RenderProof(Path.Combine(root,"Wait.png"));
                 FieldNeed(!hidden && frame.z>0 && frame.x>.1f && frame.x<.9f && frame.y>.18f && frame.y<.88f,
-                    "hare visible over the bridge");
+                    "hare visible in the clearing");
                 if(Array.IndexOf(Environment.GetCommandLineArgs(),"-film")>=0)yield return Hold(39);
                 bool homeLight=Array.IndexOf(Environment.GetCommandLineArgs(),"-homeLight")>=0;
                 uiClickE=!homeLight;uiClickF=homeLight;
                 yield return Hold(13);
                 FieldNeed(duel.Active && duel.Chapter==0 && !rain.Restored(0,site),"ink separated, reward pending");
                 RenderProof(Path.Combine(root,"Ink.png"));
-                int casts=0;
-                for(int i=0;i<360 && duel.Active;i++){
-                    ReviewControls.Frame(left:true);
+                int casts=0,blocks=0,counters=0,fightFrames=0;
+                bool early=Array.IndexOf(Environment.GetCommandLineArgs(),"-earlyGuard")>=0;
+                bool Incoming(){
+                    if(early)return duel.InDanger(p);
+                    foreach(var shot in duel.Sparks){
+                        if(shot.Friendly || shot.Life<=0 || shot.Delay>0)continue;
+                        var gap=p+Vector3.up-shot.At;
+                        if(Vector3.Dot(gap,shot.Velocity)>0 && gap.magnitude<.89f+.125f*shot.Velocity.magnitude)return true;
+                    }
+                    return false;
+                }
+                for(int i=0;i<3600 && duel.Active;i++){
+                    // Blocking and being knocked down both cancel the trigger.
+                    // Release and re-press it rather than leaving a held button latched.
+                    bool guard=duel.Counter<=0 && Incoming();
+                    bool swing=!guard && duel.Retry<=0 && i%29!=28;
+                    ReviewControls.Frame(guard?KeyCode.F:KeyCode.None,left:swing);
                     yield return null;
                     if(duel.Shot && ++casts==1)RenderProof(Path.Combine(root,"Cast.png"));
+                    if(duel.Parried)blocks++;
+                    if(duel.Countered && ++counters==1)RenderProof(Path.Combine(root,"Riposte.png"));
+                    fightFrames++;
+                    if(i%300==0 && duel.Active)Debug.Log($"VALE fight frame {i} casts {casts} blocks {blocks} health {duel.Hearts} target {duel.Foes[0].Hearts}");
                 }
                 ReviewControls.Frame();
                 yield return Hold(26);
-                FieldNeed(casts>0 && !duel.Active && grounded && rain.Restored(0,site) && rain.MainSteps(0)==1,
-                    $"first purification in {casts} casts");
+                FieldNeed(casts>0 && !duel.Active && grounded && rain.Restored(0,site) && rain.CanDive(0),
+                    $"first purification in {casts} casts, {blocks} blocks and {counters} ripostes, {fightFrames/30f:F2}s at simulated 30 Hz");
+                FieldNeed(early || counters>0,"full counter in the forest");
                 var saved=new RainStory(true);
                 FieldNeed(saved.Shore(0)==rain.Shore(0) && saved.FirstLight==(homeLight?2:1)
-                    && saved.NextMain(0)==BreezeTrial.Site(0),"first choice saved and second objective available");
+                    && saved.NextMain(0)<0 && saved.CanDive(0) && saved.Chord(0)==7,"first choice and diving saved");
                 RenderProof(Path.Combine(root,"Clear.png"));
+                if(Array.IndexOf(Environment.GetCommandLineArgs(),"-firstSea")>=0){
+                    bool fromBridge=Array.IndexOf(Environment.GetCommandLineArgs(),"-bridgeDive")>=0;
+                    if(fromBridge){
+                        var bridge=meadow.chart.Home(0);
+                        yield return Follow("return to root bridge",()=>bridge+Vector3.up,()=>
+                            new Vector2(bridge.x-p.x,bridge.z-p.z).sqrMagnitude<2.25f);
+                    }
+                    var spring=Spring(0,inlet:true);
+                    var basin=meadow.pools.At(spring);
+                    FieldNeed(basin!=null && !basin.shallow && (!fromBridge || basin.spring),"find deep water");
+                    var center=Spring(0);
+                    FieldNeed(center==basin.At(0,0) && Place.Deck(spring.x,spring.z)<spring.y &&
+                        (basin.spring?Place.Deck(center.x,center.z)>center.y &&
+                            RainBell.VeilScale(false,0,center,p,null).y<.12f:center==spring),
+                        "guide targets open water in the same basin");
+                    yield return Follow("find the inlet",()=>spring+Vector3.up*2,()=>
+                        new Vector2(spring.x-p.x,spring.z-p.z).sqrMagnitude<.96f);
+                    yield return Hold(8);
+                    for(int n=0;n<210 && !deep.Active;n++){
+                        stepKey=KeyCode.LeftShift;yield return null;
+                    }
+                    yield return Hold(17);
+                    FieldNeed(deep.Active && deep.Isle==0 && !passage.Returning,$"dive from the bank at {p:F2} toward {spring:F2}");
+                    IEnumerator SwimTo(string name,Func<Vector3> spot,Func<bool> ready){
+                        for(int n=0;n<780 && !ready() && deep.Active;n++){
+                            var flow=deep.Guidance;
+                            var dest=flow!=null && flow.Ready?flow.Aim+Vector3.up:spot();
+                            Vector3 delta=dest-p-Vector3.up;
+                            float along=new Vector2(delta.x,delta.z).magnitude;
+                            if(along>.1f)yaw=Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg;
+                            pitch=-Mathf.Clamp(Mathf.Atan2(delta.y,along)*Mathf.Rad2Deg,-65,55);
+                            stepKey=along>.08f?KeyCode.W:KeyCode.None;
+                            stepModifier=along>.08f || Mathf.Abs(delta.y)<.1f?KeyCode.None:
+                                delta.y>0?KeyCode.Space:KeyCode.LeftShift;
+                            if(n%150==0)Debug.Log($"VALE swim {name} at {p:F2} to {spot():F2} via {dest:F2}");
+                            yield return null;
+                        }
+                        stepModifier=stepKey=KeyCode.None;
+                        if(!ready())RenderProof(Path.Combine(root,"Reef.png"));
+                        FieldNeed(deep.Active && ready(),name+" at "+p);
+                    }
+                    yield return SwimTo("cross water hoop",()=>Note(0),()=>rain.Chord(0,true)==1);
+                    yield return SwimTo("catch light",()=>Note(1),()=>rain.Chord(0,true)==3);
+                    yield return SwimTo("find last pillar",()=>Note(2),()=>(Note(2)-p-Vector3.up).sqrMagnitude<7);
+                    uiClickE=true;yield return Hold(6);
+                    FieldNeed(rain.Chord(0,true)==7 && !rain.Free(0),"three lights open the seal");
+                    yield return SwimTo("return to the shell",()=>deep.Encounter,()=>SealReady);
+                    yield return Hold(6);
+                    RenderProof(Path.Combine(root,"Shell.png"));
+                    ReviewControls.Frame(left:true);
+                    yield return Hold(4);ReviewControls.Frame();
+                    FieldNeed(rain.Free(0) && dew.Owns(RainGifts.Plan(0)) && dew.Owns(RainGifts.Jewel(0)),"cut chain and collect both receipts");
+                    for(int n=0;n<600 && deep.Active;n++){
+                        stepKey=KeyCode.Space;yield return null;
+                    }
+                    yield return Hold(63);
+                    FieldNeed(!deep.Active && rain.Wander && FlightRules.Height(rain)==15,"swim to daylight");
+                    FieldNeed(Sunbreak>.74f && Shader.GetGlobalVector(Daylight).x<.28f,"golden break through the night");
+                    RenderProof(Path.Combine(root,"Homecoming.png"));
+                    yield return Hold(145);
+                    FieldNeed(!Surfacing && Sunbreak==0 && dawnView==0,"regular daylight and camera restored");
+                    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-midnight")>=0){
+                        FieldNeed(Shader.GetGlobalVector(Daylight).x>.75f,"local midnight restored");
+                        RenderProof(Path.Combine(root,"Night.png"));
+                    }
+                }
             }
         }finally{
             ReviewControls.Stop();

@@ -76,13 +76,18 @@ public sealed class CloudFlight {
     }
 }
 
-// Seven seas open the last encounter. Only the saved answer at the old
-// door opens free flight, independently of the co-op partner and seeds.
+// Story powers are independent. A cloud visit and a bell encounter use
+// different movement rules, even when both destinations are available.
 internal static class FlightRules {
     internal const float Close=3.4f, CoastLimit=69f, PlateRadius=2.57f;
-    internal static bool Free(RainStory story)=>story.Clear && story.Healed && story.HomeAnswered;
+    internal static bool Free(RainStory story)=>story.Wander && story.Free(4);
+    internal static float Height(RainStory story)=>story.Wander?15:LowFlight.Height;
+    internal static bool Rider(RainStory story)=>story.Wander && story.Free(2);
+    internal static bool Deep(RainStory story)=>story.Wander && story.Free(3);
+    internal static bool Shatter(RainStory story)=>story.Wander && story.Free(1);
+    internal static bool Star(RainStory story)=>story.Wander && story.Free(5);
     internal static bool BellVisit(RainStory story,bool letter)=>
-        story.Clear && letter && !story.Healed;
+        story.Awake && letter && !story.Healed;
     // The braid is bolted to the forward edge. Board from the open
     // half of the disk so the rider never has to cross its crossbar.
     internal static bool OnPlate(Vector3 flat)=>flat.z<=.43f &&

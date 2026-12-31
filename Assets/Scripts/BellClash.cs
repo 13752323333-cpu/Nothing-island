@@ -48,6 +48,9 @@ public sealed partial class IslandGame {
         if(duel.Parried){Ring();self.Cue(SpiritGestures.Gesture.CatchLight);}
         if(duel.Hit)bell.PlayOneShot(meadow.stories.BronzeVoice,.16f);
         if(state==InkDuel.End.Playing)return false;
+        return FinishClash(state);
+    }
+    bool FinishClash(InkDuel.End state){
         bool skyFight=duel.Sky;
         int chapter=duel.Chapter;
         signs.defense=duel.defense;
@@ -64,7 +67,7 @@ public sealed partial class IslandGame {
             narrator.Listen(state==InkDuel.End.Soothed?"你看它手上的印子。跟我的一样。我们一起松手吧。":
                 "两边的翅膀散开了。里面那个一直拽着绳子的人……是我。");
         }else{
-            GrantShore(chapter,ShoreVisit.Heart(chapter),firstGift,chapter!=0 && state==InkDuel.End.Soothed);
+            GrantShore(chapter,ShoreVisit.Heart(chapter),firstGift,state==InkDuel.End.Soothed);
         }
         return true;
     }

@@ -141,7 +141,9 @@ internal static class WindChecks {
         shell.Advance(.1f,2,0,false);
         string before=WindStory.Tide(shell);
         for(int j=0;j<60;j++)shell.Advance(.1f,2,0,false);
-        Require(shell.Revealed && before!=null && WindStory.Tide(shell)!=before,"waiting at the shell");
+        Require(!shell.Revealed && shell.Touch(),"shell needs the traveller");
+        shell.Advance(1,2,.8f,false);
+        Require(shell.Revealed && before!=null && WindStory.Tide(shell)!=before,"knocking at the shell");
         var key=new TideMoment(TideMoment.Bubbles);
         key.Advance(.1f,2,0,false);
         string locked=WindStory.Tide(key);

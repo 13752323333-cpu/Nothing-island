@@ -8,6 +8,14 @@ internal static class RainFinale {
     public const float Drop=16.25f, Shower=17.45f;
     public static float Ease(float t,float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,t));
     public static float Beat(int i)=>5.72f+i*.88f;
+    // The four-sea cut uses the full wide shot without revealing a reply
+    // from an island the traveller has not restored yet.
+    internal static float Beat(RainStory story,int i){
+        if(!story.Free(i))return -1;
+        int ordinal=DewLedger.Count(story.Mask&((1<<i)-1));
+        return Beat(0)+Spacing(story)*ordinal;
+    }
+    internal static float Spacing(RainStory story)=>(Beat(6)-Beat(0))/Max(1,story.Count-1);
     public static string Reply(int i){
         switch(i){
             case 0:return "我自己来。";

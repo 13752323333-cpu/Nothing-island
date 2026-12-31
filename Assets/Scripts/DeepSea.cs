@@ -8,6 +8,11 @@ using Pool=IslandPools.Pool;
 public sealed partial class DeepSea : IDisposable {
     public const float Surface=-160, Radius=106;
     public static readonly string[] Themes={"害怕","遗憾","思念","释怀","期待","孤独","秘密"};
+    internal bool Swift {get;private set;}
+    internal void ClearSight(bool enabled){
+        Swift=enabled;
+        mat.SetFloat("_ClearSight",enabled?1:0);
+    }
     internal Material WaterMaterial=>mat;
     public static readonly string[] Names={"候潮海","回声阶海","双生海沟","落英海","长灯海","镜渊","深苇海"};
     public static readonly string[] Sites={"望潮月门","沉没书库","连心拱桥","离岸神社","守望灯塔","倒影星盘","沉苇廊"};
@@ -25,6 +30,10 @@ public sealed partial class DeepSea : IDisposable {
         int i=Mathf.RoundToInt(p.x/300+2.5f);
         return i>=0 && i<Names.Length && Mathf.Abs(p.x-Center(i).x)<130?i:-1;
     }
+    // Allow for both the root mesh and the swimmer's half-metre radius.
+    // The centre of this basin is underneath the bridge.
+    internal static Vector3 Inlet(Pool lake)=>lake.spring && lake.isle==0?
+        lake.At(-Mathf.PI*.5f,.53f):lake.At(0,0);
     public static bool CanDive(Pool pool,Vector3 p)=>pool!=null&&!pool.shallow && pool.level-p.y>2.05f;
     public static Vector3 Arrival(int i)=>Center(i)+new Vector3(0,-9,-45);
     public bool Active=>isle>=0;
@@ -143,6 +152,7 @@ public sealed partial class DeepSea : IDisposable {
         move.y=up?1:down?-1:move.y;
         float drag=water!=null && water.Active?water.Resistance(motor.Feet):0;
         float rate=(fast?TravelPace.DiveQuick:TravelPace.Dive)*(1-.29f*drag);
+        if(water!=null && water.Swift)rate*=fast?1.52f:1.26f;
         if(drag>0)drift*=Mathf.Exp(-1.11f*drag*dt);
         drift=Vector3.MoveTowards(drift,Vector3.ClampMagnitude(move,1)*rate,dt*(fast?29:22));
         return motor.Dive(ref drift,dt);

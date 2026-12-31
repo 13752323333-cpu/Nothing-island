@@ -17,7 +17,9 @@ public sealed partial class IslandGame {
         if(!TalkingToLocal || tradeOpen || dew==null || duel.Active){CloseLesson();return false;}
         if(lessonHost<0){
             if(!lessonRequest && !Input.GetKeyDown(KeyCode.K))return false;
-            lessonRequest=false;lessonHost=villagers.Index;
+            lessonRequest=false;
+            if(!rain.Wander){Say("净化雾杉岛后可向村民学习卷轴");return true;}
+            lessonHost=villagers.Index;
             lessonTab=!dew.Studied(InkManual.Lesson(lessonHost))?0:
                 !dew.Studied(InkManual.Sequel(lessonHost))?1:2;
             villageClick=IslandFolk.Choice.None;
@@ -58,7 +60,7 @@ public sealed partial class IslandGame {
         if(TabButton(new Rect(x+36,y+14,134,38),"正卷",lessonTab==0))lessonTab=0;
         if(TabButton(new Rect(x+177,y+14,134,38),"续卷",lessonTab==1))lessonTab=1;
         if(TabButton(new Rect(x+318,y+14,134,38),"武器",lessonTab==2))lessonTab=2;
-        DrawStyledText(new Rect(x+468,y+16,282,34),"持有   "+dew.dew+" 雨露",text,17,UiGold,1);
+        DrawStyledText(new Rect(x+468,y+16,282,34),"雨露 "+dew.dew+"    ·    卷页 "+dew.scrollLeaves,text,17,UiGold,1);
         Hairline(x+34,y+59,718);
         y+=58;
         void Line(float l,float t,float width,string value,int size,Color tint)=>
@@ -69,7 +71,7 @@ public sealed partial class IslandGame {
         bool arm=lessonTab==2;
         bool owned=arm?dew.OwnWeapon(weapon):dew.Studied(id);
         bool locked=lessonTab==1 && !dew.Studied(InkManual.Lesson(lessonHost));
-        int cost=arm?item.Price:InkManual.Price(id);
+        int cost=arm?item.Price:dew.Tuition(id);
         bool poor=!owned && dew.dew<cost;
         if(inspect)ShowGoods(x-248,y-58,arm?weapon:id,arm);
         if(arm)WeaponSeal(new Rect(x+38,y+29,66,66),weapon,1);
@@ -84,7 +86,7 @@ public sealed partial class IslandGame {
         Line(38,202,710,arm?WeaponTiming(item)+"   ·   "+InkDuel.Reply(weapon):note!=null?"三秒内连用    ·    "+note:
             "按住右键打开四式轮盘，指向招式后松开。",16,UiIvory);
         int key=arts.Key(id);
-        string status=locked?"先购买「"+InkManual.Name(InkManual.Lesson(lessonHost))+"」正卷，再购买续卷。":
+        string status=!arm && !poor && id==InkManual.Bloom && FlightRules.Star(rain)?"星辉净莲    ·    清除来袭飞刺，追加四束星光，定住群敌。":locked?"先购买「"+InkManual.Name(InkManual.Lesson(lessonHost))+"」正卷，再购买续卷。":
             poor?"还差 "+(cost-dew.dew)+" 雨露    ·    每岛首次采到一种外圈草药可得 3 雨露，也可交付草药赚取。":
             !owned?arm?"购买后立即装备。交锋外在手记按 Q 可换回徒手或已购武器。":"购买后永久习得，自动装入空位。四格已满时在手记按 Q 调换。":
             arm?arts.Weapon==weapon?"已装备    ·    法器和四式轮盘保持不变。":"已购买    ·    可免费换上。":
@@ -93,7 +95,7 @@ public sealed partial class IslandGame {
         Line(38,243,711,status,17,poor || locked?UiCoral:UiGold);
         Hairline(x+34,y+289,718);
         if(ActionButton(new Rect(x+36,y+311,140,45),"B    返回")){CloseLesson();return;}
-        Line(207,316,216,owned?"已购入":cost+" 雨露    ·    永久",17,UiGold);
+        Line(198,316,257,owned?"已购入":cost+(!arm && dew.scrollLeaves>=2?" 雨露 + 卷页 ×2 · 半价":" 雨露    ·    永久"),17,UiGold);
         string label=locked?"需先购买正卷":poor?"雨露不足":!owned?arm?"回车   购买并装备":"回车   购买并习得":
             arm?arts.Weapon==weapon?"已装备":"回车   换上武器":"已习得";
         bool enabled=!locked && !poor && (!owned || arm && arts.Weapon!=weapon);

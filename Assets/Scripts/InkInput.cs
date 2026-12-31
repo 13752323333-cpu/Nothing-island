@@ -58,7 +58,7 @@ public sealed partial class IslandGame {
         }
         face=MoveTowardsAngle(face,goal,dt*570);
     }
-    bool HandsFree=>!PackBlocking && !menu && !journalOpen && !dewOpen && !landscaping && !Visiting && !TalkingToLocal &&
+    bool HandsFree=>!InStorm && !PackBlocking && !menu && !journalOpen && !dewOpen && !landscaping && !Visiting && !TalkingToLocal &&
         !study.Showing && !ritual.Talking && !ritual.Performing && !ritual.Raising && !visitShore.Active &&
         trial==null && transfer<0 && !takingPhoto && !passage.Returning && passage.Cover<.01f &&
         !Surfacing && (!deep.Active || !deep.Story.Reading);
@@ -133,7 +133,7 @@ public sealed partial class IslandGame {
         primaryFire=shot && signs.Interval<=0 && pressedSign==0;
         if(!primaryFire && pressedSign==0)return;
         if(duel.Active)return;
-        if(CanSeekInk && (primaryFire || InkSigns.Offensive(pressedSign))){
+        if(CanSeekInk && (primaryFire?!TargetingSeal():InkSigns.Offensive(pressedSign))){
             CheckInkWave();
             FindInk(true);
             var prey=inkSearch.Aim;

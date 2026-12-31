@@ -459,6 +459,9 @@ public sealed partial class Meadow {
     internal readonly SkyIslands sky;
     internal float? villageDusk;
     public void Step(float t,Transform cam,Vector3 p,int mask,int onIsland) {
+        // The seventh shore uses HiddenCove terrain. Echo cave transitions
+        // can pass its story index, which has no mainland wildlife bank.
+        if(onIsland>=chart.islands.Length)onIsland=-1;
         sky.Follow(p);
         sky.TurnMill(p,t,wake.Guest(out var visitorFeet)?visitorFeet:(Vector3?)null);
         int visible=IslandWeather.Nearby(chart,p,onIsland);

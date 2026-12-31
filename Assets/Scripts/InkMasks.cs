@@ -4,7 +4,7 @@ using static ForestMesh;
 
 // The face is a hollow-looking seed. The mantle unfolds into a wing pair.
 // Each shade shares one baked pair and one face with its siblings.
-internal sealed class InkMasks : System.IDisposable {
+internal sealed partial class InkMasks : System.IDisposable {
     readonly Transform[] face=new Transform[3],wings=new Transform[6];
     readonly Material ink;
     InkFootprint trace;
@@ -101,6 +101,7 @@ internal sealed class InkMasks : System.IDisposable {
         wing=w.Bake("逆雨 · 翅");
         drop=new ForestMesh(421).InkDrop();
         pool=new Material(Resources.Load<Shader>("InkBlot"));
+        lacquer=new Material(Resources.Load<Shader>("RainRelief"));
         Transform Part(Transform parent,Mesh shape){
             var go=new GameObject(shape.name);
             go.transform.SetParent(parent,false);
@@ -117,6 +118,7 @@ internal sealed class InkMasks : System.IDisposable {
             face[i]=Part(null,mask);
             for(int k=0;k<2;k++){
                 var o=wings[2*i+k]=Part(face[i],wing);
+                oldWings[2*i+k]=o.GetComponent<MeshRenderer>();
                 int s=k==0?1:-1;o.localScale=new Vector3(s,1,1);o.localPosition=s*X*.39f;
             }
             face[i].gameObject.SetActive(false);
@@ -127,6 +129,7 @@ internal sealed class InkMasks : System.IDisposable {
         bool reset=lastAge<0 || elapsed<0 || elapsed>.22f;
         lastAge=duel.Active?duel.Age:-1;
         ink.SetFloat("_WindTime",duel.Age);
+        if(duel.Guardian)SetLacquer(duel);
         int form=duel.Active && duel.Giant && duel.Foes[0].Hearts>0?(int)duel.Threat.Form:0;
         if(form>0){trace??=new InkFootprint();trace.Draw(duel);}
         else trace?.Hide();
@@ -140,16 +143,17 @@ internal sealed class InkMasks : System.IDisposable {
             var body=face[i];
             var foe=duel.Foes[i];
             bool active=duel.Active && i<duel.Count && foe.Hearts>0 && (!duel.Giant || duel.Morph<.84f);
-            bool liquid=duel.Wild || duel.Chapter==0;
+            bool liquid=duel.Wild || duel.Giant || duel.Chapter==0 || duel.Guardian && duel.Chapter==1;
             if(body.gameObject.activeSelf!=(active && !liquid))body.gameObject.SetActive(active && !liquid);
             var blot=drops[i];
             if(blot.gameObject.activeSelf!=(active && liquid))blot.gameObject.SetActive(active && liquid);
-            if(!active){pressure[i]=0;continue;}
+            if(!active){pressure[i]=0;DressShade(duel,i,false,0,0);continue;}
             float warning=duel.Lull>0?0:foe.Warning;
             // Open slowly, release quickly. The straight HUD forecast
             // stays on the actual lock point throughout the recoil.
             float tension=pressure[i]=reset?warning:MoveTowards(pressure[i],warning,elapsed*5.4f);
             float recoil=Max(0,tension-warning);
+            DressShade(duel,i,true,tension,recoil);
             float shock=Clamp01(foe.Flash/.28f);
             if(liquid){
                 float phase=duel.Age*2.4f+i*1.37f;
@@ -157,6 +161,7 @@ internal sealed class InkMasks : System.IDisposable {
                 float arch=.18f*tension-.217f*recoil-.16f*shock;
                 float scale=duel.Count==1?.98f:duel.Protected && i==0?1.12f:.79f;
                 if(duel.Giant)scale*=1-SmoothStep(0,1,duel.Morph/.84f);
+                else if(duel.Guardian)scale*=duel.Chapter==0?1.58f:1.18f;
                 else if(duel.Threat.Deep)scale*=1.23f;
                 blot.position=foe.Position;
                 if((eye-blot.position).sqrMagnitude>.0001f)
@@ -175,7 +180,7 @@ internal sealed class InkMasks : System.IDisposable {
             if(to.sqrMagnitude>.001f)
                 body.rotation=Quaternion.LookRotation(to)*Quaternion.Euler(12*tension-18*recoil-10*shock,0,4*Sin(beat*.47f));
             body.position=foe.Position;
-            float size=duel.Sky && i==0?1.64f:duel.Chapter==5?.66f:.82f;
+            float size=duel.Guardian && i==0?1.51f:duel.Sky && i==0?1.64f:duel.Chapter==5?.66f:.82f;
             body.localScale=Vector3.one*(size*(1+.126f*tension-.18f*shock)*SmoothStep(.01f,1,duel.Age*1.51f));
             float flap=Sin(beat)*Lerp(24,7,tension)+tension*33-56*recoil;
             float sweep=11+13*Sin(beat-.63f)+21*tension-33*recoil;
@@ -185,7 +190,7 @@ internal sealed class InkMasks : System.IDisposable {
         }
     }
     public void Dispose(){
-        trace?.Dispose();
+        trace?.Dispose();FreeGarb();
         foreach(var shape in giants)shape?.Dispose();
         foreach(var f in face)if(f)IslandResources.Free(f.gameObject);
         foreach(var blot in drops)if(blot)IslandResources.Free(blot.gameObject);

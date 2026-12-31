@@ -52,7 +52,7 @@ public sealed class RainPrologue : MonoBehaviour {
     internal void Attach(IslandGame owner,Camera camera){
         game=owner;
         eye=camera;
-        if(PlayerPrefs.GetInt(Seen,0)==0)Begin();
+        // Start at the root bridge with full control. The narrated film remains on the pause menu.
     }
     internal void Begin(){
         if(active || !game || !eye)return;

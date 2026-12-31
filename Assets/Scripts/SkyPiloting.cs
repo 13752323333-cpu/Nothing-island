@@ -15,12 +15,12 @@ public sealed partial class IslandGame {
     float wingView,rideTurn,rideSlope,skyHintAt,skyResultUntil;
     bool skyPanel;
     int skyTab,skyPick,rideRequest=-1;
-    bool CanFlyWith=>FlightRules.Free(rain) && !deep.Active && !swimming && !sailing &&
+    bool CanFlyWith=>FlightRules.Rider(rain) && !InStorm && !AtBellStage && !deep.Active && !swimming && !sailing &&
         !ritual.Talking && !ritual.Raising && !ritual.Performing && trial==null && !duel.Active &&
         !Visiting && !TalkingToLocal && !visitShore.Active && transfer<0 && !study.Showing &&
         !FollowingAnimal && passage.Cover<.01f && !landscaping && !takingPhoto;
     bool AboveClouds=>aloft || ride.Active || p.y>=70 && !grounded;
-    bool AirBook=>DewReady && AboveClouds && CanFlyWith && !journalOpen && !menu && !dewOpen && !PackBlocking && !hidden;
+    bool AirBook=>DewReady && FlightRules.Free(rain) && AboveClouds && CanFlyWith && !journalOpen && !menu && !dewOpen && !PackBlocking && !hidden;
     bool NewSeat=>ride.Seated && (ride.FreeHelm || ride.Index>=Upper);
     void ClearSky(){
         skyPanel=false;rideRequest=-1;skyZoom=skyZoomTarget=1;
@@ -56,7 +56,7 @@ public sealed partial class IslandGame {
     }
     // G boards the animal in reach. The book explicitly requests a species.
     bool TakeSkySeat(int preference){
-        if(!CanFlyWith || !AboveClouds)return false;
+        if(!CanFlyWith || !FlightRules.Free(rain) || !AboveClouds)return false;
         int id=NearbySteed(preference,out var live);
         if(id<0){Say("附近没有同伴    ·    升到云海再呼唤");return false;}
         if(ride.Active)ReleaseRay();
@@ -95,6 +95,22 @@ public sealed partial class IslandGame {
         Say(SkyJourney.Name(route)+"    ·    穿过首门起跑");
         return true;
     }
+    float SeatHeadroom(){
+        if(FlightRules.Free(rain))return 2;
+        float ground=GroundForFlight(p);
+        float cap=Min(FlightRules.CoastLimit,(ground> -90?ground:0)+FlightRules.Height(rain));
+        return Max(0,cap-p.y);
+    }
+    void CallYoungRay(){
+        float room=IslandContact.Reach(p+Vector3.up*.65f,Vector3.up,2.12f,.46f);
+        if(room<1.45f){Say("到树冠外的开阔处呼唤云鳐");return;}
+        p+=Vector3.up*Min(Min(room,1.55f),SeatHeadroom());
+        ride.Summon(p,yaw,Rear);
+        ResetHands();rest=grounded=swimming=aloft=false;
+        current=resident=haven=-1;velocity=Vector3.zero;up=opening=0;
+        flight.Reset();helpWind.Reset();Ring();
+        Say("云鳐应召    ·    WASD 驾驭    ·    E 疾掠    ·    G 离鞍");
+    }
     void LeaveCompanion(){
         string who=CloudSaddle.Name(ride.Index);
         bool racing=skyTrip.Active && skyTrip.Race && skyTrip.Step>0;
@@ -104,12 +120,15 @@ public sealed partial class IslandGame {
     void ReleaseRay(){
         if(ride.Seated){
             float room=IslandContact.Reach(p+Vector3.up*.85f,Vector3.up,1.58f,.61f);
-            p+=Vector3.up*room;
+            p+=Vector3.up*Min(room,SeatHeadroom());
         }
         ride.End();p=motor.Reset(p,false);
         grounded=swimming=rest=false;velocity=Vector3.zero;up=travelSpeed=0;
         aloft=p.y>=105;
-        if(!aloft)meadow.chart.Floor(p,out current);
+        if(!aloft){
+            meadow.chart.Floor(p,out current);
+            if(HiddenCove.Above(p))current=HiddenCove.Index;
+        }
         skyTrip.Dismount();helpWind.Reset();flight.Reset();
     }
     void FollowRay(float dt){
@@ -135,7 +154,10 @@ public sealed partial class IslandGame {
 #endif
         bool g=Input.GetKeyDown(KeyCode.G);
         if(g && ride.Active){LeaveCompanion();return true;}
-        if(g && CanFlyWith && AboveClouds)TakeSkySeat(-1);
+        if(g && CanFlyWith){
+            if(FlightRules.Free(rain) && AboveClouds)TakeSkySeat(-1);
+            else CallYoungRay();
+        }
         if(!ride.Active)return false;
         if(Input.GetKeyDown(KeyCode.Backspace) && RetryRace())return true;
         if(ride.Seated && Input.GetKeyDown(KeyCode.Z) && skyTrip.ReleaseWind()){
@@ -173,7 +195,15 @@ public sealed partial class IslandGame {
         }
         var priorTurn=drive.Rotation;
         hand.rush=skyTrip.Power;hand.sail=skyTrip.Trim;
-        p=drive.Step(ride.Index,dt,p,hand,flight.boost);
+        if(!aloft && ride.Index==2){
+            float ground=GroundForFlight(p);
+            float floor=ground> -90?ground+1.28f:-7;
+            float cap=FlightRules.Free(rain)?SkyReins.Cap:Min(FlightRules.CoastLimit,(ground> -90?ground:0)+FlightRules.Height(rain));
+            if(p.y<floor)hand.vertical=1;
+            p=drive.Step(ride.Index,dt,p,hand,flight.boost,true,floor,cap);
+            if(p.y>=105 && FlightRules.Free(rain))aloft=true;
+            if(meadow.chart.NeedsRescue(p)){Return(home);return;}
+        }else p=drive.Step(ride.Index,dt,p,hand,flight.boost);
         travelSpeed=drive.Speed;face=drive.Heading;
         ride.SetSeat(p,Rear);
         Vector3 next=CloudFlight.Nearest(p,prior,2*CloudFlight.HalfSpan);
@@ -230,6 +260,8 @@ public sealed partial class IslandGame {
             1+.04f*skyTrip.Step+.08f*Min(4,skyTrip.Streak):1+.065f*skyTrip.Step);
     }
     float SkyBoom(float dt,float lens,float normal){
+        guardianRoom=MoveTowards(guardianRoom,GuardianArm,dt*(duel.Active?8.2f:3.8f));
+        normal+=guardianRoom;
         if(ride.Seated && !skyPanel && !menu && !PackBlocking && !journalOpen && !dewOpen && !FollowingAnimal)
             skyZoomTarget=Clamp(skyZoomTarget*Exp(-UnityEngine.Input.mouseScrollDelta.y*.14f),.165f,1.8f);
         skyZoom=Lerp(skyZoom,skyZoomTarget,1-Exp(-dt*9));
@@ -272,7 +304,7 @@ public sealed partial class IslandGame {
     }
     void FlyWithAnimals(float dt,bool together,BreezeRoom.Pose otherPose){
         if(!together || otherPose.steed==0)guestMount=-1;
-        bool clear=p.y<54 || deep.Active || AtBellStage || !FlightRules.Free(rain);
+        bool clear=deep.Active || AtBellStage || !ride.Active && guestMount<0 && (p.y<54 || !FlightRules.Free(rain));
         if(clear && caravan==null)return;
         if(clear && skyTrip.Active)skyTrip.End();
         caravan??=new SkyCaravan(meadow.wild.ports.shoal,winds);

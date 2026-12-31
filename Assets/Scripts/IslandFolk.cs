@@ -43,15 +43,6 @@ internal sealed partial class IslandFolk {
         "对，就这样。等它游过手指，那边便是回家的方向。沿途，别忘了抬头。",
         "门轴我早就上过油了。这把钥匙还在，怕她哪天回来，伸手摸不着。"
     };
-    static readonly string[] heartHint={
-        "去看看小野兔。它一害怕就会缩起耳朵，在它身边多停一会儿。",
-        "空椅子上还留着一封信。凑近些，看看纸上最后那几个字。",
-        "去找归途灯。别急着走，先让对岸的人看清你的光。",
-        "去星瓣花底下接一瓣落花吧。手放稳了，它会自己飘过来。",
-        "旧风铃还挂在树间。听听看，它每次开口前都会停一小会儿。",
-        "先去找蓝尾雀。它在岸上等着，有一句歌，怎么也没敢唱完。",
-        "去空椅子那儿吧。坐下的人，才能听清门里传出来的声音。"
-    };
     static readonly string[] toyHint={
         "去转转垂铃风车。跟着亮起的花环跑，拐弯时按 E 就能找回方向。",
         "去四镜信架那儿。转左下那枚金镜时，记得看一眼右上角。",
@@ -72,6 +63,8 @@ internal sealed partial class IslandFolk {
     // The same visit can have a different meaning after a choice on shore.
     // Read only the existing story flags, including saves made before this cast.
     string Greeting(RainStory story){
+        if(celebrating && story.Free(Index))
+            return after[Index]+"  "+(story.Extras(Index)>0?"我给你留了一份回晴礼，到小铺来看看。":"再听一桩岛上的小事吧，我给你备一份回晴礼。");
         if(AtResidence){
             var visit=visits[Index];
             return (Index==6?story.HomeAnswered:story.Free(Index))?visit.again:visit.hello;
@@ -122,28 +115,33 @@ internal sealed partial class IslandFolk {
         return arrival[Index];
     }
     string Directions(RainStory story,bool letterComplete,int marked){
-        bool goHome=story.Healed?!story.HomeAnswered:!letterComplete;
-        int nextPort=story.Clear?(goHome?0:-1):story.Frontier;
+        bool goHome=story.Healed?story.Clear && !story.HomeAnswered:!letterComplete;
+        int nextPort=story.Awake && !story.LocalGoal(Index) && !story.Healed?(goHome?0:-1):story.Frontier;
         if(marked>=0 && marked!=Index && story.Open(marked) && marked!=nextPort){
             string goal=marked==6?HiddenCove.Name:IslandWoods.Names[marked];
             return "风看着你盖的印呢。按 C 去"+goal+"，要接着赶路，就在手记里再点一次那座岛。";
         }
-        if(story.Healed && !story.HomeAnswered)return Index==0?
+        if(story.FullRain && !story.HomeAnswered)return Index==0?
             "沿光路回那扇旧门去。敲两下，让里面的人知道，你回家了。":
             "风还给你留了一条路。按 C 回雾杉岛，去那扇旧门前敲两下。";
-        if(story.Healed)return "岛上的路都开了。到云海去吧，从高处望一眼你一路走过的地方。";
-        if(story.Clear && !letterComplete)return Index==0?
-            "七片海都回过信了。旧门里还有个孩子，去门前按 E，听听他的声音。":
+        if(story.FullRain)return "岛上的路都开了。到云海去吧，从高处望一眼你一路走过的地方。";
+        if(story.Awake && !story.Healed && !story.LocalGoal(Index) && !letterComplete)return Index==0?
+            "雨钟已经醒了。旧门里还有个孩子，去门前按 E，听听他的声音。":
             "信还没念完呢。按 C 回雾杉岛，到旧门前，听听那孩子最后一句话。";
-        if(story.Clear)return "听，钟声是从云上来的。按 C 到雨钟那儿，找一根旧红绳。";
+        if(story.Awake && !story.Healed && !story.LocalGoal(Index))return "听，钟声是从云上来的。按 C 到雨钟那儿，找一根旧红绳。";
         if(story.Free(Index) || !story.Open(Index)){
             int next=story.Frontier;
             var name=next==6?HiddenCove.Name:IslandWoods.Names[next];
             return "风正往"+name+"吹。回到路上按 C，跟着风过去，就能接着走了。";
         }
+        if(story.Chord(Index)!=7){
+            int k=0;
+            while((story.Chord(Index)&(1<<k))!=0)k++;
+            return RainRoute.Title(Index,false)+"。"+RainRoute.Help(RainRoute.TaskAt(Index,false,k),true)+"，三处都亮了再去找守护者。";
+        }
         int site=story.NextMain(Index);
-        if(site<0)return "岸上的事都办妥了。到潭心长按 Shift 潜下去，找一找「"+TideMoment.Titles[Index]+"」。";
-        return site==BreezeTrial.Site(Index)?toyHint[Index]:heartHint[Index];
+        if(site<0)return "岸上的事都办妥了。到深水处长按 Shift 潜下去，找一找「"+TideMoment.Titles[Index]+"」。";
+        return site==BreezeTrial.Site(Index)?toyHint[Index]:"去墨笼前找「"+RainGuard.Name(Index)+"」。"+RainGuard.Tip(Index);
     }
     internal void Close(){
         Showing=Page.Closed;Line=null;Age=0;listener=null;

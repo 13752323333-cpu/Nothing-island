@@ -35,7 +35,7 @@ internal sealed partial class RainRitual {
     public float Sweep=>brush.Distance;
     public float Dry=>brush.Dry;
     public bool ReadAgain(){
-        if(!story.Clear || Stage!=Act.Wander)return false;
+        if(!story.Awake || Stage!=Act.Wander)return false;
         Begin(Act.Letter);
         inkReplay=true;line=3;
         return true;

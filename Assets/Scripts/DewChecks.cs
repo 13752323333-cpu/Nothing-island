@@ -183,7 +183,7 @@ internal static class DewChecks {
         foreach(int ending in new[]{0,1,2}){
             for(int seas=0;seas<128;seas++)foreach(int answer in new[]{0,4}){
                 var record=new RainStory(false,seas|(ending<<7),memory:answer);
-                Require(FlightRules.Free(record)==(seas==127 && ending!=0 && answer==4),"old door gate");
+                Require(FlightRules.Free(record)==((seas&17)==17) && record.HomeAnswered==(seas==127 && ending!=0 && answer==4),"redwood and coda are independent");
             }
         }
         var d=RoundTrip(new DewLedger());
