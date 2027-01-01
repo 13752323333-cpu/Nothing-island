@@ -28,10 +28,6 @@ Thumbs.db
 /Assets/Resources/Grove/*
 !/Assets/Resources/Grove/Roots.png
 !/Assets/Resources/Grove/Roots.png.meta
-!/Assets/Resources/Grove/Underleaf.png
-!/Assets/Resources/Grove/Underleaf.png.meta
-!/Assets/Resources/Grove/Far.png
-!/Assets/Resources/Grove/Far.png.meta
 /Blender/*.blend
 /Assets/Resources/FengVoice/
 /Assets/Resources/FengVoice.meta
