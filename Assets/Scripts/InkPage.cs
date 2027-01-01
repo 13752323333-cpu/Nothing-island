@@ -95,16 +95,17 @@ public sealed partial class IslandGame {
         Vector3 point=host.Point;
         var d=point-p;
         Color accent=ForestMesh.C(InkMood.Hue[wash.Mood]);
-        var box=new Rect(w-286,118,260,84);
-        bool hover=box.Contains(Event.current.mousePosition);
-        Card(box,.91f,12,hover?UiBorderGold:UiBorderSoft,UiMistDeep);
-        InkFlower(box.x+26,box.y+25,14,accent,1);
-        DewText(box.x+48,box.y+8,208,host.Name+"  ·  "+dew.ThreatFor(host.Key,wash.Mood).Title,15,accent);
-        Hairline(box.x+18,box.y+43,224);
-        float turn=DeltaAngle(yaw,Atan2(d.x,d.z)*Rad2Deg);
-        string side=Abs(turn)<26?"前方":Abs(turn)>146?"身后":turn<0?"左边":"右边";
-        DewText(box.x+18,box.y+46,235,"X   循墨净化       "+side+"   "+RoundToInt(d.magnitude)+" m",15);
-        if(GUI.Button(box,GUIContent.none,GUIStyle.none))inkRequest=true;
+        if(HudDetails || d.sqrMagnitude<=7*7){
+            float top=HudDetails?(StudyNearby()<0?112:156):room.Online?115:70;
+            var box=new Rect(w-256,top,230,38);
+            Pill(box,.88f,UiMistDeep,UiBorderSoft);
+            InkFlower(box.x+21,box.center.y,11,accent,1);
+            float turn=DeltaAngle(yaw,Atan2(d.x,d.z)*Rad2Deg);
+            string side=Abs(turn)<26?"前方":Abs(turn)>146?"身后":turn<0?"左边":"右边";
+            string cue="X  净化"+host.Name+"   "+side+" "+RoundToInt(d.magnitude)+" 米";
+            DrawStyledText(new Rect(box.x+37,top,186,38),cue,textLeft,14,UiIvory,1);
+            if(GUI.Button(box,GUIContent.none,GUIStyle.none))inkRequest=true;
+        }
         var pt=view.WorldToViewportPoint(point+Vector3.up*(host.Radius*1.54f+.52f));
         float px=pt.x*w,py=(1-pt.y)*h;
         if(pt.z>.2f && px>302 && px<w-302 && py>164 && py<h-144)
@@ -112,48 +113,49 @@ public sealed partial class IslandGame {
     }
     void ChargeRow(Rect area){
         var arts=duel.Arts;
+        if(!arts.CanBloom && !HudDetails)return;
         float x=area.x+174,y=area.y+25;
-
         Color color=duel.Ready?UiGold:UiCeladon;
         DrawStyledText(new Rect(x,y-15,88,30),arts.CanBloom?"净莲 · "+InkWheel.Sides[arts.Key(InkManual.Bloom)-1]:"莲光",textLeft,16,color,1);
         for(int i=0;i<arts.Petals;i++)
             InkDrop(x+97+19*i,y,duel.Ready?10+.65f*Sin(clock*5):9,color,i<duel.Petals);
     }
     string InkHelp(bool danger){
-        if(duel.Retry>0)return "风在护着你    ·    心光恢复后，重新按左键起手";
-        if(duel.Peace>0)return "静听墨里的心声    "+RoundToInt(100*duel.Peace)+"%";
-        if(duel.Counter>0)return "精准格挡    ·    再点左键，打出全反击";
-        if(signs.dodge.Invulnerable)return "闪避中    ·    无敌";
+        if(duel.Retry>0)return "按回车继续";
+        if(duel.Peace>0)return "安抚中  "+RoundToInt(100*duel.Peace)+"%";
+        if(duel.Counter>0)return "精准格挡！按左键全反击";
+        if(signs.dodge.Invulnerable)return "闪避中";
         if(duel.Giant && duel.Foes[0].Charging && duel.Lull<=0)return duel.Forecast.Hint;
-        if(duel.Broken>0)return "墨甲已破  ·  追加伤害，趁机攻击";
-        if(duel.Blocking)return duel.PreciseGuard?"精准窗口    ·    挡住攻击后点左键全反击":"持续格挡    ·    松开 F 后可进攻";
-        if(wheel.Open)return danger?"留意飞刺    ·    按 F 取消选招并格挡，按 V 闪避":"轮盘选招中    ·    法力 "+FloorToInt(vitals.mana);
-        if(duel.ReactionTime>0 && !danger)return duel.Reaction switch{
-            InkDuel.Combo.Gale=>"霜风    ·    所有露出的墨影各散去两层",
-            InkDuel.Combo.Shatter=>"碎霜    ·    额外散去两层墨，凝出一瓣莲光",
-            _=>duel.Arts.Pieces(0)==4?"破阵    ·    三响额外散去两层墨":"三响    ·    连续命中，额外散去一层墨"
+        if(duel.Blocking)return duel.PreciseGuard?"挡住这一击后按左键反击":"松开 F 就能攻击";
+        if(chordCue)return "现在按 F 精准格挡";
+        if(danger || chordImpact<=1.12f)return "按住 F 格挡，或按 V 闪避";
+        if(duel.Broken>0)return "护甲已破，趁现在攻击";
+        if(duel.ReactionTime>0)return duel.Reaction switch{
+            InkDuel.Combo.Gale=>"霜风击中所有露出的墨影，减两层墨",
+            InkDuel.Combo.Shatter=>"碎霜击破两层墨，获得一瓣莲光",
+            _=>duel.Arts.Pieces(0)==4?"连击多破两层墨":"连击多破一层墨"
         };
-        if(!danger && duel.Miss>0)return "挥空    ·    靠近并面朝墨影再出手";
-        if(!danger && duel.Snared>0)return "迟滞    ·    敌人蓄力放慢";
+        if(duel.Miss>0)return "没打中，靠近后对准墨影";
+        if(duel.Snared>0)return "敌人蓄力变慢了";
         if(duel.FrostReady)return duel.Arts.Grants(InkSigns.Return)?
-            "凝霜    ·    左键碎霜，或用轮盘回风净化多团墨":"凝霜    ·    左键命中触发碎霜";
-        if(duel.Frost>0)return duel.Lull>0?"凝霜已定住墨影和墨刺    ·    按住左键连发":"飞刺仍被冰封    ·    巨墨已恢复行动";
-        if(duel.Lull>0)return "墨影已定住    ·    按住左键继续攻击";
-        if(duel.Guard>0)return "护翼正将墨刺化作铃光";
+            "左键碎冰，右键选回风可同时击中多个敌人":"按左键打碎冰层";
+        if(duel.Frost>0)return duel.Lull>0?"敌人冻住了，按住左键攻击":"巨墨可以动了，小心靠近";
+        if(duel.Lull>0)return "敌人动不了，按住左键攻击";
+        if(duel.Guard>0)return "护翼会挡住墨刺";
 
-        if(danger)return duel.Rest>0?"墨刺将至    ·    仍可按住 F 格挡，或用 V 闪避":"墨刺将至    ·    侧身避开，或在近身时按 F";
-        if(duel.Ready && duel.StarLotus)return "星辉共鸣    ·    右键净莲可荡清飞刺、定身群敌";
-        if(duel.Ready)return "莲光已满    ·    右键轮盘选净莲";
-        if(duel.Protected && duel.CloseArm)return "核心有守护    ·    靠近两侧的墨影，按住左键攻击";
-        if(duel.Protected)return duel.Wild?"先解开两侧的墨团    ·    按住左键追踪施法":"先净化两侧的墨翼    ·    按住左键追踪施法";
-        if(duel.Guardian && duel.Age<5.4f)return RainGuard.Tip(duel.Chapter);
+        if(duel.Ready && duel.StarLotus)return "右键选净莲，清除墨刺并定住敌人";
+        if(duel.Ready)return "莲光已满，右键选净莲";
+        if(duel.Protected && duel.CloseArm)return "先靠近两侧的墨影，按住左键攻击";
+        if(duel.Protected)return "按住左键，先打两侧";
+        if(duel.Guardian && duel.Chapter==0)return duel.CloseArm?"靠近后按住左键攻击，或长按 B 安抚":"按住左键攻击，或长按 B 安抚";
+        if(duel.Guardian && duel.Age<5.4f && narrator.Caption!=duel.Warning)return RainGuard.Tip(duel.Chapter);
         if(duel.Chapter==0 && duel.CloseArm)return "靠近墨影    ·    按住左键出招，小兔是安全的";
         if(duel.Chapter==0)return "按住左键    ·    铃光只追着墨走，小兔是安全的";
 
-        if(duel.Giant)return duel.Age<2.1f?"墨影正在化形    ·    击破墨甲可打断蓄力":duel.Threat.Tip;
+        if(duel.Giant)return duel.Age<2.1f?"击破墨甲，打断蓄力":duel.Threat.Tip;
         if(duel.Wild && duel.Threat.Deep && duel.Age<4)return duel.Threat.Tip;
         if(duel.Wild && duel.Age<4)return InkMood.Tell[duel.Mood];
-        return "左键普攻    ·    右键轮盘    ·    F 格挡    ·    V 闪避";
+        return "按住左键攻击，或长按 B 安抚";
     }
     string InkCountdown(){
         long left=dew.nextInkUtc-DewLedger.InkNow;

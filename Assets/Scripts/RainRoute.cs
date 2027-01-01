@@ -140,14 +140,27 @@ internal sealed class RainRoute {
         }
         return -1;
     }
-    internal static string Help(Action action,bool glow)=>action switch {
-        Action.Through=>"穿过亮起的风环",
-        Action.Catch=>"追上流动的光种",
-        Action.Rise=>"从下方穿环升起",
-        Action.Strike=>"左键击破墨晶，或靠近按 E 共鸣",
-        Action.Reflect=>"飞入镜面前的光斑，按 E 折光",
-        Action.Echo=>glow?"金光亮起    ·    E 接上这一拍":"随光圈收拢，亮金时按 E",
-        _=>"靠近按 E 鸣响"
+    // Guidance, the key prompt and actual activation share the same bounds.
+    internal static float ReachSquared(Action action)=>action switch {
+        Action.Reflect=>5.76f, Action.Echo=>16, Action.Strike=>10, _=>13
+    };
+    internal static string Goal(Action action,bool water)=>action switch {
+        Action.Through=>water?"游过光环":"飞过风环",
+        Action.Catch=>"追上光点",
+        Action.Rise=>"从下方穿过光环",
+        Action.Strike=>"击碎墨晶",
+        Action.Reflect=>"靠近镜前的光斑",
+        Action.Echo=>"跟着金光敲响",
+        _=>water?"点亮石柱":"敲响风铃"
+    };
+    internal static string Help(Action action,bool glow,bool water=false)=>action switch {
+        Action.Through=>"穿过光环中心",
+        Action.Catch=>"碰到光点就能收集",
+        Action.Rise=>"在环下按住空格上升",
+        Action.Strike=>"对准墨晶按左键，或靠近按 E",
+        Action.Reflect=>"靠近镜前的光斑，按 E 照亮镜子",
+        Action.Echo=>glow?"现在按 E":"亮金光时按 E",
+        _=>water?"靠近石柱，按 E 点亮":"靠近风铃，按 E 敲响"
     };
     internal bool Contact(int k,float t,Vector3 chest,Vector3 forward,bool press,bool shot,bool rise,bool shatter){
         var delta=Spot(k,t)-chest;
@@ -156,13 +169,13 @@ internal sealed class RainRoute {
             case Action.Through:return hoops[k].Pass(delta,t,false,false); // Centre is fixed while sampled.
             case Action.Catch:return distance<=1.63f*1.63f;
             case Action.Rise:return hoops[k].Pass(delta,t,true,rise);
-            case Action.Reflect:return distance<=5.76f && press;
-            case Action.Echo:return distance<=16 && press && Pulse(t,k);
+            case Action.Reflect:return distance<=ReachSquared(Action.Reflect) && press;
+            case Action.Echo:return distance<=ReachSquared(Action.Echo) && press && Pulse(t,k);
             case Action.Strike:
-                return distance<=10 && press || shot && distance<=(shatter?361:81) &&
+                return distance<=ReachSquared(Action.Strike) && press || shot && distance<=(shatter?361:81) &&
                     (distance<4 || Vector3.Dot(forward,delta.normalized)>.79f) &&
                     !Physics.Linecast(chest,Spot(k,t),1<<IslandContact.Layer,QueryTriggerInteraction.Ignore);
-            default:return distance<=13 && press;
+            default:return distance<=ReachSquared(Action.Ring) && press;
         }
     }
 }
@@ -179,8 +192,8 @@ public sealed partial class IslandGame {
     }
     string WindQuest(int i,bool water){
         int slot=route.Island==i && route.Sea==water?route.Target(rain,chosenNote):-1;
-        string hint=slot<0?"沿光路寻找共鸣点":RainRoute.Help(route.Task(slot),RainRoute.Pulse(windClock,slot));
-        return RainRoute.Title(i,water)+"  "+rain.Notes(i,water)+"/3    ·    "+hint;
+        string hint=slot<0?"沿光路寻找共鸣点":RainRoute.Help(route.Task(slot),RainRoute.Pulse(windClock,slot),water);
+        return hint+"    "+rain.Notes(i,water)+" / 3";
     }
     bool WindAim(int i,bool water,out Vector3 q,out string name){
         q=default;name=null;
@@ -191,19 +204,41 @@ public sealed partial class IslandGame {
         return true;
     }
     bool NotesSuspended=>route.Sea && deep.Charting || GuidedSide || WildWalk || FindingResident;
-    bool ResonancePrompt(out string prompt){
-        prompt=null;
+    bool ResonancePrompt(out string prompt)=>ResonancePrompt(out prompt,out _);
+    bool ResonancePrompt(out string prompt,out bool interact){
+        prompt=null;interact=false;
         if(ReefSide && (ReefAt-p).sqrMagnitude<16*16){
             prompt=ReefSplit?"靠近星核    ·    E 拾取":FlightRules.Shatter(rain)?"左键击碎墨晶暗礁":"净化白桦岛后可击碎墨晶暗礁";
             return true;
         }
         if(route.Island<0 || route.Sea!=deep.Active || transfer>=0 || visitShore.Active || NotesSuspended)return false;
+        int near=-1;
+        float best=49;
         for(int k=0;k<3;k++){
-            if((rain.Chord(route.Island,route.Sea)&(1<<k))!=0 ||
-                    (route.Spot(k,windClock)-p-Vector3.up).sqrMagnitude>49)continue;
-            prompt=RainRoute.Help(route.Task(k),RainRoute.Pulse(windClock,k));return true;
+            if((rain.Chord(route.Island,route.Sea)&(1<<k))!=0)continue;
+            float d=(route.Spot(k,windClock)-p-Vector3.up).sqrMagnitude;
+            if(d<=best){near=k;best=d;}
         }
-        return false;
+        if(near<0)return false;
+        var action=route.Task(near);
+        bool close=best<=RainRoute.ReachSquared(action);
+        switch(action){
+            case RainRoute.Action.Strike:
+                if(close)prompt="E   击碎墨晶";
+                else if(route.Contact(near,windClock,p+Vector3.up,view.transform.forward,false,true,false,FlightRules.Shatter(rain)))
+                    prompt="左键   击碎墨晶";
+                else prompt="对准墨晶";
+                break;
+            case RainRoute.Action.Reflect:if(close)prompt="E   照亮镜子";break;
+            case RainRoute.Action.Echo:
+                if(close)prompt=RainRoute.Pulse(windClock,near)?"E   现在敲响":"等金光亮起";
+                break;
+            case RainRoute.Action.Ring:if(close)prompt=deep.Active?"E   点亮石柱":"E   敲响风铃";break;
+            case RainRoute.Action.Rise:prompt="按住空格   从环下穿过";break;
+        }
+        interact=close && (action==RainRoute.Action.Ring || action==RainRoute.Action.Reflect ||
+            action==RainRoute.Action.Strike || action==RainRoute.Action.Echo);
+        return prompt!=null;
     }
     bool WindInput(bool press){
         LocateNotes();
@@ -225,11 +260,10 @@ public sealed partial class IslandGame {
             int n=rain.Notes(i,route.Sea);
             GlowBreak(at,k,route.Task(k));
             if(!route.Sea)PickLight(i);
-            string next=n<3?RainRoute.Title(i,route.Sea)+"    "+n+" / 3":
-                route.Sea?"遗迹醒了    ·    斩断"+TideMoment.Titles[i]+"的墨链":
-                rain.CanDive(i)?"潭口已开    ·    到深水处长按 Shift":!rain.StageReady(i)?"风环已开    ·    去垂铃风车开始穿林逐风":
-                "墨笼已显形    ·    "+RainGuard.Name(i);
-            Say(next);
+            // The active guide already lights one jewel per note.
+            if(n==3)Say(route.Sea?"墨链露出来了":rain.CanDive(i)?"深潭已开启":
+                !rain.StageReady(i)?"风车转起来了":RainGuard.Name(i)+"出现了");
+            else if(!compass)Say(RainRoute.Title(i,route.Sea)+"  "+n+" / 3");
             return press;
         }
         return false;

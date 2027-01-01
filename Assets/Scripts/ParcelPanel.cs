@@ -136,10 +136,9 @@ public sealed partial class IslandGame {
     }
     void DrawParcelBadge(float w){
         if(journalAnim>.1f || menuAnim>.1f)return;
-        DrawVillageLife(w);
         if(!CanPack || dewOpen)return;
         float top=StudyNearby()<0?67:112;
-        if(ActionButton(new Rect(w-224,top,108,34),"长按 B 轮盘",false,false,.91f,15))OpenDial();
+        if(ActionButton(new Rect(w-224,top,108,34),"长按 B 快选",false,false,.91f,15))OpenDial();
         if(ActionButton(new Rect(w-110,top,86,34),"B  背包",false,false,.91f,15))OpenPack(false);
     }
     void UseParcelBar(int i){

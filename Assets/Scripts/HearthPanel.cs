@@ -39,7 +39,7 @@ public sealed partial class IslandGame {
             WorldPearl(houseGuide.at+Vector3.up*1.58f,w,h,true,target+"    "+distance+" 米");
         }
         if(offer==null){
-            if(!guideNear && houseGuide==null || rest || travelSpeed>10 || duel.Active)return false;
+            if(houseGuide==null && (!HudDetails || !guideNear) || rest || travelSpeed>10 || duel.Active)return false;
             // Keep story instructions and the ordinary controls in their own
             // strip. The compact route tab uses the right margin.
             bool change=houseGuide!=null && choiceCount>1;

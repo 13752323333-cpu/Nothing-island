@@ -75,13 +75,14 @@ public sealed partial class IslandGame {
         bool danger=duel.InDanger(p);
         bool showBar=duel.Peace>0 || duel.Guard>0 || duel.Rest>0;
         float bh=showBar?98:86;
-        var r=new Rect(w*.5f-276,20,552,bh);
+        float span=duel.Arts.CanBloom || HudDetails?552:450;
+        var r=new Rect((w-span)*.5f,20,span,bh);
         Color border=danger?UiBorderAlert:duel.Peace>0?UiBorderGold:duel.Guard>0?new Color(.52f,.96f,.90f,.82f):UiBorderSoft;
         Card(r,.88f,16,border,UiMistDeep);
 
         ChargeRow(r);
         DrawStyledText(new Rect(r.x+24,r.y+10,276,30),duel.Title,textLeft,19,UiIvory,1);
-        DrawStyledText(new Rect(r.xMax-202,r.y+12,52,26),"心光",text,14,UiMuted,.92f);
+        DrawStyledText(new Rect(r.xMax-202,r.y+12,52,26),"生命",text,14,UiMuted,.92f);
         for(int hIdx=0;hIdx<duel.Arts.Hearts;hIdx++){
             InkFlower(r.xMax-36+(hIdx-duel.Arts.Hearts+1)*25,r.y+25,11,UiGold,hIdx<duel.Hearts?1:.24f);
         }
@@ -97,6 +98,6 @@ public sealed partial class IslandGame {
 
         DrawInkLayers(w,h,ChordRow(r));
 
-        if(!wheel.Open)DrawKeyStrip(w,h,CombatKeys,true,danger);
+        if(HudDetails && !wheel.Open)DrawKeyStrip(w,h,CombatKeys,true,danger);
     }
 }

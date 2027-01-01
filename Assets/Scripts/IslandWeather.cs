@@ -34,6 +34,7 @@ internal static class IslandWeather {
     public static float Set(Chart map,Vector3 p,int index){
         Shader.SetGlobalVector("_Traveller",p);
         Shader.SetGlobalFloat("_OpenSky",0);
+        Shader.SetGlobalFloat("_RainOvercast",0);
         // Reset every sky uniform on a cold start or after leaving a biome.
         // The high sky follows the sun used by the upper cloud deck.
         float dusk=Shader.GetGlobalFloat("_Dusk");

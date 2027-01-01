@@ -31,41 +31,103 @@
     bank+=edge*_IslandLight*.24;
     return lerp(blue,bank,smoothstep(.39,.68,shelf)) + float3(.068,.008,.028)*_Dusk;
  }
- // A broad bank at the base of the high deck. Only sky pixels pay for
- // this projection. Its fixed height gives parallax between the islands.
- float _SkyClock,_OpenSky;
- float3 Overhead(float3 sky,float3 n,float weight){
-    float2 wind=float2(1.32,.39)*_SkyClock;
-    float2 hit=_WorldSpaceCameraPos.xz+n.xz*((109-_WorldSpaceCameraPos.y)/max(.054,n.y));
-    float2 p=(hit+wind)/108;
-    // Birch valley carries long ribbons of cloud. Rounded banks build
-    // above the orchard, much lower and closer together than on the coast.
-    if(_IslandNumber==1)p=lerp(p,float2(.45*p.x,1.87*p.y+.37*p.x),_IslandPresence);
-    if(_IslandNumber==3)p*=1+.44*_IslandPresence;
-    float2 bend=float2(CloudLayer(p*1.76),CloudLayer(p*1.76+21.31))-.5;
-    p+=.44*bend;
+ // Intersect a curved cloud shell. Unlike a plane, this has finite
+ // horizontal reach even when the camera points along the horizon.
+ float _SkyClock,_OpenSky,_RainOvercast;
+ float2 CloudFoot(float3 n,float height){
+    float h=max(2.,height-_WorldSpaceCameraPos.y);
+    float b=650.*n.y;
+    float wh=h*(1300.+h);
+    float reach=wh/(sqrt(b*b+wh)+b);
+    return _WorldSpaceCameraPos.xz+n.xz*reach;
+ }
+ sampler3D _LowSkyDensity;
+ float _HasLowSkyDensity;
+ // Approximate the curved rain deck as a short chord through two shells.
+ // The broad/fine channels are the 3D weather volume used above the islands.
+ // Return accumulated opacity and sunlit energy (already premultiplied).
+ float2 LowCloudBody(float3 n,float storm){
+    float2 drift=_SkyClock*float2(.55,.18);
+    float2x2 rot=float2x2(.8,-.6,.6,.8);
+    float2 lo=mul(rot,CloudFoot(n,83.)+drift);
+    float2 hi=mul(rot,CloudFoot(n,129.)+drift);
+    float3 start=float3(lo.x,73.,lo.y)/334.;
+    float3 stride=float3(hi.x-lo.x,46.,hi.y-lo.y)/334.;
+    float2 sun=mul(rot,_IslandSun.xz);
+    float3 lamp=float3(sun.x,_IslandSun.y,sun.y)*.043;
+    float scale=lerp(1.24,.91,saturate(n.y));
+    // One layer of wind-sheared fringe, sampled at the mid surface. Its
+    // slower drift breaks up the edges without a fourth fetch at every step.
+    float3 fine=(start+.51*stride)*8.35+float3(.26,_SkyClock*.0011,.82);
+    float2 grain=tex3Dlod(_LowSkyDensity,float4(fine,.15)).rg;
+    float erosion=dot(grain-.5,float2(.078,.04));
+    float2 accum=0;
+    [loop] for(int i=0;i<8;i++){
+        float t=(i+.5)*.125;
+        float3 at=start+t*stride;
+        float2 cloud=tex3Dlod(_LowSkyDensity,float4(at,0)).rg;
+        float2 edge=tex3Dlod(_LowSkyDensity,float4(at.zxy*3.673+float3(.4,.1,.34),0)).rg;
+        float shape=dot(cloud,float2(.627,.191))+dot(edge,float2(.122,.06))+erosion;
+        float profile=(t-.44)*(t-.44)*.67;
+        float density=saturate((shape-.527+.109*storm-profile)*8.92);
+        float2 lit=tex3Dlod(_LowSkyDensity,float4(at+lamp,0)).rg;
+        float shadow=dot(lit,float2(.80,.20));
+        float glow=saturate(.71+.22*t-1.97*(shadow-.42)+.78*(shape-shadow)
+                            +.37*(edge.r-.5)+1.23*erosion-.155*density);
+        float alpha=(1.-accum.x)*density*scale*.69;
+        accum+=alpha*float2(1.,glow);
+        if(accum.x>.99)break;
+    }
+    return accum;
+ }
+ // Stereographic projection keeps billows round even on the horizon.
+ // This branch also works before the 3D weather texture is available.
+ float2 ThinCloudBody(float3 n,float storm){
     float2 axis=normalize(_IslandSun.xz+float2(.001,0));
-    float base=CloudLayer(p);
-    float top=CloudLayer(p*2.34+5.7);
-    float billows=CloudLayer(p*5.3+.82*bend);
-    float small=CloudLayer(p*12.9+top);
-    float edge=CloudLayer(p*28.3+billows);
-    float f=.51*base+.24*top+.147*billows+.068*small+.035*edge;
-    float ahead=.51*CloudLayer(p+.13*axis)+.24*CloudLayer(p*2.34+5.7+.28*axis);
+    float2x2 turn=float2x2(.8,-.6,.6,.8);
+    float2 p=n.xz*(6.48/(1.+max(0.,n.y)))+_WorldSpaceCameraPos.xz*.013;
+    p+=_SkyClock*float2(.008,.0027);
+    float2 bend=float2(CloudLayer(p*1.17),CloudLayer(p*1.17+29.75))-.5;
+    p+=.43*bend;
+    float2 q=mul(turn,p)*2.25+5.7;
+    float2 r=mul(turn,q)*2.13+.64*bend;
+    float2 s=mul(turn,r)*2.17;
+    float broad=CloudLayer(p),billow=CloudLayer(q),tuft=CloudLayer(r);
+    float lace=CloudLayer(s+tuft*.57);
+    float grain=CloudLayer(mul(turn,s)*2.36+_SkyClock*.013);
+    float f=.394*broad+.252*billow+.169*tuft+.111*lace+.074*grain;
+    float cover=smoothstep(.443-.083*storm,.593-.061*storm,f);
+    float ahead=.394*CloudLayer(p+.185*axis)+.252*CloudLayer(q+.41*mul(turn,axis));
+    float face=saturate(.61+1.9*(.394*broad+.252*billow-ahead)+.42*(tuft-.5)
+                        +.26*(lace-.5)+.14*(grain-.5)-1.34*(f-.473));
+    return float2(cover,face*cover);
+ }
+ float3 Overhead(float3 sky,float3 n,float weight,out float2 body){
+    float storm=_RainOvercast;
     float sun=saturate(dot(n,_IslandSun));
-    float rim=saturate((.51*base+.24*top-ahead)*6+.2);
-    float cover=smoothstep(.426,.566,f);
-    float3 shade=lerp(float3(.583,.659,.705),float3(.653,.534,.596),_Dusk);
-    float3 light=lerp(float3(.962,.911,.811),float3(.983,.756,.631),_Dusk);
-    float3 ambientShade=shade,ambientLight=light;
-    if(_IslandNumber==1){shade=float3(.81,.48,.36);light=float3(1.12,.87,.52);}
-    if(_IslandNumber==3){shade=float3(.64,.47,.77);light=float3(1.11,.84,.91);}
-    if(_IslandNumber==6){shade=float3(.39,.79,.86);light=float3(1.05,1.1,1.04);}
-    shade=lerp(ambientShade,shade,_IslandPresence);
-    light=lerp(ambientLight,light,_IslandPresence);
-    float3 cloud=lerp(shade,light,saturate(.35+rim*.61+.56*(billows-.5)+.33*(small-.5)-1.3*(f-.52)));
-    cloud+=light*(.18+.71*pow(sun,12))*(1-cover)*(.46+rim);
-    return lerp(sky,cloud,weight*cover*(.94-.42*pow(sun,160)));
+    UNITY_BRANCH if(_HasLowSkyDensity>.5)body=LowCloudBody(n,storm);
+    else body=ThinCloudBody(n,storm);
+    float face=smoothstep(.015,.966,body.y/max(.001,body.x));
+    float silver=pow(sun,8)*(1.-body.x);
+    float3 shade=lerp(float3(.576,.665,.76),float3(.483,.511,.629),_Dusk);
+    float3 light=lerp(float3(1.,.976,.918),float3(1.,.79,.61),_Dusk);
+    float birch=saturate(1.-abs(_IslandNumber-1.))*_IslandPresence;
+    light=lerp(light,float3(1.,.87,.707),birch*.45);
+    if(_IslandNumber==3)light=lerp(light,float3(1.,.833,.862),_IslandPresence*.55);
+    if(_IslandNumber==6)shade=lerp(shade,float3(.52,.78,.83),_IslandPresence*.78);
+    shade=lerp(shade,float3(.302,.418,.536),storm*.88);
+    light=lerp(light,float3(.878,.928,.952)+_VillageLight.y*float3(.175,-.033,-.189),storm);
+    float3 cloud=lerp(shade,light,face);
+    cloud+=_IslandLight*(.075*face+.33*silver);
+    cloud+=float3(.115,.105,.074)*(1.-body.x)*smoothstep(.42,.86,face);
+    // Wind at the top of the deck moves the fine veil separately.
+    float2 high=(CloudFoot(n,173.)+_SkyClock*float2(.27,.48))*.0083;
+    float vapor=.67*CloudLayer(high)+.33*CloudLayer(float2(high.x+high.y,high.x-high.y)*1.62);
+    float haze=smoothstep(.30,.77,vapor);
+    float3 veil=lerp(sky,lerp(shade,light,.69),haze*(.30+storm*.31)*weight);
+    cloud=lerp(cloud,_IslandMist+.081*_IslandLight,.57*(1.-smoothstep(.05,.474,n.y)));
+    body*=weight;
+    return lerp(veil,cloud,saturate(body.x*(.99-.25*pow(sun,145))));
  }
  float3 ValleySky(float3 n){
    float t=saturate(n.y*1.66);
@@ -100,10 +162,11 @@
    float daylightField=_OpenSky*(1-step(4.5,_IslandNumber));
    float corona=pow(sunlight,10);
    float3 pearl=lerp(_IslandMist,float3(1.04,1.06,.95),.55*(1-_Dusk)*(1-step(4.5,_IslandNumber)));
-   if(_IslandNumber==1)pearl=float3(1.08,.806,.48)-_Dusk*float3(0,.21,.07);
+   if(_IslandNumber==1)pearl=lerp(float3(.924,.84,.68),float3(.96,.63,.406),_Dusk);
    if(_IslandNumber==3)pearl=float3(1.04,.76,.87)-_Dusk*float3(.06,.17,.1);
+   pearl=lerp(pearl,_IslandMist+_IslandLight*.085,_RainOvercast*.95);
    float3 clear=lerp(pearl,_IslandSky,pow(saturate(n.y*1.83),.52));
-   clear+=float3(1,.79,.43)*(.31*corona+.4*pow(sunlight,78)
+   clear+=float3(1,.79,.43)*(1.-.68*_RainOvercast)*(.31*corona+.4*pow(sunlight,78)
         +.76*(1-smoothstep(.036,.043,disk)));
    ceiling=lerp(ceiling,clear,daylightField);
    if(_IslandNumber==6)
@@ -111,11 +174,12 @@
            +float3(.96,.97,.73)*(.7*(1-smoothstep(.05,.054,disk))+.38*corona);
    sky=lerp(sky,ceiling,_IslandPresence);
    sky=lerp(sky,ClearAir(n),smoothstep(50,111,_WorldSpaceCameraPos.y)*(1-_IslandPresence));
-   float above=smoothstep(.036,.17,n.y)*(1-smoothstep(25,76,_WorldSpaceCameraPos.y));
-   above*=(1-.87*_IslandPresence+.82*daylightField+.78*(_IslandNumber==6?_IslandPresence:0))*(1-_WaterView);
-   UNITY_BRANCH if(above>.001)sky=Overhead(sky,n,above);
+   float above=smoothstep(.018,.25,n.y)*(1-smoothstep(25,76,_WorldSpaceCameraPos.y));
+   above*=saturate(1-.87*_IslandPresence+.82*daylightField+.78*(_IslandNumber==6?_IslandPresence:0)+.54*_RainOvercast)*(1-_WaterView);
+   float2 cloudBody=0;
+   UNITY_BRANCH if(above>.001)sky=Overhead(sky,n,above,cloudBody);
    // Honey-coloured edges on the high clouds, stronger while facing the sun.
-   float warm=daylightField*(.67+.6*_Dusk);
+   float warm=daylightField*(.67+.6*_Dusk)*(1.-.78*_RainOvercast);
    sky+=warm*float3(1.,.67,.27)*(.28*pow(sunlight,18)+.45*pow(sunlight,135));
    sky+=daylightField*float3(.112,.105,.088)*smoothstep(.64,.95,sky.r);
    // Two atmospheric ridgelines beyond the playable archipelago. Sample
@@ -161,7 +225,7 @@
            float3 cap=lerp(float3(.54,.713,.82),float3(.925,.979,1.),smoothstep(.43,.57,ledge));
            distant=lerp(distant,cap,snow*.92);
        }
-       if(_IslandNumber==1)close=lerp(close,float3(.59,.327,.211),.47);
+       if(_IslandNumber==1)close=lerp(close,float3(.55,.403,.298),.31*(1.-_RainOvercast));
        if(_IslandNumber==3)close=lerp(close,float3(.421,.29,.617),.52);
        sky=lerp(sky,distant,amount*farBand);
        sky=lerp(sky,close,amount*nearBand);
@@ -177,6 +241,11 @@
        float3 blue=lerp(float3(.13,.23,.34),float3(.034,.062,.157),smoothstep(-.1,.68,n.y));
        blue+=float3(.72,.87,1.)*(.68*spark+.32*exp(-9.*r));
        blue+=float3(1.,.92,.74)*(1.-smoothstep(.041,.044,r));
+       // Keep the same silhouettes through dusk. Stars and the moon show
+       // through gaps, with a cool rim where moonlight crosses thin vapour.
+       float3 darkCloud=float3(.071,.128,.192)*cloudBody.x+float3(.12,.156,.197)*cloudBody.y;
+       darkCloud+=float3(.28,.37,.49)*cloudBody.x*(1.-.71*cloudBody.x)*exp(-5.*r);
+       blue=blue*(1.-cloudBody.x)+darkCloud;
        sky=lerp(sky,blue,_VillageLight.x*smoothstep(-.21,.038,n.y));
    }
    // Two soft curtains ripple across the sky of the moonlit island.

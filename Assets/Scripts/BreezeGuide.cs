@@ -9,9 +9,6 @@ public sealed partial class IslandGame {
         if(g.Help>0)return "继续按住 F，让风陪你走过这一关";
         if(g.Suggestion!=null)return "风    "+g.Suggestion;
         switch(g.Island){
-            case 0:
-                int distance=RoundToInt((g.Gates[g.Gate]-p).magnitude);
-                return "穿过亮起的花环    ·    还有 "+distance+" 米";
             case 1:return "让光落在信封上。金镜成对转动，青镜单独转动。";
             case 2:return g.ThrowAge>=0?"看，火种飞起来了。":g.Miss>0?"差一点。船在动，往前多留半步。":
                 g.Aligned?"落点正好，按 E 抛出火种！":"移动弧线的落点，提前瞄准小船。光点变亮时抛出。";
@@ -75,19 +72,37 @@ public sealed partial class IslandGame {
             DrawStyledText(new Rect(x+26,y-12,23,22),"右",text,13,g.Marked(1)?UiGold:UiMuted,1);
         }
     }
+    void DrawWindLesson(float w,float h){
+        var g=trial;
+        var gate=g.Gates[g.Gate];
+        var offset=gate-p-Vector3.up;
+        float turn=DeltaAngle(yaw,Atan2(offset.x,offset.z)*Rad2Deg);
+        var pane=new Rect(24,22,234,62);
+        Card(pane,.81f,12,WithAlpha(UiGold,.41f),UiMistDeep);
+        FieldNeedle(new Vector2(53,pane.center.y),true,turn);
+        DrawStyledText(new Rect(82,27,157,21),g.Title+"     "+g.Score+" / "+g.Goal,textLeft,13,UiCeladon,1);
+        DrawStyledText(new Rect(82,47,109,30),"穿过亮环",textLeft,17,UiIvory,1);
+        DrawStyledText(new Rect(180,48,70,28),RoundToInt(offset.magnitude)+" 米",text,14,UiGold,1);
+        if(GUI.Button(pane,GUIContent.none,GUIStyle.none))trialButton=Move.Use;
+        if(ActionButton(new Rect(w-122,22,98,33),"B  离开",false,false,.85f,14))trialBack=true;
+        var point=view.WorldToViewportPoint(gate);
+        bool lost=point.z<=0 || point.x<.06f || point.x>.94f || point.y<.06f || point.y>.94f;
+        if(g.Help>0){
+            DrawFieldAction(w,h,"按住 F   让风带你过去");
+            ProgressBar(new Rect(w*.5f-75,h-24,150,4),g.Help,UiGold,1);
+        }else if(HudDetails || g.Age>20 && g.Score==0 || g.Age>52)
+            DrawFieldAction(w,h,"按住 F   请风帮忙");
+        else if(lost || Abs(turn)>58)DrawFieldAction(w,h,"E   对准亮环");
+        else if(!Learned(MuteLessons)){
+            string hint=offset.y>1.65f?"空格   飞高一点":offset.y< -1.65f?"Shift   降低一点":"W A S D   从环中间穿过";
+            DrawFieldAction(w,h,hint);
+        }
+    }
     void DrawTrial(float w,float h){
         var g=trial;
         float x=w*.5f;
+        if(g.ForestRun && !g.Done){DrawWindLesson(w,h);return;}
         TrialPlate(x);
-        if(g.ForestRun && !g.Done){
-            var destination=view.WorldToViewportPoint(g.Gates[g.Gate]);
-            if(destination.z<=0 || destination.x<.03f || destination.x>.97f || destination.y<.05f || destination.y>.95f){
-                bool left=Vector3.Dot(g.Gates[g.Gate]-p,view.transform.right)<0;
-                var cue=new Rect(left?25:w-193,h*.47f,168,40);
-                Pill(cue,.88f,UiMistDeep,UiBorderGold);
-                DrawStyledText(cue,left?"‹  E 转向花环":"E 转向花环  ›",text,16,UiGold,1);
-            }
-        }
         var baseRect=g.Done?new Rect(x-399,h-87,798,61):new Rect(x-470,h-112,940,96);
         Card(baseRect,.91f,7,g.Done?UiBorderGold:UiBorderSoft,UiMistDeep);
         float half=g.Done?372:g.CanAsk?331:432;
@@ -110,9 +125,6 @@ public sealed partial class IslandGame {
         void HelpText(float center,float width,string words)=>
             DrawStyledText(new Rect(x+center-width*.5f,baseRect.y+49,width,35),words,text,15,UiCeladon,1);
         switch(g.Island){
-            case 0:
-                HelpText(-98,411,"WASD  步行    按住 Q  跑步    空格 / Shift  起落");
-                Button(184,148,"E  对准花环",Move.Use,true);break;
             case 1:
                 Button(-186,148,"A  上一面",Move.Left);
                 Button(0,153,"E  转动镜子",Move.Use,true);Button(186,148,"D  下一面",Move.Right);break;

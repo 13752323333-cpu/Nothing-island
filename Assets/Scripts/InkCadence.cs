@@ -131,15 +131,18 @@ public sealed partial class IslandGame {
     Rect ChordRow(Rect header){
         if(!duel.Wild || duel.Peace>0)return header;
         var c=duel.cadence;
-        var box=new Rect(header.center.x-229,header.yMax+4,458,34);
+        // The incoming attack cue belongs on the main banner. Leave this
+        // strip for an active streak, a charged action or a retry.
+        if(!HudDetails && c.Beats==0 && c.Surge<=0 && !duel.Low && duel.Retry<=0)return header;
+        var box=new Rect(header.center.x-191,header.yMax+4,382,34);
         header.yMax=box.yMax;
         var colour=c.Full || c.Surge>0?UiGold:UiCeladon;
         Card(box,.89f,9,chordCue?UiBorderGold:UiBorderSoft,UiMistDeep);
         float x=box.x+13,y=box.y;
         if(duel.Retry>0){
             float washed=duel.Washed;
-            DrawStyledText(new Rect(x,y,219,34),"已净化 "+FloorToInt(washed*100)+"%    ·    回车继续",textLeft,15,UiIvory,1);
-            ProgressBar(new Rect(x+225,y+14,200,6),washed,UiGold,1);
+            DrawStyledText(new Rect(x,y,219,34),"已净化 "+FloorToInt(washed*100)+"%",textLeft,15,UiIvory,1);
+            ProgressBar(new Rect(x+202,y+14,151,6),washed,UiGold,1);
             return header;
         }
         string name=c.Surge>0?"余响":c.Full?"和鸣已满":duel.Low?"和鸣 ×2":"和鸣";
@@ -150,12 +153,10 @@ public sealed partial class IslandGame {
             for(int i=0;i<InkCadence.Goal;i++)InkDrop(x+82+i*20,y+15,c.Gained?7.6f:6.5f,colour,i<c.Beats);
             if(!c.Full && c.Beats>0)ProgressBar(new Rect(x+75,y+26,76,2),c.Left/InkCadence.Window,colour,1);
         }
-        bool soon=chordImpact<=1.12f && !duel.Blocking && !signs.dodge.Invulnerable;
-        string hint=soon?(chordCue?"现在按 F    ·    精准格挡":"来袭  "+chordImpact.ToString("0.00")+" 秒    ·    F 格挡"):
-            c.Surge>0?"余响  "+c.Surge.ToString("0.0")+" 秒    ·    "+(duel.Broken>0?"破甲追加两层":"主击追加一层"):
-            c.Full?(duel.Hearts>=duel.Arts.Hearts?"Z   释放余响    ·    心光已满":"Z   强化净化     F + Z   回一点心光"):
-            c.Switch?"换招、精准格挡或闪避续奏":"交替命中与防守，积满可回心";
-        DrawStyledText(new Rect(x+158,y,274,34),hint,text,14,soon?(chordCue?UiGold:UiCoral):UiIvory,1);
+        string hint=c.Surge>0?"攻击增强  "+c.Surge.ToString("0.0")+" 秒":
+            c.Full?(duel.Hearts>=duel.Arts.Hearts?"Z  强化攻击":"Z  强化攻击    F+Z  回血"):
+            c.Switch?"换招或闪避，保持连击":duel.Low?"生命低，蓄力加倍":"轮流攻击和防守来蓄力";
+        DrawStyledText(new Rect(x+160,y,196,34),hint,text,14,UiIvory,1);
         return header;
     }
 }

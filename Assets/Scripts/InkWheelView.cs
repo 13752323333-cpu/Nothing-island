@@ -76,14 +76,14 @@ public sealed partial class IslandGame {
             bool empty=id<=0,low=vitals.mana<mana;
             bool lotus=id==InkManual.Bloom && (!duel.Active || !duel.Ready);
             bool blocked=empty || wait>0 || low || lotus;
-            string status=empty?"尚未装入":wait>0?CeilToInt(wait)+" 秒冷却":
+            string status=empty?"":wait>0?CeilToInt(wait)+" 秒冷却":
                 lotus?duel.Active?duel.Petals+" / "+gear.Petals+" 瓣":"交锋中可用":
                 mana+" 法力";
             bool follow=!blocked && boons.pair.Next==id;
             if(focus){
                 warning=blocked;
                 verdict=empty?"空位":wait>0?"冷却中":lotus?duel.Active?"莲光未满":"未交锋":low?"法力不足":follow?"松开 · "+InkPairs.Name(id):"松开施展";
-                detail=empty?"与村民交谈按 K 购买卷轴，在手记中按 Q 装入。":InkManual.Detail[id];
+                detail=empty?null:InkManual.Detail[id];
             }
             var baseTint=focus?blocked?new Color(.52f,.29f,.23f):Color.Lerp(tint,UiGold,.36f):
                 empty?new Color(.18f,.26f,.29f):new Color(.18f,.36f,.36f);
@@ -99,15 +99,17 @@ public sealed partial class IslandGame {
                 WheelCircle(new Vector2(at.x,sy),15,WithAlpha(tint,.42f),1.3f);
                 DiamondDot(at.x,sy,5,tint,false,.75f);
             }else SignSeal(at.x,sy,id,blocked?.55f:1,focus?18:16);
-            Caption(at.x,at.y+13,124,InkSigns.Names[id],focus?22:19,empty?UiMuted:focus?UiIvory:tint);
-            Caption(at.x,at.y+38,124,status,14,low || lotus || wait>0?UiCoral:focus?UiIvory:UiCeladon);
+            if(!empty){
+                Caption(at.x,at.y+13,124,InkSigns.Names[id],focus?22:19,empty?UiMuted:focus?UiIvory:tint);
+                Caption(at.x,at.y+38,124,status,14,low || lotus || wait>0?UiCoral:focus?UiIvory:UiCeladon);
+            }
             if(wait>0)ProgressBar(new Rect(at.x-30,at.y+52,60,3),1-wait/signs.CooldownLength(id),tint,1);
             if(follow)Caption(at.x+37,sy,48,InkPairs.Name(id),12,UiGold);
         }
         WheelCircle(c,65,new Color(.038f,.115f,.113f,.97f));
         WheelCircle(c,63,WithAlpha(accent,.88f),1.6f);
         WheelCircle(c,57,WithAlpha(accent,.36f),1);
-        Caption(c.x,c.y-12,118,pick<0?"四  式":verdict,pick<0?23:18,warning?UiCoral:accent);
+        Caption(c.x,c.y-12,118,pick<0?"技  能":verdict,pick<0?23:18,warning?UiCoral:accent);
         Caption(c.x,c.y+15,112,pick<0?"松开取消":"回中取消",14,UiCeladon);
         Vector2 point=Vector2.Scale(wheel.Aim,new Vector2(1,-1));
         float cursorRadius=Min(78,point.magnitude*.77f);
@@ -119,14 +121,17 @@ public sealed partial class IslandGame {
         }
         var clockTag=new Vector2(c.x+232,c.y-182);
         Pill(new Rect(clockTag.x-62,clockTag.y-16,124,32),.92f,UiMistDeep,UiBorderGold);
-        Caption(clockTag.x,clockTag.y,116,"流速  "+RoundToInt(wheel.Scale*100)+"%",15,UiGold);
+        Caption(clockTag.x,clockTag.y,116,"时间减慢 "+RoundToInt((1-wheel.Scale)*100)+"%",15,UiGold);
         float y=c.y+254;
-        var foot=new Rect(c.x-331,y-17,662,73);
-        Card(foot,.95f,12,UiBorderGold,UiMistDeep);
-        string line=pick<0?blank?"与村民交谈按 K 购买卷轴，在手记中按 Q 装入。":"按住右键移动鼠标选招，移回中心取消":
-            chosen==0?"未装入卷轴":InkManual.Name(chosen)+"    ·    "+TechniqueInfo(chosen,gear);
-        Caption(c.x,y+3,634,line,17,accent);
-        Caption(c.x,y+33,637,pick<0?gear.Arm.Name+"    ·    法力 "+FloorToInt(vitals.mana)+"    ·    体力 "+FloorToInt(vitals.energy):detail,15,UiIvory);
+        bool vacant=pick>=0?chosen==0:blank;
+        string line=vacant?(!rain.Wander?"净化雾杉岛后，找村民学习技能。":"和村民交谈，按 K 买卷轴。打开地图按 Q 装备。"):
+            pick<0?"移向技能，松开右键施放":InkManual.Name(chosen)+"    ·    "+TechniqueInfo(chosen,gear);
+        bool info=!vacant && pick>=0;
+        float width=info?650:Min(650,MeasureWidth(line,text,17)+54);
+        var foot=new Rect(c.x-width*.5f,y-17,width,info?73:42);
+        Card(foot,.92f,12,UiBorderGold,UiMistDeep);
+        Caption(c.x,y+4,width-26,line,17,accent);
+        if(info)Caption(c.x,y+33,width-22,detail,15,UiIvory);
         GUI.color=saved;GUI.matrix=matrix;
     }
 }

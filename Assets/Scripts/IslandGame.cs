@@ -230,7 +230,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         rest=grounded=aloft=false;swimming=true;current=resident=-1;
         pitch=24;velocity=Vector3.zero;
         meadow.wake.Clear();flight.Reset();
-        Say(DeepSea.Names[deep.Isle]+"    ·    "+DeepSea.Themes[deep.Isle]+"    ·    Tab 海图");
+        if(!compass)Say(DeepSea.Names[deep.Isle]+"    "+GuideMapKey+" 海图");
     }
     void Resurface(){
         p=motor.Reset(deep.Exit,false);current=home=deep.Isle;
@@ -503,6 +503,7 @@ public sealed partial class IslandGame : MonoBehaviour {
             if(!takingPhoto&&Input.GetKeyDown(KeyCode.F8))StartCoroutine(Photo());
             if(sailing || !StudyInput(dt))Travel(dt);
         }else if(ride.Active)FollowRay(dt);
+        StepLessons();
         EndCombatFrame(dt);
         FaceCast(dt);
         bool gliding=!grounded && ShoreHover && !motor.Wings;
@@ -884,15 +885,9 @@ public sealed partial class IslandGame : MonoBehaviour {
             if(journalAnim>.01f)DrawJournal(w,h);else DrawRitual(w,h);
             return;
         }
-        if(!hidden && menuAnim<.95f && journalAnim<.95f){
+        if(!hidden && !menu && !journalOpen && !wheel.Open && menuAnim<.05f && journalAnim<.05f){
             if(Observe(w,h))return;
-            DrawVitals();
-            DrawHudTopLeft(w,h);
-            DrawHudTopRight(w);
-            DrawParcelBadge(w);
-            if(CanForage){DewHud(w,h);DrawSeaHarvest();}
-            StudyBadge(w);
-            if(!duel.Active)DrawTopBanners(w,h);
+            DrawFieldHud(w,h);
             float subtitleBottom=h-76;
             if(deep.Active && !journalOpen && !duel.Active){
                 var story=deep.Story;
@@ -969,12 +964,17 @@ public sealed partial class IslandGame : MonoBehaviour {
                 HandBar(w,h,true);
             }else{
                 DrawShore(w,h);
-                ObservationHint(w,h);
-                if(wash.Revealed && CanSeekInk)ShowStain(w,h);
-                if(!ride.Active)HandBar(w,h,false);
-                string prompt=LocalPrompt?villagers.Prompt:RainPrompt()??(CanAnswerDoor?"E   回应门里的孩子":CanTakeName()?"E   叫自己「铃兰」":CanCallWind?"E   试着回答风":null);
-                if(!sailing && !VisitPrompt(w,h,prompt))DrawBottomBar(w,h,prompt);
-                if(AirBook && journalAnim<.02f && menuAnim<.02f)DrawSkyGuide(w,h);
+                if(foundAnim<=.01f && passage.Cover<.02f && !Surfacing){
+                    if(HudDetails)ObservationHint(w,h);
+                    if(wash.Revealed && CanSeekInk)ShowStain(w,h);
+                    if(!ride.Active)HandBar(w,h,false);
+                    string prompt=LocalPrompt?villagers.Prompt:RainPrompt()??(CanAnswerDoor?"E   回应门里的孩子":CanTakeName()?"E   叫自己「铃兰」":CanCallWind?"E   回答风":null);
+                    if(!sailing && !VisitPrompt(w,h,prompt)){
+                        if(HudDetails && string.IsNullOrEmpty(prompt))DrawControlHints(w,h);
+                        else DrawFieldAction(w,h,prompt??FieldHint());
+                    }
+                    if(AirBook)DrawSkyGuide(w,h);
+                }
             }
         }
         if(journalAnim>.01f && !menu)DrawJournal(w,h);

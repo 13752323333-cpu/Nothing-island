@@ -187,28 +187,35 @@ public sealed partial class IslandGame {
         int i=Selected();
         if(i<0)return null;
         if(current!=i)return rain.Count>0?"按 C 随风去"+NameOf(i):"沿着金光，回到雾杉岛";
-        if(rain.CanDive(i))return NameOf(i)+"  ·  到深水处长按 Shift 下潜";
+        if(rain.CanDive(i))return NameOf(i)+"  ·  在深潭按住 Shift 下潜";
         if(visitShore.Chapter>=0)return "风   ·   "+visitShore.Title;
         if(rain.Chord(i)!=7)return WindQuest(i,false);
-        if(!rain.StageReady(i))return "穿林逐风    ·    E 启动垂铃风车，飞过四道风环";
-        return "净化守护者    ·    "+RainGuard.Name(i)+"    ·    靠近"+ShoreVoice.Name(ShoreVisit.Heart(i));
+        if(!rain.StageReady(i))return "去风车旁按 E，飞过四道风环";
+        return "去"+ShoreVoice.Name(ShoreVisit.Heart(i))+"，净化"+RainGuard.Name(i);
     }
     void LiftWeather(float fog)=>CloudCover(fog,Breath);
     internal static void CloudCover(float fog,float breath){
         // Meadow resets the local palette every frame, before this override.
         float presence=Shader.GetGlobalFloat("_IslandPresence");
         if(presence<=0)return;
-        float dark=presence*fog,warm=presence*breath;
-        void Mix(string key,int bruise,int clear){
+        float storm=Clamp01(presence*fog),warm=Clamp01(presence*breath);
+        float dusk=Shader.GetGlobalVector("_VillageLight").y;
+        float open=Shader.GetGlobalFloat("_OpenSky");
+        // Preserve the island's daylight. Rain cools the bounce and softens
+        // distant silhouettes while the local ink stays at the ritual site.
+        Shader.SetGlobalFloat("_RainOvercast",storm);
+        void Mix(string key,int rain,int evening,int dawn,float amount){
             var normal=Shader.GetGlobalColor(key);
-            var dim=Color.Lerp(normal,ForestMesh.C(bruise),dark);
-            Shader.SetGlobalColor(key,Color.Lerp(dim,ForestMesh.C(clear)*1.34f,warm*.55f));
+            var wet=Color.Lerp(ForestMesh.C(rain),ForestMesh.C(evening),dusk);
+            var air=Color.Lerp(normal,wet,amount*storm);
+            Shader.SetGlobalColor(key,Color.Lerp(air,ForestMesh.C(dawn)*1.19f,warm*.52f));
         }
-        Mix("_IslandMist",0x30253f,0xaadfd4);
-        Mix("_IslandSky",0x191629,0x64baca);
-        Mix("_IslandLight",0x847898,0xffe6a2);
+        Mix("_IslandMist",0x879fa8,0xb39d8f,0xaadfd4,.87f);
+        Mix("_IslandSky",0x386783,0x485c76,0x64baca,.81f);
+        Mix("_IslandLight",0xb9c7c9,0xe8bc90,0xffe6a2,.84f);
         float normal=Shader.GetGlobalFloat("_MistDistance");
-        Shader.SetGlobalFloat("_MistDistance",Lerp(normal,16,dark)+warm*24);
+        float range=Lerp(70,105,open);
+        Shader.SetGlobalFloat("_MistDistance",Lerp(normal,range,storm)+warm*24);
     }
     void Dawn(int island){
         returningLight=-1;flareAge=0;sunrise=true;flareIsle=island;
@@ -253,8 +260,7 @@ public sealed partial class IslandGame {
                 if(reminder<=0 && narrator.Caption==null && !visitShore.Active){
                     reminder=48;
                     if(rain.CanDive(island))narrator.Listen(ShoreVoice.Below[island]);
-                    else if(rain.Chord(island)!=7)narrator.Listen("风里还有声音。"+WindQuest(island,false));
-                    else if(landTarget>=0)narrator.Listen("看，"+ShoreVoice.Name(landTarget)+"那边还有一点光。我在你身边。");
+                    else if(rain.Chord(island)==7 && landTarget>=0)narrator.Listen("看，"+ShoreVoice.Name(landTarget)+"那边还有一点光。我在你身边。");
                 }
             }
         }

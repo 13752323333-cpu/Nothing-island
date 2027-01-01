@@ -10,7 +10,7 @@ public sealed partial class IslandGame {
     string CacheTask()=>dew.Spring(current)?"回春匣":"山野寻珍";
     bool CacheHud(float top,bool full){
         var action=HuntAction();
-        if(action.use==HuntUse.None)return false;
+        if(action.use==HuntUse.None || !HudDetails && action.use==HuntUse.Lead)return false;
         int id=action.id;
         string label,detail="";
         bool enabled=true;
@@ -24,7 +24,7 @@ public sealed partial class IslandGame {
             case HuntUse.Lead:label=dew.Spring(current)?"找回春匣":"寻宝";break;
             case HuntUse.Move:label="绕到箱前";enabled=false;break;
             case HuntUse.Wait:label="等旅伴让开";enabled=false;break;
-            case HuntUse.Full:label="雨露已满  M → 5";enabled=false;break;
+            case HuntUse.Full:label="雨露已满，先去商店";enabled=false;break;
             case HuntUse.Open:
                 label="开箱";
                 detail="雨露 +"+dew.CacheValue(current,id);
@@ -35,23 +35,26 @@ public sealed partial class IslandGame {
                 var d=(routed?footpath.Aim:target)-p;
                 int turn=RoundToInt(DeltaAngle(yaw,Atan2(d.x,d.z)*Rad2Deg));
                 string arrow=Abs(turn)<16?"↑":Abs(turn)>145?"↓":turn>0?"→":"←";
-                detail=leaving?arrow:arrow+" "+CeilToInt(routed?footpath.Distance:d.magnitude)+" m";
+                detail=leaving?arrow:arrow+" "+CeilToInt(routed?footpath.Distance:d.magnitude)+" 米";
                 if(!leaving && newFind==current*DewLedger.CacheCount+id && clock-foundAt<2.1f)label="发现"+DewLedger.CacheTitles[id];
                 break;
         }
         float detailWidth=MeasureWidth(detail,text,14);
         float width=Max(248,MeasureWidth(label,textLeft,16)+detailWidth+82);
         var map=new Rect(26,top,width,36);
-        var btn=new Rect(26,top+39,width,43);
+        var btn=new Rect(26,top+(HudDetails?39:0),width,43);
+        diveHudTop=btn.yMax+8;
         var cursor=Event.current.mousePosition;
-        Card(map,map.Contains(cursor)?.94f:.78f,11,UiBorderSoft);
-        if(full){
-            Keycap(map.x+10,map.y+6,"M","",1,false,24);
-            CacheIcon(new Vector2(map.x+57,map.center.y),.78f,false,true);
-            DrawStyledText(new Rect(map.x+76,map.y,61,map.height),dew.Finds(current)+"/5",textLeft,15,UiIvory,1);
-        }else Keycap(map.x+10,map.y+6,"U","花草",1,false,24);
-        DrawStyledText(new Rect(map.xMax-110,map.y,101,map.height),"雨露 "+dew.dew,text,15,UiGold,1);
-        if(GUI.Button(map,GUIContent.none,GUIStyle.none)){OpenDew(full?CachePage:5);return true;}
+        if(HudDetails){
+            Card(map,map.Contains(cursor)?.94f:.78f,11,UiBorderSoft);
+            if(full){
+                Keycap(map.x+10,map.y+6,"M","",1,false,24);
+                CacheIcon(new Vector2(map.x+57,map.center.y),.78f,false,true);
+                DrawStyledText(new Rect(map.x+76,map.y,61,map.height),dew.Finds(current)+"/5",textLeft,15,UiIvory,1);
+            }else Keycap(map.x+10,map.y+6,"U","花草",1,false,24);
+            DrawStyledText(new Rect(map.xMax-110,map.y,101,map.height),"雨露 "+dew.dew,text,15,UiGold,1);
+            if(GUI.Button(map,GUIContent.none,GUIStyle.none)){OpenDew(full?CachePage:5);return true;}
+        }
         Card(btn,btn.Contains(cursor)?.98f:.86f,11,enabled?UiBorderGold:UiBorderSoft);
         if(enabled)Keycap(btn.x+10,btn.y+9,"Z","",1,true,25);
         DrawStyledText(new Rect(btn.x+(enabled?47:14),btn.y,width-detailWidth-60,btn.height),label,textLeft,16,UiIvory,1);

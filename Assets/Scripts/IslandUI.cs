@@ -24,9 +24,8 @@ public sealed partial class IslandGame {
     // Smooth UI transition state (unscaled time so pauses stay fluid).
     bool journalKeepsakes;
     bool CanOpenJournal=>trial==null && transfer<0 && !ritual.Performing;
-    int menuTab; // 0: 旅途, 1: 设置, 2: 双人同行
-    float menuAnim,journalAnim,toastStart=-10,objectiveTimer,foundAnim;
-    string lastObjective="";
+    int menuTab; // Journey, settings, co-op, lessons.
+    float menuAnim,journalAnim,toastStart=-10,foundAnim;
     bool uiClickE,uiClickF,uiWantCross,uiWantReturn;
     int uiSliderId;
 
@@ -98,12 +97,6 @@ public sealed partial class IslandGame {
         if(menuTab!=1 || menuAnim<=.002f)picturePage=false;
         journalAnim=Mathf.MoveTowards(journalAnim,journalOpen && !menu?1:0,udt*7.5f);
         foundAnim=Mathf.MoveTowards(foundAnim,foundTime>0 && lastSea>=0?1:0,udt*4.5f);
-        string obj=rain!=null?Objective()??"":"";
-        if(obj!=lastObjective){
-            lastObjective=obj;
-            if(obj.Length>0)objectiveTimer=7.5f;
-        }
-        if(objectiveTimer>0 && !menu && !journalOpen)objectiveTimer=Mathf.Max(0,objectiveTimer-udt);
     }
     void Styles(){
         Font font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","SimHei","PingFang SC","Noto Sans CJK SC","Arial"},36);
@@ -280,72 +273,8 @@ public sealed partial class IslandGame {
         if(rain!=null)for(int i=0;i<7;i++)sum+=rain.Helped(i);
         return sum;
     }
-    void DrawHudTopLeft(float w,float h){
-        string region=deep.Active?DeepSea.Names[deep.Isle]:AtBellStage?"落泉岛":aloft?(haven>=0?CloudHavens.Names[haven]:"风眠云海"):current<0?"云海":NameOf(current);
-        string theme=AtBellStage?"雨钟":aloft?(haven>=0?CloudHavens.Themes[haven]:"自由"):deep.Active?DeepSea.Themes[deep.Isle]:current>=0?IslandWoods.Themes[current]:"无垠";
-        int garden=aloft && !ride.Active?SkyIslands.Nearby(p):-1;
-        if(garden>=0){region=SkyIslands.Name(garden);theme="花庭";}
-        int rim=current<0 && !aloft && !deep.Active?RimSurface.Near(meadow.chart,p,.63f):-1;
-        if(rim>=0){region=RimSurface.Names[rim];theme=RimLetters.Crafts[rim%6];}
-        // Use the existing badge while the player is choosing an altitude.
-        // No recurring warning or extra overlay over a witness's face.
-        bool low=ShoreHover && motor.Wings && !rest;
-        bool free=!motor.Gliding && !grounded && !swimming && !deep.Active && !ride.Active && FlightRules.Free(rain);
-        float floor=low?GroundForFlight(p):(free || aloft)?meadow.pools.AirFloor(p):-100;
-        bool flying=(low || free && !aloft) && floor>-90;
-        float height=IslandPools.AirHeight(p.y,floor);
-        bool atLimit=low && flying && height>FlightRules.Height(rain)-.075f;
-        if(flying)theme=atLimit?"限高 "+FlightRules.Height(rain)+" 米":"离地 "+height.ToString("0.0")+" 米";
-        string stat=rim>=0?"远屿来信 "+rimMail.Total+" / "+RimSurface.Count:
-            deep.Active?"水深 "+Mathf.RoundToInt(DeepSea.Depth(p))+" m":
-            aloft?(floor>-90?"离地 "+Mathf.RoundToInt(height)+" 米":"云海"):
-            !rain.FullRain?"雨声 "+rain.Count+"/7"+(rain.LocalGoal(current)?rain.Notes(current)<3?"  ·  风铃 "+rain.Notes(current)+"/3":rain.CanDive(current)?"  ·  深潭已开":rain.StageReady(current)?"  ·  守护者":"  ·  穿林逐风":""):
-            "光种 "+Count()+" / 18";
-
-        // Single unified Wind Crest card instead of four stacked blocks.
-        float nameW=MeasureWidth(region,textLeft,22);
-        float themeW=flying?96:MeasureWidth(theme,text,13)+18;
-        float statW=MeasureWidth(stat,smallLabel,14);
-        float cardW=Mathf.Clamp(Mathf.Max(nameW+themeW+46,statW+98),248,332);
-        var card=new Rect(26,22+VitalOffset,cardW,66);
-        Card(card,.72f,15,UiBorderSoft);
-        DrawStyledText(new Rect(card.x+16,card.y+7,nameW+8,30),region,textLeft,22,UiIvory,1);
-        var badge=new Rect(card.x+24+nameW,card.y+11,themeW,22);
-        Pill(badge,.78f,new Color(.205f,.339f,.301f,.781f),new Color(.807f,.886f,.748f,.42f));
-        DrawStyledText(badge,theme,text,13,atLimit?UiGold:UiCeladon,1);
-        Hairline(card.x+16,card.y+41,card.width-32);
-        if(flying && low){
-            float progress=Mathf.Clamp01(height/FlightRules.Height(rain));
-            var level=new Rect(card.x+16,card.y+40,(card.width-32)*progress,2);
-            GUI.DrawTexture(level,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,
-                WithAlpha(atLimit?UiGold:UiCeladon,.86f),0,1);
-        }
-        DrawStyledText(new Rect(card.x+16,card.y+43,card.width-96,20),stat,smallLabel,14,UiMuted,.95f);
-        // Open the map from the HUD.
-        var tabHint=new Rect(card.xMax-80,card.y+43,68,20);
-        bool tabHover=tabHint.Contains(Event.current.mousePosition);
-        DrawStyledText(tabHint,"Tab  地图",text,13,tabHover?UiGold:UiCeladon,.9f);
-        if(!menu && CanOpenJournal && GUI.Button(tabHint,GUIContent.none,GUIStyle.none)){
-            journalOpen=true;PlayUiTone(.12f,1.2f);
-        }
-
-        // Collapsible objective strip: shown when compass is active or right after an update.
-        bool showObj=(compass || objectiveTimer>0 || traceTime>0 || (aloft && HeadingToBell)) &&
-            (!rain.FullRain || HomePending || traceReturn || WildWalk || MailRun || deep.Charting) && !ritual.Raising && !Surfacing;
-        if(showObj){
-            string obj=Objective();
-            if(!string.IsNullOrEmpty(obj)){
-                float alpha=(compass || traceTime>0)?1:Mathf.Clamp01(objectiveTimer*1.2f);
-                float objW=Mathf.Clamp(MeasureWidth(obj,prose,15)+38,248,332);
-                var objRect=new Rect(26,95+VitalOffset,objW,46);
-                Card(objRect,.70f*alpha,12,new Color(1,.84f,.50f,.38f));
-                GlowDot(objRect.x+14,objRect.y+23,3.5f,WithAlpha(UiGold,alpha));
-                DrawStyledText(new Rect(objRect.x+24,objRect.y+5,objRect.width-34,36),obj,prose,14,UiCeladon,alpha);
-            }
-        }
-    }
     void DrawHudTopRight(float w){
-        string label=room.Status;
+        string label=room.Online?room.Status:"菜单与教程";
         float lw=MeasureWidth(label,textLeft,14);
         float pillW=Mathf.Max(164,lw+94);
         var pill=new Rect(w-pillW-26,22,pillW,38);
@@ -356,60 +285,17 @@ public sealed partial class IslandGame {
         DrawStyledText(new Rect(pill.x+30,pill.y,lw+8,38),label,textLeft,14,UiIvory,.94f);
         Keycap(pill.xMax-56,pill.y+6,"Esc","",.92f,hover,25);
         if(GUI.Button(pill,GUIContent.none,GUIStyle.none))ToggleMenu();
-        if(!WantsCursorFree && !MouseLookCaptured){
-            const string tip="左键进入专注   ·   Alt 显示光标";
-            float tw=MeasureWidth(tip,smallLabel,13)+26;
-            var tipRect=new Rect(w-tw-26,StudyNearby()<0?108:153,tw,26);
-            Pill(tipRect,.82f,UiMistDeep,UiBorderGold);
-            DrawStyledText(tipRect,tip,text,13,UiGold,.94f);
-        }
     }
     void DrawTopBanners(float w,float h){
         float nextY=22;
-        bool guide=compass || ritual.Raising || (aloft && HeadingToBell);
-        if(guide && !ride.Active && LocalTrail && !Surfacing && !PauseWay &&
-            Destination(out var q,out string name)){
-            bool routed=footpath.For(q);
-            var swim=deep.Guidance;
-            bool diving=swim!=null && swim.Ready;
-            var v=(diving?swim.Aim:routed?footpath.Aim:q)-p;
-            float range=diving?swim.Distance:routed?footpath.Distance:swim!=null?0:v.magnitude;
-            if(range>=(ritual.Raising?1.1f:ApproachDoor?1.7f:5.2f)){
-                int turn=Mathf.RoundToInt(Mathf.DeltaAngle(yaw,Mathf.Atan2(v.x,v.z)*Mathf.Rad2Deg));
-                string arrow=Mathf.Abs(turn)<10?"↑ 前方":(turn<0?"← 左转 ":"→ 右转 ")+Mathf.Abs(turn)+"°";
-                string shift=routed || Mathf.Abs(v.y)<4?"":(v.y>0?"  ↑ ":"  ↓ ")+Mathf.RoundToInt(Mathf.Abs(v.y))+"m";
-                string info=name+"   ·   "+Mathf.RoundToInt(range)+"m   ·   "+arrow+shift;
-                float bw=Mathf.Clamp(MeasureWidth(info,text,15)+44,240,480);
-                var bar=new Rect((w-bw)*.5f,nextY,bw,38);
-                Pill(bar,.74f,UiMistDeep,new Color(1,.84f,.50f,.42f));
-                DrawStyledText(bar,info,text,15,UiIvory,.96f);
-                nextY=bar.yMax+10;
-
-                // World-space beacon dot.
-                var point=view.WorldToViewportPoint(diving?swim.Sample(p,Mathf.Min(range,7.6f))+Vector3.up:
-                    routed?footpath.Sample(p+Vector3.up,Mathf.Min(range,7.6f)):q);
-                if(point.z>0 && point.x>.08f && point.x<.92f && point.y>.22f && point.y<.82f){
-                    float bx=point.x*w,by=(1-point.y)*h;
-                    GlowDot(bx,by,10+1.5f*Mathf.Sin(Time.unscaledTime*2.4f),new Color(1,.88f,.42f,.30f));
-                    GlowDot(bx,by,4,new Color(1,.88f,.46f,.95f));
-                }
-            }
-        }
-        // Single top notification slot: Sea-healed banner takes priority over Toast.
         if(foundAnim>.01f && lastSea>=0){
             float a=Mathf.SmoothStep(0,1,foundAnim);
-            float bw=548,bh=174;
-            var card=new Rect((w-bw)*.5f,nextY+(1-a)*-8,bw,bh);
-            Card(card,.86f*a,16,UiBorderGold,UiMistDeep);
-            DrawStyledText(new Rect(card.x+20,card.y+8,bw-40,28),
-                DeepSea.Names[lastSea]+"   ·   "+DeepSea.Themes[lastSea]+"   ("+rain.Count+" / 7)",text,16,UiGold,a);
-            DrawStyledText(new Rect(card.x+26,card.y+36,bw-52,36),RainLines.Whole[lastSea],proseCenter,17,UiIvory,a);
-            Hairline(card.x+72,card.y+78,bw-144);
-            DrawStyledText(new Rect(card.x+26,card.y+82,bw-52,36),
-                deep.Active?RainLines.Evidence[lastSea]:"风："+RainLines.Thread[rain.Count],proseCenter,15,UiCeladon,a);
-            DrawStyledText(new Rect(card.x+14,card.y+117,bw-28,25),RainGifts.Power(lastSea),text,16,UiGold,a);
-            DrawStyledText(new Rect(card.x+14,card.y+143,bw-28,24),
-                tideReceipt+"    ·    "+(deep.Active?"R 浮上水面":"Tab 自选海岛"),text,14,UiIvory,a);
+            var r=new Rect((w-502)*.5f,nextY+(1-a)*-8,502,120);
+            Card(r,.91f*a,14,UiBorderGold,UiMistDeep);
+            DrawStyledText(new Rect(r.x+16,r.y+8,470,28),NameOf(lastSea)+"已净化   "+rain.Count+" / 7",text,18,UiCeladon,a);
+            Hairline(r.x+52,r.y+40,398);
+            DrawStyledText(new Rect(r.x+10,r.y+44,482,36),RainGifts.Power(lastSea),text,17,UiGold,a);
+            DrawStyledText(new Rect(r.x+10,r.y+81,482,28),tideReceipt,text,15,UiIvory,a);
             return;
         }
         float toastAlpha=ToastAlpha();
@@ -428,34 +314,12 @@ public sealed partial class IslandGame {
         float fadeOut=Mathf.Clamp01((toastEnd-Time.time)/.35f);
         return Mathf.SmoothStep(0,1,Mathf.Min(fadeIn,fadeOut));
     }
-    void DrawBottomBar(float w,float h,string prompt){
-        if(!string.IsNullOrEmpty(prompt)){
-            // Split leading keycap if formatted as "<Key>   <Label>".
-            int split=prompt.IndexOf("  ",StringComparison.Ordinal);
-            float pad=22;
-            if(split>0 && split<=6){
-                string k=prompt.Substring(0,split).Trim();
-                string lbl=prompt.Substring(split).Trim();
-                float contentW=MeasureKeycap(k,lbl);
-                float bw=Mathf.Clamp(contentW+pad*2,200,720);
-                var bar=new Rect((w-bw)*.5f,h-66,bw,44);
-                Pill(bar,.82f,UiMistCard,UiBorderGold);
-                Keycap(bar.x+(bw-contentW)*.5f,bar.y+9,k,lbl,1,true,26);
-                return;
-            }
-            float pw=Mathf.Clamp(MeasureWidth(prompt,text,17)+48,220,740);
-            var pbar=new Rect((w-pw)*.5f,h-66,pw,44);
-            Pill(pbar,.82f,UiMistCard,UiBorderGold);
-            DrawStyledText(pbar,prompt,text,17,UiIvory,1);
-            return;
-        }
+    void DrawControlHints(float w,float h){
         if(ShoreHover && !rest && motor.Wings && RiseKey &&
             p.y>=GroundForFlight(p)+FlightRules.Height(rain)-.075f){
             DrawKeyStrip(w,h,HeightKeys);
             return;
         }
-        if(Seeking && !rest && !swimming)return;
-        if(clock>=40 && !aloft && !rest && !swimming && !deep.Active)return;
         var keys=rest?RestKeys:ride.Active?(ride.Seated?RideKeys:MountKeys):
             haven>=0 || aloft && grounded && SkyIslands.Nearby(p)>=0?HavenKeys:
             AtBellStage?(HomePending?HomeKeys:BellKeys):aloft?FlightKeys:
@@ -519,25 +383,25 @@ public sealed partial class IslandGame {
         }
         if(cinema && CanWatchOpening && ActionButton(new Rect(mx+mw-184,my+24,148,34),
             "重看序章   F9",false,false,a,15))cinema.Begin();
-        string sub=(deep.Active?DeepSea.Names[deep.Isle]:aloft?"风眠云海":current>=0?NameOf(current):"云海")+
-            "   ·   "+room.Status;
+        string sub=FieldRegion()+(room.Online?"   ·   "+room.Status:"");
         DrawStyledText(new Rect(mx,my+58,mw,24),sub,text,14,UiCeladon,.9f*a);
 
-        // 3 Navigation Tabs
-        float tabY=my+92,tabW=(mw-72)/3f;
+        float tabY=my+92,tabW=(mw-72)/4f;
         if(TabButton(new Rect(mx+36,tabY,tabW,36),"旅 途",menuTab==0,a))menuTab=0;
         if(TabButton(new Rect(mx+36+tabW,tabY,tabW,36),"设 置",menuTab==1,a))menuTab=1;
-        if(TabButton(new Rect(mx+36+tabW*2,tabY,tabW,36),"双人同行 · 键位",menuTab==2,a))menuTab=2;
+        if(TabButton(new Rect(mx+36+tabW*2,tabY,tabW,36),"双人同行",menuTab==2,a))menuTab=2;
+        if(TabButton(new Rect(mx+36+tabW*3,tabY,tabW,36),"新手教程",menuTab==3,a))menuTab=3;
         Hairline(mx+36,tabY+38,mw-72);
 
         float bodyY=tabY+50;
         if(menuTab==0)DrawMenuJourney(mx+36,bodyY,mw-72,a);
         else if(menuTab==1)DrawMenuSettings(mx+36,bodyY,mw-72,a);
+        else if(menuTab==3)DrawLessons(mx+36,bodyY,mw-72,a);
         else DrawMenuCoop(mx+36,bodyY,mw-72,a);
 
         // Bottom primary resume bar
         Hairline(mx+36,my+mh-74,mw-72);
-        if(ActionButton(new Rect(mx+36,my+mh-60,mw-72,44),"继 续 漫 游",true,false,a,17))menu=false;
+        if(ActionButton(new Rect(mx+36,my+mh-60,mw-72,44),"继续游玩",true,false,a,17))menu=false;
     }
     void DrawMenuJourney(float x,float y,float w,float a){
         // 3 Progress Stat Cards
@@ -548,25 +412,25 @@ public sealed partial class IslandGame {
             DrawStyledText(new Rect(r.x,r.y+10,r.width,22),title,text,14,UiMuted,a);
             DrawStyledText(new Rect(r.x,r.y+34,r.width,30),value,text,22,tint,a);
         }
-        StatCard(0,"听完的话",rain.Count+" / 7",UiGold);
+        StatCard(0,"已净化岛屿",rain.Count+" / 7",UiGold);
         StatCard(1,"岸上相遇",TotalShoreEncounters()+" / 63",UiCeladon);
         StatCard(2,"收集光种",Count()+" / 18",UiIvory);
 
         // Current objective card
         var objCard=new Rect(x,y+90,w,92);
         Card(objCard,.66f*a,12,new Color(1,.84f,.50f,.32f),UiMistCard);
-        DrawStyledText(new Rect(objCard.x+18,objCard.y+10,objCard.width-36,24),"当前所向",textLeft,14,UiGold,a);
-        DrawStyledText(new Rect(objCard.x+18,objCard.y+38,objCard.width-36,46),Objective()??"顺风而行，随处可栖。",prose,16,UiIvory,a);
+        DrawStyledText(new Rect(objCard.x+18,objCard.y+10,objCard.width-36,24),"当前目标",textLeft,14,UiGold,a);
+        DrawStyledText(new Rect(objCard.x+18,objCard.y+38,objCard.width-36,46),Objective()??"自由探索七岛和云海。",prose,16,UiIvory,a);
 
         // Quick action row
         float bw=(w-14)*.5f;
-        if(ActionButton(new Rect(x,y+198,bw,44),"风的手记 · 地图 (Tab)",false,true,a,available:CanOpenJournal)){
+        if(ActionButton(new Rect(x,y+198,bw,44),"地图    "+GuideMapKey,false,true,a,available:CanOpenJournal)){
             menu=false;journalOpen=true;
         }
-        if(ActionButton(new Rect(x+bw+14,y+198,bw,44),"回到雾杉岛",false,false,a)){
+        if(ActionButton(new Rect(x+bw+14,y+198,bw,44),"返回雾杉岛",false,false,a)){
             Return(0);menu=false;
         }
-        if(ActionButton(new Rect(x,y+252,bw,40),quiet?"已静音 · 点击开启":"声音已开 · 点击静音",false,!quiet,a,15)){
+        if(ActionButton(new Rect(x,y+252,bw,40),quiet?"打开声音":"静音",false,!quiet,a,15)){
             quiet=!quiet;ApplyAudioSettings();SavePreferences();
         }
         if(ActionButton(new Rect(x+bw+14,y+252,bw,40),narrator.Setting,false,false,a,15)){
@@ -627,7 +491,7 @@ public sealed partial class IslandGame {
         Hairline(x,y+132,w);
 
         float bw=(w-14)*.5f;
-        if(ActionButton(new Rect(x,y+146,bw,40),"旁白："+narrator.Setting,false,false,a,15)){
+        if(ActionButton(new Rect(x,y+146,bw,40),narrator.Setting,false,false,a,15)){
             narrator.Cycle();
         }
         if(ActionButton(new Rect(x+bw+14,y+146,bw,40),"垂直视角反转："+(invertY?"开":"关"),false,invertY,a,15)){
@@ -686,31 +550,8 @@ public sealed partial class IslandGame {
                 room.Dispose();
         }
 
-        // Compact 2-column control sheet
-        float ky=y+142;
-        DrawStyledText(new Rect(x,ky,w,22),"操作速查",textLeft,14,UiGold,a);
-        var leftKeys=duel.Active?new[]{
-            ("左键","普攻 · 精准格挡后全反击"),("右键","按住选招 · 松开施展"),
-            ("F","按住格挡 · 不耗体力"),("V","闪避 · "+duel.Arts.EvadeCost+" 体力")
-        }:new[]{
-            ("WASD / Q","步行 / 按住跑步"),
-            ("空格 / Shift",AtBellStage?"升台 / 降台":FlightRules.Free(rain)?"上升 / 下降与下潜":"升降，松开悬停"),
-            ("E / Home","互动摇铃 / 静坐"),
-            ("B","轻按背包 / 长按轮盘")
-        };
-        var rightKeys=duel.Active?new[]{
-            ("X","面向墨影"),("长按 B",duel.Wild?"静听八秒":"静听四秒"),
-            ("R",duel.Wild?"原地收手":"回岛"),("Esc","继续净化")
-        }:new[]{
-            ("鼠标 / 方向键","环视 · 按住 Alt 显示光标"),
-            ("Tab / M / J","地图 / 雨后篇 / 光路指引"),
-            ("Q / G",FlightRules.Rider(rain)?"乘风 / 呼唤云鳐":"低飞加速 / 面向光路"),
-            ("C / R / F8",deep.Active?"随风 / 回潭口 / 留影":"随风 / 回岛 / 留影")
-        };
-        for(int i=0;i<leftKeys.Length;i++){
-            float rowY=ky+28+i*32;
-            Keycap(x,rowY,leftKeys[i].Item1,leftKeys[i].Item2,a,false,24);
-            Keycap(x+w*.52f,rowY,rightKeys[i].Item1,rightKeys[i].Item2,a,false,24);
-        }
+        DrawStyledText(new Rect(x+14,y+146,w-28,32),"两台电脑连上同一个局域网后，就可以一起玩。",textLeft,16,UiIvory,a);
+        DrawStyledText(new Rect(x+14,y+192,w-28,32),"房主   创建房间，把本机地址发给朋友。",textLeft,15,UiCeladon,a);
+        DrawStyledText(new Rect(x+14,y+226,w-28,32),"朋友   输入房主的地址，选择加入。",textLeft,15,UiCeladon,a);
     }
 }

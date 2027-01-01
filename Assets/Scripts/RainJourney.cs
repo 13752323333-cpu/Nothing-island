@@ -105,7 +105,7 @@ public sealed partial class IslandGame {
         if(!deep.Active && !aloft && pinned>=0 && pinned!=current && rain.Open(pinned))
             return "按 C 随风去"+NameOf(pinned)+"，取消选岛可恢复主线指引";
         if(HomePending)return current==0?"尾声   ·   沿光路走近雾杉旧门":"尾声   ·   回雾杉旧门，试着敲两下";
-        if(Seeking)return CacheTask();
+        if(Seeking && MarkedHere)return CacheTask();
         if(rain.FullRain)return RainLines.After;
         if(WantsFinale && !deep.Active){
             if(!narrator.LetterComplete)return aloft?"按 R 下云，去雾杉岛的旧门":current!=0?"按 C 随风回到雾杉旧门":"跟着金光，回应旧门里的孩子";
@@ -419,29 +419,24 @@ public sealed partial class IslandGame {
             int post=RimLetters.InReach(meadow.chart,p);
             if(post>=0)return "E   "+(rimMail.Read(post)?"重读":"拆信")+"   ·   "+RimLetters.Titles[post];
         }
-        if(ritual.Raising)return ritual.Holding?"按住空格    升台提绳     Shift    降台":"绕到绳结前，踏上七瓣升台";
+        if(ritual.Raising)return ritual.Holding?"按住空格   提起红绳":"踏上绳结前的平台";
         if(ride.Active)return null;
-        if(HomePending && aloft)return "R   回雾杉岛，去旧门前敲两下";
+        if(HomePending && aloft)return "R   回雾杉岛";
         if(FindingResident)return NearWindow?"E   听小窗 · "+RainWindows.At(current).title:null;
-        if(ApproachDoor)return HomePending?"飞到旧门前    ·    E 试着敲门":"飞到旧门前    ·    E 展开信件";
+        if(ApproachDoor)return HomePending?"到旧门前按 E 敲门":"到旧门前按 E 读信";
         if(HomePending && AtOldDoor)return "E   试着敲门";
         if(!rest && NearReturn)return "E   "+RainLines.ReturnTitles[current];
         if(ResonancePrompt(out string nearby))return nearby;
         if(visitShore.Site>=0){
             if(current==0 && visitShore.Site==BreezeTrial.Site(0) && rain.Chord(0)!=7)
-                return "垂铃风车    ·    先点亮三铃  "+rain.Notes(0)+" / 3";
+                return "先点亮三处风铃  "+rain.Notes(0)+" / 3";
             if(visitShore.Site==BreezeTrial.Site(current))return "E   "+BreezeTrial.Name(current);
-            return visitShore.Site==ShoreVisit.Heart(current)?visitShore.Prompt:"支线  ·  "+visitShore.Prompt;
+            return visitShore.Prompt;
         }
-        if(NearWindow){
-            int port=WindPort();
-            return "E   听小窗 · "+RainWindows.At(current).title+
-                (port>=0?"     C   去"+NameOf(port):FlightRules.BellVisit(rain,narrator.LetterComplete)?"     C   前往雨钟":"");
-        }
-        if(!deep.Active && !aloft && WindPort()>=0 && (rain.Count>0 || pinned>=0) && !Surfacing)
-            return "C    随风去"+NameOf(WindPort());
-        if(!deep.Active && !aloft && HeadingToBell)
-            return "C   随风前往雨钟";
+        if(NearWindow)return "E   听小窗 · "+RainWindows.At(current).title;
+        if(!deep.Active && !aloft && pinned>=0 && WindPort()>=0 && !Surfacing)
+            return "C   去"+NameOf(WindPort());
+        if(!deep.Active && !aloft && HeadingToBell)return "C   去雨钟";
         if(rain.Awake && !narrator.LetterComplete && AtOldDoor)return "E   在旧门前展开信";
         if(ByRainBell)return rain.Healed?"E   听雨     F   重看第一场雨":HeadingToBell?"E   接近红绳":"E   听一听雨钟";
         return null;

@@ -150,17 +150,18 @@ public sealed partial class IslandGame {
     }
     void DewHud(float w,float h){
         bool full=FreeToVisit;
-        float top=traceReturn || !full || WildWalk || MailRun || deep.Charting?152:96;
-        top+=VitalOffset;
-        diveHudTop=top+(tracking>=0?118:90);
+        float top=fieldHudBottom;
+        diveHudTop=top;
+        bool details=HudDetails;
+        if(details)diveHudTop+=tracking>=0?124:91;
         if(CacheHud(top,full))return;
         var label=new Rect(26,top,224,36);
-        if(full){
+        if(details && full){
             if(ActionButton(label,"M   雨后篇     雨露 "+dew.dew,false,false,.93f,15,!sailing))OpenDew();
-        }else if(grove.Island>=0 || tracking>=DewLedger.HerbTrail){
+        }else if(details && (grove.Island>=0 || tracking>=DewLedger.HerbTrail)){
             if(ActionButton(label,"U   花草     雨露 "+dew.dew,false,false,.89f,15))OpenDew(5);
-        }else return;
-        if(!sailing)HerbPrompt(top,full);
+        }else if(!full && grove.Island<0 && tracking<DewLedger.HerbTrail)return;
+        if(!sailing)HerbPrompt(details?top:top-43,full);
         if(sailing){
             var help=new Rect(w*.5f-161,h-72,322,42);
             Pill(help,.9f);
@@ -176,8 +177,8 @@ public sealed partial class IslandGame {
             if(Within(g))detail=holdDew>0?"保持  "+RoundToInt(holdDew*100)+" %":"已抵达    ·    "+RegionName(g);
             else if(gap.sqrMagnitude>.01f){
                 int turn=RoundToInt(DeltaAngle(yaw,Atan2(gap.x,gap.z)*Rad2Deg));
-                string side=Abs(turn)<10?"前方":(turn<0?"左转 ":"右转 ")+Abs(turn)+"°";
-                detail=side+"   "+RoundToInt(gap.magnitude)+" m"+(Abs(gap.y)<3?"":(gap.y>0?"   上升 ":"   下降 ")+RoundToInt(Abs(gap.y))+" m");
+                string side=Abs(turn)<15?"前方":Abs(turn)>145?"身后":turn<0?"左边":"右边";
+                detail=side+"  "+RoundToInt(gap.magnitude)+" 米"+(Abs(gap.y)<3?"":gap.y>0?"   往上":"   往下");
                 var at=view.WorldToViewportPoint(point+Vector3.up*.55f);
                 if(at.z>0 && at.x>.08f && at.x<.91f && at.y>.19f && at.y<.81f){
                     GlowDot(w*at.x,h*(1-at.y),11,WithAlpha(UiGold,.38f));
@@ -196,7 +197,8 @@ public sealed partial class IslandGame {
         else if(dew.active>=0 && (dew.stamps&(1<<dew.active))==0 && dew.bond[dew.active]<6)info="N 亲近 · "+DewLedger.Animals[dew.active];
         else if(dew.gathered<3 && InDewRegion(WeatherGoal()))info="寻光滴 · "+DewLedger.Events[dew.weather]+" "+dew.gathered+" / 3";
         if(info==null)return;
-        var rect=new Rect(26,top+43,Max(268,MeasureWidth(info,textLeft,15)+34),detail==null?38:67);
+        var rect=new Rect(26,top+(details?43:0),Max(268,MeasureWidth(info,textLeft,15)+34),detail==null?38:67);
+        diveHudTop=rect.yMax+8;
         Card(rect,.81f,12,UiBorderGold);
         LabelColored(new Rect(rect.x+14,rect.y+3,rect.width-26,31),info,15,UiGold,1,textLeft);
         if(detail!=null)LabelColored(new Rect(rect.x+14,rect.y+29,242,29),detail,14,UiCeladon,1,textLeft);

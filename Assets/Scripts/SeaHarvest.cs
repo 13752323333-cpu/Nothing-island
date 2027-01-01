@@ -179,13 +179,14 @@ public sealed partial class IslandGame {
     void DrawSeaHarvest(){
         if(!DivePicking || diveTarget<0 || !deep.HasHarvest)return;
         bool close=diveGap<=3.4f;
+        if(!close && !HudDetails)return;
         var at=deep.HarvestPoint(diveTarget);
         var tint=diveTarget>=DewLedger.SeaKinds?UiGold:ForestMesh.C(DewLedger.SeaColors[diveTarget]);
-        var rect=new Rect(26,diveHudTop,278,56);
+        var rect=new Rect(26,diveHudTop,278,HudDetails?56:34);
         Card(rect,.85f,12,UiBorderSoft,UiMistDeep);
         string cue=close?(diveTarget>=DewLedger.SeaKinds?"Z 开启":"Z 采集"):
             (at.y<p.y-2?"下潜":at.y>p.y+3?"上浮":"靠近")+"  "+CeilToInt(diveGap)+" 米";
         DrawStyledText(new Rect(40,rect.y+4,251,24),DeepSea.HarvestName(diveTarget)+"    ·    "+cue,textLeft,16,tint,1);
-        DrawStyledText(new Rect(40,rect.y+27,251,22),"水深 "+RoundToInt(DeepSea.Depth(at))+" 米    ·    Tab 查看海图",textLeft,13,UiIvory,1);
+        if(HudDetails)DrawStyledText(new Rect(40,rect.y+27,251,22),"水深 "+RoundToInt(DeepSea.Depth(at))+" 米    ·    Tab 查看海图",textLeft,13,UiIvory,1);
     }
 }

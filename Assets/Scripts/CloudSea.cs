@@ -29,7 +29,24 @@ public sealed class CloudSea : MonoBehaviour {
         if(eye && requestedDepth)eye.depthTextureMode&=~DepthTextureMode.Depth;
         requestedDepth=false;
     }
-    void OnDestroy(){IslandResources.Free(air);IslandResources.Free(noise);}
+    // The lower sky can sample the same tile as the upper cloud deck. Only
+    // its density is shared. The full-screen pass still stays off on land.
+    static readonly int Strata=Shader.PropertyToID("_LowSkyDensity");
+    static readonly int HasStrata=Shader.PropertyToID("_HasLowSkyDensity");
+    void BindStrata(){
+        if(!SystemInfo.supports3DTextures || SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)return;
+        if(!noise)noise=Weather();
+        if(Shader.GetGlobalTexture(Strata)==noise)return;
+        Shader.SetGlobalTexture(Strata,noise);
+        Shader.SetGlobalFloat(HasStrata,1);
+    }
+    void OnDestroy(){
+        if(noise && Shader.GetGlobalTexture(Strata)==noise){
+            Shader.SetGlobalFloat(HasStrata,0);
+            Shader.SetGlobalTexture(Strata,null);
+        }
+        IslandResources.Free(air);IslandResources.Free(noise);
+    }
 
     // Bake seamless, band-limited octaves once. Hardware interpolates between
     // neighbouring voxels. A second channel supplies the smaller billows.
@@ -77,6 +94,7 @@ public sealed class CloudSea : MonoBehaviour {
         if(air)air.SetVector("_RainSky",value);
     }
     public void SetHeight(float height,float clock){
+        BindStrata();
         strength=Mathf.SmoothStep(0,1,Mathf.InverseLerp(25,76,height));
         if(strength<.001f){enabled=false;return;}
         if(!eye)eye=GetComponent<Camera>();
@@ -84,7 +102,7 @@ public sealed class CloudSea : MonoBehaviour {
             var shader=Resources.Load<Shader>("CloudSea");
             if(!shader || !shader.isSupported || !SystemInfo.supports3DTextures){enabled=false;return;}
             air=new Material(shader){hideFlags=HideFlags.HideAndDontSave};
-            noise=Weather();air.SetTexture("_Density",noise);
+            air.SetTexture("_Density",noise);
         }
         if((eye.depthTextureMode&DepthTextureMode.Depth)==0){
             eye.depthTextureMode|=DepthTextureMode.Depth;requestedDepth=true;

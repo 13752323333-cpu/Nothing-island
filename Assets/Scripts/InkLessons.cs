@@ -84,14 +84,14 @@ public sealed partial class IslandGame {
         Line(38,163,710,arm?"格挡    "+item.Block:InkManual.Detail[id],17,UiCeladon);
         string note=InkPairs.Note(id);
         Line(38,202,710,arm?WeaponTiming(item)+"   ·   "+InkDuel.Reply(weapon):note!=null?"三秒内连用    ·    "+note:
-            "按住右键打开四式轮盘，指向招式后松开。",16,UiIvory);
+            "按住右键选技能，松开施放。",16,UiIvory);
         int key=arts.Key(id);
-        string status=!arm && !poor && id==InkManual.Bloom && FlightRules.Star(rain)?"星辉净莲    ·    清除来袭飞刺，追加四束星光，定住群敌。":locked?"先购买「"+InkManual.Name(InkManual.Lesson(lessonHost))+"」正卷，再购买续卷。":
-            poor?"还差 "+(cost-dew.dew)+" 雨露    ·    每岛首次采到一种外圈草药可得 3 雨露，也可交付草药赚取。":
-            !owned?arm?"购买后立即装备。交锋外在手记按 Q 可换回徒手或已购武器。":"购买后永久习得，自动装入空位。四格已满时在手记按 Q 调换。":
-            arm?arts.Weapon==weapon?"已装备    ·    法器和四式轮盘保持不变。":"已购买    ·    可免费换上。":
-            key>0?"已装入轮盘"+InkWheel.Sides[key-1]+"方    ·    按住右键选招，松开施展。":
-            "已收入卷册    ·    在手记中按 Q 选择位置并装入。";
+        string status=!arm && !poor && id==InkManual.Bloom && FlightRules.Star(rain)?"星辉净莲    ·    清除来袭飞刺，追加四束星光，定住群敌。":locked?"先购买「"+InkManual.Name(InkManual.Lesson(lessonHost))+"」正卷。":
+            poor?"还差 "+(cost-dew.dew)+" 雨露。可采集草药交给村民。":
+            !owned?arm?"购买后自动装备。打开地图按 Q 更换武器。":"买下就能学会。轮盘满了，打开地图按 Q 更换。":
+            arm?arts.Weapon==weapon?"已装备":"已购买，可直接换上。":
+            key>0?"已装入轮盘"+InkWheel.Sides[key-1]+"方，按住右键选用。":
+            "已经学会。打开地图按 Q 装备。";
         Line(38,243,711,status,17,poor || locked?UiCoral:UiGold);
         Hairline(x+34,y+289,718);
         if(ActionButton(new Rect(x+36,y+311,140,45),"B    返回")){CloseLesson();return;}
