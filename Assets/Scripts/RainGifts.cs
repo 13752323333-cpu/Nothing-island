@@ -111,7 +111,7 @@ public sealed partial class IslandGame {
         bool converted=dew.Owns(RainGifts.Jewel(island));
         if(!dew.Claim(rain,island))return;
         dew.Save();
-        Say("守护者净化    ·    雨露 +"+(dew.dew-was)+"    ·    "+I.Name(RainGifts.Jewel(island))+(converted?"折价":"")+"    ·    卷页 ×2");
+        Say("深潭已开    ·    雨露 +"+(dew.dew-was)+"    ·    "+I.Name(RainGifts.Jewel(island))+(converted?"折价":"")+"    ·    卷页 ×2");
     }
     int chimePlot=-1;
     static int MementoIsland(RainStory story,int furnishing){

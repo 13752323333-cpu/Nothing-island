@@ -81,7 +81,9 @@ internal static class RelicChecks {
         var flower=new ShoreVisit();
         Check(!flower.Step(7,true,true,true,.08f,3),"wait for petal");
         Check(!flower.Step(7,false,true,true,3,3),"holding still cannot catch the petal");
-        Check(flower.Step(7,true,true,false,.05f,3),"catch on a deliberate reply");
+        Check(!flower.Step(7,true,true,false,.05f,3),"button alone cannot replace the climb");
+        Check(!flower.Step(7,false,false,false,.05f,3,Vector3.up*2) &&
+            flower.Step(7,false,false,false,.05f,3),"catch on descent");
         flower.Reset();
         Check(flower.PetalAge==0,"release petal");
     }

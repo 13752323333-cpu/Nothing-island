@@ -222,6 +222,7 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
     void DiveThrough(IslandPools.Pool pool){
         if(!rain.CanDive(pool.isle))return;
+        currentRush=0;
         shoreYaw=yaw;shorePitch=pitch;shoreFace=face;
         home=pool.isle;
         p=motor.Reset(deep.Enter(pool,p),false);
@@ -239,6 +240,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         velocity=Vector3.zero;boom=up=travelSpeed=0;
         meadow.wake.Clear();Say("回到"+NameOf(home)+"的潭口");
     }
+    float currentRush;
     void Explore(float x,float z,bool rise,bool sink,float dt){
         if(passage.Returning || !duel.Active && Input.GetKeyDown(KeyCode.R)){
             travelSpeed=0;
@@ -249,7 +251,9 @@ public sealed partial class IslandGame : MonoBehaviour {
         if(x*x+z*z>.01f)face=Mathf.LerpAngle(face,Mathf.Atan2(move.x,move.z)*Mathf.Rad2Deg,1-Mathf.Exp(-dt*7));
         var prior=p;
         bool swimRush=!signs.dodge.Active && Input.GetKey(KeyCode.Q) && (move.sqrMagnitude>.01f || rise || sink);
-        bool fast=FlightRules.Deep(rain)?swimRush:vitals.Accelerate(swimRush,dt);
+        currentRush=Mathf.Max(0,currentRush-dt);
+        bool swift=FlightRules.Deep(rain) || currentRush>0;
+        bool fast=swift?swimRush:vitals.Accelerate(swimRush,dt);
         if(signs.dodge.Active){var step=signs.dodge.Motion(dt);p=motor.Dive(ref step,dt);}
         else p=DeepSea.Swim(motor,move,rise,sink,fast,dt,ref velocity,deep);
         travelSpeed=(p-prior).magnitude/Mathf.Max(.001f,dt);
@@ -272,9 +276,6 @@ public sealed partial class IslandGame : MonoBehaviour {
     }
     // Hand bells respond to water and landmarks from either input path.
     bool EchoBell(){
-        if(deep.Active && !rain.Free(deep.Isle) && rain.Chord(deep.Isle,true)!=7 && deep.Story.InReach){
-            Say(rain.Hint(deep.Story,deep.EchoWindow));return true;
-        }
         bool snap=SealReady;
         if(deep.Active && deep.TouchStory(p)){
             if(snap){
@@ -427,7 +428,7 @@ public sealed partial class IslandGame : MonoBehaviour {
         bool dipped=pool!=null && p.y<pool.level+.13f;
         bool sealedPool=pool!=null && !pool.shallow && !rain.CanDive(pool.isle);
         if(dipped && !swimming && !pool.shallow)
-            Say(sealedPool?"先循光解封三处，再净化守护者":reefs.Caption(p)+"    ·    按住 Shift 下潜");
+            Say(sealedPool?"先跟着金光去岸上，帮风学会你的脚步":reefs.Caption(p)+"    ·    按住 Shift 下潜");
         swimming=dipped;
         if(passage.Descend(pool,p,trial==null&&!duel.Active&&!sealedPool&&sink&&!rise,dt)){DiveThrough(pool);return;}
         if(swimming)rest=false;
@@ -451,6 +452,8 @@ public sealed partial class IslandGame : MonoBehaviour {
     static bool TravelKey(KeyCode key){
 #if VALE_REVIEW
         if(checkingSteps)return key==stepKey || key==stepModifier;
+#elif FREE_SEAS_REVIEW && !UNITY_EDITOR
+        if(walkKey!=KeyCode.None)return key==walkKey;
 #endif
         return Input.GetKey(key);
     }
@@ -893,15 +896,19 @@ public sealed partial class IslandGame : MonoBehaviour {
                 var story=deep.Story;
                 bool pending=!rain.Free(deep.Isle);
                 string task=rain.Hint(story,deep.EchoWindow);
-                string hint=pending && (story.InReach || story.Released)?task:story.Hint;
+                bool answered=!pending && returningLight==deep.Isle && !story.Reading && !deep.Charting &&
+                    (story.InReach || story.Released && story.Hint!=null);
+                string hint=answered?"R  回到水面，看看岸上":pending && (story.InReach || story.Released)?task:story.Hint;
                 if(hint!=null){
                     bool reading=story.Reading;
                     float height=reading?118:76;
                     subtitleBottom=h-88-height;
-                    var box=new Rect(w*.5f-224,h-76-height,448,height);
+                    float width=answered?504:448;
+                    var box=new Rect((w-width)*.5f,h-76-height,width,height);
                     Card(box,.82f,14,reading?UiBorderGold:UiBorderSoft,UiMistDeep);
                     DrawStyledText(new Rect(box.x+18,box.y+8,box.width-36,height-38),
                         reading?TideMoment.LetterText:
+                        answered?"「"+RainLines.Whole[deep.Isle]+"」":
                         pending?"「"+RainLines.Stuck[deep.Isle]+"」":
                         TideMoment.Titles[deep.Isle]+"   ·   "+TideMoment.Thoughts[deep.Isle],
                         reading?prose:proseCenter,16,UiIvory,1);
@@ -911,7 +918,9 @@ public sealed partial class IslandGame : MonoBehaviour {
             }
             string spoken=narrator.Caption;
             bool showSub=spoken!=null && !journalOpen &&
-                !(deep.Active && deep.Story.Reading && spoken==TideMoment.LetterText);
+                !(deep.Active && deep.Story.Reading && spoken==TideMoment.LetterText) &&
+                !(deep.Active && returningLight==deep.Isle && spoken==RainLines.Whole[deep.Isle] &&
+                  (deep.Story.InReach || deep.Story.Released && deep.Story.Hint!=null));
             float subTop=subtitleBottom;
             Vector3 point=default;
             float ink=0;

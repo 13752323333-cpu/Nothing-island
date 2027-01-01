@@ -108,6 +108,7 @@ internal sealed partial class WindMotes {
                 brush.Stroke(strand,30,n==0?8.947f:5.19f,color,n==0?shell:color,
                     weight*lift*(n==0?.961f:.674f),j*.11f+n*.481f);
             }
+            ReplayStroke(story,j,root+Y*63,span*.81f,(age-1.19f)*.52f);
             Dot(root,47.8f,color,.627f*weight);
             Dot(root,24.7f,color,.911f*weight,Ink.Star,-age*.186f);
         }

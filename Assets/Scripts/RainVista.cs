@@ -140,9 +140,9 @@ internal sealed partial class RainVista : System.IDisposable {
         for(int j=0;j<3;j++){
             var ring=rings[j];var prop=props[j];var mote=spots[j];
             ring.enabled=prop.enabled=mote.enabled=sparks[j].enabled=crests[j].enabled=false;
-            if(!show)continue;
+            if(!show || (sea?story.Free(shore):story.StageReady(shore)))continue;
             bool lit=(story.Chord(shore,sea)&(1<<j))!=0;
-            if(!sea && lit)continue;
+            if(sea && ((route.Centre(j)-player).sqrMagnitude>18*18 || (encounter-player).sqrMagnitude<10*10))continue;
             var at=route.Spot(j,time);var q=route.Centre(j);
             var task=route.Task(j);
             var face=Quaternion.LookRotation(route.Facing(j,at,player));

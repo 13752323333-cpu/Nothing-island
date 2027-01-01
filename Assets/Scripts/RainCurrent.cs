@@ -26,7 +26,7 @@ public sealed partial class IslandGame {
     Vector3 ReefAt=>deep.Passage(.84f)+Vector3.up*.18f;
     bool ReleasedSeal=>deep.Active && (rain.Free(deep.Isle) || deep.Story.Released ||
         deep.Story.Reading || deep.Story.DoorOpen || deep.Story.Answered);
-    bool SealReady=>deep.Active && !ReleasedSeal && deep.Story.InReach && rain.Chord(deep.Isle,true)==7 &&
+    bool SealReady=>deep.Active && !ReleasedSeal && deep.Story.InReach && rain.CanDive(deep.Isle) &&
         (deep.Isle!=TideMoment.Whale || deep.EchoWindow);
     bool AimingAt(Vector3 at,float reach,float cosine,bool relic=false){
         Vector3 start=p+Vector3.up;
@@ -71,12 +71,12 @@ public sealed partial class IslandGame {
             passage.Cover>.12f || landscaping || transfer>=0 || ritual.Performing;
         rainVista.Above(rain,p,windClock,sunrise?flareIsle:-1,flareAge,deep.Active || ritual.Performing);
         rainVista.Landmarks(route,rain,p,kin.Heart,deep.Active?deep.Encounter:default,
-            route.Target(rain,chosenNote),windClock,mute || duel.Active || ride.Active || NotesSuspended,ReleasedSeal);
+            route.Target(rain,chosenNote),windClock,mute || duel.Active || ride.Active || GuidedSide || WildWalk || FindingResident || deep.Charting,ReleasedSeal);
         rainVista.CastWing(self,!rain.Wander && !mute && !ride.Active,windClock);
         rainVista.Storm(InStorm,stormStep,p);
         float fall=rain.LocalGoal(current) && !deep.Active && !aloft && !mute && !Visiting &&
             !Physics.Raycast(p+Vector3.up*1.9f,Vector3.up,4.7f,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore)
-            ?(1-.155f*rain.Notes(current)-.14f*rain.MainSteps(current)):0;
+            ?(1-.34f*rain.MainSteps(current)):0;
         if(sunrise)fall=.39f*(1-Mathf.SmoothStep(0,1,flareAge/1.7f));
         rainVista.Weather(p,InStorm,fall,sunrise && !deep.Active?flareIsle:-1,flareAge);
         ShineMementos();

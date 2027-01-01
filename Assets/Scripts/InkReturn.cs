@@ -11,7 +11,7 @@ internal sealed class InkWash {
     internal int Ticket {get;private set;}=-1;
     internal int Mood=>Host.Mood;
     internal bool Waiting {get;private set;}
-    internal float Delay,Poll,Fade,Watch;
+    internal float Delay,Poll,Fade;
     internal bool Revealed=>Waiting && Host.Live;
     internal bool Tether=>Host.Live && (Host.Point-At).sqrMagnitude<15*15;
     internal void Invite(InkHost animal,int cleared){
@@ -22,7 +22,7 @@ internal sealed class InkWash {
         Waiting=false;Fade=0;Host=witness;At=position;Area=null;
     }
     internal void Leave(float wait){
-        Area=null;Delay=wait;Fade=Poll=Watch=0;Waiting=false;Ticket=-1;Host=default;
+        Area=null;Delay=wait;Fade=Poll=0;Waiting=false;Ticket=-1;Host=default;
     }
     internal void Release(Vector3 position){
         var animal=Host;
@@ -68,25 +68,17 @@ public sealed partial class IslandGame {
         if(dew.inkLives.Count==0)return;
         wash.Delay=Max(0,wash.Delay-dt);
         wash.Poll-=dt;
-        wash.Watch-=dt;
-        // Both passes are read-only. The fast one catches fly-bys.
-        if(wash.Poll>0){
-            if(wash.Delay>0 || wash.Watch>0 || !CanFaceInk)return;
-            wash.Watch=Clamp(2.5f/Max(1,Max(travelSpeed,Abs(up))),.08f,.19f);
-            FindInk(true,inkAlarm);
-            if(inkAlarm.Threat.Live)CallInk(inkAlarm.Threat,true);
-            return;
-        }
-        wash.Poll=.72f;wash.Watch=.12f;
+        // Seeing a stain offers help, even when it is behind the traveller.
+        // Only X (or the matching button) and aimed attacks start a fight.
+        if(wash.Poll>0)return;
+        wash.Poll=.5f;
         FindInk(false);
         wash.Area=inkSearch;
         if(wash.Delay>0)return;
-        if(CanFaceInk && inkSearch.Threat.Live){
-            CallInk(inkSearch.Threat,true);return;
-        }
-        if(inkSearch.Pick.Live){
+        var host=inkSearch.Threat.Live?inkSearch.Threat:inkSearch.Pick;
+        if(host.Live){
             bool greet=!wash.Revealed;
-            wash.Invite(inkSearch.Pick,dew.purifications);
+            wash.Invite(host,dew.purifications);
             if(greet)CloseSound(IslandSound.Fx.String,.19f,.73f);
         }else if(wash.Waiting)wash.Leave(0);
     }

@@ -26,45 +26,33 @@ internal sealed class ShoreVisit {
     public int Light {get;private set;}
     public int Beat {get;private set;}
     public bool Pulse {get;private set;}
-    public bool Choosing=>Chapter==0 && Reply;
-    float elapsed,petalStart;
+    internal readonly WindTrace Trace=new WindTrace();
+    internal bool Choosing {get;private set;}
+    internal bool Drawing=>Chapter>=0 && Active && !Choosing;
+    internal void OfferLight(){
+        Reset();Site=Chapter=0;Active=Choosing=true;
+    }
+    float elapsed;
     internal float Age=>elapsed;
     internal float PetalAge=>Chapter==3 && Active?elapsed:0;
-    public string Title{
-        get{
-            switch(Chapter){
-                case 0:return "让它自己选";
-                case 1:return "停在半句话";
-                case 2:return "灯替你守夜";
-                case 3:return "接一片落花";
-                case 4:return "明天见";
-                case 5:return "听到最后一拍";
-                case 6:return "门外的人";
-                default:return null;
-            }
-        }
-    }
-    string ScenePrompt(){
-        if(Chapter==0)return Choosing?"E   把光放在它脚边        F   照亮回家路":"E   解开墨笼，唤醒小兔";
-        if(Chapter==3 && Active)return "空格   飞起接花     E   让花落在手心";
-        return "E   挑战"+RainGuard.Name(Chapter)+"     ·     交锋中长按 B 也能安抚";
-    }
-    bool Scene(bool pressed,float dt,bool other,Vector3 relative){
+    public string Title=>Chapter<0?null:WindTrace.Title(Chapter);
+    string ScenePrompt()=>Choosing?"E   把光放在它脚边    ·    F 照亮归路，再迎战":Active?Trace.Hint:
+        "E   "+(Chapter==0?"让风学你的脚步":Title)+"    ·    F 挑战守护者";
+    bool Scene(bool pressed,bool held,bool still,float dt,Vector3 relative,bool away){
         if(!Active){
             if(!pressed)return false;
+            Trace.Begin(Chapter,relative);
             Active=Pulse=true;
-            if(Chapter==0){Reply=true;return false;}
-            if(Chapter==3){petalStart=relative.y;return false;}
-            return true;
+            return false;
         }
         elapsed+=dt;
-        if(Chapter==0){
-            if(!pressed && !other)return false;
-            Light=other?2:1;
-            return true;
-        }
-        Progress=Clamp01((relative.y-petalStart)/.78f);
-        return pressed || Progress>=1;
+        bool done=Trace.Step(relative,still,away,pressed,held,dt);
+        Pulse=Trace.Pulse;
+        Progress=Trace.Progress;
+        Reply=Trace.Phase>0;
+        Beat=Trace.Phase;
+        Light=Trace.Light;
+        return done;
     }
     public string Prompt{
         get{
@@ -79,15 +67,15 @@ internal sealed class ShoreVisit {
     }
     public void Reset(){
         Site=Chapter=-1;Light=Beat=0;
-        Active=Reply=Pulse=false;Progress=elapsed=0;
+        Choosing=Active=Reply=Pulse=false;Progress=elapsed=0;
     }
     public bool Step(int site,bool pressed,bool held,bool still,float dt,int island=-1,
-        bool other=false,Vector3 relative=default,bool lookingAway=false){
+        Vector3 relative=default,bool lookingAway=false){
         Pulse=false;
         int scene=site>=0 && site==Heart(island)?island:-1;
         if(site!=Site || scene!=Chapter){Reset();Site=site;Chapter=scene;}
         if(site<0)return false;
-        if(Chapter>=0)return Scene(pressed,dt,other,relative);
+        if(Chapter>=0)return Scene(pressed,held,still,dt,relative,lookingAway);
         if(!Active){
             if(!pressed)return false;
             Active=true;

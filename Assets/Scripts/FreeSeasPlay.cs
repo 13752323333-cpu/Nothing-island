@@ -69,6 +69,7 @@ public sealed partial class IslandGame {
         LocateNotes();
         VerifySeas(route.Island==i && route.Sea==sea,"route "+i+" underwater "+sea);
         for(int k=0;k<3;k++){
+            if(!sea && k!=i%3)continue;
             for(int m=0;m<50 && !RainRoute.Pulse(windClock,k);m++)windClock+=StepDt;
             var at=route.Spot(k,windClock)-Vector3.up;
             var task=route.Task(k);
@@ -112,6 +113,22 @@ public sealed partial class IslandGame {
         InkDuel.End state=InkDuel.End.Playing;
         for(int q=0;q<160 && state==InkDuel.End.Playing;q++)state=duel.Step(StepDt,p,view.transform.forward,false,false,true);
         VerifySeas(state==InkDuel.End.Soothed && FinishClash(state),"gentle resolution "+i);
+    }
+    void CheckPeacefulPassage(){
+        // A known stain at the end of a complete save, entirely inside the
+        // inspection player. Move through its invitation radius and wait.
+        var host=kin.Witness(0);
+        var ledger=dew;
+        try{
+            dew=new DewLedger{nextInkUtc=DewLedger.InkNow+3600};
+            dew.inkLives.Add(new DewLedger.InkFate{key=host.Key,mood=InkMood.Fear});
+            dew.StartInk();wash.Leave(0);
+            AtMark(kin.Heart+new Vector3(-2.72f,.35f,.63f));
+            for(int n=0;n<90;n++)StepWash(StepDt);
+            VerifySeas(!duel.Active && wash.Revealed && wash.Host.Key==host.Key && inkSearch.Threat.Live &&
+                dew.purifications==0,"standing near a stain stays peaceful");
+            VerifySeas(SeekInk() && duel.Active && duel.Wild && wash.Host.Key==host.Key,"explicit invite starts a wild encounter");
+        }finally{dew=ledger;duel.Stop();wash.Leave(0);}
     }
     void CheckPool(int i){
         var pool=meadow.pools.At(Spring(i));
@@ -177,7 +194,8 @@ public sealed partial class IslandGame {
     }
     void ReadOut(){
         for(int k=0;k<130 && ritual.Talking && !duel.Active;k++){
-            uiClickE=true;RainInput(.64f);
+            bool battle=ritual.AtKeeper && Array.IndexOf(Environment.GetCommandLineArgs(),"-guardians")>=0;
+            uiClickE=!battle;uiClickF=battle;RainInput(.64f);
         }
     }
     void CheckStorm(){
@@ -190,7 +208,9 @@ public sealed partial class IslandGame {
             SailStorm(m,d.y>.37f,d.y<-.37f,StepDt);
         }
         VerifySeas(!InStorm && ByRainBell,"three physical wind gates reached "+p);
-        uiClickE=true;RainInput(.1f);ReadOut();CheckGuardian(InkDuel.Bell);
+        uiClickE=true;RainInput(.1f);ReadOut();
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"-guardians")>=0)CheckGuardian(InkDuel.Bell);
+        VerifySeas(ritual.Raising && !duel.Active && rain.Keeper==RainStory.Manner.Listen,"bell receives the strokes");
         for(int k=0;k<240 && ritual.Raising;k++){
             MoveAtBell(ritual.Holding?zero:forward,StepDt,true,false);
             RainInput(StepDt);
@@ -198,6 +218,75 @@ public sealed partial class IslandGame {
         VerifySeas(ritual.Stage==RainRitual.Act.Listen,"raised bell");
         ReadOut();
         VerifySeas(rain.Healed && !rain.FullRain && !rain.HomeAnswered,"four-sea ending");
+    }
+    // Position the traveller beside each witness only once. The real input,
+    // motor and terrain resolve every footfall until the spring opens.
+    static KeyCode walkKey;
+    IEnumerator WalkChapter(int i,bool replay=false){
+        var facing=kin.Front(ShoreVisit.Heart(i));facing.y=0;facing.Normalize();
+        // A witness can face water or stand beside a boulder. Find a strip
+        // of open terrain like the one a traveller arrives on from the bridge.
+        var outward=facing;
+        float best=float.MaxValue;
+        for(int k=0;k<24;k++){
+            var dir=Quaternion.Euler(0,15*k,0)*facing;
+            float cost=(dir-facing).sqrMagnitude*.1f;
+            float y=kin.Heart.y;
+            for(int n=0;n<10;n++){
+                var foot=kin.Heart+dir*(2.5f+n*.41f);
+                foot.y=IslandContact.Surface(foot,2.2f);
+                var pond=meadow.pools.At(foot);
+                if(foot.y< -78 || pond!=null && foot.y<pond.level+.18f ||
+                    Physics.CheckSphere(foot+Vector3.up*.64f,.36f,1<<IslandContact.Layer,QueryTriggerInteraction.Ignore)){
+                    cost=float.MaxValue;break;
+                }
+                cost+=Mathf.Abs(foot.y-y);y=foot.y;
+            }
+            if(cost<best){best=cost;outward=dir;}
+        }
+        if(i==0)outward=new Vector3(-2.72f,0,.63f).normalized;
+        var entry=kin.Heart+outward*2.77f;
+        p=motor.Reset(entry);velocity=zero;up=opening=travelSpeed=0;rest=false;grounded=true;
+        void Face(Vector3 d){yaw=Mathf.Atan2(d.x,d.z)*Mathf.Rad2Deg;}
+        Face(-outward);pitch=16;
+        walkKey=KeyCode.None;
+        for(int n=0;n<14;n++)yield return null;
+        // Transitions can run on unscaled time while the motor uses capture
+        // time. Wait for input once, never retry or queue a missed press.
+        for(int frame=0;frame<240 && WantsCursorFree;frame++)yield return null;
+        VerifySeas(!WantsCursorFree,"ready for movement "+i);
+        VerifySeas(grounded && (replay?NearReturn:kin.Nearest(rain,p,4.25f)==ShoreVisit.Heart(i)),
+            $"on foot beside witness {i} at {p} ground {grounded} swim {swimming} near {visitShore.Site} offset {p-kin.Heart}");
+        uiClickE=!replay;uiClickF=replay;
+        yield return null;
+        VerifySeas(visitShore.Drawing && !duel.Active,"draw with wind "+i);
+        Vector3 start=p;
+        int last=-1;
+        for(int n=0;n<240 && visitShore.Drawing;n++){
+            var scene=visitShore;
+            if(!scene.Drawing)break;
+            int beat=scene.Trace.Phase;
+            var radial=p-start;radial.y=0;
+            if(beat!=last){
+                Debug.Log($"SEAS steps {i} phase {beat} frame {n} at {p-start:F2}");
+                if(beat>0 && !replay)CheckPhoto("stroke"+i+"-"+beat);
+                last=beat;
+            }
+            walkKey=KeyCode.None;
+            if(i==3)walkKey=beat==0?KeyCode.Space:KeyCode.LeftShift;
+            else if(beat==0)walkKey=KeyCode.S;
+            else if(i==1 || i==2 && beat==2){
+                Face(-radial);walkKey=KeyCode.W;
+            }else if(i==4){
+                Face(Vector3.Cross(Vector3.up,radial).normalized+radial.normalized*(3.1f-radial.magnitude));
+                walkKey=KeyCode.W;
+            }else if(i==6)Face(outward);
+            if(i==2 && beat==1 || i==5 && beat==2)uiClickE=true;
+            yield return null;
+        }
+        walkKey=KeyCode.None;
+        VerifySeas(!visitShore.Drawing && rain.CanDive(i) && rain.Imprint(i)!=null,
+            "movement solved chapter "+i+" displacement "+(p-start));
     }
     IEnumerator SeasTrip(){
         IEnumerator Frames(int count){for(int n=0;n<count;n++)yield return null;}
@@ -222,12 +311,10 @@ public sealed partial class IslandGame {
                 yield return Frames(4);
             }
             VerifySeas(current==i && kin.Island==i && !deep.Active && !duel.Active,"shore "+i);
-            if(i==0){
-                StartTrial(0,false);
-                VerifySeas(trial==null,"forest waits for three bells");
-            }
             CheckNotes(i,false);
-            if(i==0){
+            VerifySeas(rain.Notes(i)==1 && rain.StageReady(i) && rain.NextMain(i)==ShoreVisit.Heart(i),"one invitation "+i);
+            bool fight=Array.IndexOf(Environment.GetCommandLineArgs(),"-guardians")>=0;
+            if(i==0 && fight){
                 AtMark(kin.Sites[BreezeTrial.Site(i)]+Vector3.up);
                 ShoreInput(StepDt,true,false);
                 VerifySeas(trial!=null && trial.ForestRun,"forest windmill");
@@ -238,18 +325,26 @@ public sealed partial class IslandGame {
                 VerifySeas(trial.Done,"four hoops");
                 LeaveTrial(true);
             }
-            AtMark(kin.Heart+Vector3.up-forward*2.65f);
-            ShoreInput(StepDt,true,false);
-            if(!duel.Active)ShoreInput(StepDt,true,false);
-            VerifySeas(duel.Active && duel.Chapter==i,"cage "+i+" "+visitShore.Site);
-            yield return Frames(55);
-            CheckPhoto("guardian"+i);
-            CheckGuardian(i);
+            if(fight){
+                AtMark(kin.Heart+Vector3.up-forward*2.65f);
+                ShoreInput(StepDt,false,true);
+                if(i==0)ShoreInput(StepDt,true,false);
+                VerifySeas(duel.Active && duel.Chapter==i,"cage "+i+" "+visitShore.Site);
+                yield return Frames(55);
+                CheckPhoto("guardian"+i);
+                CheckGuardian(i);
+            }else{
+                yield return WalkChapter(i);
+                var memory=new RainStory(true);
+                VerifySeas(rain.CanDive(i) && memory.Imprint(i)!=null && !duel.Active,"stroke persisted "+i);
+                VerifySeas(memory.Extras(i)==0 && !memory.Restored(i,BreezeTrial.Site(i)),"trial remains optional "+i);
+            }
             VerifySeas(rain.CanDive(i) && dew.Owns(RainGifts.Jewel(i)),"shore prize "+i);
             CheckPool(i);
             yield return Frames(4);
             if(i==0 || i==3)CheckCache(i);
-            CheckNotes(i,true);
+            if(fight)CheckNotes(i,true);
+            else VerifySeas(rain.Chord(i,true)==0,"direct route to relic "+i);
             if(i==0){
                 AtMark(deep.Encounter-forward*9);
                 pitch=6;yaw=face=0;
@@ -257,6 +352,10 @@ public sealed partial class IslandGame {
                 CheckPhoto("vault");
             }
             CheckRelease(i);
+            if(!fight){
+                var saved=new RainStory(true);
+                VerifySeas(saved.Imprint(i)!=null && saved.Notes(i)==1 && saved.Extras(i)==0,"preserve free shore "+i);
+            }
             if(i==3)VerifySeas(deep.Swift,"swim power acquired");
             yield return Frames(3);
             VerifySeas(craft.terrace && rain.Wander && current==i,"home and return "+i);
@@ -265,6 +364,12 @@ public sealed partial class IslandGame {
             yield return Frames(2);
             if(i==0){
                 CheckLift(true);
+                var print=rain.Imprint(0);
+                int choices=rain.Memory,money=dew.dew;
+                yield return WalkChapter(0,true);
+                var again=new RainStory(true);
+                VerifySeas(again.Memory==choices && dew.dew==money && again.Imprint(0)!=null &&
+                    (print==null || rain.Imprint(0)==print),"revisit keeps gifts and choices");
                 GoTerrace();
                 VerifySeas(OnDeck && dew.Arrange(6,1,2)>=0,"place gift on plot after first island");
                 craft.Layout(dew);
@@ -309,6 +414,7 @@ public sealed partial class IslandGame {
         AtMark(meadow.stories.spots[0]+Vector3.up);
         uiClickE=true;RainInput(.12f);ReadOut();
         VerifySeas(rain.HomeAnswered && new RainStory(true).HomeAnswered,"saved seven-sea coda");
+        CheckPeacefulPassage();
         Debug.Log("SEAS PLAYER PASS");
         Application.Quit(0);
     }

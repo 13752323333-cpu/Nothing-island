@@ -121,7 +121,7 @@ internal sealed partial class IslandFolk {
             Require(village.Directions(a1,false,-1).Contains(RainRoute.Title(i,false)) &&
                 village.Directions(a2,false,-1).Contains(RainRoute.Title(i,false)),"missing bells");
             for(int n=0;n<3;n++){a1.Light(i,n);a2.Light(i,n);}
-            Require((i==0?village.Directions(a1,false,-1)==toyHint[i]:a1.CanDive(i)) &&
+            Require((a1.CanDive(i) && village.Directions(a1,false,-1).Contains(TideMoment.Titles[i])) &&
                 village.Directions(a2,false,-1).Contains(RainGuard.Name(i)) &&
                 village.Directions(both,false,-1).Contains(TideMoment.Titles[i]),"next shore task");
             var end=new RainStory(false,255);

@@ -22,15 +22,13 @@ internal static class FreeSeasChecks {
     }
     static void Finish(RainStory s,int i){
         Need(s.LocalGoal(i) && !s.Light(i,0,true),"unopened sea "+i);
-        for(int k=2;k>=0;k--)Need(s.Light(i,k),"bell");
-        if(i==0)Need(s.Help(i,BreezeTrial.Site(i)),"flight");
+        Need(s.Light(i,(s.Count+i)%3),"one of three invitations");
         Need(!s.CanDive(i) && s.StageReady(i),"guardian seal");
         Need(s.Help(i,ShoreVisit.Heart(i),i==0?1:0,RainStory.Manner.Listen),"guardian "+i);
         Need(s.CanDive(i),"open pool "+i);
         var m=new TideMoment(i);
         m.Advance(.05f,1,.4f,false);
-        Need(!s.Observe(m,true,true),"missing pillars");
-        for(int j=0;j<3;j++)Need(s.Light(i,j,true),"dive");
+        Need(!s.Observe(m,false) && s.Chord(i,true)==0,"no auto-completion on arrival");
         bool Use(){
             Need(m.Touch(),"in reach");
             return s.Observe(m,true,true);
@@ -198,7 +196,7 @@ internal static class FreeSeasChecks {
     }
     [MenuItem("Kongling/Check Free Seas")]
     internal static void Run(){
-        Records();Battles();RainChecks.Run();
+        WindTraceChecks.Run();Records();Battles();RainChecks.Run();
         Debug.Log("Free seas: verified");
     }
 }

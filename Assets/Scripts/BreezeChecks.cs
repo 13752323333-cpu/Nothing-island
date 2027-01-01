@@ -21,7 +21,7 @@ internal static class BreezeChecks {
                 var s=new RainStory(false,mask);
                 Check(s.Help(i,first) && !s.CanDive(i),"one encounter is not enough");
                 for(int k=0;k<3;k++)Check(s.Light(i,k),"light shore bell");
-                Check(s.CanDive(i)==(i!=0 && first==heart),"only the forest game is required");
+                Check(s.CanDive(i)==(first==heart),"trials are optional on every shore");
                 Check(s.Help(i,first==game?heart:game) && s.CanDive(i) && s.Helped(i)==2,"game and encounter in either order");
                 var past=new int[7];past[i]=s.Shore(i);
                 var after=new RainStory(false,mask|(1<<i),0,0,0,past);

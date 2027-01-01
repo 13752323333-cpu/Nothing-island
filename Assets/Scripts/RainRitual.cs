@@ -133,7 +133,8 @@ internal sealed partial class RainRitual {
                     if(Writing && !brush.Done)return brush.Ready?"只剩最后一横了。门里还有人在等。":"墨往笔尖上聚。风替我把纸按住了。";
                     return RainLines.Letter[line];
                 case Act.Confess:return line==0?RainLines.AtBell(story.FirstLight):
-                    line==1?RainLines.BellPromise(story):WindowAtBell?story.Windows.AtBell():RainLines.Confession[2];
+                    line==1?RainLines.BellPromise(story):WindowAtBell?story.Windows.AtBell():
+                    story.HasFootsteps?"我把绳子系得这么紧，想把她留在昨天。你看，绳上全是你走过的路。这一次，让我先走，好吗？":RainLines.Confession[2];
                 case Act.Visit:return line==0?RainLines.ReturnSight[VisitIsland]:
                     line==1?RainLines.ReturnVoice(VisitIsland,story):RainLines.ReturnRain[VisitIsland];
                 case Act.Home:return line==0?"门环还在。这一次，换我敲门。":"咚。";
@@ -160,7 +161,9 @@ internal sealed partial class RainRitual {
             }
         }
     }
-    public string Prompt=>AtWindow?(WindowStart?"E   听窗里    F   听窗外":line==1?"E   听听风":"E   收起小窗    F   听另一面"):
+    internal string KeeperReply=>story.HasFootsteps?"把脚步交给风":"陪风解开红绳";
+    internal bool AtKeeper=>Stage==Act.Confess && line==LastConfession && !story.CalmBell;
+    public string Prompt=>AtKeeper?"E   "+KeeperReply+"        F   挑战缚钟者":AtWindow?(WindowStart?"E   听窗里    F   听窗外":line==1?"E   听听风":"E   收起小窗    F   听另一面"):
         AtKey?
         (line==0 && elapsed<1.65f?"听一听":line==2?"E   轻轻摇一下铃        F   摊开手，等风回应":
         line==3?"等一等":line==4?"E   陪他游一会儿":"E   听风说下去"):
@@ -295,6 +298,12 @@ internal sealed partial class RainRitual {
             if(story.Answer(f)){
                 Begin(Act.Skyfall);RainTime=0;Skip=0;Encore=false;Toll=true;GivingVoice=true;
             }
+            return;
+        }
+        if(AtKeeper){
+            if(e==f)return;
+            if(e)story.SootheBell(RainStory.Manner.Listen);
+            Begin(Act.Lift);
             return;
         }
         if(!e)return;

@@ -4,6 +4,74 @@ using static ForestMesh;
 using Ink=WispCanvas.Ink;
 
 internal sealed partial class WindMotes {
+    // Gold is the first footfall, jade the delayed companion. Shape and
+    // elevation are preserved on the seabed and in the answering bell.
+    void LiveStroke(Vector3 site,WindTrace stroke,float t){
+        var root=site+Y*.47f;
+        var gold=root+stroke.Start;
+        brush.Arc(gold,X,Z,.67f+.07f*Sin(t*3),0,Tau,.064f,light,.96f);
+        Dot(gold+Y*.16f,.26f,light,.96f,Ink.Star,t*.4f);
+        // Place alternating leaves by distance, not by frame number. When
+        // the player stops, a clump of overlapping marks would hide Feng.
+        var last=gold;
+        int leaves=0;
+        for(int k=0;k<=64;k++){
+            float f=k/64f;
+            var at=root+stroke.Sample(f);
+            strand[k]=at+Y*(.058f*Sin(f*Tau*2-t*4));
+            var d=at-last;
+            if(d.sqrMagnitude<.1024f)continue;
+            var side=Vector3.Cross(Y,d).normalized;
+            float sign=(leaves++&1)==0?1:-1;
+            if(side.sqrMagnitude<.5f)side=lens.right;
+            var leaf=at+side*(sign*.24f)+Y*(.09f+.08f*Sin(t*3-k));
+            Dot(leaf,.17f,sign>0?light:pale,1,Ink.Leaf,.64f*sign);
+            Dot(leaf,.24f,sign>0?light:pale,.32f);
+            last=at;
+        }
+        brush.Stroke(strand,65,.175f,light,pale,.56f);
+        brush.Stroke(strand,65,.062f,shell,Color.white,1);
+        var echo=root+stroke.Echo;
+        Dot(echo+Y*.53f,.51f,pale,.51f);
+        brush.Arc(echo,X,Z,.46f,t*1.57f,1.61f*PI,.052f,pale,.93f);
+    }
+    void ReplayStroke(RainStory story,int island,Vector3 center,float size,float phase,bool inWater=false){
+        var shape=story.Imprint(island);
+        if(shape==null)return;
+        Color tint=C(RainBell.Pigment(island));
+        float u=Repeat(phase,1);
+        if(inWater){
+            // Float on the near side of the relic, clear of the shell lid.
+            // Project the same two axes as the journal seal into its bubble.
+            float range=Vector3.Distance(lens.position,center);
+            center+=Vector3.ClampMagnitude(lens.position-center,Min(3.4f,range*.38f));
+            center-=lens.right*Min(2.2f,range*.27f);
+            var offset=center-lens.position;
+            float depth=Vector3.Dot(offset,lens.forward);
+            if(depth<.75f)return;
+            // Looking down on the shell sends its hinge to the top of the
+            // frame. Float the print lower so it stays clear of the lid.
+            float high=Vector3.Dot(offset,lens.up);
+            center-=lens.up*Max(0,high-depth*.105f);
+            size=Min(size,depth*.156f);
+            Dot(center,size*1.24f,C(0x11435c),.52f,Ink.Eclipse);
+            Dot(center,size*1.24f,tint,.83f,Ink.Bubble);
+            brush.Arc(center,lens.right,lens.up,size*1.12f,phase,1.75f*PI,size*.034f,pale,.88f);
+        }
+        for(int k=0;k<shape.Length;k++){
+            var v=shape[k];
+            if(inWater)v=lens.right*v.x+lens.up*(island==3?v.y:v.z);
+            else if(island==3 && size>10)v=new Vector3(v.x,0,v.y);
+            strand[k]=center+v*size;
+        }
+        int n=shape.Length-1;
+        brush.Stroke(strand,shape.Length,size*(inWater?.072f:.043f),tint,light,inWater?1:.84f);
+        int head=Min(n-1,(int)(u*n));
+        var at=Vector3.Lerp(strand[head],strand[head+1],u*n-head);
+        Dot(center,size*.098f,light,.98f,Ink.Star,phase);
+        Dot(at,size*.19f,tint,.56f);
+        Dot(at,size*.105f,shell,.95f,Ink.Moth,Sin(phase*Tau));
+    }
     readonly float[] floor=new float[64];
     int threshold=-1;
     Vector3 floorAnchor;
@@ -74,6 +142,7 @@ internal sealed partial class WindMotes {
             }
             return;
         }
+        if(scene.Drawing)LiveStroke(p,scene.Trace,t);
         switch(scene.Chapter){
             case 0:{
                 // Curl up next to the hare. When the choice becomes available,
@@ -123,7 +192,7 @@ internal sealed partial class WindMotes {
                 break;
             }
             case 2:{
-                Border(world,p,8,age,light);
+                Border(world,p+scene.Trace.Start,2.6f,age,light);
                 var lamp=subject+Y*.276f;
                 Dot(lamp,.784f,light,.374f+.219f*Sin(age*3));
                 for(int k=0;k<7;k++){
@@ -154,8 +223,7 @@ internal sealed partial class WindMotes {
                 break;
             }
             case 4:{
-                float r=scene.Reply?2.9f:6;
-                Border(world,p,r,age,scene.Reply?pale:light);
+                float r=2.6f;
                 var dir=player-p;dir.y=0;
                 if(dir.sqrMagnitude<.01f)dir=front;
                 dir.Normalize();
@@ -172,7 +240,7 @@ internal sealed partial class WindMotes {
             case 5:{
                 // A breath, two calls and an empty space for the third.
                 var beak=subject+front*.327f+Y*.15f;
-                if(scene.Beat==0){
+                if(scene.Beat==0 && age<1.55f){
                     for(int j=0;j<7;j++){
                         var q=beak+Rad(Tau*j/7)*(.451f*(1-f))*(1-.63f*age);
                         Dot(q,.082f,color,.689f,Ink.Seed);

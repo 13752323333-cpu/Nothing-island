@@ -251,7 +251,17 @@ internal sealed partial class WindMotes : System.IDisposable {
         brush.Begin(camera.position,t);
         bool submerged=water!=null && water.Active;
         bool reading=submerged && water.ReadingPage;
-        if(submerged)Currents(water,t);
+        if(submerged){
+            Currents(water,t);
+            if(!reading && !water.Charting && (water.Encounter-p).sqrMagnitude<32*32)
+                ReplayStroke(story,water.Isle,water.Encounter+Y*.54f,1.35f,t*.32f,true);
+        }
+        if(ritual!=null && (ritual.Raising || ritual.Stage==RainRitual.Act.Listen || ritual.Stage==RainRitual.Act.Choice)){
+            for(int i=0;i<7;i++)if(story.Free(i)){
+                var root=RainRitual.Start(p)+Rad(i*Tau/7+t*.23f)*3.1f+Y*(1.35f+10.5f*ritual.Pull);
+                ReplayStroke(story,i,root,1.52f,t*.42f+i*.14f);
+            }
+        }
         if(fight==null || !fight.Active)lastDuel=null;
         bool portrait=world.Habits?.portrait!=null && fight?.Active!=true;
         figures.Show(!portrait && !reading);
@@ -313,7 +323,8 @@ internal sealed partial class WindMotes : System.IDisposable {
                 // Hover a little farther away when a creature needs space.
                 var site=kin.Sites[scene.Site];
                 at=Vector3.Lerp(at,site+Y*1.53f,story.KeyReply==RainStory.Manner.Unknown?.29f:.58f);
-                if(scene.Choosing){at=hand;still=true;}
+                if(scene.Drawing){at=site+scene.Trace.Echo+Y*.87f;still=true;}
+                else if(scene.Choosing){at=hand;still=true;}
             }else if(guide && surface && (destination-p).sqrMagnitude>49){
                 float lead=story.KeyReply==RainStory.Manner.Unknown?.23f:.78f;
                 var onward=((route!=null && route.For(destination)?route.Aim:destination)-p).normalized;

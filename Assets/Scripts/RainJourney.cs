@@ -111,7 +111,6 @@ public sealed partial class IslandGame {
             if(!narrator.LetterComplete)return aloft?"按 R 下云，去雾杉岛的旧门":current!=0?"按 C 随风回到雾杉旧门":"跟着金光，回应旧门里的孩子";
             return aloft?"按 E 靠近红绳":"按 C 随风前往雨钟";
         }
-        if(deep.Active && rain.Chord(deep.Isle,true)!=7)return WindQuest(deep.Isle,true);
         if(deep.Active)return rain.Free(deep.Isle)?"按 R 浮出水面，看看岸上":"找到"+TideMoment.Titles[deep.Isle]+"，听听黑雨留住了什么";
         if(aloft)return "按 R 回岛，沿逆雨寻找深潭";
         if(!rain.LocalGoal(current) && rain.Wander)return "Tab 任选下一座岛    ·    C 随风去"+NameOf(Selected())+(rain.Healed?"    ·    七海全净后回旧门":"");
@@ -165,7 +164,6 @@ public sealed partial class IslandGame {
         if(rain.FullRain)return false;
         if(deep.Active){
             if(rain.Free(deep.Isle))return false;
-            if(WindAim(deep.Isle,true,out q,out name))return true;
             q=deep.Encounter;name=TideMoment.Titles[deep.Isle];
             return true;
         }
@@ -193,7 +191,7 @@ public sealed partial class IslandGame {
     void TideChanged(bool press){
         if(!deep.Active || ritual.AtKey || passage.Returning)return;
         if(deep.Isle==TideMoment.Whale && rain.Free(deep.Isle))deep.WelcomeAnswer();
-        if(!press && rain.Chord(deep.Isle,true)==7 && ritual.BeginKey(deep.Story)){
+        if(!press && ritual.BeginKey(deep.Story)){
             velocity=Vector3.zero;up=travelSpeed=0;
             bell.PlayOneShot(meadow.stories.DoorKnock,.54f);pulseTime=Time.time;
             self.Cue(SpiritGestures.Gesture.Listen);
@@ -211,9 +209,9 @@ public sealed partial class IslandGame {
         PlayerPrefs.SetInt("isle.rain.last",lastSea);
         PlayerPrefs.Save();
         pinned=-1;
-        reread=-1;foundTime=8;rainBell.Release();
+        reread=-1;foundTime=0;rainBell.Release();
         if(!press)Ring();
-        narrator.Listen(RainLines.Thread[rain.Count]);
+        narrator.Listen(RainLines.Whole[lastSea]);
     }
     bool JournalRoute(out int port){
         port=WindPort();
@@ -415,6 +413,7 @@ public sealed partial class IslandGame {
     }
     string RainVoice=>!ritual.Talking?null:ritual.Speaker=="风"?ritual.Words:"";
     string RainPrompt(){
+        if(visitShore.Drawing)return visitShore.Prompt;
         if(!deep.Active && !aloft && !swimming && !sailing && rimMail!=null){
             int post=RimLetters.InReach(meadow.chart,p);
             if(post>=0)return "E   "+(rimMail.Read(post)?"重读":"拆信")+"   ·   "+RimLetters.Titles[post];
@@ -425,12 +424,10 @@ public sealed partial class IslandGame {
         if(FindingResident)return NearWindow?"E   听小窗 · "+RainWindows.At(current).title:null;
         if(ApproachDoor)return HomePending?"到旧门前按 E 敲门":"到旧门前按 E 读信";
         if(HomePending && AtOldDoor)return "E   试着敲门";
-        if(!rest && NearReturn)return "E   "+RainLines.ReturnTitles[current];
+        if(!rest && NearReturn)return "E   "+RainLines.ReturnTitles[current]+(swimming?"":"    ·    F 再陪风走一遍");
         if(ResonancePrompt(out string nearby))return nearby;
         if(visitShore.Site>=0){
-            if(current==0 && visitShore.Site==BreezeTrial.Site(0) && rain.Chord(0)!=7)
-                return "先点亮三处风铃  "+rain.Notes(0)+" / 3";
-            if(visitShore.Site==BreezeTrial.Site(current))return "E   "+BreezeTrial.Name(current);
+            if(visitShore.Site==BreezeTrial.Site(current))return "E   "+BreezeTrial.Name(current)+"    ·    可选挑战";
             return visitShore.Prompt;
         }
         if(NearWindow)return "E   听小窗 · "+RainWindows.At(current).title;

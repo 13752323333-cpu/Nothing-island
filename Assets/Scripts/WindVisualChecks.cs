@@ -40,11 +40,11 @@ public static class WindVisualChecks {
                 var dir=kin.Front(i);
                 var p=site+dir*2.17f;
                 scene.Reset();
-                scene.Step(i,true,true,true,0,island,false,p-site);
+                scene.Step(i,true,true,true,0,island,p-site);
                 for(int n=0;n<21;n++){
                     if(scene.Chapter==2)p=site+dir*(2.17f+n*.29f);
                     if(scene.Chapter==4)p=site+dir*(2.17f+4.62f*Sin(PI*n/20f));
-                    if(n>0)scene.Step(i,false,true,true,.116f,island,island==6,p-site,true);
+                    if(n>0)scene.Step(i,false,true,true,.116f,island,p-site,true);
                     tr.position=p+dir*3.1f+up*2.65f;
                     tr.LookAt(site+up);
                     actor.Put(p,Atan2(-dir.x,-dir.z)*Rad2Deg,0,0,t,p.y);
@@ -101,6 +101,7 @@ public static class WindVisualChecks {
         CountFrame();duel.Stop();
         for(int j=1;j<=2;j++){
             story=new RainStory(false,127|(j<<7));
+            if(j==2)story.PreviewFootsteps();
             var act=new RainRitual(story);
             if(!act.Replay())throw new InvalidOperationException("Replay");
             var p=RainRitual.Start(zero);
@@ -132,6 +133,13 @@ public static class WindVisualChecks {
         CountFrame();
         if(ink.Count!=0)throw new InvalidOperationException("Stale lights");
         Debug.Log($"Wind visuals passed. 63 sites, 7 restorations, 3 duels and both endings. Frames {frames}, peak quads {peak}");
+    }
+}
+
+internal sealed partial class RainStory {
+    internal void PreviewFootsteps(){
+        if(remember)throw new InvalidOperationException("Preview must use a temporary story");
+        for(int i=0;i<7;i++)imprints[i]=WindTraceChecks.Walk(i,30);
     }
 }
 

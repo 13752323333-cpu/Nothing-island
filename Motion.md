@@ -51,11 +51,11 @@ Unity 编辑器中选择 **Kongling → Player → Check grounded motion**，或
 
 `-walk` 在外岛驿站前模拟按住方向键、Q、空格和 Shift，按 30 Hz 推进游戏时间，测胶囊的实际速度、站稳后的位移和支撑脚的世界坐标偏差。脚跟换至前掌时重新记点。稳定直线段偏差达到 3 毫米会报错。截图保存在验证包的 `Views` 目录。随后继续检查手记、入洞与返回。正常发布时不会编译自动按键和测试入口。
 
-用 `-arrival` 单独检查主线开场。它跳过片头，从选角确认后的雾杉岛出生点开始。走跑、起降后沿金光找到兔子，停步检查视线与互动。默认选 E 把光放在兔子脚边，加 `-homeLight` 则选 F 照亮归途。随后按住 E 施法，确认净化前后进度正确，重新读取存档核对选择和下一目标。两条路线都能加 `-male`。测试结束后直接退出。
+用 `-arrival` 检查主线开场。角色从雾杉岛出生点走到金铃，唤风后去小兔身边按 E。默认折回金点把光留在脚边，`-homeLight` 则停下等风照亮归路。`-curve` 会在相遇中两次改变方向。加 `-firstSea` 检查下潜、回应贝壳和浮出，`-bridgeDive` 可从树根桥附近入水。加 `-guardians` 可另测风车竞速、主动挑战、精准格挡和反击。两条路线都能加 `-male`，结束前会重新读档核对选择。
 
-在 `-arrival` 后加 `-film` 可按 30 Hz 录制，静音输出到 `Views/Arrival-年月日-时分秒` 的连续 JPEG。脚本控制按键、选择和跟随指引的转向，在两种选择出现时多停 1.3 秒。Windows 无窗口验证包只录游戏相机画面。
+加 `-film` 可按 30 Hz 录制，静音输出到 `Views/Arrival-年月日-时分秒` 的连续 JPEG。脚本控制按键、选择和跟随指引的转向。日志中的 `VALE frame` 记录关键帧。Windows 无窗口验证包只录游戏相机画面。
 
-如需连同操作提示和字幕一起录制，在单独的临时测试副本中把公司名和产品名设为 `KonglingReview`、`FieldInspection`，给该副本的 `Assets/csc.rsp` 加一行 `-define:VALE_REVIEW`。启动 Unity 时使用 `-batchmode -force-d3d11 -projectPath "<测试副本>" -executeMethod IslandGame.ArrivalPreview -arrival -film`。不要加 `-quit`，测试会在播放模式结束时自行退出。恢复副本的原始配置和宏定义后，才能再次使用 `ValePlayCheck.Build`。
+如需操作提示与字幕，在单独的临时测试副本中把公司名和产品名设为 `KonglingReview`、`FieldInspection`，给该副本的 `Assets/csc.rsp` 加一行 `-define:VALE_REVIEW`。启动 Unity 时使用 `-batchmode -force-d3d11 -projectPath "<测试副本>" -executeMethod IslandGame.ArrivalPreview -arrival -firstSea -curve -homeLight -hudShots -film`。测试会在播放模式结束时自行退出，启动时省略 `-quit`。`-hudShots` 会把带提示的关键画面和手记页保存到 `Views`，只看截图时可以省略 `-film`。恢复副本的原始配置和宏定义后，才能再次使用 `ValePlayCheck.Build`。
 
 ## 施法与净化
 

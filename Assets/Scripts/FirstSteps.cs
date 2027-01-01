@@ -47,14 +47,14 @@ public sealed partial class IslandGame {
         if(rain.Wander)return null;
         if(deep.Active){
             if(deep.Isle!=0 || !Learned(SawSea) || deep.Charting || deep.Story.Reading)return null;
-            return rain.Notes(0,true)==0?"Shift   下潜，游过光环":null;
+            return !deep.Story.InReach && !rain.Free(0)?"沿金光游向贝壳":null;
         }
         if(current!=0 || aloft || route.Island!=0 || route.Sea)return null;
         int slot=route.Target(rain,chosenNote);
         if(FirstWalk)return "W A S D   走向金色风铃";
         if(slot<0){
             if(rain.CanDive(0))return "Shift   在深潭按住下潜";
-            if(!rain.StageReady(0))return "走近发光的风车";
+            if(rain.StageReady(0))return "去小兔身边，风会学你的脚步";
             return null;
         }
         var gap=route.Spot(slot,windClock)-p-Vector3.up;
@@ -76,11 +76,11 @@ public sealed partial class IslandGame {
     static readonly string[] GuideTopics={"第一座岛","飞行与潜水","战斗","探索","背包与家园"};
     static readonly (string key,string text)[][] GuideLines={
         new[]{
-            ("W A S D","走到发光的风铃旁，按 E 敲响。"),
-            ("空格","按住起飞，松开悬停。从风环中间飞过去。"),
-            ("左键","对准墨晶攻击，也能靠近后按 E 击碎。"),
-            ("E","在风车旁开始穿环。过四个环，再去找守护者。"),
-            ("Shift","按住潜入深潭。点亮三处遗迹，按 E 斩断墨链。")
+            ("W A S D","沿着金光找风铃，按 E 唤醒风。一处就够了。"),
+            ("E","在小兔身边留下脚步。风会慢一拍跟你走。"),
+            ("走几步","停下等风，照亮归路。折回金点，把光留在脚边。"),
+            ("Shift","走到深潭，按住下潜。空格上浮，也能在岸上起飞。"),
+            ("E","顺着光路找到贝壳，轻敲一下。按 R 回到岸上。")
         },new[]{
             ("鼠标","转动视角。看不到方向时，按 J 打开光路。"),
             ("空格","按住上升，松开悬停。在水里可以上浮。"),
@@ -108,10 +108,10 @@ public sealed partial class IslandGame {
         }
     };
     bool LessonDone(int row)=>row switch {
-        0=>(rain.Chord(0)&1)!=0,
-        1=>(rain.Chord(0)&2)!=0,
-        2=>(rain.Chord(0)&4)!=0,
-        3=>rain.CanDive(0),
+        0=>rain.StageReady(0),
+        1=>visitShore.Drawing && current==0 || rain.CanDive(0),
+        2=>rain.CanDive(0),
+        3=>Learned(SawSea) || rain.Wander,
         _=>rain.Wander
     };
     void DrawLessons(float x,float y,float w,float a){

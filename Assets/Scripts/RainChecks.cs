@@ -82,8 +82,8 @@ internal static class RainChecks {
         Require((p-start).sqrMagnitude<.001f,"plate back at foot of bell");
         var blossom=new ShoreVisit();
         var high=Vector3.up*1.3f;
-        bool Petal(bool press,float jump)=>blossom.Step(7,press,false,false,.05f,3,false,high+Vector3.up*jump);
-        Require(!Petal(true,0) && !Petal(false,0) && Petal(false,.9f),"catch from uneven ground");
+        bool Petal(bool press,float jump)=>blossom.Step(7,press,false,false,.05f,3,high+Vector3.up*jump);
+        Require(!Petal(true,0) && !Petal(false,0) && !Petal(false,1.8f) && Petal(false,.18f),"catch from uneven ground");
         foreach(int ending in new[]{1,2}){
             var home=new RainStory(false,127|(ending<<7));
             Require(FlightRules.Free(home) && !FlightRules.BellVisit(home,true),"flight before coda");
@@ -99,11 +99,13 @@ internal static class RainChecks {
         var visit=new ShoreVisit();
         foreach(int light in new[]{1,2}){
             visit.Reset();
-            bool Act(bool e=false,bool f=false,bool still=true)=>visit.Step(0,e,e,still,.05f,0,f);
-            Act(true);
-            for(int j=0;j<60;j++)Require(!Act(still:false),"moving beside rabbit");
-            for(int j=0;j<60;j++)Require(!Act(),"no automatic choice");
-            Require(visit.Choosing && Act(light==1,light==2) && visit.Light==light,"rabbit choice");
+            bool Act(float x,bool e=false)=>visit.Step(0,e,e,true,.05f,0,Vector3.right*x);
+            Act(0,true);
+            for(int j=0;j<60;j++)Require(!Act(0),"no automatic choice");
+            Require(!Act(3),"draw the first steps");
+            bool done=false;
+            for(int j=0;j<50 && !done;j++)done=Act(light==1?0:3);
+            Require(done && visit.Light==light,"rabbit choice");
             var story=new RainStory();
             story.Help(0,0,light);
             var saved=new RainStory(false,0,story.Shore(0),story.Memory);
@@ -350,7 +352,7 @@ internal static class RainChecks {
             }
             int original=story.Count;
             Require(!Tick(),"mere proximity "+i);
-            Require(!story.Observe(m,true,true),"chain before sea pillars");
+            Require(!story.Observe(m,true,false),"proximity and an unearned echo never answer");
             for(int j=2;j>=0;j--)Require(story.Light(i,j,true) && !story.Light(i,j,true),"pillar once");
             bool solved=false;
             switch(i){
@@ -402,7 +404,7 @@ internal static class RainChecks {
                 Require(path.Help(i,j) && !path.Help(i,j),"one cure per site");
                 path=new RainStory(false,path.Snapshot,path.Shore(i),anchors:path.Bells);
                 Require(path.Helped(i)==9-j && path.CanDive(i)==
-                    (j<=ShoreVisit.Heart(i) && (i!=0 || j<=BreezeTrial.Site(i))),"shore reload");
+                    (j<=ShoreVisit.Heart(i)),"shore reload");
             }
             path=TryOne(path,i);
         }
@@ -411,11 +413,10 @@ internal static class RainChecks {
         for(int i=0;i<7;i++){
             int heart=ShoreVisit.Heart(i),play=BreezeTrial.Site(i);
             Require(direct.Help(i,heart,i==0?2:0) && !direct.CanDive(i),"heart alone "+i);
-            for(int k=0;k<3;k++)Require(direct.Light(i,k),"three bells "+i);
-            if(i==0)Require(direct.Help(i,play),"forest flight");
+            Require(direct.Light(i,i%3),"any single note "+i);
             Require(direct.CanDive(i),"optional puzzles "+i);
             direct=TryOne(direct,i);
-            for(int j=0;j<=i;j++)Require(direct.Helped(j)==(j==0?2:1) && direct.CanDive(j),"optional stays open "+j);
+            for(int j=0;j<=i;j++)Require(direct.Helped(j)==1 && direct.CanDive(j),"optional stays open "+j);
         }
         Require(direct.FirstLight==2 && direct.KeyReply==RainStory.Manner.Bell && direct.Clear &&
             direct.Answer(true) && direct.Ending==2,"unbroken short path");
@@ -423,7 +424,7 @@ internal static class RainChecks {
             for(int j=0;j<RainStory.Sites;j++)if(!direct.Restored(i,j))Require(direct.Help(i,j),"late return "+i);
             Require(direct.Shore(i)==RainStory.FullShore && direct.Ending==2,"all optional "+i);
         }
-        Debug.Log("Rain direct route passed: 7 guardians, forest flight, 7 dives and 55 late returns.");
+        Debug.Log("Rain direct route passed: 7 single notes, 7 dives and 56 late returns.");
         for(int mask=0;mask<128;mask++){
             var legacy=new RainStory(false,mask);
             for(int i=0;i<7;i++){

@@ -113,6 +113,24 @@ public sealed partial class IslandGame {
         g.StartCoroutine(g.FieldTest());
     }
     void RenderProof(string target){
+#if VALE_REVIEW
+        if(reelFrames>0)Debug.Log($"VALE frame {reelFrames} {Path.GetFileName(target)}");
+#endif
+#if UNITY_EDITOR
+        if(Array.IndexOf(Environment.GetCommandLineArgs(),"-hudShots")>=0){
+            var hud=EchoPanels.Open(Path.GetDirectoryName(target));
+            var display=RenderTexture.GetTemporary(1280,720,24);
+            var original=view.targetTexture;
+            try{
+                view.targetTexture=display;
+                hud.Capture(Path.GetFileNameWithoutExtension(target)+"-HUD",view,DrawGameUIForFilm);
+            }finally{
+                view.targetTexture=original;
+                RenderTexture.ReleaseTemporary(display);
+                hud.Finish();
+            }
+        }
+#endif
         var prev=RenderTexture.active;
         var orig=view.targetTexture;
         var rt=RenderTexture.GetTemporary(Screen.width,Screen.height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
@@ -376,6 +394,7 @@ public sealed partial class IslandGame {
                     if(!done())RenderProof(Path.Combine(root,"Stalled.png"));
                     FieldNeed(done(),label+" reached at "+p);
                 }
+                bool filming=Array.IndexOf(Environment.GetCommandLineArgs(),"-film")>=0;
                 Vector3 Note(int k)=>route.Spot(k,windClock);
                 Vector3 Site(int id)=>kin.Sites[id]+Vector3.up*1.18f;
                 FieldNeed(route.Island==0 && !route.Sea && rain.Chord(0)==0 &&
@@ -384,25 +403,24 @@ public sealed partial class IslandGame {
                 yield return Hold(10);
                 FieldNeed(grounded && self.Walking,"bell reachable on foot");
                 RenderProof(Path.Combine(root,"FirstBell.png"));
+                if(filming)yield return Hold(32);
                 uiClickE=true;
                 yield return Hold(5);
-                FieldNeed(rain.Chord(0)==1 && !rain.StageReady(0),"first chime");
-                yield return Follow("cross the wind ring",()=>Note(1),()=>rain.Chord(0)==3);
-                yield return Follow("approach the crystal",()=>Note(2),()=>(Note(2)-p-Vector3.up).sqrMagnitude<6.2f);
-                yield return Hold(10);
-                uiClickE=true;yield return Hold(7);
-                int mill=BreezeTrial.Site(0);
-                FieldNeed(rain.Chord(0)==7 && rain.NextMain(0)==mill && !rain.CanDive(0),"windmill revealed");
-                yield return Follow("reach the mill",()=>Site(mill),()=>kin.Nearest(rain,p,3.24f)==mill);
-                yield return Hold(10);
-                uiClickE=true;yield return Hold(4);
-                FieldNeed(trial!=null && trial.ForestRun,"start the forest flight");
-                for(int k=0;k<4;k++){
-                    yield return Follow("fly through ring "+k,()=>trial.Gates[k],
-                        ()=>trial==null || trial.Done || trial.Gate>k);
-                    FieldNeed(trial!=null,"still flying");
+                FieldNeed(rain.Chord(0)==1 && rain.StageReady(0) && !rain.CanDive(0),"first chime leads to hare");
+                bool fight=Array.IndexOf(Environment.GetCommandLineArgs(),"-guardians")>=0;
+                if(fight){
+                    int mill=BreezeTrial.Site(0);
+                    yield return Follow("optional mill",()=>Site(mill),()=>kin.Nearest(rain,p,3.24f)==mill);
+                    yield return Hold(10);
+                    uiClickE=true;yield return Hold(4);
+                    FieldNeed(trial!=null && trial.ForestRun,"start the forest flight");
+                    for(int k=0;k<4;k++){
+                        yield return Follow("fly through ring "+k,()=>trial.Gates[k],
+                            ()=>trial==null || trial.Done || trial.Gate>k);
+                        FieldNeed(trial!=null,"still flying");
+                    }
+                    yield return Hold(48);
                 }
-                yield return Hold(48);
                 int site=ShoreVisit.Heart(0);
                 FieldNeed(trial==null && rain.StageReady(0) && rain.NextMain(0)==site,"cage available");
                 yield return Follow("return to the hare",()=>Site(site),()=>kin.Nearest(rain,p,3.35f)==site);
@@ -410,9 +428,9 @@ public sealed partial class IslandGame {
                 yield return Hold(15);
                 FieldNeed(grounded && self.Walking && kin.Nearest(rain,p,4.25f)==site,"first witness in reach");
                 RenderProof(Path.Combine(root,"Witness.png"));
-                uiClickE=true;
+                uiClickE=!fight;uiClickF=fight;
                 yield return Hold(24);
-                FieldNeed(visitShore.Site==site && visitShore.Choosing && grounded,"choose the light beside the hare");
+                FieldNeed(visitShore.Site==site && (fight?visitShore.Choosing:visitShore.Drawing) && grounded,"beside the hare");
                 var hare=kin.Witness(site).Point;
                 var frame=view.WorldToViewportPoint(hare);
                 var eye=view.transform.position;
@@ -421,8 +439,28 @@ public sealed partial class IslandGame {
                 RenderProof(Path.Combine(root,"Wait.png"));
                 FieldNeed(!hidden && frame.z>0 && frame.x>.1f && frame.x<.9f && frame.y>.18f && frame.y<.88f,
                     "hare visible in the clearing");
-                if(Array.IndexOf(Environment.GetCommandLineArgs(),"-film")>=0)yield return Hold(39);
+                if(filming)yield return Hold(39);
                 bool homeLight=Array.IndexOf(Environment.GetCommandLineArgs(),"-homeLight")>=0;
+                if(!fight){
+                    Vector3 origin=p;
+                    var towards=kin.Heart-p;
+                    yaw=Mathf.Atan2(towards.x,towards.z)*Mathf.Rad2Deg;
+                    bool curve=Array.IndexOf(Environment.GetCommandLineArgs(),"-curve")>=0;
+                    for(int n=0;n<120 && visitShore.Drawing && visitShore.Trace.Phase==0;n++){
+                        // Change direction twice to make the delayed turn easy
+                        // to recognise on land, then on the recovered page.
+                        stepKey=curve && n>=42?KeyCode.A:KeyCode.S;
+                        stepModifier=curve && n>=21 && n<42?KeyCode.A:KeyCode.None;
+                        yield return null;
+                    }
+                    yield return Hold(6);
+                    RenderProof(Path.Combine(root,"Footsteps.png"));
+                    FieldNeed(visitShore.Drawing && visitShore.Trace.Phase==1,"own footsteps recorded");
+                    if(!homeLight)yield return Follow("return the light to the hare",()=>origin+Vector3.up,()=>rain.CanDive(0),true);
+                    yield return Hold(80);
+                    FieldNeed(rain.CanDive(0) && !duel.Active && rain.Imprint(0)!=null &&
+                        !rain.Restored(0,BreezeTrial.Site(0)),"quiet route across the clearing");
+                }else{
                 uiClickE=!homeLight;uiClickF=homeLight;
                 yield return Hold(13);
                 FieldNeed(duel.Active && duel.Chapter==0 && !rain.Restored(0,site),"ink separated, reward pending");
@@ -456,9 +494,10 @@ public sealed partial class IslandGame {
                 FieldNeed(casts>0 && !duel.Active && grounded && rain.Restored(0,site) && rain.CanDive(0),
                     $"first purification in {casts} casts, {blocks} blocks and {counters} ripostes, {fightFrames/30f:F2}s at simulated 30 Hz");
                 FieldNeed(early || counters>0,"full counter in the forest");
+                }
                 var saved=new RainStory(true);
                 FieldNeed(saved.Shore(0)==rain.Shore(0) && saved.FirstLight==(homeLight?2:1)
-                    && saved.NextMain(0)<0 && saved.CanDive(0) && saved.Chord(0)==7,"first choice and diving saved");
+                    && saved.NextMain(0)<0 && saved.CanDive(0) && saved.Chord(0)==1 && (fight || saved.Imprint(0)!=null),"first choice and diving saved");
                 RenderProof(Path.Combine(root,"Clear.png"));
                 if(Array.IndexOf(Environment.GetCommandLineArgs(),"-firstSea")>=0){
                     bool fromBridge=Array.IndexOf(Environment.GetCommandLineArgs(),"-bridgeDive")>=0;
@@ -501,17 +540,25 @@ public sealed partial class IslandGame {
                         if(!ready())RenderProof(Path.Combine(root,"Reef.png"));
                         FieldNeed(deep.Active && ready(),name+" at "+p);
                     }
-                    yield return SwimTo("cross water hoop",()=>Note(0),()=>rain.Chord(0,true)==1);
-                    yield return SwimTo("catch light",()=>Note(1),()=>rain.Chord(0,true)==3);
-                    yield return SwimTo("find last pillar",()=>Note(2),()=>(Note(2)-p-Vector3.up).sqrMagnitude<7);
-                    uiClickE=true;yield return Hold(6);
-                    FieldNeed(rain.Chord(0,true)==7 && !rain.Free(0),"three lights open the seal");
                     yield return SwimTo("return to the shell",()=>deep.Encounter,()=>SealReady);
                     yield return Hold(6);
                     RenderProof(Path.Combine(root,"Shell.png"));
-                    ReviewControls.Frame(left:true);
+                    if(filming)yield return Hold(63);
+                    if(fight)ReviewControls.Frame(left:true);
+                    else uiClickE=true;
                     yield return Hold(4);ReviewControls.Frame();
                     FieldNeed(rain.Free(0) && dew.Owns(RainGifts.Plan(0)) && dew.Owns(RainGifts.Jewel(0)),"cut chain and collect both receipts");
+                    yield return Hold(33);
+                    RenderProof(Path.Combine(root,"Answer.png"));
+                    if(filming)yield return Hold(53);
+#if UNITY_EDITOR
+                    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-hudShots")>=0){
+                        ShowJournal(BookPage.Map);yield return Hold(24);
+                        RenderProof(Path.Combine(root,"FootprintPage.png"));
+                        if(filming)yield return Hold(46);
+                        ShowJournal(BookPage.Closed);yield return Hold(12);
+                    }
+#endif
                     for(int n=0;n<600 && deep.Active;n++){
                         stepKey=KeyCode.Space;yield return null;
                     }

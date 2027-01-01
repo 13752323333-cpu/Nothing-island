@@ -134,14 +134,14 @@ internal sealed partial class IslandFolk {
             var name=next==6?HiddenCove.Name:IslandWoods.Names[next];
             return "风正往"+name+"吹。回到路上按 C，跟着风过去，就能接着走了。";
         }
-        if(story.Chord(Index)!=7){
+        if(!story.StageReady(Index)){
             int k=0;
             while((story.Chord(Index)&(1<<k))!=0)k++;
-            return RainRoute.Title(Index,false)+"。"+RainRoute.Help(RainRoute.TaskAt(Index,false,k),true)+"，三处都亮了再去找守护者。";
+            return RainRoute.Title(Index,false)+"。"+RainRoute.Help(RainRoute.TaskAt(Index,false,k),true)+"，一处就够了。";
         }
         int site=story.NextMain(Index);
         if(site<0)return "岸上的事都办妥了。到深水处长按 Shift 潜下去，找一找「"+TideMoment.Titles[Index]+"」。";
-        return site==BreezeTrial.Site(Index)?toyHint[Index]:"去墨笼前找「"+RainGuard.Name(Index)+"」。"+RainGuard.Tip(Index);
+        return "在「"+RainGuard.Name(Index)+"」身边按 E。"+WindTrace.Lesson(Index);
     }
     internal void Close(){
         Showing=Page.Closed;Line=null;Age=0;listener=null;

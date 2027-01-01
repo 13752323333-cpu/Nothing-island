@@ -7,7 +7,7 @@ internal sealed class RainRoute {
     internal enum Action { Ring, Through, Reflect, Catch, Strike, Echo, Rise }
     static readonly int[,] sites={{0,8,2},{1,3,6},{1,4,7},{1,3,5},{1,4,6},{1,4,6},{1,4,6}};
     static readonly string[] titles={
-        "解开雾杉三铃","借日光照亮信纸","把三盏渡灯接回岸","接住逆风的花","叩响三枚铸印","连起失落的星座","翻过两扇门的倒影",
+        "叫醒雾中的风","借日光照亮信纸","接一盏渡灯","接住逆风的花","叩响铸印","追一颗星","翻过门的倒影",
         "沿洋流追回微光","照亮沉没书库","点燃沉船的航标","逐流接住浮花","唤醒深海铜柱","把星光还给鲸","打开沉苇廊的门印"
     };
     static readonly Action[,] tasks={
@@ -133,7 +133,7 @@ internal sealed class RainRoute {
         }
     }
     internal int Target(RainStory story,int first){
-        if(!story.LocalGoal(Island))return -1;
+        if(Sea || !story.LocalGoal(Island) || story.StageReady(Island))return -1;
         for(int n=0;n<3;n++){
             int k=(n+first+3)%3;
             if((story.Chord(Island,Sea)&(1<<k))==0)return k;
@@ -193,7 +193,7 @@ public sealed partial class IslandGame {
     string WindQuest(int i,bool water){
         int slot=route.Island==i && route.Sea==water?route.Target(rain,chosenNote):-1;
         string hint=slot<0?"沿光路寻找共鸣点":RainRoute.Help(route.Task(slot),RainRoute.Pulse(windClock,slot),water);
-        return hint+"    "+rain.Notes(i,water)+" / 3";
+        return hint;
     }
     bool WindAim(int i,bool water,out Vector3 q,out string name){
         q=default;name=null;
@@ -203,7 +203,8 @@ public sealed partial class IslandGame {
         q=route.Spot(k,windClock);name=RainRoute.Title(i,water)+" · "+(k+1);
         return true;
     }
-    bool NotesSuspended=>route.Sea && deep.Charting || GuidedSide || WildWalk || FindingResident;
+    bool NotesSuspended=>(route.Sea?deep.Charting || deep.Story.InReach || rain.Free(route.Island):
+        rain.StageReady(route.Island)) || GuidedSide || WildWalk || FindingResident;
     bool ResonancePrompt(out string prompt)=>ResonancePrompt(out prompt,out _);
     bool ResonancePrompt(out string prompt,out bool interact){
         prompt=null;interact=false;
@@ -257,13 +258,12 @@ public sealed partial class IslandGame {
                     RiseKey || up>.35f,FlightRules.Shatter(rain)))continue;
             if(!rain.Light(i,k,route.Sea))continue;
             chosenNote=(k+1)%3;
-            int n=rain.Notes(i,route.Sea);
             GlowBreak(at,k,route.Task(k));
             if(!route.Sea)PickLight(i);
-            // The active guide already lights one jewel per note.
-            if(n==3)Say(route.Sea?"墨链露出来了":rain.CanDive(i)?"深潭已开启":
-                !rain.StageReady(i)?"风车转起来了":RainGuard.Name(i)+"出现了");
-            else if(!compass)Say(RainRoute.Title(i,route.Sea)+"  "+n+" / 3");
+            if(route.Sea){
+                currentRush=8;
+                Say("顺着洋流游    ·    八秒内按 Q 不耗体力");
+            }else Say(rain.CanDive(i)?"深潭已开启":i==0?"风醒了    ·    去小兔身边按 E":"风醒了    ·    "+WindTrace.Title(i));
             return press;
         }
         return false;

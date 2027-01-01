@@ -91,18 +91,19 @@ public sealed partial class IslandGame {
         }
     }
     void ShowStain(float w,float h){
+        if(!HudDetails && (visitShore.Site>=0 || NearReturn || NearWindow || deep.Active && deep.Story.InReach))return;
         var host=wash.Host;
         Vector3 point=host.Point;
         var d=point-p;
         Color accent=ForestMesh.C(InkMood.Hue[wash.Mood]);
-        if(HudDetails || d.sqrMagnitude<=7*7){
+        if(HudDetails || (d-Vector3.up).sqrMagnitude<=InkSearch.Alarm*InkSearch.Alarm){
             float top=HudDetails?(StudyNearby()<0?112:156):room.Online?115:70;
             var box=new Rect(w-256,top,230,38);
             Pill(box,.88f,UiMistDeep,UiBorderSoft);
             InkFlower(box.x+21,box.center.y,11,accent,1);
             float turn=DeltaAngle(yaw,Atan2(d.x,d.z)*Rad2Deg);
             string side=Abs(turn)<26?"前方":Abs(turn)>146?"身后":turn<0?"左边":"右边";
-            string cue="X  净化"+host.Name+"   "+side+" "+RoundToInt(d.magnitude)+" 米";
+            string cue="X  迎战墨影   "+side+" "+RoundToInt(d.magnitude)+" 米";
             DrawStyledText(new Rect(box.x+37,top,186,38),cue,textLeft,14,UiIvory,1);
             if(GUI.Button(box,GUIContent.none,GUIStyle.none))inkRequest=true;
         }

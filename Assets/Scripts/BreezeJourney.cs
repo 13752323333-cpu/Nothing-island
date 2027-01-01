@@ -11,14 +11,14 @@ public sealed partial class IslandGame {
     bool OnTrialShore=>!sailing && current>=0 && kin.Island==current && rain.Open(current) && !deep.Active &&
         !aloft && !ride.Active && transfer<0 && !ritual.Talking && !duel.Active && !visitShore.Active && trial==null;
     bool CanReplayTrial=>OnTrialShore && rain.Restored(current,BreezeTrial.Site(current));
-    bool CanGuideSide=>OnTrialShore && rain.Extras(current)<(current==0?7:8);
+    bool CanGuideSide=>OnTrialShore && rain.Extras(current)<8;
     bool GuidedSide=>optional>=0 && OnTrialShore && !rain.Restored(current,optional);
     void GuideSide(){
         if(!CanGuideSide)return;
         EndMail();
         // Cycle optional encounters and off-route games, then return to the main route.
         for(int k=optional+1;k<9;k++){
-            if(current==0 && k==BreezeTrial.Site(current) || k==ShoreVisit.Heart(current) || rain.Restored(current,k))continue;
+            if(k==ShoreVisit.Heart(current) || rain.Restored(current,k))continue;
             optional=k;traceReturn=false;compass=true;pinned=-1;
             journalOpen=false;Say("支线    ·    "+BreezeTrial.Target(current,k));return;
         }
@@ -26,9 +26,6 @@ public sealed partial class IslandGame {
     }
     void StartTrial(int island,bool replay){
         if(sailing || island<0 || island!=current || kin.Island!=island || trial!=null)return;
-        if(island==0 && !replay && rain.Chord(0)!=7){
-            compass=true;Say("垂铃风车还没起风    ·    "+WindQuest(0,false));return;
-        }
         EndMail();
         trial=new BreezeTrial(island,replay,kin.Sites);
         trial.FitToGround(meadow);

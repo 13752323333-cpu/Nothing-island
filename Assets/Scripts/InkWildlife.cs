@@ -231,10 +231,8 @@ internal sealed partial class DewCraft {
 }
 public sealed partial class IslandGame {
     readonly InkSearch inkSearch=new InkSearch();
-    readonly InkSearch inkAlarm=new InkSearch();
-    void FindInk(bool focus,InkSearch close=null){
-        var inkSearch=close??this.inkSearch;
-        inkSearch.Begin(dew,p,view.transform.forward,focus,close==null?wash.Host:default,close!=null);
+    void FindInk(bool focus){
+        inkSearch.Begin(dew,p,view.transform.forward,focus,wash.Host);
         if(dew.inkLives.Count>0)SurveyInk(inkSearch);
     }
     void SurveyInk(InkSearch inkSearch){

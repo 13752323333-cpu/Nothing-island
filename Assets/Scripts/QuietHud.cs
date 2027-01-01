@@ -50,43 +50,82 @@ public sealed partial class IslandGame {
         }finally{GUI.matrix=old;}
     }
 
-    string TravelGoal(string target,out int notes){
-        notes=-1;
+    string TravelGoal(string target){
         if(InStorm)return "穿过风暴  "+Min(stormStep+1,3)+"/3";
         if(FindingResident || MailRun || WildWalk || GuidedSide || deep.Charting || traceReturn && OnHealedShore)
             return target;
         if(ritual.Raising)return ritual.Holding?"提起红绳":"踏上升降台";
         if(ride.Active)return null;
         if(!deep.Active && !aloft && pinned>=0 && pinned!=current && rain.Open(pinned))return "前往"+NameOf(pinned);
-        if(HomePending)return "回雾杉岛敲门";
         if(deep.Active && rain.Free(deep.Isle))return null;
-        if(!deep.Active && WantsFinale)return narrator.LetterComplete?"前往雨钟":"去雾杉岛读信";
+        if(HomePending)return aloft?"R  回雾杉岛敲门":current!=0?"C  回雾杉岛敲门":"去旧门敲两下";
+        if(!deep.Active && WantsFinale){
+            if(narrator.LetterComplete)return aloft?"前往雨钟":"C  随风前往雨钟";
+            return aloft?"R  下云去读信":current!=0?"C  回雾杉岛读信":"去旧门读信";
+        }
         int island=deep.Active?deep.Isle:current;
         if(rain.LocalGoal(island) && !aloft){
             int next=route.Island==island && deep.Active==route.Sea?route.Target(rain,chosenNote):-1;
-            if(next>=0){
-                notes=rain.Notes(island,deep.Active);
-                return RainRoute.Goal(route.Task(next),deep.Active);
-            }
-            if(deep.Active)return "斩断墨链";
+            if(next>=0)return RainRoute.Goal(route.Task(next),deep.Active);
+            if(deep.Active)return deep.Story.InReach?null:"寻找"+TideMoment.Titles[island];
             if(rain.CanDive(island))return "前往深潭";
-            if(!rain.StageReady(island))return "去风车旁穿环";
-            return "净化守护者";
+            return "找到"+ShoreVoice.Name(ShoreVisit.Heart(island));
         }
-        if(!aloft && rain.Wander && !rain.FullRain && !rain.LocalGoal(current))
-            return HudDetails || !Learned(ReadMap) && !Learned(MuteLessons)?GuideMapKey+"  选一座岛":null;
+        if(!deep.Active && !aloft && rain.Wander && !rain.FullRain && !rain.LocalGoal(current)){
+            int next=WindPort();
+            if(next>=0)return "C  去"+NameOf(next)+"    ·    "+GuideMapKey+"  选岛";
+        }
         return target;
     }
 
+    // Keep the starting point and the delayed echo visible even when they
+    // are behind the camera. Above the flower read the stroke in elevation.
+    float DrawFootsteps(float top){
+        var scene=visitShore;
+        var trace=scene.Trace;
+        var rect=new Rect(24,top,244,88);
+        Card(rect,.85f,12,WithAlpha(UiGold,.41f),UiMistDeep);
+        var center=new Vector2(rect.x+44,rect.center.y);
+        var rotation=Quaternion.Euler(0,-yaw,0);
+        float scale=28/Max(3,Max(Vector3.Distance(trace.Tip,trace.Start),Vector3.Distance(trace.Echo,trace.Start)));
+        Vector2 Mark(Vector3 point){
+            var local=rotation*(point-trace.Start);
+            var offset=scene.Chapter==3?new Vector2(local.x,-local.y):new Vector2(local.x,-local.z);
+            return center+Vector2.ClampMagnitude(offset*scale,31);
+        }
+        var wind=Mark(trace.Echo);
+        var me=Mark(trace.Tip);
+        GUI.DrawTexture(new Rect(center.x-35,center.y-35,70,70),Texture2D.whiteTexture,
+            ScaleMode.StretchToFill,true,0,WithAlpha(UiCeladon,.28f),1,35);
+        for(int i=0;i<=32;i++){
+            var q=Mark(trace.Sample(i/32f));
+            GlowDot(q.x,q.y,1.35f,WithAlpha(UiGold,.72f));
+        }
+        DiamondDot(center.x,center.y,6,UiGold,false);
+        GlowDot(wind.x,wind.y,7,WithAlpha(UiCeladon,.42f));
+        GlowDot(wind.x,wind.y,4,UiCeladon);
+        DiamondDot(me.x,me.y,4,UiIvory,true);
+        float left=rect.x+92;
+        DrawStyledText(new Rect(left,top+9,146,25),scene.Title,textLeft,17,UiIvory,1);
+        DiamondDot(left+4,top+48,4,UiGold,false);
+        GlowDot(left+62,top+48,4,UiCeladon);
+        DiamondDot(left+106,top+48,4,UiIvory,true);
+        DrawStyledText(new Rect(left+13,top+36,40,24),"起点",textLeft,13,UiGold,1);
+        DrawStyledText(new Rect(left+71,top+36,24,24),"风",textLeft,13,UiCeladon,1);
+        DrawStyledText(new Rect(left+115,top+36,24,24),"你",textLeft,13,UiIvory,1);
+        ProgressBar(new Rect(left,top+68,133,5),scene.Progress,UiGold);
+        return rect.yMax+9;
+    }
+
     float DrawFieldGuide(float w,float h,float top){
+        if(visitShore.Drawing)return DrawFootsteps(top);
         bool details=HudDetails;
         bool guide=(compass || ritual.Raising || aloft && HeadingToBell) && !Surfacing && !PauseWay &&
             !ride.Active && !(CanForage && (tracking>=0 || MarkedHere && Seeking)) && houseGuide==null;
         Vector3 q=default;
         string destination=null;
         bool path=guide && LocalTrail && Destination(out q,out destination);
-        int notes=-1;
-        string goal=guide?TravelGoal(destination,out notes):null;
+        string goal=guide?TravelGoal(destination):null;
         if(!details && string.IsNullOrEmpty(goal))return top;
         if(goal==null)goal="已净化  "+rain.Count+" / 7";
         bool routed=path && footpath.For(q);
@@ -99,21 +138,15 @@ public sealed partial class IslandGame {
         string rangeText=steer?(!routed && Abs(v.y)>4?(v.y>0?"↑ ":"↓ "):"")+RoundToInt(range)+" 米":"";
         string region=FieldRegion();
         if(deep.Active)region+="   "+RoundToInt(DeepSea.Depth(p))+" 米深";
-        float info=Mathf.Max(MeasureWidth(region,textLeft,13)+(notes>=0?55:0),
+        float info=Mathf.Max(MeasureWidth(region,textLeft,13),
             MeasureWidth(goal,textLeft,17)+MeasureWidth(rangeText,text,14)+20);
         float width=Clamp(info+72,228,346);
-        if(notes>=0 && !steer && path && ResonancePrompt(out _,out bool interact) && interact){
-            goal=RainRoute.Title(route.Island,deep.Active);
-            width=Max(width,MeasureWidth(goal,textLeft,17)+84);
-        }
         var rect=new Rect(24,top,width,62);
         Card(rect,.81f,12,WithAlpha(UiGold,.41f),UiMistDeep);
         FieldNeedle(new Vector2(rect.x+29,rect.center.y),steer,turn);
         DrawStyledText(new Rect(rect.x+58,top+5,width-72,21),region,textLeft,13,UiCeladon,1);
         if(FirstWalk && !details)
             DrawStyledText(new Rect(rect.xMax-112,top+4,104,23),"Esc  新手教程",text,12,UiGold,1);
-        else if(notes>=0)for(int j=0;j<3;j++)
-            DiamondDot(rect.xMax-46+14*j,top+16,3.5f,j<notes?UiGold:UiMuted,j<notes,j<notes?1:.66f);
         float span=MeasureWidth(rangeText,text,14)+6;
         DrawStyledText(new Rect(rect.x+58,top+25,width-74-span,30),goal,textLeft,17,UiIvory,1);
         if(steer){
@@ -193,7 +226,7 @@ public sealed partial class IslandGame {
         float a=SmoothStep(.89f,1,Clamp01((Time.unscaledTime-fieldActionStart)/.14f));
         int split=hint.IndexOf("  ",System.StringComparison.Ordinal);
         string key=null;
-        if(split>0 && split<=9){
+        if(split>0 && split<=9 && (!visitShore.Drawing || split<=5)){
             key=hint.Substring(0,split).Trim();
             hint=hint.Substring(split).Trim();
         }
@@ -211,12 +244,12 @@ public sealed partial class IslandGame {
         if(ShoreHover && motor.Wings && RiseKey && p.y>=GroundForFlight(p)+FlightRules.Height(rain)-.075f)
             return "已到 "+FlightRules.Height(rain)+" 米，松开空格悬停";
         if(deep.Active){
-            if(deep.Story.InReach || deep.Story.Released)return null;
+            if(deep.Story.InReach || deep.Story.Released && deep.Story.Hint!=null)return null;
             if(rain.Free(deep.Isle) && !deep.Charting)return "R   回到水面";
         }else if(swimming && !aloft){
             var pool=meadow.pools.At(p);
             if(pool!=null && !pool.shallow)
-                return rain.CanDive(pool.isle)?"按住 Shift   潜入深潭":"净化守护者后可下潜";
+                return rain.CanDive(pool.isle)?"按住 Shift   潜入深潭":"先到岸上，陪风走一段";
             return "空格   上浮";
         }
         if(StudyNearby()>=0 && !HudDetails)return "按住 T   仔细看";
